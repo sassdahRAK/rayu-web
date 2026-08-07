@@ -49,7 +49,7 @@ ENV NODE_ENV=production
 # build heap is ~2-4GB. Bump past the default so `next build` doesn't die with
 # "JavaScript heap out of memory", but stay low enough to fit in Coolify's build
 # container without triggering the kernel OOM killer (SIGKILL).
-ENV NODE_OPTIONS=--max-old-space-size=2048
+ENV NODE_OPTIONS=--max-old-space-size=4096
 RUN npm run build
 
 # ---- Runner ----
