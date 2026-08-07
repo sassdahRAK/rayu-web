@@ -45,6 +45,11 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # causes "<Html> should not be imported outside of pages/_document" errors
 # on the auto-generated /404 and /_error pages.
 ENV NODE_ENV=production
+# This Next.js build is memory-hungry (large dependency graph). Docker's default
+# build heap is ~2-4GB and OOMs the build on hosts with little spare RAM; raise
+# it so `next build` completes on a 4-8GB VPS instead of dying with
+# "JavaScript heap out of memory".
+ENV NODE_OPTIONS=--max-old-space-size=4096
 RUN npm run build
 
 # ---- Runner ----
