@@ -13,6 +13,16 @@ const nextConfig = {
   output: 'standalone',
 
   /*
+   * Coolify's build container has ~8GB RAM. next build forks 4 static-generation
+   * workers by default, and each inherits NODE_OPTIONS --max-old-space-size,
+   * so together with the main webpack process they can exceed the container
+   * limit. Capping to 2 workers keeps the whole build inside ~7GB.
+   */
+  experimental: {
+    cpus: 2,
+  },
+
+  /*
    * `webpack` comes from the options object rather than a top-level import: Next
    * bundles its own copy and does not expose the package for direct require, so
    * importing it would fail to resolve.
