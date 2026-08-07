@@ -13,13 +13,16 @@ const nextConfig = {
   output: 'standalone',
 
   /*
-   * Coolify's build container has ~8GB RAM. next build forks 4 static-generation
-   * workers by default, and each inherits NODE_OPTIONS --max-old-space-size,
-   * so together with the main webpack process they can exceed the container
-   * limit. Capping to 2 workers keeps the whole build inside ~7GB.
+   * Coolify's build container has ~8GB RAM but is shared with the host and other
+   * containers. next build forks 4 static-generation workers by default, and
+   * the main webpack process holds a huge module graph because of the Studio
+   * (bolt.diy) dependency tree. We therefore:
+   *   - Cap static workers to 1 so worker memory doesn't accumulate.
+   *   - Enable webpack memory optimizations to shrink the main compiler's heap.
    */
   experimental: {
-    cpus: 2,
+    cpus: 1,
+    webpackMemoryOptimizations: true,
   },
 
   /*

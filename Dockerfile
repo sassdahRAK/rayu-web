@@ -46,12 +46,10 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # on the auto-generated /404 and /_error pages.
 ENV NODE_ENV=production
 # This Next.js build is memory-hungry (large dependency graph). Docker's default
-# build heap is ~2-4GB. Bump past the default so `next build` doesn't die with
-# "JavaScript heap out of memory", but stay low enough to fit in Coolify's build
-# container without triggering the kernel OOM killer (SIGKILL). The main webpack
-# process is capped at 6GB; worker count is capped via next.config.mjs
-# (experimental.cpus) so worker + main don't exceed the container's ~8GB.
-ENV NODE_OPTIONS=--max-old-space-size=6144
+# build heap is ~2-4GB. The previous 4GB cap caused a JS heap OOM; 6GB caused a
+# kernel OOM kill in the Coolify container. 5GB is the highest safe cap that
+# fits inside the actual cgroup budget while leaving room for one static worker.
+ENV NODE_OPTIONS=--max-old-space-size=5120
 RUN npm run build
 
 # ---- Runner ----
