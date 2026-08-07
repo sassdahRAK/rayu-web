@@ -40,6 +40,15 @@ ENV NEXT_PUBLIC_STUDIO_ENABLED=$NEXT_PUBLIC_STUDIO_ENABLED
 ENV NEXT_PUBLIC_STUDIO_LOG_LEVEL=$NEXT_PUBLIC_STUDIO_LOG_LEVEL
 ENV NEXT_PUBLIC_STUDIO_DISABLE_PERSISTENCE=$NEXT_PUBLIC_STUDIO_DISABLE_PERSISTENCE
 ENV NEXT_TELEMETRY_DISABLED=1
+
+# When Studio is disabled, prune its route and source tree before the build.
+# The bolt.diy/WebContainer dependency graph is the main driver of webpack
+# memory use; removing it lets the build fit in Coolify's ~8GB container.
+RUN if [ "$NEXT_PUBLIC_STUDIO_ENABLED" != "true" ]; then \
+      echo "Studio disabled — pruning app/studio and studio/ to reduce build memory"; \
+      rm -rf app/studio studio; \
+    fi
+
 # Switch to production for the build — Next.js requires NODE_ENV=production
 # for correct static page prerendering. Building with NODE_ENV=development
 # causes "<Html> should not be imported outside of pages/_document" errors
