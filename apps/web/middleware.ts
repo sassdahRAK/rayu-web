@@ -1,17 +1,22 @@
 import { auth } from './auth'
-import { NextResponse } from 'next/server'
+import { NextResponse, type NextRequest } from 'next/server'
 
 const STUDIO_PREFIX = '/studio'
 const studioEnabled = process.env.NEXT_PUBLIC_STUDIO_ENABLED === 'true'
 
-export default auth((req) => {
+/**
+ * Plain middleware (NOT wrapped in NextAuth's auth()) so that admin domain
+ * requests never touch NextAuth. NextAuth uses NEXTAUTH_URL internally for
+ * redirects, which would send admin.rayucode.com traffic to rayucode.com.
+ */
+export default async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
   const hostname = req.headers.get('host') ?? ''
   const isAdminDomain = hostname.startsWith('admin.')
 
-  // ─── Admin domain: only allow /sign-in and /admin routes ───
+  // ─── Admin domain: no NextAuth, just route gating ───
   if (isAdminDomain) {
-    // Let /sign-in, /admin/*, /api/*, and static assets through
+    // Allow /sign-in, /admin/*, /api/* through
     if (
       pathname.startsWith('/sign-in') ||
       pathname.startsWith('/admin') ||
@@ -19,28 +24,36 @@ export default auth((req) => {
     ) {
       return NextResponse.next()
     }
-    // Redirect everything else to /sign-in on admin domain
+    // Everything else → /sign-in (auth is client-side via localStorage)
     return NextResponse.redirect(new URL('/sign-in', req.url))
   }
 
-  // ─── Main domain: block /admin routes ───
-  if (pathname.startsWith('/admin')) {
-    return NextResponse.rewrite(new URL('/404', req.url))
-  }
+  // ─── Main domain: use NextAuth for session checks ───
+  // Call auth() only for the main domain where Google OAuth is used.
+  const authMiddleware = auth((authReq) => {
+    const p = authReq.nextUrl.pathname
 
-  if (pathname === STUDIO_PREFIX || pathname.startsWith(`${STUDIO_PREFIX}/`)) {
-    if (!studioEnabled) {
-      return NextResponse.rewrite(new URL('/404', req.url))
+    // Block /admin routes on main domain
+    if (p.startsWith('/admin')) {
+      return NextResponse.rewrite(new URL('/404', authReq.url))
     }
-    if (!req.auth?.user) {
-      const signIn = new URL('/sign-in', req.url)
-      signIn.searchParams.set('next', pathname)
-      return NextResponse.redirect(signIn)
-    }
-  }
 
-  return NextResponse.next()
-})
+    if (p === STUDIO_PREFIX || p.startsWith(`${STUDIO_PREFIX}/`)) {
+      if (!studioEnabled) {
+        return NextResponse.rewrite(new URL('/404', authReq.url))
+      }
+      if (!authReq.auth?.user) {
+        const signIn = new URL('/sign-in', authReq.url)
+        signIn.searchParams.set('next', p)
+        return NextResponse.redirect(signIn)
+      }
+    }
+
+    return NextResponse.next()
+  })
+
+  return authMiddleware(req, {} as any)
+}
 
 export const config = {
   matcher: ['/((?!_next/static|_next/image|favicon.ico|robots\\.txt|sitemap\\.xml|.*\\.png$).*)'],
