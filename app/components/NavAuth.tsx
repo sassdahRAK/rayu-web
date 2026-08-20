@@ -28,6 +28,7 @@ export default function NavAuth() {
     return (
       <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
         <Link href="/dashboard">Dashboard</Link>
+        <Link href="/dashboard/api-keys">API Keys</Link>
         {/* Teams is shown to every signed-in user: the page itself is both the
             "your team" view and the create-a-team entry point, so gating the link
             on membership would hide the only way to make one. */}

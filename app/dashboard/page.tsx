@@ -21,6 +21,7 @@ import {
   totals,
 } from '../../lib/dashboard'
 import { poolUsedPct, type TeamMembership } from '../../lib/team'
+import ApiKeysManager from '../../components/ApiKeysManager'
 
 interface AllowedModel {
   code: string
@@ -628,6 +629,12 @@ export default function DashboardPage() {
                 </tbody>
               </table>
             )}
+          </div>
+
+          {/* API KEYS — generate a key to call hosted models from your own code */}
+          <div>
+            <SectionTitle hint="create a key to call hosted models from your own code">API keys</SectionTitle>
+            <ApiKeysManager token={token} status={status} />
           </div>
         </>
       ) : (
