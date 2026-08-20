@@ -15,6 +15,7 @@
 #    REQUIRED — Coolify blocks the deploy until they are set).
 # 3. Assign domains (Coolify needs the container port when it is not 80):
 #      web      → https://rayucode.com:3000
+#      admin    → https://admin.rayucode.com:3001
 #      backend  → https://api.rayucode.com:4000
 #      gateway  → https://gateway.rayucode.com:8080
 #    mysql and redis get NO domain: with no domain and no published port they
@@ -138,6 +139,7 @@ services:
   web:
     build:
       context: ../rayu-web
+      dockerfile: apps/web/Dockerfile
       args:
         # Next.js inlines NEXT_PUBLIC_* at BUILD time, so these must be build
         # args, not just runtime env — a value changed only at runtime would not
@@ -159,6 +161,31 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
       NEXT_PUBLIC_RAYU_API_URL: ${PUBLIC_API_URL:?}
       NEXT_PUBLIC_RAYU_GATEWAY_URL: ${PUBLIC_GATEWAY_URL:?}
+
+  # Admin panel — private, only accessible at admin.rayucode.com
+  # Coolify: assign domain https://admin.rayucode.com and point to port 3001.
+  admin:
+    build:
+      context: ../rayu-web
+      dockerfile: apps/admin/Dockerfile
+      args:
+        NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?}
+        # admin.rayucode.com is the NEXTAUTH_URL for the admin app
+        NEXTAUTH_URL: ${PUBLIC_ADMIN_URL:?}
+        GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+        GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
+        NEXT_PUBLIC_RAYU_API_URL: ${PUBLIC_API_URL:?}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      NODE_ENV: production
+      PORT: '3001'
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?}
+      NEXTAUTH_URL: ${PUBLIC_ADMIN_URL:?}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
+      NEXT_PUBLIC_RAYU_API_URL: ${PUBLIC_API_URL:?}
 
 volumes:
   mysql_data:
