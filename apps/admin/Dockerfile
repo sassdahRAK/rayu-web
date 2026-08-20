@@ -2,8 +2,7 @@
 # Build context must be the repo ROOT so Turborepo can resolve packages/shared.
 #
 #   docker build -f apps/admin/Dockerfile \
-#     --build-arg NEXTAUTH_SECRET=... \
-#     ... \
+#     --build-arg NEXT_PUBLIC_RAYU_API_URL=https://api.rayucode.com/api \
 #     -t rayu-admin .
 #
 # In Coolify: set "Base Directory" to / (repo root) and "Dockerfile" to apps/admin/Dockerfile.
@@ -24,15 +23,7 @@ RUN npm install --include=dev
 
 COPY . .
 
-ARG NEXTAUTH_SECRET
-ARG NEXTAUTH_URL
-ARG GOOGLE_CLIENT_ID
-ARG GOOGLE_CLIENT_SECRET
 ARG NEXT_PUBLIC_RAYU_API_URL
-ENV NEXTAUTH_SECRET=$NEXTAUTH_SECRET
-ENV NEXTAUTH_URL=$NEXTAUTH_URL
-ENV GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID
-ENV GOOGLE_CLIENT_SECRET=$GOOGLE_CLIENT_SECRET
 ENV NEXT_PUBLIC_RAYU_API_URL=$NEXT_PUBLIC_RAYU_API_URL
 ENV NEXT_TELEMETRY_DISABLED=1
 
