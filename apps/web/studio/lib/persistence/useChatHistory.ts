@@ -36,23 +36,21 @@ export interface ChatHistoryItem {
 const persistenceEnabled = !import.meta.env.VITE_DISABLE_PERSISTENCE;
 
 /*
- * TOP-LEVEL AWAIT — accepted, with reasoning.
+ * CLIENT-ONLY INITIALIZATION.
  *
- * webpack warns that the emitted top-level await "may cause runtime errors"
- * because it cannot tell whether the browserslist target supports it. For the
- * studio specifically it cannot fail: WebContainer requires a cross-origin
- * isolated document with SharedArrayBuffer (Chrome 92+, Firefox 79+, Safari 15.2+),
- * and every one of those browsers shipped top-level await earlier (Chrome 89,
- * Firefox 89, Safari 15). A browser that cannot run this line cannot run the
- * studio at all.
+ * Previously this was a top-level `await openDatabase()`, which broke SSR and
+ * prerendering: when Next.js prerenders `/_not-found`, this module is pulled in
+ * through the studio's component graph. On the server `indexedDB` is undefined,
+ * so openDatabase() returns undefined, and the top-level await turns this into
+ * an async module that prerendering cannot handle — producing "Cannot destructure
+ * property 'data' of ... as it is undefined".
  *
- * It is left as-is rather than made lazy because `db` is consumed synchronously by
- * 43 call sites; turning it into a promise would ripple through all of them for no
- * behavioural gain. Setting a modern `browserslist` in package.json would silence
- * the warning but would also change transpilation for the marketing site, which
- * this port is not meant to touch.
+ * The guard below ensures the await only runs in the browser. During SSR/prerender
+ * `db` is `undefined` (the studio is client-only anyway), and on the client the
+ * database opens on module load exactly as before.
  */
-export const db = persistenceEnabled ? await openDatabase() : undefined;
+const isClient = typeof window !== 'undefined';
+export const db = persistenceEnabled && isClient ? await openDatabase() : undefined;
 
 export const chatId = atom<string | undefined>(undefined);
 export const description = atom<string | undefined>(undefined);

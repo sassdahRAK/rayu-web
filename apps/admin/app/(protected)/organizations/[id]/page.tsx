@@ -17,7 +17,7 @@ import {
   fmtDateTime,
   statusTone,
   usd,
-} from '../../../../../packages/shared/src/components/admin/ui'
+} from '../../../../../../packages/shared/src/components/admin/ui'
 import {
   allocatedCredits,
   billingStatusLabel,
@@ -25,8 +25,8 @@ import {
   type Team,
   type TeamInvite,
   type TeamMember,
-} from '../../../../../packages/shared/src/lib/team'
-import { useAdmin } from '../../AdminProvider'
+} from '../../../../../../packages/shared/src/lib/team'
+import { useAdmin } from '../../../AdminProvider'
 
 interface AdminTeamPayment {
   id: number

@@ -7,13 +7,13 @@ import {
   Field,
   Panel,
   SectionHeader,
-} from '../../../../packages/shared/src/components/admin/ui'
-import { gatewayUrl } from '../../../../packages/shared/src/lib/config'
-import { notifyGatewayConfigChanged, type ConfigChangeReason } from '../../../../packages/shared/src/lib/gatewayNotify'
-import { formatContextWindow, parseContextWindow } from '../contextWindow'
-import { gatewayErrorText } from '../gatewayError'
-import { nameLeaksProvider } from '../providerName'
-import { useAdmin } from '../AdminProvider'
+} from '../../../../../packages/shared/src/components/admin/ui'
+import { gatewayUrl } from '../../../../../packages/shared/src/lib/config'
+import { notifyGatewayConfigChanged, type ConfigChangeReason } from '../../../../../packages/shared/src/lib/gatewayNotify'
+import { formatContextWindow, parseContextWindow } from '../../contextWindow'
+import { gatewayErrorText } from '../../gatewayError'
+import { nameLeaksProvider } from '../../providerName'
+import { useAdmin } from '../../AdminProvider'
 import {
   HostedModel,
   PROVIDER_AUTH_SCHEMES,
@@ -26,7 +26,7 @@ import {
   ProviderKeyView,
   ProviderTestChecks,
   ProviderTestResult,
-} from '../types'
+} from '../../types'
 
 /**
  * Providers — provider-first: a provider owns its API keys and its models.
@@ -485,6 +485,26 @@ export default function ProvidersPage() {
     await reload('models')
   }
 
+  async function moveModel(code: string, direction: -1 | 1) {
+    const allCodes = models.map((m) => m.code)
+    const idx = allCodes.indexOf(code)
+    if (idx < 0) return
+    const swapIdx = idx + direction
+    if (swapIdx < 0 || swapIdx >= allCodes.length) return
+    ;[allCodes[idx], allCodes[swapIdx]] = [allCodes[swapIdx], allCodes[idx]]
+    // Optimistically update local state
+    setModels((prev) => {
+      const next = [...prev]
+      ;[next[idx], next[swapIdx]] = [next[swapIdx], next[idx]]
+      return next
+    })
+    const res = await apiFetch('/admin/models/reorder', {
+      method: 'PUT',
+      body: JSON.stringify({ codes: allCodes }),
+    })
+    if (res.ok) await reload('models')
+  }
+
   if (!loaded) return <CardSkeleton rows={5} />
 
   return (
@@ -868,7 +888,23 @@ export default function ProvidersPage() {
                             </div>
                           </td>
                           <td>
-                            <div style={{ display: 'flex', gap: 4 }}>
+                            <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                              <button
+                                className="btn-ghost"
+                                style={{ fontSize: '0.72rem', padding: '2px 5px', lineHeight: 1 }}
+                                title="Move up"
+                                onClick={() => moveModel(m.code, -1)}
+                              >
+                                ▲
+                              </button>
+                              <button
+                                className="btn-ghost"
+                                style={{ fontSize: '0.72rem', padding: '2px 5px', lineHeight: 1 }}
+                                title="Move down"
+                                onClick={() => moveModel(m.code, 1)}
+                              >
+                                ▼
+                              </button>
                               <button
                                 className="btn-ghost"
                                 style={{ fontSize: '0.72rem', padding: '3px 8px' }}

@@ -14,9 +14,9 @@ import {
   fmtDateTime,
   statusTone,
   usd,
-} from '../../../../../packages/shared/src/components/admin/ui'
-import { useAdmin } from '../../AdminProvider'
-import { PaymentItem, PlanAdminView, UserDetail } from '../../types'
+} from '../../../../../../packages/shared/src/components/admin/ui'
+import { useAdmin } from '../../../AdminProvider'
+import { PaymentItem, PlanAdminView, UserDetail } from '../../../types'
 
 export default function UserDetailPage() {
   const { apiFetch, token } = useAdmin()

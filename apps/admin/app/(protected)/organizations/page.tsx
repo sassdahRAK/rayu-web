@@ -11,9 +11,9 @@ import {
   TableScroll,
   fmtDate,
   statusTone,
-} from '../../../../packages/shared/src/components/admin/ui'
-import { poolUsedPct, type Team } from '../../../../packages/shared/src/lib/team'
-import { useAdmin } from '../AdminProvider'
+} from '../../../../../packages/shared/src/components/admin/ui'
+import { poolUsedPct, type Team } from '../../../../../packages/shared/src/lib/team'
+import { useAdmin } from '../../AdminProvider'
 
 interface AdminTeam extends Team {
   memberCount: number
