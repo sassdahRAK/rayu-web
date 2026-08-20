@@ -61,7 +61,7 @@ Admin panel (rayu-web)  --PATCH /api/admin/*-->  MySQL  <--reads--  rayu-gateway
 
 ## Credits
 
-- **Definition:** `1 credit = tokensPerCredit = round(1e6 / baselineCreditsPer1M)` billable tokens at the reference model (`creditMultiplier = 1`). With the seeded `baselineCreditsPer1M` (e.g. `1`), one credit = 1,000,000 tokens. Cheaper models bill at a `<1` multiplier, so they consume proportionally fewer credits per token.
+- **Definition:** `1 credit = tokensPerCredit = round(1e6 / baselineCreditsPer1M)` billable tokens at the reference model (`creditMultiplier = 1`). With `baselineCreditsPer1M = 1000`, one credit = 1,000 tokens (i.e. 1,000 credits = 1M tokens). Cheaper models bill at a `<1` multiplier, so they consume proportionally fewer credits per token.
 - **Charge math (fine-grained):** the gateway accumulates **billable tokens** — a credit-weighted token count priced per bucket (see [How tokens are counted](#how-tokens-are-counted-hosted-credit-path)) — and derives credits by dividing:
 
   ```
@@ -69,7 +69,7 @@ Admin panel (rayu-web)  --PATCH /api/admin/*-->  MySQL  <--reads--  rayu-gateway
   credits        = billableTokens / tokensPerCredit   # fractional
   ```
 
-  A turn costs its **true proportional share** — it is **not** rounded up to a whole credit. A trivial "hi" (~12 billable tokens on deepseek-v4-flash) costs ~0.00001 credit, not a full 1M-token credit.
+  A turn costs its **true proportional share** — it is **not** rounded up to a whole credit. A trivial "hi" (~12 billable tokens on deepseek-v4-flash) costs ~0.012 credits.
 - **Where credits move:** only on the **hosted path** — `POST {gateway}/v1/chat/completions` (OpenAI-compatible) and `POST {gateway}/anthropic/v1/messages` (native Anthropic, used by the current `rayu-hosted` provider). The BYO-key transparent proxy (`POST {gateway}/v1/proxy`) **tracks usage but never charges credits** — the user pays their own provider.
 - **Period balance:** the Redis period counter (`cwperiod:<userId>`) stores **billable tokens** and depletes over the billing period. It resets at renewal (key TTL = time to `currentPeriodEnd`, plus a period-id guard that zeroes the counter when the billing period rolls over); no weekly reset. Top-up is the durable fallback when `topUpEnabled`.
 - **Field naming:** the canonical field is **`creditsPerPeriod`**. Legacy `creditsPerWeek` / `creditsPer5h` are removed from the CLI type and are no longer enforced (kept only as optional parse-compat in the backend `PlanLimits`).
@@ -94,12 +94,12 @@ request up to a whole coarse credit.
 Every hosted response's `usage` is normalized into `credits.Usage` and split into
 buckets priced independently by `credits.ModelRates` (built by `DeriveModelRates`):
 
-| Bucket | Source field(s) | Rate |
+| Bucket | Source field(s) | Rate (admin-configured per model) |
 |---|---|---|
 | **Input** (cache-miss / fresh prompt) | `prompt_tokens` − cache-read, or Anthropic `input_tokens` | `creditMultiplier` |
-| **Output** (completion) | `completion_tokens` / `output_tokens` | `creditMultiplier × outputPricePer1MCents / inputPricePer1MCents` (falls back to `creditMultiplier` when prices unset) |
-| **Cache read** (prompt prefix served from the provider's cache) | `prompt_cache_hit_tokens` / `cache_read_input_tokens` | `CacheHitBillingWeight` = **0.10** (a 90% discount) unless the model sets `cacheReadCreditMultiplier` |
-| **Cache write** (cache creation) | `cache_creation_input_tokens` | `creditMultiplier` unless `cacheWriteCreditMultiplier` is set (DeepSeek reports 0 here today) |
+| **Output** (completion) | `completion_tokens` / `output_tokens` | `outputCreditMultiplier` (explicit, not derived from prices) |
+| **Cache read** (prompt prefix served from the provider's cache) | `prompt_cache_hit_tokens` / `cache_read_input_tokens` | `cacheReadCreditMultiplier` (a ratio of input when `cacheReadMode = 'ratio'`, default 10%) |
+| **Cache write** (cache creation) | `cache_creation_input_tokens` | `cacheWriteCreditMultiplier` (explicit per model) |
 
 Provider shapes are reconciled first: OpenAI-compatible DeepSeek reports
 `prompt_cache_hit_tokens` / `prompt_cache_miss_tokens`; the Anthropic Messages
@@ -134,12 +134,12 @@ each request is a two-step reserve/settle:
 
 The **allowance is enforced in billable tokens**: `capBillable = creditsPerPeriod × tokensPerCredit`. Over cap → `429 {"reason":"period_limit"}` (with top-up fallback when enabled).
 
-### 4. Worked example — deepseek-v4-flash (`creditMultiplier = 0.33`, baseline = 1)
+### 4. Worked example — deepseek-v4-flash (`creditMultiplier = 0.33`, baseline = 1000)
 
-- Rates: Input = `0.33`, Output = `0.33 × 28/14 = 0.66`, CacheRead = `0.10`.
-- A "hi" using 20 fresh-input + 8 output tokens → `20×0.33 + 8×0.66 ≈ 12` billable tokens.
-- `tokensPerCredit = 1,000,000` ⇒ the turn costs **≈ 0.000012 credit** (and `/usage` shows `usedTokens += 12`).
-- The pre-fix `ceil(billable / 1e6 × baseline)` path charged **1 whole credit (1,000,000 tokens)** for that same "hi" — and again for each per-turn side query (e.g. memory retrieval / classifiers routed through the hosted provider) — which is the over-billing this model replaced.
+- Rates: Input = `0.33`, Output = `0.33`, CacheRead = `0.033` (10% of input).
+- A "hi" using 20 fresh-input + 8 output tokens → `20×0.33 + 8×0.33 ≈ 9` billable tokens.
+- `tokensPerCredit = 1,000` ⇒ the turn costs **≈ 0.009 credits**.
+- A typical agentic turn (20k fresh + 80k cache-hit + 2k output) → `20000×0.33 + 80000×0.033 + 2000×0.33 = 9,900` billable tokens → **≈ 9.9 credits**.
 
 ## Daily turn cap (`maxDailyTurns`)
 
