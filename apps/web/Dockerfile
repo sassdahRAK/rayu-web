@@ -14,8 +14,12 @@ WORKDIR /app
 
 ENV NODE_ENV=development
 
-# Install all workspace deps from root (turbo needs them all present).
+# Copy all workspace package.json files BEFORE npm install so npm resolves
+# workspace dependencies (apps/web, apps/admin, packages/shared) correctly.
 COPY package.json package-lock.json* ./
+COPY apps/web/package.json ./apps/web/
+COPY apps/admin/package.json ./apps/admin/
+COPY packages/shared/package.json ./packages/shared/
 RUN npm install --include=dev
 
 COPY . .
