@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { BarChart, Donut } from '../../../packages/shared/src/components/Charts'
+import { BarChart, Donut } from '../../../../packages/shared/src/components/Charts'
 import {
   CardSkeleton,
   EmptyState,
@@ -12,9 +12,9 @@ import {
   TableScroll,
   fmtDate,
   usd,
-} from '../../../packages/shared/src/components/admin/ui'
-import { useAdmin } from './AdminProvider'
-import { AdminAnalytics, AdminUser, UserList } from './types'
+} from '../../../../packages/shared/src/components/admin/ui'
+import { useAdmin } from '../AdminProvider'
+import { AdminAnalytics, AdminUser, UserList } from '../types'
 
 export default function OverviewPage() {
   const { apiFetch, token } = useAdmin()

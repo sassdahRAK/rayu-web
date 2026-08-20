@@ -11,9 +11,9 @@ import {
   fmtDate,
   statusTone,
   usd,
-} from '../../../../packages/shared/src/components/admin/ui'
-import { useAdmin } from '../AdminProvider'
-import { PaymentItem } from '../types'
+} from '../../../../../packages/shared/src/components/admin/ui'
+import { useAdmin } from '../../AdminProvider'
+import { PaymentItem } from '../../types'
 
 const STATUSES = ['all', 'paid', 'pending', 'failed'] as const
 
