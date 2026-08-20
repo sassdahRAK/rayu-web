@@ -1,19 +1,17 @@
-import { AdminProvider } from './AdminProvider'
-import { AdminShell } from './AdminShell'
+import { SessionProvider } from 'next-auth/react'
+import '@workspace/shared/styles/globals.css'
 
-// Admin is fully auth-gated + client-driven; never statically prerender.
 export const dynamic = 'force-dynamic'
 
-// Shared shell for every /admin/* route: one Rayu-session exchange, role gate,
-// sidebar + topbar. Individual pages just render content via useAdmin().
-export default function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+// Root layout: just the HTML shell + NextAuth session context.
+// Protected routes (everything except /sign-in) are wrapped in AdminShell
+// via the (protected)/layout.tsx route group.
+export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <AdminProvider>
-      <AdminShell>{children}</AdminShell>
-    </AdminProvider>
+    <html lang="en">
+      <body>
+        <SessionProvider>{children}</SessionProvider>
+      </body>
+    </html>
   )
 }
