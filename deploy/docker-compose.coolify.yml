@@ -163,17 +163,13 @@ services:
       NEXT_PUBLIC_RAYU_GATEWAY_URL: ${PUBLIC_GATEWAY_URL:?}
 
   # Admin panel — private, only accessible at admin.rayucode.com
+  # Uses email/password auth only (no Google OAuth, no NextAuth).
   # Coolify: assign domain https://admin.rayucode.com and point to port 3001.
   admin:
     build:
       context: ../rayu-web
       dockerfile: apps/admin/Dockerfile
       args:
-        NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?}
-        # admin.rayucode.com is the NEXTAUTH_URL for the admin app
-        NEXTAUTH_URL: ${PUBLIC_ADMIN_URL:?}
-        GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
-        GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
         NEXT_PUBLIC_RAYU_API_URL: ${PUBLIC_API_URL:?}
     restart: unless-stopped
     depends_on:
@@ -181,10 +177,6 @@ services:
     environment:
       NODE_ENV: production
       PORT: '3001'
-      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:?}
-      NEXTAUTH_URL: ${PUBLIC_ADMIN_URL:?}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
       NEXT_PUBLIC_RAYU_API_URL: ${PUBLIC_API_URL:?}
 
 volumes:

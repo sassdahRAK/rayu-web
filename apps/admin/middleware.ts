@@ -1,30 +1,14 @@
-import { authAdmin } from './auth'
-import { NextResponse } from 'next/server'
+import { NextResponse, type NextRequest } from 'next/server'
 
-export default authAdmin((req) => {
-  const { pathname } = req.nextUrl
-
-  // Allow sign-in and auth API routes
-  if (pathname.startsWith('/sign-in') || pathname.startsWith('/api/admin')) {
-    return NextResponse.next()
-  }
-
-  // Block non-admin routes on admin domain
-  // (everything except /sign-in and /api/admin requires admin session)
-  if (!req.auth?.user) {
-    const signIn = new URL('/sign-in', req.url)
-    signIn.searchParams.set('next', pathname)
-    return NextResponse.redirect(signIn)
-  }
-
-  const role = (req.auth.user as any)?.role
-  if (role !== 'admin' && role !== 'superadmin') {
-    return NextResponse.rewrite(new URL('/404', req.url))
-  }
-
+// Admin uses localStorage-based sessions (email + password login hits the
+// backend's /admin-login). There is NO NextAuth / Google OAuth on the admin app.
+// Auth gating happens client-side in AdminProvider/AdminShell — not here.
+export default function middleware(req: NextRequest) {
+  // Let everything through. The client-side AdminProvider checks localStorage
+  // for the admin session token and redirects to /sign-in if missing.
   return NextResponse.next()
-})
+}
 
 export const config = {
-  matcher: ['/((?!api|_next/static|_next/image|favicon.ico|robots\\.txt|sitemap\\.xml|.*\\.png$).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|robots\\.txt|sitemap\\.xml|.*\\.png$).*)'],
 }
