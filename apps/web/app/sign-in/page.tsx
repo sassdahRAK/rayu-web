@@ -1,6 +1,6 @@
 'use client'
 
-import { signIn, useSession } from 'next-auth/react'
+import { signIn, signOut, useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
@@ -9,25 +9,34 @@ import { RAYU_SESSION_KEY } from '../../../../packages/shared/src/lib/useRayuTok
 
 const ADMIN_SESSION_KEY = 'rayu_admin_session'
 
-function useIsAdminDomain() {
-  const [isAdmin, setIsAdmin] = useState(false)
-  useEffect(() => {
-    setIsAdmin(window.location.hostname.startsWith('admin.'))
-  }, [])
-  return isAdmin
+/**
+ * Detect admin domain synchronously so the first render is correct.
+ * Using useState(initializer) avoids the race condition where Google OAuth
+ * fires before the admin flag is set.
+ */
+function getIsAdminDomain(): boolean {
+  if (typeof window === 'undefined') return false
+  return window.location.hostname.startsWith('admin.')
 }
 
 export default function SignInPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
-  const isAdmin = useIsAdminDomain()
+  const [isAdmin] = useState(getIsAdminDomain)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  // If the user already signed in via Google, exchange for a Rayu session and
-  // send them to the dashboard. (Only for non-admin domain)
+  // On admin domain: kill any lingering NextAuth Google session so it never
+  // interferes with the email/password-only login flow.
+  useEffect(() => {
+    if (isAdmin && status === 'authenticated') {
+      void signOut({ redirect: false })
+    }
+  }, [isAdmin, status])
+
+  // User domain only: if already signed in via Google, exchange for Rayu session.
   useEffect(() => {
     if (isAdmin) return
     if (status !== 'authenticated' || !session?.idToken) return
@@ -78,7 +87,10 @@ export default function SignInPage() {
           throw new Error('Your account does not have administrator access.')
         }
         localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(data))
-        router.push('/admin')
+        // Full page load to /admin — not router.push which stays inside
+        // the user layout (header/footer/nav). window.location ensures the
+        // admin shell renders fresh without the marketing site chrome.
+        window.location.href = '/admin'
       } else {
         localStorage.setItem(RAYU_SESSION_KEY, JSON.stringify(data))
         router.push('/dashboard')
