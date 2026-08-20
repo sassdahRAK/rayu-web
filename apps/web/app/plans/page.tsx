@@ -50,7 +50,7 @@ const PLAN_FEATURES: Record<string, PricingFeature[]> = {
   ],
   pro: [
     { text: 'Rayu Hosted Proxy (No keys needed)',      included: true },
-    { text: '50 credits monthly allowance',            included: true },
+    { text: '50,000 credits monthly allowance',         included: true },
     { text: 'Unlimited daily turns & features',        included: true },
     { text: 'Collaborator swarms & subagent models',  included: true },
     { text: 'Native Image & Video generation tools',  included: true },
@@ -58,7 +58,7 @@ const PLAN_FEATURES: Record<string, PricingFeature[]> = {
   ],
   pro_plus: [
     { text: 'Rayu Hosted Proxy (No keys needed)',      included: true },
-    { text: '115 credits monthly allowance',           included: true },
+    { text: '115,000 credits monthly allowance',        included: true },
     { text: 'Unlimited daily turns & features',        included: true },
     { text: 'Collaborator swarms & subagent models',  included: true },
     { text: 'Native Image & Video generation tools',  included: true },
@@ -66,7 +66,7 @@ const PLAN_FEATURES: Record<string, PricingFeature[]> = {
   ],
   max: [
     { text: 'Rayu Hosted Proxy (No keys needed)',      included: true },
-    { text: '300 credits monthly allowance',           included: true },
+    { text: '300,000 credits monthly allowance',        included: true },
     { text: 'Unlimited daily turns & features',        included: true },
     { text: 'Collaborator swarms & subagent models',  included: true },
     { text: 'Native Image & Video generation tools',  included: true },
