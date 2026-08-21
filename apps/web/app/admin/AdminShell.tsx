@@ -5,15 +5,15 @@ import { usePathname } from 'next/navigation'
 import { useAdmin } from './AdminProvider'
 
 const NAV = [
-  { href: '/', label: 'Overview', icon: '◎', exact: true },
-  { href: '/analytics', label: 'Analytics', icon: '📈' },
-  { href: '/users', label: 'Users', icon: '👥' },
-  { href: '/organizations', label: 'Teams', icon: '🏢' },
-  { href: '/plans', label: 'Plans & Credits', icon: '🎚' },
-  { href: '/promo-codes', label: 'Promo Codes', icon: '🏷' },
-  { href: '/providers', label: 'Providers', icon: '🔌' },
-  { href: '/payments', label: 'Payments', icon: '💰' },
-  { href: '/feedback', label: 'Feedback', icon: '✉' },
+  { href: '/admin', label: 'Overview', icon: '◎', exact: true },
+  { href: '/admin/analytics', label: 'Analytics', icon: '📈' },
+  { href: '/admin/users', label: 'Users', icon: '👥' },
+  { href: '/admin/organizations', label: 'Teams', icon: '🏢' },
+  { href: '/admin/plans', label: 'Plans & Credits', icon: '🎚' },
+  { href: '/admin/promo-codes', label: 'Promo Codes', icon: '🏷' },
+  { href: '/admin/providers', label: 'Providers', icon: '🔌' },
+  { href: '/admin/payments', label: 'Payments', icon: '💰' },
+  { href: '/admin/feedback', label: 'Feedback', icon: '✉' },
 ]
 
 function isActive(pathname: string, href: string, exact?: boolean): boolean {

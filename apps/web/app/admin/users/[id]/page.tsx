@@ -68,7 +68,7 @@ export default function UserDetailPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      <Link href="/users" className="admin-nav-link" style={{ opacity: 0.7, width: 'fit-content' }}>
+      <Link href="/admin/users" className="admin-nav-link" style={{ opacity: 0.7, width: 'fit-content' }}>
         ← Back to users
       </Link>
 
