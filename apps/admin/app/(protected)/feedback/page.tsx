@@ -9,9 +9,9 @@ import {
   Skeleton,
   TableScroll,
   fmtDate,
-} from '../../../../packages/shared/src/components/admin/ui'
-import { useAdmin } from '../AdminProvider'
-import { FeedbackItem } from '../types'
+} from '../../../../../packages/shared/src/components/admin/ui'
+import { useAdmin } from '../../AdminProvider'
+import { FeedbackItem } from '../../types'
 
 const TYPES = ['all', 'bug', 'idea', 'other'] as const
 

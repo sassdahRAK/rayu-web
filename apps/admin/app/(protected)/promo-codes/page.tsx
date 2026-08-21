@@ -8,9 +8,9 @@ import {
   Panel,
   SectionHeader,
   fmtDateTime,
-} from '../../../../packages/shared/src/components/admin/ui'
-import { useAdmin } from '../AdminProvider'
-import { PromoCode } from '../types'
+} from '../../../../../packages/shared/src/components/admin/ui'
+import { useAdmin } from '../../AdminProvider'
+import { PromoCode } from '../../types'
 
 // Plans a code can be scoped to (empty selection = ALL plans). Mirrors the
 // backend PLAN_CODES; free is included for completeness though codes normally

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { BarChart, Donut, HBar, LineChart } from '../../../../packages/shared/src/components/Charts'
+import { BarChart, Donut, HBar, LineChart } from '../../../../../packages/shared/src/components/Charts'
 import {
   CardSkeleton,
   EmptyState,
@@ -9,9 +9,9 @@ import {
   StatCard,
   StatGrid,
   usd,
-} from '../../../../packages/shared/src/components/admin/ui'
-import { useAdmin } from '../AdminProvider'
-import { AdminAnalytics } from '../types'
+} from '../../../../../packages/shared/src/components/admin/ui'
+import { useAdmin } from '../../AdminProvider'
+import { AdminAnalytics } from '../../types'
 
 const RANGES = [7, 30, 90]
 

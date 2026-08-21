@@ -22,7 +22,10 @@ export default async function middleware(req: NextRequest) {
       pathname.startsWith('/admin') ||
       pathname.startsWith('/api')
     ) {
-      return NextResponse.next()
+      const res = NextResponse.next()
+      // Prevent search engines from indexing admin pages
+      res.headers.set('X-Robots-Tag', 'noindex, nofollow')
+      return res
     }
     // Everything else → /sign-in (auth is client-side via localStorage)
     return NextResponse.redirect(new URL('/sign-in', req.url))

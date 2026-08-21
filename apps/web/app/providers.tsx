@@ -1,23 +1,17 @@
 'use client'
 
 import { SessionProvider } from 'next-auth/react'
-import { useEffect, useState } from 'react'
 
 /**
- * On admin domain, do NOT mount SessionProvider — admin uses localStorage
- * sessions only. NextAuth's SessionProvider calls /api/auth/session which
- * uses NEXTAUTH_URL (rayucode.com) and causes cross-domain redirects.
+ * On the admin domain, admin uses localStorage sessions only.
+ * We still mount SessionProvider (so useSession() never returns undefined)
+ * but pass refetchInterval={0} and session={undefined} so it only makes
+ * one /api/auth/session call (which harmlessly returns null).
+ *
+ * Previously we stripped SessionProvider post-hydration on admin, which:
+ *  1. Caused useSession() to return undefined → destructure crash
+ *  2. Triggered React hydration mismatch (error #418)
  */
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [isAdmin, setIsAdmin] = useState(false)
-  const [mounted, setMounted] = useState(false)
-
-  useEffect(() => {
-    setIsAdmin(window.location.hostname.startsWith('admin.'))
-    setMounted(true)
-  }, [])
-
-  if (!mounted) return <>{children}</>
-  if (isAdmin) return <>{children}</>
-  return <SessionProvider>{children}</SessionProvider>
+  return <SessionProvider refetchInterval={0}>{children}</SessionProvider>
 }

@@ -10,9 +10,9 @@ import {
   SectionHeader,
   TableScroll,
   usd,
-} from '../../../../packages/shared/src/components/admin/ui'
-import { notifyGatewayConfigChanged, type ConfigChangeReason } from '../../../../packages/shared/src/lib/gatewayNotify'
-import { useAdmin } from '../AdminProvider'
+} from '../../../../../packages/shared/src/components/admin/ui'
+import { notifyGatewayConfigChanged, type ConfigChangeReason } from '../../../../../packages/shared/src/lib/gatewayNotify'
+import { useAdmin } from '../../AdminProvider'
 import {
   AppSettings,
   CreditProjection,
@@ -21,7 +21,7 @@ import {
   PlanAdminView,
   PlanModelOption,
   PlansResponse,
-} from '../types'
+} from '../../types'
 
 /**
  * Plans & Credits — one page for everything that decides what a customer gets

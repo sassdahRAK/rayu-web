@@ -12,9 +12,9 @@ import {
   TableScroll,
   fmtDate,
   statusTone,
-} from '../../../../packages/shared/src/components/admin/ui'
-import { useAdmin } from '../AdminProvider'
-import { AdminUser, UserList } from '../types'
+} from '../../../../../packages/shared/src/components/admin/ui'
+import { useAdmin } from '../../AdminProvider'
+import { AdminUser, UserList } from '../../types'
 
 const STATUSES = ['all', 'active', 'suspended', 'banned'] as const
 const ACTIVITY = ['all', 'active', 'inactive'] as const
