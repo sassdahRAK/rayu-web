@@ -48,7 +48,7 @@ services:
       RAYU_PROVIDER_SECRET: ${RAYU_PROVIDER_SECRET}
       RAYU_ACCESS_TTL: '3600'
       RAYU_REFRESH_TTL: '2592000'
-      WEB_ORIGIN: ${PUBLIC_SITE_URL}
+      WEB_ORIGIN: ${PUBLIC_SITE_URL},https://admin.rayucode.com
       # Hosted catalog (providers + models) is ADMIN-OWNED and is NOT seeded by
       # default: a fresh deployment starts with an empty catalog and the CLI shows
       # no hosted models until an admin adds them in the dashboard. Set
