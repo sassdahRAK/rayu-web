@@ -14,6 +14,9 @@
     "build:web": "turbo build --filter=web",
     "build:admin": "turbo build --filter=admin"
   },
+  "dependencies": {
+    "next": "^15.1.6"
+  },
   "devDependencies": {
     "@types/diff": "^5.2.3",
     "@types/dom-speech-recognition": "^0.0.4",
