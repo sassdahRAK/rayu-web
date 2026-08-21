@@ -3,6 +3,5 @@
   "framework": "nextjs",
   "buildCommand": "turbo build --filter=web --force",
   "installCommand": "npm install",
-  "regions": ["iad1"],
-  "rootDirectory": "apps/web"
+  "regions": ["iad1"]
 }
