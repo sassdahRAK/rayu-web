@@ -51,6 +51,7 @@
     "@radix-ui/react-tooltip": "^1.2.16",
     "@tanstack/react-virtual": "^3.14.9",
     "@uiw/codemirror-theme-vscode": "^4.25.11",
+    "@unocss/postcss": "^66.7.5",
     "@unocss/reset": "^66.7.5",
     "@webcontainer/api": "1.6.1-internal.1",
     "@xterm/addon-fit": "^0.10.0",
@@ -102,6 +103,9 @@
     "unist-util-visit": "^5.1.0",
     "use-debounce": "^10.1.1",
     "util": "^0.12.5",
+    "autoprefixer": "^10.5.2",
+    "postcss": "^8.5.16",
+    "tailwindcss": "^3.4.19",
     "zod": "^3.25.76",
     "zustand": "^5.0.14"
   },
@@ -118,14 +122,10 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/react-window": "^1.8.8",
-    "@unocss/postcss": "^66.7.5",
-    "autoprefixer": "^10.5.2",
     "eslint": "8.57.1",
     "eslint-config-next": "15.5.19",
     "fast-glob": "^3.3.3",
-    "postcss": "^8.5.16",
     "sass": "^1.102.0",
-    "tailwindcss": "^3.4.19",
     "typescript": "^5.6.0",
     "unocss": "^66.7.5"
   }
