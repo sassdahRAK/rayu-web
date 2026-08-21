@@ -10,3 +10,4 @@ coverage
 next-env.d.ts.bak
 rayu-web/.env
 .vercel
+.turbo/
