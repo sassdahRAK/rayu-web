@@ -12,6 +12,7 @@ const NAV = [
   { href: '/plans', label: 'Plans & Credits', icon: '🎚' },
   { href: '/promo-codes', label: 'Promo Codes', icon: '🏷' },
   { href: '/providers', label: 'Providers', icon: '🔌' },
+  { href: '/model-order', label: 'Model Order', icon: '⇅' },
   { href: '/payments', label: 'Payments', icon: '💰' },
   { href: '/feedback', label: 'Feedback', icon: '✉' },
 ]
