@@ -1,10 +1,7 @@
-import Link from 'next/link'
-import Image from 'next/image'
 import type { Metadata } from 'next'
 import Script from 'next/script'
 import './globals.css'
-import NavAuth from './components/NavAuth'
-import GithubStars from './components/GithubStars'
+import SiteChrome from './components/SiteChrome'
 import { Providers } from './providers'
 import { getOrganizationSchema, getWebsiteSchema } from '@/lib/structured-data'
 
@@ -86,6 +83,13 @@ export default function WebLayout({
     <Providers>
       <html lang="en">
         <body>
+          {/* Blocking script: sets data-admin before React hydrates so
+              SiteChrome can SSR-match the admin layout without hydration errors */}
+          <script
+            dangerouslySetInnerHTML={{
+              __html: `if(location.hostname.startsWith('admin.'))document.body.dataset.admin='1'`,
+            }}
+          />
           <Script
             id="schema-org-organization"
             type="application/ld+json"
@@ -96,47 +100,7 @@ export default function WebLayout({
             type="application/ld+json"
             dangerouslySetInnerHTML={{ __html: websiteJson }}
           />
-          <div className="site">
-            <header className="nav">
-              <Link href="/" className="nav-logo" style={{ display: 'flex', alignItems: 'center' }}>
-                <Image
-                  src="/rayucode-logo.png"
-                  alt="RAYU Code"
-                  width={80}
-                  height={80}
-                  style={{ width: '80px', height: '80px', borderRadius: '12px' }}
-                  priority
-                />
-              </Link>
-              <ul className="nav-links" style={{ marginLeft: '2.5rem', marginRight: 'auto' }}>
-                <li><Link href="/plans">Plans</Link></li>
-                <li><Link href="/docs">Docs</Link></li>
-                <li><Link href="/changelog">Changelog</Link></li>
-              </ul>
-              <div className="nav-actions">
-                <GithubStars />
-                <NavAuth />
-              </div>
-            </header>
-            {children}
-            <footer style={{
-              borderTop: '1px solid var(--border)',
-              padding: '2rem 0',
-              marginTop: '4rem',
-              textAlign: 'center'
-            }}>
-              <Image
-                src="/rayucode-logo.png"
-                alt="RAYU Code"
-                width={64}
-                height={64}
-                style={{ marginBottom: '0.75rem' }}
-              />
-              <p style={{ opacity: 0.6, fontSize: '0.9rem' }}>
-                © 2026 RAYU · Open source under MIT License
-              </p>
-            </footer>
-          </div>
+          <SiteChrome>{children}</SiteChrome>
         </body>
       </html>
     </Providers>

@@ -71,6 +71,12 @@ body::after {
   z-index: 1;
 }
 
+/* Hide marketing chrome on admin domain (set by blocking script in layout) */
+body[data-admin="1"] .nav,
+body[data-admin="1"] footer {
+  display: none;
+}
+
 a {
   color: inherit;
   text-decoration: none;

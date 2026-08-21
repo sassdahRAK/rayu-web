@@ -10,13 +10,13 @@ import { RAYU_SESSION_KEY } from '../../../../packages/shared/src/lib/useRayuTok
 const ADMIN_SESSION_KEY = 'rayu_admin_session'
 
 /**
- * Detect admin domain synchronously so the first render is correct.
- * Using useState(initializer) avoids the race condition where Google OAuth
- * fires before the admin flag is set.
+ * Detect admin domain synchronously. The blocking script in layout.tsx
+ * sets document.body.dataset.admin='1' before React hydrates, so this
+ * initializer matches the DOM React sees — no hydration mismatch.
  */
 function getIsAdminDomain(): boolean {
-  if (typeof window === 'undefined') return false
-  return window.location.hostname.startsWith('admin.')
+  if (typeof document === 'undefined') return false
+  return document.body?.dataset?.admin === '1'
 }
 
 export default function SignInPage() {
