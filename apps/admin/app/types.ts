@@ -307,6 +307,8 @@ export interface HostedModel {
   /** Whether tool/function calling may be sent to this model. */
   supportsTools: boolean
   enabled: boolean
+  /** Display order in the CLI model picker (lower = first). Set by PUT /admin/models/reorder. */
+  sortOrder?: number
 }
 
 export interface AppSettings {
