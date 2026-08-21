@@ -8,6 +8,7 @@ declare module 'js-cookie' {
   }
   interface CookiesStatic {
     get(name: string): string | undefined
+    get(): Record<string, string>
     getJSON(name: string): any
     set(name: string, value: string, options?: CookieAttributes): void
     remove(name: string, options?: CookieAttributes): void

@@ -10,7 +10,7 @@ const logger = createScopedLogger('CodeBlock');
 interface CodeBlockProps {
   className?: string;
   code: string;
-  language?: BundledLanguage | SpecialLanguage;
+  language?: BundledLanguage | SpecialLanguage | string;
   theme?: 'light-plus' | 'dark-plus';
   disableCopy?: boolean;
 }
@@ -45,7 +45,7 @@ export const CodeBlock = memo(
       logger.trace(`Language = ${effectiveLanguage}`);
 
       const processCode = async () => {
-        setHTML(await codeToHtml(code, { lang: effectiveLanguage, theme }));
+        setHTML(await codeToHtml(code, { lang: effectiveLanguage as BundledLanguage, theme }));
       };
 
       processCode();

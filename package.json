@@ -33,7 +33,7 @@
     "@types/js-cookie": "^3.0.6",
     "@types/path-browserify": "^1.0.3",
     "@types/react-window": "^1.8.8",
-    "turbo": "^2.3.0"
+    "turbo": "^2.10.11"
   },
   "packageManager": "npm@10.9.0"
 }
