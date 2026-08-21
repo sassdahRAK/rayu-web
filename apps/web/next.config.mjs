@@ -13,9 +13,10 @@ const nextConfig = {
     webpackMemoryOptimizations: true,
   },
   webpack: (config, { isServer, dev, webpack }) => {
-    // Map @/lib/* and @/components/* to shared package
+    // Map @/lib/* and @/components/* to shared package, and ~ to studio
     config.resolve.alias = {
       ...config.resolve.alias,
+      '~': path.resolve(__dirname, 'studio'),
       '@/lib': path.resolve(__dirname, '../../packages/shared/src/lib'),
       '@/components': path.resolve(__dirname, '../../packages/shared/src/components'),
     }
