@@ -110,7 +110,7 @@ export default function AdminOrganizationDetailPage() {
         subtitle={org ? `/${org.slug} · ${billingStatusLabel(org)}` : undefined}
         actions={
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <Link href="/organizations" className="btn-ghost" style={{ padding: '6px 14px' }}>
+            <Link href="/admin/organizations" className="btn-ghost" style={{ padding: '6px 14px' }}>
               All teams
             </Link>
             <button className="btn-ghost" disabled={busy} onClick={() => setPending('renew')}>
