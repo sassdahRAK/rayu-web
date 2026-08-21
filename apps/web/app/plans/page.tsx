@@ -4,9 +4,6 @@ import { useEffect, useState, useMemo } from 'react'
 import { apiUrl } from '../../../../packages/shared/src/lib/config'
 import { Plan, sortPlans } from '../../../../packages/shared/src/lib/plans'
 
-/* ─────────────────────────────────────────
-   Plan metadata (static content, not prices)
-───────────────────────────────────────── */
 interface PricingFeature {
   text: string
   included: boolean
@@ -74,19 +71,21 @@ const PLAN_FEATURES: Record<string, PricingFeature[]> = {
   ],
 }
 
-/* ─────────────────────────────────────────
-   Helpers
-───────────────────────────────────────── */
 function formatPrice(priceCents: number): string {
   if (priceCents === 0) return 'Free'
   const d = priceCents / 100
   return d % 1 === 0 ? `$${d}` : `$${d.toFixed(2)}`
 }
 
-/* ─────────────────────────────────────────
-   PricingCard
-───────────────────────────────────────── */
-function PricingCard({ plan, isPopular }: { plan: Plan; isPopular?: boolean }) {
+type CardPosition = 'first' | 'middle' | 'last'
+
+const CARD_POSITION_CLASSES: Record<CardPosition, string> = {
+  first:  'rounded-xl border border-[color:var(--border)] md:rounded-r-none md:rounded-l-xl md:border-r-0',
+  middle: 'rounded-xl border border-[color:var(--border)] shadow-[0_0_40px_rgba(0,255,136,0.06)] z-[2] md:rounded-xl md:border-[color:var(--border-bright)] md:border-r-0 md:-my-4 md:py-12',
+  last:   'rounded-xl border border-[color:var(--border)] md:rounded-l-none md:rounded-r-xl md:border-l-0',
+}
+
+function PricingCard({ plan, isPopular, position }: { plan: Plan; isPopular?: boolean; position: CardPosition }) {
   const isFree = plan.code === 'free'
   const isEnterprise = plan.code === 'enterprise'
   const isAvailable = plan.availability === 'active'
@@ -104,41 +103,59 @@ function PricingCard({ plan, isPopular }: { plan: Plan; isPopular?: boolean }) {
   const desc = PLAN_DESCRIPTIONS[plan.code] ?? ''
 
   return (
-    <div className={isPopular ? 'pricing-card pricing-card--popular' : 'pricing-card'}>
-      {isPopular && <span className="pricing-badge">★ Most Popular</span>}
+    <div
+      className={`relative flex flex-col px-7 py-8 transition-[border-color,box-shadow] duration-200 ${
+        isPopular ? 'bg-[color:var(--bg3)]' : 'bg-[color:var(--bg2)]'
+      } ${CARD_POSITION_CLASSES[position]}`}
+    >
+      {isPopular && (
+        <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[color:var(--green)] px-3.5 py-1 text-[0.7rem] font-extrabold uppercase tracking-[0.12em] text-[#030507]">
+          ★ Most Popular
+        </span>
+      )}
 
-      <h3 style={{ fontSize: '1.3rem', fontWeight: 700, marginBottom: '0.4rem' }}>{plan.name}</h3>
-      <p style={{ fontSize: '0.9rem', color: 'var(--muted)', marginBottom: '1.25rem', minHeight: '2.5rem' }}>{desc}</p>
+      <h3 className="mb-[0.4rem] text-[1.3rem] font-bold">{plan.name}</h3>
+      <p className="mb-5 min-h-[2.5rem] text-[0.9rem] text-[color:var(--muted)]">{desc}</p>
 
-      <div style={{ marginBottom: '1.5rem' }}>
-        <span style={{ fontSize: '2.5rem', fontWeight: 900, color: '#fff' }}>{priceLabel}</span>
+      <div className="mb-6">
+        <span className="text-[2.5rem] font-black text-white">{priceLabel}</span>
         {!isFree && !isEnterprise && (
-          <span style={{ fontSize: '0.9rem', color: 'var(--muted)', marginLeft: '4px' }}>/mo</span>
+          <span className="ml-1 text-[0.9rem] text-[color:var(--muted)]">/mo</span>
         )}
       </div>
 
-      <div style={{ marginBottom: '1.5rem' }}>
+      <div className="mb-6">
         {ctaHref ? (
           <a
             href={ctaHref}
-            className={isPopular ? 'btn-primary' : 'btn-ghost'}
-            style={{ width: '100%', textAlign: 'center', padding: '0.7rem 1rem' }}
+            className={`w-full py-[0.7rem] px-4 text-center ${isPopular ? 'btn-primary' : 'btn-ghost'}`}
           >
             {ctaLabel} →
           </a>
         ) : (
-          <button className="btn-ghost" disabled style={{ width: '100%', opacity: 0.4 }}>
+          <button className="btn-ghost w-full opacity-40" disabled>
             {ctaLabel}
           </button>
         )}
       </div>
 
-      <div style={{ height: '1px', background: 'var(--border)', marginBottom: '1.25rem' }} />
+      <div className="mb-5 h-px bg-[color:var(--border)]" />
 
-      <ul className="pricing-features">
+      <ul className="m-0 flex flex-1 list-none flex-col gap-[0.6rem] p-0">
         {features.map((f) => (
-          <li key={f.text} className={f.included ? '' : 'excluded'}>
-            <span className={f.included ? 'check' : 'cross'}>{f.included ? '✓' : '✗'}</span>
+          <li
+            key={f.text}
+            className={`flex items-start gap-[0.6rem] text-[0.95rem] leading-[1.4] ${
+              f.included ? '' : 'opacity-[0.35] line-through'
+            }`}
+          >
+            <span
+              className={`mt-0.5 shrink-0 ${
+                f.included ? 'text-[color:var(--green)]' : 'text-[color:var(--muted)] opacity-40'
+              }`}
+            >
+              {f.included ? '✓' : '✗'}
+            </span>
             <span>{f.text}</span>
           </li>
         ))}
@@ -147,24 +164,18 @@ function PricingCard({ plan, isPopular }: { plan: Plan; isPopular?: boolean }) {
   )
 }
 
-/* ─────────────────────────────────────────
-   Section label
-───────────────────────────────────────── */
-function SectionLabel({ icon, children }: { icon: string; children: React.ReactNode }) {
+function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1rem', marginBottom: '2rem' }}>
-      <div style={{ height: '1px', flex: 1, maxWidth: '80px', background: 'var(--border)' }} />
-      <span className="section-eyebrow" style={{ marginBottom: 0 }}>
-        {icon} {children}
+    <div className="mb-8 flex items-center justify-center gap-4">
+      <div className="h-px max-w-[80px] flex-1 bg-[color:var(--border)]" />
+      <span className="section-eyebrow !mb-0">
+        {children}
       </span>
-      <div style={{ height: '1px', flex: 1, maxWidth: '80px', background: 'var(--border)' }} />
+      <div className="h-px max-w-[80px] flex-1 bg-[color:var(--border)]" />
     </div>
   )
 }
 
-/* ─────────────────────────────────────────
-   Page
-───────────────────────────────────────── */
 export default function PlansPage() {
   const [plans, setPlans] = useState<Plan[]>([])
   const [loading, setLoading] = useState(true)
@@ -208,17 +219,17 @@ export default function PlansPage() {
 
   if (loading) {
     return (
-      <div className="container" style={{ textAlign: 'center', paddingTop: '6rem' }}>
-        <p style={{ color: 'var(--green)', fontSize: '1rem' }}>Loading plans...</p>
+      <div className="container pt-24 text-center">
+        <p className="text-base text-[color:var(--green)]">Loading plans...</p>
       </div>
     )
   }
 
   if (error) {
     return (
-      <div className="container" style={{ textAlign: 'center', paddingTop: '6rem' }}>
-        <h2 style={{ marginBottom: '1rem' }}>Could not load pricing</h2>
-        <p style={{ color: 'var(--muted)', marginBottom: '1.5rem' }}>
+      <div className="container pt-24 text-center">
+        <h2 className="mb-4">Could not load pricing</h2>
+        <p className="mb-6 text-[color:var(--muted)]">
           Our pricing information is unavailable right now. Please try again shortly.
         </p>
         <button onClick={() => setRetry(c => c + 1)} className="btn-ghost">Retry</button>
@@ -227,40 +238,50 @@ export default function PlansPage() {
   }
 
   return (
-    <main className="container" style={{ maxWidth: '1100px' }}>
+    <main className="container !max-w-[1100px]">
       {/* Header */}
-      <div className="reveal" style={{ textAlign: 'center', marginBottom: '4rem' }}>
+      <div className="reveal mb-16 text-center">
         <span className="section-eyebrow">Pricing</span>
-        <h1 style={{ marginTop: '0.5rem', marginBottom: '1rem' }}>Simple, transparent pricing</h1>
-        <p style={{ color: 'var(--muted)', fontSize: '1.1rem', maxWidth: '480px', margin: '0 auto' }}>
+        <h1 className="mb-4 mt-2">Simple, transparent pricing</h1>
+        <p className="mx-auto max-w-[480px] text-[1.1rem] text-[color:var(--muted)]">
           No hidden fees. No surprises. Cancel anytime.
         </p>
       </div>
 
       {/* BYOK Tiers */}
-      <section style={{ marginBottom: '5rem' }}>
-        <SectionLabel icon="🔑">Bring Your Own Key (BYOK)</SectionLabel>
-        <div className="pricing-grid">
-          {byokPlans.map((plan) => (
-            <PricingCard key={plan.code} plan={plan} isPopular={plan.code === 'basic'} />
+      <section className="mb-20">
+        <SectionLabel>Bring Your Own Key (BYOK)</SectionLabel>
+        <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3 md:gap-0">
+          {byokPlans.map((plan, i) => (
+            <PricingCard
+              key={plan.code}
+              plan={plan}
+              isPopular={plan.code === 'basic'}
+              position={i === 0 ? 'first' : i === byokPlans.length - 1 ? 'last' : 'middle'}
+            />
           ))}
         </div>
       </section>
 
       {/* Hosted Tiers */}
-      <section style={{ marginBottom: '4rem' }}>
-        <SectionLabel icon="🖥">Rayu Hosted — No API Key Required</SectionLabel>
-        <div className="pricing-grid">
-          {hostedPlans.map((plan) => (
-            <PricingCard key={plan.code} plan={plan} isPopular={plan.code === 'pro_plus'} />
+      <section className="mb-16">
+        <SectionLabel>Rayu Hosted — No API Key Required</SectionLabel>
+        <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3 md:gap-0">
+          {hostedPlans.map((plan, i) => (
+            <PricingCard
+              key={plan.code}
+              plan={plan}
+              isPopular={plan.code === 'pro_plus'}
+              position={i === 0 ? 'first' : i === hostedPlans.length - 1 ? 'last' : 'middle'}
+            />
           ))}
         </div>
       </section>
 
       {/* Footer note */}
-      <p style={{ textAlign: 'center', fontSize: '0.9rem', color: 'var(--muted)', marginTop: '3rem' }}>
+      <p className="mt-12 text-center text-[0.9rem] text-[color:var(--muted)]">
         All plans include access to the Rayu CLI. Credits are consumed when using hosted Rayu proxy models.{' '}
-        <a href="/docs" style={{ color: 'var(--green)', textDecoration: 'underline' }}>Learn more</a>
+        <a href="/docs" className="text-[color:var(--green)] underline">Learn more</a>
       </p>
     </main>
   )
