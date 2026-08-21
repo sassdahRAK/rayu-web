@@ -16,7 +16,6 @@ export default async function middleware(req: NextRequest) {
 
   // ─── Admin domain: no NextAuth, just route gating ───
   if (isAdminDomain) {
-    // Allow /sign-in, /admin/*, /api/* through
     if (
       pathname.startsWith('/sign-in') ||
       pathname.startsWith('/admin') ||
@@ -36,7 +35,6 @@ export default async function middleware(req: NextRequest) {
   const authMiddleware = auth((authReq) => {
     const p = authReq.nextUrl.pathname
 
-    // Block /admin routes on main domain
     if (p.startsWith('/admin')) {
       return NextResponse.rewrite(new URL('/404', authReq.url))
     }

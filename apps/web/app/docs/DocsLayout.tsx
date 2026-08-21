@@ -17,60 +17,25 @@ export default function DocsLayout({
   activeSlug: string
 }) {
   return (
-    <div style={{ display: 'flex', minHeight: 'calc(100vh - 64px)' }}>
+    <div className="flex min-h-[calc(100vh-64px)]">
       {/* Sidebar */}
-      <aside style={{
-        width: '300px',
-        borderRight: '1px solid var(--border)',
-        backgroundColor: 'rgba(3, 5, 7, 0.4)',
-        backdropFilter: 'blur(8px)',
-        padding: '2.5rem 2rem',
-        overflowY: 'auto',
-        position: 'sticky',
-        top: '64px',
-        height: 'calc(100vh - 64px)',
-        flexShrink: 0,
-      }}>
-        <div style={{
-          fontFamily: 'Orbitron, sans-serif',
-          fontSize: '0.85rem',
-          fontWeight: 'bold',
-          letterSpacing: '2px',
-          color: 'var(--green)',
-          marginBottom: '2rem',
-          textTransform: 'uppercase',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-        }}>
-          <span style={{
-            width: '6px',
-            height: '6px',
-            borderRadius: '50%',
-            backgroundColor: 'var(--green)',
-            boxShadow: '0 0 6px var(--green)',
-          }} />
+      <aside className="w-[300px] shrink-0 sticky top-16 h-[calc(100vh-64px)] overflow-y-auto border-r border-[color:var(--border)] bg-[rgba(3,5,7,0.4)] backdrop-blur-[8px] px-8 py-10">
+        <div className="mb-8 flex items-center gap-2 font-[Orbitron,sans-serif] text-[0.85rem] font-bold uppercase tracking-[2px] text-[color:var(--green)]">
+          <span className="h-[6px] w-[6px] rounded-full bg-[color:var(--green)] shadow-[0_0_6px_var(--green)]" />
           Documentation
         </div>
-        <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
           {docs.map(doc => {
             const isActive = doc.slug === activeSlug
             return (
               <li key={doc.slug}>
                 <Link
                   href={`/docs/${doc.slug}`}
-                  style={{
-                    display: 'block',
-                    color: isActive ? '#ffffff' : 'var(--text)',
-                    textDecoration: 'none',
-                    fontSize: '0.9rem',
-                    fontWeight: isActive ? '600' : '400',
-                    padding: '8px 12px',
-                    borderRadius: '6px',
-                    borderLeft: isActive ? '2px solid var(--green)' : '2px solid transparent',
-                    backgroundColor: isActive ? 'rgba(0, 255, 136, 0.06)' : 'transparent',
-                    transition: 'all 0.2s ease',
-                  }}
+                  className={`block rounded-md border-l-2 px-3 py-2 text-[0.9rem] no-underline transition-all duration-200 ${
+                    isActive
+                      ? 'border-[color:var(--green)] bg-[rgba(0,255,136,0.06)] font-semibold text-white'
+                      : 'border-transparent font-normal text-[color:var(--text)]'
+                  }`}
                 >
                   {doc.title}
                 </Link>
@@ -81,13 +46,8 @@ export default function DocsLayout({
       </aside>
 
       {/* Content Area */}
-      <main style={{
-        flexGrow: 1,
-        padding: '3rem 4rem 5rem 4rem',
-        maxWidth: '960px',
-        overflowY: 'auto',
-      }}>
-        <div style={{ position: 'relative', zIndex: 10 }}>
+      <main className="max-w-[960px] grow overflow-y-auto px-16 pb-20 pt-12">
+        <div className="relative z-10">
           {children}
         </div>
       </main>
