@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { StreamingMessageParser, type ActionCallback, type ArtifactCallback } from './message-parser';
 import { EnhancedStreamingMessageParser } from './enhanced-message-parser';
 

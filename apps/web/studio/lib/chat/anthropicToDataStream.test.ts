@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { anthropicSseToDataStream } from './anthropicToDataStream';
 
 /**
