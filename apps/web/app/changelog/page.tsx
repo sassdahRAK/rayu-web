@@ -21,8 +21,8 @@ export default function ChangelogPage() {
   }
 
   return (
-    <div className="container" style={{ maxWidth: '960px', padding: '4rem 2.5rem' }}>
-      <div style={{ position: 'relative', zIndex: 10 }}>
+    <div className="relative z-[2] mx-auto max-w-[960px] px-10 py-16">
+      <div className="relative z-10">
         <DocsRenderer content={content} />
       </div>
     </div>

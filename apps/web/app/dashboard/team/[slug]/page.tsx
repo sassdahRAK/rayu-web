@@ -375,10 +375,12 @@ export default function TeamDetailPage() {
 
   if (status === 'unauthenticated') {
     return (
-      <main className="container">
-        <span className="section-eyebrow">TEAM</span>
-        <h1 style={{ marginTop: '0.5rem' }}>Team</h1>
-        <p style={{ opacity: 0.6 }}>Please sign in to view this team.</p>
+      <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
+        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">
+          TEAM
+        </span>
+        <h1 className="mt-2">Team</h1>
+        <p className="opacity-60">Please sign in to view this team.</p>
       </main>
     )
   }
@@ -393,13 +395,13 @@ export default function TeamDetailPage() {
   const pct = poolUsedPct(pool)
 
   return (
-    <main className="container">
-      <div style={{ marginBottom: '1.25rem' }}>
-        <Link href="/dashboard/team" style={{ fontSize: '0.8rem', opacity: 0.6 }}>
+    <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
+      <div className="mb-5">
+        <Link href="/dashboard/team" className="text-[0.8rem] opacity-60">
           ← All teams
         </Link>
-        <h1 style={{ marginTop: '0.6rem', marginBottom: '0.3rem' }}>{team?.name ?? slug}</h1>
-        <p style={{ opacity: 0.55, margin: 0, fontSize: '0.85rem' }}>
+        <h1 className="mt-[0.6rem] mb-[0.3rem]">{team?.name ?? slug}</h1>
+        <p className="opacity-55 m-0 text-[0.85rem]">
           /{slug}
           {team?.ssoDomain ? ` · auto-join ${team.ssoDomain}` : ' · invite only'}
           {team ? ` · ${billingStatusLabel(team)}` : ''}
@@ -407,46 +409,45 @@ export default function TeamDetailPage() {
       </div>
 
       {(error || authError) && (
-        <div className="card" style={{ borderColor: 'var(--red)', background: 'rgba(255,51,102,0.05)', marginBottom: '1.25rem' }}>
-          <p style={{ color: 'var(--red)', margin: 0 }}>{error || authError}</p>
+        <div className="relative overflow-hidden border border-[var(--red)] bg-[rgba(255,51,102,0.05)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+          <p className="text-[var(--red)] m-0">{error || authError}</p>
         </div>
       )}
       {notice && (
-        <div className="card" style={{ borderColor: 'var(--green)', background: 'var(--green-glow)', marginBottom: '1.25rem' }}>
-          <p style={{ color: 'var(--green)', margin: 0 }}>{notice}</p>
+        <div className="relative overflow-hidden border border-[var(--green)] bg-[var(--green-glow)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+          <p className="text-[var(--green)] m-0">{notice}</p>
         </div>
       )}
 
       {!team ? (
-        <p style={{ opacity: 0.5 }}>Loading…</p>
+        <p className="opacity-50">Loading…</p>
       ) : (
         <>
           {/* CREDIT POOL */}
-          <div className="card" style={{ marginBottom: '1.25rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <span style={{ fontFamily: 'Orbitron, sans-serif', fontSize: '0.95rem' }}>Shared credit pool</span>
-              <span style={{ fontSize: '0.78rem', opacity: 0.5 }}>
+          <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+            <div className="flex justify-between items-baseline flex-wrap gap-2">
+              <span className="font-[Orbitron,sans-serif] text-[0.95rem]">Shared credit pool</span>
+              <span className="text-[0.78rem] opacity-50">
                 {team.plan ? `${team.plan.name} · ${usd(team.plan.priceCents)}/mo` : 'no plan yet'}
               </span>
             </div>
-            <div style={{ marginTop: '0.9rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'DM Mono, monospace', fontSize: '0.85rem', marginBottom: 4 }}>
+            <div className="mt-[0.9rem]">
+              <div className="flex justify-between font-['DM_Mono',monospace] text-[0.85rem] mb-1">
                 <span>
                   {(pool?.usedCredits ?? 0).toLocaleString()} / {teamAllowance(pool).toLocaleString()} credits used
                 </span>
-                <span style={{ opacity: 0.6 }}>{pct.toFixed(0)}%</span>
+                <span className="opacity-60">{pct.toFixed(0)}%</span>
               </div>
-              <div style={{ height: 8, background: 'var(--bg3)', borderRadius: 4, overflow: 'hidden' }}>
+              <div className="h-2 bg-[var(--bg3)] rounded overflow-hidden">
                 <div
+                  className="h-full [transition:width_0.3s_ease]"
                   style={{
                     width: `${pct}%`,
-                    height: '100%',
                     background: pct >= 90 ? 'var(--red)' : pct >= 75 ? '#f5a623' : 'var(--green)',
-                    transition: 'width .3s ease',
                   }}
                 />
               </div>
-              <div style={{ fontSize: '0.78rem', opacity: 0.55, marginTop: 8 }}>
+              <div className="text-[0.78rem] opacity-[0.55] mt-2">
                 {split.total.toLocaleString()} credits left for the whole team
                 {pool?.periodEnd ? ` · renews ${new Date(pool.periodEnd).toLocaleDateString()}` : ''}
                 {' · '}
@@ -457,7 +458,7 @@ export default function TeamDetailPage() {
                   differently: the plan's allowance renews, purchased credits do
                   not — they expire with this period. */}
               {(pool?.extraCredits ?? 0) > 0 && (
-                <div style={{ fontSize: '0.78rem', opacity: 0.7, marginTop: 6 }}>
+                <div className="text-[0.78rem] opacity-70 mt-1.5">
                   {split.plan.toLocaleString()} from the {team.plan?.name ?? 'team'} plan ·{' '}
                   <strong>{split.purchased.toLocaleString()} purchased</strong>
                   {pool?.periodEnd
@@ -466,13 +467,13 @@ export default function TeamDetailPage() {
                 </div>
               )}
               {isOverAllocated(team.members, pool) && (
-                <div style={{ fontSize: '0.78rem', color: '#f5a623', marginTop: 6 }}>
+                <div className="text-[0.78rem] text-[#f5a623] mt-1.5">
                   Member quotas add up to more than the pool holds. That is allowed — the pool is the
                   real limit — but the last people to spend may find it empty.
                 </div>
               )}
               {!isTeamBillable(team) && (
-                <div style={{ fontSize: '0.8rem', color: 'var(--red)', marginTop: 8 }}>
+                <div className="text-[0.8rem] text-[var(--red)] mt-2">
                   {billingStatusLabel(team)}
                 </div>
               )}
@@ -481,12 +482,12 @@ export default function TeamDetailPage() {
 
           {/* CHECKOUT (admin only) */}
           {isAdmin && (
-            <div className="card" style={{ marginBottom: '1.25rem' }}>
-              <span style={{ fontFamily: 'Orbitron, sans-serif', fontSize: '0.95rem' }}>
+            <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+              <span className="font-[Orbitron,sans-serif] text-[0.95rem]">
                 {team.subscription ? 'Renew or change the team plan' : 'Buy a team plan'}
               </span>
               {khqr ? (
-                <div style={{ marginTop: '1rem' }}>
+                <div className="mt-4">
                   <KhqrCard
                     merchant="CHOENG RAYU"
                     amount={(khqr.amountCents / 100).toFixed(2)}
@@ -498,39 +499,31 @@ export default function TeamDetailPage() {
                       setKhqr(null)
                     }}
                   />
-                  <p style={{ textAlign: 'center', opacity: 0.55, fontSize: '0.78rem' }}>
+                  <p className="text-center opacity-[0.55] text-[0.78rem]">
                     Waiting for payment… the pool is funded automatically once it lands.
                   </p>
                 </div>
               ) : teamPlans.length === 0 ? (
-                <p style={{ opacity: 0.55, fontSize: '0.85rem', marginBottom: 0 }}>
+                <p className="opacity-[0.55] text-[0.85rem] mb-0">
                   No team plans are on sale right now. Ask support to enable one for your account.
                 </p>
               ) : (
-                <div style={{ display: 'grid', gap: '0.6rem', marginTop: '0.9rem' }}>
+                <div className="grid gap-[0.6rem] mt-[0.9rem]">
                   {teamPlans.map((p) => (
                     <div
                       key={p.code}
-                      style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '0.75rem',
-                        padding: '0.6rem 0',
-                        borderBottom: '1px solid var(--border)',
-                      }}
+                      className="flex justify-between items-center gap-3 py-[0.6rem] px-0 border-b border-[var(--border)]"
                     >
                       <div>
-                        <div style={{ fontWeight: 600 }}>{p.name}</div>
-                        <div style={{ opacity: 0.5, fontSize: '0.78rem' }}>
+                        <div className="font-semibold">{p.name}</div>
+                        <div className="opacity-50 text-[0.78rem]">
                           {(p.limits?.creditsPerPeriod ?? 0).toLocaleString()} credits per month, shared by
                           every member
                         </div>
                       </div>
-                      <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'center' }}>
+                      <div className="flex gap-[0.4rem] items-center">
                         <button
-                          className="btn-primary"
-                          style={{ padding: '8px 18px', whiteSpace: 'nowrap' }}
+                          className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out] py-2 px-[18px] whitespace-nowrap"
                           disabled={busy}
                           onClick={() => void buyTeamPlan(p.code)}
                         >
@@ -538,8 +531,7 @@ export default function TeamDetailPage() {
                         </button>
                         {stripeEnabled && (
                           <button
-                            className="btn-ghost"
-                            style={{ padding: '8px 18px', whiteSpace: 'nowrap' }}
+                            className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white py-2 px-[18px] whitespace-nowrap"
                             disabled={busy}
                             onClick={() => void buyTeamPlanCard(p.code)}
                           >
@@ -557,13 +549,13 @@ export default function TeamDetailPage() {
           {/* Stripe Checkout return — confirming a card payment that just
               redirected away and back. A redirect is not proof of payment. */}
           {stripeReturn.pendingPaymentId != null && stripeReturn.status !== 'paid' && (
-            <div className="card" style={{ marginBottom: '1.25rem', textAlign: 'center', padding: '1.25rem' }}>
-              <p style={{ fontWeight: 600, marginBottom: 4 }}>
+            <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-5 mb-5 text-center [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+              <p className="font-semibold mb-1">
                 {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
                   ? 'Card payment was not completed.'
                   : 'Confirming your card payment…'}
               </p>
-              <p style={{ opacity: 0.6, fontSize: '0.85rem' }}>
+              <p className="opacity-60 text-[0.85rem]">
                 {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
                   ? 'The checkout expired or was canceled. Start the purchase again.'
                   : 'Waiting for Stripe to confirm the charge — this usually takes a few seconds.'}
@@ -573,18 +565,18 @@ export default function TeamDetailPage() {
 
           {/* BUY CREDITS (admin only) — pay-as-you-go on top of the plan */}
           {isAdmin && (
-            <div className="card" style={{ marginBottom: '1.25rem' }}>
-              <span style={{ fontFamily: 'Orbitron, sans-serif', fontSize: '0.95rem' }}>
+            <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+              <span className="font-[Orbitron,sans-serif] text-[0.95rem]">
                 Buy credits
               </span>
-              <p style={{ opacity: 0.55, fontSize: '0.82rem', marginTop: 6 }}>
+              <p className="opacity-[0.55] text-[0.82rem] mt-1.5">
                 Top up the shared pool without changing the plan. Credits go in immediately once
                 paid, are spent only after the plan&apos;s monthly allowance runs out, and last until
                 the current period ends.
               </p>
 
               {creditKhqr ? (
-                <div style={{ marginTop: '1rem' }}>
+                <div className="mt-4">
                   <KhqrCard
                     merchant="CHOENG RAYU"
                     amount={(creditKhqr.amountCents / 100).toFixed(2)}
@@ -596,7 +588,7 @@ export default function TeamDetailPage() {
                       setCreditKhqr(null)
                     }}
                   />
-                  <p style={{ textAlign: 'center', opacity: 0.55, fontSize: '0.78rem' }}>
+                  <p className="text-center opacity-[0.55] text-[0.78rem]">
                     Waiting for payment… {creditKhqr.credits.toLocaleString()} credits are added
                     automatically once it lands.
                   </p>
@@ -605,25 +597,16 @@ export default function TeamDetailPage() {
                 // Every blocked case has its own actionable sentence from the
                 // backend (no plan, lapsed period, top-up disabled, rate unset), so
                 // the admin is never left guessing which knob to turn.
-                <p style={{ opacity: 0.7, fontSize: '0.85rem', marginBottom: 0 }}>
+                <p className="opacity-70 text-[0.85rem] mb-0">
                   {quote.message ?? 'Credit purchases are not available for this team right now.'}
                 </p>
               ) : (
                 <>
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: '0.6rem',
-                      flexWrap: 'wrap',
-                      alignItems: 'flex-end',
-                      marginTop: '0.9rem',
-                    }}
-                  >
-                    <label style={{ fontSize: '0.78rem', opacity: 0.6 }}>
+                  <div className="flex gap-[0.6rem] flex-wrap items-end mt-[0.9rem]">
+                    <label className="text-[0.78rem] opacity-60">
                       Credits
                       <input
-                        className="admin-input"
-                        style={{ display: 'block', width: 160, marginTop: 4 }}
+                        className="bg-[var(--bg3)] border border-[var(--border)] text-[var(--text)] rounded-lg px-[0.8rem] py-[0.6rem] font-['Times_New_Roman',serif] text-[1.08rem] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] focus:outline-none focus:border-[var(--green)] focus:shadow-[0_0_0_3px_var(--green-glow)] block w-40 mt-1"
                         type="number"
                         min={quote?.minCredits ?? 1}
                         step={1}
@@ -632,11 +615,10 @@ export default function TeamDetailPage() {
                         onChange={(e) => setCreditAmount(e.target.value)}
                       />
                     </label>
-                    <label style={{ fontSize: '0.78rem', opacity: 0.6 }}>
+                    <label className="text-[0.78rem] opacity-60">
                       For
                       <select
-                        className="admin-input"
-                        style={{ display: 'block', minWidth: 200, marginTop: 4 }}
+                        className="bg-[var(--bg3)] border border-[var(--border)] text-[var(--text)] rounded-lg px-[0.8rem] py-[0.6rem] font-['Times_New_Roman',serif] text-[1.08rem] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] focus:outline-none focus:border-[var(--green)] focus:shadow-[0_0_0_3px_var(--green-glow)] block min-w-[200px] mt-1"
                         value={creditTarget}
                         onChange={(e) => setCreditTarget(e.target.value)}
                       >
@@ -649,8 +631,7 @@ export default function TeamDetailPage() {
                       </select>
                     </label>
                     <button
-                      className="btn-primary"
-                      style={{ padding: '9px 20px' }}
+                      className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out] py-[9px] px-5"
                       disabled={busy || !quote?.enabled}
                       onClick={() => void buyCredits()}
                     >
@@ -660,8 +641,7 @@ export default function TeamDetailPage() {
                     </button>
                     {stripeEnabled && (
                       <button
-                        className="btn-ghost"
-                        style={{ padding: '9px 20px' }}
+                        className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white py-[9px] px-5"
                         disabled={busy || !quote?.enabled}
                         onClick={() => void buyCreditsCard()}
                       >
@@ -671,7 +651,7 @@ export default function TeamDetailPage() {
                   </div>
 
                   {quote?.enabled && (
-                    <div style={{ fontSize: '0.78rem', opacity: 0.6, marginTop: 8 }}>
+                    <div className="text-[0.78rem] opacity-60 mt-2">
                       {quote.credits.toLocaleString()} credits ·{' '}
                       {quote.rateCreditsPerDollar.toLocaleString()} credits per $1 · minimum{' '}
                       {quote.minCredits.toLocaleString()}
@@ -681,7 +661,7 @@ export default function TeamDetailPage() {
                     </div>
                   )}
                   {!quote?.meetsMinimum && creditAmount !== '' && quote?.enabled && (
-                    <div style={{ fontSize: '0.78rem', color: '#f5a623', marginTop: 6 }}>
+                    <div className="text-[0.78rem] text-[#f5a623] mt-1.5">
                       Raised to the {quote.minCredits.toLocaleString()}-credit minimum (
                       {usd(quote.minTopupCents)}).
                     </div>
@@ -689,20 +669,12 @@ export default function TeamDetailPage() {
                   {/* Shown BEFORE the pay button does anything: buying two days
                       before renewal buys two days. */}
                   {purchaseWarning(quote) && (
-                    <div
-                      style={{
-                        fontSize: '0.8rem',
-                        color: '#f5a623',
-                        marginTop: 8,
-                        borderLeft: '2px solid #f5a623',
-                        paddingLeft: 8,
-                      }}
-                    >
+                    <div className="text-[0.8rem] text-[#f5a623] mt-2 border-l-2 border-l-[#f5a623] pl-2">
                       {purchaseWarning(quote)}
                     </div>
                   )}
                   {creditTarget && (
-                    <div style={{ fontSize: '0.75rem', opacity: 0.5, marginTop: 6 }}>
+                    <div className="text-[0.75rem] opacity-50 mt-1.5">
                       Their personal quota goes up by this amount, and so does the shared pool —
                       the pool is the team&apos;s real limit, so both have to move.
                     </div>
@@ -711,7 +683,7 @@ export default function TeamDetailPage() {
               )}
 
               {team.creditPurchases.length > 0 && (
-                <table style={{ marginTop: '1.25rem' }}>
+                <table className="mt-5">
                   <thead>
                     <tr>
                       <th>Purchase</th>
@@ -723,27 +695,25 @@ export default function TeamDetailPage() {
                   <tbody>
                     {team.creditPurchases.map((p) => (
                       <tr key={p.id}>
-                        <td style={{ fontFamily: 'DM Mono, monospace', fontSize: '0.8rem' }}>
+                        <td className="font-['DM_Mono',monospace] text-[0.8rem]">
                           {p.credits.toLocaleString()} credits
-                          <div style={{ opacity: 0.45, fontSize: '0.72rem' }}>
+                          <div className="opacity-[0.45] text-[0.72rem]">
                             {new Date(p.createdAt).toLocaleDateString()}
                           </div>
                         </td>
-                        <td style={{ fontSize: '0.8rem' }}>{p.targetName ?? 'Shared pool'}</td>
-                        <td style={{ fontFamily: 'DM Mono, monospace', fontSize: '0.8rem' }}>
+                        <td className="text-[0.8rem]">{p.targetName ?? 'Shared pool'}</td>
+                        <td className="font-['DM_Mono',monospace] text-[0.8rem]">
                           {usd(p.amountCents)}
                         </td>
                         <td>
                           <span
-                            className="badge"
-                            style={{
-                              color:
-                                p.status === 'paid'
-                                  ? 'var(--green)'
-                                  : p.status === 'pending'
-                                    ? '#f5a623'
-                                    : 'var(--red)',
-                            }}
+                            className={`inline-flex items-center font-[Times_New_Roman,monospace] text-[0.9rem] px-3 py-1 rounded bg-[rgba(255,255,255,0.04)] border border-[var(--border)] font-medium ${
+                              p.status === 'paid'
+                                ? 'text-[var(--green)]'
+                                : p.status === 'pending'
+                                  ? 'text-[#f5a623]'
+                                  : 'text-[var(--red)]'
+                            }`}
                           >
                             {p.status}
                           </span>
@@ -757,18 +727,18 @@ export default function TeamDetailPage() {
           )}
 
           {/* MEMBERS */}
-          <div className="card" style={{ marginBottom: '1.25rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <span style={{ fontFamily: 'Orbitron, sans-serif', fontSize: '0.95rem' }}>
+          <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+            <div className="flex justify-between items-baseline gap-2 flex-wrap">
+              <span className="font-[Orbitron,sans-serif] text-[0.95rem]">
                 Members ({activeMembers.length})
               </span>
               {isAdmin && pool && pool.totalCredits > 0 && (
-                <span style={{ fontSize: '0.75rem', opacity: 0.45 }}>
+                <span className="text-[0.75rem] opacity-[0.45]">
                   equal split would be {equalSplit(pool, activeMembers.length).toLocaleString()} credits each
                 </span>
               )}
             </div>
-            <table style={{ marginTop: '0.9rem' }}>
+            <table className="mt-[0.9rem]">
               <thead>
                 <tr>
                   <th>Member</th>
@@ -782,17 +752,18 @@ export default function TeamDetailPage() {
                 {activeMembers.map((m) => (
                   <tr key={m.userId}>
                     <td>
-                      <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{memberLabel(m)}</div>
-                      {m.email && <div style={{ opacity: 0.45, fontSize: '0.75rem' }}>{m.email}</div>}
+                      <div className="font-semibold text-[0.9rem]">{memberLabel(m)}</div>
+                      {m.email && <div className="opacity-[0.45] text-[0.75rem]">{m.email}</div>}
                     </td>
                     <td>
-                      <span className="badge">{m.role}</span>
+                      <span className="inline-flex items-center font-[Times_New_Roman,monospace] text-[0.9rem] px-3 py-1 rounded bg-[rgba(255,255,255,0.04)] text-[var(--text)] border border-[var(--border)] font-medium">
+                        {m.role}
+                      </span>
                     </td>
-                    <td style={{ fontFamily: 'DM Mono, monospace' }}>
+                    <td className="font-['DM_Mono',monospace]">
                       {isAdmin ? (
                         <input
-                          className="admin-input"
-                          style={{ width: 110 }}
+                          className="bg-[var(--bg3)] border border-[var(--border)] text-[var(--text)] rounded-lg px-[0.8rem] py-[0.6rem] font-['Times_New_Roman',serif] text-[1.08rem] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] focus:outline-none focus:border-[var(--green)] focus:shadow-[0_0_0_3px_var(--green-glow)] w-[110px]"
                           type="number"
                           min={0}
                           value={quotaDraft[m.userId] ?? String(m.bucketQuota)}
@@ -804,18 +775,17 @@ export default function TeamDetailPage() {
                         m.bucketQuota.toLocaleString()
                       )}
                     </td>
-                    <td style={{ fontFamily: 'DM Mono, monospace' }}>
+                    <td className="font-['DM_Mono',monospace]">
                       {m.bucketCredits.toLocaleString()}
-                      <span style={{ opacity: 0.4, fontSize: '0.72rem' }}>
+                      <span className="opacity-40 text-[0.72rem]">
                         {' '}
                         ({bucketUsedPct(m).toFixed(0)}% used)
                       </span>
                     </td>
                     {isAdmin && (
-                      <td style={{ whiteSpace: 'nowrap' }}>
+                      <td className="whitespace-nowrap">
                         <button
-                          className="btn-ghost"
-                          style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                          className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white py-1 px-2.5 text-[0.78rem]"
                           disabled={busy || (quotaDraft[m.userId] ?? String(m.bucketQuota)) === String(m.bucketQuota)}
                           onClick={() =>
                             void act(
@@ -834,8 +804,7 @@ export default function TeamDetailPage() {
                         </button>
                         {m.userId !== team.adminId && (
                           <button
-                            className="btn-ghost"
-                            style={{ padding: '4px 10px', fontSize: '0.78rem', color: 'var(--red)' }}
+                            className="bg-transparent border border-[rgba(255,255,255,0.12)] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] py-1 px-2.5 text-[0.78rem] text-[var(--red)]"
                             disabled={busy}
                             onClick={() =>
                               void act(
@@ -856,8 +825,7 @@ export default function TeamDetailPage() {
             </table>
             {!isAdmin && team.viewer.userId !== team.adminId && (
               <button
-                className="btn-ghost"
-                style={{ padding: '6px 14px', fontSize: '0.82rem', marginTop: '1rem' }}
+                className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white py-1.5 px-3.5 text-[0.82rem] mt-4"
                 disabled={busy}
                 onClick={() => void act(`/organizations/${slug}/leave`, { method: 'POST' }, 'You left the team')}
               >
@@ -868,18 +836,15 @@ export default function TeamDetailPage() {
 
           {/* JOIN REQUESTS (admin only) — the approval queue for link joiners */}
           {isAdmin && team.joinRequests.length > 0 && (
-            <div
-              className="card"
-              style={{ marginBottom: '1.25rem', borderColor: 'var(--purple, #7c3aed)' }}
-            >
-              <span style={{ fontFamily: 'Orbitron, sans-serif', fontSize: '0.95rem' }}>
+            <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--purple,#7c3aed)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+              <span className="font-[Orbitron,sans-serif] text-[0.95rem]">
                 Requests to join ({team.joinRequests.length})
               </span>
-              <p style={{ opacity: 0.55, fontSize: '0.82rem', marginTop: 6 }}>
+              <p className="opacity-[0.55] text-[0.82rem] mt-1.5">
                 These people opened your join link. They are not members and cannot spend a
                 single credit until you approve them.
               </p>
-              <table style={{ marginTop: '0.9rem' }}>
+              <table className="mt-[0.9rem]">
                 <thead>
                   <tr>
                     <th>Person</th>
@@ -891,25 +856,24 @@ export default function TeamDetailPage() {
                   {team.joinRequests.map((r) => (
                     <tr key={r.id}>
                       <td>
-                        <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>
+                        <div className="font-semibold text-[0.9rem]">
                           {r.displayName || r.email || `User ${r.userId}`}
                         </div>
                         {r.email && (
-                          <div style={{ opacity: 0.45, fontSize: '0.75rem' }}>{r.email}</div>
+                          <div className="opacity-[0.45] text-[0.75rem]">{r.email}</div>
                         )}
                         {r.message && (
-                          <div style={{ opacity: 0.7, fontSize: '0.78rem', marginTop: 4 }}>
+                          <div className="opacity-70 text-[0.78rem] mt-1">
                             “{r.message}”
                           </div>
                         )}
                       </td>
-                      <td style={{ fontFamily: 'DM Mono, monospace', fontSize: '0.8rem' }}>
+                      <td className="font-['DM_Mono',monospace] text-[0.8rem]">
                         {new Date(r.createdAt).toLocaleDateString()}
                       </td>
-                      <td style={{ whiteSpace: 'nowrap' }}>
+                      <td className="whitespace-nowrap">
                         <button
-                          className="btn-primary"
-                          style={{ padding: '4px 12px', fontSize: '0.78rem' }}
+                          className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out] py-1 px-3 text-[0.78rem]"
                           disabled={busy}
                           onClick={() =>
                             void act(
@@ -922,13 +886,7 @@ export default function TeamDetailPage() {
                           Approve
                         </button>
                         <button
-                          className="btn-ghost"
-                          style={{
-                            padding: '4px 10px',
-                            fontSize: '0.78rem',
-                            color: 'var(--red)',
-                            marginLeft: 6,
-                          }}
+                          className="bg-transparent border border-[rgba(255,255,255,0.12)] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] py-1 px-2.5 text-[0.78rem] text-[var(--red)] ml-1.5"
                           disabled={busy}
                           onClick={() =>
                             void act(
@@ -950,9 +908,9 @@ export default function TeamDetailPage() {
 
           {/* INVITES (admin only) */}
           {isAdmin && (
-            <div className="card">
-              <span style={{ fontFamily: 'Orbitron, sans-serif', fontSize: '0.95rem' }}>Invite people</span>
-              <p style={{ opacity: 0.55, fontSize: '0.82rem', marginTop: 6 }}>
+            <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+              <span className="font-[Orbitron,sans-serif] text-[0.95rem]">Invite people</span>
+              <p className="opacity-[0.55] text-[0.82rem] mt-1.5">
                 {team.ssoDomain
                   ? `Anyone signing in with a ${team.ssoDomain} Google Workspace account joins automatically — invites are only needed for people outside that domain.`
                   : 'Invites are how people join this team.'}
@@ -960,7 +918,7 @@ export default function TeamDetailPage() {
 
               {/* Two ways in, with the difference stated up front: an email invite
                   is a seat waiting for one address; a link is a queue you review. */}
-              <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.9rem' }}>
+              <div className="flex gap-[0.4rem] mt-[0.9rem]">
                 {(
                   [
                     ['email', 'By email'],
@@ -969,8 +927,12 @@ export default function TeamDetailPage() {
                 ).map(([mode, label]) => (
                   <button
                     key={mode}
-                    className={inviteMode === mode ? 'btn-primary' : 'btn-ghost'}
-                    style={{ padding: '6px 14px', fontSize: '0.8rem' }}
+                    className={
+                      (inviteMode === mode
+                        ? "relative overflow-hidden bg-[var(--green)] text-[#030507] border-none text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+                        : "bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white") +
+                      ' py-1.5 px-3.5 text-[0.8rem]'
+                    }
                     onClick={() => setInviteMode(mode)}
                   >
                     {label}
@@ -980,22 +942,20 @@ export default function TeamDetailPage() {
 
               {inviteMode === 'email' ? (
                 <>
-                  <p style={{ opacity: 0.5, fontSize: '0.78rem', marginTop: '0.8rem' }}>
+                  <p className="opacity-50 text-[0.78rem] mt-[0.8rem]">
                     The link is valid for 7 days and only works for the address it was issued
                     to, so the invitee joins the moment they open it — no approval needed.
                   </p>
-                  <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap', marginTop: '0.5rem' }}>
+                  <div className="flex gap-[0.6rem] flex-wrap mt-2">
                     <input
-                      className="admin-input"
-                      style={{ flex: 1, minWidth: 240 }}
+                      className="bg-[var(--bg3)] border border-[var(--border)] text-[var(--text)] rounded-lg px-[0.8rem] py-[0.6rem] font-['Times_New_Roman',serif] text-[1.08rem] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] focus:outline-none focus:border-[var(--green)] focus:shadow-[0_0_0_3px_var(--green-glow)] flex-1 min-w-[240px]"
                       type="email"
                       placeholder="teammate@company.com"
                       value={inviteEmail}
                       onChange={(e) => setInviteEmail(e.target.value)}
                     />
                     <button
-                      className="btn-primary"
-                      style={{ padding: '9px 20px' }}
+                      className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out] py-[9px] px-5"
                       disabled={busy || !inviteEmail.includes('@')}
                       onClick={() => void invite()}
                     >
@@ -1003,25 +963,17 @@ export default function TeamDetailPage() {
                     </button>
                   </div>
                   {inviteUrl && (
-                    <div style={{ marginTop: '0.9rem', fontSize: '0.8rem' }}>
-                      <div style={{ opacity: 0.6, marginBottom: 4 }}>
+                    <div className="mt-[0.9rem] text-[0.8rem]">
+                      <div className="opacity-60 mb-1">
                         Email delivery isn&apos;t configured yet — copy this link to your teammate:
                       </div>
-                      <code
-                        style={{
-                          display: 'block',
-                          background: 'var(--bg3)',
-                          padding: '8px 10px',
-                          borderRadius: 6,
-                          wordBreak: 'break-all',
-                        }}
-                      >
+                      <code className="block bg-[var(--bg3)] py-2 px-2.5 rounded-md [word-break:break-all]">
                         {inviteUrl}
                       </code>
                     </div>
                   )}
                   {team.invites.length > 0 && (
-                    <table style={{ marginTop: '1rem' }}>
+                    <table className="mt-4">
                       <thead>
                         <tr>
                           <th>Pending invite</th>
@@ -1033,13 +985,12 @@ export default function TeamDetailPage() {
                         {team.invites.map((i) => (
                           <tr key={i.id}>
                             <td>{i.email}</td>
-                            <td style={{ fontFamily: 'DM Mono, monospace', fontSize: '0.8rem' }}>
+                            <td className="font-['DM_Mono',monospace] text-[0.8rem]">
                               {new Date(i.expiresAt).toLocaleDateString()}
                             </td>
                             <td>
                               <button
-                                className="btn-ghost"
-                                style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                                className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white py-1 px-2.5 text-[0.78rem]"
                                 disabled={busy}
                                 onClick={() =>
                                   void act(
@@ -1060,48 +1011,35 @@ export default function TeamDetailPage() {
                 </>
               ) : (
                 <>
-                  <p style={{ opacity: 0.5, fontSize: '0.78rem', marginTop: '0.8rem' }}>
+                  <p className="opacity-50 text-[0.78rem] mt-[0.8rem]">
                     Share this link anywhere — a group chat, a doc, a message. Anyone who opens
                     it can <strong>ask</strong> to join, and you decide: nobody gets a seat, or
                     spends any of the team&apos;s credits, until you approve them.
                   </p>
                   {team.joinLink && team.joinLink.state === 'active' ? (
                     <>
-                      <code
-                        style={{
-                          display: 'block',
-                          background: 'var(--bg3)',
-                          padding: '8px 10px',
-                          borderRadius: 6,
-                          wordBreak: 'break-all',
-                          fontSize: '0.8rem',
-                          marginTop: '0.6rem',
-                        }}
-                      >
+                      <code className="block bg-[var(--bg3)] py-2 px-2.5 rounded-md [word-break:break-all] text-[0.8rem] mt-[0.6rem]">
                         {team.joinLink.url}
                       </code>
-                      <div style={{ fontSize: '0.75rem', opacity: 0.55, marginTop: 6 }}>
+                      <div className="text-[0.75rem] opacity-[0.55] mt-1.5">
                         {joinLinkLabel(team.joinLink)}
                       </div>
-                      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.8rem' }}>
+                      <div className="flex gap-2 flex-wrap mt-[0.8rem]">
                         <button
-                          className="btn-primary"
-                          style={{ padding: '8px 18px', fontSize: '0.82rem' }}
+                          className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out] py-2 px-[18px] text-[0.82rem]"
                           onClick={() => void copyJoinLink(team.joinLink!.url)}
                         >
                           {linkCopied ? 'Copied' : 'Copy link'}
                         </button>
                         <button
-                          className="btn-ghost"
-                          style={{ padding: '8px 16px', fontSize: '0.82rem' }}
+                          className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white py-2 px-4 text-[0.82rem]"
                           disabled={busy}
                           onClick={() => void createJoinLink()}
                         >
                           Regenerate
                         </button>
                         <button
-                          className="btn-ghost"
-                          style={{ padding: '8px 16px', fontSize: '0.82rem', color: 'var(--red)' }}
+                          className="bg-transparent border border-[rgba(255,255,255,0.12)] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] py-2 px-4 text-[0.82rem] text-[var(--red)]"
                           disabled={busy}
                           onClick={() =>
                             void act(
@@ -1114,19 +1052,18 @@ export default function TeamDetailPage() {
                           Turn off
                         </button>
                       </div>
-                      <div style={{ fontSize: '0.72rem', opacity: 0.4, marginTop: 8 }}>
+                      <div className="text-[0.72rem] opacity-40 mt-2">
                         Regenerating issues a new URL and stops the old one working — that is how
                         you take back a link that spread too far.
                       </div>
                     </>
                   ) : (
                     <>
-                      <div style={{ fontSize: '0.78rem', opacity: 0.55, marginTop: '0.6rem' }}>
+                      <div className="text-[0.78rem] opacity-[0.55] mt-[0.6rem]">
                         {joinLinkLabel(team.joinLink)}
                       </div>
                       <button
-                        className="btn-primary"
-                        style={{ padding: '9px 20px', marginTop: '0.7rem' }}
+                        className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out] py-[9px] px-5 mt-[0.7rem]"
                         disabled={busy}
                         onClick={() => void createJoinLink()}
                       >

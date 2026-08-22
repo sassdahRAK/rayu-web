@@ -57,7 +57,6 @@ export default function ModelOrderPage() {
     setDragIdx(idx)
     dragNode.current = e.currentTarget as HTMLElement
     e.dataTransfer.effectAllowed = 'move'
-    // Make the drag image slightly transparent
     requestAnimationFrame(() => {
       if (dragNode.current) dragNode.current.style.opacity = '0.4'
     })

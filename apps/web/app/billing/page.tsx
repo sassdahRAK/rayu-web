@@ -260,68 +260,77 @@ export default function BillingPage() {
 
   if (status === 'unauthenticated') {
     return (
-      <main className="container">
-        <span className="section-eyebrow">BILLING</span>
-        <h1 style={{ marginTop: '0.5rem' }}>Upgrade Your Plan</h1>
-        <p style={{ opacity: 0.6 }}>Please sign in to upgrade your plan.</p>
+      <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
+        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">
+          BILLING
+        </span>
+        <h1 className="mt-2">Upgrade Your Plan</h1>
+        <p className="opacity-60">Please sign in to upgrade your plan.</p>
       </main>
     )
   }
 
   if (authError) {
     return (
-      <main className="container">
-        <span className="section-eyebrow">BILLING</span>
-        <h1 style={{ marginTop: '0.5rem' }}>Upgrade Your Plan</h1>
-        <p style={{ color: 'var(--red)' }}>{authError}</p>
+      <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
+        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">
+          BILLING
+        </span>
+        <h1 className="mt-2">Upgrade Your Plan</h1>
+        <p className="text-[var(--red)]">{authError}</p>
       </main>
     )
   }
 
   return (
-    <main className="container">
-      <div style={{ marginBottom: '3rem' }}>
-        <span className="section-eyebrow">BILLING</span>
-        <h1 style={{ marginTop: '0.5rem' }}>Upgrade Your Plan</h1>
-        <p style={{ opacity: 0.6 }}>Pay securely via Bakong KHQR. Scan the QR code in your Bakong app.</p>
+    <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
+      <div className="mb-12">
+        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">
+          BILLING
+        </span>
+        <h1 className="mt-2">Upgrade Your Plan</h1>
+        <p className="opacity-60">Pay securely via Bakong KHQR. Scan the QR code in your Bakong app.</p>
       </div>
 
       {me && (
-        <div className="card" style={{ marginBottom: '2rem' }}>
-          <p style={{ margin: '0 0 0.75rem', opacity: 0.5, fontSize: '0.8rem', textTransform: 'uppercase' }}>Current plan</p>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+        <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-8 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+          <p className="m-0 mb-3 opacity-50 text-[0.8rem] uppercase">Current plan</p>
+          <div className="flex justify-between items-center flex-wrap gap-4">
             <div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 700 }}>{me.plan.name}</div>
-              <div style={{ opacity: 0.6, fontSize: '0.85rem' }}>
+              <div className="text-[1.4rem] font-bold">{me.plan.name}</div>
+              <div className="opacity-60 text-[0.85rem]">
                 {me.plan.currentPeriodEnd
                   ? `Active until ${new Date(me.plan.currentPeriodEnd).toLocaleDateString()}`
                   : 'No active paid period'}
               </div>
             </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontFamily: 'DM Mono, monospace', fontSize: '0.9rem' }}>
+            <div className="text-right">
+              <div className="font-['DM_Mono',monospace] text-[0.9rem]">
                 Top-up balance: {me.topupBalance.toLocaleString()} credits
               </div>
-              <a href="/credits" style={{ fontSize: '0.85rem', color: 'var(--green)' }}>View credits &amp; usage →</a>
+              <a href="/credits" className="text-[0.85rem] text-[var(--green)]">View credits &amp; usage →</a>
             </div>
           </div>
         </div>
       )}
 
       {error && (
-        <div className="card" style={{ borderColor: 'var(--red)', background: 'rgba(255,51,102,0.05)', marginBottom: '2rem' }}>
-          <p style={{ color: 'var(--red)', margin: 0, fontWeight: 600 }}>{error}</p>
+        <div className="relative overflow-hidden bg-[rgba(255,51,102,0.05)] border border-[var(--red)] rounded-xl p-6 mb-8">
+          <p className="text-[var(--red)] m-0 font-semibold">{error}</p>
         </div>
       )}
 
       {/* Success state */}
       {pollStatus?.status === 'paid' && (
-        <div className="card" style={{ borderColor: '#27c93f', background: 'rgba(39,201,63,0.05)', marginBottom: '2rem', textAlign: 'center', padding: '3rem' }}>
-          <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>Payment Confirmed</div>
-          <p style={{ opacity: 0.7, marginBottom: '1.5rem' }}>
+        <div className="relative overflow-hidden bg-[rgba(39,201,63,0.05)] border border-[#27c93f] rounded-xl mb-8 text-center p-12">
+          <div className="text-[3rem] mb-4">Payment Confirmed</div>
+          <p className="opacity-70 mb-6">
             Your <strong>{pollStatus.planCode}</strong> plan has been activated.
           </p>
-          <a href="/plans" className="btn-primary" style={{ display: 'inline-block', padding: '12px 28px' }}>
+          <a
+            href="/plans"
+            className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-block shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+          >
             Go to Dashboard
           </a>
         </div>
@@ -329,15 +338,20 @@ export default function BillingPage() {
 
       {/* Failed state */}
       {pollStatus?.status === 'failed' && (
-        <div className="card" style={{ borderColor: 'var(--red)', background: 'rgba(255,51,102,0.05)', marginBottom: '2rem', textAlign: 'center', padding: '2rem' }}>
-          <p style={{ color: 'var(--red)', fontWeight: 600, marginBottom: '1rem' }}>Payment failed or expired.</p>
-          <button className="btn-primary" onClick={retry} style={{ padding: '10px 24px' }}>Try Again</button>
+        <div className="relative overflow-hidden bg-[rgba(255,51,102,0.05)] border border-[var(--red)] rounded-xl mb-8 text-center p-8">
+          <p className="text-[var(--red)] font-semibold mb-4">Payment failed or expired.</p>
+          <button
+            onClick={retry}
+            className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-6 py-2.5 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+          >
+            Try Again
+          </button>
         </div>
       )}
 
       {/* QR state */}
       {khqr && !pollStatus?.status && (
-        <div style={{ maxWidth: 420, margin: '0 auto 2rem' }}>
+        <div className="max-w-[420px] mx-auto mb-8">
           <KhqrCard
             merchant="CHOENG RAYU"
             amount={(khqr.amountCents / 100).toFixed(2)}
@@ -352,7 +366,7 @@ export default function BillingPage() {
       {/* QR state with pending poll */
       }
       {khqr && pollStatus?.status === 'pending' && (
-        <div style={{ maxWidth: 420, margin: '0 auto 2rem' }}>
+        <div className="max-w-[420px] mx-auto mb-8">
           <KhqrCard
             merchant="CHOENG RAYU"
             amount={(khqr.amountCents / 100).toFixed(2)}
@@ -366,57 +380,59 @@ export default function BillingPage() {
 
       {/* Plan picker — only show when no active QR */}
       {!khqr && !pollStatus && (
-        <div className="card" style={{ marginBottom: '2rem' }}>
-          <p style={{ margin: '0 0 1rem', opacity: 0.5, fontSize: '0.8rem', textTransform: 'uppercase' }}>Select a Plan</p>
-          {plans.length === 0 && !token && <p style={{ opacity: 0.4 }}>Loading plans...</p>}
-          {plans.length === 0 && token && <p style={{ opacity: 0.4 }}>No paid plans are currently available.</p>}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+        <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-8 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+          <p className="m-0 mb-4 opacity-50 text-[0.8rem] uppercase">Select a Plan</p>
+          {plans.length === 0 && !token && <p className="opacity-40">Loading plans...</p>}
+          {plans.length === 0 && token && <p className="opacity-40">No paid plans are currently available.</p>}
+          <div className="grid gap-4 mb-6 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
             {plans.map((p) => (
               <button
                 key={p.code}
-                className={selectedPlan === p.code ? 'btn-primary' : 'btn-ghost'}
-                style={{ padding: '1rem', display: 'flex', flexDirection: 'column', gap: '0.25rem', textAlign: 'left' }}
                 onClick={() => { setSelectedPlan(p.code as PaidPlanCode); setPromo(null); setPromoError('') }}
+                className={
+                  selectedPlan === p.code
+                    ? "relative overflow-hidden bg-[var(--green)] text-[#030507] border-none text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] p-4 flex flex-col gap-1 text-left shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+                    : "bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] p-4 flex flex-col gap-1 text-left hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white"
+                }
               >
-                <span style={{ fontWeight: 700 }}>{p.name}</span>
-                <span style={{ fontSize: '0.85rem', opacity: 0.7 }}>${(p.priceCents / 100).toFixed(0)}/mo</span>
+                <span className="font-bold">{p.name}</span>
+                <span className="text-[0.85rem] opacity-70">${(p.priceCents / 100).toFixed(0)}/mo</span>
               </button>
             ))}
           </div>
           {/* Promo / discount code */}
-          <div style={{ marginBottom: '1.5rem' }}>
-            <p style={{ margin: '0 0 0.5rem', opacity: 0.5, fontSize: '0.8rem', textTransform: 'uppercase' }}>Promo code (optional)</p>
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <div className="mb-6">
+            <p className="m-0 mb-2 opacity-50 text-[0.8rem] uppercase">Promo code (optional)</p>
+            <div className="flex gap-2 flex-wrap">
               <input
                 value={promoInput}
                 onChange={(e) => { setPromoInput(e.target.value); setPromo(null); setPromoError('') }}
                 placeholder="e.g. rayu-cli"
-                style={{ flex: 1, minWidth: 160, padding: '0.6rem 0.8rem', background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 6, color: 'inherit', fontSize: '0.95rem' }}
+                className="flex-1 min-w-[160px] px-[0.8rem] py-[0.6rem] bg-[var(--surface)] border border-[var(--border)] rounded-md text-inherit text-[0.95rem]"
               />
               <button
-                className="btn-ghost"
                 disabled={!selectedPlan || !promoInput.trim() || promoBusy}
-                style={{ padding: '0 1.4rem' }}
                 onClick={() => void applyPromo()}
+                className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center px-[1.4rem] py-0 hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white"
               >
                 {promoBusy ? 'Checking…' : 'Apply'}
               </button>
             </div>
-            {!selectedPlan && <p style={{ opacity: 0.4, fontSize: '0.8rem', marginTop: 6 }}>Select a plan first.</p>}
-            {promoError && <p style={{ color: 'var(--red)', fontSize: '0.85rem', marginTop: 6 }}>{promoError}</p>}
+            {!selectedPlan && <p className="opacity-40 text-[0.8rem] mt-1.5">Select a plan first.</p>}
+            {promoError && <p className="text-[var(--red)] text-[0.85rem] mt-1.5">{promoError}</p>}
             {promo && (
-              <div style={{ marginTop: 12, fontSize: '0.9rem', maxWidth: 320 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ opacity: 0.6 }}>Original</span>
-                  <span style={{ fontFamily: 'DM Mono, monospace' }}>${(promo.originalCents / 100).toFixed(2)}</span>
+              <div className="mt-3 text-[0.9rem] max-w-[320px]">
+                <div className="flex justify-between">
+                  <span className="opacity-60">Original</span>
+                  <span className="font-['DM_Mono',monospace]">${(promo.originalCents / 100).toFixed(2)}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--green)' }}>
+                <div className="flex justify-between text-[var(--green)]">
                   <span>Discount ({promo.code})</span>
-                  <span style={{ fontFamily: 'DM Mono, monospace' }}>−${(promo.discountCents / 100).toFixed(2)}</span>
+                  <span className="font-['DM_Mono',monospace]">−${(promo.discountCents / 100).toFixed(2)}</span>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, borderTop: '1px solid var(--border)', marginTop: 6, paddingTop: 6 }}>
+                <div className="flex justify-between font-bold border-t border-[var(--border)] mt-1.5 pt-1.5">
                   <span>You pay</span>
-                  <span style={{ fontFamily: 'DM Mono, monospace' }}>{promo.isFree ? 'FREE' : `$${(promo.finalCents / 100).toFixed(2)}`}</span>
+                  <span className="font-['DM_Mono',monospace]">{promo.isFree ? 'FREE' : `$${(promo.finalCents / 100).toFixed(2)}`}</span>
                 </div>
               </div>
             )}
@@ -425,20 +441,18 @@ export default function BillingPage() {
           {/* Action: claim for $0 (100%-off) or pay the (discounted) amount. */}
           {promo?.isFree ? (
             <button
-              className="btn-primary"
               disabled={promoBusy}
-              style={{ padding: '12px 28px' }}
               onClick={() => void claimFree()}
+              className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
             >
               {promoBusy ? 'Claiming…' : 'Claim for $0 & activate →'}
             </button>
           ) : (
-            <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div className="flex gap-3 flex-wrap">
               <button
-                className="btn-primary"
                 disabled={!selectedPlan || loading}
-                style={{ padding: '12px 28px' }}
                 onClick={() => void initiatePayment()}
+                className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
               >
                 {loading
                   ? 'Generating QR...'
@@ -448,10 +462,9 @@ export default function BillingPage() {
               </button>
               {stripeEnabled && (
                 <button
-                  className="btn-ghost"
                   disabled={!selectedPlan || loading}
-                  style={{ padding: '12px 28px' }}
                   onClick={() => void initiateCardPayment()}
+                  className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center px-7 py-3 hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white"
                 >
                   {loading
                     ? 'Redirecting…'
@@ -469,13 +482,13 @@ export default function BillingPage() {
           redirected away and back. A redirect is not proof of payment; this
           polls the status endpoint until the webhook flips the row to paid. */}
       {stripeReturn.pendingPaymentId != null && stripeReturn.status !== 'paid' && (
-        <div className="card" style={{ maxWidth: 420, margin: '0 auto 2rem', textAlign: 'center', padding: '2rem' }}>
-          <p style={{ fontWeight: 600, marginBottom: '0.5rem' }}>
+        <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl max-w-[420px] mx-auto mb-8 text-center p-8 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+          <p className="font-semibold mb-2">
             {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
               ? 'Card payment was not completed.'
               : 'Confirming your card payment…'}
           </p>
-          <p style={{ opacity: 0.6, fontSize: '0.9rem' }}>
+          <p className="opacity-60 text-[0.9rem]">
             {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
               ? 'The checkout expired or was canceled. Try again to start a new one.'
               : 'We are waiting for Stripe to confirm the charge. This usually takes a few seconds after you complete the hosted page.'}
@@ -485,33 +498,45 @@ export default function BillingPage() {
 
       {/* Payment history */}
       {history.length > 0 && (
-        <div style={{ marginTop: '3rem' }}>
-          <h2 style={{ marginBottom: '1.5rem' }}>Payment History</h2>
-          <table>
+        <div className="mt-12">
+          <h2 className="mb-6">Payment History</h2>
+          <table className="w-full border-separate border-spacing-0 mt-6 bg-[var(--bg2)] border border-[var(--border)] rounded-xl overflow-hidden">
             <thead>
               <tr>
-                <th>ID</th>
-                <th>Plan</th>
-                <th>Amount</th>
-                <th>Status</th>
-                <th>Date</th>
+                <th className="bg-[var(--bg3)] text-[var(--text)] font-[Times_New_Roman,serif] text-[0.96rem] tracking-[1px] font-semibold uppercase px-5 py-4 text-left border-b border-[var(--border)]">ID</th>
+                <th className="bg-[var(--bg3)] text-[var(--text)] font-[Times_New_Roman,serif] text-[0.96rem] tracking-[1px] font-semibold uppercase px-5 py-4 text-left border-b border-[var(--border)]">Plan</th>
+                <th className="bg-[var(--bg3)] text-[var(--text)] font-[Times_New_Roman,serif] text-[0.96rem] tracking-[1px] font-semibold uppercase px-5 py-4 text-left border-b border-[var(--border)]">Amount</th>
+                <th className="bg-[var(--bg3)] text-[var(--text)] font-[Times_New_Roman,serif] text-[0.96rem] tracking-[1px] font-semibold uppercase px-5 py-4 text-left border-b border-[var(--border)]">Status</th>
+                <th className="bg-[var(--bg3)] text-[var(--text)] font-[Times_New_Roman,serif] text-[0.96rem] tracking-[1px] font-semibold uppercase px-5 py-4 text-left border-b border-[var(--border)]">Date</th>
               </tr>
             </thead>
             <tbody>
-              {history.map((p) => (
-                <tr key={p.id}>
-                  <td style={{ fontFamily: 'DM Mono, monospace' }}>{p.id}</td>
-                  <td>{p.planCode ?? '—'}</td>
-                  <td style={{ fontFamily: 'DM Mono, monospace' }}>${(p.amountCents / 100).toFixed(2)} {p.currency}</td>
-                  <td>
-                    <span className={`badge${p.status === 'paid' ? ' active' : ''}`}
-                      style={p.status === 'failed' ? { color: 'var(--red)', borderColor: 'rgba(255,51,102,0.2)' } : undefined}>
-                      {p.status}
-                    </span>
-                  </td>
-                  <td style={{ fontFamily: 'DM Mono, monospace', fontSize: '0.8rem' }}>{new Date(p.createdAt).toLocaleDateString()}</td>
-                </tr>
-              ))}
+              {history.map((p, i) => {
+                const isLast = i === history.length - 1
+                const cell = `text-[1.08rem] text-[var(--text)] px-5 py-4 text-left${isLast ? '' : ' border-b border-[var(--border)]'}`
+                return (
+                  <tr key={p.id} className="hover:[&>td]:bg-[rgba(255,255,255,0.02)]">
+                    <td className={`${cell} font-['DM_Mono',monospace]`}>{p.id}</td>
+                    <td className={cell}>{p.planCode ?? '—'}</td>
+                    <td className={`${cell} font-['DM_Mono',monospace]`}>${(p.amountCents / 100).toFixed(2)} {p.currency}</td>
+                    <td className={cell}>
+                      <span
+                        className={
+                          'inline-flex items-center font-[Times_New_Roman,monospace] text-[0.9rem] px-3 py-1 rounded border font-medium ' +
+                          (p.status === 'paid'
+                            ? 'bg-[rgba(0,255,136,0.08)] text-[var(--green)] border-[var(--border-bright)]'
+                            : p.status === 'failed'
+                              ? 'bg-[rgba(255,255,255,0.04)] text-[var(--red)] border-[rgba(255,51,102,0.2)]'
+                              : 'bg-[rgba(255,255,255,0.04)] text-[var(--text)] border-[var(--border)]')
+                        }
+                      >
+                        {p.status}
+                      </span>
+                    </td>
+                    <td className={`${cell} font-['DM_Mono',monospace] text-[0.8rem]`}>{new Date(p.createdAt).toLocaleDateString()}</td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>

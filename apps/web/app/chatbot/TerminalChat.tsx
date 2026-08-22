@@ -182,68 +182,34 @@ function pickResponse(input: string): {
 
 /* ─── sub-components ─────────────────────────────────────── */
 
+function lineColor(line: string): string {
+  if (line.startsWith('+')) return C.green
+  if (line.startsWith('-')) return C.red
+  if (line.startsWith('$')) return C.yellow
+  if (line.startsWith('✓')) return C.green
+  if (line.startsWith('✗')) return C.red
+  return C.muted
+}
+
 function ToolBlock({ tc }: { tc: ToolCall }) {
   const color = TOOL_COLOR[tc.kind]
   return (
-    <div style={{ margin: '0.4rem 0 0.4rem 1.2rem' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.35rem',
-          marginBottom: '0.25rem',
-        }}
-      >
-        <span style={{ color, fontSize: '0.8rem' }}>⏺</span>
-        <span
-          style={{
-            color,
-            fontSize: '0.82rem',
-            fontFamily: 'monospace',
-          }}
-        >
+    <div className="my-[0.4rem] ml-[1.2rem]">
+      <div className="flex items-center gap-[0.35rem] mb-[0.25rem]">
+        <span className="text-[0.8rem]" style={{ color }}>⏺</span>
+        <span className="text-[0.82rem] font-mono" style={{ color }}>
           {tc.label}
         </span>
         {!tc.done && (
-          <span
-            style={{
-              color: C.muted,
-              fontSize: '0.75rem',
-              animation: 'pulse 1s infinite',
-            }}
-          >
+          <span className="text-[#6b7280] text-[0.75rem] animate-[pulse_1s_infinite]">
             running…
           </span>
         )}
       </div>
       {tc.body.length > 0 && (
-        <div
-          style={{
-            marginLeft: '1rem',
-            borderLeft: `2px solid ${C.border}`,
-            paddingLeft: '0.75rem',
-          }}
-        >
+        <div className="ml-4 border-l-2 border-[#1a1f2e] pl-3">
           {tc.body.map((line, i) => (
-            <div
-              key={i}
-              style={{
-                fontFamily: 'monospace',
-                fontSize: '0.8rem',
-                color: line.startsWith('+')
-                  ? C.green
-                  : line.startsWith('-')
-                    ? C.red
-                    : line.startsWith('$')
-                      ? C.yellow
-                      : line.startsWith('✓')
-                        ? C.green
-                        : line.startsWith('✗')
-                          ? C.red
-                          : C.muted,
-                whiteSpace: 'pre',
-              }}
-            >
+            <div key={i} className="font-mono text-[0.8rem] whitespace-pre" style={{ color: lineColor(line) }}>
               {line}
             </div>
           ))}
@@ -255,29 +221,11 @@ function ToolBlock({ tc }: { tc: ToolCall }) {
 
 function UserBubble({ msg }: { msg: Msg }) {
   return (
-    <div style={{ display: 'flex', gap: '0.6rem', margin: '1rem 0 0.25rem' }}>
-      <span
-        style={{
-          color: C.green,
-          fontFamily: 'monospace',
-          fontWeight: 700,
-          fontSize: '1rem',
-          lineHeight: 1.6,
-          userSelect: 'none',
-        }}
-      >
+    <div className="flex gap-[0.6rem] mt-4 mb-1">
+      <span className="text-[#00FF88] font-mono font-bold text-base leading-[1.6] select-none">
         &gt;
       </span>
-      <span
-        style={{
-          color: C.text,
-          fontFamily: 'monospace',
-          fontSize: '0.92rem',
-          lineHeight: 1.6,
-          whiteSpace: 'pre-wrap',
-          wordBreak: 'break-word',
-        }}
-      >
+      <span className="text-[#e6e9ef] font-mono text-[0.92rem] leading-[1.6] whitespace-pre-wrap break-words">
         {msg.text}
       </span>
     </div>
@@ -286,47 +234,19 @@ function UserBubble({ msg }: { msg: Msg }) {
 
 function AssistantBubble({ msg }: { msg: Msg }) {
   return (
-    <div style={{ margin: '0.5rem 0 1rem' }}>
+    <div className="mt-2 mb-4">
       {/* tool calls first */}
       {msg.toolCalls?.map((tc, i) => <ToolBlock key={i} tc={tc} />)}
       {/* text */}
       {(msg.text || msg.streaming) && (
-        <div style={{ display: 'flex', gap: '0.6rem', margin: '0.3rem 0 0' }}>
-          <span
-            style={{
-              color: C.green,
-              fontFamily: 'monospace',
-              fontSize: '0.85rem',
-              lineHeight: 1.6,
-              userSelect: 'none',
-              marginTop: '0.05rem',
-            }}
-          >
+        <div className="flex gap-[0.6rem] mt-[0.3rem]">
+          <span className="text-[#00FF88] font-mono text-[0.85rem] leading-[1.6] select-none mt-[0.05rem]">
             ✦
           </span>
-          <span
-            style={{
-              color: C.text,
-              fontFamily: 'monospace',
-              fontSize: '0.88rem',
-              lineHeight: 1.65,
-              whiteSpace: 'pre-wrap',
-              wordBreak: 'break-word',
-            }}
-          >
+          <span className="text-[#e6e9ef] font-mono text-[0.88rem] leading-[1.65] whitespace-pre-wrap break-words">
             {msg.text}
             {msg.streaming && (
-              <span
-                style={{
-                  display: 'inline-block',
-                  width: '0.5em',
-                  height: '1em',
-                  background: C.text,
-                  marginLeft: '1px',
-                  verticalAlign: 'text-bottom',
-                  animation: 'blink 1s step-end infinite',
-                }}
-              />
+              <span className="inline-block w-[0.5em] h-[1em] bg-[#e6e9ef] ml-px align-text-bottom animate-[blink_1s_step-end_infinite]" />
             )}
           </span>
         </div>
@@ -507,67 +427,26 @@ export default function TerminalChat() {
           0%, 100% { opacity: 1; }
           50% { opacity: 0.4; }
         }
-        .terminal-scroll::-webkit-scrollbar {
-          width: 6px;
-        }
-        .terminal-scroll::-webkit-scrollbar-track {
-          background: transparent;
-        }
-        .terminal-scroll::-webkit-scrollbar-thumb {
-          background: #232838;
-          border-radius: 3px;
-        }
-        .terminal-scroll::-webkit-scrollbar-thumb:hover {
-          background: #3a4060;
-        }
-        .tool-input:focus {
-          outline: none;
-        }
       `}</style>
 
       <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          height: 'calc(100vh - 56px)',
-          background: C.bg,
-          fontFamily: '"SF Mono", "Fira Code", "Fira Mono", "Cascadia Code", Consolas, monospace',
-        }}
+        className="flex flex-col h-[calc(100vh-56px)] bg-[#030507] font-['SF_Mono','Fira_Code','Fira_Mono','Cascadia_Code',Consolas,monospace]"
         onClick={focusInput}
       >
         {/* ── window chrome ── */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.6rem',
-            padding: '0.5rem 1rem',
-            background: C.panel,
-            borderBottom: `1px solid ${C.border}`,
-            userSelect: 'none',
-          }}
-        >
+        <div className="flex items-center gap-[0.6rem] px-4 py-2 bg-[#0a0c10] border-b border-[#1a1f2e] select-none">
           {/* traffic lights */}
-          <span style={{ width: 12, height: 12, borderRadius: '50%', background: '#ff5f57', display: 'inline-block' }} />
-          <span style={{ width: 12, height: 12, borderRadius: '50%', background: '#ffbd2e', display: 'inline-block' }} />
-          <span style={{ width: 12, height: 12, borderRadius: '50%', background: '#28ca42', display: 'inline-block' }} />
+          <span className="w-3 h-3 rounded-full bg-[#ff5f57] inline-block" />
+          <span className="w-3 h-3 rounded-full bg-[#ffbd2e] inline-block" />
+          <span className="w-3 h-3 rounded-full bg-[#28ca42] inline-block" />
 
-          <div style={{ flex: 1, textAlign: 'center' }}>
-            <span style={{ color: C.muted, fontSize: '0.78rem' }}>
+          <div className="flex-1 text-center">
+            <span className="text-[#6b7280] text-[0.78rem]">
               rayu — ~/project
             </span>
           </div>
 
-          <span
-            style={{
-              fontSize: '0.73rem',
-              color: C.accent,
-              background: 'rgba(0,255,136,0.08)',
-              border: `1px solid rgba(0,255,136,0.2)`,
-              borderRadius: 4,
-              padding: '0.1rem 0.45rem',
-            }}
-          >
+          <span className="text-[0.73rem] text-[#00FF88] bg-[rgba(0,255,136,0.08)] border border-[rgba(0,255,136,0.2)] rounded px-[0.45rem] py-[0.1rem]">
             claude-sonnet-4-6
           </span>
         </div>
@@ -575,14 +454,7 @@ export default function TerminalChat() {
         {/* ── messages area ── */}
         <div
           ref={containerRef}
-          className="terminal-scroll"
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '0.75rem 1.5rem',
-            display: 'flex',
-            flexDirection: 'column',
-          }}
+          className="flex-1 overflow-y-auto px-6 py-3 flex flex-col [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[#232838] [&::-webkit-scrollbar-thumb]:rounded-[3px] [&::-webkit-scrollbar-thumb:hover]:bg-[#3a4060]"
         >
           {messages.map((msg) =>
             msg.role === 'user' ? (
@@ -594,17 +466,8 @@ export default function TerminalChat() {
 
           {/* spinner when processing but no assistant msg yet */}
           {busy && messages[messages.length - 1]?.role === 'user' && (
-            <div
-              style={{
-                display: 'flex',
-                gap: '0.5rem',
-                alignItems: 'center',
-                margin: '0.4rem 0 0.4rem 0',
-                color: C.muted,
-                fontSize: '0.82rem',
-              }}
-            >
-              <span style={{ animation: 'pulse 0.8s infinite' }}>⏺</span>
+            <div className="flex gap-2 items-center my-[0.4rem] text-[#6b7280] text-[0.82rem]">
+              <span className="animate-[pulse_0.8s_infinite]">⏺</span>
               <span>thinking…</span>
             </div>
           )}
@@ -613,82 +476,43 @@ export default function TerminalChat() {
         </div>
 
         {/* ── status bar ── */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1rem',
-            padding: '0.3rem 1.5rem',
-            background: C.panel,
-            borderTop: `1px solid ${C.border}`,
-            fontSize: '0.72rem',
-            color: C.muted,
-            userSelect: 'none',
-          }}
-        >
-          <span style={{ color: C.green }}>✦</span>
+        <div className="flex items-center gap-4 px-6 py-[0.3rem] bg-[#0a0c10] border-t border-[#1a1f2e] text-[0.72rem] text-[#6b7280] select-none">
+          <span className="text-[#00FF88]">✦</span>
           <span>claude-sonnet-4-6</span>
-          <span style={{ color: C.border }}>│</span>
+          <span className="text-[#1a1f2e]">│</span>
           <span>tokens: {tokenCount.toLocaleString()}</span>
-          <span style={{ color: C.border }}>│</span>
+          <span className="text-[#1a1f2e]">│</span>
           <span>cost: {costStr}</span>
-          <span style={{ flex: 1 }} />
+          <span className="flex-1" />
           <span>↑↓ history</span>
-          <span style={{ color: C.border }}>│</span>
+          <span className="text-[#1a1f2e]">│</span>
           <span>Enter to send</span>
         </div>
 
         {/* ── prompt input ── */}
         <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.6rem',
-            padding: '0.6rem 1.5rem 0.75rem',
-            background: C.bg,
-            borderTop: `1px solid ${C.border}`,
-          }}
+          className="flex items-center gap-[0.6rem] pt-[0.6rem] pb-3 px-6 bg-[#030507] border-t border-[#1a1f2e]"
           onClick={(e) => e.stopPropagation()}
         >
           <span
-            style={{
-              color: busy ? C.muted : C.green,
-              fontWeight: 700,
-              fontSize: '1rem',
-              userSelect: 'none',
-              transition: 'color 0.2s',
-            }}
+            className="font-bold text-base select-none transition-colors duration-200"
+            style={{ color: busy ? C.muted : C.green }}
           >
             &gt;
           </span>
           <input
             ref={inputRef}
-            className="tool-input"
             autoFocus
             disabled={busy}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={busy ? '' : 'Message Rayu… (/help /model /connect /clear)'}
-            style={{
-              flex: 1,
-              background: 'transparent',
-              border: 'none',
-              color: busy ? C.muted : C.text,
-              fontFamily: 'inherit',
-              fontSize: '0.92rem',
-              caretColor: C.accent,
-              padding: 0,
-            }}
+            className="flex-1 bg-transparent border-none font-[inherit] text-[0.92rem] p-0 outline-none caret-[#00FF88]"
+            style={{ color: busy ? C.muted : C.text }}
           />
           {busy && (
-            <span
-              style={{
-                color: C.muted,
-                fontSize: '0.78rem',
-                animation: 'pulse 0.8s infinite',
-              }}
-            >
+            <span className="text-[#6b7280] text-[0.78rem] animate-[pulse_0.8s_infinite]">
               working…
             </span>
           )}
