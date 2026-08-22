@@ -17,16 +17,22 @@
  * @unocss/postcss runs before autoprefixer so its @unocss directives are
  * expanded into real declarations first.
  */
+const studioEnabled = process.env.NEXT_PUBLIC_STUDIO_ENABLED === 'true'
+
 module.exports = {
   plugins: {
     /*
      * Referenced by PATH, not by package name: Next calls
      * require(plugin)(options) without unwrapping an ESM default export, and
      * @unocss/postcss's CJS build exports { default: fn }. See postcss/unocss.cjs.
+     *
+     * Skipped when Studio is disabled — the studio/ directory is pruned in Docker
+     * so UnoCSS has nothing to scan, and its native dependency (oxc-parser) may
+     * not be available on Alpine.
      */
-    './postcss/unocss.cjs': {
-      configOrPath: './uno.config.ts',
-    },
+    ...(studioEnabled
+      ? { './postcss/unocss.cjs': { configOrPath: './uno.config.ts' } }
+      : {}),
     tailwindcss: {},
     autoprefixer: {},
   },
