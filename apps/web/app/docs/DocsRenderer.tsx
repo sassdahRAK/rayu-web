@@ -6,52 +6,34 @@ import remarkGfm from 'remark-gfm'
 
 const markdownComponents = {
   h1: ({ children, ...props }: any) => (
-    <h1 style={{
-      fontSize: '2.25rem',
-      fontWeight: '900',
-      fontFamily: 'Orbitron, sans-serif',
-      color: '#ffffff',
-      marginTop: '1rem',
-      marginBottom: '1.5rem',
-      borderBottom: '1px solid var(--border)',
-      paddingBottom: '0.5rem',
-      letterSpacing: '-0.02em',
-    }} {...props}>
+    <h1
+      className="text-[2.25rem] font-black font-['Orbitron',sans-serif] text-white mt-4 mb-6 border-b border-[var(--border)] pb-2 tracking-[-0.02em]"
+      {...props}
+    >
       {children}
     </h1>
   ),
   h2: ({ children, ...props }: any) => (
-    <h2 style={{
-      fontSize: '1.6rem',
-      fontWeight: '700',
-      fontFamily: 'Orbitron, sans-serif',
-      color: 'var(--green)',
-      marginTop: '2.5rem',
-      marginBottom: '1rem',
-    }} {...props}>
+    <h2
+      className="text-[1.6rem] font-bold font-['Orbitron',sans-serif] text-[var(--green)] mt-10 mb-4"
+      {...props}
+    >
       {children}
     </h2>
   ),
   h3: ({ children, ...props }: any) => (
-    <h3 style={{
-      fontSize: '1.2rem',
-      fontWeight: '600',
-      fontFamily: 'Orbitron, sans-serif',
-      color: '#ffffff',
-      marginTop: '2rem',
-      marginBottom: '0.75rem',
-    }} {...props}>
+    <h3
+      className="text-[1.2rem] font-semibold font-['Orbitron',sans-serif] text-white mt-8 mb-3"
+      {...props}
+    >
       {children}
     </h3>
   ),
   p: ({ children, ...props }: any) => (
-    <p style={{
-      fontSize: '1rem',
-      lineHeight: '1.7',
-      color: 'var(--text)',
-      marginBottom: '1.25rem',
-      fontFamily: 'Inter, sans-serif',
-    }} {...props}>
+    <p
+      className="text-base leading-[1.7] text-[var(--text)] mb-5 font-['Inter',sans-serif]"
+      {...props}
+    >
       {children}
     </p>
   ),
@@ -64,14 +46,7 @@ const markdownComponents = {
     return (
       <a
         href={resolvedHref}
-        style={{
-          color: 'var(--green)',
-          textDecoration: 'none',
-          borderBottom: '1px dashed var(--green)',
-          transition: 'opacity 0.2s ease',
-        }}
-        onMouseOver={(e) => (e.currentTarget.style.opacity = '0.8')}
-        onMouseOut={(e) => (e.currentTarget.style.opacity = '1')}
+        className="text-[var(--green)] no-underline border-b border-dashed border-[var(--green)] transition-opacity duration-200 hover:opacity-80"
         {...props}
       >
         {children}
@@ -79,30 +54,17 @@ const markdownComponents = {
     )
   },
   ul: ({ children, ...props }: any) => (
-    <ul style={{
-      paddingLeft: '1.5rem',
-      marginBottom: '1.25rem',
-      listStyleType: 'disc',
-    }} {...props}>
+    <ul className="pl-6 mb-5 list-disc" {...props}>
       {children}
     </ul>
   ),
   ol: ({ children, ...props }: any) => (
-    <ol style={{
-      paddingLeft: '1.5rem',
-      marginBottom: '1.25rem',
-      listStyleType: 'decimal',
-    }} {...props}>
+    <ol className="pl-6 mb-5 list-decimal" {...props}>
       {children}
     </ol>
   ),
   li: ({ children, ...props }: any) => (
-    <li style={{
-      marginBottom: '0.5rem',
-      color: 'var(--text)',
-      fontSize: '1rem',
-      lineHeight: '1.6',
-    }} {...props}>
+    <li className="mb-2 text-[var(--text)] text-base leading-[1.6]" {...props}>
       {children}
     </li>
   ),
@@ -113,60 +75,38 @@ const markdownComponents = {
 
     if (isInline) {
       return (
-        <code style={{
-          fontFamily: 'DM Mono, monospace',
-          backgroundColor: 'rgba(255, 255, 255, 0.06)',
-          color: 'var(--green)',
-          padding: '2px 6px',
-          borderRadius: '4px',
-          fontSize: '0.9rem',
-        }} {...props}>
+        <code
+          className="font-['DM_Mono',monospace] bg-[rgba(255,255,255,0.06)] text-[var(--green)] px-1.5 py-0.5 rounded text-[0.9rem]"
+          {...props}
+        >
           {codeString}
         </code>
       )
     }
 
     return (
-      <pre style={{
-        backgroundColor: 'var(--bg3)',
-        border: '1px solid var(--border)',
-        borderRadius: '8px',
-        padding: '1.25rem',
-        overflowX: 'auto',
-        marginBottom: '1.5rem',
-      }}>
-        <code style={{
-          fontFamily: 'DM Mono, monospace',
-          color: 'var(--green)',
-          fontSize: '0.9rem',
-          lineHeight: '1.5',
-          backgroundColor: 'transparent',
-          padding: 0,
-        }} className={className} {...props}>
+      <pre className="bg-[var(--bg3)] border border-[var(--border)] rounded-lg p-5 overflow-x-auto mb-6">
+        <code
+          className={`font-['DM_Mono',monospace] text-[var(--green)] text-[0.9rem] leading-[1.5] bg-transparent p-0 ${className || ''}`}
+          {...props}
+        >
           {codeString}
         </code>
       </pre>
     )
   },
   table: ({ children, ...props }: any) => (
-    <div style={{ overflowX: 'auto', marginBottom: '1.5rem' }}>
-      <table style={{
-        width: '100%',
-        borderCollapse: 'separate',
-        borderSpacing: 0,
-        background: 'var(--bg2)',
-        border: '1px solid var(--border)',
-        borderRadius: '8px',
-        overflow: 'hidden',
-      }} {...props}>
+    <div className="overflow-x-auto mb-6">
+      <table
+        className="w-full [border-collapse:separate] border-spacing-0 bg-[var(--bg2)] border border-[var(--border)] rounded-lg overflow-hidden"
+        {...props}
+      >
         {children}
       </table>
     </div>
   ),
   thead: ({ children, ...props }: any) => (
-    <thead style={{
-      background: 'var(--bg3)',
-    }} {...props}>
+    <thead className="bg-[var(--bg3)]" {...props}>
       {children}
     </thead>
   ),
@@ -176,50 +116,31 @@ const markdownComponents = {
     </tbody>
   ),
   tr: ({ children, ...props }: any) => (
-    <tr style={{
-      borderBottom: '1px solid var(--border)',
-    }} {...props}>
+    <tr className="border-b border-[var(--border)]" {...props}>
       {children}
     </tr>
   ),
   th: ({ children, ...props }: any) => (
-    <th style={{
-      padding: '0.75rem 1rem',
-      textAlign: 'left',
-      color: 'var(--text)',
-      fontFamily: 'Orbitron, sans-serif',
-      fontSize: '0.8rem',
-      letterSpacing: '1px',
-      fontWeight: '600',
-      textTransform: 'uppercase',
-      borderBottom: '1px solid var(--border)',
-    }} {...props}>
+    <th
+      className="px-4 py-3 text-left text-[var(--text)] font-['Orbitron',sans-serif] text-[0.8rem] tracking-[1px] font-semibold uppercase border-b border-[var(--border)]"
+      {...props}
+    >
       {children}
     </th>
   ),
   td: ({ children, ...props }: any) => (
-    <td style={{
-      padding: '0.75rem 1rem',
-      fontSize: '0.9rem',
-      color: 'var(--text)',
-      borderBottom: '1px solid var(--border)',
-    }} {...props}>
+    <td
+      className="px-4 py-3 text-[0.9rem] text-[var(--text)] border-b border-[var(--border)]"
+      {...props}
+    >
       {children}
     </td>
   ),
   blockquote: ({ children, ...props }: any) => (
-    <blockquote style={{
-      borderLeft: '4px solid var(--green)',
-      paddingLeft: '1rem',
-      marginLeft: 0,
-      marginRight: 0,
-      marginTop: '1.5rem',
-      marginBottom: '1.5rem',
-      backgroundColor: 'rgba(0, 255, 136, 0.02)',
-      borderRadius: '0 4px 4px 0',
-      paddingTop: '0.5rem',
-      paddingBottom: '0.5rem',
-    }} {...props}>
+    <blockquote
+      className="border-l-4 border-[var(--green)] pl-4 mx-0 mt-6 mb-6 bg-[rgba(0,255,136,0.02)] rounded-r pt-2 pb-2"
+      {...props}
+    >
       {children}
     </blockquote>
   ),

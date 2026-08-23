@@ -83,13 +83,6 @@ export default function WebLayout({
     <Providers>
       <html lang="en">
         <body>
-          {/* Blocking script: sets data-admin before React hydrates so
-              SiteChrome can SSR-match the admin layout without hydration errors */}
-          <script
-            dangerouslySetInnerHTML={{
-              __html: `if(location.hostname.startsWith('admin.'))document.body.dataset.admin='1'`,
-            }}
-          />
           <Script
             id="schema-org-organization"
             type="application/ld+json"

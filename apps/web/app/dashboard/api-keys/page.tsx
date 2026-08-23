@@ -9,7 +9,7 @@ export default function ApiKeysPage() {
   return (
     <main className="container">
       <span className="section-eyebrow">API KEYS</span>
-      <h1 style={{ marginTop: '0.5rem', marginBottom: '1.5rem' }}>API Keys</h1>
+      <h1 className="mt-2 mb-6">API Keys</h1>
       <ApiKeysManager token={token} status={status} />
     </main>
   )

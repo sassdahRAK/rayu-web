@@ -61,10 +61,10 @@ function CliLoginInner() {
   return (
     <main className="container">
       <h1>Connect Rayu CLI</h1>
-      <div className="card" style={{ marginTop: '1.5rem' }}>
+      <div className="card mt-6">
         {phase === 'loading' && <p>Loading…</p>}
         {phase === 'invalid' && (
-          <p style={{ color: 'var(--muted)' }}>
+          <p className="text-[var(--muted)]">
             This page must be opened by the Rayu CLI. Missing or invalid login
             parameters.
           </p>
@@ -88,7 +88,7 @@ function CliLoginInner() {
           </p>
         )}
         {phase === 'error' && (
-          <p style={{ color: '#ff6b6b' }}>Login failed: {message}</p>
+          <p className="text-[#ff6b6b]">Login failed: {message}</p>
         )}
       </div>
     </main>

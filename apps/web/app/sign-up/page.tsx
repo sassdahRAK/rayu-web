@@ -16,8 +16,6 @@ export default function SignUpPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
-  // If the user already signed in via Google, exchange for a Rayu session and
-  // send them to the dashboard.
   useEffect(() => {
     if (status !== 'authenticated' || !session?.idToken) return
     setLoading(true)
@@ -70,37 +68,29 @@ export default function SignUpPage() {
   }
 
   return (
-    <main className="container" style={{ maxWidth: 420, marginTop: '4rem' }}>
-      <div className="card">
-        <h1 style={{ marginBottom: '1.5rem' }}>Create your Rayu account</h1>
+    <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16 !max-w-[420px] mt-16">
+      <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+        <h1 className="mb-6">Create your Rayu account</h1>
 
         <button
-          className="btn-primary"
-          style={{ width: '100%', marginBottom: '1.5rem' }}
+          className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-5 py-2.5 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center w-full mb-6 shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
           onClick={() => void signIn('google', { callbackUrl: '/dashboard' })}
           disabled={loading}
         >
           Sign up with Google
         </button>
 
-        <div
-          style={{
-            textAlign: 'center',
-            marginBottom: '1.5rem',
-            color: 'var(--muted)',
-            fontSize: '0.85rem',
-          }}
-        >
+        <div className="text-center mb-6 text-[var(--muted)] text-[0.85rem]">
           or with email
         </div>
 
-        <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <form onSubmit={submit} className="flex flex-col gap-3">
           <input
             type="text"
             placeholder="Display name (optional)"
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            style={{ padding: '0.7rem 0.9rem' }}
+            className="px-[0.9rem] py-[0.7rem]"
           />
           <input
             type="email"
@@ -108,7 +98,7 @@ export default function SignUpPage() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
-            style={{ padding: '0.7rem 0.9rem' }}
+            className="px-[0.9rem] py-[0.7rem]"
           />
           <input
             type="password"
@@ -116,15 +106,19 @@ export default function SignUpPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            style={{ padding: '0.7rem 0.9rem' }}
+            className="px-[0.9rem] py-[0.7rem]"
           />
-          {error && <p style={{ color: 'var(--red)', fontSize: '0.9rem' }}>{error}</p>}
-          <button className="btn-primary" type="submit" disabled={loading}>
+          {error && <p className="text-[var(--red)] text-[0.9rem]">{error}</p>}
+          <button
+            type="submit"
+            disabled={loading}
+            className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-5 py-2.5 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+          >
             {loading ? 'Creating account…' : 'Sign up'}
           </button>
         </form>
 
-        <p style={{ marginTop: '1rem', fontSize: '0.9rem', opacity: 0.7 }}>
+        <p className="mt-4 text-[0.9rem] opacity-70">
           Already have an account? <Link href="/sign-in">Sign in</Link>.
         </p>
       </div>

@@ -71,12 +71,6 @@ body::after {
   z-index: 1;
 }
 
-/* Hide marketing chrome on admin domain (set by blocking script in layout) */
-body[data-admin="1"] .nav,
-body[data-admin="1"] footer {
-  display: none;
-}
-
 a {
   color: inherit;
   text-decoration: none;
@@ -594,7 +588,7 @@ p {
   color: #ffffff;
 }
 
-/* Table styling for Admin dashboard */
+/* Default table styling */
 table {
   width: 100%;
   border-collapse: separate;
@@ -1157,134 +1151,6 @@ input.btn.secondary:focus {
 }
 
 
-/* =========================================================================
-   Admin dashboard shell
-   ========================================================================= */
-
-.admin-shell {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  align-items: start;
-  position: relative;
-  z-index: 2;
-}
-
-.admin-sidebar {
-  position: sticky;
-  top: 64px;
-  height: calc(100vh - 64px);
-  border-right: 1px solid var(--border);
-  background: rgba(7, 11, 15, 0.6);
-  padding: 1.5rem 0.9rem;
-  overflow-y: auto;
-}
-
-.admin-sidebar-title {
-  font-family: 'Times New Roman', monospace;
-  font-size: 0.84rem;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: var(--muted);
-  padding: 0 0.6rem;
-  margin-bottom: 0.9rem;
-}
-
-.admin-nav {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.admin-nav-link {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0.6rem 0.7rem;
-  border-radius: 8px;
-  color: var(--text);
-  opacity: 0.65;
-  font-size: 1.1rem;
-  font-weight: 500;
-  border-left: 2px solid transparent;
-  transition: all 0.15s ease;
-}
-
-.admin-nav-link:hover {
-  opacity: 1;
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.admin-nav-link.active {
-  opacity: 1;
-  color: var(--green);
-  background: var(--green-glow);
-  border-left-color: var(--green);
-}
-
-.admin-nav-ico {
-  width: 16px;
-  text-align: center;
-  font-size: 1.14rem;
-}
-
-.admin-main {
-  min-width: 0; /* allow children (tables) to scroll instead of overflow */
-}
-
-.admin-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 1.25rem 2rem;
-  border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 64px;
-  background: rgba(3, 5, 7, 0.7);
-  backdrop-filter: blur(10px);
-  z-index: 50;
-}
-
-.admin-topbar h1 {
-  font-size: 1.8rem;
-}
-
-.admin-content {
-  padding: 2rem;
-}
-
-/* Forms */
-.admin-input,
-.admin-select {
-  background: var(--bg3);
-  border: 1px solid var(--border);
-  color: var(--text);
-  border-radius: 8px;
-  padding: 0.6rem 0.8rem;
-  font-family: 'Times New Roman', serif;
-  font-size: 1.08rem;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.admin-input:focus,
-.admin-select:focus {
-  outline: none;
-  border-color: var(--green);
-  box-shadow: 0 0 0 3px var(--green-glow);
-}
-
-.admin-field-label {
-  display: block;
-  font-size: 0.9rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-  margin-bottom: 0.35rem;
-}
-
 /* Segmented control (e.g. 7/30/90 range toggle) */
 .seg {
   display: inline-flex;
@@ -1375,37 +1241,6 @@ input.btn.secondary:focus {
   padding: 1.5rem;
   max-width: 420px;
   width: 100%;
-}
-
-/* Admin responsive: sidebar becomes a horizontal scroller on top */
-@media (max-width: 900px) {
-  .admin-shell {
-    grid-template-columns: 1fr;
-  }
-  .admin-sidebar {
-    position: static;
-    height: auto;
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-    padding: 0.75rem 1rem;
-  }
-  .admin-nav {
-    flex-direction: row;
-    overflow-x: auto;
-    gap: 6px;
-  }
-  .admin-nav-link {
-    border-left: none;
-    border-bottom: 2px solid transparent;
-    white-space: nowrap;
-  }
-  .admin-nav-link.active {
-    border-left: none;
-    border-bottom-color: var(--green);
-  }
-  .admin-sidebar-title { display: none; }
-  .admin-topbar { padding: 1rem; }
-  .admin-content { padding: 1.25rem; }
 }
 
 /* =========================================================================

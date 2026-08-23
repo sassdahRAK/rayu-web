@@ -23,34 +23,28 @@ export default function HeroCTA() {
     <>
       <button
         onClick={copy}
-        className="btn-terminal"
+        className="btn-terminal cursor-pointer flex items-center gap-2"
         title="Click to copy"
-        style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
       >
         {copied ? '✓ Copied!' : '$ npm install -g @rayu-dev/rayu-cli'}
-        <span style={{ fontSize: '0.75rem', opacity: 0.5 }}>{copied ? '' : '⎘'}</span>
+        <span className="text-[0.75rem] opacity-50">{copied ? '' : '⎘'}</span>
       </button>
 
       {/* Social proof */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '3rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center' }}>
+      <div className="flex items-center gap-3 mt-12">
+        <div className="flex items-center">
           {AVATARS.map((a, i) => (
-            <div key={i} style={{
-              width: 32, height: 32, borderRadius: '50%',
-              background: a.bg,
-              border: '2px solid #030507',
-              marginLeft: i === 0 ? 0 : -10,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '0.65rem', fontWeight: 700, color: a.color,
-              fontFamily: 'Inter, sans-serif',
-              letterSpacing: '0.5px',
-            }}>
+            <div
+              key={i}
+              className="w-8 h-8 rounded-full border-2 border-[#030507] flex items-center justify-center text-[0.65rem] font-bold font-['Inter',sans-serif] tracking-[0.5px]"
+              style={{ background: a.bg, color: a.color, marginLeft: i === 0 ? 0 : -10 }}
+            >
               {a.initials}
             </div>
           ))}
         </div>
-        <span style={{ fontSize: '0.9rem', color: 'var(--text)', opacity: 0.65 }}>
-          Used by <strong style={{ color: '#ffffff', fontWeight: 600 }}>2,400+ engineers</strong> shipping agents today
+        <span className="text-[0.9rem] text-[var(--text)] opacity-65">
+          Used by <strong className="text-white font-semibold">2,400+ engineers</strong> shipping agents today
         </span>
       </div>
     </>

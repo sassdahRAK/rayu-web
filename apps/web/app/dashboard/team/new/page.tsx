@@ -56,51 +56,55 @@ export default function NewTeamPage() {
     }
   }
 
+  const cardClass =
+    "relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]"
+  const inputClass =
+    "bg-[var(--bg3)] border border-[var(--border)] text-[var(--text)] rounded-lg px-[0.8rem] py-[0.6rem] font-['Times_New_Roman',serif] text-[1.08rem] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] focus:outline-none focus:border-[var(--green)] focus:shadow-[0_0_0_3px_var(--green-glow)]"
+  const eyebrowClass =
+    "font-['Times_New_Roman',monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]"
+
   if (status === 'unauthenticated') {
     return (
-      <main className="container">
-        <span className="section-eyebrow">TEAM</span>
-        <h1 style={{ marginTop: '0.5rem' }}>Create a team</h1>
-        <p style={{ opacity: 0.6 }}>Please sign in first.</p>
+      <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
+        <span className={eyebrowClass}>TEAM</span>
+        <h1 className="mt-2">Create a team</h1>
+        <p className="opacity-60">Please sign in first.</p>
       </main>
     )
   }
 
   return (
-    <main className="container" style={{ maxWidth: 680 }}>
-      <div style={{ marginBottom: '1.5rem' }}>
-        <span className="section-eyebrow">TEAM</span>
-        <h1 style={{ marginTop: '0.5rem', marginBottom: '0.35rem' }}>Create a team</h1>
-        <p style={{ opacity: 0.6, margin: 0 }}>
+    <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16 !max-w-[680px]">
+      <div className="mb-6">
+        <span className={eyebrowClass}>TEAM</span>
+        <h1 className="mt-2 mb-[0.35rem]">Create a team</h1>
+        <p className="opacity-60 m-0">
           You become the team admin. Nothing is charged yet — you pick a team plan on the
           next screen.
         </p>
       </div>
 
       {error && (
-        <div
-          className="card"
-          style={{ borderColor: 'var(--red)', background: 'rgba(255,51,102,0.05)', marginBottom: '1.25rem' }}
-        >
-          <p style={{ color: 'var(--red)', margin: 0 }}>{error}</p>
+        <div className={`${cardClass} mb-5 !border-[var(--red)] !bg-[rgba(255,51,102,0.05)]`}>
+          <p className="text-[var(--red)] m-0">{error}</p>
         </div>
       )}
 
-      <div className="card" style={{ display: 'grid', gap: '1.1rem' }}>
-        <label style={{ display: 'grid', gap: 6 }}>
-          <span style={{ fontSize: '0.8rem', opacity: 0.7 }}>Team name</span>
+      <div className={`${cardClass} grid gap-[1.1rem]`}>
+        <label className="grid gap-1.5">
+          <span className="text-[0.8rem] opacity-70">Team name</span>
           <input
-            className="admin-input"
+            className={inputClass}
             placeholder="Acme Corp"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
         </label>
 
-        <label style={{ display: 'grid', gap: 6 }}>
-          <span style={{ fontSize: '0.8rem', opacity: 0.7 }}>Team address</span>
+        <label className="grid gap-1.5">
+          <span className="text-[0.8rem] opacity-70">Team address</span>
           <input
-            className="admin-input"
+            className={inputClass}
             placeholder="acme-corp"
             value={effectiveSlug}
             onChange={(e) => {
@@ -108,40 +112,42 @@ export default function NewTeamPage() {
               setSlug(e.target.value)
             }}
           />
-          <span style={{ fontSize: '0.75rem', opacity: slugOk ? 0.45 : 1, color: slugOk ? undefined : 'var(--red)' }}>
+          <span className="text-[0.75rem]" style={{ opacity: slugOk ? 0.45 : 1, color: slugOk ? undefined : 'var(--red)' }}>
             {slugOk
               ? `rayucode.com/dashboard/team/${effectiveSlug || '…'}`
               : '3–64 characters: lowercase letters, digits and dashes, not starting or ending with a dash'}
           </span>
         </label>
 
-        <label style={{ display: 'grid', gap: 6 }}>
-          <span style={{ fontSize: '0.8rem', opacity: 0.7 }}>
-            Google Workspace domain <span style={{ opacity: 0.6 }}>(optional)</span>
+        <label className="grid gap-1.5">
+          <span className="text-[0.8rem] opacity-70">
+            Google Workspace domain <span className="opacity-60">(optional)</span>
           </span>
           <input
-            className="admin-input"
+            className={inputClass}
             placeholder="company.com"
             value={domain}
             onChange={(e) => setDomain(e.target.value)}
           />
-          <span style={{ fontSize: '0.75rem', opacity: 0.45 }}>
+          <span className="text-[0.75rem] opacity-45">
             Anyone who signs in with a <strong>{normalizeDomainInput(domain) || '@company.com'}</strong> Google
             Workspace account joins this team automatically. Leave empty to invite people by
             email instead. Consumer domains (gmail.com and similar) cannot be used.
           </span>
         </label>
 
-        <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
+        <div className="flex gap-3 items-center">
           <button
-            className="btn-primary"
-            style={{ padding: '10px 22px' }}
+            className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-[22px] py-2.5 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
             disabled={!canSubmit}
             onClick={() => void submit()}
           >
             {busy ? 'Creating…' : 'Create team'}
           </button>
-          <Link href="/dashboard/team" className="btn-ghost" style={{ padding: '9px 18px' }}>
+          <Link
+            href="/dashboard/team"
+            className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] px-[18px] py-[9px] text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)]"
+          >
             Cancel
           </Link>
         </div>

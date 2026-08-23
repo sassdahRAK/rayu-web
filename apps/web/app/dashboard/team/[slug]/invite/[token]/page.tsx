@@ -59,41 +59,50 @@ export default function AcceptInvitePage() {
     if (token && state === 'idle') void accept()
   }, [token, state, accept])
 
+  const cardClass =
+    "relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]"
+
   return (
-    <main className="container" style={{ maxWidth: 620 }}>
-      <span className="section-eyebrow">TEAM INVITE</span>
-      <h1 style={{ marginTop: '0.5rem' }}>Join {slug}</h1>
+    <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16 !max-w-[620px]">
+      <span className="font-['Times_New_Roman',monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">TEAM INVITE</span>
+      <h1 className="mt-2">Join {slug}</h1>
 
       {status === 'unauthenticated' && !token && (
-        <div className="card">
-          <p style={{ marginTop: 0, opacity: 0.7 }}>
+        <div className={cardClass}>
+          <p className="mt-0 opacity-70">
             Sign in with the Google account this invite was sent to, and you&apos;ll join the
             team automatically.
           </p>
-          <button className="btn-primary" style={{ padding: '10px 22px' }} onClick={() => void signIn('google')}>
+          <button
+            className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-[22px] py-2.5 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+            onClick={() => void signIn('google')}
+          >
             Sign in to accept
           </button>
         </div>
       )}
 
-      {state === 'accepting' && <p style={{ opacity: 0.6 }}>Accepting your invite…</p>}
+      {state === 'accepting' && <p className="opacity-60">Accepting your invite…</p>}
 
       {state === 'joined' && (
-        <div className="card" style={{ borderColor: 'var(--green)', background: 'var(--green-glow)' }}>
-          <p style={{ color: 'var(--green)', margin: 0 }}>
+        <div className={`${cardClass} !border-[var(--green)] !bg-[var(--green-glow)]`}>
+          <p className="text-[var(--green)] m-0">
             You&apos;re in. Taking you to the team…
           </p>
         </div>
       )}
 
       {state === 'failed' && (
-        <div className="card" style={{ borderColor: 'var(--red)', background: 'rgba(255,51,102,0.05)' }}>
-          <p style={{ color: 'var(--red)', marginTop: 0 }}>{error}</p>
-          <p style={{ opacity: 0.6, fontSize: '0.85rem', marginBottom: '1rem' }}>
+        <div className={`${cardClass} !border-[var(--red)] !bg-[rgba(255,51,102,0.05)]`}>
+          <p className="text-[var(--red)] mt-0">{error}</p>
+          <p className="opacity-60 text-[0.85rem] mb-4">
             Invites expire after 7 days and only work for the address they were sent to. Ask the
             team admin to send a new one if this link is stale.
           </p>
-          <Link href="/dashboard/team" className="btn-ghost" style={{ padding: '8px 16px' }}>
+          <Link
+            href="/dashboard/team"
+            className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] px-4 py-2 text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)]"
+          >
             Back to teams
           </Link>
         </div>

@@ -87,39 +87,31 @@ export default function HomePage() {
         }}
       />
       {/* Hero Section */}
-      <section className="grid-2-col" style={{ margin: '2rem 0 6rem 0' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-          {/* <Image
-            src="/rayucode-logo.png"
-            alt="RAYU Code Logo"
-            width={120}
-            height={120}
-            style={{ marginBottom: '1.5rem' }}
-            priority
-          /> */}
-          <div className="badge active" style={{ marginBottom: '1.5rem', gap: '6px' }}>
-            <span className="pulse" style={{ color: 'var(--green)' }}>◈</span> Multi-provider AI coding agent
+      <section className="grid-2-col my-8 mb-24">
+        <div className="flex flex-col items-start">
+          <div className="badge active mb-6 gap-1.5">
+            <span className="pulse text-[var(--green)]">◈</span> Multi-provider AI coding agent
           </div>
-          <h1 style={{ marginBottom: '1.5rem' }}>
-            Code with agents that <span style={{ color: 'var(--green)', textShadow: '0 0 20px var(--green-glow)' }}>think,</span> act, and ship.
+          <h1 className="mb-6">
+            Code with agents that <span className="text-[var(--green)] [text-shadow:0_0_20px_var(--green-glow)]">think,</span> act, and ship.
           </h1>
-          <p style={{ color: 'var(--text)', opacity: 0.8, fontSize: '1.38rem', lineHeight: '1.7', marginBottom: '2.5rem', maxWidth: '580px' }}>
+          <p className="text-[var(--text)] opacity-80 text-[1.38rem] leading-[1.7] mb-10 max-w-[580px]">
             Rayu is a multi-provider Agentic AI coding agent. Bring your own API key, connect any model, and ship faster with autonomous agents that write, test, and deploy your code.
           </p>
-          <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', width: '100%' }}>
+          <div className="flex gap-4 flex-wrap w-full">
             <Link href="/plans" className="btn-hero-primary">Start Building Free →</Link>
             <HeroCTA />
           </div>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+        <div className="flex justify-center items-center">
           <div className="hero-terminal-wrap"><HeroTerminal /></div>
         </div>
       </section>
 
       {/* Stats Bar */}
-      <section className="reveal" style={{ margin: '6rem 0' }}>
-        <div className="stagger-container" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1.5rem' }}>
+      <section className="reveal my-24">
+        <div className="stagger-container grid gap-6 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
           <div className="stat-cell stagger-item">
             <div className="stat-num">20+</div>
             <div className="stat-label">Providers Supported</div>
@@ -144,61 +136,61 @@ export default function HomePage() {
         <div className="ticker-track">
           {[...tickerItems, ...tickerItems].map((item, index) => (
             <div key={index} className="ticker-item">
-              <span style={{ color: 'var(--green)', opacity: 0.8 }}>◈</span> {item}
+              <span className="text-[var(--green)] opacity-80">◈</span> {item}
             </div>
           ))}
         </div>
       </div>
 
       {/* Feature Cards */}
-      <section className="reveal" style={{ margin: '6rem 0' }}>
-        <div style={{ textAlign: 'center', marginBottom: '4rem' }}>
+      <section className="reveal my-24">
+        <div className="text-center mb-16">
           <span className="section-eyebrow">FEATURES</span>
-          <h2 style={{ marginTop: '0.5rem' }}>Engineered for hyper-growth development</h2>
-          <p style={{ color: 'var(--text)', opacity: 0.6, marginTop: '1rem', fontSize: '1.32rem' }}>
+          <h2 className="mt-2">Engineered for hyper-growth development</h2>
+          <p className="text-[var(--text)] opacity-60 mt-4 text-[1.32rem]">
             All the tools you need to build, test, and ship from a single command prompt.
           </p>
         </div>
         <div className="stagger-container grid-3-col">
           <div className="card stagger-item">
-            <div style={{ color: 'var(--green)', fontSize: '1.32rem', marginBottom: '1rem', fontFamily: 'Times New Roman, monospace' }}>01 / CONNECT</div>
+            <div className="text-[var(--green)] text-[1.32rem] mb-4 font-['Times_New_Roman',monospace]">01 / CONNECT</div>
             <h3 className="card-title">Multi-Provider</h3>
-            <p style={{ color: 'var(--text)', opacity: 0.7, fontSize: '1.14rem', lineHeight: '1.6' }}>Connect any LLM with the simple <code>/connect</code> command. Switch providers on the fly.</p>
+            <p className="text-[var(--text)] opacity-70 text-[1.14rem] leading-[1.6]">Connect any LLM with the simple <code>/connect</code> command. Switch providers on the fly.</p>
           </div>
           <div className="card stagger-item">
-            <div style={{ color: 'var(--green)', fontSize: '1.32rem', marginBottom: '1rem', fontFamily: 'Times New Roman, monospace' }}>02 / PROTOCOL</div>
+            <div className="text-[var(--green)] text-[1.32rem] mb-4 font-['Times_New_Roman',monospace]">02 / PROTOCOL</div>
             <h3 className="card-title">MCP Servers</h3>
-            <p style={{ color: 'var(--text)', opacity: 0.7, fontSize: '1.14rem', lineHeight: '1.6' }}>Unlock 600+ tools through Model Context Protocol — databases, browsers, file systems, and more.</p>
+            <p className="text-[var(--text)] opacity-70 text-[1.14rem] leading-[1.6]">Unlock 600+ tools through Model Context Protocol — databases, browsers, file systems, and more.</p>
           </div>
           <div className="card stagger-item">
-            <div style={{ color: 'var(--green)', fontSize: '1.32rem', marginBottom: '1rem', fontFamily: 'Times New Roman, monospace' }}>03 / EXECUTE</div>
+            <div className="text-[var(--green)] text-[1.32rem] mb-4 font-['Times_New_Roman',monospace]">03 / EXECUTE</div>
             <h3 className="card-title">Autonomous Agents</h3>
-            <p style={{ color: 'var(--text)', opacity: 0.7, fontSize: '1.14rem', lineHeight: '1.6' }}>Deploy agents that read, think, plan, write, test, and correct their own errors automatically.</p>
+            <p className="text-[var(--text)] opacity-70 text-[1.14rem] leading-[1.6]">Deploy agents that read, think, plan, write, test, and correct their own errors automatically.</p>
           </div>
           <div className="card stagger-item">
-            <div style={{ color: 'var(--green)', fontSize: '1.32rem', marginBottom: '1rem', fontFamily: 'Times New Roman, monospace' }}>04 / CLI-NATIVE</div>
+            <div className="text-[var(--green)] text-[1.32rem] mb-4 font-['Times_New_Roman',monospace]">04 / CLI-NATIVE</div>
             <h3 className="card-title">Terminal Native</h3>
-            <p style={{ color: 'var(--text)', opacity: 0.7, fontSize: '1.14rem', lineHeight: '1.6' }}>Built for keyboard warriors. Full shell access, git integration, local commands.</p>
+            <p className="text-[var(--text)] opacity-70 text-[1.14rem] leading-[1.6]">Built for keyboard warriors. Full shell access, git integration, local commands.</p>
           </div>
           <div className="card stagger-item">
-            <div style={{ color: 'var(--green)', fontSize: '1.32rem', marginBottom: '1rem', fontFamily: 'Times New Roman, monospace' }}>05 / PERSISTENCE</div>
+            <div className="text-[var(--green)] text-[1.32rem] mb-4 font-['Times_New_Roman',monospace]">05 / PERSISTENCE</div>
             <h3 className="card-title">Persistent Memory</h3>
-            <p style={{ color: 'var(--text)', opacity: 0.7, fontSize: '1.14rem', lineHeight: '1.6' }}>Retains context across sessions — project specifics, past bugs, and conventions remembered automatically.</p>
+            <p className="text-[var(--text)] opacity-70 text-[1.14rem] leading-[1.6]">Retains context across sessions — project specifics, past bugs, and conventions remembered automatically.</p>
           </div>
           <div className="card stagger-item">
-            <div style={{ color: 'var(--green)', fontSize: '1.32rem', marginBottom: '1rem', fontFamily: 'Times New Roman, monospace' }}>06 / LIBRE</div>
+            <div className="text-[var(--green)] text-[1.32rem] mb-4 font-['Times_New_Roman',monospace]">06 / LIBRE</div>
             <h3 className="card-title">Open Source</h3>
-            <p style={{ color: 'var(--text)', opacity: 0.7, fontSize: '1.14rem', lineHeight: '1.6' }}>Self-hostable, customizable, BYOK forever free. Run entirely locally with open-weights models.</p>
+            <p className="text-[var(--text)] opacity-70 text-[1.14rem] leading-[1.6]">Self-hostable, customizable, BYOK forever free. Run entirely locally with open-weights models.</p>
           </div>
         </div>
       </section>
 
       {/* Why Rayu Outperforms — Standout comparison */}
-      <section className="reveal" style={{ margin: '6rem 0' }}>
-        <div style={{ textAlign: 'center', marginBottom: '4rem' }}>
+      <section className="reveal my-24">
+        <div className="text-center mb-16">
           <span className="section-eyebrow">BENCHMARK</span>
-          <h2 style={{ marginTop: '0.5rem' }}>Why Rayu outperforms the rest</h2>
-          <p style={{ color: 'var(--text)', opacity: 0.6, marginTop: '1rem', fontSize: '1.32rem' }}>
+          <h2 className="mt-2">Why Rayu outperforms the rest</h2>
+          <p className="text-[var(--text)] opacity-60 mt-4 text-[1.32rem]">
             Built from the ground up to outperform every other CLI agent on the market. Faster, private, and provider-agnostic.
           </p>
         </div>
@@ -269,11 +261,11 @@ export default function HomePage() {
       </section>
 
       {/* Providers Grid — expanded support */}
-      <section className="reveal" style={{ margin: '6rem 0' }}>
-        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+      <section className="reveal my-24">
+        <div className="text-center mb-6">
           <span className="section-eyebrow">PROVIDERS</span>
-          <h2 style={{ marginTop: '0.5rem' }}>One CLI. Every provider you use.</h2>
-          <p style={{ color: 'var(--text)', opacity: 0.6, marginTop: '1rem', fontSize: '1.32rem' }}>
+          <h2 className="mt-2">One CLI. Every provider you use.</h2>
+          <p className="text-[var(--text)] opacity-60 mt-4 text-[1.32rem]">
             Bring your own key or use the Rayu-hosted gateway. Switch models mid-session with <code>/model</code> — no rewrites, no lock-in.
           </p>
         </div>
@@ -289,11 +281,11 @@ export default function HomePage() {
       </section>
 
       {/* Client Feedback — Testimonials */}
-      <section className="reveal" style={{ margin: '6rem 0' }}>
-        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+      <section className="reveal my-24">
+        <div className="text-center mb-6">
           <span className="section-eyebrow">TESTIMONIALS</span>
-          <h2 style={{ marginTop: '0.5rem' }}>What our clients say about us</h2>
-          <p style={{ color: 'var(--text)', opacity: 0.6, marginTop: '1rem', fontSize: '1.32rem' }}>
+          <h2 className="mt-2">What our clients say about us</h2>
+          <p className="text-[var(--text)] opacity-60 mt-4 text-[1.32rem]">
             Real feedback from engineers who ran Rayu CLI on real work.
           </p>
         </div>
@@ -326,25 +318,25 @@ export default function HomePage() {
       </section>
 
       {/* Footer CTA */}
-      <section style={{ marginTop: '8rem', marginBottom: '4rem', background: 'linear-gradient(180deg, var(--bg2) 0%, var(--bg3) 100%)', border: '1px solid var(--border-bright)', borderRadius: '16px', padding: '5rem 3rem', textAlign: 'center', position: 'relative', overflow: 'hidden' }}>
-        <div style={{ position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)', width: '300px', height: '1px', background: 'linear-gradient(90deg, transparent, var(--green), transparent)' }} />
-        <h2 style={{ fontSize: '3rem', marginBottom: '1.5rem', lineHeight: '1.2' }}>Your first agent is one command away.</h2>
-        <p style={{ color: 'var(--text)', opacity: 0.8, fontSize: '1.32rem', maxWidth: '600px', margin: '0 auto 2.5rem auto', lineHeight: '1.6' }}>
+      <section className="relative overflow-hidden mt-32 mb-16 [background:linear-gradient(180deg,var(--bg2)_0%,var(--bg3)_100%)] border border-[var(--border-bright)] rounded-2xl px-12 py-20 text-center">
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[300px] h-px [background:linear-gradient(90deg,transparent,var(--green),transparent)]" />
+        <h2 className="text-[3rem] mb-6 leading-[1.2]">Your first agent is one command away.</h2>
+        <p className="text-[var(--text)] opacity-80 text-[1.32rem] max-w-[600px] mx-auto mb-10 leading-[1.6]">
           Get access to Rayu Terminal now. Bring your own keys and scale your development speed to infinity.
         </p>
-        <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+        <div className="flex gap-4 justify-center flex-wrap">
           <Link href="/plans" className="btn-hero-primary">Start Building Free →</Link>
           <Link href="/plans" className="btn-hero-ghost">See plans</Link>
         </div>
       </section>
 
       {/* Footer */}
-      <footer style={{ borderTop: '1px solid var(--border)', paddingTop: '2.5rem', marginTop: '6rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1.5rem', color: 'var(--text)', opacity: 0.5, fontSize: '1.08rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontFamily: 'Times New Roman, serif', fontWeight: 900, letterSpacing: '2px', color: '#ffffff' }}>
-          <div style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--green)' }} />
+      <footer className="flex justify-between items-center flex-wrap gap-6 border-t border-[var(--border)] pt-10 mt-24 text-[var(--text)] opacity-50 text-[1.08rem]">
+        <div className="flex items-center gap-2 font-['Times_New_Roman',serif] font-black tracking-[2px] text-white">
+          <div className="w-1.5 h-1.5 rounded-full bg-[var(--green)]" />
           RAYU
         </div>
-        <div style={{ display: 'flex', gap: '2rem' }}>
+        <div className="flex gap-8">
           <a href="#">Privacy</a>
           <a href="#">Terms</a>
           <a href="https://github.com/Choeng-Rayu/rayu-cli" target="_blank" rel="noopener noreferrer">GitHub</a>
