@@ -93,21 +93,38 @@ function compact(n: number): string {
   return n.toLocaleString()
 }
 
+const CARD =
+  "relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]"
+
+const BTN_PRIMARY =
+  "relative overflow-hidden bg-[var(--green)] text-[#030507] rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+
+const BTN_GHOST =
+  "bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white"
+
+const BADGE =
+  "inline-flex items-center font-[Times_New_Roman,monospace] text-[0.9rem] px-3 py-1 rounded bg-[rgba(255,255,255,0.04)] text-[var(--text)] border border-[var(--border)] font-medium"
+
+const GRID2 = "grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-6 mb-6"
+
 function Bar({ used, cap }: { used: number; cap: number | null }) {
   if (cap == null) {
-    return <div style={{ opacity: 0.6, fontFamily: 'DM Mono, monospace' }}>{used.toLocaleString()} used · no allowance</div>
+    return <div className="opacity-60 font-[DM_Mono,monospace]">{used.toLocaleString()} used · no allowance</div>
   }
   const p = pct(used, cap)
   const danger = p >= 90
   const warn = p >= 75
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'DM Mono, monospace', fontSize: '0.85rem', marginBottom: 4 }}>
+      <div className="flex justify-between font-[DM_Mono,monospace] text-[0.85rem] mb-1">
         <span>{used.toLocaleString()} / {cap.toLocaleString()}</span>
-        <span style={{ opacity: 0.6 }}>{p.toFixed(0)}%</span>
+        <span className="opacity-60">{p.toFixed(0)}%</span>
       </div>
-      <div style={{ height: 8, background: 'var(--bg3)', borderRadius: 4, overflow: 'hidden' }}>
-        <div style={{ width: `${p}%`, height: '100%', background: danger ? 'var(--red)' : warn ? '#f5a623' : 'var(--green)', transition: 'width .3s ease' }} />
+      <div className="h-2 bg-[var(--bg3)] rounded overflow-hidden">
+        <div
+          className={`h-full [transition:width_0.3s_ease] ${danger ? 'bg-[var(--red)]' : warn ? 'bg-[#f5a623]' : 'bg-[var(--green)]'}`}
+          style={{ width: `${p}%` }}
+        />
       </div>
     </div>
   )
@@ -115,28 +132,28 @@ function Bar({ used, cap }: { used: number; cap: number | null }) {
 
 function StatCard({ label, value, sub, accent }: { label: string; value: ReactNode; sub?: ReactNode; accent?: boolean }) {
   return (
-    <div className="card" style={{ padding: '1.1rem 1.25rem' }}>
-      <div style={{ fontSize: '0.72rem', letterSpacing: '0.08em', textTransform: 'uppercase', opacity: 0.55, marginBottom: 8 }}>{label}</div>
-      <div style={{ fontFamily: 'DM Mono, monospace', fontSize: '1.7rem', fontWeight: 700, lineHeight: 1.1, color: accent ? 'var(--green)' : 'var(--text)' }}>{value}</div>
-      {sub != null && <div style={{ fontSize: '0.78rem', opacity: 0.55, marginTop: 6 }}>{sub}</div>}
+    <div className={`${CARD} !px-5 !py-[1.1rem]`}>
+      <div className="text-[0.72rem] tracking-[0.08em] uppercase opacity-55 mb-2">{label}</div>
+      <div className={`font-[DM_Mono,monospace] text-[1.7rem] font-bold leading-[1.1] ${accent ? 'text-[var(--green)]' : 'text-[var(--text)]'}`}>{value}</div>
+      {sub != null && <div className="text-[0.78rem] opacity-55 mt-1.5">{sub}</div>}
     </div>
   )
 }
 
 function SectionTitle({ children, hint }: { children: ReactNode; hint?: string }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '0.9rem' }}>
-      <span style={{ fontFamily: 'Orbitron, sans-serif', fontSize: '0.95rem', letterSpacing: '0.04em' }}>{children}</span>
-      {hint && <span style={{ fontSize: '0.72rem', opacity: 0.4 }}>{hint}</span>}
+    <div className="flex items-baseline justify-between gap-3 mb-[0.9rem]">
+      <span className="font-[Orbitron,sans-serif] text-[0.95rem] tracking-[0.04em]">{children}</span>
+      {hint && <span className="text-[0.72rem] opacity-40">{hint}</span>}
     </div>
   )
 }
 
 function DefRow({ label, value }: { label: string; value: ReactNode }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', padding: '0.45rem 0', borderBottom: '1px solid var(--border)', fontSize: '0.85rem' }}>
-      <span style={{ opacity: 0.6 }}>{label}</span>
-      <span style={{ fontFamily: 'DM Mono, monospace' }}>{value}</span>
+    <div className="flex justify-between gap-3 py-[0.45rem] border-b border-[var(--border)] text-[0.85rem]">
+      <span className="opacity-60">{label}</span>
+      <span className="font-[DM_Mono,monospace]">{value}</span>
     </div>
   )
 }
@@ -236,19 +253,19 @@ export default function DashboardPage() {
 
   if (status === 'unauthenticated') {
     return (
-      <main className="container">
-        <span className="section-eyebrow">DASHBOARD</span>
-        <h1 style={{ marginTop: '0.5rem' }}>Your Dashboard</h1>
-        <p style={{ opacity: 0.6 }}>Please sign in to view your usage.</p>
+      <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
+        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">DASHBOARD</span>
+        <h1 className="mt-2">Your Dashboard</h1>
+        <p className="opacity-60">Please sign in to view your usage.</p>
       </main>
     )
   }
   if (authError) {
     return (
-      <main className="container">
-        <span className="section-eyebrow">DASHBOARD</span>
-        <h1 style={{ marginTop: '0.5rem' }}>Your Dashboard</h1>
-        <p style={{ color: 'var(--red)' }}>{authError}</p>
+      <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
+        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">DASHBOARD</span>
+        <h1 className="mt-2">Your Dashboard</h1>
+        <p className="text-[var(--red)]">{authError}</p>
       </main>
     )
   }
@@ -294,61 +311,59 @@ export default function DashboardPage() {
   const busiest = busiestDay(series)
   const lastActiveAt = hist[0]?.createdAt ?? null
 
-  const GRID2 = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem', marginBottom: '1.5rem' } as const
-
   return (
-    <main className="container">
-      <div style={{ marginBottom: '1.5rem' }}>
-        <span className="section-eyebrow">DASHBOARD</span>
-        <h1 style={{ marginTop: '0.5rem', marginBottom: 0 }}>Your Dashboard</h1>
+    <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
+      <div className="mb-6">
+        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">DASHBOARD</span>
+        <h1 className="mt-2 mb-0">Your Dashboard</h1>
       </div>
 
       {error && (
-        <div className="card" style={{ borderColor: 'var(--red)', background: 'rgba(255,51,102,0.05)', marginBottom: '1.5rem' }}>
-          <p style={{ color: 'var(--red)', margin: 0 }}>{error}</p>
+        <div className={`${CARD} !mb-6 !bg-[rgba(255,51,102,0.05)] !border-[var(--red)]`}>
+          <p className="text-[var(--red)] m-0">{error}</p>
         </div>
       )}
       {paid && (
-        <div className="card" style={{ borderColor: 'var(--green)', background: 'var(--green-glow)', marginBottom: '1.5rem' }}>
-          <p style={{ color: 'var(--green)', margin: 0 }}>Top-up confirmed — your balance has been updated.</p>
+        <div className={`${CARD} !mb-6 !bg-[var(--green-glow)] !border-[var(--green)]`}>
+          <p className="text-[var(--green)] m-0">Top-up confirmed — your balance has been updated.</p>
         </div>
       )}
 
       {/* PLAN HERO */}
-      <div className="card" style={{ marginBottom: '1.5rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
+      <div className={`${CARD} mb-6`}>
+        <div className="flex justify-between items-start flex-wrap gap-3">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-              <span style={{ fontFamily: 'Orbitron, sans-serif', fontSize: '1.5rem', fontWeight: 700 }}>{planName}</span>
+            <div className="flex items-center gap-[0.6rem] flex-wrap">
+              <span className="font-[Orbitron,sans-serif] text-[1.5rem] font-bold">{planName}</span>
               {premium && (
-                <span style={{ fontFamily: 'Orbitron, sans-serif', fontSize: '0.6rem', letterSpacing: '0.14em', padding: '4px 9px', borderRadius: 5, color: 'var(--green)', border: '1px solid var(--border-bright)', background: 'var(--green-glow)' }}>
+                <span className="font-[Orbitron,sans-serif] text-[0.6rem] tracking-[0.14em] px-[9px] py-1 rounded-[5px] text-[var(--green)] border border-[var(--border-bright)] bg-[var(--green-glow)]">
                   PREMIUM
                 </span>
               )}
-              {priceCents > 0 && <span style={{ opacity: 0.5, fontSize: '0.9rem' }}>{usd(priceCents)}/mo</span>}
+              {priceCents > 0 && <span className="opacity-50 text-[0.9rem]">{usd(priceCents)}/mo</span>}
             </div>
-            <div style={{ opacity: 0.6, fontSize: '0.85rem', marginTop: 6 }}>
+            <div className="opacity-60 text-[0.85rem] mt-1.5">
               {periodEnd
                 ? `Renews ${new Date(periodEnd).toLocaleDateString()}${period ? ` · ${period.daysLeft} day${period.daysLeft === 1 ? '' : 's'} left` : ''}`
                 : premium ? 'Active hosted plan' : 'No active paid period'}
             </div>
           </div>
-          <div style={{ display: 'flex', gap: '0.6rem' }}>
-            <button className="btn-ghost" style={{ padding: '6px 14px', fontSize: '0.85rem' }} onClick={() => void loadAll()}>Refresh</button>
-            <a href="/billing" className="btn-primary" style={{ padding: '6px 16px', fontSize: '0.85rem' }}>{premium ? 'Manage plan' : 'Upgrade'}</a>
+          <div className="flex gap-[0.6rem]">
+            <button className={`${BTN_GHOST} px-3.5 py-1.5 text-[0.85rem]`} onClick={() => void loadAll()}>Refresh</button>
+            <a href="/billing" className={`${BTN_PRIMARY} px-4 py-1.5 text-[0.85rem]`}>{premium ? 'Manage plan' : 'Upgrade'}</a>
           </div>
         </div>
         {premium && period && (
-          <div style={{ marginTop: '1rem' }}>
-            <div style={{ height: 6, background: 'var(--bg3)', borderRadius: 3, overflow: 'hidden' }}>
-              <div style={{ width: `${Math.min(100, period.fractionElapsed * 100)}%`, height: '100%', background: 'var(--green-dim)' }} />
+          <div className="mt-4">
+            <div className="h-[6px] bg-[var(--bg3)] rounded-[3px] overflow-hidden">
+              <div className="h-full bg-[var(--green-dim)]" style={{ width: `${Math.min(100, period.fractionElapsed * 100)}%` }} />
             </div>
-            <div style={{ fontSize: '0.72rem', opacity: 0.45, marginTop: 5 }}>Day {period.daysElapsed} of {period.periodDays} in this billing period</div>
+            <div className="text-[0.72rem] opacity-45 mt-[5px]">Day {period.daysElapsed} of {period.periodDays} in this billing period</div>
           </div>
         )}
       </div>
 
-      {loading && !ent && !usage && <p style={{ opacity: 0.5 }}>Loading your usage…</p>}
+      {loading && !ent && !usage && <p className="opacity-50">Loading your usage…</p>}
 
       {/* TEAM — shown when this account holds a seat. A team member's hosted usage
           is billed to the team's shared pool, not to the personal allowance shown
@@ -359,49 +374,66 @@ export default function DashboardPage() {
           const pool = org.creditPool
           const p = poolUsedPct(pool)
           return (
-            <div key={org.id} className="card" style={{ marginBottom: '1.5rem' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div key={org.id} className={`${CARD} mb-6`}>
+              <div className="flex justify-between items-start gap-3 flex-wrap">
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                    <span style={{ fontFamily: 'Orbitron, sans-serif', fontSize: '1.05rem', fontWeight: 700 }}>{org.name}</span>
-                    <span className="badge">team · {m.role}</span>
+                  <div className="flex items-center gap-[0.6rem]">
+                    <span className="font-[Orbitron,sans-serif] text-[1.05rem] font-bold">{org.name}</span>
+                    <span className={BADGE}>team · {m.role}</span>
                   </div>
-                  <div style={{ opacity: 0.55, fontSize: '0.8rem', marginTop: 5 }}>
+                  <div className="opacity-55 text-[0.8rem] mt-[5px]">
                     Your quota: {m.bucketCredits.toLocaleString()} of {m.bucketQuota.toLocaleString()} credits left
                     {pool ? ` · team pool ${pool.remainingCredits.toLocaleString()} left` : ''}
                   </div>
                 </div>
-                <a href={`/dashboard/team/${org.slug}`} className="btn-ghost" style={{ padding: '6px 14px', fontSize: '0.85rem' }}>
+                <a href={`/dashboard/team/${org.slug}`} className={`${BTN_GHOST} px-3.5 py-1.5 text-[0.85rem]`}>
                   Manage team
                 </a>
               </div>
               {pool && pool.totalCredits > 0 && (
-                <div style={{ marginTop: '0.9rem', height: 6, background: 'var(--bg3)', borderRadius: 3, overflow: 'hidden' }}>
-                  <div style={{ width: `${p}%`, height: '100%', background: p >= 90 ? 'var(--red)' : p >= 75 ? '#f5a623' : 'var(--green)' }} />
+                <div className="mt-[0.9rem] h-[6px] bg-[var(--bg3)] rounded-[3px] overflow-hidden">
+                  <div
+                    className={`h-full ${p >= 90 ? 'bg-[var(--red)]' : p >= 75 ? 'bg-[#f5a623]' : 'bg-[var(--green)]'}`}
+                    style={{ width: `${p}%` }}
+                  />
                 </div>
               )}
             </div>
           )
         })
       ) : (
-        <div className="card" style={{ marginBottom: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+        <div className={`${CARD} mb-6 flex justify-between items-center gap-3 flex-wrap`}>
           <div>
-            <div style={{ fontFamily: 'Orbitron, sans-serif', fontSize: '0.95rem' }}>Working with a team?</div>
-            <div style={{ opacity: 0.55, fontSize: '0.82rem', marginTop: 4 }}>
+            <div className="font-[Orbitron,sans-serif] text-[0.95rem]">Working with a team?</div>
+            <div className="opacity-55 text-[0.82rem] mt-1">
               Pay once, share one credit pool, and let colleagues join automatically with your company
               Google account.
             </div>
           </div>
-          <a href="/dashboard/team" className="btn-ghost" style={{ padding: '6px 14px', fontSize: '0.85rem' }}>
+          <a href="/dashboard/team" className={`${BTN_GHOST} px-3.5 py-1.5 text-[0.85rem]`}>
             Set up a team
           </a>
         </div>
       )}
 
+      {/* REFERRALS — invite friends, earn credits */}
+      <div className={`${CARD} mb-6 flex justify-between items-center gap-3 flex-wrap`}>
+        <div>
+          <div className="font-[Orbitron,sans-serif] text-[0.95rem]">Invite friends, earn credits</div>
+          <div className="opacity-55 text-[0.82rem] mt-1">
+            Share your personal link — your friend gets free credits on signup, you earn credits on
+            their first purchase.
+          </div>
+        </div>
+        <a href="/dashboard/referrals" className={`${BTN_GHOST} px-3.5 py-1.5 text-[0.85rem]`}>
+          Invite friends
+        </a>
+      </div>
+
       {premium ? (
         <>
           {/* AT-A-GLANCE STAT CARDS */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-4 mb-6">
             <StatCard accent label="Credits left" value={(remainingCredits ?? 0).toLocaleString()} sub={`of ${(creditsPerPeriod ?? 0).toLocaleString()} · resets in ${resetLabel}`} />
             <StatCard label="Used this period" value={usedCredits.toLocaleString()} sub={`${remainingTokens != null ? compact(remainingTokens) : '—'} tokens left`} />
             <StatCard label="Requests (recent)" value={tot.requests.toLocaleString()} sub={`avg ${avgCr.toFixed(2)} cr / request`} />
@@ -416,10 +448,10 @@ export default function DashboardPage() {
 
           {/* DAILY USAGE TREND */}
           {hasUsage && (
-            <div className="card" style={{ marginBottom: '1.5rem' }}>
+            <div className={`${CARD} mb-6`}>
               <SectionTitle hint="last 14 days">Daily credit usage</SectionTitle>
               <LineChart data={series} />
-              <div style={{ fontSize: '0.78rem', opacity: 0.5, marginTop: '0.5rem' }}>
+              <div className="text-[0.78rem] opacity-50 mt-2">
                 {tot.credits.toLocaleString()} credits across {tot.requests.toLocaleString()} requests in recent activity
                 {busiest ? ` · busiest day ${busiest.label.slice(5)} (${busiest.value.toLocaleString()} cr)` : ''}
               </div>
@@ -427,42 +459,42 @@ export default function DashboardPage() {
           )}
 
           {/* USAGE BARS + INSIGHTS */}
-          <div style={GRID2}>
-            <div className="card">
+          <div className={GRID2}>
+            <div className={CARD}>
               <SectionTitle>Credit usage</SectionTitle>
-              <div style={{ marginBottom: '1.25rem' }}>
-                <div style={{ fontSize: '0.8rem', opacity: 0.6, marginBottom: 6 }}>Credits{usage ? ` · resets in ${fmtReset(usage.resetSeconds)}` : ''}</div>
+              <div className="mb-5">
+                <div className="text-[0.8rem] opacity-60 mb-1.5">Credits{usage ? ` · resets in ${fmtReset(usage.resetSeconds)}` : ''}</div>
                 <Bar used={usedCredits} cap={creditsPerPeriod} />
-                <div style={{ fontSize: '0.8rem', opacity: 0.6, marginTop: 6 }}>{(remainingCredits ?? 0).toLocaleString()} credits left</div>
+                <div className="text-[0.8rem] opacity-60 mt-1.5">{(remainingCredits ?? 0).toLocaleString()} credits left</div>
               </div>
               <div>
-                <div style={{ fontSize: '0.8rem', opacity: 0.6, marginBottom: 6 }}>Tokens (1 credit = {compact(tokensPerCredit)})</div>
+                <div className="text-[0.8rem] opacity-60 mb-1.5">Tokens (1 credit = {compact(tokensPerCredit)})</div>
                 <Bar used={usedTokens} cap={allowanceTokens} />
               </div>
               {projection && (
-                <p style={{ fontSize: '0.82rem', marginTop: '1rem', marginBottom: 0, color: projection.willExceed ? 'var(--red)' : 'inherit', opacity: projection.willExceed ? 1 : 0.6 }}>
+                <p className={`text-[0.82rem] mt-4 mb-0 ${projection.willExceed ? 'text-[var(--red)] opacity-100' : 'opacity-60'}`}>
                   At your current pace you&apos;ll use about <strong>{projection.projectedCredits.toLocaleString()}</strong> credits by renewal
                   {projection.willExceed ? ` — above your ${(creditsPerPeriod ?? 0).toLocaleString()}-credit allowance. Consider a top-up.` : ' — within your allowance.'}
                 </p>
               )}
               {cappedTurns && (
-                <div style={{ marginTop: '1.25rem' }}>
-                  <div style={{ fontSize: '0.8rem', opacity: 0.6, marginBottom: 6 }}>Daily turns{usage ? ` · resets in ${fmtReset(usage.turnsResetSeconds)}` : ''}</div>
+                <div className="mt-4">
+                  <div className="text-[0.8rem] opacity-60 mb-1.5">Daily turns{usage ? ` · resets in ${fmtReset(usage.turnsResetSeconds)}` : ''}</div>
                   <Bar used={turnsUsedToday} cap={maxDailyTurns} />
                 </div>
               )}
-              {gatewayDown && <p style={{ opacity: 0.45, fontSize: '0.8rem', marginTop: '1rem', marginBottom: 0 }}>Live usage temporarily unavailable; showing your allowance only.</p>}
+              {gatewayDown && <p className="opacity-45 text-[0.8rem] mt-4 mb-0">Live usage temporarily unavailable; showing your allowance only.</p>}
             </div>
 
-            <div className="card">
+            <div className={CARD}>
               <SectionTitle hint="recent">At a glance</SectionTitle>
               <DefRow label="Tokens in" value={compact(tot.inTokens)} />
               <DefRow label="Tokens out" value={compact(tot.outTokens)} />
               <DefRow label="Avg credits / request" value={avgCr.toFixed(2)} />
               <DefRow label="Busiest day" value={busiest ? `${busiest.label.slice(5)} · ${busiest.value.toLocaleString()} cr` : '—'} />
               <DefRow label="Last activity" value={lastActiveAt ? new Date(lastActiveAt).toLocaleString() : '—'} />
-              <div style={{ marginTop: '0.9rem' }}>
-                <div style={{ fontSize: '0.75rem', opacity: 0.5, marginBottom: 8 }}>Token split (recent)</div>
+              <div className="mt-[0.9rem]">
+                <div className="text-[0.75rem] opacity-50 mb-2">Token split (recent)</div>
                 <HBar
                   data={[{ label: 'Input', value: tot.inTokens }, { label: 'Output', value: tot.outTokens }]}
                   valueFormat={(n) => compact(n)}
@@ -473,15 +505,15 @@ export default function DashboardPage() {
 
           {/* BREAKDOWNS BY MODEL + PROVIDER */}
           {hasUsage && (
-            <div style={GRID2}>
-              <div className="card">
+            <div className={GRID2}>
+              <div className={CARD}>
                 <SectionTitle hint="recent">Credits by model</SectionTitle>
                 <HBar
                   data={byModel.slice(0, 8).map((m) => ({ label: m.modelCode, value: m.credits }))}
                   valueFormat={(n) => `${n.toLocaleString()} cr`}
                 />
               </div>
-              <div className="card">
+              <div className={CARD}>
                 <SectionTitle hint="recent">Credits by provider</SectionTitle>
                 <HBar
                   data={byProvider.map((p) => ({ label: p.label, value: p.value }))}
@@ -494,36 +526,36 @@ export default function DashboardPage() {
 
           {/* GET STARTED (no usage yet) */}
           {!hasUsage && (
-            <div className="card" style={{ marginBottom: '1.5rem', borderColor: 'var(--border-bright)' }}>
+            <div className={`${CARD} !mb-6 !border-[var(--border-bright)]`}>
               <SectionTitle>Get started with {planName}</SectionTitle>
-              <p style={{ opacity: 0.6, fontSize: '0.88rem', marginTop: 0 }}>You haven&apos;t used any credits yet. Connect the CLI to start using Rayu-hosted models — no API key needed.</p>
-              <ol style={{ margin: '0.5rem 0 0', paddingLeft: '1.2rem', lineHeight: 2, fontSize: '0.9rem' }}>
-                <li>Install / update the CLI: <code style={{ background: 'var(--bg3)', padding: '2px 6px', borderRadius: 4 }}>npm i -g @rayu-dev/rayu-cli</code></li>
-                <li>Start with hosted access: <code style={{ background: 'var(--bg3)', padding: '2px 6px', borderRadius: 4 }}>Type: rayu</code>, then <code style={{ background: 'var(--bg3)', padding: '2px 6px', borderRadius: 4 }}>/login</code></li>
-                <li>Pick a hosted model with <code style={{ background: 'var(--bg3)', padding: '2px 6px', borderRadius: 4 }}>/model</code> and start chatting</li>
+              <p className="opacity-60 text-[0.88rem] mt-0">You haven&apos;t used any credits yet. Connect the CLI to start using Rayu-hosted models — no API key needed.</p>
+              <ol className="mt-2 mb-0 pl-[1.2rem] leading-loose text-[0.9rem]">
+                <li>Install / update the CLI: <code className="bg-[var(--bg3)] px-1.5 py-0.5 rounded">npm i -g @rayu-dev/rayu-cli</code></li>
+                <li>Start with hosted access: <code className="bg-[var(--bg3)] px-1.5 py-0.5 rounded">Type: rayu</code>, then <code className="bg-[var(--bg3)] px-1.5 py-0.5 rounded">/login</code></li>
+                <li>Pick a hosted model with <code className="bg-[var(--bg3)] px-1.5 py-0.5 rounded">/model</code> and start chatting</li>
               </ol>
             </div>
           )}
 
           {/* MODELS ON PLAN */}
-          <div className="card" style={{ marginBottom: '1.5rem' }}>
+          <div className={`${CARD} mb-6`}>
             <SectionTitle>Models on your plan</SectionTitle>
             {allowedModels.length === 0 ? (
-              <p style={{ opacity: 0.5, fontSize: '0.88rem', margin: 0 }}>Your plan&apos;s hosted models will appear here.</p>
+              <p className="opacity-50 text-[0.88rem] m-0">Your plan&apos;s hosted models will appear here.</p>
             ) : (
               <>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.5rem 1.5rem' }}>
+                <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-[0.5rem_1.5rem]">
                   {allowedModels.map((m) => (
-                    <div key={m.code} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', padding: '0.5rem 0', borderBottom: '1px solid var(--border)' }}>
+                    <div key={m.code} className="flex justify-between items-center gap-3 py-2 border-b border-[var(--border)]">
                       <div>
-                        <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{m.label}</div>
-                        <div style={{ opacity: 0.45, fontSize: '0.75rem' }}>{m.provider}</div>
+                        <div className="font-semibold text-[0.9rem]">{m.label}</div>
+                        <div className="opacity-45 text-[0.75rem]">{m.provider}</div>
                       </div>
-                      <span className="badge" style={{ fontFamily: 'DM Mono, monospace' }}>{m.creditMultiplier}× credits</span>
+                      <span className={`${BADGE} !font-[DM_Mono,monospace]`}>{m.creditMultiplier}× credits</span>
                     </div>
                   ))}
                 </div>
-                <p style={{ opacity: 0.45, fontSize: '0.76rem', marginTop: '0.75rem', marginBottom: 0 }}>
+                <p className="opacity-45 text-[0.76rem] mt-3 mb-0">
                   1 credit ≈ {compact(tokensPerCredit)} tokens at 1×. Cheaper models spend credits more slowly.
                 </p>
               </>
@@ -532,11 +564,11 @@ export default function DashboardPage() {
 
           {/* TOP-UP */}
           {topUpEnabled && (
-            <div className="card" style={{ marginBottom: '1.5rem' }}>
+            <div className={`${CARD} mb-6`}>
               <SectionTitle>Pay-as-you-go top-up</SectionTitle>
-              <p style={{ fontFamily: 'DM Mono, monospace', marginTop: 0, marginBottom: '1rem' }}>Balance: {topupBalance.toLocaleString()} credits</p>
+              <p className="font-[DM_Mono,monospace] mt-0 mb-4">Balance: {topupBalance.toLocaleString()} credits</p>
               {khqr ? (
-                <div style={{ maxWidth: 400, margin: '0 auto' }}>
+                <div className="max-w-[400px] mx-auto">
                   <KhqrCard
                     merchant="CHOENG RAYU"
                     amount={(khqr.amountCents / 100).toFixed(2)}
@@ -547,39 +579,37 @@ export default function DashboardPage() {
                   />
                 </div>
               ) : stripeReturn.pendingPaymentId != null && stripeReturn.status !== 'paid' ? (
-                <div style={{ textAlign: 'center', padding: '1rem 0' }}>
-                  <p style={{ fontWeight: 600 }}>
+                <div className="text-center py-4">
+                  <p className="font-semibold">
                     {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
                       ? 'Card payment was not completed.'
                       : 'Confirming your card payment…'}
                   </p>
-                  <p style={{ opacity: 0.6, fontSize: '0.9rem' }}>
+                  <p className="opacity-60 text-[0.9rem]">
                     {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
                       ? 'The checkout expired or was canceled. Try again to start a new one.'
                       : 'Waiting for Stripe to confirm the charge — this usually takes a few seconds.'}
                   </p>
                 </div>
               ) : (
-                <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <span style={{ opacity: 0.6, fontSize: '0.85rem' }}>Amount ($)</span>
+                <div className="flex gap-3 items-center flex-wrap">
+                  <label className="flex items-center gap-2">
+                    <span className="opacity-60 text-[0.85rem]">Amount ($)</span>
                     <input
                       type="number"
-                      className="admin-input"
-                      style={{ width: 110 }}
+                      className="bg-[var(--bg3)] border border-[var(--border)] text-[var(--text)] rounded-lg px-[0.8rem] py-[0.6rem] font-['Times_New_Roman',serif] text-[1.08rem] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] outline-none focus:border-[var(--green)] focus:shadow-[0_0_0_3px_var(--green-glow)] w-[110px]"
                       min={minDollars}
                       step={1}
                       value={dollars}
                       onChange={(e) => setDollars(Math.max(minDollars, Number(e.target.value)))}
                     />
                   </label>
-                  <span style={{ fontFamily: 'DM Mono, monospace', fontSize: '0.85rem', opacity: 0.75 }}>
+                  <span className="font-[DM_Mono,monospace] text-[0.85rem] opacity-75">
                     = {topupCredits.toLocaleString()} credits
                     {tokensPerCredit > 0 && ` (≈ ${compact(topupCredits * tokensPerCredit)} tokens)`}
                   </span>
                   <button
-                    className="btn-primary"
-                    style={{ padding: '10px 22px' }}
+                    className={`${BTN_PRIMARY} py-2.5 px-[22px]`}
                     disabled={creditsPerDollar <= 0 || topupCredits <= 0}
                     onClick={() => void buyCredits()}
                   >
@@ -587,15 +617,14 @@ export default function DashboardPage() {
                   </button>
                   {stripeEnabled && (
                     <button
-                      className="btn-ghost"
-                      style={{ padding: '10px 22px' }}
+                      className={`${BTN_GHOST} py-2.5 px-[22px]`}
                       disabled={creditsPerDollar <= 0 || topupCredits <= 0}
                       onClick={() => void buyCreditsCard()}
                     >
                       Buy with card
                     </button>
                   )}
-                  <span style={{ opacity: 0.45, fontSize: '0.76rem', width: '100%' }}>
+                  <span className="opacity-45 text-[0.76rem] w-full">
                     {creditsPerDollar > 0
                       ? `$1 = ${creditsPerDollar.toLocaleString()} credits · minimum $${minDollars.toFixed(2)}`
                       : 'Top-ups are currently unavailable.'}
@@ -609,7 +638,7 @@ export default function DashboardPage() {
           <div>
             <SectionTitle hint={hist.length ? `${hist.length} recent` : undefined}>Usage history</SectionTitle>
             {hist.length === 0 ? (
-              <p style={{ opacity: 0.5 }}>No hosted usage yet.</p>
+              <p className="opacity-50">No hosted usage yet.</p>
             ) : (
               <table>
                 <thead>
@@ -618,12 +647,12 @@ export default function DashboardPage() {
                 <tbody>
                   {hist.slice(0, 50).map((r) => (
                     <tr key={r.id}>
-                      <td style={{ fontFamily: 'DM Mono, monospace', fontSize: '0.8rem' }}>{new Date(r.createdAt).toLocaleString()}</td>
+                      <td className="font-[DM_Mono,monospace] text-[0.8rem]">{new Date(r.createdAt).toLocaleString()}</td>
                       <td>{r.modelCode}</td>
-                      <td style={{ fontFamily: 'DM Mono, monospace' }}>{r.inTokens.toLocaleString()}</td>
-                      <td style={{ fontFamily: 'DM Mono, monospace' }}>{r.outTokens.toLocaleString()}</td>
-                      <td style={{ fontFamily: 'DM Mono, monospace' }}>{r.credits.toLocaleString()}</td>
-                      <td><span className="badge">{r.source}</span></td>
+                      <td className="font-[DM_Mono,monospace]">{r.inTokens.toLocaleString()}</td>
+                      <td className="font-[DM_Mono,monospace]">{r.outTokens.toLocaleString()}</td>
+                      <td className="font-[DM_Mono,monospace]">{r.credits.toLocaleString()}</td>
+                      <td><span className={BADGE}>{r.source}</span></td>
                     </tr>
                   ))}
                 </tbody>
@@ -639,18 +668,18 @@ export default function DashboardPage() {
         </>
       ) : (
         /* FREE / non-hosted plan — upgrade prompt */
-        <div className="card" style={{ borderColor: 'var(--border-bright)' }}>
+        <div className={`${CARD} !border-[var(--border-bright)]`}>
           <SectionTitle>Unlock Rayu-hosted models</SectionTitle>
-          <p style={{ opacity: 0.7, marginTop: 0 }}>
+          <p className="opacity-70 mt-0">
             Your current plan has no hosted credit allowance. Upgrade to a premium plan to use Rayu-hosted
             models with a monthly credit allowance — no API key required.
           </p>
-          <ul style={{ opacity: 0.7, fontSize: '0.9rem', lineHeight: 1.9, margin: '0.5rem 0 1.25rem', paddingLeft: '1.2rem' }}>
+          <ul className="opacity-70 text-[0.9rem] leading-[1.9] mt-2 mb-5 pl-[1.2rem]">
             <li>A monthly credit allowance for hosted models</li>
             <li>Pay-as-you-go top-ups when you need more</li>
             <li>Daily usage trends, per-model and per-provider breakdowns</li>
           </ul>
-          <a href="/billing" className="btn-primary" style={{ display: 'inline-block', padding: '10px 22px' }}>View plans</a>
+          <a href="/billing" className={`${BTN_PRIMARY} !inline-block py-2.5 px-[22px]`}>View plans</a>
         </div>
       )}
     </main>

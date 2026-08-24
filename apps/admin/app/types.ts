@@ -365,3 +365,55 @@ export interface CreditProjection {
   models: ProjectionModel[]
   plans: ProjectionPlan[]
 }
+
+// --- Referrals ---------------------------------------------------------------
+
+/** A plan as it appears in the referral per-plan reward override table. */
+export interface ReferralPlanReward {
+  code: string
+  name: string
+  priceCents: number
+  /** null = no per-plan override; the default referrer reward applies. */
+  referralRewardCredits: number | null
+}
+
+/** Response of GET /admin/referrals/settings. */
+export interface ReferralSettings {
+  referralsEnabled: boolean
+  refereeSignupCredits: number
+  defaultReferrerRewardCredits: number
+  /** 0 = unlimited. Cap on REWARDED referrals per referrer. */
+  maxRewardedReferralsPerUser: number
+  plans: ReferralPlanReward[]
+}
+
+/** Body of PATCH /admin/referrals/settings. Blank plan inputs are sent as null to clear an override. */
+export interface ReferralSettingsPatch {
+  referralsEnabled?: boolean
+  refereeSignupCredits?: number
+  defaultReferrerRewardCredits?: number
+  maxRewardedReferralsPerUser?: number
+  planRewards?: Array<{ planCode: string; referralRewardCredits: number | null }>
+}
+
+export interface AdminReferralRow {
+  id: number
+  referrerName: string
+  refereeName: string
+  status: string
+  createdAt: string
+  rewardedAt: string | null
+  referrerRewardCredits: number | null
+  rewardedPlanCode: string | null
+}
+
+/** Response of GET /admin/referrals. */
+export interface AdminReferralsResponse {
+  stats: {
+    totalReferred: number
+    totalRewarded: number
+    creditsGrantedToReferees: number
+    creditsGrantedToReferrers: number
+  }
+  recent: AdminReferralRow[]
+}

@@ -26,7 +26,7 @@ export default function NavAuth() {
 
   if (session?.user) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+      <div className="flex items-center gap-4">
         <Link href="/dashboard">Dashboard</Link>
         <Link href="/dashboard/api-keys">API Keys</Link>
         {/* Teams is shown to every signed-in user: the page itself is both the

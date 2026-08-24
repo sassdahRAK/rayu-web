@@ -80,22 +80,27 @@ function pickResponse(input: string): { text: string; toolCalls?: ToolCall[] } {
   return { text: "On it. Use /help to see what I can do." }
 }
 
+function lineColor(line: string): string {
+  if (line.startsWith('+')) return '#00FF88'
+  if (line.startsWith('-')) return '#ff5f57'
+  if (line.startsWith('$')) return '#e5c07b'
+  if (line.startsWith('✓')) return '#00FF88'
+  return '#4a5568'
+}
+
 function ToolBlock({ tc }: { tc: ToolCall }) {
   const color = TOOL_COLOR[tc.kind]
   return (
-    <div style={{ margin: '2px 0 2px 12px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <span style={{ color, fontSize: '0.78rem' }}>●</span>
-        <span style={{ color, fontFamily: 'monospace', fontSize: '0.82rem' }}>{tc.label}</span>
-        {!tc.done && <span style={{ color: '#4a5568', fontSize: '0.72rem', animation: 'htPulse 0.8s infinite' }}>running…</span>}
+    <div className="my-0.5 ml-3">
+      <div className="flex items-center gap-1.5">
+        <span className="text-[0.78rem]" style={{ color }}>●</span>
+        <span className="font-mono text-[0.82rem]" style={{ color }}>{tc.label}</span>
+        {!tc.done && <span className="text-[#4a5568] text-[0.72rem] animate-[htPulse_0.8s_infinite]">running…</span>}
       </div>
       {tc.body.length > 0 && (
-        <div style={{ marginLeft: 16, borderLeft: '2px solid rgba(255,255,255,0.06)', paddingLeft: 10, marginTop: 2 }}>
+        <div className="ml-4 border-l-2 border-[rgba(255,255,255,0.06)] pl-2.5 mt-0.5">
           {tc.body.map((line, i) => (
-            <div key={i} style={{
-              fontFamily: 'monospace', fontSize: '0.78rem', whiteSpace: 'pre',
-              color: line.startsWith('+') ? '#00FF88' : line.startsWith('-') ? '#ff5f57' : line.startsWith('$') ? '#e5c07b' : line.startsWith('✓') ? '#00FF88' : '#4a5568',
-            }}>{line}</div>
+            <div key={i} className="font-mono text-[0.78rem] whitespace-pre" style={{ color: lineColor(line) }}>{line}</div>
           ))}
         </div>
       )}
@@ -245,85 +250,71 @@ export default function HeroTerminal() {
       <style>{`
         @keyframes htBlink { 0%,100%{opacity:1} 50%{opacity:0} }
         @keyframes htPulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
-        .ht-scroll::-webkit-scrollbar{width:4px}
-        .ht-scroll::-webkit-scrollbar-thumb{background:#1a1f2e;border-radius:2px}
-        .ht-input:focus{outline:none}
-        .ht-input::placeholder{color:#4a5568}
       `}</style>
       <div
-        style={{
-          background: 'var(--bg3)',
-          border: '1px solid var(--border-bright)',
-          borderRadius: 12,
-          boxShadow: '0 20px 40px rgba(0,0,0,0.6), 0 0 30px rgba(0,255,136,0.03)',
-          overflow: 'hidden',
-          fontFamily: "'DM Mono', monospace",
-          fontSize: '0.88rem',
-          width: '100%',
-          maxWidth: 520,
-          display: 'flex',
-          flexDirection: 'column',
-          height: 340,
-        }}
+        className="bg-[var(--bg3)] border border-[var(--border-bright)] rounded-xl overflow-hidden font-['DM_Mono',monospace] text-[0.88rem] w-full max-w-[520px] flex flex-col h-[340px] [box-shadow:0_20px_40px_rgba(0,0,0,0.6),0_0_30px_rgba(0,255,136,0.03)]"
         onClick={() => { setUserActive(true); inputRef.current?.focus() }}
       >
         {/* Title bar */}
-        <div style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--border)', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
-          <div style={{ display: 'flex', gap: 7 }}>
-            <div style={{ width: 12, height: 12, borderRadius: '50%', background: '#ff5f57' }} />
-            <div style={{ width: 12, height: 12, borderRadius: '50%', background: '#ffbd2e' }} />
-            <div style={{ width: 12, height: 12, borderRadius: '50%', background: '#27c93f' }} />
+        <div className="bg-[rgba(255,255,255,0.02)] border-b border-[var(--border)] px-3.5 py-2.5 flex items-center justify-between shrink-0">
+          <div className="flex gap-[7px]">
+            <div className="w-3 h-3 rounded-full bg-[#ff5f57]" />
+            <div className="w-3 h-3 rounded-full bg-[#ffbd2e]" />
+            <div className="w-3 h-3 rounded-full bg-[#27c93f]" />
           </div>
-          <span style={{ color: 'var(--muted)', fontSize: '0.78rem' }}>rayu — ~/my-project</span>
-          <span style={{ color: 'var(--green)', fontSize: '0.72rem', border: '1px solid rgba(0,255,136,0.2)', padding: '2px 8px', borderRadius: 4, background: 'rgba(0,255,136,0.05)' }}>
+          <span className="text-[var(--muted)] text-[0.78rem]">rayu — ~/my-project</span>
+          <span className="text-[var(--green)] text-[0.72rem] border border-[rgba(0,255,136,0.2)] px-2 py-0.5 rounded bg-[rgba(0,255,136,0.05)]">
             claude-sonnet-5
           </span>
         </div>
 
         {/* Messages */}
-        <div ref={scrollRef} className="ht-scroll" style={{ flex: 1, overflowY: 'auto', padding: '12px 16px', display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <div
+          ref={scrollRef}
+          className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-0.5 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:bg-[#1a1f2e] [&::-webkit-scrollbar-thumb]:rounded-sm"
+        >
           {messages.map(msg => msg.role === 'user' ? (
-            <div key={msg.id} style={{ display: 'flex', gap: 8, margin: '6px 0 2px' }}>
-              <span style={{ color: 'var(--green)', fontWeight: 700 }}>&gt;</span>
-              <span style={{ color: '#fff', whiteSpace: 'pre-wrap' }}>{msg.text}</span>
+            <div key={msg.id} className="flex gap-2 mt-1.5 mb-0.5">
+              <span className="text-[var(--green)] font-bold">&gt;</span>
+              <span className="text-white whitespace-pre-wrap">{msg.text}</span>
             </div>
           ) : (
-            <div key={msg.id} style={{ margin: '2px 0 6px' }}>
+            <div key={msg.id} className="my-0.5 mb-1.5">
               {msg.toolCalls?.map((tc, i) => <ToolBlock key={i} tc={tc} />)}
               {(msg.text || msg.streaming) && (
-                <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
-                  <span style={{ color: 'var(--green)', fontSize: '0.82rem' }}>✦</span>
-                  <span style={{ color: 'var(--text)', whiteSpace: 'pre-wrap', fontSize: '0.85rem' }}>
+                <div className="flex gap-2 mt-1">
+                  <span className="text-[var(--green)] text-[0.82rem]">✦</span>
+                  <span className="text-[var(--text)] whitespace-pre-wrap text-[0.85rem]">
                     {msg.text}
-                    {msg.streaming && <span style={{ display: 'inline-block', width: '0.45em', height: '0.9em', background: 'var(--text)', marginLeft: 1, verticalAlign: 'text-bottom', animation: 'htBlink 1s step-end infinite' }} />}
+                    {msg.streaming && <span className="inline-block w-[0.45em] h-[0.9em] bg-[var(--text)] ml-px align-text-bottom animate-[htBlink_1s_step-end_infinite]" />}
                   </span>
                 </div>
               )}
             </div>
           ))}
           {busy && messages[messages.length - 1]?.role === 'user' && (
-            <span style={{ color: '#4a5568', fontSize: '0.8rem', animation: 'htPulse 0.8s infinite', marginLeft: 16 }}>thinking…</span>
+            <span className="text-[#4a5568] text-[0.8rem] animate-[htPulse_0.8s_infinite] ml-4">thinking…</span>
           )}
         </div>
 
         {/* Input */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px 10px', borderTop: '1px solid var(--border)', background: 'var(--bg3)', flexShrink: 0 }} onClick={e => e.stopPropagation()}>
-          <span style={{ color: busy ? '#4a5568' : 'var(--green)', fontWeight: 700 }}>&gt;</span>
+        <div className="flex items-center gap-2 pt-2 pb-2.5 px-3.5 border-t border-[var(--border)] bg-[var(--bg3)] shrink-0" onClick={e => e.stopPropagation()}>
+          <span className="font-bold" style={{ color: busy ? '#4a5568' : 'var(--green)' }}>&gt;</span>
           <input
             ref={inputRef}
-            className="ht-input"
             disabled={busy}
             value={input}
             onChange={e => { setUserActive(true); setInput(e.target.value) }}
             onKeyDown={handleKeyDown}
             onFocus={() => setUserActive(true)}
             placeholder={busy ? '' : userActive ? 'Try: fix the bug, /help, /model…' : ''}
-            style={{ flex: 1, background: 'transparent', border: 'none', color: '#fff', fontFamily: 'inherit', fontSize: '0.88rem', caretColor: userActive ? 'var(--green)' : 'transparent', padding: 0 }}
+            className="flex-1 bg-transparent border-none text-white font-[inherit] text-[0.88rem] p-0 outline-none placeholder:text-[#4a5568]"
+            style={{ caretColor: userActive ? 'var(--green)' : 'transparent' }}
           />
           {!userActive && !busy && !input && (
-            <span style={{ color: 'var(--green)', animation: 'htBlink 1s step-end infinite', marginLeft: -4 }}>▒</span>
+            <span className="text-[var(--green)] animate-[htBlink_1s_step-end_infinite] -ml-1">▒</span>
           )}
-          {busy && <span style={{ color: '#4a5568', fontSize: '0.75rem', animation: 'htPulse 0.8s infinite' }}>working…</span>}
+          {busy && <span className="text-[#4a5568] text-[0.75rem] animate-[htPulse_0.8s_infinite]">working…</span>}
         </div>
       </div>
     </>

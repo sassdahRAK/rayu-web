@@ -5,39 +5,13 @@ const STUDIO_PREFIX = '/studio'
 const studioEnabled = process.env.NEXT_PUBLIC_STUDIO_ENABLED === 'true'
 
 /**
- * Plain middleware (NOT wrapped in NextAuth's auth()) so that admin domain
- * requests never touch NextAuth. NextAuth uses NEXTAUTH_URL internally for
- * redirects, which would send admin.rayucode.com traffic to rayucode.com.
+ * The admin panel is served by the standalone apps/admin app (its own deploy,
+ * routed at admin.rayucode.com — see deploy/docker-compose.coolify.yml), so
+ * this app only ever needs NextAuth session handling for its own routes.
  */
 export default async function middleware(req: NextRequest) {
-  const { pathname } = req.nextUrl
-  const hostname = req.headers.get('host') ?? ''
-  const isAdminDomain = hostname.startsWith('admin.')
-
-  // ─── Admin domain: no NextAuth, just route gating ───
-  if (isAdminDomain) {
-    if (
-      pathname.startsWith('/sign-in') ||
-      pathname.startsWith('/admin') ||
-      pathname.startsWith('/api')
-    ) {
-      const res = NextResponse.next()
-      // Prevent search engines from indexing admin pages
-      res.headers.set('X-Robots-Tag', 'noindex, nofollow')
-      return res
-    }
-    // Everything else → /sign-in (auth is client-side via localStorage)
-    return NextResponse.redirect(new URL('/sign-in', req.url))
-  }
-
-  // ─── Main domain: use NextAuth for session checks ───
-  // Call auth() only for the main domain where Google OAuth is used.
   const authMiddleware = auth((authReq) => {
     const p = authReq.nextUrl.pathname
-
-    if (p.startsWith('/admin')) {
-      return NextResponse.rewrite(new URL('/404', authReq.url))
-    }
 
     if (p === STUDIO_PREFIX || p.startsWith(`${STUDIO_PREFIX}/`)) {
       if (!studioEnabled) {
