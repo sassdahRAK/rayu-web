@@ -11,6 +11,7 @@ const NAV = [
   { href: '/organizations', label: 'Teams', icon: '🏢' },
   { href: '/plans', label: 'Plans & Credits', icon: '🎚' },
   { href: '/promo-codes', label: 'Promo Codes', icon: '🏷' },
+  { href: '/referrals', label: 'Referrals', icon: '🎁' },
   { href: '/providers', label: 'Providers', icon: '🔌' },
   { href: '/model-order', label: 'Model Order', icon: '⇅' },
   { href: '/payments', label: 'Payments', icon: '💰' },

@@ -416,6 +416,20 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* REFERRALS — invite friends, earn credits */}
+      <div className={`${CARD} mb-6 flex justify-between items-center gap-3 flex-wrap`}>
+        <div>
+          <div className="font-[Orbitron,sans-serif] text-[0.95rem]">Invite friends, earn credits</div>
+          <div className="opacity-55 text-[0.82rem] mt-1">
+            Share your personal link — your friend gets free credits on signup, you earn credits on
+            their first purchase.
+          </div>
+        </div>
+        <a href="/dashboard/referrals" className={`${BTN_GHOST} px-3.5 py-1.5 text-[0.85rem]`}>
+          Invite friends
+        </a>
+      </div>
+
       {premium ? (
         <>
           {/* AT-A-GLANCE STAT CARDS */}
