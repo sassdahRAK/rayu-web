@@ -1,0 +1,546 @@
+'use client'
+export const dynamic = 'force-dynamic'
+
+import { useEffect, useRef, useState } from 'react'
+import { apiUrl } from '../../../../../packages/shared/src/lib/config'
+import { useRayuToken } from '../../../../../packages/shared/src/lib/useRayuToken'
+import { Plan, purchasablePlans } from '../../../../../packages/shared/src/lib/plans'
+import KhqrCard from '../../../../../packages/shared/src/components/KhqrCard'
+import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '../../../../../packages/shared/src/lib/stripeCheckout'
+
+const PAID_PLAN_CODES = ['pro', 'pro_plus', 'max'] as const
+type PaidPlanCode = typeof PAID_PLAN_CODES[number]
+
+interface KhqrResponse {
+  paymentId: number
+  planCode: string
+  amountCents: number
+  currency: string
+  qr: string
+  md5: string
+}
+
+interface PaymentStatus {
+  paymentId: number
+  status: 'pending' | 'paid' | 'failed'
+  planCode: string
+  activated: boolean
+}
+
+interface PaymentHistoryItem {
+  id: number
+  planCode: string | null
+  provider: string
+  amountCents: number
+  currency: string
+  status: string
+  createdAt: string
+  paidAt: string | null
+}
+
+interface Entitlements {
+  plan: { code: string; name: string; priceCents: number; currentPeriodEnd: string | null }
+  creditAllowance: { creditsPerPeriod: number | null; topUpEnabled: boolean }
+  topupBalance: number
+}
+
+// Result of POST /payments/promo/preview — the discounted price for a plan.
+interface PromoPreview {
+  code: string
+  originalCents: number
+  discountCents: number
+  finalCents: number
+  isFree: boolean
+  currency: string
+}
+
+export default function BillingPage() {
+  const { token, authError, status } = useRayuToken()
+  const [plans, setPlans] = useState<Plan[]>([])
+  const [selectedPlan, setSelectedPlan] = useState<PaidPlanCode | ''>('')
+  const [khqr, setKhqr] = useState<KhqrResponse | null>(null)
+  const [pollStatus, setPollStatus] = useState<PaymentStatus | null>(null)
+  const [history, setHistory] = useState<PaymentHistoryItem[]>([])
+  const [me, setMe] = useState<Entitlements | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  // Promo code state.
+  const [promoInput, setPromoInput] = useState('')
+  const [promo, setPromo] = useState<PromoPreview | null>(null)
+  const [promoBusy, setPromoBusy] = useState(false)
+  const [promoError, setPromoError] = useState('')
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  // Card rail availability + return-poll for a Stripe Checkout in flight.
+  const stripeEnabled = useStripeEnabled(status === 'authenticated' ? token : null)
+  const stripeReturn = useStripeReturnPoll(status === 'authenticated' ? token : null)
+
+  // Load plans and payment history once token is ready
+  useEffect(() => {
+    if (!token) return
+    void (async () => {
+      const [plansRes, historyRes] = await Promise.all([
+        fetch(apiUrl('/plans')),
+        fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } }),
+      ])
+      if (plansRes.ok) {
+        const data = (await plansRes.json()) as Plan[]
+        setPlans(purchasablePlans(data))
+      }
+      if (historyRes.ok) {
+        const data = (await historyRes.json()) as { items: PaymentHistoryItem[] }
+        setHistory(data.items)
+      }
+      const entRes = await fetch(apiUrl('/me/entitlements'), {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (entRes.ok) setMe((await entRes.json()) as Entitlements)
+    })()
+  }, [token])
+
+  // Pre-select plan from query param
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const plan = params.get('plan')
+    if (plan && (PAID_PLAN_CODES as readonly string[]).includes(plan)) {
+      setSelectedPlan(plan as PaidPlanCode)
+    }
+  }, [])
+
+  function stopPolling() {
+    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null }
+  }
+
+  function startPolling(paymentId: number) {
+    stopPolling()
+    pollRef.current = setInterval(async () => {
+      if (!token) return
+      try {
+        const res = await fetch(apiUrl(`/payments/${paymentId}/status`), {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!res.ok) return
+        const status = (await res.json()) as PaymentStatus
+        setPollStatus(status)
+        if (status.status === 'paid' || status.status === 'failed') {
+          stopPolling()
+          // Refresh history
+          const histRes = await fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } })
+          if (histRes.ok) {
+            const data = (await histRes.json()) as { items: PaymentHistoryItem[] }
+            setHistory(data.items)
+          }
+        }
+      } catch { /* silent */ }
+    }, 3000)
+  }
+
+  useEffect(() => () => stopPolling(), [])
+
+  async function initiatePayment() {
+    if (!token || !selectedPlan) return
+    setLoading(true)
+    setError('')
+    setKhqr(null)
+    setPollStatus(null)
+    stopPolling()
+    try {
+      const res = await fetch(apiUrl('/payments/khqr'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          planCode: selectedPlan,
+          // Apply a validated, non-free promo so the QR is for the discounted amount.
+          ...(promo && !promo.isFree ? { promoCode: promo.code } : {}),
+        }),
+      })
+      if (!res.ok) {
+        const err = (await res.json()) as { message?: string }
+        setError(err.message ?? `Error ${res.status}`)
+        return
+      }
+      const data = (await res.json()) as KhqrResponse
+      setKhqr(data)
+      startPolling(data.paymentId)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Card rail: POST /payments/khqr with method:'stripe' and redirect to the
+  // hosted Checkout page. The promo (non-free) is forwarded so the discounted
+  // amount is what the card is charged. A redirect is not proof of payment —
+  // useStripeReturnPoll resumes polling the status endpoint on return.
+  async function initiateCardPayment() {
+    if (!token || !selectedPlan) return
+    setLoading(true)
+    setError('')
+    try {
+      await payWithCard(
+        '/payments/khqr',
+        {
+          planCode: selectedPlan,
+          ...(promo && !promo.isFree ? { promoCode: promo.code } : {}),
+        },
+        token,
+      )
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Validate a promo code for the selected plan and show its discounted price.
+  async function applyPromo() {
+    if (!token || !selectedPlan || !promoInput.trim()) return
+    setPromoBusy(true)
+    setPromoError('')
+    setPromo(null)
+    try {
+      const res = await fetch(apiUrl('/payments/promo/preview'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ planCode: selectedPlan, code: promoInput.trim() }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setPromoError((data as { message?: string }).message ?? `Error ${res.status}`)
+        return
+      }
+      setPromo(data as PromoPreview)
+    } catch (e) {
+      setPromoError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setPromoBusy(false)
+    }
+  }
+
+  // Claim a $0 (100%-off) plan — activates immediately, no QR/payment.
+  async function claimFree() {
+    if (!token || !selectedPlan || !promo?.isFree) return
+    setPromoBusy(true)
+    setPromoError('')
+    setError('')
+    try {
+      const res = await fetch(apiUrl('/payments/promo/claim'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ planCode: selectedPlan, code: promo.code }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        setPromoError((data as { message?: string }).message ?? `Error ${res.status}`)
+        return
+      }
+      // Reuse the paid-success UI.
+      setPollStatus({
+        paymentId: (data as { paymentId: number }).paymentId,
+        status: 'paid',
+        planCode: selectedPlan,
+        activated: true,
+      })
+      const histRes = await fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } })
+      if (histRes.ok) {
+        setHistory(((await histRes.json()) as { items: PaymentHistoryItem[] }).items)
+      }
+    } catch (e) {
+      setPromoError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setPromoBusy(false)
+    }
+  }
+
+  function retry() {
+    setKhqr(null)
+    setPollStatus(null)
+    stopPolling()
+  }
+
+  if (status === 'unauthenticated') {
+    return (
+      <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
+        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">
+          BILLING
+        </span>
+        <h1 className="mt-2">Upgrade Your Plan</h1>
+        <p className="opacity-60">Please sign in to upgrade your plan.</p>
+      </main>
+    )
+  }
+
+  if (authError) {
+    return (
+      <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
+        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">
+          BILLING
+        </span>
+        <h1 className="mt-2">Upgrade Your Plan</h1>
+        <p className="text-[var(--red)]">{authError}</p>
+      </main>
+    )
+  }
+
+  return (
+    <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
+      <div className="mb-12">
+        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">
+          BILLING
+        </span>
+        <h1 className="mt-2">Upgrade Your Plan</h1>
+        <p className="opacity-60">Pay securely via Bakong KHQR. Scan the QR code in your Bakong app.</p>
+      </div>
+
+      {me && (
+        <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-8 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+          <p className="m-0 mb-3 opacity-50 text-[0.8rem] uppercase">Current plan</p>
+          <div className="flex justify-between items-center flex-wrap gap-4">
+            <div>
+              <div className="text-[1.4rem] font-bold">{me.plan.name}</div>
+              <div className="opacity-60 text-[0.85rem]">
+                {me.plan.currentPeriodEnd
+                  ? `Active until ${new Date(me.plan.currentPeriodEnd).toLocaleDateString()}`
+                  : 'No active paid period'}
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="font-['DM_Mono',monospace] text-[0.9rem]">
+                Top-up balance: {me.topupBalance.toLocaleString()} credits
+              </div>
+              <a href="/credits" className="text-[0.85rem] text-[var(--green)]">View credits &amp; usage →</a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div className="relative overflow-hidden bg-[rgba(255,51,102,0.05)] border border-[var(--red)] rounded-xl p-6 mb-8">
+          <p className="text-[var(--red)] m-0 font-semibold">{error}</p>
+        </div>
+      )}
+
+      {/* Success state */}
+      {pollStatus?.status === 'paid' && (
+        <div className="relative overflow-hidden bg-[rgba(39,201,63,0.05)] border border-[#27c93f] rounded-xl mb-8 text-center p-12">
+          <div className="text-[3rem] mb-4">Payment Confirmed</div>
+          <p className="opacity-70 mb-6">
+            Your <strong>{pollStatus.planCode}</strong> plan has been activated.
+          </p>
+          <a
+            href="/plans"
+            className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-block shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+          >
+            Go to Dashboard
+          </a>
+        </div>
+      )}
+
+      {/* Failed state */}
+      {pollStatus?.status === 'failed' && (
+        <div className="relative overflow-hidden bg-[rgba(255,51,102,0.05)] border border-[var(--red)] rounded-xl mb-8 text-center p-8">
+          <p className="text-[var(--red)] font-semibold mb-4">Payment failed or expired.</p>
+          <button
+            onClick={retry}
+            className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-6 py-2.5 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+          >
+            Try Again
+          </button>
+        </div>
+      )}
+
+      {/* QR state */}
+      {khqr && !pollStatus?.status && (
+        <div className="max-w-[420px] mx-auto mb-8">
+          <KhqrCard
+            merchant="CHOENG RAYU"
+            amount={(khqr.amountCents / 100).toFixed(2)}
+            currency={khqr.currency}
+            qrValue={khqr.qr}
+            onCancel={retry}
+            status="pending"
+          />
+        </div>
+      )}
+
+      {/* QR state with pending poll */
+      }
+      {khqr && pollStatus?.status === 'pending' && (
+        <div className="max-w-[420px] mx-auto mb-8">
+          <KhqrCard
+            merchant="CHOENG RAYU"
+            amount={(khqr.amountCents / 100).toFixed(2)}
+            currency={khqr.currency}
+            qrValue={khqr.qr}
+            onCancel={retry}
+            status="pending"
+          />
+        </div>
+      )}
+
+      {/* Plan picker — only show when no active QR */}
+      {!khqr && !pollStatus && (
+        <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-8 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+          <p className="m-0 mb-4 opacity-50 text-[0.8rem] uppercase">Select a Plan</p>
+          {plans.length === 0 && !token && <p className="opacity-40">Loading plans...</p>}
+          {plans.length === 0 && token && <p className="opacity-40">No paid plans are currently available.</p>}
+          <div className="grid gap-4 mb-6 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
+            {plans.map((p) => (
+              <button
+                key={p.code}
+                onClick={() => { setSelectedPlan(p.code as PaidPlanCode); setPromo(null); setPromoError('') }}
+                className={
+                  selectedPlan === p.code
+                    ? "relative overflow-hidden bg-[var(--green)] text-[#030507] border-none text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] p-4 flex flex-col gap-1 text-left shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+                    : "bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] p-4 flex flex-col gap-1 text-left hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white"
+                }
+              >
+                <span className="font-bold">{p.name}</span>
+                <span className="text-[0.85rem] opacity-70">${(p.priceCents / 100).toFixed(0)}/mo</span>
+              </button>
+            ))}
+          </div>
+          {/* Promo / discount code */}
+          <div className="mb-6">
+            <p className="m-0 mb-2 opacity-50 text-[0.8rem] uppercase">Promo code (optional)</p>
+            <div className="flex gap-2 flex-wrap">
+              <input
+                value={promoInput}
+                onChange={(e) => { setPromoInput(e.target.value); setPromo(null); setPromoError('') }}
+                placeholder="e.g. rayu-cli"
+                className="flex-1 min-w-[160px] px-[0.8rem] py-[0.6rem] bg-[var(--surface)] border border-[var(--border)] rounded-md text-inherit text-[0.95rem]"
+              />
+              <button
+                disabled={!selectedPlan || !promoInput.trim() || promoBusy}
+                onClick={() => void applyPromo()}
+                className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center px-[1.4rem] py-0 hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white"
+              >
+                {promoBusy ? 'Checking…' : 'Apply'}
+              </button>
+            </div>
+            {!selectedPlan && <p className="opacity-40 text-[0.8rem] mt-1.5">Select a plan first.</p>}
+            {promoError && <p className="text-[var(--red)] text-[0.85rem] mt-1.5">{promoError}</p>}
+            {promo && (
+              <div className="mt-3 text-[0.9rem] max-w-[320px]">
+                <div className="flex justify-between">
+                  <span className="opacity-60">Original</span>
+                  <span className="font-['DM_Mono',monospace]">${(promo.originalCents / 100).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between text-[var(--green)]">
+                  <span>Discount ({promo.code})</span>
+                  <span className="font-['DM_Mono',monospace]">−${(promo.discountCents / 100).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between font-bold border-t border-[var(--border)] mt-1.5 pt-1.5">
+                  <span>You pay</span>
+                  <span className="font-['DM_Mono',monospace]">{promo.isFree ? 'FREE' : `$${(promo.finalCents / 100).toFixed(2)}`}</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Action: claim for $0 (100%-off) or pay the (discounted) amount. */}
+          {promo?.isFree ? (
+            <button
+              disabled={promoBusy}
+              onClick={() => void claimFree()}
+              className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+            >
+              {promoBusy ? 'Claiming…' : 'Claim for $0 & activate →'}
+            </button>
+          ) : (
+            <div className="flex gap-3 flex-wrap">
+              <button
+                disabled={!selectedPlan || loading}
+                onClick={() => void initiatePayment()}
+                className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+              >
+                {loading
+                  ? 'Generating QR...'
+                  : promo
+                    ? `Pay $${(promo.finalCents / 100).toFixed(2)} with ABA KHQR`
+                    : 'Pay with ABA KHQR'}
+              </button>
+              {stripeEnabled && (
+                <button
+                  disabled={!selectedPlan || loading}
+                  onClick={() => void initiateCardPayment()}
+                  className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center px-7 py-3 hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white"
+                >
+                  {loading
+                    ? 'Redirecting…'
+                    : promo
+                      ? `Pay $${(promo.finalCents / 100).toFixed(2)} with card`
+                      : 'Pay with card'}
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Stripe Checkout return — confirming the card payment that just
+          redirected away and back. A redirect is not proof of payment; this
+          polls the status endpoint until the webhook flips the row to paid. */}
+      {stripeReturn.pendingPaymentId != null && stripeReturn.status !== 'paid' && (
+        <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl max-w-[420px] mx-auto mb-8 text-center p-8 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+          <p className="font-semibold mb-2">
+            {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
+              ? 'Card payment was not completed.'
+              : 'Confirming your card payment…'}
+          </p>
+          <p className="opacity-60 text-[0.9rem]">
+            {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
+              ? 'The checkout expired or was canceled. Try again to start a new one.'
+              : 'We are waiting for Stripe to confirm the charge. This usually takes a few seconds after you complete the hosted page.'}
+          </p>
+        </div>
+      )}
+
+      {/* Payment history */}
+      {history.length > 0 && (
+        <div className="mt-12">
+          <h2 className="mb-6">Payment History</h2>
+          <table className="w-full border-separate border-spacing-0 mt-6 bg-[var(--bg2)] border border-[var(--border)] rounded-xl overflow-hidden">
+            <thead>
+              <tr>
+                <th className="bg-[var(--bg3)] text-[var(--text)] font-[Times_New_Roman,serif] text-[0.96rem] tracking-[1px] font-semibold uppercase px-5 py-4 text-left border-b border-[var(--border)]">ID</th>
+                <th className="bg-[var(--bg3)] text-[var(--text)] font-[Times_New_Roman,serif] text-[0.96rem] tracking-[1px] font-semibold uppercase px-5 py-4 text-left border-b border-[var(--border)]">Plan</th>
+                <th className="bg-[var(--bg3)] text-[var(--text)] font-[Times_New_Roman,serif] text-[0.96rem] tracking-[1px] font-semibold uppercase px-5 py-4 text-left border-b border-[var(--border)]">Amount</th>
+                <th className="bg-[var(--bg3)] text-[var(--text)] font-[Times_New_Roman,serif] text-[0.96rem] tracking-[1px] font-semibold uppercase px-5 py-4 text-left border-b border-[var(--border)]">Status</th>
+                <th className="bg-[var(--bg3)] text-[var(--text)] font-[Times_New_Roman,serif] text-[0.96rem] tracking-[1px] font-semibold uppercase px-5 py-4 text-left border-b border-[var(--border)]">Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {history.map((p, i) => {
+                const isLast = i === history.length - 1
+                const cell = `text-[1.08rem] text-[var(--text)] px-5 py-4 text-left${isLast ? '' : ' border-b border-[var(--border)]'}`
+                return (
+                  <tr key={p.id} className="hover:[&>td]:bg-[rgba(255,255,255,0.02)]">
+                    <td className={`${cell} font-['DM_Mono',monospace]`}>{p.id}</td>
+                    <td className={cell}>{p.planCode ?? '—'}</td>
+                    <td className={`${cell} font-['DM_Mono',monospace]`}>${(p.amountCents / 100).toFixed(2)} {p.currency}</td>
+                    <td className={cell}>
+                      <span
+                        className={
+                          'inline-flex items-center font-[Times_New_Roman,monospace] text-[0.9rem] px-3 py-1 rounded border font-medium ' +
+                          (p.status === 'paid'
+                            ? 'bg-[rgba(0,255,136,0.08)] text-[var(--green)] border-[var(--border-bright)]'
+                            : p.status === 'failed'
+                              ? 'bg-[rgba(255,255,255,0.04)] text-[var(--red)] border-[rgba(255,51,102,0.2)]'
+                              : 'bg-[rgba(255,255,255,0.04)] text-[var(--text)] border-[var(--border)]')
+                        }
+                      >
+                        {p.status}
+                      </span>
+                    </td>
+                    <td className={`${cell} font-['DM_Mono',monospace] text-[0.8rem]`}>{new Date(p.createdAt).toLocaleDateString()}</td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </main>
+  )
+}

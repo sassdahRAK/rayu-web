@@ -1,5 +1,7 @@
 # Caddy reverse proxy. SITE_ADDRESS is e.g. "rayu.example.com" (auto-HTTPS) or
-# ":80" for local/no-TLS testing.
+# ":80" for local/no-TLS testing. The admin subdomain is optional: set
+# ADMIN_SITE_ADDRESS (e.g. "admin.rayucode.com") to enable it — the SAME web
+# container serves it; apps/web/proxy.ts splits by Host header.
 {$SITE_ADDRESS} {
 	encode gzip
 
@@ -41,6 +43,20 @@
 	}
 
 	# Everything else goes to the Next.js website.
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+# Admin panel — same Next.js container, different host. proxy.ts routes it.
+# {$VAR:default} falls back to the default when the env var is unset, so the
+# config stays valid even if ADMIN_SITE_ADDRESS is never provided.
+{$ADMIN_SITE_ADDRESS:admin.rayucode.com} {
+	encode gzip
+	log {
+		output stdout
+		format json
+	}
 	handle {
 		reverse_proxy web:3000
 	}

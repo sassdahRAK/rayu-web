@@ -69,8 +69,11 @@ services:
       - rayu
 
   web:
+    # ONE container serves BOTH domains: rayucode.com → public app,
+    # admin.rayucode.com → admin panel (split by Host in apps/web/proxy.ts).
     build:
       context: ../rayu-web
+      dockerfile: apps/web/Dockerfile
       args:
         NEXTAUTH_SECRET: ${NEXTAUTH_SECRET}
         NEXTAUTH_URL: ${NEXTAUTH_URL}
@@ -158,6 +161,10 @@ services:
       - '443:443'
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS}
+      # Admin panel host — served by the SAME web container (proxy.ts splits
+      # by Host). The Caddyfile defaults this to admin.rayucode.com if unset;
+      # an empty value would produce an invalid Caddy config.
+      ADMIN_SITE_ADDRESS: ${ADMIN_SITE_ADDRESS:-admin.rayucode.com}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

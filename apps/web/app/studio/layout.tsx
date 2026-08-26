@@ -58,9 +58,9 @@ export default async function StudioLayout({
   }
 
   /*
-   * Auth gate. middleware.ts also redirects unauthenticated traffic, but this is
-   * the authoritative check — middleware can be bypassed by configuration
-   * mistakes, a layout cannot.
+   * Auth gate. proxy.ts (the Next 16 successor of middleware.ts) also
+   * redirects unauthenticated traffic, but this is the authoritative check —
+   * the proxy can be bypassed by configuration mistakes, a layout cannot.
    */
   const session = await auth();
 
