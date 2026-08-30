@@ -22,6 +22,7 @@ import {
 } from '@/lib/dashboard'
 import { poolUsedPct, type TeamMembership } from '@/lib/team'
 import ApiKeysManager from '@/components/ApiKeysManager'
+import UsageDashboardSection from './UsageDashboardSection'
 
 interface AllowedModel {
   code: string
@@ -328,6 +329,16 @@ export default function DashboardPage() {
           <p className="text-[var(--green)] m-0">Top-up confirmed — your balance has been updated.</p>
         </div>
       )}
+
+      {/*
+        The v2 usage dashboard, fed by server-side rollups.
+        Everything below this point still reads the legacy client-aggregated data; both
+        render during the migration so the numbers can be compared side by side before
+        the old panels are removed in the cutover.
+      */}
+      <div className="mb-8">
+        <UsageDashboardSection token={token} />
+      </div>
 
       {/* PLAN HERO */}
       <div className={`${CARD} mb-6`}>

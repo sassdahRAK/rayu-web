@@ -1,0 +1,329 @@
+/**
+ * Typed client for the v2 billing and usage endpoints.
+ *
+ * # Why this file exists
+ *
+ * The dashboard used to fetch RAW ledger rows and aggregate them in the browser
+ * (see the pure helpers in `lib/dashboard.ts`). That is O(requests) over the wire, so
+ * the page got slower in direct proportion to how much a customer spent — the worst
+ * possible scaling direction. The backend now pre-aggregates, and everything here
+ * reads those aggregates.
+ *
+ * # Credits, not micro-credits
+ *
+ * The engine stores integer micro-credits (1 credit = 1,000,000) so balance
+ * arithmetic is exact under row locks. That representation stops at the API boundary:
+ * every number below is whole credits as a `number`, because a `bigint` does not
+ * survive `JSON.stringify` and the UI has no reason to know.
+ */
+import { apiUrl } from './config'
+
+// ---------------------------------------------------------------------------
+// Wire types — these mirror the backend responses field for field.
+// ---------------------------------------------------------------------------
+
+export interface BillingOverview {
+  subscription: {
+    id: number | null
+    planCode: string
+    planName: string
+    /** 'active' | 'past_due' | 'grace_period' | 'expired' | 'canceled' */
+    status: string
+    tier: number
+    priceCents: number
+    autoRenew: boolean
+    cancelAtPeriodEnd: boolean
+    /** 'stripe' | 'khqr' | 'aba' | 'promo' | 'free' */
+    billingRail: string
+    periodStart: string | null
+    periodEnd: string | null
+    /** Set while a failed payment is being chased. */
+    graceUntil: string | null
+    /** The plan a scheduled downgrade will move to at period end. */
+    pendingPlanCode: string | null
+    /** Whether the plan's entitlements currently apply. */
+    entitled: boolean
+  }
+  credits: {
+    subscriptionAllocated: number
+    subscriptionUsed: number
+    subscriptionRemaining: number
+    paygBalance: number
+    /**
+     * Display only. The two balances are never merged in storage — that separation is
+     * the whole point of the credit model, so the UI shows both and treats this as a
+     * convenience rather than a source of truth.
+     */
+    totalAvailable: number
+    lifetimePaygPurchased: number
+    lifetimePaygConsumed: number
+    paygEnabled: boolean
+  }
+  /** 'legacy' | 'shadow' | 'v2' — which engine produced these numbers. */
+  authority: string
+}
+
+export interface PlanChangePreview {
+  direction: 'upgrade' | 'downgrade' | 'same'
+  timing: 'immediate' | 'period_end'
+  fromPlan: { id: number; code: string; tier: number; priceCents: number }
+  toPlan: { id: number; code: string; tier: number; priceCents: number }
+  prorationCents: number
+  creditDelta: number
+  remainingAfter: number
+  effectiveAt: string
+  paygUnaffected: true
+}
+
+export interface LedgerRowV2 {
+  id: string
+  creditType: 'subscription' | 'payg' | 'promotional'
+  txnType: string
+  /** Signed: positive credits the balance, negative debits it. */
+  credits: number
+  balanceBefore: number
+  balanceAfter: number
+  source: string
+  reference: string | null
+  metadata: unknown
+  createdAt: string
+}
+
+export interface PaygHistoryRow {
+  id: string
+  credits: number
+  amountCents: number | null
+  source: string
+  paymentId: string | null
+  promotional: boolean
+  createdAt: string
+}
+
+export interface InvoiceRow {
+  id: number
+  number: string
+  kind: 'subscription' | 'payg' | 'proration' | 'credit_note'
+  status: string
+  currency: string
+  subtotalCents: number
+  discountCents: number
+  totalCents: number
+  amountPaidCents: number
+  amountRefundedCents: number
+  credits: number
+  periodStart: string | null
+  periodEnd: string | null
+  issuedAt: string | null
+  paidAt: string | null
+  lineItems: Array<{
+    description: string
+    quantity: number
+    unitAmountCents: number
+    amountCents: number
+  }> | null
+}
+
+export interface UsageSummaryV2 {
+  from: string
+  to: string
+  requests: number
+  failures: number
+  inputTokens: number
+  outputTokens: number
+  cachedReadTokens: number
+  cacheWriteTokens: number
+  credits: number
+  subscriptionCredits: number
+  paygCredits: number
+  teamPoolCredits: number
+  avgLatencyMs: number | null
+}
+
+export interface DailyPointV2 {
+  /** `YYYY-MM-DD` (UTC). */
+  day: string
+  requests: number
+  failures: number
+  inputTokens: number
+  outputTokens: number
+  cachedReadTokens: number
+  credits: number
+  subscriptionCredits: number
+  paygCredits: number
+}
+
+export interface BreakdownRowV2 {
+  key: string
+  requests: number
+  credits: number
+  inputTokens: number
+  outputTokens: number
+}
+
+export interface ApiKeyUsageRow extends BreakdownRowV2 {
+  apiKeyId: number
+  name: string
+  status: string
+}
+
+export interface UsageRecordRow {
+  requestId: string
+  modelCode: string
+  providerCode: string
+  endpoint: string | null
+  source: string
+  inputTokens: number
+  outputTokens: number
+  cachedReadTokens: number
+  cacheWriteTokens: number
+  credits: number
+  subscriptionCredits: number
+  paygCredits: number
+  latencyMs: number | null
+  success: boolean
+  errorCode: string | null
+  createdAt: string
+}
+
+// ---------------------------------------------------------------------------
+// Fetching
+// ---------------------------------------------------------------------------
+
+/** Pull a useful message out of an error body, whatever shape it arrived in. */
+async function errorDetail(res: Response): Promise<string> {
+  try {
+    const body = (await res.json()) as { message?: string | string[] }
+    return Array.isArray(body.message) ? body.message.join(', ') : (body.message ?? '')
+  } catch {
+    // Non-JSON error body; the status alone will have to do.
+    return ''
+  }
+}
+
+/**
+ * One place that knows how to call the API with a bearer token.
+ *
+ * Throws on a non-2xx rather than returning a partial shape. A billing screen showing
+ * stale or empty numbers is worse than one showing an error, because the user is about
+ * to make a decision about money based on what it says.
+ *
+ * `cache: 'no-store'` because billing state changes as a side effect of payments and
+ * background jobs, so a cached response can be actively wrong.
+ */
+async function get<T>(path: string, token: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(apiUrl(path), {
+    headers: { authorization: `Bearer ${token}` },
+    signal,
+    cache: 'no-store',
+  })
+  if (!res.ok) throw new Error((await errorDetail(res)) || `${path} failed with ${res.status}`)
+  return (await res.json()) as T
+}
+
+async function send<T>(
+  method: 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  token: string,
+  body?: unknown,
+): Promise<T> {
+  const res = await fetch(apiUrl(path), {
+    method,
+    headers: {
+      authorization: `Bearer ${token}`,
+      ...(body ? { 'content-type': 'application/json' } : {}),
+    },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  })
+  if (!res.ok) throw new Error((await errorDetail(res)) || `${path} failed with ${res.status}`)
+  return (await res.json()) as T
+}
+
+export const billingApi = {
+  overview: (token: string, signal?: AbortSignal) =>
+    get<BillingOverview>('/billing/overview', token, signal),
+
+  previewPlanChange: (token: string, planCode: string) =>
+    get<PlanChangePreview>(
+      `/billing/plan-change/preview?planCode=${encodeURIComponent(planCode)}`,
+      token,
+    ),
+
+  changePlan: (token: string, planCode: string) =>
+    send<{
+      applied: boolean
+      requiresPayment: boolean
+      prorationCents?: number
+      timing?: string
+      effectiveAt?: string | null
+      message: string
+    }>('POST', '/billing/plan-change', token, { planCode }),
+
+  cancelPlanChange: (token: string) =>
+    send<{ canceled: boolean }>('DELETE', '/billing/plan-change', token),
+
+  cancel: (token: string) =>
+    send<{ changed: boolean; status: string; periodEnd: string | null; message: string }>(
+      'POST',
+      '/billing/cancel',
+      token,
+    ),
+
+  reactivate: (token: string) =>
+    send<{ changed: boolean; autoRenew: boolean }>('POST', '/billing/reactivate', token),
+
+  setAutoRenew: (token: string, enabled: boolean) =>
+    send<{ changed: boolean; autoRenew: boolean }>('PUT', '/billing/auto-renew', token, {
+      enabled,
+    }),
+
+  ledger: (token: string, take = 50, signal?: AbortSignal) =>
+    get<{ total: number; rows: LedgerRowV2[] }>(`/billing/ledger?take=${take}`, token, signal),
+
+  paygHistory: (token: string, take = 50, signal?: AbortSignal) =>
+    get<{ total: number; rows: PaygHistoryRow[] }>(
+      `/billing/payg/history?take=${take}`,
+      token,
+      signal,
+    ),
+
+  invoices: (token: string, take = 25, signal?: AbortSignal) =>
+    get<{ total: number; rows: InvoiceRow[] }>(`/billing/invoices?take=${take}`, token, signal),
+}
+
+export const usageApi = {
+  summary: (token: string, days = 30, signal?: AbortSignal) => {
+    const to = new Date()
+    const from = new Date(to.getTime() - days * 86_400_000)
+    return get<UsageSummaryV2>(
+      `/usage/v2/summary?from=${from.toISOString()}&to=${to.toISOString()}`,
+      token,
+      signal,
+    )
+  },
+
+  daily: (token: string, days = 30, signal?: AbortSignal) =>
+    get<DailyPointV2[]>(`/usage/v2/daily?days=${days}`, token, signal),
+
+  byModel: (token: string, days = 30, signal?: AbortSignal) =>
+    get<BreakdownRowV2[]>(`/usage/v2/by-model?days=${days}`, token, signal),
+
+  byProvider: (token: string, days = 30, signal?: AbortSignal) =>
+    get<BreakdownRowV2[]>(`/usage/v2/by-provider?days=${days}`, token, signal),
+
+  byApiKey: (token: string, days = 30, signal?: AbortSignal) =>
+    get<ApiKeyUsageRow[]>(`/usage/v2/by-api-key?days=${days}`, token, signal),
+
+  records: (token: string, take = 50, skip = 0, signal?: AbortSignal) =>
+    get<{ total: number; rows: UsageRecordRow[] }>(
+      `/usage/v2/records?take=${take}&skip=${skip}`,
+      token,
+      signal,
+    ),
+
+  teamByMember: (token: string, organizationId: number, days = 30, signal?: AbortSignal) =>
+    get<Array<BreakdownRowV2 & { memberUserId: number }>>(
+      `/usage/v2/team/${organizationId}?days=${days}`,
+      token,
+      signal,
+    ),
+}

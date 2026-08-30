@@ -7,6 +7,7 @@ import { useRayuToken } from '@/lib/useRayuToken'
 import { Plan, purchasablePlans } from '@/lib/plans'
 import KhqrCard from '@/components/KhqrCard'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
+import BillingOverviewSection from './BillingOverviewSection'
 
 const PAID_PLAN_CODES = ['pro', 'pro_plus', 'max'] as const
 type PaidPlanCode = typeof PAID_PLAN_CODES[number]
@@ -291,6 +292,17 @@ export default function BillingPage() {
         <h1 className="mt-2">Upgrade Your Plan</h1>
         <p className="opacity-60">Pay securely via Bakong KHQR. Scan the QR code in your Bakong app.</p>
       </div>
+
+      {/*
+        The v2 billing state: subscription, both credit balances, and history. Kept as
+        its own component because everything below it is CHECKOUT (KHQR, Stripe, promo
+        codes), which is a separate concern that should not have to be re-tested to
+        change how a balance is displayed.
+      */}
+      <div className="mb-12">
+        <BillingOverviewSection token={token} />
+      </div>
+
 
       {me && (
         <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-8 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">

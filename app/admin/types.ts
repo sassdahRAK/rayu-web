@@ -8,7 +8,36 @@ export interface AdminUser {
   status: string
   createdAt: string
   lastActiveAt: string | null
+  // --- Enriched columns (GET /admin/users) ---------------------------------
+  // Optional because other endpoints return the bare `users` row.
+  emailVerified?: boolean
+  planCode?: string | null
+  planName?: string | null
+  planPriceCents?: number | null
+  currentPeriodEnd?: string | null
+  /** Pay-as-you-go balance, computed the same way getTopupBalance computes it. */
+  topupBalance?: number
+  lifetimeSpendCents?: number
+  paidPaymentCount?: number
+  activeApiKeys?: number
 }
+
+/**
+ * Sort orders the users list supports.
+ *
+ * There is no "lifetime spend" option on purpose: ordering by a SUM over a relation
+ * is not expressible in the query layer, and offering it client-side would sort one
+ * page while implying it sorted everything — the same class of mistake as the status
+ * filter this list used to have. The CSV export is sorted by spend across the whole
+ * filtered set instead.
+ */
+export const USER_SORTS = [
+  { value: 'recent', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+  { value: 'active', label: 'Recently active' },
+  { value: 'email', label: 'Email A–Z' },
+  { value: 'payments', label: 'Most payments' },
+] as const
 
 export interface UserList {
   items: AdminUser[]
@@ -35,10 +64,25 @@ export interface PaymentItem {
   provider: string
   amountCents: number
   currency: string
+  /** 'pending' | 'paid' | 'failed' | 'refunded' | 'canceled' | 'expired'. */
   status: string
   externalRef: string | null
   createdAt: string
   paidAt: string | null
+  // --- Correlation and detail (per-user payment history) --------------------
+  // All optional because the global payments list returns a narrower shape.
+  /** KHQR correlation key. Null on Stripe rows. */
+  md5?: string | null
+  promoCodeId?: number | null
+  discountCents?: number
+  /** Set when this payment bought an ORG subscription; null for personal. */
+  organizationId?: number | null
+  organizationName?: string | null
+  /** Card-rail processor ids. All null for Bakong/ABA/promo rows. */
+  stripePaymentIntentId?: string | null
+  stripeChargeId?: string | null
+  stripeCheckoutSessionId?: string | null
+  expiresAt?: string | null
 }
 
 export interface FeatureEntitlement {
@@ -141,6 +185,592 @@ export interface FeedbackItem {
   userId: number
   userEmail: string | null
   userName: string | null
+}
+
+// --- Admin audit trail -------------------------------------------------------
+
+/**
+ * A party named by an audit row.
+ *
+ * `deleted` is true when the id no longer resolves to a live `users` row. That is
+ * expected, not an error: `admin_audit_log` has no foreign keys precisely so a row
+ * outlives the accounts it names, and `email` then falls back to the snapshot the
+ * backend stored at write time.
+ */
+export interface AuditParty {
+  id: number
+  email: string | null
+  displayName: string | null
+  deleted: boolean
+}
+
+export interface AuditEntry {
+  id: number
+  /** Dotted verb, e.g. 'user.status.set', 'credits.grant'. Filtered by prefix. */
+  action: string
+  targetType: string
+  targetId: string | null
+  reason: string | null
+  /** Field-level diff. `null` on a create (nothing before) or a pure read. */
+  before: unknown
+  after: unknown
+  ip: string | null
+  userAgent: string | null
+  createdAt: string
+  actor: AuditParty
+  /** null when the action had no single user subject (e.g. a bulk status change). */
+  target: AuditParty | null
+}
+
+/** Response of GET /admin/audit and GET /admin/users/:id/audit. */
+export interface AuditList {
+  items: AuditEntry[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+/** Filters accepted by GET /admin/audit. `action` matches by PREFIX. */
+export interface AuditFilters {
+  actorUserId?: number
+  targetUserId?: number
+  action?: string
+  targetType?: string
+  from?: string
+  to?: string
+}
+
+/**
+ * The action-prefix groups offered in the audit filter.
+ *
+ * Prefixes, not exact verbs: picking "Credits" must return grant, deduct and
+ * compensate together, because an operator auditing money does not want to
+ * enumerate verbs one at a time.
+ */
+export const AUDIT_ACTION_GROUPS = [
+  { value: '', label: 'All actions' },
+  { value: 'user', label: 'Users & moderation' },
+  { value: 'credits', label: 'Credits' },
+  { value: 'topup', label: 'Top-ups' },
+  { value: 'payment', label: 'Payments' },
+  { value: 'plan', label: 'Plans' },
+  { value: 'model', label: 'Models' },
+  { value: 'media_model', label: 'Media models' },
+  { value: 'provider', label: 'Providers & keys' },
+  { value: 'promo_code', label: 'Promo codes' },
+  { value: 'settings', label: 'Settings' },
+  { value: 'referral_settings', label: 'Referral settings' },
+] as const
+
+/**
+ * Actions that move money or destroy an account. Rendered with a danger tone so
+ * they stand out from routine catalog edits when skimming the trail.
+ */
+export const AUDIT_SENSITIVE_ACTIONS = new Set([
+  'credits.grant',
+  'credits.deduct',
+  'credits.compensate',
+  'topup.void',
+  'payment.refund_topup',
+  'user.delete.anonymize',
+  'user.delete.hard',
+  'user.status.bulk',
+])
+
+// --- Per-user credits (GET /admin/users/:id/credits) -------------------------
+
+/**
+ * The plan side of a user's credit position.
+ *
+ * `derived` is always true and is not decoration: the AUTHORITATIVE plan-credit
+ * counter lives in the gateway's Redis, keyed by the period's end instant. This
+ * figure is re-derived from `credit_ledger` over the period window, which is correct
+ * normally but can disagree after a Redis eviction or a gateway restart. A support
+ * agent quoting a number needs to know which of the two they are holding.
+ */
+export interface UserCreditPlan {
+  code: string
+  name: string
+  priceCents: number
+  /** null = unlimited. */
+  creditsPerPeriod: number | null
+  unlimited: boolean
+  maxDailyTurns: number | null
+  topUpEnabled: boolean
+  periodStart: string | null
+  periodEnd: string | null
+  consumedCredits: number
+  consumedBillableTokens: number
+  consumedRealCostCents: number
+  events: number
+  /** null when the plan is unlimited. */
+  remainingCredits: number | null
+  derived: boolean
+  /** false when consumption spans all time because no period could be resolved. */
+  periodScoped: boolean
+}
+
+/** Where a user's spendable top-up credits came from. */
+export interface UserCreditGrantSource {
+  source: string
+  credits: number
+  amountCents: number
+  count: number
+}
+
+export interface UserCreditTopup {
+  /** Authoritative — the same reader the gateway gates requests with. */
+  balance: number
+  grantedTotal: number
+  consumedTotal: number
+  bySource: UserCreditGrantSource[]
+}
+
+export interface UserCreditGrant {
+  id: number
+  credits: number
+  amountCents: number
+  /** 'paid' | 'pending' | 'voided' — only 'paid' counts toward the balance. */
+  status: string
+  source: string
+  paymentId: number | null
+  createdAt: string
+  /** Set once voided. The row is kept, not deleted, as evidence of the issue. */
+  voidedAt: string | null
+  voidedReason: string | null
+}
+
+export interface UserCreditLedgerRow {
+  id: number
+  modelCode: string
+  inTokens: number
+  outTokens: number
+  billableTokens: number
+  /** The rounded per-row column, kept only for comparison against `credits`. */
+  storedCredits: number
+  /** Derived from billableTokens — the figure to trust. */
+  credits: number
+  realCostCents: number
+  source: string
+  apiKeyId: number | null
+  organizationId: number | null
+  createdAt: string
+}
+
+export interface UserCreditConsumption {
+  lifetime: {
+    billableTokens: number
+    credits: number
+    realCostCents: number
+    inTokens: number
+    outTokens: number
+    events: number
+  }
+  byModel: Array<{
+    modelCode: string
+    billableTokens: number
+    credits: number
+    realCostCents: number
+    events: number
+  }>
+  bySource: Array<{
+    source: string
+    billableTokens: number
+    credits: number
+    realCostCents: number
+    events: number
+  }>
+  byApiKey: Array<{
+    /** null = interactive traffic (CLI or dashboard), not a programmatic key. */
+    apiKeyId: number | null
+    name: string
+    maskedKey: string | null
+    status: string | null
+    billableTokens: number
+    credits: number
+    events: number
+  }>
+  byOrganization: Array<{
+    organizationId: number | null
+    name: string | null
+    slug: string | null
+    billableTokens: number
+    credits: number
+    realCostCents: number
+    events: number
+  }>
+  recent: UserCreditLedgerRow[]
+}
+
+/** Response of GET /admin/users/:id/credits. */
+export interface UserCredits {
+  userId: number
+  settings: { baselineCreditsPer1M: number; tokensPerCredit: number }
+  plan: UserCreditPlan
+  topup: UserCreditTopup
+  grants: UserCreditGrant[]
+  consumption: UserCreditConsumption
+}
+
+/** Human labels for `credit_topups.source`. */
+export const GRANT_SOURCE_LABELS: Record<string, string> = {
+  purchase: 'Purchased',
+  referral: 'Referral signup bonus',
+  referral_reward: 'Referral reward',
+  admin_grant: 'Admin grant',
+  admin_deduction: 'Admin deduction',
+  admin_compensation: 'Admin compensation',
+}
+
+/**
+ * Result of a credit adjustment (grant / deduct / compensate).
+ *
+ * `clamped` is only ever true for a deduction: asking to remove more credits than
+ * the user holds writes only what they hold, so the balance lands on zero instead of
+ * leaving a hidden debt that would silently consume their next purchase.
+ */
+export interface CreditAdjustmentResult {
+  topupId: number
+  requestedCredits: number
+  /** Negative for a deduction. Differs from requested only when clamped. */
+  appliedCredits: number
+  balanceBefore: number
+  balanceAfter: number
+  clamped: boolean
+  /** Present on a compensation: the ledger charge that was made good. */
+  creditLedgerId?: number
+}
+
+/** Result of voiding a grant. `voided: false` means the replay was a no-op. */
+export interface VoidTopupResult {
+  topupId: number
+  voided: boolean
+  credits: number
+  balanceBefore: number
+  balanceAfter: number
+}
+
+// --- Per-user billing (GET /admin/users/:id/billing) -------------------------
+
+/**
+ * One payment rail the user has transacted on.
+ *
+ * This is what "payment method" means here. No card data is stored anywhere —
+ * Stripe sends only the last four digits and none of it is persisted, and
+ * Bakong/ABA is a QR transfer with no stored instrument — so the truthful answer to
+ * "what can this user pay with" is the set of rails they have actually used.
+ */
+export interface BillingRail {
+  provider: string
+  paidCents: number
+  paidCount: number
+  refundedCents: number
+  refundedCount: number
+  /** Every attempt, including pending, failed, canceled and expired. */
+  attemptedCount: number
+}
+
+export interface BillingSubscription {
+  id: number
+  planCode: string
+  planName: string
+  priceCents: number
+  status: string
+  startedAt: string
+  currentPeriodEnd: string | null
+  /** NULL throughout v1 — the card rail ships as one-time Checkout payments. */
+  stripeSubscriptionId: string | null
+  stripeStatus: string | null
+  stripeCancelAtPeriodEnd: boolean | null
+}
+
+export interface BillingPromoRedemption {
+  id: number
+  code: string
+  discountType: string
+  discountValue: number
+  planCode: string | null
+  paymentId: number | null
+  originalCents: number
+  discountCents: number
+  finalCents: number
+  /** 'pending' | 'applied' | 'canceled'. */
+  status: string
+  createdAt: string
+}
+
+/** Response of GET /admin/users/:id/billing. */
+export interface UserBilling {
+  userId: number
+  /** Per-PERSON Stripe Customer, reused across card payments. Null if never paid by card. */
+  stripeCustomerId: string | null
+  hasCardRail: boolean
+  rails: BillingRail[]
+  totals: {
+    lifetimeSpendCents: number
+    refundedCents: number
+    netCents: number
+    discountCents: number
+    paidCount: number
+    refundedCount: number
+    pendingCount: number
+    failedCount: number
+    canceledCount: number
+    firstPaidAt: string | null
+    lastPaidAt: string | null
+    byStatus: Record<
+      string,
+      { cents: number; discountCents: number; count: number }
+    >
+  }
+  subscriptions: BillingSubscription[]
+  promoRedemptions: BillingPromoRedemption[]
+}
+
+/** Human labels for `payments.provider`. */
+export const PAYMENT_RAIL_LABELS: Record<string, string> = {
+  bakong: 'Bakong KHQR',
+  aba: 'ABA transfer',
+  stripe: 'Card (Stripe)',
+  promo: 'Promo code ($0)',
+}
+
+// --- Per-user access & identity (GET /admin/users/:id/access) ----------------
+
+/**
+ * A linked sign-in identity.
+ *
+ * NOTE what is absent: `Account.accessToken` and `Account.refreshToken` are live
+ * upstream OAuth credentials and are excluded at the database query, not stripped
+ * after the fact. `providerAccountId` is the provider's subject id — an identifier,
+ * not a credential.
+ */
+export interface AccessAccount {
+  id: number
+  provider: string
+  providerAccountId: string
+  expiresAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+/**
+ * An API key as the admin sees it. `keyHash` — the value the gateway
+ * authenticates against — is never returned; `maskedKey` is the display form.
+ */
+export interface AccessApiKey {
+  id: number
+  name: string
+  maskedKey: string
+  /** 'active' | 'revoked'. */
+  status: string
+  creditLimit: number | null
+  allowedModels: unknown
+  rateLimitRpm: number | null
+  expiresAt: string | null
+  lastUsedAt: string | null
+  revokedAt: string | null
+  createdAt: string
+  /** Derived server-side: past its expiry, though still 'active'. */
+  expired: boolean
+}
+
+export interface AccessTelegram {
+  id: number
+  chatId: string
+  username: string | null
+  createdAt: string
+}
+
+/** A team seat. `bucketCredits` is what remains, `bucketQuota` the per-period grant. */
+export interface AccessMembership {
+  id: number
+  organizationId: number
+  organizationName: string
+  organizationSlug: string
+  /** 'admin' | 'member'. */
+  role: string
+  /** 'active' | 'removed' — removal is a status flip so attribution survives. */
+  status: string
+  bucketCredits: number
+  bucketQuota: number
+  joinedAt: string
+}
+
+export interface AccessReferralSent {
+  id: number
+  status: string
+  refereeId: number
+  refereeEmail: string | null
+  refereeName: string | null
+  refereeCreditsGranted: number
+  referrerRewardCredits: number | null
+  rewardedPlanCode: string | null
+  createdAt: string
+  rewardedAt: string | null
+}
+
+export interface AccessReferralReceived {
+  id: number
+  status: string
+  referrerId: number
+  referrerEmail: string | null
+  referrerName: string | null
+  refereeCreditsGranted: number
+  createdAt: string
+  rewardedAt: string | null
+}
+
+/** Response of GET /admin/users/:id/access. */
+export interface UserAccess {
+  userId: number
+  identity: {
+    emailVerified: boolean
+    /** Whether a local password login exists. The hash itself is never returned. */
+    hasPassword: boolean
+    referralCode: string | null
+    /**
+     * Session epoch. Non-zero means the account has been force-logged-out at least
+     * once; the audit trail records by whom and why.
+     */
+    tokenVersion: number
+  }
+  accounts: AccessAccount[]
+  apiKeys: AccessApiKey[]
+  telegram: AccessTelegram | null
+  memberships: AccessMembership[]
+  referrals: {
+    sent: AccessReferralSent[]
+    /** At most one, ever — Referral.refereeId is UNIQUE. */
+    received: AccessReferralReceived | null
+  }
+}
+
+/** Human labels for OAuth `Account.provider`. */
+export const IDENTITY_PROVIDER_LABELS: Record<string, string> = {
+  google: 'Google',
+  github: 'GitHub',
+  gitlab: 'GitLab',
+  telegram: 'Telegram',
+}
+
+// --- Per-user activity (GET /admin/users/:id/activity) -----------------------
+
+/** One labelled bucket in an activity breakdown. */
+export interface ActivityBucket {
+  label: string
+  count: number
+}
+
+/**
+ * Response of GET /admin/users/:id/activity.
+ *
+ * Distinct from the credits surface on purpose: `credit_ledger` records what was
+ * BILLED, `usage_events` records what was DONE — including tool calls that cost
+ * nothing. An account can look idle in the ledger while being busy here.
+ */
+export interface UserActivity {
+  userId: number
+  windowDays: number
+  joinedAt: string
+  lastActiveAt: string | null
+  totals: { allTime: number; window: number }
+  byProvider: ActivityBucket[]
+  byModel: ActivityBucket[]
+  /** A null tool is a plain chat turn, labelled as such rather than dropped. */
+  byTool: ActivityBucket[]
+  bySource: ActivityBucket[]
+  /** Continuous series — days with no activity are present as 0. */
+  byDay: Array<{ date: string; count: number }>
+  recent: Array<{
+    id: number
+    provider: string
+    model: string | null
+    tool: string | null
+    source: string
+    createdAt: string
+  }>
+}
+
+// --- Lifecycle action results ------------------------------------------------
+
+export interface ForceLogoutResult {
+  userId: number
+  tokenVersion: number
+  /** Restates the scope limit — gateway traffic continues until token expiry. */
+  note: string
+}
+
+/** `revoked: false` means the key was already revoked; the replay was a no-op. */
+export interface RevokeApiKeyResult {
+  userId: number
+  keyId: number
+  revoked: boolean
+  name: string
+  maskedKey: string
+}
+
+/** `changed: false` means the flag already held that value; nothing was written. */
+export interface SetEmailVerifiedResult {
+  userId: number
+  emailVerified: boolean
+  changed: boolean
+}
+
+/**
+ * Result of an admin password reset.
+ *
+ * `temporaryPassword` is returned EXACTLY ONCE and is stored nowhere in plaintext.
+ * It cannot be retrieved again — if it is lost, run the reset a second time.
+ */
+export interface PasswordResetResult {
+  userId: number
+  temporaryPassword: string
+  tokenVersion: number
+  note: string
+}
+
+/** A team this user administers. Relevant to deletion — see DeleteUserResult. */
+export interface OwnedOrganization {
+  id: number
+  name: string
+  slug: string
+  status: string
+}
+
+export type DeleteMode = 'anonymize' | 'hard'
+
+/**
+ * Result of an account removal.
+ *
+ * Exactly one of `retained` / `destroyed` is populated, and which one it is IS the
+ * outcome: anonymize keeps the financial record and erases personal data, hard
+ * delete destroys both.
+ */
+export interface DeleteUserResult {
+  userId: number
+  mode: DeleteMode
+  deleted: boolean
+  /** Populated on anonymize: transaction rows deliberately kept. */
+  retained: {
+    payments: number
+    creditLedger: number
+    creditTopups: number
+    note: string
+  } | null
+  /** Populated on hard delete: rows the cascade removed. */
+  destroyed: {
+    payments: number
+    creditLedger: number
+    creditTopups: number
+    apiKeys: number
+  } | null
+  /**
+   * Teams still administered by this (now anonymized) account. Someone has to
+   * reassign them — a team whose admin has no name or address is a support problem
+   * waiting to happen.
+   */
+  ownedOrganizations?: OwnedOrganization[]
 }
 
 // Green-forward chart palette aligned to the site theme.
@@ -325,6 +955,12 @@ export interface AppSettings {
   assumedInputRatio: number
   assumedUsagePercent: number
   infraCostCentsPerUser: number
+  /**
+   * Largest credit movement one admin action may make (grant, deduction or
+   * compensation). 0 DISABLES admin credit adjustment entirely — the four
+   * /admin/users/:id/credits/* routes reject with 400.
+   */
+  maxAdminCreditGrant: number
 }
 
 export interface ProjectionModel {

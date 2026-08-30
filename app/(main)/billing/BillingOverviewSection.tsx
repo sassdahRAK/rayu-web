@@ -1,0 +1,190 @@
+'use client'
+
+/**
+ * The v2 billing view: subscription state, both credit balances, and history.
+ *
+ * # Why this is a component rather than a rewritten page
+ *
+ * `app/(main)/billing/page.tsx` also owns checkout — KHQR rendering, Stripe redirect,
+ * promo preview, payment polling — and that machinery is orthogonal to how billing
+ * STATE is displayed. Replacing the whole page would mean re-testing checkout to change
+ * a balance readout. This section is dropped into the existing page instead, so the two
+ * concerns can move independently.
+ */
+import { useCallback, useEffect, useState } from 'react'
+import {
+  CreditsPanel,
+  InvoicesTable,
+  LedgerTable,
+  PaygHistoryTable,
+  SubscriptionPanel,
+} from '@/components/billing/BillingPanels'
+import {
+  billingApi,
+  type BillingOverview,
+  type InvoiceRow,
+  type LedgerRowV2,
+  type PaygHistoryRow,
+} from '@/lib/billingApi'
+
+type Tab = 'ledger' | 'purchases' | 'invoices'
+
+export default function BillingOverviewSection({ token }: { token: string | null }) {
+  const [overview, setOverview] = useState<BillingOverview | null>(null)
+  const [ledger, setLedger] = useState<LedgerRowV2[]>([])
+  const [purchases, setPurchases] = useState<PaygHistoryRow[]>([])
+  const [invoices, setInvoices] = useState<InvoiceRow[]>([])
+  const [tab, setTab] = useState<Tab>('ledger')
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!token) return
+      try {
+        // Fetched together: the page is useless with only some of it, so a partial
+        // render would just show numbers that disagree with each other.
+        const [o, l, p, i] = await Promise.all([
+          billingApi.overview(token, signal),
+          billingApi.ledger(token, 50, signal),
+          billingApi.paygHistory(token, 50, signal),
+          billingApi.invoices(token, 25, signal),
+        ])
+        setOverview(o)
+        setLedger(l.rows)
+        setPurchases(p.rows)
+        setInvoices(i.rows)
+        setError(null)
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return
+        setError((e as Error).message)
+      }
+    },
+    [token],
+  )
+
+  useEffect(() => {
+    const ac = new AbortController()
+    void load(ac.signal)
+    return () => ac.abort()
+  }, [load])
+
+  /**
+   * Run a mutation, then RELOAD rather than patching local state.
+   *
+   * A plan change or cancellation can move several things at once (status, pending
+   * plan, auto-renew, and sometimes credit), so reconstructing the new state in the
+   * client would be guesswork that drifts from the server. One extra fetch is cheaper
+   * than a wrong balance.
+   */
+  const run = useCallback(
+    async (fn: () => Promise<unknown>, fallbackNotice: string) => {
+      setBusy(true)
+      setError(null)
+      setNotice(null)
+      try {
+        const r = (await fn()) as { message?: string } | undefined
+        setNotice(r?.message ?? fallbackNotice)
+        await load()
+      } catch (e) {
+        setError((e as Error).message)
+      } finally {
+        setBusy(false)
+      }
+    },
+    [load],
+  )
+
+  if (!token) {
+    return <p className="text-sm opacity-60">Sign in to see your billing details.</p>
+  }
+  if (error && !overview) {
+    return (
+      <div className="rounded border border-red-500/40 bg-red-500/10 p-4 text-sm">
+        <p>Could not load billing: {error}</p>
+        <button type="button" onClick={() => void load()} className="mt-2 underline">
+          Try again
+        </button>
+      </div>
+    )
+  }
+  if (!overview) return <p className="text-sm opacity-50">Loading billing…</p>
+
+  return (
+    <div className="space-y-5">
+      {notice && (
+        <div className="rounded border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm">
+          {notice}
+        </div>
+      )}
+      {error && (
+        <div className="rounded border border-red-500/40 bg-red-500/10 p-3 text-sm">{error}</div>
+      )}
+
+      <SubscriptionPanel
+        overview={overview}
+        busy={busy}
+        onCancel={() =>
+          void run(() => billingApi.cancel(token), 'Your plan will end at the period end.')
+        }
+        onReactivate={() =>
+          void run(() => billingApi.reactivate(token), 'Your plan will keep renewing.')
+        }
+        onToggleAutoRenew={(enabled) =>
+          void run(
+            () => billingApi.setAutoRenew(token, enabled),
+            enabled ? 'Auto-renew is on.' : 'Auto-renew is off.',
+          )
+        }
+        onCancelPendingChange={() =>
+          void run(
+            () => billingApi.cancelPlanChange(token),
+            'The scheduled plan change was cancelled.',
+          )
+        }
+      />
+
+      <CreditsPanel credits={overview.credits} />
+
+      <section className="rounded-lg border border-white/10 p-5">
+        <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3 text-sm">
+          {(
+            [
+              ['ledger', 'Credit activity'],
+              ['purchases', 'Purchases'],
+              ['invoices', 'Invoices'],
+            ] as Array<[Tab, string]>
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setTab(id)}
+              className={`rounded px-3 py-1 ${
+                tab === id ? 'bg-white/10 font-medium' : 'opacity-60 hover:opacity-100'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4">
+          {tab === 'ledger' && <LedgerTable rows={ledger} />}
+          {tab === 'purchases' && <PaygHistoryTable rows={purchases} />}
+          {tab === 'invoices' && <InvoicesTable rows={invoices} />}
+        </div>
+      </section>
+
+      {/*
+        Surfaced deliberately during the migration: while the authority is 'legacy' or
+        'shadow' these figures come from the new engine but the old one is still the
+        one being believed, so a support conversation needs to know which is which.
+      */}
+      {overview.authority !== 'v2' && (
+        <p className="text-xs opacity-40">
+          Billing engine: {overview.authority} (migration in progress)
+        </p>
+      )}
+    </div>
+  )
+}

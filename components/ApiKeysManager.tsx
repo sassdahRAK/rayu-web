@@ -30,6 +30,13 @@ export default function ApiKeysManager({
   const [creating, setCreating] = useState(false)
   const [name, setName] = useState('')
   const [copied, setCopied] = useState(false)
+  // Rotation state. `rotatingId` is which key the dialog is open for; `rotatedKey`
+  // holds the new secret, which is shown ONCE and then discarded from memory when the
+  // dialog closes.
+  const [rotatingId, setRotatingId] = useState<number | null>(null)
+  const [rotatedKey, setRotatedKey] = useState<string | null>(null)
+  const [rotating, setRotating] = useState(false)
+  const [graceMinutes, setGraceMinutes] = useState(60)
 
   const fetchKeys = useCallback(async () => {
     if (!token) {
@@ -78,6 +85,37 @@ export default function ApiKeysManager({
       setError(e instanceof Error ? e.message : String(e))
     } finally {
       setCreating(false)
+    }
+  }
+
+  /**
+   * Rotate a key.
+   *
+   * The grace window defaults to an hour rather than zero: rotating with no overlap
+   * breaks every caller the instant it happens, which is why people avoid rotating at
+   * all. Making the safe option the default is the point of offering it.
+   */
+  const handleRotate = async (id: number) => {
+    if (!token) return
+    setRotating(true)
+    setError(null)
+    try {
+      const res = await fetch(apiUrl(`/me/api-keys/${id}/rotate`), {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ graceMinutes }),
+      })
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { message?: string }
+        throw new Error(body.message ?? `HTTP ${res.status}`)
+      }
+      const created = (await res.json()) as { key: string }
+      setRotatedKey(created.key)
+      await fetchKeys()
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setRotating(false)
     }
   }
 
@@ -253,12 +291,34 @@ response = client.chat.completions.create(
                   <td style={{ fontSize: '0.85rem', opacity: 0.7 }}>{new Date(k.createdAt).toLocaleDateString()}</td>
                   <td style={{ textAlign: 'right' }}>
                     {st === 'active' && (
-                      <button
-                        onClick={() => void handleRevoke(k.id)}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)', fontSize: '0.85rem', padding: 0 }}
-                      >
-                        Revoke
-                      </button>
+                      <span style={{ display: 'inline-flex', gap: '0.75rem' }}>
+                        {/*
+                          Rotate sits BEFORE revoke and is not styled as a danger
+                          action, because it is the safe operation of the two: it keeps
+                          the key working while a new secret is rolled out, whereas
+                          revoke stops it immediately.
+                        */}
+                        <button
+                          onClick={() => {
+                            setRotatingId(k.id)
+                            setRotatedKey(null)
+                          }}
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--green)', fontSize: '0.85rem', padding: 0 }}
+                        >
+                          Rotate
+                        </button>
+                        <button
+                          onClick={() => void handleRevoke(k.id)}
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--red)', fontSize: '0.85rem', padding: 0 }}
+                        >
+                          Revoke
+                        </button>
+                      </span>
+                    )}
+                    {k.rotatedFromId != null && (
+                      <span style={{ display: 'block', fontSize: '0.7rem', opacity: 0.45 }}>
+                        rotated from #{k.rotatedFromId}
+                      </span>
                     )}
                   </td>
                 </tr>
@@ -267,6 +327,86 @@ response = client.chat.completions.create(
           </tbody>
         </table>
       )}
+
+      {rotatingId != null && (
+        <div
+          style={{
+            marginTop: '1rem',
+            padding: '1rem',
+            border: '1px solid var(--border)',
+            borderRadius: 8,
+            background: rotatedKey ? 'var(--green-glow)' : 'transparent',
+          }}
+        >
+          {rotatedKey ? (
+            <>
+              <p style={{ margin: 0, fontWeight: 500 }}>New secret issued</p>
+              <p style={{ margin: '0.25rem 0 0', fontSize: '0.8rem', opacity: 0.7 }}>
+                Copy it now — this is the only time it is shown.
+              </p>
+              <code
+                style={{
+                  display: 'block',
+                  marginTop: '0.75rem',
+                  padding: '0.75rem',
+                  background: 'rgba(0,0,0,0.4)',
+                  borderRadius: 6,
+                  fontFamily: 'DM Mono, monospace',
+                  fontSize: '0.8rem',
+                  wordBreak: 'break-all',
+                }}
+              >
+                {rotatedKey}
+              </code>
+              <p style={{ marginTop: '0.75rem', fontSize: '0.8rem', opacity: 0.65 }}>
+                {graceMinutes > 0
+                  ? `The previous key keeps working for ${graceMinutes} more minute(s), then stops automatically.`
+                  : 'The previous key has been revoked immediately.'}
+              </p>
+              <button
+                onClick={() => {
+                  setRotatingId(null)
+                  setRotatedKey(null)
+                }}
+                style={{ marginTop: '0.75rem', fontSize: '0.85rem' }}
+              >
+                Done
+              </button>
+            </>
+          ) : (
+            <>
+              <p style={{ margin: 0, fontWeight: 500 }}>Rotate this key</p>
+              <p style={{ margin: '0.25rem 0 0', fontSize: '0.8rem', opacity: 0.7 }}>
+                A new secret is issued with the same limits. Usage already recorded stays
+                attributed to the old key.
+              </p>
+              <label style={{ display: 'block', marginTop: '0.75rem', fontSize: '0.85rem' }}>
+                Keep the old key working for{' '}
+                <select
+                  value={graceMinutes}
+                  onChange={(e) => setGraceMinutes(Number(e.target.value))}
+                  style={{ marginLeft: '0.25rem' }}
+                >
+                  <option value={0}>no overlap (revoke now)</option>
+                  <option value={15}>15 minutes</option>
+                  <option value={60}>1 hour</option>
+                  <option value={1440}>24 hours</option>
+                  <option value={10080}>7 days</option>
+                </select>
+              </label>
+              <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.5rem' }}>
+                <button disabled={rotating} onClick={() => void handleRotate(rotatingId)} style={{ fontSize: '0.85rem' }}>
+                  {rotating ? 'Rotating…' : 'Rotate'}
+                </button>
+                <button onClick={() => setRotatingId(null)} style={{ fontSize: '0.85rem', opacity: 0.6 }}>
+                  Cancel
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
     </div>
   )
 }

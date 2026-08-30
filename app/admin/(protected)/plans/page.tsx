@@ -9,6 +9,7 @@ import {
   Panel,
   SectionHeader,
   TableScroll,
+  errorText,
   usd,
 } from '@/components/admin/ui'
 import { notifyGatewayConfigChanged, type ConfigChangeReason } from '@/lib/gatewayNotify'
@@ -168,6 +169,7 @@ export default function PlansAndCreditsPage() {
         assumedInputRatio: settings.assumedInputRatio,
         assumedUsagePercent: settings.assumedUsagePercent,
         infraCostCentsPerUser: settings.infraCostCentsPerUser,
+        maxAdminCreditGrant: settings.maxAdminCreditGrant,
       }),
     })
     const detail = res.ok ? '' : await errorText(res)
@@ -466,6 +468,31 @@ export default function PlansAndCreditsPage() {
               )}
             </div>
           </Field>
+          {/* Admin adjustment ceiling. Grouped with top-up because it is the other
+              way credits enter a balance — except this one has no payment behind
+              it, which is exactly why it needs a ceiling. */}
+          <Field label="Max admin credit adjustment">
+            {numInput('maxAdminCreditGrant')}
+            <div style={{ fontSize: '0.72rem', opacity: 0.5, marginTop: 2 }}>
+              {settings.maxAdminCreditGrant > 0 ? (
+                <>
+                  Largest grant, deduction or compensation one admin action may make.
+                  {tokensPerCredit > 0 && (
+                    <>
+                      {' '}
+                      ≈{' '}
+                      {(settings.maxAdminCreditGrant * tokensPerCredit).toLocaleString()}{' '}
+                      tokens
+                    </>
+                  )}
+                </>
+              ) : (
+                <span style={{ color: 'var(--red)' }}>
+                  0 — admin credit adjustment is DISABLED
+                </span>
+              )}
+            </div>
+          </Field>
         </div>
         <div style={{ marginTop: '1rem', display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
           <button className="btn-primary" onClick={saveSettings}>
@@ -654,8 +681,3 @@ export default function PlansAndCreditsPage() {
   )
 }
 
-async function errorText(res: Response): Promise<string> {
-  const body = (await res.json().catch(() => ({}))) as { message?: string | string[] }
-  const message = Array.isArray(body.message) ? body.message.join(', ') : body.message
-  return message ?? `${res.status}`
-}

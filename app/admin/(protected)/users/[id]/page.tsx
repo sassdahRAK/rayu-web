@@ -5,18 +5,69 @@ import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
 import {
   Badge,
-  EmptyState,
   Field,
   Panel,
   Skeleton,
-  TableScroll,
+  Tabs,
+  errorText,
   fmtDate,
   fmtDateTime,
   statusTone,
   usd,
 } from '@/components/admin/ui'
 import { useAdmin } from '../../../AdminProvider'
-import { PaymentItem, PlanAdminView, UserDetail } from '../../../types'
+import { AuditTable } from '@/components/admin/AuditTable'
+import { UserCreditsPanel } from '@/components/admin/UserCreditsPanel'
+import { UserBillingPanel } from '@/components/admin/UserBillingPanel'
+import { UserAccessPanel } from '@/components/admin/UserAccessPanel'
+import { UserActivityPanel } from '@/components/admin/UserActivityPanel'
+import {
+  CreditAdjustDialog,
+  type AdjustRequest,
+} from '@/components/admin/CreditAdjustDialog'
+import {
+  RefundDialog,
+  type RefundRequest,
+} from '@/components/admin/RefundDialog'
+import {
+  LifecycleDialog,
+  TemporaryPasswordDialog,
+  type LifecycleRequest,
+} from '@/components/admin/LifecycleDialog'
+import {
+  DeleteUserDialog,
+  type DeleteRequest,
+} from '@/components/admin/DeleteUserDialog'
+import {
+  AppSettings,
+  AuditList,
+  DeleteMode,
+  PaymentItem,
+  PlanAdminView,
+  UserAccess,
+  UserActivity,
+  UserBilling,
+  UserCredits,
+  UserDetail,
+} from '../../../types'
+
+/**
+ * The six sections of the user console.
+ *
+ * Declared outside the component so the array identity is stable — it feeds a
+ * `useState` initialiser and a render loop, and rebuilding it every render would
+ * make both churn for no reason.
+ */
+const TABS = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'credits', label: 'Credits' },
+  { id: 'billing', label: 'Billing' },
+  { id: 'access', label: 'Access' },
+  { id: 'activity', label: 'Activity' },
+  { id: 'audit', label: 'Audit' },
+] as const
+
+type TabId = (typeof TABS)[number]['id']
 
 export default function UserDetailPage() {
   const { apiFetch, token } = useAdmin()
@@ -25,17 +76,63 @@ export default function UserDetailPage() {
   const [detail, setDetail] = useState<UserDetail | null>(null)
   const [payments, setPayments] = useState<PaymentItem[]>([])
   const [planCodes, setPlanCodes] = useState<string[]>([])
+  const [audit, setAudit] = useState<AuditList | null>(null)
+  const [credits, setCredits] = useState<UserCredits | null>(null)
+  const [billing, setBilling] = useState<UserBilling | null>(null)
+  const [access, setAccess] = useState<UserAccess | null>(null)
+  const [activity, setActivity] = useState<UserActivity | null>(null)
+  const [settings, setSettings] = useState<AppSettings | null>(null)
+  const [tab, setTab] = useState<TabId>('overview')
   const [msg, setMsg] = useState('')
+  // Which credit adjustment is being confirmed, and its in-flight state.
+  const [adjust, setAdjust] = useState<AdjustRequest | null>(null)
+  const [adjustBusy, setAdjustBusy] = useState(false)
+  const [adjustError, setAdjustError] = useState('')
+  // Refund confirmation state, kept separate from credit adjustment: a refund
+  // reverses a real payment, so it has its own dialog and its own typed guard.
+  const [refund, setRefund] = useState<RefundRequest | null>(null)
+  const [refundBusy, setRefundBusy] = useState(false)
+  const [refundError, setRefundError] = useState('')
+  // Lifecycle actions (sign out, revoke key, verification, password reset).
+  const [lifecycle, setLifecycle] = useState<LifecycleRequest | null>(null)
+  const [lifecycleBusy, setLifecycleBusy] = useState(false)
+  const [lifecycleError, setLifecycleError] = useState('')
+  // Held only long enough to show once; never persisted anywhere.
+  const [tempPassword, setTempPassword] = useState<{
+    password: string
+    note: string
+  } | null>(null)
+  // Account removal, kept separate from the other lifecycle actions: it is the one
+  // action with two modes and an irreversible variant.
+  const [del, setDel] = useState<DeleteRequest | null>(null)
+  const [delBusy, setDelBusy] = useState(false)
+  const [delError, setDelError] = useState('')
+  // Set after a successful removal. The page stops rendering the account panels at
+  // that point — re-fetching an anonymized user would show a hollowed-out record,
+  // and a hard-deleted one 404s.
+  const [deleted, setDeleted] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    const [d, p, plans] = await Promise.all([
+    const [d, p, plans, a, c, s, b, ac, act] = await Promise.all([
       apiFetch(`/admin/users/${id}`),
       apiFetch(`/admin/users/${id}/payments`),
       apiFetch('/admin/plans'),
+      apiFetch(`/admin/users/${id}/audit?pageSize=25`),
+      apiFetch(`/admin/users/${id}/credits`),
+      apiFetch('/admin/credit-settings'),
+      apiFetch(`/admin/users/${id}/billing`),
+      apiFetch(`/admin/users/${id}/access`),
+      apiFetch(`/admin/users/${id}/activity?days=30`),
     ])
     if (d.ok) setDetail((await d.json()) as UserDetail)
     if (p.ok) setPayments(((await p.json()) as { items: PaymentItem[] }).items)
     if (plans.ok) setPlanCodes(((await plans.json()) as { plans: PlanAdminView[] }).plans.map((x) => x.code))
+    if (a.ok) setAudit((await a.json()) as AuditList)
+    if (c.ok) setCredits((await c.json()) as UserCredits)
+    if (s.ok) setSettings((await s.json()) as AppSettings)
+    if (b.ok) setBilling((await b.json()) as UserBilling)
+    if (ac.ok) setAccess((await ac.json()) as UserAccess)
+    if (act.ok) setActivity((await act.json()) as UserActivity)
   }, [apiFetch, id])
 
   useEffect(() => {
@@ -62,9 +159,295 @@ export default function UserDetailPage() {
     if (res.ok) await load()
   }
 
+  /**
+   * Submit whichever credit adjustment is open.
+   *
+   * All four routes share this one handler because they share the contract that
+   * matters: a mandatory reason, a server-side cap check, and an audit row written
+   * in the same transaction as the balance change. The error body is surfaced
+   * verbatim — a rejection here is usually "over the cap" or "adjustment disabled",
+   * and both are things the operator can act on.
+   */
+  async function submitAdjustment(
+    creditsAmount: number | undefined,
+    reason: string,
+  ) {
+    if (!adjust) return
+    setAdjustBusy(true)
+    setAdjustError('')
+    try {
+      const routes: Record<string, { path: string; body: Record<string, unknown> }> = {
+        grant: {
+          path: `/admin/users/${id}/credits/grant`,
+          body: { credits: creditsAmount, reason },
+        },
+        deduct: {
+          path: `/admin/users/${id}/credits/deduct`,
+          body: { credits: creditsAmount, reason },
+        },
+        compensate: {
+          path: `/admin/users/${id}/credits/compensate`,
+          body: {
+            creditLedgerId: adjust.creditLedgerId,
+            credits: creditsAmount,
+            reason,
+          },
+        },
+        void: {
+          path: `/admin/topups/${adjust.topupId}/void`,
+          body: { reason },
+        },
+      }
+      const route = routes[adjust.kind]
+      const res = await apiFetch(route.path, {
+        method: 'POST',
+        body: JSON.stringify(route.body),
+      })
+      if (!res.ok) {
+        setAdjustError(await errorText(res))
+        return
+      }
+      // A void replay reports voided:false and changes nothing; say so rather
+      // than claiming success.
+      if (adjust.kind === 'void') {
+        const result = (await res.json()) as { voided: boolean }
+        setMsg(
+          result.voided
+            ? 'Grant voided.'
+            : 'Already voided — nothing changed.',
+        )
+      } else {
+        const result = (await res.json()) as {
+          appliedCredits: number
+          balanceAfter: number
+          clamped: boolean
+        }
+        setMsg(
+          `${result.appliedCredits > 0 ? '+' : ''}${result.appliedCredits} credits applied. New balance: ${result.balanceAfter}.${
+            result.clamped ? ' (clamped to the available balance)' : ''
+          }`,
+        )
+      }
+      setAdjust(null)
+      await load()
+    } finally {
+      setAdjustBusy(false)
+    }
+  }
+
+  /**
+   * Claw back a paid credit purchase.
+   *
+   * A replay reports `clawedBack: false` — the backend guards on `status='paid'` —
+   * so the message distinguishes "refunded" from "already refunded, nothing
+   * changed" instead of claiming success either way.
+   */
+  async function submitRefund(reason: string, ref: string) {
+    if (!refund) return
+    setRefundBusy(true)
+    setRefundError('')
+    try {
+      const res = await apiFetch(
+        `/admin/payments/${refund.paymentId}/refund-topup`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ reason, ref: ref || undefined }),
+        },
+      )
+      if (!res.ok) {
+        setRefundError(await errorText(res))
+        return
+      }
+      const result = (await res.json()) as {
+        clawedBack: boolean
+        credits: number
+        topupBalance: number
+      }
+      setMsg(
+        result.clawedBack
+          ? `Refunded ${result.credits} credits. New balance: ${result.topupBalance}.`
+          : 'Already refunded — nothing changed.',
+      )
+      setRefund(null)
+      await load()
+    } finally {
+      setRefundBusy(false)
+    }
+  }
+
+  /**
+   * Run whichever lifecycle action is open.
+   *
+   * All five share the reason contract, so they share one handler. Each result is
+   * reported specifically rather than as a generic "done": a no-op replay (key
+   * already revoked, flag already set) must not read as a change, and a password
+   * reset has a payload that is only ever shown once.
+   */
+  async function submitLifecycle(reason: string) {
+    if (!lifecycle) return
+    setLifecycleBusy(true)
+    setLifecycleError('')
+    try {
+      const routes: Record<
+        string,
+        { path: string; method: 'POST' | 'PATCH'; body: Record<string, unknown> }
+      > = {
+        'force-logout': {
+          path: `/admin/users/${id}/force-logout`,
+          method: 'POST',
+          body: { reason },
+        },
+        'revoke-key': {
+          path: `/admin/users/${id}/api-keys/${lifecycle.keyId}/revoke`,
+          method: 'POST',
+          body: { reason },
+        },
+        'verify-email': {
+          path: `/admin/users/${id}/email-verified`,
+          method: 'PATCH',
+          body: { emailVerified: true, reason },
+        },
+        'unverify-email': {
+          path: `/admin/users/${id}/email-verified`,
+          method: 'PATCH',
+          body: { emailVerified: false, reason },
+        },
+        'password-reset': {
+          path: `/admin/users/${id}/password-reset`,
+          method: 'POST',
+          body: { reason },
+        },
+      }
+      const route = routes[lifecycle.kind]
+      const res = await apiFetch(route.path, {
+        method: route.method,
+        body: JSON.stringify(route.body),
+      })
+      if (!res.ok) {
+        setLifecycleError(await errorText(res))
+        return
+      }
+
+      if (lifecycle.kind === 'password-reset') {
+        const result = (await res.json()) as {
+          temporaryPassword: string
+          note: string
+        }
+        // Surfaced immediately and once. Not stored, not logged, not re-fetchable.
+        setTempPassword({
+          password: result.temporaryPassword,
+          note: result.note,
+        })
+        setMsg('Password reset. All sessions invalidated.')
+      } else if (lifecycle.kind === 'revoke-key') {
+        const result = (await res.json()) as { revoked: boolean; name: string }
+        setMsg(
+          result.revoked
+            ? `API key "${result.name}" revoked.`
+            : `API key "${result.name}" was already revoked; nothing changed.`,
+        )
+      } else if (lifecycle.kind === 'force-logout') {
+        const result = (await res.json()) as { tokenVersion: number }
+        setMsg(
+          `Signed out everywhere (session epoch ${result.tokenVersion}). Gateway traffic on an existing token continues until it expires.`,
+        )
+      } else {
+        const result = (await res.json()) as {
+          emailVerified: boolean
+          changed: boolean
+        }
+        setMsg(
+          result.changed
+            ? `Email marked ${result.emailVerified ? 'verified' : 'unverified'}.`
+            : 'Already in that state; nothing changed.',
+        )
+      }
+
+      setLifecycle(null)
+      await load()
+    } finally {
+      setLifecycleBusy(false)
+    }
+  }
+
+  /**
+   * Remove the account.
+   *
+   * On success the page switches to a terminal summary rather than reloading. A
+   * reload would either show a hollowed-out anonymized record as though it were a
+   * normal account, or 404 on a hard delete — neither tells the operator what
+   * actually happened.
+   */
+  async function submitDelete(
+    mode: DeleteMode,
+    reason: string,
+    confirmEmail: string,
+  ) {
+    if (!del) return
+    setDelBusy(true)
+    setDelError('')
+    try {
+      const res = await apiFetch(`/admin/users/${id}?mode=${mode}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ reason, confirmEmail }),
+      })
+      if (!res.ok) {
+        setDelError(await errorText(res))
+        return
+      }
+      const result = (await res.json()) as {
+        mode: DeleteMode
+        retained: { payments: number; creditLedger: number } | null
+        destroyed: { payments: number; creditLedger: number } | null
+        ownedOrganizations?: Array<{ name: string }>
+      }
+      setDel(null)
+      const teams = result.ownedOrganizations ?? []
+      setDeleted(
+        result.mode === 'hard'
+          ? `Account hard-deleted. ${result.destroyed?.payments ?? 0} payment(s) and ${result.destroyed?.creditLedger ?? 0} ledger row(s) were destroyed — historical revenue totals have changed.`
+          : `Account anonymized. Personal data erased; ${result.retained?.payments ?? 0} payment(s) and ${result.retained?.creditLedger ?? 0} ledger row(s) retained for the financial record.${
+              teams.length > 0
+                ? ` ⚠️ This account still administers ${teams.map((t) => t.name).join(', ')} — reassign ownership.`
+                : ''
+            }`,
+      )
+    } finally {
+      setDelBusy(false)
+    }
+  }
+
   if (!detail) return <Skeleton height={300} />
 
   const u = detail.user
+
+  // Terminal state after a successful removal. Deliberately replaces the whole page
+  // rather than reloading it: an anonymized record would otherwise render as a
+  // normal account with blank fields, which reads as a bug rather than as the
+  // intended outcome.
+  if (deleted) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <Link
+          href="/admin/users"
+          className="admin-nav-link"
+          style={{ opacity: 0.7, width: 'fit-content' }}
+        >
+          ← Back to users
+        </Link>
+        <Panel title={`User #${u.id} removed`}>
+          <p style={{ margin: 0, fontSize: '0.92rem', lineHeight: 1.7 }}>{deleted}</p>
+          <p style={{ fontSize: '0.82rem', opacity: 0.6, marginBottom: 0 }}>
+            The action is recorded in the{' '}
+            <Link href="/admin/audit" style={{ color: 'var(--green)' }}>
+              audit trail
+            </Link>{' '}
+            with the operator and reason.
+          </p>
+        </Panel>
+      </div>
+    )
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -84,50 +467,255 @@ export default function UserDetailPage() {
         </div>
       </Panel>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
-        <Panel title="Change plan (admin override)">
-          <Field label="Plan">
-            <select className="admin-select" defaultValue={detail.plan?.code ?? 'free'} onChange={(e) => changePlan(e.target.value)} style={{ width: '100%' }}>
-              {planCodes.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </Field>
-        </Panel>
-
-        <Panel title="Moderation">
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <button className="btn-ghost" onClick={() => changeStatus('active')}>Activate</button>
-            <button className="btn-ghost" style={{ color: '#ffbd2e', borderColor: 'rgba(255,189,46,0.3)' }} onClick={() => changeStatus('suspended')}>Suspend</button>
-            <button className="btn-ghost" style={{ color: 'var(--red)', borderColor: 'rgba(255,51,102,0.3)' }} onClick={() => changeStatus('banned')}>Ban</button>
-          </div>
-        </Panel>
-      </div>
+      {/* The identity header above stays OUTSIDE the tabs: who this account is
+          remains relevant whichever section is open, and re-reading it after every
+          tab switch is what makes a tabbed console tiring to use. */}
+      <Tabs
+        tabs={TABS.map((t) => ({ ...t }))}
+        active={tab}
+        onChange={(id) => setTab(id as TabId)}
+      />
 
       {msg && <p style={{ color: msg.startsWith('Error') ? 'var(--red)' : 'var(--green)', fontSize: '0.9rem' }}>{msg}</p>}
 
-      <Panel title="Payment history">
-        {payments.length === 0 ? (
-          <EmptyState>No payments on record.</EmptyState>
+      {tab === 'overview' && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+          <Panel title="Change plan (admin override)">
+            <Field label="Plan">
+              <select className="admin-select" defaultValue={detail.plan?.code ?? 'free'} onChange={(e) => changePlan(e.target.value)} style={{ width: '100%' }}>
+                {planCodes.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </Field>
+          </Panel>
+
+          <Panel title="Moderation">
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <button className="btn-ghost" onClick={() => changeStatus('active')}>Activate</button>
+              <button className="btn-ghost" style={{ color: '#ffbd2e', borderColor: 'rgba(255,189,46,0.3)' }} onClick={() => changeStatus('suspended')}>Suspend</button>
+              <button className="btn-ghost" style={{ color: 'var(--red)', borderColor: 'rgba(255,51,102,0.3)' }} onClick={() => changeStatus('banned')}>Ban</button>
+            </div>
+          </Panel>
+        </div>
+      )}
+
+      {/* The full billing surface replaces the old five-column payment table:
+          same history, plus the rails used, the processor references needed to
+          reconcile a dispute, subscription history and promo redemptions. */}
+      {tab === 'billing' && billing && (
+        <UserBillingPanel
+          billing={billing}
+          payments={payments}
+          onRefundTopup={(paymentId, amountCents) =>
+            setRefund({ paymentId, amountCents, userEmail: detail.user.email })
+          }
+        />
+      )}
+
+      {tab === 'activity' &&
+        (activity ? (
+          <UserActivityPanel activity={activity} />
         ) : (
-          <TableScroll>
-            <table style={{ marginTop: 0 }}>
-              <thead>
-                <tr><th>ID</th><th>Plan</th><th>Amount</th><th>Status</th><th>Date</th></tr>
-              </thead>
-              <tbody>
-                {payments.map((p) => (
-                  <tr key={p.id}>
-                    <td style={{ fontFamily: 'DM Mono, monospace' }}>{p.id}</td>
-                    <td>{p.planCode ?? '—'}</td>
-                    <td style={{ fontFamily: 'DM Mono, monospace' }}>{usd(p.amountCents)}</td>
-                    <td><Badge tone={statusTone(p.status)}>{p.status}</Badge></td>
-                    <td style={{ fontFamily: 'DM Mono, monospace', fontSize: '0.8rem' }}>{fmtDate(p.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableScroll>
-        )}
-      </Panel>
+          <Skeleton height={280} />
+        ))}
+
+      {/* Dialogs live outside the tab switches: an in-flight confirmation must not
+          be unmounted by a stray tab click mid-action. */}
+      <RefundDialog
+        request={refund}
+        busy={refundBusy}
+        error={refundError}
+        onConfirm={submitRefund}
+        onCancel={() => {
+          setRefund(null)
+          setRefundError('')
+        }}
+      />
+
+      {tab === 'credits' && credits && (
+        <UserCreditsPanel
+          credits={credits}
+          actions={
+            <div style={{ display: 'flex', gap: '0.4rem' }}>
+              <button
+                className="btn-ghost"
+                style={{ padding: '4px 12px', fontSize: '0.8rem' }}
+                onClick={() => setAdjust({ kind: 'grant' })}
+              >
+                Grant
+              </button>
+              <button
+                className="btn-ghost"
+                style={{
+                  padding: '4px 12px',
+                  fontSize: '0.8rem',
+                  color: 'var(--red)',
+                  borderColor: 'rgba(255,51,102,0.3)',
+                }}
+                onClick={() => setAdjust({ kind: 'deduct' })}
+              >
+                Deduct
+              </button>
+            </div>
+          }
+          onVoidTopup={(topupId) => setAdjust({ kind: 'void', topupId })}
+          onCompensate={(creditLedgerId, amount) =>
+            setAdjust({ kind: 'compensate', creditLedgerId, credits: amount })
+          }
+        />
+      )}
+
+      <CreditAdjustDialog
+        request={adjust}
+        cap={settings?.maxAdminCreditGrant ?? 0}
+        busy={adjustBusy}
+        error={adjustError}
+        onConfirm={submitAdjustment}
+        onCancel={() => {
+          setAdjust(null)
+          setAdjustError('')
+        }}
+      />
+
+      {tab === 'access' && access && (
+        <UserAccessPanel
+          access={access}
+          actions={
+            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+              <button
+                className="btn-ghost"
+                style={{
+                  padding: '4px 12px',
+                  fontSize: '0.8rem',
+                  color: 'var(--red)',
+                  borderColor: 'rgba(255,51,102,0.3)',
+                }}
+                onClick={() => setLifecycle({ kind: 'force-logout' })}
+              >
+                Sign out everywhere
+              </button>
+              <button
+                className="btn-ghost"
+                style={{ padding: '4px 12px', fontSize: '0.8rem' }}
+                onClick={() =>
+                  setLifecycle({
+                    kind: access.identity.emailVerified
+                      ? 'unverify-email'
+                      : 'verify-email',
+                  })
+                }
+              >
+                {access.identity.emailVerified
+                  ? 'Mark unverified'
+                  : 'Mark verified'}
+              </button>
+              {/* Only offered when a password login exists — the backend rejects
+                  a reset on an OAuth-only account, because it would ADD a login
+                  method rather than restore one. */}
+              {access.identity.hasPassword && (
+                <button
+                  className="btn-ghost"
+                  style={{
+                    padding: '4px 12px',
+                    fontSize: '0.8rem',
+                    color: 'var(--red)',
+                    borderColor: 'rgba(255,51,102,0.3)',
+                  }}
+                  onClick={() => setLifecycle({ kind: 'password-reset' })}
+                >
+                  Reset password
+                </button>
+              )}
+            </div>
+          }
+          onRevokeKey={(keyId, name) =>
+            setLifecycle({
+              kind: 'revoke-key',
+              keyId,
+              label: `Key "${name}" (#${keyId})`,
+            })
+          }
+        />
+      )}
+
+      <LifecycleDialog
+        request={lifecycle}
+        busy={lifecycleBusy}
+        error={lifecycleError}
+        onConfirm={submitLifecycle}
+        onCancel={() => {
+          setLifecycle(null)
+          setLifecycleError('')
+        }}
+      />
+
+      <TemporaryPasswordDialog
+        password={tempPassword?.password ?? null}
+        note={tempPassword?.note ?? ''}
+        onClose={() => setTempPassword(null)}
+      />
+
+      {tab === 'audit' && (
+        <Panel title="Admin activity on this account">
+          {/* Target column omitted: every row here has the same target. */}
+          <AuditTable items={audit?.items ?? []} showTarget={false} />
+        </Panel>
+      )}
+
+      {/* Placed last, and visually separated, because it is the only control on
+          this page with an irreversible variant. Kept on the Overview tab so it is
+          not stumbled upon while reading billing or usage data. */}
+      {tab === 'overview' && (
+        <Panel
+          title="Danger zone"
+          style={{ borderColor: 'rgba(255,51,102,0.25)' }}
+        >
+          <p
+            style={{
+              margin: '0 0 0.9rem',
+              fontSize: '0.85rem',
+              opacity: 0.7,
+              lineHeight: 1.65,
+            }}
+          >
+            Anonymizing satisfies an erasure request: personal data is cleared while
+            payments and credit history are retained for the financial record. Hard
+            deletion removes everything and changes reported revenue retroactively.
+            Both require typing the account email.
+          </p>
+          <button
+            className="btn-ghost"
+            style={{
+              color: 'var(--red)',
+              borderColor: 'rgba(255,51,102,0.3)',
+            }}
+            onClick={() =>
+              setDel({
+                userId: u.id,
+                email: u.email,
+                // Teams this user ADMINISTERS. Hard delete is refused for these
+                // server-side, because Organization.admin cascades — passing them
+                // in lets the dialog say so before the operator types anything.
+                ownedTeams: (access?.memberships ?? [])
+                  .filter((m) => m.role === 'admin' && m.status === 'active')
+                  .map((m) => m.organizationName),
+              })
+            }
+          >
+            Delete account…
+          </button>
+        </Panel>
+      )}
+
+      <DeleteUserDialog
+        request={del}
+        busy={delBusy}
+        error={delError}
+        onConfirm={submitDelete}
+        onCancel={() => {
+          setDel(null)
+          setDelError('')
+        }}
+      />
     </div>
   )
 }

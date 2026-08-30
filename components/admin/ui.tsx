@@ -240,8 +240,102 @@ export function ConfirmDialog({
   )
 }
 
+// ---- Tabs ----
+
+export interface TabDef {
+  id: string
+  label: string
+  /** Rendered next to the label, e.g. a count or a warning dot. */
+  badge?: React.ReactNode
+}
+
+/**
+ * Horizontal tab strip.
+ *
+ * State is owned by the caller rather than held here, because the user page needs
+ * to know which tab is open in order to decide what to fetch — a self-contained tab
+ * component would force every panel's data to load on mount whether or not it was
+ * ever shown.
+ *
+ * Rendered as real buttons with `aria-selected` inside a `tablist` so keyboard and
+ * screen-reader users get the semantics, not just the appearance.
+ */
+export function Tabs({
+  tabs,
+  active,
+  onChange,
+}: {
+  tabs: TabDef[]
+  active: string
+  onChange: (id: string) => void
+}) {
+  return (
+    <div
+      role="tablist"
+      aria-label="User sections"
+      style={{
+        display: 'flex',
+        gap: '0.25rem',
+        flexWrap: 'wrap',
+        borderBottom: '1px solid rgba(255,255,255,0.08)',
+        paddingBottom: 0,
+      }}
+    >
+      {tabs.map((t) => {
+        const selected = t.id === active
+        return (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={selected}
+            onClick={() => onChange(t.id)}
+            style={{
+              background: 'none',
+              border: 'none',
+              borderBottom: `2px solid ${selected ? 'var(--green)' : 'transparent'}`,
+              color: selected ? 'var(--green)' : 'inherit',
+              opacity: selected ? 1 : 0.6,
+              padding: '0.55rem 0.9rem',
+              cursor: 'pointer',
+              fontSize: '0.88rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+            }}
+          >
+            {t.label}
+            {t.badge != null && (
+              <span style={{ fontSize: '0.72rem', opacity: 0.7 }}>{t.badge}</span>
+            )}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 // ---- formatting helpers ----
 export const usd = (cents: number) =>
   `$${(cents / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`
 export const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString() : '—')
 export const fmtDateTime = (d: string | null) => (d ? new Date(d).toLocaleString() : '—')
+
+/**
+ * Pull a readable message out of a failed API response.
+ *
+ * Nest's ValidationPipe returns `message` as an ARRAY of per-field errors, while
+ * thrown HttpExceptions return it as a string — so both shapes have to be handled or
+ * the operator sees "[object Object]". Surfacing the server's own wording matters
+ * here because the admin routes reject with instructions ("exceeds the per-action
+ * limit of 100,000", "adjustment is disabled"), and a generic status code would
+ * throw that guidance away.
+ */
+export async function errorText(res: Response): Promise<string> {
+  const body = (await res.json().catch(() => ({}))) as {
+    message?: string | string[]
+  }
+  const message = Array.isArray(body.message)
+    ? body.message.join(', ')
+    : body.message
+  return message ?? `${res.status}`
+}

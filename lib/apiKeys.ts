@@ -12,6 +12,14 @@ export interface ApiKeyRow {
   expiresAt: string | null
   lastUsedAt: string | null
   revokedAt: string | null
+  /**
+   * Rotation lineage: the key this one replaced.
+   *
+   * Present because rotation MINTS a new row rather than overwriting the secret — the
+   * old key has to survive so usage recorded against it stays attributed to it.
+   */
+  rotatedFromId?: number | null
+  rotatedAt?: string | null
   createdAt: string
 }
 

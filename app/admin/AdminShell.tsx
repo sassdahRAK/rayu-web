@@ -19,6 +19,10 @@ const NAV = [
   { href: '/admin/providers', label: 'Providers', icon: '🔌' },
   { href: '/admin/model-order', label: 'Model Order', icon: '⇅' },
   { href: '/admin/payments', label: 'Payments', icon: '💰' },
+  // Billing integrity, the stuck-event queue, and manual credit adjustment. Placed
+  // next to Payments because an operator investigating a charge needs both.
+  { href: '/admin/billing', label: 'Billing Ops', icon: '⚖' },
+  { href: '/admin/audit', label: 'Audit Trail', icon: '🧾' },
   { href: '/admin/feedback', label: 'Feedback', icon: '✉' },
 ]
 
