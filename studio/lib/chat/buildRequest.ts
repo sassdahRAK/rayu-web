@@ -111,7 +111,7 @@ function buildSystemPrompt(body: StudioChatBody): string {
     PromptLibrary.getPropmtFromLibrary(body.promptId || 'default', {
       cwd: WORK_DIR,
       allowedHtmlElements: [],
-      modificationTagName: 'bolt_file_modifications',
+      modificationTagName: 'rayucode_file_modifications',
       designScheme: body.designScheme as never,
       supabase: body.supabase
         ? {
@@ -149,6 +149,25 @@ export function resolveModel(messages: Message[]): string {
   }
 
   return extractPropertiesFromMessage(messages[messages.length - 1] ?? ({} as Message)).model;
+}
+
+/**
+ * Provider name for the gateway, read from the same `[Provider: y]` marker.
+ *
+ * The gateway resolves the UPSTREAM provider from the model code itself, so this is
+ * not sent to it. It is needed locally to pick a credential: 'Rayu API Key' means
+ * bill the user's own key, anything else means bill the session.
+ */
+export function resolveProvider(messages: Message[]): string {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+
+    if (m.role === 'user') {
+      return extractPropertiesFromMessage(m).provider;
+    }
+  }
+
+  return extractPropertiesFromMessage(messages[messages.length - 1] ?? ({} as Message)).provider;
 }
 
 export function buildAnthropicRequest(messages: Message[], body: StudioChatBody): AnthropicRequest {

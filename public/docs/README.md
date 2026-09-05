@@ -13,7 +13,7 @@ switching, MCP support, and the full built-in tool suite.
 
 | # | Document | What's inside |
 |---|----------|---------------|
-| 1 | [Installation](./01-installation.md) | Requirements, build, the `rayu` binary |
+| 1 | [Installation](./01-installation.md) | The one-line installer, npm, packages, updating, uninstalling |
 | 2 | [Quickstart](./02-quickstart.md) | First run, your first conversation |
 | 3 | [Providers](./03-providers.md) | Connecting providers, `/connect`, API keys, `.env` import |
 | 4 | [Models](./04-models.md) | Searchable `/model` picker, context windows |
@@ -33,19 +33,33 @@ switching, MCP support, and the full built-in tool suite.
 
 ## 30-second tour
 
-```bash
-# build
-cd rayu && export PATH="$HOME/.bun/bin:$PATH"
-bun install && bun run build
+Install (nothing else required — not Node, not npm, not `sudo`):
 
+```bash
+curl -fsSL https://rayucode.com/install | bash     # macOS / Linux
+```
+
+```powershell
+irm https://rayucode.com/install.ps1 | iex         # Windows
+```
+
+```bash
 # run (interactive) — on first launch, pick a provider + paste your API key
-node dist/rayu.js
+rayu
 
 # or headless, against NVIDIA
 RAYU_OPENAI_COMPATIBLE=1 \
 RAYU_OPENAI_BASE_URL=https://integrate.api.nvidia.com/v1 \
 RAYU_OPENAI_API_KEY=nvapi-xxxxx \
-node dist/rayu.js --print --model meta/llama-3.3-70b-instruct "summarize this repo"
+rayu --print --model meta/llama-3.3-70b-instruct "summarize this repo"
+```
+
+From source instead:
+
+```bash
+cd rayu && export PATH="$HOME/.bun/bin:$PATH"
+bun install && bun run build
+node dist/rayu.js
 ```
 
 In a session:

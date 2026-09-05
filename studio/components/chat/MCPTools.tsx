@@ -18,8 +18,15 @@ export function McpTools() {
 
   useEffect(() => {
     if (!isInitialized) {
-      initialize();
+      // initialize() stores its failure reason in the store's `error` field and
+      // still completes, but guard the promise anyway so a rejection can never
+      // escape as an unhandled error from this effect.
+      initialize().catch((e) => {
+        setError(`Failed to initialize MCP settings: ${e instanceof Error ? e.message : String(e)}`);
+      });
     }
+    // initialize is a stable zustand store action; this effect runs once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isInitialized]);
 
   const checkServerAvailability = async () => {

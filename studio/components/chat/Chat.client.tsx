@@ -636,6 +636,7 @@ export const ChatImpl = memo(
         provider={provider}
         setProvider={handleProviderChange}
         providerList={activeProviders}
+        onApiKeysUpdated={setApiKeys}
         handleInputChange={(e) => {
           onTextareaChange(e);
           debouncedCachePrompt(e);

@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import Script from 'next/script';
 import { auth } from '@/auth';
 
 // Order matters: uno.css last so UnoCSS wins over app/globals.css inside the
@@ -25,23 +24,6 @@ export const metadata: Metadata = {
  * per-request state, so this segment is never statically rendered.
  */
 export const dynamic = 'force-dynamic';
-
-/**
- * Applies the theme before first paint.
- *
- * bolt.diy did this with an inline <script> in its Remix document head. Without
- * it the studio renders light, then flips to dark once the theme store hydrates.
- * `beforeInteractive` is the Next equivalent placement.
- */
-const themeBootstrap = `
-(function () {
-  try {
-    var t = localStorage.getItem('bolt_theme');
-    if (!t) t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    document.querySelector('html').setAttribute('data-theme', t);
-  } catch (e) {}
-})();
-`;
 
 export default async function StudioLayout({
   children,
@@ -68,14 +50,16 @@ export default async function StudioLayout({
     redirect(`/sign-in?next=${encodeURIComponent('/studio')}`);
   }
 
+  /*
+   * The pre-paint theme bootstrap lives in app/layout.tsx as an inline <head>
+   * script (see themeBootstrap there). A beforeInteractive <Script> here was
+   * both the wrong placement for the App Router and read a stale bolt.diy
+   * localStorage key, so it never matched the theme store and React flagged
+   * the data-theme attribute as a hydration mismatch on <html>.
+   */
   return (
-    <>
-      <Script id="studio-theme" strategy="beforeInteractive">
-        {themeBootstrap}
-      </Script>
-      <div className="studio-root">
-        <StudioProviders>{children}</StudioProviders>
-      </div>
-    </>
+    <div className="studio-root">
+      <StudioProviders>{children}</StudioProviders>
+    </div>
   );
 }

@@ -24,6 +24,15 @@ export const studioGit = (url?: string): string =>
   url ? `${STUDIO_BASE}/git?url=${encodeURIComponent(url)}` : `${STUDIO_BASE}/git`;
 
 /**
+ * Remote control of a rayu-cli session (the Web Bridge).
+ *
+ * A sibling route rather than a mode of the chat: the studio's chat drives a
+ * WebContainer in this tab, while this drives an agent on the user's own machine. They
+ * share a header and nothing else.
+ */
+export const studioRemote = (): string => `${STUDIO_BASE}/remote`;
+
+/**
  * The standalone WebContainer preview document, opened in a new tab from the
  * workbench. Kept as a real route (not the raw *.webcontainer-api.io URL) so the
  * page inherits the studio's COOP/COEP headers and stays cross-origin isolated.

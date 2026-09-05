@@ -90,7 +90,12 @@ export type MCPServerTools = Record<string, MCPServer>;
 export type MCPServerAvailable = {
   status: 'available';
   tools: ToolSet;
-  client: MCPClient;
+  /**
+   * Null in hosted mode: availability is probed by rayu-backend
+   * (POST /studio/mcp/check), which reports status only — no live client
+   * connection exists in the browser the way bolt.diy's local singleton had.
+   */
+  client: MCPClient | null;
   config: MCPServerConfig;
 };
 export type MCPServerUnavailable = {

@@ -41,6 +41,11 @@ const Ctx = createContext<AdminCtx | null>(null)
 const LOCAL_SESSION_KEY = 'rayu_admin_session'
 const REFRESH_SKEW_MS = 60_000
 
+function getAdminSignInUrl(): string {
+  if (typeof window === 'undefined') return '/admin/sign-in'
+  return window.location.hostname.startsWith('admin.') ? '/sign-in' : '/admin/sign-in'
+}
+
 function readStoredAdmin(): AdminSession | null {
   if (typeof window === 'undefined') return null
   const raw = localStorage.getItem(LOCAL_SESSION_KEY)
@@ -133,7 +138,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
         // Without this the shell stays blank forever: ready=true with no
         // session and no navigation.
         clearStoredAdmin()
-        router.replace('/sign-in')
+        router.replace(getAdminSignInUrl())
       }
     },
     [validateToken, router],
@@ -145,7 +150,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     if (!stored) {
       setReady(true)
       // No session — redirect to sign-in
-      router.replace('/sign-in')
+      router.replace(getAdminSignInUrl())
       return
     }
 
@@ -157,13 +162,13 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
             : await refreshAdminSession(stored)
         if (!live) {
           clearStoredAdmin()
-          router.replace('/sign-in')
+          router.replace(getAdminSignInUrl())
           return
         }
         await applySession(live)
       } catch {
         clearStoredAdmin()
-        router.replace('/sign-in')
+        router.replace(getAdminSignInUrl())
       } finally {
         setReady(true)
       }
@@ -184,7 +189,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
           clearStoredAdmin()
           setToken(null)
           setMe(null)
-          router.replace('/sign-in')
+          router.replace(getAdminSignInUrl())
           return
         }
         writeStoredAdmin(refreshed)
@@ -199,7 +204,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     setToken(null)
     setMe(null)
     setForbidden(false)
-    router.replace('/sign-in')
+    router.replace(getAdminSignInUrl())
   }, [router])
 
   const tokenRef = useRef<string | null>(null)

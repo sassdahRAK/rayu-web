@@ -8,6 +8,16 @@ import {
 } from '@/components/admin/ui'
 import { useAdmin } from '../../AdminProvider'
 import type { HostedModel, Provider } from '../../types'
+import {
+  GripVertical,
+  ArrowUp,
+  ArrowDown,
+  Layers,
+  Cpu,
+  CheckCircle2,
+  Server,
+  Sparkles,
+} from 'lucide-react'
 
 export default function ModelOrderPage() {
   const { apiFetch, token } = useAdmin()
@@ -36,7 +46,6 @@ export default function ModelOrderPage() {
     if (token) load()
   }, [token, load])
 
-  // Persist order to backend
   async function saveOrder(ordered: HostedModel[]) {
     setSaving(true)
     setSaved(false)
@@ -48,17 +57,16 @@ export default function ModelOrderPage() {
     setSaving(false)
     if (res.ok) {
       setSaved(true)
-      setTimeout(() => setSaved(false), 2000)
+      setTimeout(() => setSaved(false), 2500)
     }
   }
 
-  // --- Drag handlers ---
   function handleDragStart(e: React.DragEvent, idx: number) {
     setDragIdx(idx)
     dragNode.current = e.currentTarget as HTMLElement
     e.dataTransfer.effectAllowed = 'move'
     requestAnimationFrame(() => {
-      if (dragNode.current) dragNode.current.style.opacity = '0.4'
+      if (dragNode.current) dragNode.current.style.opacity = '0.5'
     })
   }
 
@@ -90,6 +98,16 @@ export default function ModelOrderPage() {
     saveOrder(next)
   }
 
+  function moveByOffset(idx: number, offset: -1 | 1) {
+    const target = idx + offset
+    if (target < 0 || target >= models.length) return
+    const next = [...models]
+    const [moved] = next.splice(idx, 1)
+    next.splice(target, 0, moved)
+    setModels(next)
+    saveOrder(next)
+  }
+
   function providerLabel(providerId: number): string {
     const p = providers.find((pr) => pr.id === providerId)
     return p?.label || p?.name || '—'
@@ -98,33 +116,36 @@ export default function ModelOrderPage() {
   if (!loaded) return <CardSkeleton rows={8} />
 
   return (
-    <div>
+    <div className="space-y-6">
       <SectionHeader
         title="Model Display Order"
-        subtitle="Drag and drop to set the order models appear in the CLI picker. The first model is the default. Changes save automatically."
+        subtitle="Arrange the priority order in which models appear in the CLI picker. The #1 model serves as the CLI default selection. Drag rows or use arrow buttons; changes save immediately."
+        actions={
+          saving ? (
+            <span className="text-xs font-mono text-sky-400 animate-pulse flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/10 border border-sky-500/20">
+              <span>Synchronizing order…</span>
+            </span>
+          ) : saved ? (
+            <span className="text-xs font-mono text-emerald-400 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>Order saved to gateway</span>
+            </span>
+          ) : null
+        }
       />
 
-      {saving && (
-        <div style={{ fontSize: '0.8rem', color: 'var(--accent)', marginBottom: 8 }}>
-          Saving...
-        </div>
-      )}
-      {saved && (
-        <div style={{ fontSize: '0.8rem', color: '#0c6', marginBottom: 8 }}>
-          Order saved
-        </div>
-      )}
-
-      <Panel>
+      <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md p-6 relative overflow-hidden shadow-sm">
         {models.length === 0 ? (
-          <div style={{ fontSize: '0.85rem', opacity: 0.5, padding: '1rem 0' }}>
-            No models configured yet. Add models via the Providers page.
+          <div className="text-xs font-mono text-slate-400 p-6 text-center">
+            No models registered. Add models on the Providers page.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 0 }}>
+          <div className="space-y-2.5">
             {models.map((m, idx) => {
               const isDragging = dragIdx === idx
               const isOver = overIdx === idx && dragIdx !== idx
+              const isFirst = idx === 0
+
               return (
                 <div
                   key={m.code}
@@ -133,94 +154,96 @@ export default function ModelOrderPage() {
                   onDragEnd={handleDragEnd}
                   onDragOver={(e) => handleDragOver(e, idx)}
                   onDrop={(e) => handleDrop(e, idx)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.75rem',
-                    padding: '0.65rem 0.85rem',
-                    borderRadius: 6,
-                    cursor: 'grab',
-                    userSelect: 'none',
-                    background: isDragging
-                      ? 'rgba(100,100,255,0.06)'
+                  className={`flex items-center gap-3.5 p-3.5 rounded-xl border transition-all select-none cursor-grab active:cursor-grabbing ${
+                    isDragging
+                      ? 'bg-emerald-500/10 border-emerald-500/40 opacity-50'
                       : isOver
-                        ? 'rgba(100,200,255,0.1)'
-                        : 'transparent',
-                    borderTop: isOver ? '2px solid var(--accent, #4af)' : '2px solid transparent',
-                    opacity: m.enabled ? 1 : 0.5,
-                    transition: 'background 0.15s, border-top 0.15s',
-                  }}
+                        ? 'bg-sky-500/15 border-sky-500 shadow-[0_0_15px_rgba(54,197,255,0.2)]'
+                        : 'bg-black/40 border-white/10 hover:border-white/20 hover:bg-black/60'
+                  }`}
                 >
-                  {/* Drag handle */}
-                  <span
-                    style={{
-                      fontSize: '1rem',
-                      opacity: 0.35,
-                      cursor: 'grab',
-                      lineHeight: 1,
-                    }}
-                  >
-                    ⠿
-                  </span>
+                  {/* Drag Handle */}
+                  <div className="text-slate-400 hover:text-white transition-colors cursor-grab">
+                    <GripVertical className="w-4 h-4" />
+                  </div>
 
-                  {/* Position */}
-                  <span
-                    style={{
-                      width: 28,
-                      textAlign: 'center',
-                      fontSize: '0.75rem',
-                      fontWeight: 700,
-                      opacity: 0.4,
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
+                  {/* Rank Badge */}
+                  <div
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center font-mono text-xs font-bold border flex-shrink-0 ${
+                      isFirst
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-[0_0_10px_rgba(0,255,136,0.15)]'
+                        : idx === 1
+                          ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+                          : idx === 2
+                            ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
+                            : 'bg-white/5 text-slate-400 border-white/10'
+                    }`}
                   >
-                    {idx + 1}
-                  </span>
+                    #{idx + 1}
+                  </div>
 
-                  {/* Model info */}
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: '0.88rem' }}>
-                      {m.label || m.code}
+                  {/* Model Information */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-sm text-white font-sans truncate">
+                        {m.label || m.code}
+                      </span>
+                      {isFirst && (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                          Default Model
+                        </span>
+                      )}
                     </div>
-                    <div style={{ fontSize: '0.7rem', opacity: 0.5, marginTop: 1 }}>
+                    <div className="text-xs font-mono text-slate-400 mt-0.5 truncate">
                       {m.code}
                     </div>
                   </div>
 
-                  {/* Provider */}
-                  <div
-                    style={{
-                      fontSize: '0.75rem',
-                      opacity: 0.6,
-                      padding: '2px 8px',
-                      borderRadius: 4,
-                      background: 'rgba(255,255,255,0.04)',
-                      border: '1px solid rgba(255,255,255,0.08)',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {providerLabel(m.providerId)}
+                  {/* Provider Tag */}
+                  <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/5 border border-white/10 text-xs font-mono text-slate-300">
+                    <Server className="w-3 h-3 text-slate-400" />
+                    <span>{providerLabel(m.providerId)}</span>
                   </div>
 
-                  {/* Status */}
+                  {/* Status Badge */}
                   <span
-                    style={{
-                      fontSize: '0.7rem',
-                      padding: '2px 7px',
-                      borderRadius: 4,
-                      background: m.enabled ? 'rgba(0,200,80,0.12)' : 'rgba(200,0,0,0.08)',
-                      color: m.enabled ? '#0c6' : '#c44',
-                      whiteSpace: 'nowrap',
-                    }}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium border ${
+                      m.enabled
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                        : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                    }`}
                   >
-                    {m.enabled ? 'on' : 'off'}
+                    <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                    <span>{m.enabled ? 'active' : 'disabled'}</span>
                   </span>
+
+                  {/* Move Buttons */}
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                      disabled={idx === 0}
+                      onClick={() => moveByOffset(idx, -1)}
+                      title="Move up"
+                    >
+                      <ArrowUp className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                      disabled={idx === models.length - 1}
+                      onClick={() => moveByOffset(idx, 1)}
+                      title="Move down"
+                    >
+                      <ArrowDown className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               )
             })}
           </div>
         )}
-      </Panel>
+      </div>
     </div>
   )
 }

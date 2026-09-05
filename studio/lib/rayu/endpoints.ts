@@ -17,6 +17,18 @@ export const BACKEND = {
   connections: '/studio/connections',
   connection: (kind: string) => `/studio/connections/${kind}`,
 
+  /**
+   * Plan, credit allowance and the hosted-model catalog for the signed-in user.
+   *
+   * Deliberately the BACKEND's entitlements and not the gateway's
+   * `GATEWAY.entitlements`: the two answer different questions. The gateway reports
+   * only `allowedModels` — what this plan may call — because that is all its request
+   * path needs. The backend additionally reports `hostedModels`, the full enabled
+   * catalog, which is what lets the model picker SHOW a model the user cannot use
+   * yet and mark it as locked instead of hiding the upgrade entirely.
+   */
+  meEntitlements: '/me/entitlements',
+
   // --- source control (was api.github-*.ts / api.gitlab-*.ts) ---
   githubUser: '/studio/scm/github/user',
   githubRepos: '/studio/scm/github/repos',

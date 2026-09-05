@@ -5,6 +5,7 @@ import { vercelConnection } from '~/lib/stores/vercel';
 import { chatId } from '~/lib/persistence/useChatHistory';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { useEffect, useState } from 'react';
+import { getDeployUrl, getLatestDeployId } from '~/components/deploy/deployTargets';
 
 export function VercelDeploymentLink() {
   const connection = useStore(vercelConnection);
@@ -13,123 +14,89 @@ export function VercelDeploymentLink() {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
+    let cancelled = false;
+
     async function fetchProjectData() {
-      if (!connection.token || !currentChatId) {
+      if (!currentChatId) {
         return;
       }
 
-      // Check if we have a stored project ID for this chat
-      const projectId = localStorage.getItem(`vercel-project-${currentChatId}`);
+      /*
+       * Show the URL the deploy already reported straight away.
+       *
+       * Vercel returns a live deployment URL from the create call, so there is no
+       * reason to make the user wait on a round trip — or to show nothing at all if
+       * that round trip fails.
+       */
+      const cachedUrl = getDeployUrl('vercel', currentChatId);
 
-      if (!projectId) {
+      if (cachedUrl && !cancelled) {
+        setDeploymentUrl(cachedUrl);
+      }
+
+      /*
+       * Then refine it from the deployment's current state.
+       *
+       * WHAT THIS REPLACES: the old code listed EVERY project on the account and
+       * searched for one whose name contained `bolt-diy-<chatNumber>` — a pattern
+       * nothing in this codebase produces, since the backend names projects
+       * `rayu-studio-<timestamp>`. It never matched, so it always fell through to a
+       * status call that passed a PROJECT id where the endpoint expects a DEPLOY id
+       * (`/v13/deployments/{id}`), which could only 404. The link was dead either way.
+       *
+       * It also called api.vercel.com directly with the user's token in the browser.
+       * The backend holds that credential precisely so the browser does not have to.
+       */
+      const deployId = getLatestDeployId('vercel', currentChatId);
+
+      if (!deployId) {
         return;
       }
 
       setIsLoading(true);
 
       try {
-        // Fetch projects directly from the API
-        const projectsResponse = await fetch('https://api.vercel.com/v9/projects', {
-          headers: {
-            Authorization: `Bearer ${connection.token}`,
-            'Content-Type': 'application/json',
-          },
-          cache: 'no-store',
-        });
-
-        if (!projectsResponse.ok) {
-          throw new Error(`Failed to fetch projects: ${projectsResponse.status}`);
-        }
-
-        const projectsData = (await projectsResponse.json()) as any;
-        const projects = projectsData.projects || [];
-
-        // Extract the chat number from currentChatId
-        const chatNumber = currentChatId.split('-')[0];
-
-        // Find project by matching the chat number in the name
-        const project = projects.find((p: { name: string | string[] }) => p.name.includes(`bolt-diy-${chatNumber}`));
-
-        if (project) {
-          // Fetch project details including deployments
-          const projectDetailsResponse = await fetch(`https://api.vercel.com/v9/projects/${project.id}`, {
-            headers: {
-              Authorization: `Bearer ${connection.token}`,
-              'Content-Type': 'application/json',
-            },
-            cache: 'no-store',
-          });
-
-          if (projectDetailsResponse.ok) {
-            const projectDetails = (await projectDetailsResponse.json()) as any;
-
-            // Try to get URL from production aliases first
-            if (projectDetails.targets?.production?.alias && projectDetails.targets.production.alias.length > 0) {
-              // Find the clean URL (without -projects.vercel.app)
-              const cleanUrl = projectDetails.targets.production.alias.find(
-                (a: string) => a.endsWith('.vercel.app') && !a.includes('-projects.vercel.app'),
-              );
-
-              if (cleanUrl) {
-                setDeploymentUrl(`https://${cleanUrl}`);
-                return;
-              } else {
-                // If no clean URL found, use the first alias
-                setDeploymentUrl(`https://${projectDetails.targets.production.alias[0]}`);
-                return;
-              }
-            }
-          }
-
-          // If no aliases or project details failed, try fetching deployments
-          const deploymentsResponse = await fetch(
-            `https://api.vercel.com/v6/deployments?projectId=${project.id}&limit=1`,
-            {
-              headers: {
-                Authorization: `Bearer ${connection.token}`,
-                'Content-Type': 'application/json',
-              },
-              cache: 'no-store',
-            },
-          );
-
-          if (deploymentsResponse.ok) {
-            const deploymentsData = (await deploymentsResponse.json()) as any;
-
-            if (deploymentsData.deployments && deploymentsData.deployments.length > 0) {
-              setDeploymentUrl(`https://${deploymentsData.deployments[0].url}`);
-              return;
-            }
-          }
-        }
-
-        /*
-         * Fallback when the deployment was not in the fetched project list.
-         *
-         * bolt passed the Vercel access token as a QUERY PARAMETER here, which
-         * lands credentials in access logs, browser history and any referrer. The
-         * backend now holds the token; only the project id is sent.
-         */
-        const fallbackResponse = await backendFetch(BACKEND.deploymentStatus, { method: 'GET' }, {
-          id: projectId,
+        const res = await backendFetch(BACKEND.deploymentStatus, { method: 'GET' }, {
+          id: deployId,
           provider: 'vercel',
         });
 
-        const data = await fallbackResponse.json();
+        if (!res.ok) {
+          return;
+        }
 
-        if ((data as { deploy?: { url?: string } }).deploy?.url) {
-          setDeploymentUrl((data as { deploy: { url: string } }).deploy.url);
-        } else if ((data as { project?: { url?: string } }).project?.url) {
-          setDeploymentUrl((data as { project: { url: string } }).project.url);
+        const data = (await res.json()) as {
+          url?: string;
+          alias?: string[];
+          readyState?: string;
+        };
+
+        /*
+         * Prefer a production alias: it is the stable, human-friendly hostname, whereas
+         * `url` is the immutable per-deployment one. Skip Vercel's internal
+         * `*-projects.vercel.app` form, which is not the address to share.
+         */
+        const alias = data.alias?.find((a) => a.endsWith('.vercel.app') && !a.includes('-projects.vercel.app'));
+        const best = alias ?? data.alias?.[0] ?? data.url;
+
+        if (best && !cancelled) {
+          setDeploymentUrl(best.startsWith('http') ? best : `https://${best}`);
         }
       } catch (err) {
+        // The cached URL is already displayed; a failed refinement must not clear it.
         console.error('Error fetching Vercel deployment:', err);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     }
 
     fetchProjectData();
+
+    return () => {
+      cancelled = true;
+    };
   }, [connection.token, currentChatId]);
 
   if (!deploymentUrl) {

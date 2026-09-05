@@ -59,7 +59,27 @@ export class ImportExportService {
    * Export application settings to a JSON file
    * @returns A promise that resolves to the settings data
    */
-  static async exportSettings(): Promise<any> {
+  static async exportSettings(options: { includeSecrets?: boolean } = {}): Promise<any> {
+    /*
+     * Credentials are OUT by default, and the caller must ask for them.
+     *
+     * This is a "back up my settings" file: the UI downloads it, so it gets mailed,
+     * shared and committed. It used to carry `providers.apiKeys` — the user's Rayu API
+     * key plus every BYO provider key — which made a routine settings backup a
+     * credential dump.
+     *
+     * Nothing is lost by omitting them. Keys already have a purpose-built path
+     * (exportApiKeys / importApiKeys in useDataOperations), so a user who wants to move
+     * keys has an explicit, obviously-named action for it instead of an incidental
+     * copy inside an unrelated file.
+     *
+     * `includeSecrets` exists for ONE caller: the in-memory undo snapshot taken before
+     * an import or a reset. That never reaches disk (it is React state), and without
+     * the keys "undo" would silently fail to put back what it replaced. Default-false
+     * means a new call site has to opt in deliberately.
+     */
+    const { includeSecrets = false } = options;
+
     try {
       // Get all cookies
       const allCookies = Cookies.get();
@@ -69,9 +89,9 @@ export class ImportExportService {
         // Core settings
         core: {
           // User profile and main settings
-          bolt_user_profile: this._safeGetItem('bolt_user_profile'),
-          bolt_settings: this._safeGetItem('bolt_settings'),
-          bolt_profile: this._safeGetItem('bolt_profile'),
+          rayucode_user_profile: this._safeGetItem('rayucode_user_profile'),
+          rayucode_settings: this._safeGetItem('rayucode_settings'),
+          rayucode_profile: this._safeGetItem('rayucode_profile'),
           theme: this._safeGetItem('theme'),
         },
 
@@ -80,8 +100,13 @@ export class ImportExportService {
           // Provider configurations from localStorage
           provider_settings: this._safeGetItem('provider_settings'),
 
-          // API keys from cookies
-          apiKeys: allCookies.apiKeys,
+          /*
+           * API keys ONLY when explicitly requested — see the note above. Spread so the
+           * property is absent rather than present-and-undefined: `importSettings`
+           * checks `if (data.providers[key])`, and an explicit undefined would read as
+           * "the user had no keys" instead of "this file does not carry them".
+           */
+          ...(includeSecrets ? { apiKeys: allCookies.apiKeys } : {}),
 
           // Selected provider and model
           selectedModel: allCookies.selectedModel,
@@ -94,8 +119,8 @@ export class ImportExportService {
         // Feature settings
         features: {
           // Feature flags
-          viewed_features: this._safeGetItem('bolt_viewed_features'),
-          developer_mode: this._safeGetItem('bolt_developer_mode'),
+          viewed_features: this._safeGetItem('rayucode_viewed_features'),
+          developer_mode: this._safeGetItem('rayucode_developer_mode'),
 
           // Context optimization
           contextOptimizationEnabled: this._safeGetItem('contextOptimizationEnabled'),
@@ -117,7 +142,7 @@ export class ImportExportService {
         // UI configuration
         ui: {
           // Tab configuration
-          bolt_tab_configuration: this._safeGetItem('bolt_tab_configuration'),
+          rayucode_tab_configuration: this._safeGetItem('rayucode_tab_configuration'),
           tabConfiguration: allCookies.tabConfiguration,
 
           // Prompt settings
@@ -138,12 +163,12 @@ export class ImportExportService {
         debug: {
           // Debug settings
           isDebugEnabled: allCookies.isDebugEnabled,
-          acknowledged_debug_issues: this._safeGetItem('bolt_acknowledged_debug_issues'),
-          acknowledged_connection_issue: this._safeGetItem('bolt_acknowledged_connection_issue'),
+          acknowledged_debug_issues: this._safeGetItem('rayucode_acknowledged_debug_issues'),
+          acknowledged_connection_issue: this._safeGetItem('rayucode_acknowledged_connection_issue'),
 
           // Error logs
           error_logs: this._safeGetItem('error_logs'),
-          bolt_read_logs: this._safeGetItem('bolt_read_logs'),
+          rayucode_read_logs: this._safeGetItem('rayucode_read_logs'),
 
           // Event logs
           eventLogs: allCookies.eventLogs,
@@ -152,7 +177,7 @@ export class ImportExportService {
         // Update settings
         updates: {
           update_settings: this._safeGetItem('update_settings'),
-          last_acknowledged_update: this._safeGetItem('bolt_last_acknowledged_version'),
+          last_acknowledged_update: this._safeGetItem('rayucode_last_acknowledged_version'),
         },
 
         // Chat snapshots (for chat history)
@@ -161,7 +186,13 @@ export class ImportExportService {
         // Raw data (for debugging and complete backup)
         _raw: {
           localStorage: this._getAllLocalStorage(),
-          cookies: allCookies,
+          /*
+           * `_raw` is a debugging convenience and never a credential channel, so the
+           * provider keys and session tokens are stripped regardless of
+           * `includeSecrets`. The undo snapshot restores keys from
+           * `providers.apiKeys`, not from here, so nothing depends on this copy.
+           */
+          cookies: this._redactCookies(allCookies),
         },
 
         // Export metadata
@@ -169,6 +200,17 @@ export class ImportExportService {
           exportDate: new Date().toISOString(),
           version: '2.0',
           appVersion: process.env.NEXT_PUBLIC_VERSION || 'unknown',
+          /*
+           * Names what is deliberately missing, so a file that fails to restore
+           * something is self-explaining rather than looking corrupt. Also tells a
+           * reader who finds the file that it is not expected to hold credentials.
+           */
+          excludedForSecurity: includeSecrets
+            ? ['rayu_session (access + refresh token)']
+            : [
+                'rayu_session (access + refresh token)',
+                'providers.apiKeys — export them separately from Settings > Data > Export API Keys',
+              ],
         },
       };
     } catch (error) {
@@ -346,7 +388,7 @@ export class ImportExportService {
    */
   static async deleteAllChats(db: IDBDatabase): Promise<void> {
     // Clear chat history from localStorage
-    localStorage.removeItem('bolt_chat_history');
+    localStorage.removeItem('rayucode_chat_history');
 
     // Clear chats from IndexedDB
     if (!db) {
@@ -419,9 +461,9 @@ export class ImportExportService {
     // Import UI configuration
     if (data.ui) {
       // Import localStorage UI settings
-      if (data.ui.bolt_tab_configuration) {
+      if (data.ui.rayucode_tab_configuration) {
         try {
-          this._safeSetItem('bolt_tab_configuration', data.ui.bolt_tab_configuration);
+          this._safeSetItem('rayucode_tab_configuration', data.ui.rayucode_tab_configuration);
         } catch (err) {
           console.error('Error importing tab configuration:', err);
         }
@@ -475,10 +517,10 @@ export class ImportExportService {
     if (data.debug) {
       // Import debug localStorage settings
       const debugLocalStorageKeys = [
-        'bolt_acknowledged_debug_issues',
-        'bolt_acknowledged_connection_issue',
+        'rayucode_acknowledged_debug_issues',
+        'rayucode_acknowledged_connection_issue',
         'error_logs',
-        'bolt_read_logs',
+        'rayucode_read_logs',
       ];
 
       debugLocalStorageKeys.forEach((key) => {
@@ -516,7 +558,7 @@ export class ImportExportService {
 
       if (data.updates.last_acknowledged_update) {
         try {
-          this._safeSetItem('bolt_last_acknowledged_version', data.updates.last_acknowledged_update);
+          this._safeSetItem('rayucode_last_acknowledged_version', data.updates.last_acknowledged_update);
         } catch (err) {
           console.error('Error importing last acknowledged update:', err);
         }
@@ -607,6 +649,10 @@ export class ImportExportService {
         const key = localStorage.key(i);
 
         if (key) {
+          if (ImportExportService._isSecretKey(key)) {
+            continue;
+          }
+
           try {
             const value = localStorage.getItem(key);
             result[key] = value ? JSON.parse(value) : null;
@@ -620,6 +666,49 @@ export class ImportExportService {
     }
 
     return result;
+  }
+
+  /**
+   * Whether a localStorage key holds a credential that must never be exported.
+   *
+   * THE LEAK THIS CLOSES
+   *
+   * This method dumps EVERY localStorage entry into the export's `_raw` block, and
+   * `rayu_session` holds the Rayu access token AND the long-lived refresh token. A
+   * downloaded settings file therefore contained a renewable session for the account
+   * — shareable, mailable, and committable — which is full account takeover, not a
+   * settings disclosure. Export is a user-facing "back up my settings" button, so the
+   * file is expected to be shared.
+   *
+   * Matched by prefix so a future `rayu_session_v2` (or any `*_token` /
+   * `*refresh_token` key) is excluded by default. Erring towards over-redaction is
+   * correct here: a missing entry degrades an import, a leaked one loses the account.
+   */
+  private static _isSecretKey(key: string): boolean {
+    const lower = key.toLowerCase();
+
+    return (
+      lower.startsWith('rayu_session') ||
+      lower.includes('refresh_token') ||
+      lower.includes('access_token') ||
+      lower.endsWith('_token') ||
+      lower.endsWith('_secret')
+    );
+  }
+
+  /** Cookies minus the credential-bearing ones, for the `_raw` debug block. */
+  private static _redactCookies(cookies: Record<string, string>): Record<string, string> {
+    const out: Record<string, string> = {};
+
+    for (const [key, value] of Object.entries(cookies)) {
+      if (key === 'apiKeys' || ImportExportService._isSecretKey(key)) {
+        continue;
+      }
+
+      out[key] = value;
+    }
+
+    return out;
   }
 
   /**
@@ -687,7 +776,20 @@ export class ImportExportService {
    */
   private static _safeSetCookie(key: string, value: any): void {
     try {
-      Cookies.set(key, typeof value === 'string' ? value : JSON.stringify(value), { expires: 365 });
+      /*
+       * Same attributes the studio's own writers use (see API_KEY_COOKIE_OPTIONS in
+       * BaseChat). An import restores the `apiKeys` cookie, so writing it bare here
+       * would quietly undo that hardening: the key would come back without SameSite
+       * and readable over plain HTTP.
+       *
+       * `secure` is conditional because setting it on a plain-HTTP dev server drops the
+       * cookie silently, which presents as "the import did nothing".
+       */
+      Cookies.set(key, typeof value === 'string' ? value : JSON.stringify(value), {
+        expires: 365,
+        secure: typeof window !== 'undefined' && window.location.protocol === 'https:',
+        sameSite: 'strict',
+      });
     } catch (err) {
       console.error(`Error setting cookie ${key}:`, err);
     }

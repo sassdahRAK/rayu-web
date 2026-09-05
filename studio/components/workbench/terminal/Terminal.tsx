@@ -29,6 +29,7 @@ export const Terminal = memo(
       const terminalRef = useRef<XTerm | undefined>(undefined);
       const fitAddonRef = useRef<FitAddon | undefined>(undefined);
       const resizeObserverRef = useRef<ResizeObserver | undefined>(undefined);
+      const notifiedReadyRef = useRef(false);
 
       useEffect(() => {
         const element = terminalElementRef.current!;
@@ -53,11 +54,52 @@ export const Terminal = memo(
 
         terminalRef.current = terminal;
 
+        /*
+         * `Terminal.open()` is what creates xterm's render service, and several
+         * terminals here mount inside hidden or collapsed panels (inactive tab,
+         * terminal panel toggled shut), where open can fail or produce a zero-size
+         * grid. Anything that then touches the terminal — most importantly
+         * FitAddon.fit(), which dereferences `_core._renderService.dimensions` —
+         * throws "Cannot read properties of undefined (reading 'dimensions')".
+         * So:
+         *
+         *  - safeFit() refuses to run until open has succeeded (`terminal.element`
+         *    only exists afterwards) and the container is actually visible;
+         *  - onTerminalReady fires only after a successful open, so the
+         *    WebContainer shell never writes into a terminal that has no renderer.
+         */
+        const safeFit = () => {
+          if (!terminal.element) {
+            return;
+          }
+
+          if (element.clientWidth === 0 || element.clientHeight === 0) {
+            return;
+          }
+
+          try {
+            fitAddon.fit();
+            onTerminalResize?.(terminal.cols, terminal.rows);
+          } catch (error) {
+            logger.error(`Resize error [${id}]:`, error);
+          }
+        };
+
+        const notifyReady = () => {
+          if (notifiedReadyRef.current) {
+            return;
+          }
+
+          notifiedReadyRef.current = true;
+          onTerminalReady?.(terminal);
+        };
+
         // Error handling for addon loading
         try {
           terminal.loadAddon(fitAddon);
           terminal.loadAddon(webLinksAddon);
           terminal.open(element);
+          notifyReady();
         } catch (error) {
           logger.error(`Failed to initialize terminal [${id}]:`, error);
 
@@ -65,7 +107,8 @@ export const Terminal = memo(
           setTimeout(() => {
             try {
               terminal.open(element);
-              fitAddon.fit();
+              notifyReady();
+              safeFit();
             } catch (retryError) {
               logger.error(`Terminal recovery failed [${id}]:`, retryError);
             }
@@ -75,12 +118,7 @@ export const Terminal = memo(
         const resizeObserver = new ResizeObserver((entries) => {
           // Debounce resize events
           if (entries.length > 0) {
-            try {
-              fitAddon.fit();
-              onTerminalResize?.(terminal.cols, terminal.rows);
-            } catch (error) {
-              logger.error(`Resize error [${id}]:`, error);
-            }
+            safeFit();
           }
         });
 
@@ -88,8 +126,6 @@ export const Terminal = memo(
         resizeObserver.observe(element);
 
         logger.debug(`Attach [${id}]`);
-
-        onTerminalReady?.(terminal);
 
         return () => {
           try {
@@ -99,10 +135,16 @@ export const Terminal = memo(
             logger.error(`Cleanup error [${id}]:`, error);
           }
         };
+        // Run once on mount; everything mutable is held in refs.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
       }, []);
 
       useEffect(() => {
-        const terminal = terminalRef.current!;
+        const terminal = terminalRef.current;
+
+        if (!terminal) {
+          return;
+        }
 
         // we render a transparent cursor in case the terminal is readonly
         terminal.options.theme = getTerminalTheme(readonly ? { cursor: '#00000000' } : {});

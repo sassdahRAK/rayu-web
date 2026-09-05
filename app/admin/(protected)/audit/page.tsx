@@ -16,16 +16,17 @@ import {
   AUDIT_SENSITIVE_ACTIONS,
   type AuditList,
 } from '../../types'
+import {
+  ShieldAlert,
+  Calendar,
+  Search,
+  Filter,
+  FileText,
+  User,
+  History,
+  AlertTriangle,
+} from 'lucide-react'
 
-/**
- * The global admin audit trail: every mutating action, by whom, against what.
- *
- * Filter state lives in React state rather than the URL query string. That is a
- * deliberate choice for this codebase: `useSearchParams` forces the page into a
- * Suspense boundary under Next's static rendering, and every other admin page here
- * already keeps its filters in `useState`. Consistency wins over shareable URLs on
- * an operator-only screen.
- */
 export default function AuditPage() {
   const { apiFetch, token } = useAdmin()
   const [data, setData] = useState<AuditList | null>(null)
@@ -39,8 +40,6 @@ export default function AuditPage() {
     const qs = new URLSearchParams({ page: String(page), pageSize: '50' })
     if (action) qs.set('action', action)
     if (from) qs.set('from', from)
-    // `to` is a date input (midnight). Push it to the END of that day so
-    // "to: today" includes actions taken today rather than none of them.
     if (to) qs.set('to', `${to}T23:59:59.999Z`)
     const res = await apiFetch(`/admin/audit?${qs.toString()}`)
     if (res.ok) setData((await res.json()) as AuditList)
@@ -50,10 +49,6 @@ export default function AuditPage() {
     if (token) void load()
   }, [token, load])
 
-  // Operator-side filter only. The backend has no actor-email filter (it indexes
-  // by actorUserId), and adding one would mean a join against a table the audit
-  // log deliberately does not reference. Narrowing the current page client-side is
-  // honest about its scope — the count below says how many of THIS page matched.
   const visible = (data?.items ?? []).filter((e) =>
     actorEmail
       ? (e.actor.email ?? '').toLowerCase().includes(actorEmail.toLowerCase())
@@ -64,90 +59,99 @@ export default function AuditPage() {
   ).length
 
   return (
-    <div>
+    <div className="space-y-6">
       <SectionHeader
-        title="Audit trail"
-        subtitle="Every mutating admin action, attributed. Append-only — entries cannot be edited or deleted."
+        title="Admin Audit Trail"
+        subtitle="Append-only immutable record of all mutating admin and operator operations with before/after state diffs."
       />
 
-      <div style={{ marginBottom: '1.5rem' }}>
-        <StatGrid>
-          <StatCard label="Entries matching filter" value={data?.total ?? '—'} />
-          <StatCard
-            label="Sensitive on this page"
-            value={sensitiveOnPage}
-            hint="Money movement or account deletion"
-          />
-          <StatCard
-            label="Page"
-            value={data ? `${data.page}` : '—'}
-            hint={`${visible.length} shown`}
-          />
-        </StatGrid>
+      {/* KPI Stats */}
+      <StatGrid>
+        <StatCard
+          label="Total Matching Records"
+          value={data?.total ?? '—'}
+          icon={<History className="w-4 h-4 text-emerald-400" />}
+          tone="green"
+        />
+        <StatCard
+          label="Sensitive Operations"
+          value={sensitiveOnPage}
+          hint="Financial or deletion events on current page"
+          icon={<ShieldAlert className="w-4 h-4 text-rose-400" />}
+          tone="rose"
+        />
+        <StatCard
+          label="Current Page"
+          value={data ? `${data.page}` : '—'}
+          hint={`${visible.length} entries displayed`}
+          icon={<FileText className="w-4 h-4 text-sky-400" />}
+          tone="blue"
+        />
+      </StatGrid>
+
+      {/* Filter Toolbar */}
+      <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md p-5 space-y-3 shadow-sm">
+        <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200">
+          <Filter className="w-4 h-4 text-emerald-400" />
+          <span>Audit Filters</span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+          <Field label="Action Group">
+            <select
+              className="admin-select w-full text-xs font-mono"
+              value={action}
+              onChange={(e) => {
+                setPage(1)
+                setAction(e.target.value)
+              }}
+            >
+              {AUDIT_ACTION_GROUPS.map((g) => (
+                <option key={g.value} value={g.value}>
+                  {g.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+
+          <Field label="Operator Email">
+            <div className="relative">
+              <input
+                className="admin-input w-full font-mono text-xs"
+                placeholder="Filter by admin@…"
+                value={actorEmail}
+                onChange={(e) => setActorEmail(e.target.value)}
+              />
+            </div>
+          </Field>
+
+          <Field label="From Date">
+            <input
+              className="admin-input w-full font-mono text-xs"
+              type="date"
+              value={from}
+              onChange={(e) => {
+                setPage(1)
+                setFrom(e.target.value)
+              }}
+            />
+          </Field>
+
+          <Field label="To Date">
+            <input
+              className="admin-input w-full font-mono text-xs"
+              type="date"
+              value={to}
+              onChange={(e) => {
+                setPage(1)
+                setTo(e.target.value)
+              }}
+            />
+          </Field>
+        </div>
       </div>
 
-      <div
-        className="card"
-        style={{
-          padding: '1rem 1.25rem',
-          marginBottom: '1.5rem',
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-          gap: '1rem',
-        }}
-      >
-        <Field label="Action group">
-          <select
-            className="admin-select"
-            style={{ width: '100%' }}
-            value={action}
-            onChange={(e) => {
-              setPage(1)
-              setAction(e.target.value)
-            }}
-          >
-            {AUDIT_ACTION_GROUPS.map((g) => (
-              <option key={g.value} value={g.value}>
-                {g.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Operator email (this page)">
-          <input
-            className="admin-input"
-            style={{ width: '100%' }}
-            placeholder="admin@…"
-            value={actorEmail}
-            onChange={(e) => setActorEmail(e.target.value)}
-          />
-        </Field>
-        <Field label="From">
-          <input
-            className="admin-input"
-            style={{ width: '100%' }}
-            type="date"
-            value={from}
-            onChange={(e) => {
-              setPage(1)
-              setFrom(e.target.value)
-            }}
-          />
-        </Field>
-        <Field label="To">
-          <input
-            className="admin-input"
-            style={{ width: '100%' }}
-            type="date"
-            value={to}
-            onChange={(e) => {
-              setPage(1)
-              setTo(e.target.value)
-            }}
-          />
-        </Field>
-      </div>
-
+      {/* Table */}
       {!data ? <Skeleton height={280} /> : <AuditTable items={visible} />}
 
       {data && (

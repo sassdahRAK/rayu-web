@@ -116,6 +116,13 @@ export function DataTab() {
     handleResetChats,
     handleDownloadTemplate,
     handleImportAPIKeys,
+    /*
+     * Fully implemented in the hook but never given a button, so there was no way to
+     * back up API keys except the incidental copy inside the general settings export —
+     * which is exactly the copy that made a shared settings file a credential dump.
+     * Wiring it up is what makes removing that copy safe.
+     */
+    handleExportAPIKeys,
   } = useDataOperations({
     customDb: db || undefined, // Pass the boltHistory database, converting null to undefined
     onReloadSettings: () => window.location.reload(),
@@ -699,6 +706,54 @@ export function DataTab() {
                     </>
                   ) : (
                     'Import Keys'
+                  )}
+                </Button>
+              </motion.div>
+            </CardFooter>
+          </Card>
+
+          {/*
+            * Export API Keys.
+            *
+            * The handler already existed in useDataOperations and was simply never
+            * rendered. It matters now because the general settings export no longer
+            * carries credentials: this is the deliberate, clearly-labelled way to move
+            * keys, instead of them riding along in an unrelated backup file.
+            */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center mb-2">
+                <motion.div className="text-accent-500 mr-2" whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }}>
+                  <div className="i-ph-download-duotone w-5 h-5" />
+                </motion.div>
+                <CardTitle className="text-lg group-hover:text-bolt-elements-item-contentAccent transition-colors">
+                  Export API Keys
+                </CardTitle>
+              </div>
+              <CardDescription>
+                Download your provider API keys as JSON. Treat the file as a secret — it is not included in the
+                settings export.
+              </CardDescription>
+            </CardHeader>
+            <CardFooter>
+              <motion.div whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.97 }} className="w-full">
+                <Button
+                  onClick={handleExportAPIKeys}
+                  disabled={isExporting}
+                  variant="outline"
+                  size="sm"
+                  className={classNames(
+                    'hover:text-bolt-elements-item-contentAccent hover:border-bolt-elements-item-backgroundAccent hover:bg-bolt-elements-item-backgroundAccent transition-colors w-full justify-center',
+                    isExporting ? 'cursor-not-allowed' : '',
+                  )}
+                >
+                  {isExporting ? (
+                    <>
+                      <div className="i-ph-spinner-gap-bold animate-spin w-4 h-4 mr-2" />
+                      Exporting...
+                    </>
+                  ) : (
+                    'Export Keys'
                   )}
                 </Button>
               </motion.div>

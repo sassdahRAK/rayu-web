@@ -58,14 +58,58 @@ const fuzzyMatch = (query: string, text: string): { score: number; matches: bool
   };
 };
 
+/**
+ * Escape the five characters that can break out of HTML text content.
+ *
+ * Needed because `highlightText` builds a markup STRING that is handed to
+ * `dangerouslySetInnerHTML`. React's usual escaping does not apply there, so any
+ * `<` in the input is parsed as a tag.
+ */
+const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+/**
+ * `text` with every occurrence of `query` wrapped in a <mark>.
+ *
+ * THE INJECTION THIS CLOSES
+ *
+ * The result is rendered with `dangerouslySetInnerHTML`, and only the QUERY was ever
+ * sanitised (and only for regex metacharacters, which is a different concern). The
+ * `text` — a model or provider label — went through raw. Labels are admin-managed and
+ * arrive over the network from rayu-backend and the gateway, so this was a stored-XSS
+ * sink reachable by anyone who can set a model label. It executes in the studio
+ * origin, where the browser-held provider keys live in a JS-readable cookie.
+ *
+ * `text` is escaped first, then matched, so the <mark> tags are the only markup that
+ * can reach the DOM. The query is escaped too before insertion — it is echoed into
+ * the output via the replacement.
+ */
 const highlightText = (text: string, query: string): string => {
+  const safeText = escapeHtml(text);
+
   if (!query) {
-    return text;
+    return safeText;
   }
 
-  const regex = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+  /*
+   * Match against the ESCAPED text so offsets line up with what is emitted. The query
+   * is escaped the same way for the same reason, then regex-escaped so that a
+   * character like `(` is matched literally rather than compiled.
+   */
+  const needle = escapeHtml(query).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-  return text.replace(regex, '<mark class="bg-yellow-200 dark:bg-yellow-800 text-current">$1</mark>');
+  if (!needle) {
+    return safeText;
+  }
+
+  const regex = new RegExp(`(${needle})`, 'gi');
+
+  return safeText.replace(regex, '<mark class="bg-yellow-200 dark:bg-yellow-800 text-current">$1</mark>');
 };
 
 const formatContextSize = (tokens: number): string => {
@@ -89,7 +133,18 @@ interface ModelSelectorProps {
   providerList: ProviderInfo[];
   apiKeys: Record<string, string>;
   modelLoading?: string;
+  /**
+   * Hosted model codes the user's plan does not allow.
+   *
+   * These are listed rather than hidden so an upgrade is discoverable — see
+   * lib/chat/modelCatalog.ts. Advisory only: the gateway is the authority and
+   * refuses an unentitled model with a 403 regardless of what is drawn here.
+   */
+  lockedModels?: Set<string>;
 }
+
+/** Copy shown when a user hovers or tries to select a model their plan lacks. */
+const UPGRADE_HINT = 'Upgrade your Rayucode plan to use this model';
 
 // Helper function to determine if a model is likely free
 const isModelLikelyFree = (model: ModelInfo, providerName?: string): boolean => {
@@ -114,6 +169,7 @@ export const ModelSelector = ({
   modelList,
   providerList,
   modelLoading,
+  lockedModels,
 }: ModelSelectorProps) => {
   const [modelSearchQuery, setModelSearchQuery] = useState('');
   const [debouncedModelSearchQuery, setDebouncedModelSearchQuery] = useState('');
@@ -192,6 +248,63 @@ export const ModelSelector = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  /**
+   * Whether the plan blocks this model.
+   *
+   * Fails OPEN — an absent or empty set means nothing is locked — because a failed
+   * entitlements read must not appear to revoke models a paying user has. The
+   * padlock is a hint; the gateway enforces.
+   */
+  const isLocked = useCallback(
+    (modelName: string) => Boolean(lockedModels?.has(modelName)),
+    [lockedModels],
+  );
+
+  /*
+   * Keep the SELECTED model valid for the current provider.
+   *
+   * Three ways it goes stale, all ending in the same unexplained 403 on send:
+   *
+   *   - DEFAULT_MODEL is a bolt.diy leftover ('claude-3-5-sonnet-latest') while the
+   *     default provider is now Rayu, whose catalog is admin-managed. A fresh visitor
+   *     who sends before opening the picker used that code.
+   *   - `selectedModel` is restored from a 30-day cookie, so a model that was renamed
+   *     or disabled since is still selected.
+   *   - a plan downgrade (or an admin change) moves the selected model into the locked
+   *     set while it is selected.
+   *
+   * The previous effect only corrected an invalid PROVIDER, never an invalid model.
+   * Waits for the list to finish loading so it does not fight a pending fetch, and
+   * prefers an unlocked model.
+   */
+  useEffect(() => {
+    if (modelLoading === 'all' || modelLoading === provider?.name || !provider?.name || !setModel) {
+      return;
+    }
+
+    const forProvider = modelList.filter((m) => m.provider === provider.name && m.name);
+
+    // An empty list means "not loaded" or "provider not configured", neither of which
+    // justifies discarding the user's choice.
+    if (forProvider.length === 0) {
+      return;
+    }
+
+    const current = forProvider.find((m) => m.name === model);
+
+    if (current && !isLocked(current.name)) {
+      return;
+    }
+
+    const replacement = forProvider.find((m) => !isLocked(m.name));
+
+    // If every model is locked there is nothing better to move to; leave the
+    // selection alone so the padlock and its tooltip remain the explanation.
+    if (replacement && replacement.name !== model) {
+      setModel(replacement.name);
+    }
+  }, [modelList, model, provider?.name, modelLoading, setModel, isLocked]);
+
   const filteredModels = useMemo(() => {
     const baseModels = [...modelList].filter((e) => e.provider === provider?.name && e.name);
 
@@ -265,8 +378,7 @@ export const ModelSelector = ({
   }, [debouncedProviderSearchQuery, isProviderDropdownOpen]);
 
   // Clear search functions
-  const clearModelSearch = useCallback(() => {
-    setModelSearchQuery('');
+  const clearModelSearch = useCallback(() => {    setModelSearchQuery('');
     setDebouncedModelSearchQuery('');
 
     if (modelSearchInputRef.current) {
@@ -314,6 +426,13 @@ export const ModelSelector = ({
 
         if (focusedModelIndex >= 0 && focusedModelIndex < filteredModels.length) {
           const selectedModel = filteredModels[focusedModelIndex];
+
+          // A locked model stays focusable and readable, but must not become the
+          // selection — otherwise the next send fails with a 403 from the gateway.
+          if (isLocked(selectedModel.name)) {
+            break;
+          }
+
           setModel?.(selectedModel.name);
           setIsModelDropdownOpen(false);
           setModelSearchQuery('');
@@ -422,13 +541,19 @@ export const ModelSelector = ({
       const firstEnabledProvider = providerList[0];
       setProvider?.(firstEnabledProvider);
 
-      const firstModel = modelList.find((m) => m.provider === firstEnabledProvider.name);
+      /*
+       * Prefer an unlocked model. On the Rayu provider the catalog now includes
+       * models the plan cannot use, so taking the first match outright could seat a
+       * Free user on a model whose first send comes back 403.
+       */
+      const providerModels = modelList.filter((m) => m.provider === firstEnabledProvider.name);
+      const firstModel = providerModels.find((m) => !isLocked(m.name)) ?? providerModels[0];
 
       if (firstModel) {
         setModel?.(firstModel.name);
       }
     }
-  }, [providerList, provider, setProvider, modelList, setModel]);
+  }, [providerList, provider, setProvider, modelList, setModel, isLocked]);
 
   if (providerList.length === 0) {
     return (
@@ -804,64 +929,87 @@ export const ModelSelector = ({
                   )}
                 </div>
               ) : (
-                filteredModels.map((modelOption, index) => (
-                  <div
-                    ref={(el) => {
-                      modelOptionsRef.current[index] = el;
-                    }}
-                    key={modelOption.name}
-                    role="option"
-                    aria-selected={model === modelOption.name}
-                    className={classNames(
-                      'px-3 py-2 text-sm cursor-pointer',
-                      'hover:bg-bolt-elements-background-depth-3',
-                      'text-bolt-elements-textPrimary',
-                      'outline-none',
-                      model === modelOption.name || focusedModelIndex === index
-                        ? 'bg-bolt-elements-background-depth-2'
-                        : undefined,
-                      focusedModelIndex === index ? 'ring-1 ring-inset ring-bolt-elements-focus' : undefined,
-                    )}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setModel?.(modelOption.name);
-                      setIsModelDropdownOpen(false);
-                      setModelSearchQuery('');
-                      setDebouncedModelSearchQuery('');
-                    }}
-                    tabIndex={focusedModelIndex === index ? 0 : -1}
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1 min-w-0">
-                        <div className="truncate">
-                          <span
-                            dangerouslySetInnerHTML={{
-                              __html: (modelOption as any).highlightedLabel || modelOption.label,
-                            }}
-                          />
-                        </div>
-                        <div className="flex items-center gap-2 mt-0.5">
-                          <span className="text-xs text-bolt-elements-textTertiary">
-                            {formatContextSize(modelOption.maxTokenAllowed)} tokens
-                          </span>
-                          {debouncedModelSearchQuery && (modelOption as any).searchScore > 70 && (
-                            <span className="text-xs text-green-500 font-medium">
-                              {(modelOption as any).searchScore.toFixed(0)}% match
+                filteredModels.map((modelOption, index) => {
+                  const locked = isLocked(modelOption.name);
+
+                  return (
+                    <div
+                      ref={(el) => {
+                        modelOptionsRef.current[index] = el;
+                      }}
+                      key={modelOption.name}
+                      role="option"
+                      aria-selected={model === modelOption.name}
+                      aria-disabled={locked}
+                      // Screen readers get the same reason sighted users see on hover;
+                      // a bare padlock glyph conveys nothing to assistive tech.
+                      title={locked ? UPGRADE_HINT : undefined}
+                      className={classNames(
+                        'px-3 py-2 text-sm',
+                        locked
+                          ? 'cursor-not-allowed opacity-60'
+                          : 'cursor-pointer hover:bg-bolt-elements-background-depth-3',
+                        'text-bolt-elements-textPrimary',
+                        'outline-none',
+                        model === modelOption.name || focusedModelIndex === index
+                          ? 'bg-bolt-elements-background-depth-2'
+                          : undefined,
+                        focusedModelIndex === index ? 'ring-1 ring-inset ring-bolt-elements-focus' : undefined,
+                      )}
+                      onClick={(e) => {
+                        e.stopPropagation();
+
+                        /*
+                         * Keep the dropdown OPEN on a locked model. Closing it would
+                         * look like the click worked while the selection silently did
+                         * not change; staying open leaves the padlock and its tooltip
+                         * on screen as the explanation.
+                         */
+                        if (locked) {
+                          return;
+                        }
+
+                        setModel?.(modelOption.name);
+                        setIsModelDropdownOpen(false);
+                        setModelSearchQuery('');
+                        setDebouncedModelSearchQuery('');
+                      }}
+                      tabIndex={focusedModelIndex === index ? 0 : -1}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex-1 min-w-0">
+                          <div className="truncate">
+                            <span
+                              dangerouslySetInnerHTML={{
+                                __html: (modelOption as any).highlightedLabel || modelOption.label,
+                              }}
+                            />
+                          </div>
+                          <div className="flex items-center gap-2 mt-0.5">
+                            <span className="text-xs text-bolt-elements-textTertiary">
+                              {formatContextSize(modelOption.maxTokenAllowed)} tokens
                             </span>
+                            {locked && <span className="text-xs text-amber-500 font-medium">{UPGRADE_HINT}</span>}
+                            {debouncedModelSearchQuery && (modelOption as any).searchScore > 70 && (
+                              <span className="text-xs text-green-500 font-medium">
+                                {(modelOption as any).searchScore.toFixed(0)}% match
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1 ml-2">
+                          {locked && <span className="i-ph:lock-simple text-xs text-amber-500" title={UPGRADE_HINT} />}
+                          {!locked && isModelLikelyFree(modelOption, provider?.name) && (
+                            <span className="i-ph:gift text-xs text-purple-400" title="Free model" />
+                          )}
+                          {model === modelOption.name && (
+                            <span className="i-ph:check text-xs text-green-500" title="Selected" />
                           )}
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 ml-2">
-                        {isModelLikelyFree(modelOption, provider?.name) && (
-                          <span className="i-ph:gift text-xs text-purple-400" title="Free model" />
-                        )}
-                        {model === modelOption.name && (
-                          <span className="i-ph:check text-xs text-green-500" title="Selected" />
-                        )}
-                      </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

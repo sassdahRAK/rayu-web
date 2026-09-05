@@ -16,6 +16,18 @@ import {
   usd,
 } from '@/components/admin/ui'
 import { useAdmin } from '../../../AdminProvider'
+import {
+  ArrowLeft,
+  User,
+  Mail,
+  Calendar,
+  Clock,
+  Shield,
+  CreditCard,
+  AlertTriangle,
+  CheckCircle2,
+  Lock,
+} from 'lucide-react'
 import { AuditTable } from '@/components/admin/AuditTable'
 import { UserCreditsPanel } from '@/components/admin/UserCreditsPanel'
 import { UserBillingPanel } from '@/components/admin/UserBillingPanel'
@@ -451,21 +463,79 @@ export default function UserDetailPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      <Link href="/admin/users" className="admin-nav-link" style={{ opacity: 0.7, width: 'fit-content' }}>
-        ← Back to users
-      </Link>
+      <div>
+        <Link
+          href="/admin/users"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-colors w-fit"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to All Users</span>
+        </Link>
+      </div>
 
-      <Panel title={`User #${u.id}`}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.25rem' }}>
-          <Field label="Email"><div>{u.email ?? '—'}</div></Field>
-          <Field label="Name"><div>{u.displayName ?? '—'}</div></Field>
-          <Field label="Role"><div style={{ textTransform: 'uppercase' }}>{u.role}</div></Field>
-          <Field label="Status"><Badge tone={statusTone(u.status)}>{u.status}</Badge></Field>
-          <Field label="Plan"><div>{detail.plan ? `${detail.plan.name} (${usd(detail.plan.priceCents)})` : '—'}</div></Field>
-          <Field label="Joined"><div>{fmtDate(u.createdAt)}</div></Field>
-          <Field label="Last active"><div>{fmtDateTime(u.lastActiveAt)}</div></Field>
+      <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md p-6 space-y-4 shadow-sm">
+        <div className="flex items-center justify-between gap-4 pb-4 border-b border-white/10 flex-wrap">
+          <div className="flex items-center gap-3.5 flex-wrap">
+            <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center font-mono font-bold text-emerald-400 text-lg uppercase flex-shrink-0">
+              {(u.displayName || u.email || 'U').slice(0, 2)}
+            </div>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h2 className="text-xl font-bold text-white font-sans tracking-tight m-0">
+                  {u.displayName || u.email || `User #${u.id}`}
+                </h2>
+                <span className="text-xs font-mono px-2 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300">
+                  #{u.id}
+                </span>
+                <Badge tone={statusTone(u.status)} dot>
+                  {u.status}
+                </Badge>
+                {u.role === 'admin' && (
+                  <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase tracking-wider font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                    Administrator
+                  </span>
+                )}
+              </div>
+              <div className="text-xs text-slate-400 font-mono mt-1 flex items-center gap-3 flex-wrap">
+                <span>{u.email ?? 'No email configured'}</span>
+                <span>·</span>
+                <span>Plan: {detail.plan ? `${detail.plan.name} (${usd(detail.plan.priceCents)}/mo)` : 'Free / Pay-as-you-go'}</span>
+              </div>
+            </div>
+          </div>
         </div>
-      </Panel>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3 text-xs font-mono">
+          <div className="p-3 rounded-xl bg-black/40 border border-white/5">
+            <span className="text-slate-400 text-[11px] uppercase">Email</span>
+            <div className="text-slate-200 font-semibold truncate mt-0.5">{u.email ?? '—'}</div>
+          </div>
+          <div className="p-3 rounded-xl bg-black/40 border border-white/5">
+            <span className="text-slate-400 text-[11px] uppercase">Display Name</span>
+            <div className="text-slate-200 font-semibold truncate mt-0.5">{u.displayName ?? '—'}</div>
+          </div>
+          <div className="p-3 rounded-xl bg-black/40 border border-white/5">
+            <span className="text-slate-400 text-[11px] uppercase">Role</span>
+            <div className="text-slate-200 font-semibold uppercase mt-0.5">{u.role}</div>
+          </div>
+          <div className="p-3 rounded-xl bg-black/40 border border-white/5">
+            <span className="text-slate-400 text-[11px] uppercase">Status</span>
+            <div className="mt-0.5"><Badge tone={statusTone(u.status)}>{u.status}</Badge></div>
+          </div>
+          <div className="p-3 rounded-xl bg-black/40 border border-white/5">
+            <span className="text-slate-400 text-[11px] uppercase">Assigned Plan</span>
+            <div className="text-emerald-400 font-semibold truncate mt-0.5">{detail.plan ? detail.plan.name : 'None'}</div>
+          </div>
+          <div className="p-3 rounded-xl bg-black/40 border border-white/5">
+            <span className="text-slate-400 text-[11px] uppercase">Joined</span>
+            <div className="text-slate-200 font-semibold mt-0.5">{fmtDate(u.createdAt)}</div>
+          </div>
+          <div className="p-3 rounded-xl bg-black/40 border border-white/5">
+            <span className="text-slate-400 text-[11px] uppercase">Last Active</span>
+            <div className="text-slate-200 font-semibold mt-0.5">{fmtDateTime(u.lastActiveAt)}</div>
+          </div>
+        </div>
+      </div>
 
       {/* The identity header above stays OUTSIDE the tabs: who this account is
           remains relevant whichever section is open, and re-reading it after every

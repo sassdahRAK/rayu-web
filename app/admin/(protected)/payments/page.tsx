@@ -22,6 +22,16 @@ import {
 } from '@/components/admin/RefundDialog'
 import { useAdmin } from '../../AdminProvider'
 import { PAYMENT_RAIL_LABELS, PaymentItem } from '../../types'
+import {
+  Receipt,
+  Layers,
+  DollarSign,
+  RotateCcw,
+  CreditCard,
+  RefreshCw,
+  ArrowRight,
+  ShieldCheck,
+} from 'lucide-react'
 
 const STATUSES = ['all', 'paid', 'pending', 'failed', 'refunded'] as const
 
@@ -40,23 +50,23 @@ export default function PaymentsPage() {
   const [refund, setRefund] = useState<RefundRequest | null>(null)
   const [refundBusy, setRefundBusy] = useState(false)
   const [refundError, setRefundError] = useState('')
+  const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState('')
 
   const load = useCallback(async () => {
-    const res = await apiFetch(`/admin/payments?page=${page}&pageSize=20`)
-    if (res.ok) setData((await res.json()) as PaymentList)
+    setLoading(true)
+    try {
+      const res = await apiFetch(`/admin/payments?page=${page}&pageSize=20`)
+      if (res.ok) setData((await res.json()) as PaymentList)
+    } finally {
+      setLoading(false)
+    }
   }, [apiFetch, page])
 
   useEffect(() => {
     if (token) void load()
   }, [token, load])
 
-  /**
-   * Claw back a paid credit purchase.
-   *
-   * The backend guards on `status='paid'`, so a replay reports `clawedBack: false`;
-   * the message says so rather than claiming a refund that did not happen.
-   */
   async function submitRefund(reason: string, ref: string) {
     if (!refund) return
     setRefundBusy(true)
@@ -89,9 +99,6 @@ export default function PaymentsPage() {
     }
   }
 
-  // NOTE this filters the CURRENT PAGE only, and the counts below say so. The
-  // backend list route takes no status filter, so claiming otherwise would
-  // misreport totals — the same trap the users list fell into.
   const visible = (data?.items ?? []).filter(
     (p) => status === 'all' || p.status === status,
   )
@@ -100,125 +107,178 @@ export default function PaymentsPage() {
     .reduce((s, p) => s + p.amountCents, 0)
 
   return (
-    <div>
+    <div className="space-y-6">
       <SectionHeader
-        title="Payments"
-        subtitle="All payment records across users. Credit purchases can be clawed back here."
+        title="Payments Ledger"
+        subtitle="Global transaction history, subscription billing events, and refund processing."
         actions={
-          <div className="seg">
-            {STATUSES.map((s) => (
-              <button
-                key={s}
-                className={status === s ? 'active' : ''}
-                onClick={() => setStatus(s)}
-              >
-                {s}
-              </button>
-            ))}
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="seg text-xs">
+              {STATUSES.map((s) => (
+                <button
+                  key={s}
+                  className={`capitalize px-3 py-1.5 text-xs font-mono ${status === s ? 'active' : ''}`}
+                  onClick={() => setStatus(s)}
+                >
+                  {s}
+                </button>
+              ))}
+            </div>
+            <button
+              onClick={() => void load()}
+              disabled={loading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-medium text-[var(--text)] bg-white/5 hover:bg-white/10 border border-[var(--border)] transition-colors cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+              <span>Refresh</span>
+            </button>
           </div>
         }
       />
 
-      <div style={{ marginBottom: '1.5rem' }}>
-        <StatGrid>
-          <StatCard label="Payments (all statuses)" value={data?.total ?? '—'} />
-          <StatCard
-            label="Shown on this page"
-            value={visible.length}
-            hint={status === 'all' ? undefined : `filtered to "${status}"`}
-          />
-          <StatCard
-            label="Paid on this page"
-            value={usd(pagePaidCents)}
-            hint="This page only, not a lifetime total"
-          />
-        </StatGrid>
-      </div>
+      {/* KPI Stats */}
+      <StatGrid>
+        <StatCard
+          label="Total Transactions"
+          value={data?.total ? data.total.toLocaleString() : '—'}
+          hint="Across all gateways"
+          tone="blue"
+          icon={<Receipt size={16} />}
+        />
+        <StatCard
+          label="Current Page Filter"
+          value={visible.length.toLocaleString()}
+          hint={status === 'all' ? 'Unfiltered view' : `Status "${status}"`}
+          tone="default"
+          icon={<Layers size={16} />}
+        />
+        <StatCard
+          label="Settled Volume (Page)"
+          value={usd(pagePaidCents)}
+          hint="Completed payments on page"
+          tone="green"
+          icon={<DollarSign size={16} />}
+        />
+      </StatGrid>
 
       {msg && (
-        <p
-          style={{
-            fontSize: '0.9rem',
-            color: msg.includes('already') ? '#ffbd2e' : 'var(--green)',
-          }}
+        <div
+          className={`p-3.5 rounded-xl text-xs font-mono border ${
+            msg.includes('already')
+              ? 'bg-[rgba(255,189,46,0.08)] border-[rgba(255,189,46,0.25)] text-[#ffbd2e]'
+              : 'bg-[rgba(0,255,136,0.08)] border-[rgba(0,255,136,0.25)] text-[var(--green)]'
+          }`}
         >
           {msg}
-        </p>
+        </div>
       )}
 
+      {/* Table */}
       {!data ? (
-        <Skeleton height={240} />
+        <div className="card p-6 rounded-xl border border-[var(--border)]">
+          <Skeleton height={260} />
+        </div>
       ) : visible.length === 0 ? (
-        <EmptyState>No payments found.</EmptyState>
+        <div className="card p-10 rounded-xl border border-[var(--border)]">
+          <EmptyState>No payments found matching the selected filter.</EmptyState>
+        </div>
       ) : (
         <TableScroll>
-          <table style={{ marginTop: 0 }}>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>User</th>
-                <th>Plan</th>
-                <th>Rail</th>
-                <th>Amount</th>
-                <th>Status</th>
-                <th>Date</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((p) => (
-                <tr key={p.id}>
-                  <td style={{ fontFamily: 'DM Mono, monospace' }}>{p.id}</td>
-                  <td>{p.userEmail ?? '—'}</td>
-                  <td>
-                    {p.planCode ?? (
-                      <span style={{ opacity: 0.6 }}>credits</span>
-                    )}
-                  </td>
-                  <td>{PAYMENT_RAIL_LABELS[p.provider] ?? p.provider}</td>
-                  <td style={{ fontFamily: 'DM Mono, monospace' }}>
-                    {usd(p.amountCents)}
-                  </td>
-                  <td>
-                    <Badge tone={statusTone(p.status)}>{p.status}</Badge>
-                  </td>
-                  <td
-                    style={{
-                      fontFamily: 'DM Mono, monospace',
-                      fontSize: '0.8rem',
-                    }}
-                  >
-                    {fmtDate(p.createdAt)}
-                  </td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    {/* Only a PAID credit purchase can be clawed back: a plan
-                        payment has no top-up row behind it, so the backend would
-                        reject it with 404. */}
-                    {p.status === 'paid' && p.planCode == null && (
-                      <button
-                        className="btn-ghost"
-                        style={{
-                          padding: '3px 10px',
-                          fontSize: '0.75rem',
-                          color: 'var(--red)',
-                          borderColor: 'rgba(255,51,102,0.3)',
-                        }}
-                        onClick={() =>
-                          setRefund({
-                            paymentId: p.id,
-                            amountCents: p.amountCents,
-                            userEmail: p.userEmail ?? null,
-                          })
-                        }
-                      >
-                        Refund
-                      </button>
-                    )}
-                  </td>
+          <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[rgba(3,5,7,0.4)] shadow-sm">
+            <table className="w-full text-left border-collapse text-sm m-0 border-0 bg-transparent">
+              <thead>
+                <tr className="border-b border-[var(--border)] bg-white/[0.03]">
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    ID
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    Customer Account
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    Product / Tier
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    Payment Gateway
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    Amount
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    Date
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">
+                    Action
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {visible.map((p) => (
+                  <tr key={p.id} className="hover:bg-white/[0.03] transition-colors group">
+                    <td className="py-3 px-4 font-mono text-xs text-[var(--muted)]">
+                      #{p.id}
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="flex items-center gap-2">
+                        <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-[rgba(0,255,136,0.12)] to-white/5 border border-[var(--border)] flex items-center justify-center text-[10px] font-mono font-bold text-[var(--green)] shrink-0">
+                          {(p.userEmail?.[0] || 'U').toUpperCase()}
+                        </div>
+                        <span className="font-mono text-xs text-white truncate max-w-[200px]">
+                          {p.userEmail ?? '—'}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-3 px-4">
+                      {p.planCode ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono bg-white/5 border border-white/10 text-white">
+                          {p.planCode.toUpperCase()}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono bg-[rgba(54,197,255,0.08)] border border-[rgba(54,197,255,0.2)] text-[#36c5ff]">
+                          CREDITS
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 font-mono text-xs text-[var(--muted)]">
+                      {PAYMENT_RAIL_LABELS[p.provider] ?? p.provider}
+                    </td>
+                    <td className="py-3 px-4 font-mono text-sm font-semibold text-[var(--green)]">
+                      {usd(p.amountCents)}
+                    </td>
+                    <td className="py-3 px-4">
+                      <Badge tone={statusTone(p.status)} dot={p.status === 'paid'}>
+                        {p.status}
+                      </Badge>
+                    </td>
+                    <td className="py-3 px-4 font-mono text-xs text-[var(--muted)]">
+                      {fmtDate(p.createdAt)}
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      {p.status === 'paid' && p.planCode == null ? (
+                        <button
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono text-[var(--red)] bg-[rgba(255,51,102,0.08)] hover:bg-[rgba(255,51,102,0.18)] border border-[rgba(255,51,102,0.25)] transition-colors cursor-pointer"
+                          onClick={() =>
+                            setRefund({
+                              paymentId: p.id,
+                              amountCents: p.amountCents,
+                              userEmail: p.userEmail ?? null,
+                            })
+                          }
+                        >
+                          <RotateCcw size={11} />
+                          <span>Refund</span>
+                        </button>
+                      ) : (
+                        <span className="text-xs font-mono text-[var(--muted)] opacity-40">—</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </TableScroll>
       )}
 
@@ -231,13 +291,16 @@ export default function PaymentsPage() {
         />
       )}
 
-      <p style={{ marginTop: '1.5rem', fontSize: '0.8rem', opacity: 0.5 }}>
-        Every refund is recorded in the{' '}
-        <Link href="/admin/audit" style={{ color: 'var(--green)' }}>
-          audit trail
-        </Link>{' '}
-        with the operator and reason.
-      </p>
+      <div className="flex items-center gap-2 text-xs font-mono text-[var(--muted)]">
+        <ShieldCheck size={14} className="text-[var(--green)]" />
+        <span>
+          Every refund is recorded in the{' '}
+          <Link href="/admin/audit" className="text-[var(--green)] hover:underline">
+            audit trail
+          </Link>{' '}
+          with operator credentials and justification.
+        </span>
+      </div>
 
       <RefundDialog
         request={refund}

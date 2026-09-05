@@ -1,19 +1,28 @@
 'use client'
 
-/**
- * Admin billing: reconciliation health, the stuck-event queue, and manual adjustments.
- *
- * # Why reconciliation is the first thing on the page
- *
- * Two of the engine's guarantees are enforced by convention rather than by the database
- * — ledger immutability (the triggers need privileges an app user should not have) and
- * Redis being only a cache. This report is the detective control behind both, so it is
- * the first thing an operator should see, not something buried behind a tab.
- */
 import { useCallback, useEffect, useState } from 'react'
 import { ParityPanel } from '@/components/billing/ParityPanel'
-import { apiUrl } from '@/lib/config'
-import { useRayuToken } from '@/lib/useRayuToken'
+import { useAdmin } from '../../AdminProvider'
+import {
+  Badge,
+  Panel,
+  SectionHeader,
+  TableScroll,
+  Field,
+  StatCard,
+  StatGrid,
+} from '@/components/admin/ui'
+import {
+  Scale,
+  CheckCircle2,
+  AlertTriangle,
+  RefreshCw,
+  Sliders,
+  ShieldAlert,
+  Send,
+  Clock,
+  ShieldCheck,
+} from 'lucide-react'
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
 
@@ -62,14 +71,14 @@ interface StuckEvent {
 }
 
 export default function AdminBillingPage() {
-  const { token } = useRayuToken()
+  const { apiFetch, token } = useAdmin()
   const [limits, setLimits] = useState<Limits | null>(null)
   const [report, setReport] = useState<ReconciliationReport | null>(null)
   const [stuck, setStuck] = useState<StuckEvent[]>([])
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
-  // Adjustment form.
+  // Adjustment form
   const [ownerType, setOwnerType] = useState<'user' | 'org'>('user')
   const [ownerId, setOwnerId] = useState('')
   const [credits, setCredits] = useState('')
@@ -79,13 +88,8 @@ export default function AdminBillingPage() {
 
   const api = useCallback(
     async <T,>(path: string, init?: RequestInit): Promise<T> => {
-      const res = await fetch(apiUrl(path), {
+      const res = await apiFetch(path, {
         ...init,
-        headers: {
-          authorization: `Bearer ${token}`,
-          ...(init?.body ? { 'content-type': 'application/json' } : {}),
-          ...(init?.headers ?? {}),
-        },
         cache: 'no-store',
       })
       if (!res.ok) {
@@ -95,7 +99,7 @@ export default function AdminBillingPage() {
       }
       return (await res.json()) as T
     },
-    [token],
+    [apiFetch],
   )
 
   const load = useCallback(async () => {
@@ -156,104 +160,113 @@ export default function AdminBillingPage() {
   }
 
   return (
-    <main className="mx-auto max-w-[1100px] px-6 py-10">
-      <h1 className="text-xl font-semibold">Billing operations</h1>
-
-      {error && (
-        <div className="mt-4 rounded border border-red-500/40 bg-red-500/10 p-3 text-sm">
-          {error}
-        </div>
-      )}
-
-      {/*
-        Parity sits ABOVE integrity for as long as two engines are running. Integrity
-        answers "is the new engine self-consistent"; parity answers "does it agree with
-        the one customers are actually being billed by", and only the second one gates a
-        decision anyone is about to make.
-      */}
-      <ParityPanel token={token} />
-
-      {/* --- Reconciliation ------------------------------------------------- */}
-      <section className="mt-6 rounded-lg border border-white/10 p-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-base font-semibold">Integrity</h2>
+    <div className="space-y-6">
+      <SectionHeader
+        title="Billing Operations"
+        subtitle="Ledger reconciliation, cutover parity audit, stuck event queue, and manual credit adjustments."
+        actions={
           <button
             type="button"
             onClick={() => void load()}
             disabled={loading}
-            className="text-sm underline opacity-70 disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-medium text-[var(--text)] bg-white/5 hover:bg-white/10 border border-[var(--border)] transition-colors cursor-pointer disabled:opacity-50"
           >
-            {loading ? 'Checking…' : 'Re-check'}
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+            <span>{loading ? 'Reconciling…' : 'Re-check Ledger'}</span>
           </button>
-        </div>
+        }
+      />
 
+      {error && (
+        <div className="p-4 rounded-xl border border-[rgba(255,51,102,0.3)] bg-[rgba(255,51,102,0.08)] text-[var(--red)] text-sm font-mono flex items-start gap-2.5">
+          <AlertTriangle size={16} className="shrink-0 mt-0.5" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Cutover Parity Panel */}
+      <ParityPanel token={token} />
+
+      {/* Integrity & Reconciliation */}
+      <Panel
+        title="Ledger Reconciliation & Integrity"
+        subtitle="Detective control monitoring ledger immutability and balance drift"
+        right={
+          report && (
+            <Badge
+              tone={report.healthy ? 'active' : 'danger'}
+              dot={true}
+            >
+              {report.healthy ? 'BALANCES SYNCHRONIZED' : 'DRIFT DETECTED'}
+            </Badge>
+          )
+        }
+      >
         {report && (
-          <>
-            <p className="mt-2 text-sm">
-              <span
-                style={{ color: report.healthy ? '#16a34a' : '#dc2626' }}
-                className="font-medium"
-              >
-                {report.healthy ? 'All balances agree with the ledger' : 'Discrepancies found'}
-              </span>
-              <span className="ml-2 opacity-60">
-                {report.accountsChecked} account(s), {report.periodsChecked} period(s) checked
-              </span>
-            </p>
+          <div className="space-y-4">
+            <div className="flex items-center gap-4 flex-wrap text-xs font-mono text-[var(--muted)] pb-2 border-b border-[var(--border)]">
+              <span>Accounts Verified: <strong className="text-white">{report.accountsChecked}</strong></span>
+              <span>•</span>
+              <span>Billing Periods: <strong className="text-white">{report.periodsChecked}</strong></span>
+              <span>•</span>
+              <span>Status: <strong className={report.healthy ? 'text-[var(--green)]' : 'text-[var(--red)]'}>
+                {report.healthy ? 'Consistent' : 'Action Required'}
+              </strong></span>
+            </div>
 
             {report.balanceDrifts.length > 0 && (
-              <div className="mt-4">
-                <h3 className="text-sm font-medium">Balance drift</h3>
-                <table className="mt-2 w-full text-left text-sm">
-                  <thead className="opacity-60">
-                    <tr>
-                      <th className="py-1 pr-3 font-normal">Owner</th>
-                      <th className="py-1 pr-3 text-right font-normal">Stored</th>
-                      <th className="py-1 pr-3 text-right font-normal">Ledger sum</th>
-                      <th className="py-1 pr-3 text-right font-normal">Difference</th>
-                      <th className="py-1 font-normal">Likely cause</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {report.balanceDrifts.map((d) => (
-                      <tr key={`${d.ownerType}-${d.ownerId}`} className="border-t border-white/5">
-                        <td className="py-1.5 pr-3">
-                          {d.ownerType}:{d.ownerId}
-                        </td>
-                        <td className="py-1.5 pr-3 text-right tabular-nums">
-                          {fmt(d.storedBalance)}
-                        </td>
-                        <td className="py-1.5 pr-3 text-right tabular-nums">
-                          {fmt(d.summedBalance)}
-                        </td>
-                        <td
-                          className="py-1.5 pr-3 text-right tabular-nums"
-                          style={{ color: '#dc2626' }}
-                        >
-                          {d.difference > 0 ? '+' : ''}
-                          {fmt(d.difference)}
-                        </td>
-                        <td className="py-1.5 opacity-70">{d.likelyCause}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="mt-2 text-xs opacity-50">
-                  Not repaired automatically — an auto-repair would erase the evidence of
-                  the cause. Investigate, then correct with an adjustment below.
-                </p>
+              <div>
+                <h4 className="text-xs font-mono uppercase tracking-wider text-[var(--red)] mb-2 flex items-center gap-1.5">
+                  <ShieldAlert size={14} />
+                  <span>Balance Drift Discrepancies ({report.balanceDrifts.length})</span>
+                </h4>
+                <TableScroll>
+                  <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[rgba(3,5,7,0.5)]">
+                    <table className="w-full text-left text-xs font-mono m-0 border-0 bg-transparent">
+                      <thead>
+                        <tr className="border-b border-[var(--border)] bg-white/[0.02]">
+                          <th className="py-2.5 px-3 uppercase text-[var(--muted)]">Owner</th>
+                          <th className="py-2.5 px-3 text-right uppercase text-[var(--muted)]">Stored</th>
+                          <th className="py-2.5 px-3 text-right uppercase text-[var(--muted)]">Ledger Sum</th>
+                          <th className="py-2.5 px-3 text-right uppercase text-[var(--muted)]">Diff</th>
+                          <th className="py-2.5 px-3 uppercase text-[var(--muted)]">Likely Cause</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border)]">
+                        {report.balanceDrifts.map((d) => (
+                          <tr key={`${d.ownerType}-${d.ownerId}`} className="hover:bg-white/[0.02]">
+                            <td className="py-2 px-3 text-white font-medium">
+                              {d.ownerType}:{d.ownerId}
+                            </td>
+                            <td className="py-2 px-3 text-right text-[var(--text)]">
+                              {fmt(d.storedBalance)}
+                            </td>
+                            <td className="py-2 px-3 text-right text-[var(--text)]">
+                              {fmt(d.summedBalance)}
+                            </td>
+                            <td className="py-2 px-3 text-right text-[var(--red)] font-bold">
+                              {d.difference > 0 ? '+' : ''}
+                              {fmt(d.difference)}
+                            </td>
+                            <td className="py-2 px-3 text-[var(--muted)]">{d.likelyCause}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </TableScroll>
               </div>
             )}
 
             {report.periodDrifts.length > 0 && (
-              <div className="mt-4">
-                <h3 className="text-sm font-medium">Period drift</h3>
-                <ul className="mt-2 space-y-1 text-sm">
+              <div className="p-3 rounded-lg bg-white/[0.02] border border-[var(--border)]">
+                <h4 className="text-xs font-mono uppercase tracking-wider text-[#ffbd2e] mb-2">
+                  Period Usage Drift ({report.periodDrifts.length})
+                </h4>
+                <ul className="space-y-1 text-xs font-mono text-[var(--text)] m-0 pl-4 list-disc">
                   {report.periodDrifts.map((p) => (
-                    <li key={p.periodId} className="opacity-80">
-                      Period {p.periodId} (subscription {p.subscriptionId}):{' '}
-                      {fmt(p.storedUsed)} recorded vs {fmt(p.summedUsed)} in usage rows —{' '}
-                      <span className="opacity-70">{p.likelyCause}</span>
+                    <li key={p.periodId}>
+                      Period {p.periodId} (sub #{p.subscriptionId}): recorded {fmt(p.storedUsed)} vs sum {fmt(p.summedUsed)} — {p.likelyCause}
                     </li>
                   ))}
                 </ul>
@@ -261,150 +274,167 @@ export default function AdminBillingPage() {
             )}
 
             {report.orphanedUsageRecords > 0 && (
-              <p className="mt-4 text-sm" style={{ color: '#dc2626' }}>
-                {report.orphanedUsageRecords} usage record(s) charged credit with no ledger
-                entry. The settle transaction writes both atomically, so this indicates a
-                partial commit or a direct write.
-              </p>
+              <div className="p-3 rounded-lg bg-[rgba(255,51,102,0.08)] border border-[rgba(255,51,102,0.25)] text-[var(--red)] text-xs font-mono">
+                {report.orphanedUsageRecords} orphaned usage record(s) charged credit without ledger entries. Investigate database consistency.
+              </div>
             )}
-          </>
+          </div>
         )}
-      </section>
+      </Panel>
 
-      {/* --- Stuck payment events ------------------------------------------ */}
-      <section className="mt-5 rounded-lg border border-white/10 p-5">
-        <h2 className="text-base font-semibold">Stuck payment events</h2>
+      {/* Stuck Payment Events */}
+      <Panel
+        title="Stuck Payment Event Queue"
+        subtitle="Unfinished webhook transactions requiring manual retry or inspection"
+      >
         {stuck.length === 0 ? (
-          <p className="mt-2 text-sm opacity-60">
-            None. Every recorded provider event completed.
-          </p>
+          <div className="p-4 rounded-lg bg-[rgba(0,255,136,0.04)] border border-[rgba(0,255,136,0.18)] flex items-center gap-3">
+            <CheckCircle2 size={18} className="text-[var(--green)] shrink-0" />
+            <span className="text-xs font-mono text-white">
+              Queue clear. All provider payment events completed successfully.
+            </span>
+          </div>
         ) : (
-          <>
-            <p className="mt-1 text-sm" style={{ color: '#dc2626' }}>
-              {stuck.length} event(s) were recorded but never completed. A customer may
-              have paid without being credited.
-            </p>
-            <table className="mt-3 w-full text-left text-sm">
-              <thead className="opacity-60">
-                <tr>
-                  <th className="py-1 pr-3 font-normal">Provider</th>
-                  <th className="py-1 pr-3 font-normal">Event</th>
-                  <th className="py-1 pr-3 font-normal">Type</th>
-                  <th className="py-1 pr-3 text-right font-normal">Attempts</th>
-                  <th className="py-1 font-normal">Received</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stuck.map((e) => (
-                  <tr key={e.id} className="border-t border-white/5">
-                    <td className="py-1.5 pr-3">{e.provider}</td>
-                    <td className="py-1.5 pr-3 font-mono text-xs">{e.externalEventId}</td>
-                    <td className="py-1.5 pr-3">{e.type}</td>
-                    <td className="py-1.5 pr-3 text-right tabular-nums">{e.attempts}</td>
-                    <td className="py-1.5 opacity-70">
-                      {new Date(e.receivedAt).toLocaleString()}
-                    </td>
+          <TableScroll>
+            <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[rgba(3,5,7,0.5)]">
+              <table className="w-full text-left text-xs font-mono m-0 border-0 bg-transparent">
+                <thead>
+                  <tr className="border-b border-[var(--border)] bg-white/[0.02]">
+                    <th className="py-2.5 px-3 uppercase text-[var(--muted)]">Provider</th>
+                    <th className="py-2.5 px-3 uppercase text-[var(--muted)]">Event ID</th>
+                    <th className="py-2.5 px-3 uppercase text-[var(--muted)]">Type</th>
+                    <th className="py-2.5 px-3 text-right uppercase text-[var(--muted)]">Attempts</th>
+                    <th className="py-2.5 px-3 uppercase text-[var(--muted)]">Received</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {stuck.map((e) => (
+                    <tr key={e.id} className="hover:bg-white/[0.02]">
+                      <td className="py-2 px-3 text-white font-medium">{e.provider}</td>
+                      <td className="py-2 px-3 text-[var(--green)]">{e.externalEventId}</td>
+                      <td className="py-2 px-3 text-[var(--muted)]">{e.type}</td>
+                      <td className="py-2 px-3 text-right text-white">{e.attempts}</td>
+                      <td className="py-2 px-3 text-[var(--muted)]">
+                        {new Date(e.receivedAt).toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </TableScroll>
         )}
-      </section>
+      </Panel>
 
-      {/* --- Manual adjustment --------------------------------------------- */}
-      <section className="mt-5 rounded-lg border border-white/10 p-5">
-        <h2 className="text-base font-semibold">Credit adjustment</h2>
+      {/* Manual Credit Adjustment */}
+      <Panel
+        title="Manual Credit Adjustment"
+        subtitle="Audited ledger intervention for customer support & goodwill credits"
+      >
         {limits && !limits.adjustmentEnabled ? (
-          <p className="mt-2 text-sm opacity-70">
-            Disabled. Set <code>maxAdminCreditGrant</code> above zero in settings to
-            enable manual credit movement.
-          </p>
+          <div className="p-4 rounded-lg bg-white/[0.03] border border-[var(--border)] text-xs font-mono text-[var(--muted)]">
+            Manual adjustments disabled. Set <code>maxAdminCreditGrant &gt; 0</code> to enable.
+          </div>
         ) : (
-          <>
-            <p className="mt-1 text-xs opacity-60">
-              The only way to create spendable credit with no payment behind it. Capped at{' '}
-              {limits ? fmt(limits.maxAdjustmentCredits) : '—'} credits per action, and
-              recorded against your account with the reason you give.
+          <div className="space-y-4">
+            <p className="text-xs font-mono text-[var(--muted)] m-0">
+              Direct balance movement is recorded in the permanent audit ledger. Maximum adjustment cap:{' '}
+              <strong className="text-white">{limits ? fmt(limits.maxAdjustmentCredits) : '—'} credits</strong>.
             </p>
-            <div className="mt-3 grid gap-3 sm:grid-cols-4">
-              <label className="text-sm">
-                <span className="opacity-60">Owner</span>
+
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <Field label="Target Owner">
                 <select
                   value={ownerType}
                   onChange={(e) => setOwnerType(e.target.value as 'user' | 'org')}
-                  className="mt-1 w-full rounded border border-white/20 bg-transparent px-2 py-1"
+                  className="admin-select w-full text-xs font-mono"
                 >
                   <option value="user">User</option>
-                  <option value="org">Team</option>
+                  <option value="org">Team / Org</option>
                 </select>
-              </label>
-              <label className="text-sm">
-                <span className="opacity-60">ID</span>
+              </Field>
+
+              <Field label="Owner ID">
                 <input
                   value={ownerId}
                   onChange={(e) => setOwnerId(e.target.value)}
+                  placeholder="e.g. 1"
                   inputMode="numeric"
-                  className="mt-1 w-full rounded border border-white/20 bg-transparent px-2 py-1"
+                  className="admin-input w-full text-xs font-mono"
                 />
-              </label>
-              <label className="text-sm">
-                <span className="opacity-60">Credits (± )</span>
+              </Field>
+
+              <Field label="Credits (± )">
                 <input
                   value={credits}
                   onChange={(e) => setCredits(e.target.value)}
-                  placeholder="-500"
-                  className="mt-1 w-full rounded border border-white/20 bg-transparent px-2 py-1"
+                  placeholder="e.g. 500 or -200"
+                  className="admin-input w-full text-xs font-mono"
                 />
-              </label>
-              <label className="text-sm sm:col-span-4">
-                <span className="opacity-60">Reason (required)</span>
-                <input
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="e.g. goodwill after the 2026-08-27 outage"
-                  className="mt-1 w-full rounded border border-white/20 bg-transparent px-2 py-1"
-                />
-              </label>
-            </div>
-            <button
-              type="button"
-              disabled={adjusting || !ownerId || !credits || !reason.trim()}
-              onClick={() => void submitAdjustment()}
-              className="mt-3 rounded border border-white/20 px-3 py-1.5 text-sm disabled:opacity-40"
-            >
-              {adjusting ? 'Applying…' : 'Apply adjustment'}
-            </button>
-            {adjustResult && (
-              <p className="mt-3 rounded border border-emerald-500/40 bg-emerald-500/10 p-3 text-sm">
-                {adjustResult}
-              </p>
-            )}
-          </>
-        )}
-      </section>
+              </Field>
 
-      {/* --- Config ------------------------------------------------------- */}
-      {limits && (
-        <section className="mt-5 rounded-lg border border-white/10 p-5 text-sm">
-          <h2 className="text-base font-semibold">Lifecycle settings</h2>
-          <dl className="mt-3 grid grid-cols-2 gap-y-1 sm:grid-cols-4">
-            <dt className="opacity-60">Grace period</dt>
-            <dd>{limits.gracePeriodDays} days</dd>
-            <dt className="opacity-60">Dunning retries</dt>
-            <dd>day {limits.dunningRetryDays.join(', ')}</dd>
-            <dt className="opacity-60">Renewal reminders</dt>
-            <dd>{limits.renewalReminderDays.join(', ')} days before</dd>
-            <dt className="opacity-60">Engine authority</dt>
-            <dd>
-              {limits.billingEngineAuthority}
-              {limits.billingEngineAuthority !== 'v2' && (
-                <span className="ml-1 opacity-60">(migration in progress)</span>
+              <div className="sm:col-span-4">
+                <Field label="Audited Reason (Required)">
+                  <input
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder="e.g. Goodwill credit after scheduled platform maintenance"
+                    className="admin-input w-full text-xs font-mono"
+                  />
+                </Field>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                disabled={adjusting || !ownerId || !credits || !reason.trim()}
+                onClick={() => void submitAdjustment()}
+                className="btn-primary inline-flex items-center gap-2 px-4 py-2 text-xs font-mono font-semibold cursor-pointer disabled:opacity-50"
+              >
+                <Send size={13} />
+                <span>{adjusting ? 'Applying Adjustment…' : 'Apply Adjustment'}</span>
+              </button>
+
+              {adjustResult && (
+                <span className="text-xs font-mono text-[var(--green)] flex items-center gap-1.5">
+                  <CheckCircle2 size={14} />
+                  <span>{adjustResult}</span>
+                </span>
               )}
-            </dd>
-          </dl>
-        </section>
+            </div>
+          </div>
+        )}
+      </Panel>
+
+      {/* Lifecycle Configuration */}
+      {limits && (
+        <Panel
+          title="Billing Lifecycle Parameters"
+          subtitle="Configured dunning rules and renewal triggers"
+        >
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-mono">
+            <div className="p-3 rounded-lg bg-white/[0.02] border border-[var(--border)]">
+              <span className="text-[var(--muted)] block mb-1">GRACE PERIOD</span>
+              <strong className="text-white text-sm">{limits.gracePeriodDays} days</strong>
+            </div>
+            <div className="p-3 rounded-lg bg-white/[0.02] border border-[var(--border)]">
+              <span className="text-[var(--muted)] block mb-1">DUNNING RETRIES</span>
+              <strong className="text-white text-sm">Day {limits.dunningRetryDays.join(', ')}</strong>
+            </div>
+            <div className="p-3 rounded-lg bg-white/[0.02] border border-[var(--border)]">
+              <span className="text-[var(--muted)] block mb-1">RENEWAL REMINDERS</span>
+              <strong className="text-white text-sm">T-{limits.renewalReminderDays.join(', ')} days</strong>
+            </div>
+            <div className="p-3 rounded-lg bg-white/[0.02] border border-[var(--border)]">
+              <span className="text-[var(--muted)] block mb-1">AUTHORITY</span>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <Badge tone="active">{limits.billingEngineAuthority.toUpperCase()}</Badge>
+              </div>
+            </div>
+          </div>
+        </Panel>
       )}
-    </main>
+    </div>
   )
 }
