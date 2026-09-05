@@ -13,50 +13,99 @@ export function SectionHeader({
   actions?: React.ReactNode
 }) {
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'flex-end',
-        justifyContent: 'space-between',
-        gap: '1rem',
-        marginBottom: '1.5rem',
-        flexWrap: 'wrap',
-      }}
-    >
+    <div className="flex items-start sm:items-end justify-between gap-4 mb-6 flex-wrap pb-2 border-b border-[var(--border)]">
       <div>
-        <h2 style={{ margin: 0, fontSize: '1.5rem' }}>{title}</h2>
+        <h2 className="m-0 text-xl sm:text-2xl font-bold tracking-tight text-white font-sans">{title}</h2>
         {subtitle && (
-          <p style={{ margin: '0.35rem 0 0', opacity: 0.55, fontSize: '0.9rem' }}>
+          <p className="m-0 mt-1 text-sm text-[var(--muted)] font-sans">
             {subtitle}
           </p>
         )}
       </div>
-      {actions && <div style={{ display: 'flex', gap: '0.5rem' }}>{actions}</div>}
+      {actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}
     </div>
   )
 }
 
 // ---- Stat card ----
+export type StatTone = 'default' | 'green' | 'blue' | 'purple' | 'amber' | 'rose'
+
 export function StatCard({
   label,
   value,
   hint,
+  icon,
+  trend,
+  tone = 'default',
 }: {
   label: string
   value: React.ReactNode
   hint?: string
+  icon?: React.ReactNode
+  trend?: { value: string; positive?: boolean }
+  tone?: StatTone
 }) {
+  const toneClasses: Record<StatTone, { card: string; icon: string }> = {
+    default: {
+      card: 'border-[var(--border)] hover:border-[var(--border-bright)] hover:shadow-[0_4px_24px_rgba(0,0,0,0.4)]',
+      icon: 'text-[var(--text)] opacity-70 bg-white/5 border border-white/5',
+    },
+    green: {
+      card: 'border-[rgba(0,255,136,0.18)] hover:border-[var(--green)] hover:shadow-[0_0_24px_rgba(0,255,136,0.12)]',
+      icon: 'text-[var(--green)] bg-[rgba(0,255,136,0.08)] border border-[rgba(0,255,136,0.2)]',
+    },
+    blue: {
+      card: 'border-[rgba(54,197,255,0.18)] hover:border-[#36c5ff] hover:shadow-[0_0_24px_rgba(54,197,255,0.12)]',
+      icon: 'text-[#36c5ff] bg-[rgba(54,197,255,0.08)] border border-[rgba(54,197,255,0.2)]',
+    },
+    purple: {
+      card: 'border-[rgba(155,140,255,0.18)] hover:border-[#9b8cff] hover:shadow-[0_0_24px_rgba(155,140,255,0.12)]',
+      icon: 'text-[#9b8cff] bg-[rgba(155,140,255,0.08)] border border-[rgba(155,140,255,0.2)]',
+    },
+    amber: {
+      card: 'border-[rgba(255,189,46,0.18)] hover:border-[#ffbd2e] hover:shadow-[0_0_24px_rgba(255,189,46,0.12)]',
+      icon: 'text-[#ffbd2e] bg-[rgba(255,189,46,0.08)] border border-[rgba(255,189,46,0.2)]',
+    },
+    rose: {
+      card: 'border-[rgba(255,51,102,0.18)] hover:border-[var(--red)] hover:shadow-[0_0_24px_rgba(255,51,102,0.12)]',
+      icon: 'text-[var(--red)] bg-[rgba(255,51,102,0.08)] border border-[rgba(255,51,102,0.2)]',
+    },
+  }
+
+  const { card, icon: iconStyle } = toneClasses[tone] || toneClasses.default
+
   return (
-    <div className="stat-cell">
-      <div className="stat-num" style={{ fontSize: '2rem' }}>
+    <div
+      className={`stat-cell group relative overflow-hidden bg-[var(--bg2)] rounded-xl p-5 border transition-all duration-200 ${card}`}
+    >
+      <div className="flex items-start justify-between gap-2 mb-3">
+        <span className="stat-label text-xs uppercase tracking-wider text-[var(--muted)] font-mono font-medium">
+          {label}
+        </span>
+        {icon && (
+          <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm ${iconStyle}`}>
+            {icon}
+          </div>
+        )}
+      </div>
+      <div className="stat-num text-2xl sm:text-3xl font-bold font-mono tracking-tight text-white mb-1.5">
         {value}
       </div>
-      <div className="stat-label">{label}</div>
-      {hint && (
-        <div style={{ marginTop: '0.35rem', fontSize: '0.75rem', opacity: 0.45 }}>
-          {hint}
-        </div>
-      )}
+      <div className="flex items-center gap-2 flex-wrap text-xs">
+        {trend && (
+          <span
+            className={`inline-flex items-center px-1.5 py-0.5 rounded font-mono font-medium ${
+              trend.positive
+                ? 'text-[var(--green)] bg-[rgba(0,255,136,0.1)]'
+                : 'text-[var(--red)] bg-[rgba(255,51,102,0.1)]'
+            }`}
+          >
+            {trend.positive ? '↑ ' : '↓ '}
+            {trend.value}
+          </span>
+        )}
+        {hint && <span className="opacity-55 text-[var(--text)]">{hint}</span>}
+      </div>
     </div>
   )
 }
@@ -78,51 +127,74 @@ export function StatGrid({ children }: { children: React.ReactNode }) {
 // ---- Panel (titled card, e.g. for charts) ----
 export function Panel({
   title,
+  subtitle,
   right,
   children,
   style,
+  className = '',
 }: {
   title?: string
+  subtitle?: string
   right?: React.ReactNode
   children: React.ReactNode
   style?: React.CSSProperties
+  className?: string
 }) {
   return (
-    <div className="card" style={{ padding: '1.25rem', ...style }}>
+    <div
+      className={`card relative bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-5 transition-all duration-200 hover:border-[var(--border-bright)] shadow-sm ${className}`}
+      style={style}
+    >
       {(title || right) && (
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '0.9rem',
-          }}
-        >
-          {title && (
-            <p
-              style={{
-                margin: 0,
-                opacity: 0.55,
-                fontSize: '0.8rem',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-              }}
-            >
-              {title}
-            </p>
-          )}
-          {right}
+        <div className="flex items-start justify-between gap-3 mb-4 pb-3 border-b border-[var(--border)]">
+          <div>
+            {title && (
+              <h3 className="m-0 text-xs uppercase tracking-wider font-mono font-semibold text-[var(--text)]">
+                {title}
+              </h3>
+            )}
+            {subtitle && (
+              <p className="m-0 mt-0.5 text-xs text-[var(--muted)] font-sans">{subtitle}</p>
+            )}
+          </div>
+          {right && <div className="flex items-center gap-2">{right}</div>}
         </div>
       )}
       {children}
     </div>
   )
 }
-export type BadgeTone = 'default' | 'active' | 'warn' | 'danger'
 
-export function Badge({ children, tone = 'default' }: { children: React.ReactNode; tone?: BadgeTone }) {
-  const cls = tone === 'active' ? 'badge active' : tone === 'warn' ? 'badge warn' : tone === 'danger' ? 'badge danger' : 'badge'
-  return <span className={cls}>{children}</span>
+export type BadgeTone = 'default' | 'active' | 'warn' | 'danger' | 'info' | 'purple'
+
+export function Badge({
+  children,
+  tone = 'default',
+  dot = false,
+}: {
+  children: React.ReactNode
+  tone?: BadgeTone
+  dot?: boolean
+}) {
+  const toneClasses: Record<BadgeTone, string> = {
+    default: 'bg-white/5 text-[var(--text)] border-white/10',
+    active: 'bg-[rgba(0,255,136,0.1)] text-[var(--green)] border-[rgba(0,255,136,0.25)] shadow-[0_0_10px_rgba(0,255,136,0.1)]',
+    warn: 'bg-[rgba(255,189,46,0.1)] text-[#ffbd2e] border-[rgba(255,189,46,0.25)]',
+    danger: 'bg-[rgba(255,51,102,0.1)] text-[var(--red)] border-[rgba(255,51,102,0.25)]',
+    info: 'bg-[rgba(54,197,255,0.1)] text-[#36c5ff] border-[rgba(54,197,255,0.25)]',
+    purple: 'bg-[rgba(155,140,255,0.1)] text-[#9b8cff] border-[rgba(155,140,255,0.25)]',
+  }
+
+  const cls = toneClasses[tone] || toneClasses.default
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium border ${cls}`}
+    >
+      {dot && <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />}
+      {children}
+    </span>
+  )
 }
 
 export function statusTone(status: string): BadgeTone {
@@ -273,13 +345,7 @@ export function Tabs({
     <div
       role="tablist"
       aria-label="User sections"
-      style={{
-        display: 'flex',
-        gap: '0.25rem',
-        flexWrap: 'wrap',
-        borderBottom: '1px solid rgba(255,255,255,0.08)',
-        paddingBottom: 0,
-      }}
+      className="flex items-center gap-1 flex-wrap border-b border-white/10 pb-0"
     >
       {tabs.map((t) => {
         const selected = t.id === active
@@ -289,23 +355,17 @@ export function Tabs({
             role="tab"
             aria-selected={selected}
             onClick={() => onChange(t.id)}
-            style={{
-              background: 'none',
-              border: 'none',
-              borderBottom: `2px solid ${selected ? 'var(--green)' : 'transparent'}`,
-              color: selected ? 'var(--green)' : 'inherit',
-              opacity: selected ? 1 : 0.6,
-              padding: '0.55rem 0.9rem',
-              cursor: 'pointer',
-              fontSize: '0.88rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-            }}
+            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-mono font-medium transition-all border-b-2 -mb-[1px] cursor-pointer ${
+              selected
+                ? 'border-[var(--green)] text-[var(--green)] bg-emerald-500/[0.08] font-bold shadow-[inset_0_-2px_0_var(--green)]'
+                : 'border-transparent text-slate-400 hover:text-slate-200 hover:border-white/20'
+            }`}
           >
-            {t.label}
+            <span>{t.label}</span>
             {t.badge != null && (
-              <span style={{ fontSize: '0.72rem', opacity: 0.7 }}>{t.badge}</span>
+              <span className="text-[11px] px-1.5 py-0.2 rounded bg-white/10 text-slate-300 font-normal">
+                {t.badge}
+              </span>
             )}
           </button>
         )

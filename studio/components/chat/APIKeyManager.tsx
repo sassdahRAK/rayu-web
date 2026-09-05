@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { IconButton } from '~/components/ui/IconButton';
 import type { ProviderInfo } from '~/types/model';
 import Cookies from 'js-cookie';
+import { API_KEY_COOKIE_OPTIONS } from './BaseChat';
 
 interface APIKeyManagerProps {
   provider: ProviderInfo;
@@ -82,7 +83,7 @@ export const APIKeyManager: React.FC<APIKeyManagerProps> = ({ provider, apiKey, 
     // Save to cookies
     const currentKeys = getApiKeysFromCookies();
     const newKeys = { ...currentKeys, [provider.name]: tempKey };
-    Cookies.set('apiKeys', JSON.stringify(newKeys));
+    Cookies.set('apiKeys', JSON.stringify(newKeys), API_KEY_COOKIE_OPTIONS);
 
     setIsEditing(false);
   };

@@ -63,11 +63,29 @@ async function refreshSession(session: RayuSession): Promise<RayuSession | null>
 
   refreshInFlight = (async () => {
     try {
-      // Same endpoint the CLI uses.
+      /*
+       * Same endpoint the CLI uses, and the field names MUST match it exactly.
+       *
+       * The backend's contract is camelCase in both directions: `RefreshDto` binds
+       * `refreshToken` (rayu-backend/src/auth/dto), and `RayuTokens` returns
+       * `{ accessToken, refreshToken, expiresAt }` where `expiresAt` is ABSOLUTE
+       * epoch milliseconds — not a relative `expires_in`.
+       *
+       * This previously sent `refresh_token` and read `access_token`/`expires_in`,
+       * which failed validation on every call. The consequence was not a visible
+       * error: `!res.ok` fell through to `clearSession()`, so the first refresh after
+       * an access token aged past the skew DELETED the stored session, and the next
+       * `getAccessToken()` returned null. On /studio/remote that surfaces as the Web
+       * Bridge silently refusing to connect and the page bouncing to /sign-in, with
+       * nothing in the logs to connect it to a token refresh.
+       *
+       * lib/useRayuToken.ts has always had this right; the two must stay in step
+       * because they read and write the SAME localStorage key.
+       */
       const res = await fetch(apiUrl('/cli/refresh'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: session.refreshToken }),
+        body: JSON.stringify({ refreshToken: session.refreshToken }),
       });
 
       if (!res.ok) {
@@ -76,16 +94,26 @@ async function refreshSession(session: RayuSession): Promise<RayuSession | null>
       }
 
       const data = (await res.json()) as {
-        access_token: string;
-        refresh_token: string;
-        expires_in?: number;
+        accessToken: string;
+        refreshToken: string;
+        expiresAt: number;
       };
+
+      // Guard the shape rather than trusting it: a malformed body that wrote
+      // `accessToken: undefined` would poison the stored session and make every
+      // later read look like "signed out" with no way to tell why.
+      if (!data?.accessToken || !data?.refreshToken) {
+        clearSession();
+        return null;
+      }
 
       const next: RayuSession = {
         ...session,
-        accessToken: data.access_token,
-        refreshToken: data.refresh_token,
-        expiresAt: Date.now() + (data.expires_in ?? 3600) * 1000,
+        accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
+        // Absolute epoch ms, straight from the backend. Deriving it from a relative
+        // lifetime here would drift against what the server actually issued.
+        expiresAt: data.expiresAt,
       };
       writeSession(next);
 

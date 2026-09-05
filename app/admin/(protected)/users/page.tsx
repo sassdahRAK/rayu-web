@@ -18,13 +18,25 @@ import {
 } from '@/components/admin/ui'
 import { useAdmin } from '../../AdminProvider'
 import { AdminUser, PlanAdminView, USER_SORTS, UserList } from '../../types'
+import {
+  Search,
+  Download,
+  CheckCircle2,
+  PauseCircle,
+  Ban,
+  Eye,
+  Loader2,
+  X,
+  Coins,
+  Key,
+} from 'lucide-react'
 
 const STATUSES = ['all', 'active', 'suspended', 'banned', 'deleted'] as const
 const ACTIVITY = ['all', 'active', 'inactive'] as const
 const PAYING = [
-  { value: 'all', label: 'all' },
+  { value: 'all', label: 'all users' },
   { value: 'true', label: 'paying' },
-  { value: 'false', label: 'never paid' },
+  { value: 'false', label: 'free only' },
 ] as const
 
 export default function UsersPage() {
@@ -80,12 +92,6 @@ export default function UsersPage() {
     })()
   }, [apiFetch, token])
 
-  // EVERY filter is now applied server-side, so these rows and `data.total`
-  // describe the same population. This list previously filtered `status` here in
-  // the browser over the 20 already-fetched rows while the total and page count
-  // still reflected the unfiltered query — so filtering "banned" showed only the
-  // banned users that happened to be on the current page and reported a count for
-  // something else entirely.
   const visible: AdminUser[] = data?.items ?? []
 
   function resetPage<T>(setter: (v: T) => void) {
@@ -125,13 +131,6 @@ export default function UsersPage() {
     }
   }
 
-  /**
-   * Download the filtered set as CSV.
-   *
-   * Fetched through `apiFetch` rather than by navigating to the URL, because the
-   * admin session lives in an Authorization header — a plain link would arrive
-   * unauthenticated. The blob is then handed to a synthetic anchor.
-   */
   async function exportCsv() {
     setExporting(true)
     setMsg('')
@@ -150,91 +149,109 @@ export default function UsersPage() {
       a.click()
       a.remove()
       URL.revokeObjectURL(url)
-      setMsg('Export downloaded. The download is recorded in the audit trail.')
+      setMsg('Export downloaded. Recorded in audit trail.')
     } finally {
       setExporting(false)
     }
   }
 
   return (
-    <div>
+    <div className="space-y-6">
       <SectionHeader
-        title="Users"
-        subtitle="Search, moderate, and inspect accounts. All filters are applied server-side, so counts always match the rows."
+        title="User Management"
+        subtitle="Search, moderate, inspect developer accounts, and review billing telemetry."
         actions={
           <button
-            className="btn-ghost"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-medium text-[var(--text)] bg-white/5 hover:bg-white/10 border border-[var(--border)] transition-colors cursor-pointer disabled:opacity-50"
             onClick={exportCsv}
             disabled={exporting}
-            title="Exports the current filter set, sorted by lifetime spend"
+            title="Exports the current filter set as CSV"
           >
-            {exporting ? 'Exporting…' : 'Export CSV'}
+            {exporting ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : (
+              <Download size={13} />
+            )}
+            <span>{exporting ? 'Exporting…' : 'Export CSV'}</span>
           </button>
         }
       />
 
-      <div
-        className="card"
-        style={{
-          padding: '1rem 1.25rem',
-          marginBottom: '1.25rem',
-          display: 'grid',
-          gap: '1rem',
-        }}
-      >
-        <div style={{ display: 'flex', gap: '0.6rem' }}>
-          <input
-            className="admin-input"
-            style={{ flex: 1 }}
-            placeholder="Search by email or name"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                setPage(1)
-                setQuery(search)
-              }
-            }}
-          />
+      {/* Filter Control Card */}
+      <div className="card p-5 space-y-4 rounded-xl border border-[var(--border)] bg-[var(--bg2)] shadow-sm">
+        {/* Search row */}
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--muted)]">
+              <Search size={15} />
+            </div>
+            <input
+              className="admin-input w-full pl-9 pr-8 py-2 text-sm"
+              placeholder="Search users by email, name, or account ID…"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  setPage(1)
+                  setQuery(search)
+                }
+              }}
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('')
+                  setQuery('')
+                  setPage(1)
+                }}
+                className="absolute inset-y-0 right-0 pr-3 flex items-center text-[var(--muted)] hover:text-white"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
           <button
-            className="btn-primary"
+            className="btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-mono font-semibold"
             onClick={() => {
               setPage(1)
               setQuery(search)
             }}
           >
-            Search
+            <Search size={13} />
+            <span>Search</span>
           </button>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <div className="seg" title="Account status">
+        {/* Status and Activity Segmented Controls */}
+        <div className="flex gap-3 flex-wrap items-center">
+          <div className="seg text-xs" title="Account status">
             {STATUSES.map((s) => (
               <button
                 key={s}
-                className={status === s ? 'active' : ''}
+                className={`capitalize px-3 py-1.5 text-xs font-mono ${status === s ? 'active' : ''}`}
                 onClick={() => resetPage(setStatus)(s)}
               >
                 {s}
               </button>
             ))}
           </div>
-          <div className="seg" title="Activity in the last 30 days">
+          <div className="seg text-xs" title="Activity in the last 30 days">
             {ACTIVITY.map((a) => (
               <button
                 key={a}
-                className={activity === a ? 'active' : ''}
+                className={`capitalize px-3 py-1.5 text-xs font-mono ${activity === a ? 'active' : ''}`}
                 onClick={() => resetPage(setActivity)(a)}
               >
                 {a === 'inactive' ? 'non-active' : a}
               </button>
             ))}
           </div>
-          <div className="seg" title="Has at least one paid payment">
+          <div className="seg text-xs" title="Has at least one paid payment">
             {PAYING.map((p) => (
               <button
                 key={p.value}
-                className={paying === p.value ? 'active' : ''}
+                className={`capitalize px-3 py-1.5 text-xs font-mono ${paying === p.value ? 'active' : ''}`}
                 onClick={() => resetPage(setPaying)(p.value)}
               >
                 {p.label}
@@ -243,32 +260,25 @@ export default function UsersPage() {
           </div>
         </div>
 
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-            gap: '1rem',
-          }}
-        >
-          <Field label="Plan">
+        {/* Plan and Sort Dropdowns */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-[var(--border)]">
+          <Field label="Tier Filter">
             <select
-              className="admin-select"
-              style={{ width: '100%' }}
+              className="admin-select w-full text-xs font-mono"
               value={plan}
               onChange={(e) => resetPage(setPlan)(e.target.value)}
             >
-              <option value="all">All plans</option>
+              <option value="all">All Plans</option>
               {planCodes.map((c) => (
                 <option key={c} value={c}>
-                  {c}
+                  {c.toUpperCase()}
                 </option>
               ))}
             </select>
           </Field>
-          <Field label="Sort">
+          <Field label="Sort Strategy">
             <select
-              className="admin-select"
-              style={{ width: '100%' }}
+              className="admin-select w-full text-xs font-mono"
               value={sort}
               onChange={(e) => {
                 setPage(1)
@@ -281,186 +291,202 @@ export default function UsersPage() {
                 </option>
               ))}
             </select>
-            <div style={{ fontSize: '0.7rem', opacity: 0.45, marginTop: 2 }}>
-              Sort by spend is available in the CSV export.
-            </div>
           </Field>
         </div>
       </div>
 
       {msg && (
-        <p
-          style={{
-            fontSize: '0.85rem',
-            color: msg.startsWith('Export failed') ? 'var(--red)' : 'var(--green)',
-          }}
+        <div
+          className={`p-3 rounded-lg text-xs font-mono border ${
+            msg.startsWith('Export failed')
+              ? 'bg-[rgba(255,51,102,0.08)] border-[rgba(255,51,102,0.25)] text-[var(--red)]'
+              : 'bg-[rgba(0,255,136,0.08)] border-[rgba(0,255,136,0.25)] text-[var(--green)]'
+          }`}
         >
           {msg}
-        </p>
+        </div>
       )}
 
+      {/* Bulk action toolbar */}
       {selected.size > 0 && (
-        <div
-          className="card"
-          style={{
-            padding: '0.75rem 1rem',
-            marginBottom: '1rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.75rem',
-          }}
-        >
-          <span style={{ fontSize: '0.85rem', opacity: 0.7 }}>
-            {selected.size} selected
-          </span>
-          <div style={{ marginLeft: 'auto', display: 'flex', gap: '0.5rem' }}>
+        <div className="p-3 px-4 rounded-xl border border-[rgba(0,255,136,0.25)] bg-[rgba(0,255,136,0.05)] backdrop-blur-md flex items-center justify-between gap-4 flex-wrap shadow-lg">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-[var(--green)] animate-pulse" />
+            <span className="text-xs font-mono font-medium text-white">
+              {selected.size} user{selected.size > 1 ? 's' : ''} selected
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
             <button
-              className="btn-ghost"
-              style={{ padding: '6px 14px' }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/10 hover:bg-[rgba(0,255,136,0.15)] hover:text-[var(--green)] text-white border border-white/10 transition-colors"
               onClick={() => setBulk({ status: 'active' })}
             >
-              Activate
+              <CheckCircle2 size={13} />
+              <span>Activate</span>
             </button>
             <button
-              className="btn-ghost"
-              style={{
-                padding: '6px 14px',
-                color: '#ffbd2e',
-                borderColor: 'rgba(255,189,46,0.3)',
-              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/10 hover:bg-[rgba(255,189,46,0.15)] hover:text-[#ffbd2e] text-white border border-white/10 transition-colors"
               onClick={() => setBulk({ status: 'suspended' })}
             >
-              Suspend
+              <PauseCircle size={13} />
+              <span>Suspend</span>
             </button>
             <button
-              className="btn-ghost"
-              style={{
-                padding: '6px 14px',
-                color: 'var(--red)',
-                borderColor: 'rgba(255,51,102,0.3)',
-              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/10 hover:bg-[rgba(255,51,102,0.15)] hover:text-[var(--red)] text-white border border-white/10 transition-colors"
               onClick={() => setBulk({ status: 'banned' })}
             >
-              Ban
+              <Ban size={13} />
+              <span>Ban</span>
             </button>
           </div>
         </div>
       )}
 
+      {/* Table */}
       {!data ? (
-        <Skeleton height={240} />
+        <div className="card p-6 rounded-xl border border-[var(--border)]">
+          <Skeleton height={260} />
+        </div>
       ) : visible.length === 0 ? (
-        <EmptyState>No users match these filters.</EmptyState>
+        <div className="card p-10 rounded-xl border border-[var(--border)]">
+          <EmptyState>No accounts match the selected filter criteria.</EmptyState>
+        </div>
       ) : (
         <TableScroll>
-          <table style={{ marginTop: 0 }}>
-            <thead>
-              <tr>
-                <th style={{ width: 36 }}>
-                  <input
-                    type="checkbox"
-                    checked={selected.size === visible.length && visible.length > 0}
-                    onChange={toggleAll}
-                  />
-                </th>
-                <th>Email</th>
-                <th>Name</th>
-                <th>Plan</th>
-                <th>Credits</th>
-                <th>Spend</th>
-                <th>Keys</th>
-                <th>Status</th>
-                <th>Last active</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((u) => (
-                <tr key={u.id}>
-                  <td>
+          <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[rgba(3,5,7,0.4)] shadow-sm">
+            <table className="w-full text-left border-collapse text-sm m-0 border-0 bg-transparent">
+              <thead>
+                <tr className="border-b border-[var(--border)] bg-white/[0.03]">
+                  <th className="py-3 px-4 w-10">
                     <input
                       type="checkbox"
-                      checked={selected.has(u.id)}
-                      onChange={() => toggle(u.id)}
+                      className="cursor-pointer"
+                      checked={selected.size === visible.length && visible.length > 0}
+                      onChange={toggleAll}
                     />
-                  </td>
-                  <td>
-                    <Link
-                      href={`/admin/users/${u.id}`}
-                      style={{ color: 'var(--green)' }}
-                    >
-                      {u.email ?? (
-                        <span style={{ opacity: 0.6, fontStyle: 'italic' }}>
-                          erased
-                        </span>
-                      )}
-                    </Link>
-                    {u.emailVerified === false && u.email && (
-                      <span
-                        style={{
-                          marginLeft: '0.4rem',
-                          fontSize: '0.68rem',
-                          opacity: 0.55,
-                        }}
-                        title="Email not verified"
-                      >
-                        unverified
-                      </span>
-                    )}
-                  </td>
-                  <td>{u.displayName ?? '—'}</td>
-                  <td>
-                    {u.planCode ? (
-                      <span>
-                        {u.planCode}
-                        {!!u.planPriceCents && u.planPriceCents > 0 && (
-                          <span style={{ opacity: 0.5, fontSize: '0.75rem' }}>
-                            {' '}
-                            {usd(u.planPriceCents)}
-                          </span>
-                        )}
-                      </span>
-                    ) : (
-                      <span style={{ opacity: 0.5 }}>—</span>
-                    )}
-                  </td>
-                  <td style={{ fontFamily: 'DM Mono, monospace' }}>
-                    {(u.topupBalance ?? 0).toLocaleString()}
-                  </td>
-                  <td style={{ fontFamily: 'DM Mono, monospace' }}>
-                    {u.lifetimeSpendCents ? usd(u.lifetimeSpendCents) : '—'}
-                  </td>
-                  <td style={{ fontFamily: 'DM Mono, monospace' }}>
-                    {u.activeApiKeys ? u.activeApiKeys : '—'}
-                  </td>
-                  <td>
-                    <Badge tone={statusTone(u.status)}>{u.status}</Badge>
-                  </td>
-                  <td
-                    style={{
-                      fontFamily: 'DM Mono, monospace',
-                      fontSize: '0.8rem',
-                    }}
-                  >
-                    {u.lastActiveAt ? (
-                      fmtDate(u.lastActiveAt)
-                    ) : (
-                      <span style={{ opacity: 0.5 }}>Never</span>
-                    )}
-                  </td>
-                  <td>
-                    <Link
-                      href={`/admin/users/${u.id}`}
-                      className="btn-ghost"
-                      style={{ padding: '4px 12px', fontSize: '0.8rem' }}
-                    >
-                      View
-                    </Link>
-                  </td>
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    User Account
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    Display Name
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    Plan
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    Credits
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    Spend
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    Keys
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    Status
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                    Last Active
+                  </th>
+                  <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">
+                    Action
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-[var(--border)]">
+                {visible.map((u) => {
+                  const isSelected = selected.has(u.id)
+                  return (
+                    <tr
+                      key={u.id}
+                      className={`hover:bg-white/[0.03] transition-colors group ${
+                        isSelected ? 'bg-[rgba(0,255,136,0.03)]' : ''
+                      }`}
+                    >
+                      <td className="py-3 px-4">
+                        <input
+                          type="checkbox"
+                          className="cursor-pointer"
+                          checked={isSelected}
+                          onChange={() => toggle(u.id)}
+                        />
+                      </td>
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[rgba(0,255,136,0.15)] to-white/5 border border-[var(--border)] flex items-center justify-center text-xs font-mono font-bold text-[var(--green)] shrink-0">
+                            {(u.displayName?.[0] || u.email?.[0] || '?').toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <Link
+                              href={`/admin/users/${u.id}`}
+                              className="font-mono text-sm text-white group-hover:text-[var(--green)] transition-colors truncate block max-w-[220px]"
+                            >
+                              {u.email ?? (
+                                <span className="opacity-50 italic">erased</span>
+                              )}
+                            </Link>
+                            {u.emailVerified === false && u.email && (
+                              <span className="text-[10px] text-[var(--red)] font-mono opacity-70">
+                                unverified
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3 px-4 text-[var(--text)] font-sans text-sm">
+                        {u.displayName ?? '—'}
+                      </td>
+                      <td className="py-3 px-4">
+                        {u.planCode ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-mono bg-white/5 border border-white/10 text-white">
+                            <span>{u.planCode.toUpperCase()}</span>
+                            {!!u.planPriceCents && u.planPriceCents > 0 && (
+                              <span className="opacity-50 text-[10px]">
+                                {usd(u.planPriceCents)}
+                              </span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className="opacity-40 text-xs font-mono">—</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-white">
+                        {(u.topupBalance ?? 0).toLocaleString()}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-[var(--green)]">
+                        {u.lifetimeSpendCents ? usd(u.lifetimeSpendCents) : '—'}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-[var(--muted)]">
+                        {u.activeApiKeys ?? '—'}
+                      </td>
+                      <td className="py-3 px-4">
+                        <Badge tone={statusTone(u.status)} dot={u.status === 'active'}>
+                          {u.status}
+                        </Badge>
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-[var(--muted)]">
+                        {u.lastActiveAt ? (
+                          fmtDate(u.lastActiveAt)
+                        ) : (
+                          <span className="opacity-40">Never</span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <Link
+                          href={`/admin/users/${u.id}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono text-[var(--text)] bg-white/5 hover:bg-white/10 hover:text-[var(--green)] border border-[var(--border)] transition-colors"
+                        >
+                          <Eye size={12} />
+                          <span>Inspect</span>
+                        </Link>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         </TableScroll>
       )}
 
@@ -475,9 +501,9 @@ export default function UsersPage() {
 
       <ConfirmDialog
         open={!!bulk}
-        title="Apply to selected users?"
-        message={`Set ${selected.size} user(s) to "${bulk?.status}".`}
-        confirmLabel={busy ? 'Working…' : 'Apply'}
+        title="Apply Bulk Status Update?"
+        message={`Are you sure you want to set ${selected.size} selected user(s) to status "${bulk?.status}"?`}
+        confirmLabel={busy ? 'Updating…' : 'Apply changes'}
         tone={bulk?.status === 'banned' ? 'danger' : 'default'}
         onConfirm={() => bulk && applyBulk(bulk.status)}
         onCancel={() => setBulk(null)}

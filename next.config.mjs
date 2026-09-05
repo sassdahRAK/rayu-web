@@ -64,6 +64,16 @@ const nextConfig = {
     return config
   },
   serverExternalPackages: ['jose', '@webcontainer/api'],
+  // `output: 'standalone'` only copies the public files Next's tracer can see
+  // referenced from server code. app/install/route.ts reads public/install.sh,
+  // so that one gets traced — but public/install.ps1 is served purely as a
+  // static file and would be MISSING from a standalone-only deployment, making
+  // `irm https://rayucode.com/install.ps1 | iex` 404 for every Windows user.
+  // The Dockerfile copies all of public/, but this makes the installer
+  // endpoints correct for any deployment of .next/standalone on its own.
+  outputFileTracingIncludes: {
+    '/install': ['./public/install.sh', './public/install.ps1'],
+  },
   async headers() {
     return [
       {
@@ -71,6 +81,20 @@ const nextConfig = {
         headers: [
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
           { key: 'Cross-Origin-Embedder-Policy', value: 'credentialless' },
+        ],
+      },
+      {
+        // Installer scripts live in public/. Serve them as plain text so they
+        // render in a browser (people should be able to read a script before
+        // piping it into a shell) instead of triggering a file download, and
+        // keep the cache short so fixes propagate quickly.
+        //   curl -fsSL https://rayucode.com/install | bash
+        //   irm https://rayucode.com/install.ps1 | iex
+        source: '/install.:ext(sh|ps1)',
+        headers: [
+          { key: 'Content-Type', value: 'text/plain; charset=utf-8' },
+          { key: 'Cache-Control', value: 'public, max-age=300, must-revalidate' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
         ],
       },
     ]

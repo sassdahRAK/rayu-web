@@ -106,7 +106,7 @@ export function useDataOperations({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'bolt-settings.json';
+      a.download = 'rayucode-settings.json';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -118,9 +118,9 @@ export function useDataOperations({
       // Dismiss progress toast before showing success toast
       toast.dismiss('progress-toast');
 
-      toast.success('Settings exported successfully', {
+      toast.success('Settings exported. API keys are not included — export those separately.', {
         position: 'bottom-right',
-        autoClose: 3000,
+        autoClose: 5000,
       });
 
       // Save operation for potential undo
@@ -201,7 +201,7 @@ export function useDataOperations({
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `bolt-settings-${categoryIds.join('-')}.json`;
+        a.download = `rayucode-settings-${categoryIds.join('-')}.json`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -213,10 +213,10 @@ export function useDataOperations({
         // Dismiss progress toast before showing success toast
         toast.dismiss('progress-toast');
 
-        toast.success(`${categoryIds.length} settings categories exported successfully`, {
-          position: 'bottom-right',
-          autoClose: 3000,
-        });
+        toast.success(
+          `${categoryIds.length} settings categories exported. API keys are not included — export those separately.`,
+          { position: 'bottom-right', autoClose: 5000 },
+        );
 
         // Save operation for potential undo
         setLastOperation({
@@ -327,7 +327,7 @@ export function useDataOperations({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'bolt-chats.json';
+      a.download = 'rayucode-chats.json';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -438,7 +438,7 @@ export function useDataOperations({
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'bolt-selected-chats.json';
+        a.download = 'rayucode-selected-chats.json';
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -508,8 +508,15 @@ export function useDataOperations({
         // Step 3: Validate data
         showProgress('Validating settings data', 60);
 
-        // Save current settings for potential undo
-        const currentSettings = await ImportExportService.exportSettings();
+        /*
+         * Save current settings for potential undo.
+         *
+         * `includeSecrets` because this snapshot is what "undo" replays: without the
+         * provider keys, undoing an import would leave the IMPORTED keys in place
+         * instead of restoring the user's own. It is React state and never written to
+         * disk, so it is not the exposure the default-off setting guards against.
+         */
+        const currentSettings = await ImportExportService.exportSettings({ includeSecrets: true });
         setLastOperation({ type: 'import-settings', data: { previous: currentSettings } });
 
         // Step 4: Import settings
@@ -793,7 +800,8 @@ export function useDataOperations({
         // Step 1: Save current settings for potential undo
         showProgress('Backing up current settings', 25);
 
-        const currentSettings = await ImportExportService.exportSettings();
+        // In-memory undo snapshot; keys included so a reset is actually reversible.
+        const currentSettings = await ImportExportService.exportSettings({ includeSecrets: true });
         setLastOperation({ type: 'reset-settings', data: { previous: currentSettings } });
 
         // Step 2: Reset settings
@@ -937,7 +945,7 @@ export function useDataOperations({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'bolt-api-keys-template.json';
+      a.download = 'rayucode-api-keys-template.json';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -1029,7 +1037,7 @@ export function useDataOperations({
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'bolt-api-keys.json';
+      a.download = 'rayucode-api-keys.json';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);

@@ -56,8 +56,14 @@ export default async function middleware(req: NextRequest) {
     return NextResponse.next()
   }
 
-  // Never expose the admin panel on the public domain.
-  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+  const isLocalDev =
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname.endsWith('.localhost') ||
+    hostname.endsWith('.local')
+
+  // Never expose the admin panel on the public production domain.
+  if (!isLocalDev && (pathname === '/admin' || pathname.startsWith('/admin/'))) {
     return NextResponse.rewrite(new URL('/404', req.url))
   }
 
@@ -83,5 +89,14 @@ export default async function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|robots\\.txt|sitemap\\.xml|.*\\.png$).*)'],
+  // The installer endpoints (`curl -fsSL https://rayucode.com/install | bash`)
+  // are excluded deliberately: running them through NextAuth would attach
+  // Set-Cookie and Vary headers to a public, CDN-cacheable script and add a
+  // session round-trip to every install, for no benefit.
+  //
+  // Spelled out one path at a time — Next's matcher parser rejects capturing
+  // groups, so `install(\.sh|\.ps1)?$` is not allowed here.
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|robots\\.txt|sitemap\\.xml|install$|install\\.sh$|install\\.ps1$|.*\\.png$).*)',
+  ],
 }

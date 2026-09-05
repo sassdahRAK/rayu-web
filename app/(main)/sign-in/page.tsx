@@ -131,8 +131,11 @@ function SignInInner() {
         router.push('/')
       } else {
         localStorage.setItem(RAYU_SESSION_KEY, JSON.stringify(data))
+        if (data.user.role === 'admin' || data.user.role === 'superadmin') {
+          localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(data))
+        }
         localStorage.removeItem(REFERRAL_CODE_KEY)
-        router.push('/dashboard')
+        router.push(data.user.role === 'admin' || data.user.role === 'superadmin' ? '/admin' : '/dashboard')
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))

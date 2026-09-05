@@ -27,6 +27,8 @@ interface ChatBoxProps {
   provider: any;
   providerList: any[];
   modelList: any[];
+  /** Hosted model codes the user's plan does not allow; rendered with a padlock. */
+  lockedModels?: Set<string>;
   apiKeys: Record<string, string>;
   isModelLoading: string | undefined;
   onApiKeysChange: (providerName: string, apiKey: string) => void;
@@ -115,6 +117,7 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
                 model={props.model}
                 setModel={props.setModel}
                 modelList={props.modelList}
+                lockedModels={props.lockedModels}
                 provider={props.provider}
                 setProvider={props.setProvider}
                 providerList={props.providerList || (PROVIDER_LIST as ProviderInfo[])}
@@ -240,7 +243,7 @@ export const ChatBox: React.FC<ChatBoxProps> = (props) => {
             minHeight: props.TEXTAREA_MIN_HEIGHT,
             maxHeight: props.TEXTAREA_MAX_HEIGHT,
           }}
-          placeholder={props.chatMode === 'build' ? 'How can Bolt help you today?' : 'What would you like to discuss?'}
+          placeholder={props.chatMode === 'build' ? 'How can Rayucode help you today?' : 'What would you like to discuss?'}
           translate="no"
         />
         <ClientOnly>

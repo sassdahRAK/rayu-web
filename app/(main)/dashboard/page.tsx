@@ -2,6 +2,7 @@
 export const dynamic = 'force-dynamic'
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import Link from 'next/link'
 import { apiUrl, gatewayUrl } from '@/lib/config'
 import { useRayuToken } from '@/lib/useRayuToken'
 import { HBar, LineChart } from '@/components/Charts'
@@ -23,6 +24,32 @@ import {
 import { poolUsedPct, type TeamMembership } from '@/lib/team'
 import ApiKeysManager from '@/components/ApiKeysManager'
 import UsageDashboardSection from './UsageDashboardSection'
+import {
+  LayoutDashboard,
+  Coins,
+  Cpu,
+  Key,
+  Users,
+  Activity,
+  CreditCard,
+  Sparkles,
+  ArrowRight,
+  RefreshCw,
+  TrendingUp,
+  Shield,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  Copy,
+  Check,
+  Search,
+  ExternalLink,
+  Gift,
+  Building2,
+  Terminal,
+  Zap,
+  ChevronRight,
+} from 'lucide-react'
 
 interface AllowedModel {
   code: string
@@ -55,9 +82,7 @@ interface GatewayCredits {
   periodEnd: string | null
   topupBalance: number
   topUpEnabled: boolean
-  /** Credits one dollar buys (0 = top-up unavailable) — set by the admin. */
   creditsPerDollar: number
-  /** Smallest purchase, in cents. */
   minTopupCents: number
   maxDailyTurns: number | null
   turnsUsedToday: number
@@ -73,6 +98,8 @@ interface TopupKhqr {
   qr: string
   md5: string
 }
+
+type TabType = 'overview' | 'telemetry' | 'topup' | 'models' | 'keys' | 'team' | 'ledger'
 
 function fmtReset(seconds: number): string {
   if (!seconds || seconds <= 0) return '—'
@@ -94,71 +121,6 @@ function compact(n: number): string {
   return n.toLocaleString()
 }
 
-const CARD =
-  "relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]"
-
-const BTN_PRIMARY =
-  "relative overflow-hidden bg-[var(--green)] text-[#030507] rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
-
-const BTN_GHOST =
-  "bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white"
-
-const BADGE =
-  "inline-flex items-center font-[Times_New_Roman,monospace] text-[0.9rem] px-3 py-1 rounded bg-[rgba(255,255,255,0.04)] text-[var(--text)] border border-[var(--border)] font-medium"
-
-const GRID2 = "grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-6 mb-6"
-
-function Bar({ used, cap }: { used: number; cap: number | null }) {
-  if (cap == null) {
-    return <div className="opacity-60 font-[DM_Mono,monospace]">{used.toLocaleString()} used · no allowance</div>
-  }
-  const p = pct(used, cap)
-  const danger = p >= 90
-  const warn = p >= 75
-  return (
-    <div>
-      <div className="flex justify-between font-[DM_Mono,monospace] text-[0.85rem] mb-1">
-        <span>{used.toLocaleString()} / {cap.toLocaleString()}</span>
-        <span className="opacity-60">{p.toFixed(0)}%</span>
-      </div>
-      <div className="h-2 bg-[var(--bg3)] rounded overflow-hidden">
-        <div
-          className={`h-full [transition:width_0.3s_ease] ${danger ? 'bg-[var(--red)]' : warn ? 'bg-[#f5a623]' : 'bg-[var(--green)]'}`}
-          style={{ width: `${p}%` }}
-        />
-      </div>
-    </div>
-  )
-}
-
-function StatCard({ label, value, sub, accent }: { label: string; value: ReactNode; sub?: ReactNode; accent?: boolean }) {
-  return (
-    <div className={`${CARD} !px-5 !py-[1.1rem]`}>
-      <div className="text-[0.72rem] tracking-[0.08em] uppercase opacity-55 mb-2">{label}</div>
-      <div className={`font-[DM_Mono,monospace] text-[1.7rem] font-bold leading-[1.1] ${accent ? 'text-[var(--green)]' : 'text-[var(--text)]'}`}>{value}</div>
-      {sub != null && <div className="text-[0.78rem] opacity-55 mt-1.5">{sub}</div>}
-    </div>
-  )
-}
-
-function SectionTitle({ children, hint }: { children: ReactNode; hint?: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 mb-[0.9rem]">
-      <span className="font-[Orbitron,sans-serif] text-[0.95rem] tracking-[0.04em]">{children}</span>
-      {hint && <span className="text-[0.72rem] opacity-40">{hint}</span>}
-    </div>
-  )
-}
-
-function DefRow({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="flex justify-between gap-3 py-[0.45rem] border-b border-[var(--border)] text-[0.85rem]">
-      <span className="opacity-60">{label}</span>
-      <span className="font-[DM_Mono,monospace]">{value}</span>
-    </div>
-  )
-}
-
 export default function DashboardPage() {
   const { token, authError, status } = useRayuToken()
   const [ent, setEnt] = useState<Entitlements | null>(null)
@@ -167,59 +129,80 @@ export default function DashboardPage() {
   const [history, setHistory] = useState<LedgerRow[]>([])
   const [teams, setTeams] = useState<TeamMembership[]>([])
   const [loading, setLoading] = useState(true)
-  // Card rail availability + return-poll for a Stripe Checkout in flight.
+  const [refreshing, setRefreshing] = useState(false)
+  const [activeTab, setActiveTab] = useState<TabType>('overview')
+  const [modelSearch, setModelSearch] = useState('')
+  const [providerFilter, setProviderFilter] = useState('all')
+  const [copiedCmd, setCopiedCmd] = useState<string | null>(null)
+
   const stripeEnabled = useStripeEnabled(status === 'authenticated' ? token : null)
   const stripeReturn = useStripeReturnPoll(status === 'authenticated' ? token : null)
-  // Top-up is priced in DOLLARS here (the rate and minimum are the admin's, read
-  // from the gateway) and converted to credits when the QR is requested. The
-  // previous fixed credit options were hardcoded against one particular rate and
-  // silently became wrong the moment the admin changed it.
-  const [dollars, setDollars] = useState(1)
+
+  const [dollars, setDollars] = useState(5)
   const [khqr, setKhqr] = useState<TopupKhqr | null>(null)
   const [paid, setPaid] = useState(false)
   const [error, setError] = useState('')
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  const loadAll = useCallback(async () => {
-    if (!token) return
-    const auth = { headers: { Authorization: `Bearer ${token}` } }
-    const [entRes, histRes, teamRes] = await Promise.all([
-      fetch(apiUrl('/me/entitlements'), auth),
-      fetch(apiUrl('/me/credit-history?limit=200'), auth),
-      // Team membership (0 or 1). A failure here must never break the dashboard —
-      // it only decides whether the Team card renders.
-      fetch(apiUrl('/organizations/mine'), auth).catch(() => null),
-    ])
-    if (entRes.ok) setEnt((await entRes.json()) as Entitlements)
-    if (histRes.ok) setHistory((await histRes.json()) as LedgerRow[])
-    if (teamRes?.ok) setTeams((await teamRes.json()) as TeamMembership[])
-    try {
-      const cr = await fetch(gatewayUrl('/v1/credits'), auth)
-      if (cr.ok) {
-        setUsage((await cr.json()) as GatewayCredits)
-        setGatewayDown(false)
-      } else setGatewayDown(true)
-    } catch {
-      setGatewayDown(true)
-    }
-    setLoading(false)
-  }, [token])
+  const loadAll = useCallback(
+    async (isManual = false) => {
+      if (!token) return
+      if (isManual) setRefreshing(true)
+      else setLoading(true)
+      const auth = { headers: { Authorization: `Bearer ${token}` } }
+      const [entRes, histRes, teamRes] = await Promise.all([
+        fetch(apiUrl('/me/entitlements'), auth),
+        fetch(apiUrl('/me/credit-history?limit=200'), auth),
+        fetch(apiUrl('/organizations/mine'), auth).catch(() => null),
+      ])
+      if (entRes.ok) setEnt((await entRes.json()) as Entitlements)
+      if (histRes.ok) setHistory((await histRes.json()) as LedgerRow[])
+      if (teamRes?.ok) setTeams((await teamRes.json()) as TeamMembership[])
+      try {
+        const cr = await fetch(gatewayUrl('/v1/credits'), auth)
+        if (cr.ok) {
+          setUsage((await cr.json()) as GatewayCredits)
+          setGatewayDown(false)
+        } else setGatewayDown(true)
+      } catch {
+        setGatewayDown(true)
+      }
+      setLoading(false)
+      setRefreshing(false)
+    },
+    [token],
+  )
 
-  useEffect(() => { void loadAll() }, [loadAll])
+  useEffect(() => {
+    void loadAll()
+  }, [loadAll])
 
   function stopPolling() {
-    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null }
+    if (pollRef.current) {
+      clearInterval(pollRef.current)
+      pollRef.current = null
+    }
   }
   useEffect(() => () => stopPolling(), [])
 
-  async function buyCredits() {
+  function copyText(cmd: string) {
+    void navigator.clipboard.writeText(cmd)
+    setCopiedCmd(cmd)
+    setTimeout(() => setCopiedCmd(null), 2000)
+  }
+
+  async function buyCredits(amountDollars = dollars) {
     if (!token) return
-    setError(''); setKhqr(null); setPaid(false); stopPolling()
+    setError('')
+    setKhqr(null)
+    setPaid(false)
+    stopPolling()
+    const targetCredits = Math.floor(amountDollars * creditsPerDollar)
     try {
       const res = await fetch(apiUrl('/payments/topup-khqr'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ credits: topupCredits }),
+        body: JSON.stringify({ credits: targetCredits }),
       })
       if (!res.ok) {
         const e = (await res.json()) as { message?: string }
@@ -229,24 +212,32 @@ export default function DashboardPage() {
       const data = (await res.json()) as TopupKhqr
       setKhqr(data)
       pollRef.current = setInterval(async () => {
-        const sres = await fetch(apiUrl(`/payments/${data.paymentId}/status`), { headers: { Authorization: `Bearer ${token}` } })
+        const sres = await fetch(apiUrl(`/payments/${data.paymentId}/status`), {
+          headers: { Authorization: `Bearer ${token}` },
+        })
         if (!sres.ok) return
         const s = (await sres.json()) as { status: string }
-        if (s.status === 'paid') { stopPolling(); setPaid(true); setKhqr(null); void loadAll() }
+        if (s.status === 'paid') {
+          stopPolling()
+          setPaid(true)
+          setKhqr(null)
+          void loadAll()
+        }
       }, 3000)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     }
   }
 
-  // Card rail: POST /payments/topup-khqr with method:'stripe' and redirect to
-  // the hosted Checkout page. useStripeReturnPoll resumes polling the status
-  // endpoint on return — a redirect is not proof of payment.
-  async function buyCreditsCard() {
+  async function buyCreditsCard(amountDollars = dollars) {
     if (!token) return
-    setError(''); setKhqr(null); setPaid(false); stopPolling()
+    setError('')
+    setKhqr(null)
+    setPaid(false)
+    stopPolling()
+    const targetCredits = Math.floor(amountDollars * creditsPerDollar)
     try {
-      await payWithCard('/payments/topup-khqr', { credits: topupCredits }, token)
+      await payWithCard('/payments/topup-khqr', { credits: targetCredits }, token)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     }
@@ -254,35 +245,68 @@ export default function DashboardPage() {
 
   if (status === 'unauthenticated') {
     return (
-      <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
-        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">DASHBOARD</span>
-        <h1 className="mt-2">Your Dashboard</h1>
-        <p className="opacity-60">Please sign in to view your usage.</p>
+      <main className="relative z-[2] mx-auto max-w-4xl px-6 py-20">
+        <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg2)] p-8 sm:p-12 text-center shadow-2xl">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[rgba(0,255,136,0.15)] to-transparent border border-[rgba(0,255,136,0.3)] flex items-center justify-center text-[var(--green)] mx-auto mb-5 shadow-[0_0_20px_rgba(0,255,136,0.15)]">
+            <LayoutDashboard size={26} />
+          </div>
+          <span className="text-xs font-mono font-semibold tracking-wider text-[var(--green)] uppercase">
+            AUTHENTICATION REQUIRED
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-bold text-white mt-2 mb-3 font-sans">
+            Access Developer Dashboard
+          </h1>
+          <p className="text-sm text-[var(--muted)] max-w-md mx-auto mb-6 font-sans">
+            Please sign in to view your token execution telemetry, active subscription, and manage hosted credits.
+          </p>
+          <Link
+            href="/sign-in"
+            className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg font-mono text-xs sm:text-sm font-semibold bg-[var(--green)] text-[#030507] shadow-[0_0_15px_var(--green-glow)] hover:bg-[var(--green-dim)] transition-all"
+          >
+            <span>Sign In to Continue</span>
+            <ArrowRight size={14} />
+          </Link>
+        </div>
       </main>
     )
   }
+
   if (authError) {
     return (
-      <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
-        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">DASHBOARD</span>
-        <h1 className="mt-2">Your Dashboard</h1>
-        <p className="text-[var(--red)]">{authError}</p>
+      <main className="relative z-[2] mx-auto max-w-4xl px-6 py-20">
+        <div className="rounded-2xl border border-[rgba(255,51,102,0.3)] bg-[rgba(255,51,102,0.05)] p-8 text-center shadow-2xl">
+          <div className="w-12 h-12 rounded-xl bg-[rgba(255,51,102,0.1)] border border-[rgba(255,51,102,0.3)] flex items-center justify-center text-[var(--red)] mx-auto mb-4">
+            <AlertCircle size={24} />
+          </div>
+          <h1 className="text-xl font-bold text-white mb-2 font-sans">Authentication Error</h1>
+          <p className="text-sm font-mono text-[var(--red)] mb-6">{authError}</p>
+          <Link
+            href="/sign-in"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/10 transition-colors"
+          >
+            <span>Try signing in again</span>
+            <ArrowRight size={13} />
+          </Link>
+        </div>
       </main>
     )
   }
 
   // Prefer the gateway's live (period-accurate) figures; fall back to entitlements.
   const planCode = usage?.plan ?? ent?.plan.code
-  const planName = usage?.planName ?? ent?.plan.name ?? '—'
+  const planName = usage?.planName ?? ent?.plan.name ?? 'Free Tier'
   const priceCents = usage?.priceCents ?? ent?.plan.priceCents ?? 0
   const periodEnd = usage?.periodEnd ?? ent?.plan.currentPeriodEnd ?? null
   const creditsPerPeriod = usage?.creditsPerPeriod ?? ent?.creditAllowance.creditsPerPeriod ?? null
   const usedCredits = usage?.usedCredits ?? 0
-  const remainingCredits = usage?.remainingCredits ?? (creditsPerPeriod != null ? Math.max(0, creditsPerPeriod - usedCredits) : null)
+  const remainingCredits =
+    usage?.remainingCredits ?? (creditsPerPeriod != null ? Math.max(0, creditsPerPeriod - usedCredits) : null)
   const tokensPerCredit = usage?.tokensPerCredit ?? ent?.creditConfig.tokensPerCredit ?? 0
-  const allowanceTokens = usage?.allowanceTokens ?? (creditsPerPeriod != null ? creditsPerPeriod * tokensPerCredit : null)
+  const allowanceTokens =
+    usage?.allowanceTokens ?? (creditsPerPeriod != null ? creditsPerPeriod * tokensPerCredit : null)
   const usedTokens = usage?.usedTokens ?? usedCredits * tokensPerCredit
-  const remainingTokens = usage?.remainingTokens ?? (allowanceTokens != null ? Math.max(0, allowanceTokens - usedTokens) : null)
+  const remainingTokens =
+    usage?.remainingTokens ?? (allowanceTokens != null ? Math.max(0, allowanceTokens - usedTokens) : null)
   const topUpEnabled = usage?.topUpEnabled ?? ent?.creditAllowance.topUpEnabled ?? false
   const topupBalance = usage?.topupBalance ?? ent?.topupBalance ?? 0
   const creditsPerDollar = usage?.creditsPerDollar ?? 0
@@ -291,7 +315,8 @@ export default function DashboardPage() {
   const topupCredits = Math.floor(dollars * creditsPerDollar)
   const maxDailyTurns = usage?.maxDailyTurns ?? ent?.maxDailyTurns ?? null
   const turnsUsedToday = usage?.turnsUsedToday ?? 0
-  const turnsRemaining = usage?.turnsRemaining ?? (maxDailyTurns != null ? Math.max(0, maxDailyTurns - turnsUsedToday) : null)
+  const turnsRemaining =
+    usage?.turnsRemaining ?? (maxDailyTurns != null ? Math.max(0, maxDailyTurns - turnsUsedToday) : null)
 
   const premium = isPremiumPlan(creditsPerPeriod, planCode)
   const period = periodProgress(periodEnd)
@@ -300,7 +325,7 @@ export default function DashboardPage() {
   const resetLabel = usage ? fmtReset(usage.resetSeconds) : period ? `${period.daysLeft}d` : '—'
   const cappedTurns = maxDailyTurns != null && maxDailyTurns > 0
 
-  // History-derived analytics (recent activity; window = last up-to-200 events).
+  // History analytics (last up to 200 events)
   const hist = history
   const hasUsage = usedCredits > 0 || hist.length > 0
   const series = dailyCreditSeries(hist, 14)
@@ -312,385 +337,915 @@ export default function DashboardPage() {
   const busiest = busiestDay(series)
   const lastActiveAt = hist[0]?.createdAt ?? null
 
+  const usedPct = creditsPerPeriod ? pct(usedCredits, creditsPerPeriod) : 0
+  const isDanger = usedPct >= 90
+  const isWarn = usedPct >= 75
+
+  // Unique providers list
+  const providers = ['all', ...Array.from(new Set(allowedModels.map((m) => m.provider)))]
+  const filteredModels = allowedModels.filter((m) => {
+    const matchesQuery =
+      m.label.toLowerCase().includes(modelSearch.toLowerCase()) ||
+      m.code.toLowerCase().includes(modelSearch.toLowerCase())
+    const matchesProvider = providerFilter === 'all' || m.provider === providerFilter
+    return matchesQuery && matchesProvider
+  })
+
   return (
-    <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
-      <div className="mb-6">
-        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">DASHBOARD</span>
-        <h1 className="mt-2 mb-0">Your Dashboard</h1>
+    <main className="relative z-[2] mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
+      {/* 1. Header & Live Indicator Ribbon */}
+      <div className="flex items-start sm:items-center justify-between gap-4 flex-wrap pb-4 border-b border-[var(--border)]">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[var(--green)]">
+              // DEVELOPER CONSOLE
+            </span>
+            <span
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium border ${
+                premium
+                  ? 'bg-[rgba(0,255,136,0.1)] text-[var(--green)] border-[rgba(0,255,136,0.25)]'
+                  : 'bg-white/5 text-slate-300 border-white/10'
+              }`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${premium ? 'bg-[var(--green)] animate-pulse' : 'bg-slate-400'}`} />
+              {premium ? 'PRO SUBSCRIBER' : 'FREE TIER'}
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white font-sans m-0">
+            Your Workspace & Usage
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--muted)] font-sans m-0">
+            Real-time inference telemetry, credit quotas, and pay-as-you-go capacity
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg2)] border border-[var(--border)] text-xs font-mono">
+            <span className={`w-2 h-2 rounded-full ${gatewayDown ? 'bg-[var(--red)]' : 'bg-[var(--green)] animate-pulse'}`} />
+            <span className="text-[var(--muted)]">Gateway:</span>
+            <span className={gatewayDown ? 'text-[var(--red)] font-semibold' : 'text-white font-semibold'}>
+              {gatewayDown ? 'Degraded' : '100% Online'}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void loadAll(true)}
+            disabled={refreshing}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-medium text-[var(--text)] bg-white/5 hover:bg-white/10 border border-[var(--border)] transition-colors cursor-pointer disabled:opacity-50"
+          >
+            <RefreshCw size={13} className={refreshing ? 'animate-spin text-[var(--green)]' : 'text-[var(--muted)]'} />
+            <span>{refreshing ? 'Syncing…' : 'Refresh'}</span>
+          </button>
+
+          <Link
+            href="/billing"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg font-mono text-xs font-semibold bg-[var(--green)] text-[#030507] shadow-[0_0_12px_var(--green-glow-btn)] hover:bg-[var(--green-dim)] transition-all"
+          >
+            <span>{premium ? 'Manage Plan' : 'Upgrade'}</span>
+            <ArrowRight size={13} />
+          </Link>
+        </div>
       </div>
 
+      {/* Alerts */}
       {error && (
-        <div className={`${CARD} !mb-6 !bg-[rgba(255,51,102,0.05)] !border-[var(--red)]`}>
-          <p className="text-[var(--red)] m-0">{error}</p>
+        <div className="rounded-xl border border-[rgba(255,51,102,0.3)] bg-[rgba(255,51,102,0.08)] p-4 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-[var(--red)] font-mono text-xs">
+            <AlertCircle size={16} className="shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button
+            onClick={() => setError('')}
+            className="text-xs font-mono text-slate-400 hover:text-white cursor-pointer"
+          >
+            Dismiss
+          </button>
         </div>
       )}
+
       {paid && (
-        <div className={`${CARD} !mb-6 !bg-[var(--green-glow)] !border-[var(--green)]`}>
-          <p className="text-[var(--green)] m-0">Top-up confirmed — your balance has been updated.</p>
+        <div className="rounded-xl border border-[rgba(0,255,136,0.3)] bg-[rgba(0,255,136,0.08)] p-4 flex items-center justify-between gap-3 shadow-[0_0_20px_rgba(0,255,136,0.1)]">
+          <div className="flex items-center gap-2.5 text-[var(--green)] font-mono text-xs">
+            <CheckCircle2 size={16} className="shrink-0" />
+            <span className="font-semibold">Top-up confirmed! Your credit reservoir has been updated.</span>
+          </div>
+          <button
+            onClick={() => setPaid(false)}
+            className="text-xs font-mono text-slate-400 hover:text-white cursor-pointer"
+          >
+            Close
+          </button>
         </div>
       )}
 
-      {/*
-        The v2 usage dashboard, fed by server-side rollups.
-        Everything below this point still reads the legacy client-aggregated data; both
-        render during the migration so the numbers can be compared side by side before
-        the old panels are removed in the cutover.
-      */}
-      <div className="mb-8">
-        <UsageDashboardSection token={token} />
-      </div>
-
-      {/* PLAN HERO */}
-      <div className={`${CARD} mb-6`}>
-        <div className="flex justify-between items-start flex-wrap gap-3">
-          <div>
-            <div className="flex items-center gap-[0.6rem] flex-wrap">
-              <span className="font-[Orbitron,sans-serif] text-[1.5rem] font-bold">{planName}</span>
+      {/* 2. Hero Plan & Credit Allowance Banner */}
+      <div className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-gradient-to-br from-[var(--bg2)] via-[var(--bg2)] to-[rgba(0,255,136,0.03)] p-6 sm:p-7 shadow-lg">
+        <div className="flex items-start justify-between gap-6 flex-wrap pb-6 border-b border-[var(--border)]">
+          <div className="space-y-2">
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="text-xl sm:text-2xl font-bold font-sans text-white">{planName}</span>
               {premium && (
-                <span className="font-[Orbitron,sans-serif] text-[0.6rem] tracking-[0.14em] px-[9px] py-1 rounded-[5px] text-[var(--green)] border border-[var(--border-bright)] bg-[var(--green-glow)]">
-                  PREMIUM
+                <span className="px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase tracking-wider text-[var(--green)] bg-[rgba(0,255,136,0.1)] border border-[rgba(0,255,136,0.25)]">
+                  ACTIVE TIER
                 </span>
               )}
-              {priceCents > 0 && <span className="opacity-50 text-[0.9rem]">{usd(priceCents)}/mo</span>}
+              {priceCents > 0 && (
+                <span className="text-xs font-mono text-[var(--muted)]">
+                  {usd(priceCents)}/month
+                </span>
+              )}
             </div>
-            <div className="opacity-60 text-[0.85rem] mt-1.5">
+            <p className="text-xs sm:text-sm text-[var(--muted)] font-sans m-0">
               {periodEnd
-                ? `Renews ${new Date(periodEnd).toLocaleDateString()}${period ? ` · ${period.daysLeft} day${period.daysLeft === 1 ? '' : 's'} left` : ''}`
-                : premium ? 'Active hosted plan' : 'No active paid period'}
-            </div>
+                ? `Renews on ${new Date(periodEnd).toLocaleDateString()}${period ? ` · ${period.daysLeft} day${period.daysLeft === 1 ? '' : 's'} remaining in billing cycle` : ''}`
+                : premium
+                ? 'Active monthly hosted plan with rollover compute capacity'
+                : 'Free community plan. Connect external API keys or upgrade for hosted credits.'}
+            </p>
           </div>
-          <div className="flex gap-[0.6rem]">
-            <button className={`${BTN_GHOST} px-3.5 py-1.5 text-[0.85rem]`} onClick={() => void loadAll()}>Refresh</button>
-            <a href="/billing" className={`${BTN_PRIMARY} px-4 py-1.5 text-[0.85rem]`}>{premium ? 'Manage plan' : 'Upgrade'}</a>
+
+          <div className="flex items-center gap-2.5 flex-wrap">
+            {topUpEnabled && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('topup')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/15 transition-all cursor-pointer"
+              >
+                <Coins size={14} className="text-[#ffbd2e]" />
+                <span>Buy Credits</span>
+              </button>
+            )}
+            <Link
+              href="/billing"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-semibold bg-[var(--green)] text-[#030507] hover:bg-[var(--green-dim)] transition-all shadow-[0_0_12px_var(--green-glow-btn)]"
+            >
+              <span>{premium ? 'Manage Plan' : 'Upgrade to Pro'}</span>
+              <ArrowRight size={13} />
+            </Link>
           </div>
         </div>
-        {premium && period && (
-          <div className="mt-4">
-            <div className="h-[6px] bg-[var(--bg3)] rounded-[3px] overflow-hidden">
-              <div className="h-full bg-[var(--green-dim)]" style={{ width: `${Math.min(100, period.fractionElapsed * 100)}%` }} />
+
+        {/* Credit Allowance Progress Meter */}
+        {creditsPerPeriod != null && (
+          <div className="pt-6 space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Primary Credits Bar */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="text-[var(--muted)]">Credit Allowance Cycle:</span>
+                  <span className="text-white font-semibold">
+                    {usedCredits.toLocaleString()} / {creditsPerPeriod.toLocaleString()} cr ({usedPct.toFixed(0)}%)
+                  </span>
+                </div>
+                <div className="h-2.5 rounded-full bg-[var(--bg3)] overflow-hidden border border-white/5">
+                  <div
+                    style={{ width: `${Math.min(100, usedPct)}%` }}
+                    className={`h-full transition-all duration-500 rounded-full ${
+                      isDanger ? 'bg-[var(--red)]' : isWarn ? 'bg-[#ffbd2e]' : 'bg-[var(--green)]'
+                    }`}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-mono text-[var(--muted)]">
+                  <span className="text-[var(--green)] font-semibold">
+                    {(remainingCredits ?? 0).toLocaleString()} credits left
+                  </span>
+                  <span>Resets in {resetLabel}</span>
+                </div>
+              </div>
+
+              {/* Tokens Equivalent Bar */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-xs font-mono">
+                  <span className="text-[var(--muted)]">Tokens Burned Equivalent:</span>
+                  <span className="text-white font-semibold">
+                    {compact(usedTokens)} / {allowanceTokens != null ? compact(allowanceTokens) : '—'}
+                  </span>
+                </div>
+                <div className="h-2.5 rounded-full bg-[var(--bg3)] overflow-hidden border border-white/5">
+                  <div
+                    style={{
+                      width: `${Math.min(100, allowanceTokens ? (usedTokens / allowanceTokens) * 100 : 0)}%`,
+                    }}
+                    className="h-full bg-gradient-to-r from-[#36c5ff] to-[#9b8cff] transition-all duration-500 rounded-full"
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-mono text-[var(--muted)]">
+                  <span>1 credit ≈ {compact(tokensPerCredit)} tokens</span>
+                  <span>{remainingTokens != null ? `${compact(remainingTokens)} tokens left` : '—'}</span>
+                </div>
+              </div>
             </div>
-            <div className="text-[0.72rem] opacity-45 mt-[5px]">Day {period.daysElapsed} of {period.periodDays} in this billing period</div>
+
+            {/* Projection & Billing Timeline */}
+            <div className="flex items-center justify-between gap-4 flex-wrap pt-3 border-t border-[var(--border)] text-xs font-mono text-[var(--muted)]">
+              {projection ? (
+                <div className="flex items-center gap-2">
+                  <TrendingUp size={14} className={projection.willExceed ? 'text-[var(--red)]' : 'text-[var(--green)]'} />
+                  <span>
+                    At your current pace: ~
+                    <strong className="text-white">{projection.projectedCredits.toLocaleString()}</strong> credits by cycle end
+                    {projection.willExceed ? (
+                      <span className="text-[var(--red)] font-semibold"> (Exceeds allowance · Top-up recommended)</span>
+                    ) : (
+                      <span className="text-[var(--green)]"> (Within quota)</span>
+                    )}
+                  </span>
+                </div>
+              ) : (
+                <span>No projection data yet for this cycle.</span>
+              )}
+
+              {period && (
+                <span className="text-slate-400">
+                  Day {period.daysElapsed} of {period.periodDays} in billing period ({((period.fractionElapsed) * 100).toFixed(0)}% elapsed)
+                </span>
+              )}
+            </div>
           </div>
         )}
       </div>
 
-      {loading && !ent && !usage && <p className="opacity-50">Loading your usage…</p>}
-
-      {/* TEAM — shown when this account holds a seat. A team member's hosted usage
-          is billed to the team's shared pool, not to the personal allowance shown
-          above, so the pool is what actually limits them. */}
-      {teams.length > 0 ? (
-        teams.map((m) => {
-          const org = m.organization
-          const pool = org.creditPool
-          const p = poolUsedPct(pool)
-          return (
-            <div key={org.id} className={`${CARD} mb-6`}>
-              <div className="flex justify-between items-start gap-3 flex-wrap">
-                <div>
-                  <div className="flex items-center gap-[0.6rem]">
-                    <span className="font-[Orbitron,sans-serif] text-[1.05rem] font-bold">{org.name}</span>
-                    <span className={BADGE}>team · {m.role}</span>
-                  </div>
-                  <div className="opacity-55 text-[0.8rem] mt-[5px]">
-                    Your quota: {m.bucketCredits.toLocaleString()} of {m.bucketQuota.toLocaleString()} credits left
-                    {pool ? ` · team pool ${pool.remainingCredits.toLocaleString()} left` : ''}
-                  </div>
-                </div>
-                <a href={`/dashboard/team/${org.slug}`} className={`${BTN_GHOST} px-3.5 py-1.5 text-[0.85rem]`}>
-                  Manage team
-                </a>
-              </div>
-              {pool && pool.totalCredits > 0 && (
-                <div className="mt-[0.9rem] h-[6px] bg-[var(--bg3)] rounded-[3px] overflow-hidden">
-                  <div
-                    className={`h-full ${p >= 90 ? 'bg-[var(--red)]' : p >= 75 ? 'bg-[#f5a623]' : 'bg-[var(--green)]'}`}
-                    style={{ width: `${p}%` }}
-                  />
-                </div>
-              )}
-            </div>
-          )
-        })
-      ) : (
-        <div className={`${CARD} mb-6 flex justify-between items-center gap-3 flex-wrap`}>
-          <div>
-            <div className="font-[Orbitron,sans-serif] text-[0.95rem]">Working with a team?</div>
-            <div className="opacity-55 text-[0.82rem] mt-1">
-              Pay once, share one credit pool, and let colleagues join automatically with your company
-              Google account.
+      {/* 3. Executive KPI Metric Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Card 1: Credits Left */}
+        <div className="rounded-xl border border-[rgba(0,255,136,0.2)] bg-[var(--bg2)] p-5 shadow-sm hover:border-[var(--green)] transition-all">
+          <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider text-[var(--muted)] mb-2">
+            <span>Credits Remaining</span>
+            <div className="w-7 h-7 rounded-lg bg-[rgba(0,255,136,0.1)] text-[var(--green)] flex items-center justify-center">
+              <Sparkles size={14} />
             </div>
           </div>
-          <a href="/dashboard/team" className={`${BTN_GHOST} px-3.5 py-1.5 text-[0.85rem]`}>
-            Set up a team
-          </a>
-        </div>
-      )}
-
-      {/* REFERRALS — invite friends, earn credits */}
-      <div className={`${CARD} mb-6 flex justify-between items-center gap-3 flex-wrap`}>
-        <div>
-          <div className="font-[Orbitron,sans-serif] text-[0.95rem]">Invite friends, earn credits</div>
-          <div className="opacity-55 text-[0.82rem] mt-1">
-            Share your personal link — your friend gets free credits on signup, you earn credits on
-            their first purchase.
+          <div className="text-2xl sm:text-3xl font-bold font-mono text-white tabular-nums">
+            {(remainingCredits ?? 0).toLocaleString()}
+          </div>
+          <div className="text-xs text-[var(--green)] font-mono mt-1.5 flex items-center gap-1.5">
+            <span>of {(creditsPerPeriod ?? 0).toLocaleString()} allowance</span>
+            <span className="text-[var(--muted)]">· {resetLabel} left</span>
           </div>
         </div>
-        <a href="/dashboard/referrals" className={`${BTN_GHOST} px-3.5 py-1.5 text-[0.85rem]`}>
-          Invite friends
-        </a>
+
+        {/* Card 2: Used This Period */}
+        <div className="rounded-xl border border-[rgba(54,197,255,0.2)] bg-[var(--bg2)] p-5 shadow-sm hover:border-[#36c5ff] transition-all">
+          <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider text-[var(--muted)] mb-2">
+            <span>Credits Used</span>
+            <div className="w-7 h-7 rounded-lg bg-[rgba(54,197,255,0.1)] text-[#36c5ff] flex items-center justify-center">
+              <Activity size={14} />
+            </div>
+          </div>
+          <div className="text-2xl sm:text-3xl font-bold font-mono text-white tabular-nums">
+            {usedCredits.toLocaleString()}
+          </div>
+          <div className="text-xs text-[#36c5ff] font-mono mt-1.5">
+            {compact(usedTokens)} tokens burned ({usedPct.toFixed(0)}% quota)
+          </div>
+        </div>
+
+        {/* Card 3: Top-up Reservoir */}
+        <div className="rounded-xl border border-[rgba(255,189,46,0.2)] bg-[var(--bg2)] p-5 shadow-sm hover:border-[#ffbd2e] transition-all">
+          <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider text-[var(--muted)] mb-2">
+            <span>Top-up Reservoir</span>
+            <div className="w-7 h-7 rounded-lg bg-[rgba(255,189,46,0.1)] text-[#ffbd2e] flex items-center justify-center">
+              <Coins size={14} />
+            </div>
+          </div>
+          <div className="text-2xl sm:text-3xl font-bold font-mono text-white tabular-nums">
+            {topupBalance.toLocaleString()}
+          </div>
+          <div className="text-xs text-[#ffbd2e] font-mono mt-1.5 flex items-center justify-between">
+            <span>Pay-as-you-go balance</span>
+            {topUpEnabled && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('topup')}
+                className="underline hover:text-white cursor-pointer"
+              >
+                + Add
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Card 4: Compute Turns or Allowed Models */}
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-5 shadow-sm hover:border-white/20 transition-all">
+          <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider text-[var(--muted)] mb-2">
+            <span>{cappedTurns ? 'Daily Turns' : 'Allowed Models'}</span>
+            <div className="w-7 h-7 rounded-lg bg-white/5 text-slate-300 flex items-center justify-center">
+              {cappedTurns ? <Clock size={14} /> : <Cpu size={14} />}
+            </div>
+          </div>
+          <div className="text-2xl sm:text-3xl font-bold font-mono text-white tabular-nums">
+            {cappedTurns ? (turnsRemaining ?? 0).toLocaleString() : allowedModels.length || '—'}
+          </div>
+          <div className="text-xs text-[var(--muted)] font-mono mt-1.5">
+            {cappedTurns ? `of ${maxDailyTurns} daily quota` : 'Available on your tier'}
+          </div>
+        </div>
       </div>
 
-      {premium ? (
-        <>
-          {/* AT-A-GLANCE STAT CARDS */}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-4 mb-6">
-            <StatCard accent label="Credits left" value={(remainingCredits ?? 0).toLocaleString()} sub={`of ${(creditsPerPeriod ?? 0).toLocaleString()} · resets in ${resetLabel}`} />
-            <StatCard label="Used this period" value={usedCredits.toLocaleString()} sub={`${remainingTokens != null ? compact(remainingTokens) : '—'} tokens left`} />
-            <StatCard label="Requests (recent)" value={tot.requests.toLocaleString()} sub={`avg ${avgCr.toFixed(2)} cr / request`} />
-            {topUpEnabled ? (
-              <StatCard label="Top-up balance" value={topupBalance.toLocaleString()} sub="pay-as-you-go credits" />
-            ) : cappedTurns ? (
-              <StatCard label="Turns left today" value={(turnsRemaining ?? 0).toLocaleString()} sub={`of ${maxDailyTurns}`} />
-            ) : (
-              <StatCard label="Models available" value={allowedModels.length || '—'} sub="on your plan" />
-            )}
-          </div>
-
-          {/* DAILY USAGE TREND */}
-          {hasUsage && (
-            <div className={`${CARD} mb-6`}>
-              <SectionTitle hint="last 14 days">Daily credit usage</SectionTitle>
-              <LineChart data={series} />
-              <div className="text-[0.78rem] opacity-50 mt-2">
-                {tot.credits.toLocaleString()} credits across {tot.requests.toLocaleString()} requests in recent activity
-                {busiest ? ` · busiest day ${busiest.label.slice(5)} (${busiest.value.toLocaleString()} cr)` : ''}
-              </div>
-            </div>
-          )}
-
-          {/* USAGE BARS + INSIGHTS */}
-          <div className={GRID2}>
-            <div className={CARD}>
-              <SectionTitle>Credit usage</SectionTitle>
-              <div className="mb-5">
-                <div className="text-[0.8rem] opacity-60 mb-1.5">Credits{usage ? ` · resets in ${fmtReset(usage.resetSeconds)}` : ''}</div>
-                <Bar used={usedCredits} cap={creditsPerPeriod} />
-                <div className="text-[0.8rem] opacity-60 mt-1.5">{(remainingCredits ?? 0).toLocaleString()} credits left</div>
-              </div>
-              <div>
-                <div className="text-[0.8rem] opacity-60 mb-1.5">Tokens (1 credit = {compact(tokensPerCredit)})</div>
-                <Bar used={usedTokens} cap={allowanceTokens} />
-              </div>
-              {projection && (
-                <p className={`text-[0.82rem] mt-4 mb-0 ${projection.willExceed ? 'text-[var(--red)] opacity-100' : 'opacity-60'}`}>
-                  At your current pace you&apos;ll use about <strong>{projection.projectedCredits.toLocaleString()}</strong> credits by renewal
-                  {projection.willExceed ? ` — above your ${(creditsPerPeriod ?? 0).toLocaleString()}-credit allowance. Consider a top-up.` : ' — within your allowance.'}
-                </p>
+      {/* 4. Navigation Tab Bar */}
+      <div className="border-b border-[var(--border)] flex items-center gap-1 sm:gap-2 overflow-x-auto pb-0">
+        {[
+          { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+          { id: 'telemetry', label: 'AI Telemetry', icon: Activity },
+          { id: 'topup', label: 'Top-Up Credits', icon: Coins },
+          { id: 'models', label: 'Hosted Models', icon: Cpu, count: allowedModels.length },
+          { id: 'keys', label: 'API Keys', icon: Key },
+          { id: 'team', label: 'Team & Referrals', icon: Users, count: teams.length || undefined },
+          { id: 'ledger', label: 'Activity Ledger', icon: Clock, count: hist.length || undefined },
+        ].map((tab) => {
+          const Icon = tab.icon
+          const isActive = activeTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id as TabType)}
+              className={`flex items-center gap-2 px-3.5 sm:px-4 py-3 text-xs font-mono font-semibold transition-all border-b-2 -mb-[1px] cursor-pointer whitespace-nowrap ${
+                isActive
+                  ? 'border-[var(--green)] text-[var(--green)] bg-[rgba(0,255,136,0.06)] shadow-[inset_0_-2px_0_var(--green)]'
+                  : 'border-transparent text-[var(--muted)] hover:text-white hover:border-white/20'
+              }`}
+            >
+              <Icon size={14} />
+              <span>{tab.label}</span>
+              {tab.count != null && (
+                <span
+                  className={`text-[10px] px-1.5 py-0.2 rounded font-mono ${
+                    isActive ? 'bg-[var(--green)] text-[#030507]' : 'bg-white/10 text-slate-300'
+                  }`}
+                >
+                  {tab.count}
+                </span>
               )}
-              {cappedTurns && (
-                <div className="mt-4">
-                  <div className="text-[0.8rem] opacity-60 mb-1.5">Daily turns{usage ? ` · resets in ${fmtReset(usage.turnsResetSeconds)}` : ''}</div>
-                  <Bar used={turnsUsedToday} cap={maxDailyTurns} />
+            </button>
+          )
+        })}
+      </div>
+
+      {/* 5. TAB CONTENT PANELS */}
+
+      {/* TAB: OVERVIEW (Unified High-Impact Highlights) */}
+      {activeTab === 'overview' && (
+        <div className="space-y-8">
+          {/* Telemetry Snapshot (Rollup V2) */}
+          <UsageDashboardSection token={token} />
+
+          {/* Quick Pay-as-you-go Top-up Card */}
+          {topUpEnabled && (
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg2)] p-6 shadow-sm">
+              <div className="flex items-start justify-between gap-4 flex-wrap mb-4 pb-3 border-b border-[var(--border)]">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <Coins size={16} className="text-[#ffbd2e]" />
+                    <h3 className="text-base font-bold font-sans text-white m-0">Quick Pay-As-You-Go Top-Up</h3>
+                  </div>
+                  <p className="text-xs text-[var(--muted)] font-sans m-0 mt-0.5">
+                    Deposit compute credits with instant KHQR or Card checkout. No subscription changes.
+                  </p>
                 </div>
-              )}
-              {gatewayDown && <p className="opacity-45 text-[0.8rem] mt-4 mb-0">Live usage temporarily unavailable; showing your allowance only.</p>}
-            </div>
-
-            <div className={CARD}>
-              <SectionTitle hint="recent">At a glance</SectionTitle>
-              <DefRow label="Tokens in" value={compact(tot.inTokens)} />
-              <DefRow label="Tokens out" value={compact(tot.outTokens)} />
-              <DefRow label="Avg credits / request" value={avgCr.toFixed(2)} />
-              <DefRow label="Busiest day" value={busiest ? `${busiest.label.slice(5)} · ${busiest.value.toLocaleString()} cr` : '—'} />
-              <DefRow label="Last activity" value={lastActiveAt ? new Date(lastActiveAt).toLocaleString() : '—'} />
-              <div className="mt-[0.9rem]">
-                <div className="text-[0.75rem] opacity-50 mb-2">Token split (recent)</div>
-                <HBar
-                  data={[{ label: 'Input', value: tot.inTokens }, { label: 'Output', value: tot.outTokens }]}
-                  valueFormat={(n) => compact(n)}
-                />
+                <span className="text-xs font-mono text-[var(--muted)]">
+                  $1 = {creditsPerDollar.toLocaleString()} credits · min ${minDollars.toFixed(2)}
+                </span>
               </div>
-            </div>
-          </div>
 
-          {/* BREAKDOWNS BY MODEL + PROVIDER */}
-          {hasUsage && (
-            <div className={GRID2}>
-              <div className={CARD}>
-                <SectionTitle hint="recent">Credits by model</SectionTitle>
-                <HBar
-                  data={byModel.slice(0, 8).map((m) => ({ label: m.modelCode, value: m.credits }))}
-                  valueFormat={(n) => `${n.toLocaleString()} cr`}
-                />
-              </div>
-              <div className={CARD}>
-                <SectionTitle hint="recent">Credits by provider</SectionTitle>
-                <HBar
-                  data={byProvider.map((p) => ({ label: p.label, value: p.value }))}
-                  color="var(--green-dim)"
-                  valueFormat={(n) => `${n.toLocaleString()} cr`}
-                />
-              </div>
-            </div>
-          )}
-
-          {/* GET STARTED (no usage yet) */}
-          {!hasUsage && (
-            <div className={`${CARD} !mb-6 !border-[var(--border-bright)]`}>
-              <SectionTitle>Get started with {planName}</SectionTitle>
-              <p className="opacity-60 text-[0.88rem] mt-0">You haven&apos;t used any credits yet. Connect the CLI to start using Rayu-hosted models — no API key needed.</p>
-              <ol className="mt-2 mb-0 pl-[1.2rem] leading-loose text-[0.9rem]">
-                <li>Install / update the CLI: <code className="bg-[var(--bg3)] px-1.5 py-0.5 rounded">npm i -g @rayu-dev/rayu-cli</code></li>
-                <li>Start with hosted access: <code className="bg-[var(--bg3)] px-1.5 py-0.5 rounded">Type: rayu</code>, then <code className="bg-[var(--bg3)] px-1.5 py-0.5 rounded">/login</code></li>
-                <li>Pick a hosted model with <code className="bg-[var(--bg3)] px-1.5 py-0.5 rounded">/model</code> and start chatting</li>
-              </ol>
-            </div>
-          )}
-
-          {/* MODELS ON PLAN */}
-          <div className={`${CARD} mb-6`}>
-            <SectionTitle>Models on your plan</SectionTitle>
-            {allowedModels.length === 0 ? (
-              <p className="opacity-50 text-[0.88rem] m-0">Your plan&apos;s hosted models will appear here.</p>
-            ) : (
-              <>
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-[0.5rem_1.5rem]">
-                  {allowedModels.map((m) => (
-                    <div key={m.code} className="flex justify-between items-center gap-3 py-2 border-b border-[var(--border)]">
-                      <div>
-                        <div className="font-semibold text-[0.9rem]">{m.label}</div>
-                        <div className="opacity-45 text-[0.75rem]">{m.provider}</div>
-                      </div>
-                      <span className={`${BADGE} !font-[DM_Mono,monospace]`}>{m.creditMultiplier}× credits</span>
-                    </div>
+              <div className="flex items-center gap-3 flex-wrap">
+                {/* Preset Dollar Pills */}
+                <div className="flex items-center gap-1.5 p-1 rounded-lg bg-[var(--bg3)] border border-[var(--border)]">
+                  {[5, 10, 25, 50].map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setDollars(val)}
+                      className={`px-3 py-1.5 text-xs font-mono font-medium rounded-md transition-all cursor-pointer ${
+                        dollars === val
+                          ? 'bg-[var(--green)] text-[#030507] font-bold shadow-sm'
+                          : 'text-[var(--muted)] hover:text-white hover:bg-white/5'
+                      }`}
+                    >
+                      ${val}
+                    </button>
                   ))}
                 </div>
-                <p className="opacity-45 text-[0.76rem] mt-3 mb-0">
-                  1 credit ≈ {compact(tokensPerCredit)} tokens at 1×. Cheaper models spend credits more slowly.
-                </p>
-              </>
-            )}
-          </div>
 
-          {/* TOP-UP */}
-          {topUpEnabled && (
-            <div className={`${CARD} mb-6`}>
-              <SectionTitle>Pay-as-you-go top-up</SectionTitle>
-              <p className="font-[DM_Mono,monospace] mt-0 mb-4">Balance: {topupBalance.toLocaleString()} credits</p>
-              {khqr ? (
-                <div className="max-w-[400px] mx-auto">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono text-[var(--muted)]">Custom:</span>
+                  <div className="relative">
+                    <span className="absolute left-2.5 top-1.5 text-xs font-mono text-[var(--muted)]">$</span>
+                    <input
+                      type="number"
+                      min={minDollars}
+                      step={1}
+                      value={dollars}
+                      onChange={(e) => setDollars(Math.max(minDollars, Number(e.target.value)))}
+                      className="w-24 pl-6 pr-2 py-1.5 text-xs font-mono bg-[var(--bg3)] border border-[var(--border)] rounded-lg text-white outline-none focus:border-[var(--green)]"
+                    />
+                  </div>
+                </div>
+
+                <span className="text-xs font-mono font-semibold text-white px-2">
+                  = {topupCredits.toLocaleString()} credits
+                  {tokensPerCredit > 0 && (
+                    <span className="text-[var(--muted)] font-normal"> (≈ {compact(topupCredits * tokensPerCredit)} tokens)</span>
+                  )}
+                </span>
+
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => void buyCredits()}
+                    disabled={creditsPerDollar <= 0 || topupCredits <= 0}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-mono font-semibold bg-[var(--green)] text-[#030507] hover:bg-[var(--green-dim)] transition-all cursor-pointer shadow-[0_0_10px_var(--green-glow)]"
+                  >
+                    <span>Bakong KHQR</span>
+                  </button>
+                  {stripeEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => void buyCreditsCard()}
+                      disabled={creditsPerDollar <= 0 || topupCredits <= 0}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-mono font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/15 transition-colors cursor-pointer"
+                    >
+                      <CreditCard size={13} />
+                      <span>Card Checkout</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Active KHQR Card display */}
+              {khqr && (
+                <div className="mt-6 pt-6 border-t border-[var(--border)] max-w-sm mx-auto">
                   <KhqrCard
                     merchant="CHOENG RAYU"
                     amount={(khqr.amountCents / 100).toFixed(2)}
                     currency={khqr.currency}
                     qrValue={khqr.qr}
-                    onCancel={() => { setKhqr(null); stopPolling() }}
+                    onCancel={() => {
+                      setKhqr(null)
+                      stopPolling()
+                    }}
                     status="pending"
                   />
-                </div>
-              ) : stripeReturn.pendingPaymentId != null && stripeReturn.status !== 'paid' ? (
-                <div className="text-center py-4">
-                  <p className="font-semibold">
-                    {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
-                      ? 'Card payment was not completed.'
-                      : 'Confirming your card payment…'}
-                  </p>
-                  <p className="opacity-60 text-[0.9rem]">
-                    {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
-                      ? 'The checkout expired or was canceled. Try again to start a new one.'
-                      : 'Waiting for Stripe to confirm the charge — this usually takes a few seconds.'}
-                  </p>
-                </div>
-              ) : (
-                <div className="flex gap-3 items-center flex-wrap">
-                  <label className="flex items-center gap-2">
-                    <span className="opacity-60 text-[0.85rem]">Amount ($)</span>
-                    <input
-                      type="number"
-                      className="bg-[var(--bg3)] border border-[var(--border)] text-[var(--text)] rounded-lg px-[0.8rem] py-[0.6rem] font-['Times_New_Roman',serif] text-[1.08rem] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] outline-none focus:border-[var(--green)] focus:shadow-[0_0_0_3px_var(--green-glow)] w-[110px]"
-                      min={minDollars}
-                      step={1}
-                      value={dollars}
-                      onChange={(e) => setDollars(Math.max(minDollars, Number(e.target.value)))}
-                    />
-                  </label>
-                  <span className="font-[DM_Mono,monospace] text-[0.85rem] opacity-75">
-                    = {topupCredits.toLocaleString()} credits
-                    {tokensPerCredit > 0 && ` (≈ ${compact(topupCredits * tokensPerCredit)} tokens)`}
-                  </span>
-                  <button
-                    className={`${BTN_PRIMARY} py-2.5 px-[22px]`}
-                    disabled={creditsPerDollar <= 0 || topupCredits <= 0}
-                    onClick={() => void buyCredits()}
-                  >
-                    Buy with Bakong KHQR
-                  </button>
-                  {stripeEnabled && (
-                    <button
-                      className={`${BTN_GHOST} py-2.5 px-[22px]`}
-                      disabled={creditsPerDollar <= 0 || topupCredits <= 0}
-                      onClick={() => void buyCreditsCard()}
-                    >
-                      Buy with card
-                    </button>
-                  )}
-                  <span className="opacity-45 text-[0.76rem] w-full">
-                    {creditsPerDollar > 0
-                      ? `$1 = ${creditsPerDollar.toLocaleString()} credits · minimum $${minDollars.toFixed(2)}`
-                      : 'Top-ups are currently unavailable.'}
-                  </span>
                 </div>
               )}
             </div>
           )}
 
-          {/* USAGE HISTORY */}
-          <div>
-            <SectionTitle hint={hist.length ? `${hist.length} recent` : undefined}>Usage history</SectionTitle>
-            {hist.length === 0 ? (
-              <p className="opacity-50">No hosted usage yet.</p>
-            ) : (
-              <table>
+          {/* Quickstart CLI guide (for developers) */}
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg2)] p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border)]">
+              <div className="flex items-center gap-2">
+                <Terminal size={16} className="text-[var(--green)]" />
+                <h3 className="text-base font-bold font-sans text-white m-0">Quickstart CLI Connection</h3>
+              </div>
+              <span className="text-xs font-mono text-[var(--muted)]">Rayu Agentic Engine</span>
+            </div>
+
+            <p className="text-xs text-[var(--muted)] font-sans m-0">
+              Run Rayu directly inside your terminal or IDE with hosted models — zero external API keys needed:
+            </p>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                {
+                  step: '1. Install CLI',
+                  cmd: 'curl -fsSL https://rayucode.com/install | bash',
+                  desc: 'Downloads binary to /usr/local/bin',
+                },
+                {
+                  step: '2. Authenticate',
+                  cmd: 'rayu login',
+                  desc: 'Syncs OAuth session and credit balance',
+                },
+                {
+                  step: '3. Start Chatting',
+                  cmd: 'rayu',
+                  desc: 'Select hosted models and begin',
+                },
+              ].map((s) => (
+                <div key={s.step} className="p-3.5 rounded-xl bg-[var(--bg3)] border border-[var(--border)] space-y-2">
+                  <div className="text-xs font-mono font-semibold text-white">{s.step}</div>
+                  <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-black/40 border border-white/5 font-mono text-[11px] text-[var(--green)] overflow-hidden">
+                    <code className="truncate">{s.cmd}</code>
+                    <button
+                      type="button"
+                      onClick={() => copyText(s.cmd)}
+                      className="text-slate-400 hover:text-white shrink-0 cursor-pointer"
+                      title="Copy command"
+                    >
+                      {copiedCmd === s.cmd ? <Check size={12} className="text-[var(--green)]" /> : <Copy size={12} />}
+                    </button>
+                  </div>
+                  <div className="text-[11px] text-[var(--muted)]">{s.desc}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: TELEMETRY (Full Server-Side Aggregations) */}
+      {activeTab === 'telemetry' && (
+        <div className="space-y-6">
+          <UsageDashboardSection token={token} />
+        </div>
+      )}
+
+      {/* TAB: TOP-UP CREDITS (Dedicated Top-Up Terminal) */}
+      {activeTab === 'topup' && (
+        <div className="max-w-3xl mx-auto space-y-6">
+          <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg2)] p-6 sm:p-8 shadow-xl space-y-6">
+            <div className="text-center space-y-2 pb-6 border-b border-[var(--border)]">
+              <div className="w-12 h-12 rounded-xl bg-[rgba(255,189,46,0.1)] border border-[rgba(255,189,46,0.25)] flex items-center justify-center text-[#ffbd2e] mx-auto shadow-sm">
+                <Coins size={22} />
+              </div>
+              <h2 className="text-xl sm:text-2xl font-bold text-white font-sans m-0">
+                Pay-As-You-Go Credit Deposit
+              </h2>
+              <p className="text-xs sm:text-sm text-[var(--muted)] font-sans max-w-md mx-auto">
+                Credits never expire and roll over indefinitely. Use them for overflow compute when your plan allowance runs out.
+              </p>
+            </div>
+
+            {/* Current Balance Pill */}
+            <div className="p-4 rounded-xl bg-[var(--bg3)] border border-[var(--border)] flex items-center justify-between text-xs font-mono">
+              <span className="text-[var(--muted)]">Current Reservoir Balance:</span>
+              <span className="text-lg font-bold text-[#ffbd2e]">{topupBalance.toLocaleString()} credits</span>
+            </div>
+
+            {/* Preset Amount Grid */}
+            <div>
+              <label className="text-xs font-mono uppercase tracking-wider text-[var(--muted)] block mb-2">
+                Select Deposit Amount ($)
+              </label>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-3">
+                {[5, 10, 25, 50].map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setDollars(v)}
+                    className={`py-3 rounded-xl border text-center font-mono transition-all cursor-pointer ${
+                      dollars === v
+                        ? 'border-[var(--green)] bg-[rgba(0,255,136,0.1)] text-white shadow-sm'
+                        : 'border-[var(--border)] bg-[var(--bg3)] text-slate-300 hover:border-white/20 hover:text-white'
+                    }`}
+                  >
+                    <div className="text-base font-bold">${v}</div>
+                    <div className="text-[10px] text-[var(--muted)]">
+                      {(v * creditsPerDollar).toLocaleString()} cr
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-mono text-[var(--muted)]">Custom amount ($):</span>
+                <input
+                  type="number"
+                  min={minDollars}
+                  step={1}
+                  value={dollars}
+                  onChange={(e) => setDollars(Math.max(minDollars, Number(e.target.value)))}
+                  className="w-32 px-3 py-2 text-sm font-mono bg-[var(--bg3)] border border-[var(--border)] rounded-lg text-white outline-none focus:border-[var(--green)]"
+                />
+                <span className="text-xs font-mono font-semibold text-white ml-auto">
+                  = {topupCredits.toLocaleString()} credits
+                </span>
+              </div>
+            </div>
+
+            {/* Payment Buttons */}
+            <div className="pt-4 border-t border-[var(--border)] space-y-3">
+              <button
+                type="button"
+                onClick={() => void buyCredits()}
+                disabled={creditsPerDollar <= 0 || topupCredits <= 0}
+                className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-mono text-sm font-semibold bg-[var(--green)] text-[#030507] hover:bg-[var(--green-dim)] shadow-[0_0_15px_var(--green-glow)] transition-all cursor-pointer disabled:opacity-50"
+              >
+                <span>Generate Bakong KHQR (${dollars.toFixed(2)})</span>
+              </button>
+
+              {stripeEnabled && (
+                <button
+                  type="button"
+                  onClick={() => void buyCreditsCard()}
+                  disabled={creditsPerDollar <= 0 || topupCredits <= 0}
+                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-mono text-sm font-medium bg-white/5 hover:bg-white/10 text-white border border-[var(--border)] hover:border-white/20 transition-all cursor-pointer disabled:opacity-50"
+                >
+                  <CreditCard size={15} />
+                  <span>Pay with International Card (Stripe)</span>
+                </button>
+              )}
+            </div>
+
+            {/* Active KHQR Card Modal Display */}
+            {khqr && (
+              <div className="pt-6 border-t border-[var(--border)]">
+                <KhqrCard
+                  merchant="CHOENG RAYU"
+                  amount={(khqr.amountCents / 100).toFixed(2)}
+                  currency={khqr.currency}
+                  qrValue={khqr.qr}
+                  onCancel={() => {
+                    setKhqr(null)
+                    stopPolling()
+                  }}
+                  status="pending"
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB: HOSTED MODELS (Model Grid with Multipliers) */}
+      {activeTab === 'models' && (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between gap-4 flex-wrap pb-3 border-b border-[var(--border)]">
+            <div>
+              <h2 className="text-lg font-bold font-sans text-white m-0">Models On Your Plan</h2>
+              <p className="text-xs text-[var(--muted)] font-sans m-0 mt-0.5">
+                Upstream foundation models ready to invoke. 1 credit ≈ {compact(tokensPerCredit)} tokens at 1.0×.
+              </p>
+            </div>
+
+            {/* Search & Provider Filter */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="relative">
+                <Search size={13} className="absolute left-2.5 top-2.5 text-[var(--muted)]" />
+                <input
+                  type="text"
+                  placeholder="Search model code..."
+                  value={modelSearch}
+                  onChange={(e) => setModelSearch(e.target.value)}
+                  className="pl-7 pr-3 py-1.5 text-xs font-mono bg-[var(--bg3)] border border-[var(--border)] rounded-lg text-white outline-none focus:border-[var(--green)] w-44 sm:w-56"
+                />
+              </div>
+
+              <select
+                value={providerFilter}
+                onChange={(e) => setProviderFilter(e.target.value)}
+                className="px-2.5 py-1.5 text-xs font-mono bg-[var(--bg3)] border border-[var(--border)] rounded-lg text-white outline-none focus:border-[var(--green)] cursor-pointer"
+              >
+                {providers.map((p) => (
+                  <option key={p} value={p}>
+                    {p === 'all' ? 'All Providers' : p.toUpperCase()}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {filteredModels.length === 0 ? (
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-8 text-center">
+              <p className="text-sm font-mono text-[var(--muted)] m-0">No models match your search criteria.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredModels.map((m) => {
+                const isHeavy = m.creditMultiplier >= 2
+                const isCheap = m.creditMultiplier <= 0.5
+                return (
+                  <div
+                    key={m.code}
+                    className="p-4 rounded-xl border border-[var(--border)] bg-[var(--bg2)] hover:border-[var(--border-bright)] transition-all shadow-sm flex flex-col justify-between"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-[10px] font-mono font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-white/5 text-[var(--muted)] border border-white/5">
+                          {m.provider}
+                        </span>
+                        <span
+                          className={`text-xs font-mono font-bold px-2 py-0.5 rounded-full border ${
+                            isCheap
+                              ? 'bg-[rgba(0,255,136,0.1)] text-[var(--green)] border-[rgba(0,255,136,0.25)]'
+                              : isHeavy
+                              ? 'bg-[rgba(255,189,46,0.1)] text-[#ffbd2e] border-[rgba(255,189,46,0.25)]'
+                              : 'bg-white/5 text-white border-white/10'
+                          }`}
+                        >
+                          {m.creditMultiplier}× credits
+                        </span>
+                      </div>
+                      <div className="text-sm font-bold font-sans text-white">{m.label}</div>
+                      <div className="text-xs font-mono text-[var(--muted)] truncate mt-0.5">{m.code}</div>
+                    </div>
+
+                    <div className="mt-4 pt-3 border-t border-[var(--border)] flex items-center justify-between text-[11px] font-mono text-[var(--muted)]">
+                      <span>
+                        {isCheap ? '⚡ Fast / Efficient' : isHeavy ? '🧠 Deep Reasoning' : '⚖️ Balanced Workhorse'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => copyText(m.code)}
+                        className="text-slate-400 hover:text-white cursor-pointer"
+                        title="Copy model code"
+                      >
+                        {copiedCmd === m.code ? <Check size={12} className="text-[var(--green)]" /> : <Copy size={12} />}
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB: API KEYS (Developer Integration) */}
+      {activeTab === 'keys' && (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between gap-4 flex-wrap pb-3 border-b border-[var(--border)]">
+            <div>
+              <h2 className="text-lg font-bold font-sans text-white m-0">API Keys & Authentication</h2>
+              <p className="text-xs text-[var(--muted)] font-sans m-0 mt-0.5">
+                Generate programmatic secret tokens to call Rayu-hosted models from scripts, CI/CD, and custom apps.
+              </p>
+            </div>
+            <Link
+              href="/docs"
+              className="text-xs font-mono text-[var(--green)] hover:underline inline-flex items-center gap-1"
+            >
+              <span>API Reference</span>
+              <ExternalLink size={12} />
+            </Link>
+          </div>
+
+          <ApiKeysManager token={token} status={status} />
+        </div>
+      )}
+
+      {/* TAB: TEAM & REFERRALS */}
+      {activeTab === 'team' && (
+        <div className="space-y-6">
+          {/* Team Memberships */}
+          {teams.length > 0 ? (
+            teams.map((m) => {
+              const org = m.organization
+              const pool = org.creditPool
+              const p = poolUsedPct(pool)
+              return (
+                <div key={org.id} className="rounded-2xl border border-[var(--border)] bg-[var(--bg2)] p-6 shadow-sm space-y-4">
+                  <div className="flex justify-between items-start gap-4 flex-wrap pb-4 border-b border-[var(--border)]">
+                    <div>
+                      <div className="flex items-center gap-2.5">
+                        <Building2 size={18} className="text-[#9b8cff]" />
+                        <h3 className="text-lg font-bold font-sans text-white m-0">{org.name}</h3>
+                        <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-[rgba(155,140,255,0.1)] text-[#9b8cff] border border-[rgba(155,140,255,0.25)]">
+                          {m.role}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--muted)] font-sans m-0 mt-1">
+                        Your allocation: {m.bucketCredits.toLocaleString()} of {m.bucketQuota.toLocaleString()} credits remaining
+                        {pool ? ` · Team collective pool: ${pool.remainingCredits.toLocaleString()} credits left` : ''}
+                      </p>
+                    </div>
+
+                    <Link
+                      href={`/dashboard/team/${org.slug}`}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-medium text-slate-200 bg-white/5 hover:bg-white/10 border border-[var(--border)] transition-colors"
+                    >
+                      <span>Manage Workspace</span>
+                      <ArrowRight size={13} />
+                    </Link>
+                  </div>
+
+                  {pool && pool.totalCredits > 0 && (
+                    <div className="space-y-1.5">
+                      <div className="flex justify-between text-xs font-mono text-[var(--muted)]">
+                        <span>Shared Pool Burn</span>
+                        <span className="text-white font-semibold">{p.toFixed(0)}% utilized</span>
+                      </div>
+                      <div className="h-2 bg-[var(--bg3)] rounded-full overflow-hidden">
+                        <div
+                          className={`h-full transition-all duration-500 rounded-full ${
+                            p >= 90 ? 'bg-[var(--red)]' : p >= 75 ? 'bg-[#ffbd2e]' : 'bg-[var(--green)]'
+                          }`}
+                          style={{ width: `${p}%` }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )
+            })
+          ) : (
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg2)] p-6 sm:p-8 flex items-center justify-between gap-6 flex-wrap shadow-sm">
+              <div className="space-y-2 max-w-lg">
+                <div className="flex items-center gap-2 text-[#9b8cff]">
+                  <Building2 size={20} />
+                  <h3 className="text-base font-bold font-sans text-white m-0">Collaborate with an Organization</h3>
+                </div>
+                <p className="text-xs sm:text-sm text-[var(--muted)] font-sans m-0">
+                  Pool credits across your engineering team, centralize billing, and automatically grant seats to colleagues with company Google accounts.
+                </p>
+              </div>
+              <Link
+                href="/dashboard/team"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-mono font-semibold bg-[var(--green)] text-[#030507] hover:bg-[var(--green-dim)] transition-all shadow-[0_0_12px_var(--green-glow-btn)]"
+              >
+                <span>Set Up Team Workspace</span>
+                <ArrowRight size={13} />
+              </Link>
+            </div>
+          )}
+
+          {/* Referrals Callout */}
+          <div className="rounded-2xl border border-[rgba(255,189,46,0.25)] bg-gradient-to-r from-[var(--bg2)] to-[rgba(255,189,46,0.03)] p-6 flex items-center justify-between gap-6 flex-wrap shadow-sm">
+            <div className="space-y-1.5 max-w-lg">
+              <div className="flex items-center gap-2 text-[#ffbd2e]">
+                <Gift size={18} />
+                <h3 className="text-base font-bold font-sans text-white m-0">Invite Colleagues & Earn Credits</h3>
+              </div>
+              <p className="text-xs sm:text-sm text-[var(--muted)] font-sans m-0">
+                Share your personal link — invited developers get starter credits on registration, and you receive compute bonuses on their first deposit.
+              </p>
+            </div>
+            <Link
+              href="/dashboard/referrals"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-mono font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/15 transition-colors"
+            >
+              <span>Referral Portal</span>
+              <ArrowRight size={13} />
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: ACTIVITY LEDGER (Raw Event Stream) */}
+      {activeTab === 'ledger' && (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between gap-4 flex-wrap pb-3 border-b border-[var(--border)]">
+            <div>
+              <h2 className="text-lg font-bold font-sans text-white m-0">Inference Request Ledger</h2>
+              <p className="text-xs text-[var(--muted)] font-sans m-0 mt-0.5">
+                Audit trail of recent requests executed through Rayu Gateway
+              </p>
+            </div>
+            <span className="text-xs font-mono text-[var(--muted)]">
+              Showing recent {Math.min(50, hist.length)} entries
+            </span>
+          </div>
+
+          {hist.length === 0 ? (
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-8 text-center">
+              <p className="text-sm font-mono text-[var(--muted)] m-0">No inference requests logged yet.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[rgba(3,5,7,0.4)]">
+              <table className="w-full text-left text-sm border-collapse">
                 <thead>
-                  <tr><th>Date</th><th>Model</th><th>In</th><th>Out</th><th>Credits</th><th>Source</th></tr>
+                  <tr className="border-b border-[var(--border)] bg-white/[0.03]">
+                    <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                      Timestamp
+                    </th>
+                    <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                      Model
+                    </th>
+                    <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">
+                      In Tokens
+                    </th>
+                    <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">
+                      Out Tokens
+                    </th>
+                    <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">
+                      Credits
+                    </th>
+                    <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                      Source
+                    </th>
+                  </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-[var(--border)]">
                   {hist.slice(0, 50).map((r) => (
-                    <tr key={r.id}>
-                      <td className="font-[DM_Mono,monospace] text-[0.8rem]">{new Date(r.createdAt).toLocaleString()}</td>
-                      <td>{r.modelCode}</td>
-                      <td className="font-[DM_Mono,monospace]">{r.inTokens.toLocaleString()}</td>
-                      <td className="font-[DM_Mono,monospace]">{r.outTokens.toLocaleString()}</td>
-                      <td className="font-[DM_Mono,monospace]">{r.credits.toLocaleString()}</td>
-                      <td><span className={BADGE}>{r.source}</span></td>
+                    <tr key={r.id} className="hover:bg-white/[0.03] transition-colors">
+                      <td className="py-3 px-4 font-mono text-xs text-[var(--muted)] whitespace-nowrap">
+                        {new Date(r.createdAt).toLocaleString()}
+                      </td>
+                      <td className="py-3 px-4 font-mono text-xs text-white font-medium">
+                        {r.modelCode}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-xs text-slate-300 tabular-nums">
+                        {r.inTokens.toLocaleString()}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-xs text-slate-300 tabular-nums">
+                        {r.outTokens.toLocaleString()}
+                      </td>
+                      <td className="py-3 px-4 text-right font-mono text-xs text-[var(--green)] font-semibold tabular-nums">
+                        {r.credits.toLocaleString()} cr
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className="px-2 py-0.5 rounded text-[11px] font-mono bg-white/5 text-[var(--muted)] border border-white/5 uppercase">
+                          {r.source}
+                        </span>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            )}
-          </div>
-
-          {/* API KEYS — generate a key to call hosted models from your own code */}
-          <div>
-            <SectionTitle hint="create a key to call hosted models from your own code">API keys</SectionTitle>
-            <ApiKeysManager token={token} status={status} />
-          </div>
-        </>
-      ) : (
-        /* FREE / non-hosted plan — upgrade prompt */
-        <div className={`${CARD} !border-[var(--border-bright)]`}>
-          <SectionTitle>Unlock Rayu-hosted models</SectionTitle>
-          <p className="opacity-70 mt-0">
-            Your current plan has no hosted credit allowance. Upgrade to a premium plan to use Rayu-hosted
-            models with a monthly credit allowance — no API key required.
-          </p>
-          <ul className="opacity-70 text-[0.9rem] leading-[1.9] mt-2 mb-5 pl-[1.2rem]">
-            <li>A monthly credit allowance for hosted models</li>
-            <li>Pay-as-you-go top-ups when you need more</li>
-            <li>Daily usage trends, per-model and per-provider breakdowns</li>
-          </ul>
-          <a href="/billing" className={`${BTN_PRIMARY} !inline-block py-2.5 px-[22px]`}>View plans</a>
+            </div>
+          )}
         </div>
       )}
     </main>

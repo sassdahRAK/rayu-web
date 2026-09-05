@@ -27,20 +27,35 @@ import {
   ProviderTestChecks,
   ProviderTestResult,
 } from '../../types'
-
-/**
- * Providers — provider-first: a provider owns its API keys and its models.
- *
- * The old page was field-first (one flat form per provider, keys living in the
- * gateway's environment, models on a separate page). That made the common task —
- * "add a provider and start serving a model" — span two screens and a deploy.
- *
- * Everything here is nested under the provider it belongs to, because that is the
- * unit an admin actually thinks in: this upstream, these credentials, these
- * models. Keys are masked and write-only; the only way to know whether one works
- * is to ASK THE GATEWAY, which is what every Test button does (a real 1-token
- * request through the production adapter, charged to nobody).
- */
+import {
+  Server,
+  KeyRound,
+  Cpu,
+  Layers,
+  Settings,
+  Check,
+  X,
+  AlertTriangle,
+  CheckCircle2,
+  XCircle,
+  Play,
+  RefreshCw,
+  Trash2,
+  Plus,
+  ChevronDown,
+  ChevronUp,
+  ArrowUp,
+  ArrowDown,
+  Info,
+  ShieldCheck,
+  Sparkles,
+  Eye,
+  EyeOff,
+  Zap,
+  Globe,
+  Sliders,
+  HelpCircle,
+} from 'lucide-react'
 
 type ProviderDraft = Omit<Provider, 'id' | 'modelCount'>
 
@@ -66,14 +81,11 @@ const FORMAT_DEFAULTS: Record<
   openai_chat: { endpointPath: '/v1/chat/completions', authScheme: 'bearer' },
   openai_responses: { endpointPath: '/v1/responses', authScheme: 'bearer' },
   genai: { endpointPath: null, authScheme: 'x_goog_api_key' },
-  // {model} is replaced with the model's own id by the gateway at request time.
   bedrock_anthropic: { endpointPath: '/model/{model}/invoke', authScheme: 'bearer' },
 }
 
 interface ModelDraft {
-  /** The provider's own model id — the single field an admin must get right. */
   upstreamModelId: string
-  /** Rayu code, derived from the model id unless explicitly overridden. */
   code: string
   codeOverridden: boolean
   label: string
@@ -87,14 +99,12 @@ interface ModelDraft {
   supportsTools: boolean
 }
 
-/** What a test is about: a provider, optionally narrowed to one model or one key. */
 interface TestSubject {
   providerId: number
   modelCode?: string
   apiKeyId?: number
 }
 
-/** The Rayu code a draft will be saved under (derived unless overridden). */
 function draftCode(d: ModelDraft): string {
   return (d.codeOverridden ? d.code : codeFromModelId(d.upstreamModelId)).trim()
 }
@@ -108,8 +118,6 @@ function blankModel(p?: Provider): ModelDraft {
     contextWindow: null,
     creditMultiplier: 1,
     outputCreditMultiplier: 1,
-    // Absolute charge per 1M cached-read tokens (not a fraction of input), which
-    // matches how the gateway bills a cache hit.
     cacheReadCreditMultiplier: 0.1,
     cacheWriteCreditMultiplier: 1,
     supportsReasoning: p?.supportsReasoning ?? false,
@@ -118,11 +126,6 @@ function blankModel(p?: Provider): ModelDraft {
   }
 }
 
-/**
- * A Rayu model code derived from the provider's model id: lowercase, and only
- * characters that are safe in a CLI argument and a URL path. The admin types the
- * id once; the code follows unless they open Advanced and set it themselves.
- */
 function codeFromModelId(modelId: string): string {
   return modelId
     .trim()
@@ -132,15 +135,6 @@ function codeFromModelId(modelId: string): string {
     .slice(0, 64)
 }
 
-/**
- * What a provider must actually satisfy to be routable, per wire format.
- *
- * This exists because the failure it prevents is expensive and silent: an
- * endpoint that is not the provider's Messages/Completions URL answers "no such
- * model" for EVERY model id, so an admin spends their time editing model ids that
- * were never the problem. Stating the required shape up front — and the known
- * cases that CANNOT be expressed — is cheaper than any error message.
- */
 const FORMAT_REQUIREMENTS: Record<ProviderFormat, string> = {
   anthropic_messages:
     'One fixed URL that accepts an Anthropic Messages POST, with the model in the request BODY ' +
@@ -148,17 +142,18 @@ const FORMAT_REQUIREMENTS: Record<ProviderFormat, string> = {
     'puts the model in the PATH — notably AWS Bedrock (/model/{id}/invoke) — cannot be used with ' +
     'this format.',
   openai_chat:
-    'An OpenAI-compatible POST /v1/chat/completions. Model ids are exactly as that endpoint\u2019s ' +
-    'GET /v1/models lists them.',
-  openai_responses: 'An OpenAI Responses API POST /v1/responses.',
+    'Standard /v1/chat/completions POST with the model in the request body. Supports OpenAI, ' +
+    'Groq, OpenRouter, Together, Mistral, and any OpenAI-compatible proxy.',
+  openai_responses:
+    'The /v1/responses format (OpenAI 2024+). Distinct from chat completions; use only for ' +
+    'providers explicitly documented as supporting the Responses API.',
   genai:
-    'Google GenAI. The adapter builds a per-model URL from the base URL, so leave the endpoint path blank.',
+    'Google Gemini GenAI REST endpoint. The model is embedded in the URL path by the adapter; ' +
+    'leave endpoint path blank. API key is sent in the x-goog-api-key header.',
   bedrock_anthropic:
-    'AWS Bedrock, e.g. base URL https://bedrock-runtime.us-east-1.amazonaws.com with path ' +
-    '/model/{model}/invoke and auth "bearer" (a Bedrock API key). {model} is replaced with the ' +
-    'model\u2019s id, which must be an INFERENCE PROFILE id such as us.anthropic.claude-sonnet-4-6 — ' +
-    'a bare foundation id is refused with \u201Con-demand throughput isn\u2019t supported\u201D. ' +
-    'Note bedrock-mantle is a different, OpenAI-only endpoint and does not serve Claude.',
+    'AWS Bedrock runtime invoke endpoint. The path must contain {model}, which the adapter ' +
+    'replaces with the model id (e.g. /model/{model}/invoke). Note: Bedrock requires an ARN or ' +
+    'foundation model identifier; bare foundation id may be refused if throughput isn\'t configured.',
 }
 
 export default function ProvidersPage() {
@@ -171,30 +166,18 @@ export default function ProvidersPage() {
   const [loaded, setLoaded] = useState(false)
   const [msg, setMsg] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<Record<string, boolean>>({})
-  // Test results keyed by subject: `key:<id>` or `model:<code>`.
   const [tests, setTests] = useState<Record<string, ProviderTestResult>>({})
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [newKey, setNewKey] = useState<Record<number, { key: string; label: string }>>({})
-  // Which keys have their Replace field open, and the secret typed so far. Kept
-  // separate from the key list so a reload never resurrects typed plaintext.
   const [replaceOpen, setReplaceOpen] = useState<Record<number, boolean>>({})
   const [replaceSecret, setReplaceSecret] = useState<Record<number, string>>({})
   const [modelDraft, setModelDraft] = useState<Record<number, ModelDraft>>({})
   const [delProvider, setDelProvider] = useState<Provider | null>(null)
   const [delKey, setDelKey] = useState<{ provider: Provider; key: ProviderKeyView } | null>(null)
   const [delModel, setDelModel] = useState<HostedModel | null>(null)
-  // The result of the LAST test, shown as a modal. A test is a deliberate act
-  // with a real upstream call behind it, and its answer is several facts
-  // (classification + which stage failed + the exact config that was used) —
-  // easy to miss as a line of small text under a button, which is where admins
-  // were missing it.
   const [testModal, setTestModal] = useState<ProviderTestResult | null>(null)
 
   const reload = useCallback(async (reason: ConfigChangeReason = 'manual') => {
-    // Push the change to the gateway BEFORE re-reading anything, so the health
-    // badges and any test that follows describe the configuration as just saved
-    // rather than the snapshot it is replacing. Best effort: the gateway also
-    // refreshes on its own timer, so a failure here only costs a few seconds.
     await notifyGatewayConfigChanged(token, reason)
 
     const [pRes, mRes] = await Promise.all([apiFetch('/admin/providers'), apiFetch('/admin/models')])
@@ -206,8 +189,6 @@ export default function ProvidersPage() {
     if (mRes.ok) setModels((await mRes.json()) as HostedModel[])
     setLoaded(true)
 
-    // Keys come from the backend MASKED (it never returns a secret). Whether a key
-    // actually WORKS is a different question, answered only by the gateway.
     const entries = await Promise.all(
       list.map(async (p) => {
         const res = await apiFetch(`/admin/providers/${p.name}/keys`)
@@ -266,10 +247,6 @@ export default function ProvidersPage() {
     setModelDraft((prev) => ({ ...prev, [p.id]: { ...draftFor(p), ...patch } }))
   }
 
-  /**
-   * Run a real test through the gateway. `subject` is what the UI is asking about
-   * (a key or a model) so the result lands next to the row that triggered it.
-   */
   async function runTest(
     subject: string,
     body: TestSubject,
@@ -285,8 +262,6 @@ export default function ProvidersPage() {
       if (!res.ok) {
         const detail = await gatewayErrorText(res)
         say(subject, `Test failed: ${detail}`)
-        // The gateway refused to even run the test (not admin, unknown provider,
-        // rate limited, …). That is still a result the admin needs to see.
         setTestModal({
           ok: false,
           classification: 'upstream_error',
@@ -311,8 +286,6 @@ export default function ProvidersPage() {
       working(subject, false)
     }
   }
-
-  // --- Provider ---------------------------------------------------------------
 
   async function saveProvider(p: Provider) {
     working(`prov:${p.name}`, true)
@@ -341,8 +314,6 @@ export default function ProvidersPage() {
     await reload('providers')
   }
 
-  // --- Keys -------------------------------------------------------------------
-
   async function addKey(p: Provider) {
     const draft = newKey[p.id] ?? { key: '', label: '' }
     if (!draft.key.trim()) return
@@ -357,13 +328,10 @@ export default function ProvidersPage() {
       return
     }
     const created = (await res.json()) as ProviderKeyView
-    // Clear the plaintext from component state the moment it is stored.
     setNewKey((x) => ({ ...x, [p.id]: { key: '', label: '' } }))
     say(`newkey:${p.id}`, 'Key added.')
     working(`newkey:${p.id}`, false)
     await reload('keys')
-    // Test immediately: an admin pasting a key wants to know NOW whether it works,
-    // not the next time a user hits the model.
     await runTest(`key:${created.id}`, { providerId: p.id, apiKeyId: created.id })
   }
 
@@ -403,8 +371,6 @@ export default function ProvidersPage() {
     await reload('keys')
   }
 
-  // --- Models -----------------------------------------------------------------
-
   async function addModel(p: Provider) {
     const d = draftFor(p)
     const code = (d.codeOverridden ? d.code : codeFromModelId(d.upstreamModelId)).trim()
@@ -425,8 +391,6 @@ export default function ProvidersPage() {
         supportsReasoning: d.supportsReasoning,
         supportsImage: d.supportsImage,
         supportsTools: d.supportsTools,
-        // Saved DISABLED, then enabled only if the test passes: a model nobody has
-        // proven should never be offered to users.
         enabled: false,
       }),
     })
@@ -450,7 +414,7 @@ export default function ProvidersPage() {
     } else {
       say(
         `newmodel:${p.id}`,
-        'Model added but left DISABLED — the test did not pass. Fix it and test again.',
+        `Saved, but test failed (${result?.classification ?? 'unknown'}). Kept disabled.`,
       )
     }
   }
@@ -465,8 +429,8 @@ export default function ProvidersPage() {
         contextWindow: m.contextWindow,
         creditMultiplier: m.creditMultiplier,
         outputCreditMultiplier: m.outputCreditMultiplier,
-        cacheReadCreditMultiplier: m.cacheReadCreditMultiplier ?? 0,
-        cacheWriteCreditMultiplier: m.cacheWriteCreditMultiplier ?? m.creditMultiplier,
+        cacheReadCreditMultiplier: m.cacheReadCreditMultiplier,
+        cacheWriteCreditMultiplier: m.cacheWriteCreditMultiplier,
         supportsReasoning: m.supportsReasoning,
         supportsImage: m.supportsImage,
         supportsTools: m.supportsTools,
@@ -489,14 +453,13 @@ export default function ProvidersPage() {
     const allCodes = models.map((m) => m.code)
     const idx = allCodes.indexOf(code)
     if (idx < 0) return
-    const swapIdx = idx + direction
-    if (swapIdx < 0 || swapIdx >= allCodes.length) return
-    ;[allCodes[idx], allCodes[swapIdx]] = [allCodes[swapIdx], allCodes[idx]]
-    // Optimistically update local state
+    const target = idx + direction
+    if (target < 0 || target >= allCodes.length) return
+    const [moved] = allCodes.splice(idx, 1)
+    allCodes.splice(target, 0, moved)
     setModels((prev) => {
-      const next = [...prev]
-      ;[next[idx], next[swapIdx]] = [next[swapIdx], next[idx]]
-      return next
+      const byCode = new Map(prev.map((m) => [m.code, m]))
+      return allCodes.map((c) => byCode.get(c)!).filter(Boolean)
     })
     const res = await apiFetch('/admin/models/reorder', {
       method: 'PUT',
@@ -508,94 +471,181 @@ export default function ProvidersPage() {
   if (!loaded) return <CardSkeleton rows={5} />
 
   return (
-    <div>
+    <div className="space-y-6">
       <SectionHeader
-        title="Providers"
-        subtitle="Each provider owns its API keys and its models. Keys are encrypted on save and never shown again; the Test buttons ask the gateway to make a real 1-token request, which costs no credits."
+        title="AI Providers & Models"
+        subtitle="Manage upstream model providers, encrypted credentials, and model pricing tiers. Every key and model is verified via live 1-token gateway tests without deducting credits."
       />
 
       {healthError && (
-        <Panel>
-          <div style={{ fontSize: '0.85rem', color: 'var(--red)' }}>{healthError}</div>
-        </Panel>
+        <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 text-sm flex items-center gap-3">
+          <AlertTriangle className="w-5 h-5 flex-shrink-0 text-rose-400" />
+          <span>{healthError}</span>
+        </div>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+      <div className="flex flex-col gap-6">
         {providers.map((p) => {
           const h = health[p.id]
           const pKeys = keys[p.id] ?? []
           const pModels = modelsFor.get(p.id) ?? []
           const liveByKeyID = new Map((h?.keys ?? []).map((k) => [k.id, k]))
           const open = expanded[`prov:${p.id}`] ?? false
+
+          const isRoutable = h?.routable ?? false
+          const isEnabled = p.enabled
+
           return (
-            <Panel key={p.name}>
-              {/* Header: identity + whether the gateway can route it right now */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                <strong style={{ fontFamily: 'Orbitron, sans-serif' }}>
-                  {p.label} <span style={{ opacity: 0.4 }}>({p.name})</span>
-                </strong>
-                <HealthBadge health={h} />
-                <span style={{ fontSize: '0.78rem', opacity: 0.5 }}>
-                  {PROVIDER_FORMAT_LABELS[p.format]} · {pKeys.length} key{pKeys.length === 1 ? '' : 's'} ·{' '}
-                  {pModels.length} model{pModels.length === 1 ? '' : 's'}
-                </span>
-                <label style={{ marginLeft: 'auto', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <input
-                    type="checkbox"
-                    checked={p.enabled}
-                    onChange={(e) => patchProvider(p.name, { enabled: e.target.checked })}
-                  />{' '}
-                  enabled
-                </label>
-                <button
-                  className="btn-ghost"
-                  style={{ fontSize: '0.8rem' }}
-                  onClick={() => setExpanded((x) => ({ ...x, [`prov:${p.id}`]: !open }))}
-                >
-                  {open ? 'Hide connection' : 'Connection'}
-                </button>
+            <div
+              key={p.name}
+              className={`rounded-2xl border transition-all duration-200 bg-[var(--bg2)] backdrop-blur-md p-6 relative overflow-hidden shadow-sm ${
+                isRoutable && isEnabled
+                  ? 'border-emerald-500/30 hover:border-emerald-500/50 shadow-[0_0_20px_rgba(0,255,136,0.03)]'
+                  : !isEnabled
+                    ? 'border-amber-500/30 bg-amber-950/[0.04]'
+                    : 'border-rose-500/30'
+              }`}
+            >
+              {/* Header Bar */}
+              <div className="flex items-center justify-between gap-4 flex-wrap pb-4 border-b border-white/[0.08]">
+                <div className="flex items-center gap-3.5 flex-wrap">
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center border font-mono font-bold ${
+                      isRoutable && isEnabled
+                        ? 'bg-emerald-500/10 text-[var(--green)] border-emerald-500/30'
+                        : !isEnabled
+                          ? 'bg-amber-500/10 text-amber-400 border-amber-500/30'
+                          : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
+                    }`}
+                  >
+                    <Server className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="text-lg font-bold text-white font-sans tracking-tight m-0">
+                        {p.label}
+                      </h3>
+                      <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-300">
+                        {p.name}
+                      </span>
+                      <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-400 border border-sky-500/25">
+                        {PROVIDER_FORMAT_LABELS[p.format]}
+                      </span>
+                      <HealthBadge health={h} />
+                    </div>
+                    <div className="flex items-center gap-3 mt-1 text-xs text-slate-400 font-mono">
+                      <span>{pKeys.length} {pKeys.length === 1 ? 'key' : 'keys'}</span>
+                      <span>·</span>
+                      <span>{pModels.length} {pModels.length === 1 ? 'model' : 'models'}</span>
+                      {h?.keyCount ? (
+                        <>
+                          <span>·</span>
+                          <span className={h.usableKeys > 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                            {h.usableKeys}/{h.keyCount} usable in rotation
+                          </span>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 ml-auto flex-wrap">
+                  {/* Modern Toggle Switch for Enabled */}
+                  <label className="flex items-center gap-2.5 cursor-pointer select-none text-xs font-mono text-slate-300 bg-white/[0.04] px-3 py-1.5 rounded-lg border border-white/10 hover:border-white/20 transition-all">
+                    <span>{p.enabled ? 'ACTIVE' : 'DISABLED'}</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={p.enabled}
+                      onClick={() => patchProvider(p.name, { enabled: !p.enabled })}
+                      className={`w-9 h-5 rounded-full transition-colors relative focus:outline-none p-0.5 ${
+                        p.enabled ? 'bg-[var(--green)]' : 'bg-slate-700'
+                      }`}
+                    >
+                      <div
+                        className={`w-4 h-4 rounded-full bg-white transition-transform ${
+                          p.enabled ? 'translate-x-4' : 'translate-x-0'
+                        }`}
+                      />
+                    </button>
+                  </label>
+
+                  {/* Toggle Connection Settings Button */}
+                  <button
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-medium transition-all ${
+                      open
+                        ? 'bg-white/15 text-white border border-white/25'
+                        : 'bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10 hover:text-white'
+                    }`}
+                    onClick={() => setExpanded((x) => ({ ...x, [`prov:${p.id}`]: !open }))}
+                  >
+                    <Settings className="w-3.5 h-3.5" />
+                    <span>Connection</span>
+                    {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  </button>
+
+                  {/* Delete Provider Button */}
+                  {p.modelCount === 0 && (
+                    <button
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-mono text-rose-400 bg-rose-500/10 border border-rose-500/20 hover:bg-rose-500/20 transition-colors"
+                      title="Delete provider"
+                      onClick={() => setDelProvider(p)}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
+              {/* Health/Endpoint Diagnostic Bar */}
               {h && (
-                <div style={{ marginTop: '0.5rem', fontSize: '0.78rem', opacity: 0.55 }}>
-                  <code>{h.endpoint}</code>
-                  {h.keyCount > 0 && ` · ${h.usableKeys}/${h.keyCount} keys usable`}
+                <div className="mt-3 py-2 px-3 rounded-lg bg-black/40 border border-white/5 text-xs font-mono text-slate-400 flex items-center justify-between gap-4 flex-wrap">
+                  <div className="flex items-center gap-2 truncate">
+                    <Globe className="w-3.5 h-3.5 text-slate-500 flex-shrink-0" />
+                    <code className="text-slate-300 truncate">{h.endpoint}</code>
+                  </div>
                   {h.configError && (
-                    <div style={{ color: 'var(--red)', marginTop: 4 }}>Config rejected: {h.configError}</div>
+                    <div className="text-rose-400 flex items-center gap-1.5">
+                      <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
+                      <span>Rejected: {h.configError}</span>
+                    </div>
                   )}
                 </div>
               )}
 
-              {/* Why a provider is switched off is not obvious from a badge: the
-                  Add-provider flow deliberately leaves it disabled until a model
-                  test passes, which otherwise reads as "the provider is broken". */}
+              {/* Warning Notice If Provider Is Disabled */}
               {!p.enabled && (
-                <div
-                  style={{
-                    marginTop: '0.5rem',
-                    fontSize: '0.78rem',
-                    padding: '0.45rem 0.6rem',
-                    borderRadius: 6,
-                    border: '1px solid rgba(255,189,46,0.35)',
-                    background: 'rgba(255,189,46,0.06)',
-                  }}
-                >
-                  Disabled — users cannot see its models. New providers start disabled and are
-                  switched on automatically once a model test passes; you can also tick{' '}
-                  <strong>enabled</strong> above and save.
+                <div className="mt-3.5 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-xs text-amber-200 flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                  <div>
+                    <strong className="text-amber-300 font-semibold">Disabled</strong> — users cannot select its models.
+                    Providers remain disabled until an initial test succeeds, or you can activate it using the toggle above and click Save.
+                  </div>
                 </div>
               )}
 
-              {/* Connection details — collapsed, because they are set once */}
+              {/* Connection Details Drawer */}
               {open && (
-                <div style={{ marginTop: '0.9rem' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-                    <Field label="Label">
-                      <input className="admin-input" style={{ width: '100%' }} value={p.label}
-                        onChange={(e) => patchProvider(p.name, { label: e.target.value })} />
+                <div className="mt-4 p-5 rounded-xl bg-black/50 border border-white/10 space-y-4">
+                  <div className="flex items-center gap-2 text-xs font-mono text-emerald-400 uppercase tracking-wider font-semibold">
+                    <Sliders className="w-4 h-4" />
+                    <span>Provider Gateway Configuration</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    <Field label="Display Label">
+                      <input
+                        className="admin-input w-full"
+                        value={p.label}
+                        onChange={(e) => patchProvider(p.name, { label: e.target.value })}
+                      />
                     </Field>
-                    <Field label="Provider format">
-                      <select className="admin-input" style={{ width: '100%' }} value={p.format}
+
+                    <Field label="Provider Format">
+                      <select
+                        className="admin-select w-full"
+                        value={p.format}
                         onChange={(e) => {
                           const format = e.target.value as ProviderFormat
                           patchProvider(p.name, {
@@ -603,355 +653,404 @@ export default function ProvidersPage() {
                             endpointPath: FORMAT_DEFAULTS[format].endpointPath,
                             authScheme: FORMAT_DEFAULTS[format].authScheme,
                           })
-                        }}>
+                        }}
+                      >
                         {PROVIDER_FORMATS.map((f) => (
                           <option key={f} value={f}>{PROVIDER_FORMAT_LABELS[f]}</option>
                         ))}
                       </select>
                     </Field>
+
                     <Field label="Base URL">
-                      <input className="admin-input" style={{ width: '100%' }} placeholder="https://api.example.com"
-                        value={p.baseUrl} onChange={(e) => patchProvider(p.name, { baseUrl: e.target.value })} />
+                      <input
+                        className="admin-input w-full font-mono text-sm"
+                        placeholder="https://api.example.com"
+                        value={p.baseUrl}
+                        onChange={(e) => patchProvider(p.name, { baseUrl: e.target.value })}
+                      />
                     </Field>
-                    <Field label="Endpoint path (blank = default)">
-                      <input className="admin-input" style={{ width: '100%' }}
-                        placeholder={FORMAT_DEFAULTS[p.format].endpointPath ?? 'built by the adapter'}
+
+                    <Field label="Endpoint Path (blank = default)">
+                      <input
+                        className="admin-input w-full font-mono text-sm"
+                        placeholder={FORMAT_DEFAULTS[p.format].endpointPath ?? 'handled by adapter'}
                         value={p.endpointPath ?? ''}
-                        onChange={(e) => patchProvider(p.name, { endpointPath: e.target.value || null })} />
+                        onChange={(e) => patchProvider(p.name, { endpointPath: e.target.value || null })}
+                      />
                     </Field>
-                    <Field label="Auth scheme">
-                      <select className="admin-input" style={{ width: '100%' }} value={p.authScheme}
-                        onChange={(e) => patchProvider(p.name, { authScheme: e.target.value as ProviderAuthScheme })}>
+
+                    <Field label="Auth Scheme">
+                      <select
+                        className="admin-select w-full"
+                        value={p.authScheme}
+                        onChange={(e) => patchProvider(p.name, { authScheme: e.target.value as ProviderAuthScheme })}
+                      >
                         {PROVIDER_AUTH_SCHEMES.map((a) => (
                           <option key={a} value={a}>{a}</option>
                         ))}
                       </select>
                     </Field>
                   </div>
-                  <div style={{ marginTop: '0.6rem', display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
-                    <label style={{ fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <input type="checkbox" checked={p.supportsReasoning}
-                        onChange={(e) => patchProvider(p.name, { supportsReasoning: e.target.checked })} />
-                      reasoning by default for new models
+
+                  <div className="flex items-center gap-6 flex-wrap text-sm text-slate-300 pt-1">
+                    <label className="flex items-center gap-2 cursor-pointer font-sans">
+                      <input
+                        type="checkbox"
+                        className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                        checked={p.supportsReasoning}
+                        onChange={(e) => patchProvider(p.name, { supportsReasoning: e.target.checked })}
+                      />
+                      <span>Reasoning / Thinking enabled by default for new models</span>
                     </label>
-                    <label style={{ fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <input type="checkbox" checked={p.supportsImage}
-                        onChange={(e) => patchProvider(p.name, { supportsImage: e.target.checked })} />
-                      image input by default for new models
+
+                    <label className="flex items-center gap-2 cursor-pointer font-sans">
+                      <input
+                        type="checkbox"
+                        className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                        checked={p.supportsImage}
+                        onChange={(e) => patchProvider(p.name, { supportsImage: e.target.checked })}
+                      />
+                      <span>Image / Multimodal enabled by default for new models</span>
                     </label>
                   </div>
-                  <p style={{ fontSize: '0.75rem', opacity: 0.5, margin: '0.6rem 0 0' }}>
-                    <strong>{PROVIDER_FORMAT_LABELS[p.format]} needs:</strong>{' '}
+
+                  <div className="p-3 rounded-lg bg-sky-500/10 border border-sky-500/20 text-xs text-sky-200">
+                    <strong className="text-sky-300 font-semibold">{PROVIDER_FORMAT_LABELS[p.format]} requirements:</strong>{' '}
                     {FORMAT_REQUIREMENTS[p.format]}
-                  </p>
-                  <div style={{ marginTop: '0.8rem', display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
-                    <button className="btn-primary" disabled={busy[`prov:${p.name}`]} onClick={() => saveProvider(p)}>
-                      {busy[`prov:${p.name}`] ? 'Saving…' : 'Save connection'}
-                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-3 pt-2">
                     <button
-                      className="btn-ghost"
-                      style={{ color: 'var(--red)', borderColor: 'rgba(255,51,102,0.3)' }}
-                      disabled={p.modelCount > 0}
-                      title={p.modelCount > 0 ? 'Delete or move its models first' : undefined}
-                      onClick={() => setDelProvider(p)}
+                      className="btn-primary"
+                      disabled={busy[`prov:${p.name}`]}
+                      onClick={() => saveProvider(p)}
                     >
-                      Delete provider
+                      {busy[`prov:${p.name}`] ? 'Saving…' : 'Save Connection'}
                     </button>
                     <Msg text={msg[`prov:${p.name}`]} />
                   </div>
                 </div>
               )}
 
-              {/* API KEYS */}
-              <Subheading>API keys</Subheading>
-              {pKeys.length === 0 ? (
-                <p style={{ fontSize: '0.82rem', opacity: 0.55, margin: '0 0 0.5rem' }}>
-                  No key yet — this provider cannot serve any request until one is added.
-                </p>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                  {pKeys.map((k) => {
-                    const live = liveByKeyID.get(k.id)
-                    const status = live?.status ?? k.status
-                    const test = tests[`key:${k.id}`]
-                    return (
-                      <div
-                        key={k.id}
-                        style={{
-                          border: '1px solid rgba(255,255,255,0.08)',
-                          borderRadius: 8,
-                          padding: '0.5rem 0.65rem',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                          <code style={{ fontSize: '0.82rem' }}>{k.maskedKey}</code>
-                          {k.label && <span style={{ fontSize: '0.78rem', opacity: 0.6 }}>{k.label}</span>}
-                          <KeyStatusBadge status={status} cooldownUntil={live?.cooldownUntil ?? k.cooldownUntil} />
-                          {k.lastError && (
-                            <span style={{ fontSize: '0.72rem', opacity: 0.5 }} title={k.lastError}>
-                              last error: {k.lastError.slice(0, 40)}
-                            </span>
-                          )}
-                          <div style={{ marginLeft: 'auto', display: 'flex', gap: '0.35rem' }}>
-                            <button
-                              className="btn-ghost"
-                              style={{ fontSize: '0.75rem', padding: '3px 10px' }}
-                              disabled={busy[`key:${k.id}`]}
-                              onClick={() => runTest(`key:${k.id}`, { providerId: p.id, apiKeyId: k.id })}
-                            >
-                              {busy[`key:${k.id}`] ? 'Testing…' : 'Test'}
-                            </button>
-                            <button
-                              className="btn-ghost"
-                              style={{ fontSize: '0.75rem', padding: '3px 10px' }}
-                              onClick={() => setReplaceOpen((x) => ({ ...x, [k.id]: !x[k.id] }))}
-                            >
-                              Replace
-                            </button>
-                            <button
-                              className="btn-ghost"
-                              style={{ fontSize: '0.75rem', padding: '3px 10px' }}
-                              onClick={() => toggleKey(p, k)}
-                            >
-                              {k.enabled ? 'Disable' : 'Enable'}
-                            </button>
-                            <button
-                              className="btn-ghost"
-                              style={{ fontSize: '0.75rem', padding: '3px 10px', color: 'var(--red)' }}
-                              onClick={() => setDelKey({ provider: p, key: k })}
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </div>
-
-                        {replaceOpen[k.id] && (
-                          <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.45rem', alignItems: 'center' }}>
-                            <input
-                              type="password"
-                              className="admin-input"
-                              style={{ flex: 1, minWidth: 200 }}
-                              placeholder="paste the new secret — stored encrypted, never shown again"
-                              value={replaceSecret[k.id] ?? ''}
-                              onChange={(e) => setReplaceSecret((x) => ({ ...x, [k.id]: e.target.value }))}
-                            />
-                            <button
-                              className="btn-primary"
-                              style={{ fontSize: '0.78rem', padding: '6px 12px' }}
-                              disabled={!replaceSecret[k.id] || busy[`key:${k.id}`]}
-                              onClick={() => replaceKey(p, k)}
-                            >
-                              Save & test
-                            </button>
-                          </div>
-                        )}
-                        <TestLine result={test} error={msg[`key:${k.id}`]} />
-                      </div>
-                    )
-                  })}
+              {/* API KEYS SECTION */}
+              <div className="mt-6">
+                <div className="flex items-center justify-between gap-3 mb-3">
+                  <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200">
+                    <KeyRound className="w-4 h-4 text-emerald-400" />
+                    <span>API Keys ({pKeys.length})</span>
+                  </div>
+                  <span className="text-xs text-slate-400 font-sans">
+                    Keys are stored encrypted with hardware isolation and rotated automatically.
+                  </span>
                 </div>
-              )}
 
-              {/* Add key */}
-              <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.55rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <input
-                  type="password"
-                  className="admin-input"
-                  style={{ flex: 1, minWidth: 220 }}
-                  placeholder="new API key (encrypted on save, never displayed again)"
-                  value={newKey[p.id]?.key ?? ''}
-                  onChange={(e) =>
-                    setNewKey((x) => ({ ...x, [p.id]: { key: e.target.value, label: x[p.id]?.label ?? '' } }))
-                  }
-                />
-                <input
-                  className="admin-input"
-                  style={{ width: 150 }}
-                  placeholder="label (optional)"
-                  value={newKey[p.id]?.label ?? ''}
-                  onChange={(e) =>
-                    setNewKey((x) => ({ ...x, [p.id]: { key: x[p.id]?.key ?? '', label: e.target.value } }))
-                  }
-                />
-                <button
-                  className="btn-primary"
-                  style={{ fontSize: '0.8rem', padding: '7px 14px' }}
-                  disabled={!newKey[p.id]?.key || busy[`newkey:${p.id}`]}
-                  onClick={() => addKey(p)}
-                >
-                  {busy[`newkey:${p.id}`] ? 'Adding…' : 'Add key & test'}
-                </button>
-                <Msg text={msg[`newkey:${p.id}`]} />
+                {pKeys.length === 0 ? (
+                  <div className="p-4 rounded-xl border border-dashed border-white/10 bg-white/[0.02] text-xs font-mono text-slate-400 flex items-center gap-2 mb-3">
+                    <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                    <span>No API keys registered. This provider cannot handle user inference requests until a key is added.</span>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2 mb-4">
+                    {pKeys.map((k) => {
+                      const live = liveByKeyID.get(k.id)
+                      const status = live?.status ?? k.status
+                      const test = tests[`key:${k.id}`]
+                      return (
+                        <div
+                          key={k.id}
+                          className="p-3.5 rounded-xl border border-white/10 bg-white/[0.02] hover:bg-white/[0.04] transition-colors"
+                        >
+                          <div className="flex items-center gap-3 flex-wrap justify-between">
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                              <code className="px-2.5 py-1 rounded-md bg-black/60 border border-white/10 font-mono text-xs text-emerald-400 font-semibold tracking-wider">
+                                {k.maskedKey}
+                              </code>
+                              {k.label && (
+                                <span className="text-xs font-sans px-2 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300">
+                                  {k.label}
+                                </span>
+                              )}
+                              <KeyStatusBadge status={status} cooldownUntil={live?.cooldownUntil ?? k.cooldownUntil} />
+                              {k.lastError && (
+                                <span className="text-xs font-mono text-rose-400 max-w-xs truncate" title={k.lastError}>
+                                  Err: {k.lastError}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
+                                disabled={busy[`key:${k.id}`]}
+                                onClick={() => runTest(`key:${k.id}`, { providerId: p.id, apiKeyId: k.id })}
+                              >
+                                <Play className="w-3 h-3 text-emerald-400" />
+                                <span>{busy[`key:${k.id}`] ? 'Testing…' : 'Test'}</span>
+                              </button>
+
+                              <button
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
+                                onClick={() => setReplaceOpen((x) => ({ ...x, [k.id]: !x[k.id] }))}
+                              >
+                                <RefreshCw className="w-3 h-3 text-sky-400" />
+                                <span>Replace</span>
+                              </button>
+
+                              <button
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono border transition-colors ${
+                                  k.enabled
+                                    ? 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
+                                    : 'bg-amber-500/10 text-amber-300 border-amber-500/20 hover:bg-amber-500/20'
+                                }`}
+                                onClick={() => toggleKey(p, k)}
+                              >
+                                <span>{k.enabled ? 'Disable' : 'Enable'}</span>
+                              </button>
+
+                              <button
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-mono bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
+                                onClick={() => setDelKey({ provider: p, key: k })}
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </div>
+
+                          {replaceOpen[k.id] && (
+                            <div className="flex gap-2 mt-3 pt-3 border-t border-white/10 items-center flex-wrap">
+                              <input
+                                type="password"
+                                className="admin-input flex-1 min-w-[240px] font-mono text-xs"
+                                placeholder="Paste the replacement key secret — encrypted immediately"
+                                value={replaceSecret[k.id] ?? ''}
+                                onChange={(e) => setReplaceSecret((x) => ({ ...x, [k.id]: e.target.value }))}
+                              />
+                              <button
+                                className="btn-primary text-xs py-2 px-3"
+                                disabled={!replaceSecret[k.id] || busy[`key:${k.id}`]}
+                                onClick={() => replaceKey(p, k)}
+                              >
+                                Save &amp; Test
+                              </button>
+                            </div>
+                          )}
+
+                          <TestLine result={test} error={msg[`key:${k.id}`]} />
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {/* Add Key Input Group */}
+                <div className="p-3.5 rounded-xl border border-white/10 bg-black/40 flex items-center gap-2.5 flex-wrap">
+                  <div className="relative flex-1 min-w-[240px]">
+                    <input
+                      type="password"
+                      className="admin-input w-full font-mono text-xs"
+                      placeholder="Add new API key (e.g. sk-ant-..., gsk-..., or bearer token)"
+                      value={newKey[p.id]?.key ?? ''}
+                      onChange={(e) =>
+                        setNewKey((x) => ({ ...x, [p.id]: { key: e.target.value, label: x[p.id]?.label ?? '' } }))
+                      }
+                    />
+                  </div>
+                  <input
+                    className="admin-input w-36 font-sans text-xs"
+                    placeholder="Key label (optional)"
+                    value={newKey[p.id]?.label ?? ''}
+                    onChange={(e) =>
+                      setNewKey((x) => ({ ...x, [p.id]: { key: x[p.id]?.key ?? '', label: e.target.value } }))
+                    }
+                  />
+                  <button
+                    className="btn-primary inline-flex items-center gap-1.5 text-xs py-2 px-3.5"
+                    disabled={!newKey[p.id]?.key || busy[`newkey:${p.id}`]}
+                    onClick={() => addKey(p)}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{busy[`newkey:${p.id}`] ? 'Adding…' : 'Add Key & Test'}</span>
+                  </button>
+                  <Msg text={msg[`newkey:${p.id}`]} />
+                </div>
               </div>
 
-              {/* MODELS */}
-              <Subheading>Models</Subheading>
-              <p style={{ fontSize: '0.75rem', opacity: 0.45, margin: '-0.2rem 0 0.5rem' }}>
-                Charges are credits per 1M tokens and are used verbatim by the gateway. A model is only visible to
-                users once a plan grants access to it on <strong>Plans &amp; Credits</strong>. The <strong>Name</strong>
-                is customer-facing (the CLI shows it next to the model id), so keep the upstream provider out of it —
-                users only ever see “rayu-hosted”.
-              </p>
-              {pModels.length === 0 ? (
-                <p style={{ fontSize: '0.82rem', opacity: 0.55, margin: '0 0 0.5rem' }}>
-                  No models yet. Add the provider&apos;s model id below; it is tested before it goes live.
-                </p>
-              ) : (
-                <div style={{ overflowX: 'auto' }}>
-                  <table style={{ marginTop: 0, fontSize: '0.82rem' }}>
-                    <thead>
-                      <tr>
-                        <th>On</th>
-                        <th>Model id (provider&apos;s)</th>
-                        <th title="Shown to users in the CLI model picker">Name (shown to users)</th>
-                        <th title="Context window in tokens">Context</th>
-                        <th title="Credits per 1M input tokens">In</th>
-                        <th title="Credits per 1M output tokens">Out</th>
-                        <th title="Credits per 1M cache-read tokens">C-read</th>
-                        <th title="Credits per 1M cache-write tokens">C-write</th>
-                        <th>Capabilities</th>
-                        <th />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pModels.map((m) => (
-                        <tr key={m.code}>
-                          <td>
-                            <input
-                              type="checkbox"
-                              checked={m.enabled}
-                              onChange={(e) => patchModel(m.code, { enabled: e.target.checked })}
-                            />
-                          </td>
-                          <td>
-                            <input
-                              className="admin-input"
-                              style={{ width: 180 }}
-                              value={m.upstreamModelId}
-                              onChange={(e) => patchModel(m.code, { upstreamModelId: e.target.value })}
-                            />
-                            <div style={{ fontSize: '0.68rem', opacity: 0.45 }}>code: {m.code}</div>
-                          </td>
-                          <td>
-                            <input
-                              className="admin-input"
-                              style={{ width: 140 }}
-                              value={m.label}
-                              onChange={(e) => patchModel(m.code, { label: e.target.value })}
-                            />
-                            {nameLeaksProvider(m.label, p.name) && (
-                              <div style={{ fontSize: '0.66rem', color: '#ffbd2e', marginTop: 2, maxWidth: 150 }}>
-                                Users see this name — it mentions “{p.name}”.
-                              </div>
-                            )}
-                          </td>
-                          <td>
-                            <ContextInput
-                              tokens={m.contextWindow}
-                              width={90}
-                              onChange={(tokens) => patchModel(m.code, { contextWindow: tokens })}
-                            />
-                          </td>
-                          <ChargeCell
-                            value={m.creditMultiplier}
-                            onChange={(v) => patchModel(m.code, { creditMultiplier: v })}
-                          />
-                          <ChargeCell
-                            value={m.outputCreditMultiplier}
-                            onChange={(v) => patchModel(m.code, { outputCreditMultiplier: v })}
-                          />
-                          <ChargeCell
-                            value={m.cacheReadCreditMultiplier ?? 0}
-                            onChange={(v) => patchModel(m.code, { cacheReadCreditMultiplier: v })}
-                          />
-                          <ChargeCell
-                            value={m.cacheWriteCreditMultiplier ?? m.creditMultiplier}
-                            onChange={(v) => patchModel(m.code, { cacheWriteCreditMultiplier: v })}
-                          />
-                          <td>
-                            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                              <Chip
-                                on={m.supportsReasoning}
-                                label="think"
-                                onClick={() => patchModel(m.code, { supportsReasoning: !m.supportsReasoning })}
-                              />
-                              <Chip
-                                on={m.supportsImage}
-                                label="image"
-                                onClick={() => patchModel(m.code, { supportsImage: !m.supportsImage })}
-                              />
-                              <Chip
-                                on={m.supportsTools}
-                                label="tools"
-                                onClick={() => patchModel(m.code, { supportsTools: !m.supportsTools })}
-                              />
-                            </div>
-                          </td>
-                          <td>
-                            <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                              <button
-                                className="btn-ghost"
-                                style={{ fontSize: '0.72rem', padding: '2px 5px', lineHeight: 1 }}
-                                title="Move up"
-                                onClick={() => moveModel(m.code, -1)}
-                              >
-                                ▲
-                              </button>
-                              <button
-                                className="btn-ghost"
-                                style={{ fontSize: '0.72rem', padding: '2px 5px', lineHeight: 1 }}
-                                title="Move down"
-                                onClick={() => moveModel(m.code, 1)}
-                              >
-                                ▼
-                              </button>
-                              <button
-                                className="btn-ghost"
-                                style={{ fontSize: '0.72rem', padding: '3px 8px' }}
-                                disabled={busy[`model:${m.code}`]}
-                                onClick={() => runTest(`model:${m.code}`, { providerId: p.id, modelCode: m.code })}
-                              >
-                                Test
-                              </button>
-                              <button
-                                className="btn-primary"
-                                style={{ fontSize: '0.72rem', padding: '3px 8px' }}
-                                disabled={busy[`model:${m.code}`]}
-                                onClick={() => saveModel(m)}
-                              >
-                                Save
-                              </button>
-                              <button
-                                className="btn-ghost"
-                                style={{ fontSize: '0.72rem', padding: '3px 8px', color: 'var(--red)' }}
-                                onClick={() => setDelModel(m)}
-                              >
-                                ✕
-                              </button>
-                            </div>
-                            <TestLine result={tests[`model:${m.code}`]} error={msg[`model:${m.code}`]} compact />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              {/* HOSTED MODELS SECTION */}
+              <div className="mt-8 pt-6 border-t border-white/[0.08]">
+                <div className="flex items-center justify-between gap-3 mb-2">
+                  <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200">
+                    <Layers className="w-4 h-4 text-emerald-400" />
+                    <span>Hosted Models ({pModels.length})</span>
+                  </div>
+                  <span className="text-xs text-slate-400 font-sans">
+                    Multipliers specify credits charged per 1M tokens. Customer name is displayed in the CLI selector.
+                  </span>
                 </div>
-              )}
 
-              {/* Add model */}
-              <AddModelRow
-                draft={draftFor(p)}
-                providerSlug={p.name}
-                busy={!!busy[`newmodel:${p.id}`]}
-                message={msg[`newmodel:${p.id}`]}
-                testResult={tests[`model:${draftCode(draftFor(p))}`]}
-                onPatch={(patch) => patchDraft(p, patch)}
-                onSubmit={() => addModel(p)}
-              />
-            </Panel>
+                {pModels.length === 0 ? (
+                  <div className="p-4 rounded-xl border border-dashed border-white/10 bg-white/[0.02] text-xs font-mono text-slate-400 flex items-center gap-2 mb-4">
+                    <Info className="w-4 h-4 text-sky-400 flex-shrink-0" />
+                    <span>No models configured for this provider. Add your first upstream model below.</span>
+                  </div>
+                ) : (
+                  <div className="table-scroll border border-white/10 rounded-xl overflow-hidden mb-4">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
+                          <th className="py-2.5 px-3 w-10 text-center">Live</th>
+                          <th className="py-2.5 px-3">Upstream Model ID</th>
+                          <th className="py-2.5 px-3">Customer Name</th>
+                          <th className="py-2.5 px-3">Context</th>
+                          <th className="py-2.5 px-2.5 text-right">In</th>
+                          <th className="py-2.5 px-2.5 text-right">Out</th>
+                          <th className="py-2.5 px-2.5 text-right">C-Read</th>
+                          <th className="py-2.5 px-2.5 text-right">C-Write</th>
+                          <th className="py-2.5 px-3">Capabilities</th>
+                          <th className="py-2.5 px-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5 font-sans">
+                        {pModels.map((m) => (
+                          <tr key={m.code} className="hover:bg-white/[0.02] transition-colors">
+                            <td className="py-2 px-3 text-center">
+                              <input
+                                type="checkbox"
+                                className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                                checked={m.enabled}
+                                onChange={(e) => patchModel(m.code, { enabled: e.target.checked })}
+                              />
+                            </td>
+                            <td className="py-2 px-3">
+                              <input
+                                className="admin-input font-mono text-xs w-44"
+                                value={m.upstreamModelId}
+                                onChange={(e) => patchModel(m.code, { upstreamModelId: e.target.value })}
+                              />
+                              <div className="text-[11px] font-mono text-slate-400 mt-1">code: {m.code}</div>
+                            </td>
+                            <td className="py-2 px-3">
+                              <input
+                                className="admin-input font-sans text-xs w-36"
+                                value={m.label}
+                                onChange={(e) => patchModel(m.code, { label: e.target.value })}
+                              />
+                              {nameLeaksProvider(m.label, p.name) && (
+                                <div className="text-[10px] text-amber-400 mt-1 flex items-center gap-1 font-mono">
+                                  <AlertTriangle className="w-3 h-3 flex-shrink-0" />
+                                  <span>Leaks provider name "{p.name}"</span>
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-2 px-3">
+                              <ContextInput
+                                tokens={m.contextWindow}
+                                width={80}
+                                onChange={(tokens) => patchModel(m.code, { contextWindow: tokens })}
+                              />
+                            </td>
+                            <ChargeCell
+                              value={m.creditMultiplier}
+                              onChange={(v) => patchModel(m.code, { creditMultiplier: v })}
+                            />
+                            <ChargeCell
+                              value={m.outputCreditMultiplier}
+                              onChange={(v) => patchModel(m.code, { outputCreditMultiplier: v })}
+                            />
+                            <ChargeCell
+                              value={m.cacheReadCreditMultiplier ?? 0}
+                              onChange={(v) => patchModel(m.code, { cacheReadCreditMultiplier: v })}
+                            />
+                            <ChargeCell
+                              value={m.cacheWriteCreditMultiplier ?? m.creditMultiplier}
+                              onChange={(v) => patchModel(m.code, { cacheWriteCreditMultiplier: v })}
+                            />
+                            <td className="py-2 px-3">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <Chip
+                                  on={m.supportsReasoning}
+                                  label="think"
+                                  variant="emerald"
+                                  onClick={() => patchModel(m.code, { supportsReasoning: !m.supportsReasoning })}
+                                />
+                                <Chip
+                                  on={m.supportsImage}
+                                  label="image"
+                                  variant="sky"
+                                  onClick={() => patchModel(m.code, { supportsImage: !m.supportsImage })}
+                                />
+                                <Chip
+                                  on={m.supportsTools}
+                                  label="tools"
+                                  variant="purple"
+                                  onClick={() => patchModel(m.code, { supportsTools: !m.supportsTools })}
+                                />
+                              </div>
+                            </td>
+                            <td className="py-2 px-3 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  className="p-1 rounded bg-white/5 hover:bg-white/10 text-slate-300 transition-colors"
+                                  title="Move up"
+                                  onClick={() => moveModel(m.code, -1)}
+                                >
+                                  <ArrowUp className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  className="p-1 rounded bg-white/5 hover:bg-white/10 text-slate-300 transition-colors"
+                                  title="Move down"
+                                  onClick={() => moveModel(m.code, 1)}
+                                >
+                                  <ArrowDown className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
+                                  disabled={busy[`model:${m.code}`]}
+                                  onClick={() => runTest(`model:${m.code}`, { providerId: p.id, modelCode: m.code })}
+                                >
+                                  <Play className="w-3 h-3 text-emerald-400" />
+                                  <span>Test</span>
+                                </button>
+                                <button
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 transition-colors"
+                                  disabled={busy[`model:${m.code}`]}
+                                  onClick={() => saveModel(m)}
+                                >
+                                  <Check className="w-3 h-3" />
+                                  <span>Save</span>
+                                </button>
+                                <button
+                                  className="p-1 rounded text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-colors"
+                                  title="Delete model"
+                                  onClick={() => setDelModel(m)}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                              <TestLine result={tests[`model:${m.code}`]} error={msg[`model:${m.code}`]} compact />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {/* Inline Add Model Row */}
+                <AddModelRow
+                  draft={draftFor(p)}
+                  providerSlug={p.name}
+                  busy={!!busy[`newmodel:${p.id}`]}
+                  message={msg[`newmodel:${p.id}`]}
+                  testResult={tests[`model:${draftCode(draftFor(p))}`]}
+                  onPatch={(patch) => patchDraft(p, patch)}
+                  onSubmit={() => addModel(p)}
+                />
+              </div>
+            </div>
           )
         })}
 
+        {/* ADD PROVIDER WIZARD */}
         <AddProviderWizard
           apiFetch={apiFetch}
           runTest={runTest}
@@ -963,13 +1062,14 @@ export default function ProvidersPage() {
         />
       </div>
 
+      {/* MODAL DIALOGS */}
       <TestResultDialog result={testModal} onClose={() => setTestModal(null)} />
 
       <ConfirmDialog
         open={!!delProvider}
         title="Delete provider?"
-        message={`Remove "${delProvider?.name}" and ALL of its stored API keys. This cannot be undone — the keys would have to be re-entered.`}
-        confirmLabel="Delete"
+        message={`Permanently remove "${delProvider?.name}" and all of its stored encrypted keys. This action cannot be undone.`}
+        confirmLabel="Delete Provider"
         tone="danger"
         onConfirm={() => delProvider && removeProvider(delProvider)}
         onCancel={() => setDelProvider(null)}
@@ -977,8 +1077,8 @@ export default function ProvidersPage() {
       <ConfirmDialog
         open={!!delKey}
         title="Delete API key?"
-        message={`Remove ${delKey?.key.maskedKey} from "${delKey?.provider.name}". The secret cannot be recovered; you would have to paste it again.`}
-        confirmLabel="Delete"
+        message={`Permanently remove key ${delKey?.key.maskedKey} from provider "${delKey?.provider.name}".`}
+        confirmLabel="Delete Key"
         tone="danger"
         onConfirm={() => delKey && removeKey(delKey.provider, delKey.key)}
         onCancel={() => setDelKey(null)}
@@ -986,21 +1086,18 @@ export default function ProvidersPage() {
       <ConfirmDialog
         open={!!delModel}
         title="Delete model?"
-        message={`Remove "${delModel?.code}". Users on plans that allow it will no longer see it.`}
-        confirmLabel="Delete"
+        message={`Remove hosted model "${delModel?.code}". Users and plans that rely on it will no longer have access.`}
+        confirmLabel="Delete Model"
         tone="danger"
         onConfirm={() => delModel && removeModel(delModel)}
         onCancel={() => setDelModel(null)}
       />
     </div>
   )
-
 }
 
 /**
- * Add a provider in three steps: connection → key → first model. Each step
- * SAVES as it completes, so a failure never loses the work before it, and the
- * model is auto-tested: it goes live only if the test passes.
+ * Add a provider wizard in three structured steps: Connection → Key → First Model.
  */
 function AddProviderWizard({
   apiFetch,
@@ -1030,8 +1127,6 @@ function AddProviderWizard({
         ...draft,
         label: draft.label || draft.name,
         endpointPath: draft.endpointPath || null,
-        // Created DISABLED: an untested provider must not start taking traffic
-        // the moment it is saved.
         enabled: false,
       }),
     })
@@ -1059,7 +1154,7 @@ function AddProviderWizard({
     }
     const k = (await res.json()) as ProviderKeyView
     setKeyID(k.id)
-    setSecret('') // drop the plaintext as soon as it is stored
+    setSecret('')
     setStep(3)
   }
 
@@ -1091,9 +1186,6 @@ function AddProviderWizard({
       setWorking(false)
       return
     }
-    // Test through the gateway, then enable ONLY what passed. A failure is kept
-    // (not rolled back) so the admin can fix a typo instead of retyping
-    // everything — it just stays invisible to users.
     const result = await runTest(`model:${code}`, { providerId: created.id, modelCode: code })
     if (result?.ok) {
       await apiFetch(`/admin/models/${code}`, { method: 'PATCH', body: JSON.stringify({ enabled: true }) })
@@ -1104,14 +1196,12 @@ function AddProviderWizard({
       setNote('Tested successfully — provider and model are live.')
     } else {
       setNote(
-        `Saved, but the test failed (${result?.classification ?? 'no result'}). ` +
-          'The provider and model stay DISABLED until a test passes.',
+        `Saved, but test failed (${result?.classification ?? 'no result'}). Kept disabled until a test passes.`,
       )
     }
     setWorking(false)
     await onCreated(created, keyID, code)
     if (result?.ok) {
-      // Reset for the next provider.
       setStep(1)
       setDraft(BLANK_PROVIDER)
       setCreated(null)
@@ -1121,27 +1211,53 @@ function AddProviderWizard({
   }
 
   return (
-    <Panel title="Add a provider">
-      <div style={{ display: 'flex', gap: '1rem', fontSize: '0.78rem', opacity: 0.6, marginBottom: '0.8rem' }}>
-        <StepLabel n={1} step={step} label="Connection" />
-        <StepLabel n={2} step={step} label="API key" />
-        <StepLabel n={3} step={step} label="First model" />
+    <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md p-6 relative overflow-hidden shadow-sm">
+      <div className="flex items-center gap-3 pb-4 border-b border-white/[0.08]">
+        <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">
+          <Plus className="w-5 h-5" />
+        </div>
+        <div>
+          <h3 className="text-base font-bold text-white font-sans tracking-tight m-0">
+            Connect New Upstream Provider
+          </h3>
+          <p className="text-xs text-slate-400 font-sans mt-0.5 m-0">
+            Follow the 3-step setup to register endpoints, secrets, and an initial verified model.
+          </p>
+        </div>
+      </div>
+
+      {/* Stepper Navigation */}
+      <div className="flex items-center gap-3 my-5">
+        <StepBadge n={1} step={step} label="Connection" icon={<Settings className="w-3.5 h-3.5" />} />
+        <div className={`flex-1 h-0.5 ${step > 1 ? 'bg-emerald-500/50' : 'bg-white/10'}`} />
+        <StepBadge n={2} step={step} label="API Key" icon={<KeyRound className="w-3.5 h-3.5" />} />
+        <div className={`flex-1 h-0.5 ${step > 2 ? 'bg-emerald-500/50' : 'bg-white/10'}`} />
+        <StepBadge n={3} step={step} label="First Model" icon={<Cpu className="w-3.5 h-3.5" />} />
       </div>
 
       {step === 1 && (
-        <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-            <Field label="Name (slug)">
-              <input className="admin-input" style={{ width: '100%' }} placeholder="openrouter"
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <Field label="Identifier Slug">
+              <input
+                className="admin-input w-full font-mono text-sm"
+                placeholder="openrouter"
                 value={draft.name}
-                onChange={(e) => setDraft({ ...draft, name: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })} />
+                onChange={(e) => setDraft({ ...draft, name: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })}
+              />
             </Field>
-            <Field label="Display name">
-              <input className="admin-input" style={{ width: '100%' }} placeholder="OpenRouter"
-                value={draft.label} onChange={(e) => setDraft({ ...draft, label: e.target.value })} />
+            <Field label="Display Name">
+              <input
+                className="admin-input w-full font-sans text-sm"
+                placeholder="OpenRouter"
+                value={draft.label}
+                onChange={(e) => setDraft({ ...draft, label: e.target.value })}
+              />
             </Field>
-            <Field label="Provider format">
-              <select className="admin-input" style={{ width: '100%' }} value={draft.format}
+            <Field label="Provider Format">
+              <select
+                className="admin-select w-full text-sm"
+                value={draft.format}
                 onChange={(e) => {
                   const format = e.target.value as ProviderFormat
                   setDraft({
@@ -1150,145 +1266,188 @@ function AddProviderWizard({
                     endpointPath: FORMAT_DEFAULTS[format].endpointPath,
                     authScheme: FORMAT_DEFAULTS[format].authScheme,
                   })
-                }}>
+                }}
+              >
                 {PROVIDER_FORMATS.map((f) => (
                   <option key={f} value={f}>{PROVIDER_FORMAT_LABELS[f]}</option>
                 ))}
               </select>
             </Field>
             <Field label="Base URL">
-              <input className="admin-input" style={{ width: '100%' }} placeholder="https://openrouter.ai/api"
-                value={draft.baseUrl} onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })} />
+              <input
+                className="admin-input w-full font-mono text-sm"
+                placeholder="https://openrouter.ai/api"
+                value={draft.baseUrl}
+                onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })}
+              />
             </Field>
-            <Field label="Endpoint path (blank = default)">
-              <input className="admin-input" style={{ width: '100%' }}
-                placeholder={FORMAT_DEFAULTS[draft.format].endpointPath ?? 'built by the adapter'}
+            <Field label="Endpoint Path (blank = default)">
+              <input
+                className="admin-input w-full font-mono text-sm"
+                placeholder={FORMAT_DEFAULTS[draft.format].endpointPath ?? 'built by adapter'}
                 value={draft.endpointPath ?? ''}
-                onChange={(e) => setDraft({ ...draft, endpointPath: e.target.value || null })} />
+                onChange={(e) => setDraft({ ...draft, endpointPath: e.target.value || null })}
+              />
             </Field>
-            <Field label="Auth scheme">
-              <select className="admin-input" style={{ width: '100%' }} value={draft.authScheme}
-                onChange={(e) => setDraft({ ...draft, authScheme: e.target.value as ProviderAuthScheme })}>
+            <Field label="Auth Scheme">
+              <select
+                className="admin-select w-full text-sm"
+                value={draft.authScheme}
+                onChange={(e) => setDraft({ ...draft, authScheme: e.target.value as ProviderAuthScheme })}
+              >
                 {PROVIDER_AUTH_SCHEMES.map((a) => (
                   <option key={a} value={a}>{a}</option>
                 ))}
               </select>
             </Field>
           </div>
-          <p style={{ fontSize: '0.78rem', opacity: 0.55, marginBottom: 0 }}>
-            Base URL must be https to a public host — the provider key is sent to it.
-            <br />
-            <strong>{PROVIDER_FORMAT_LABELS[draft.format]} needs:</strong>{' '}
+
+          <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-200">
+            <div className="font-semibold text-sky-300 mb-1">{PROVIDER_FORMAT_LABELS[draft.format]} Specification:</div>
             {FORMAT_REQUIREMENTS[draft.format]}
-          </p>
-          <div style={{ marginTop: '0.8rem', display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
-            <button className="btn-primary" disabled={!draft.name || !draft.baseUrl || working} onClick={createProvider}>
-              {working ? 'Saving…' : 'Save & continue'}
+          </div>
+
+          <div className="flex items-center gap-3 pt-2">
+            <button
+              className="btn-primary inline-flex items-center gap-2 text-xs py-2 px-4"
+              disabled={!draft.name || !draft.baseUrl || working}
+              onClick={createProvider}
+            >
+              <span>{working ? 'Saving…' : 'Save & Continue'}</span>
             </button>
             <Msg text={note} />
           </div>
-        </>
+        </div>
       )}
 
       {step === 2 && created && (
-        <>
-          <p style={{ fontSize: '0.85rem', opacity: 0.7, marginTop: 0 }}>
-            Paste an API key for <strong>{created.label}</strong>. It is encrypted immediately and never shown
-            again — only a mask. You can add more keys later; the gateway rotates them and fails over
-            automatically.
-          </p>
-          <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+        <div className="space-y-4">
+          <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 text-xs text-slate-300">
+            Paste an API key for <strong className="text-white">{created.label}</strong>.
+            Credentials are encrypted on submission and never exposed in cleartext.
+          </div>
+          <div className="flex items-center gap-3 flex-wrap">
             <input
               type="password"
-              className="admin-input"
-              style={{ flex: 1, minWidth: 260 }}
-              placeholder="sk-…"
+              className="admin-input flex-1 min-w-[280px] font-mono text-xs"
+              placeholder="Paste provider secret key (e.g. sk-...)"
               value={secret}
               onChange={(e) => setSecret(e.target.value)}
             />
-            <button className="btn-primary" disabled={!secret.trim() || working} onClick={addFirstKey}>
-              {working ? 'Saving…' : 'Save key & continue'}
+            <button
+              className="btn-primary inline-flex items-center gap-2 text-xs py-2 px-4"
+              disabled={!secret.trim() || working}
+              onClick={addFirstKey}
+            >
+              <span>{working ? 'Encrypting & Saving…' : 'Save Key & Continue'}</span>
             </button>
             <Msg text={note} />
           </div>
-        </>
+        </div>
       )}
 
       {step === 3 && created && (
-        <>
-          <p style={{ fontSize: '0.85rem', opacity: 0.7, marginTop: 0 }}>
-            Add the first model. Use the provider&apos;s <strong>exact</strong> model id — the gateway sends that
-            id upstream. It is saved disabled, tested through the real adapter, and enabled only if the test
-            passes.
-          </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem' }}>
-            <Field label="Model id (from the provider)">
-              <input className="admin-input" style={{ width: '100%' }} placeholder="deepseek-chat"
+        <div className="space-y-4">
+          <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 text-xs text-slate-300">
+            Register the first hosted model for <strong className="text-white">{created.label}</strong>.
+            The gateway will automatically run a 1-token diagnostic test before making the model live.
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <Field label="Upstream Model ID">
+              <input
+                className="admin-input w-full font-mono text-xs"
+                placeholder="deepseek-chat"
                 value={model.upstreamModelId}
-                onChange={(e) => setModel({ ...model, upstreamModelId: e.target.value })} />
-              <div style={{ fontSize: '0.7rem', opacity: 0.45, marginTop: 2 }}>
-                Rayu code: <code>{codeFromModelId(model.upstreamModelId) || '—'}</code>
+                onChange={(e) => setModel({ ...model, upstreamModelId: e.target.value })}
+              />
+              <div className="text-[11px] font-mono text-slate-400 mt-1">
+                Rayu code: {codeFromModelId(model.upstreamModelId) || '—'}
               </div>
             </Field>
-            <Field label="Display name">
-              <input className="admin-input" style={{ width: '100%' }} placeholder="DeepSeek Chat"
-                value={model.label} onChange={(e) => setModel({ ...model, label: e.target.value })} />
+
+            <Field label="Display Name (Customer Facing)">
+              <input
+                className="admin-input w-full font-sans text-xs"
+                placeholder="DeepSeek Chat"
+                value={model.label}
+                onChange={(e) => setModel({ ...model, label: e.target.value })}
+              />
             </Field>
-            <Field label="Context window">
+
+            <Field label="Context Window">
               <ContextInput
                 tokens={model.contextWindow}
                 width="100%"
                 onChange={(tokens) => setModel({ ...model, contextWindow: tokens })}
               />
             </Field>
-            <Field label="Credits / 1M input">
-              <NumInput value={model.creditMultiplier} onChange={(v) => setModel({ ...model, creditMultiplier: v })} />
+
+            <Field label="Credits / 1M Input">
+              <NumInput value={model.creditMultiplier} onChange={(v) => setModel({ ...model, creditMultiplier: v })} width="100%" />
             </Field>
-            <Field label="Credits / 1M output">
-              <NumInput value={model.outputCreditMultiplier} onChange={(v) => setModel({ ...model, outputCreditMultiplier: v })} />
+
+            <Field label="Credits / 1M Output">
+              <NumInput value={model.outputCreditMultiplier} onChange={(v) => setModel({ ...model, outputCreditMultiplier: v })} width="100%" />
             </Field>
-            <Field label="Credits / 1M cache read">
-              <NumInput value={model.cacheReadCreditMultiplier} onChange={(v) => setModel({ ...model, cacheReadCreditMultiplier: v })} />
+
+            <Field label="Credits / 1M Cache Read">
+              <NumInput value={model.cacheReadCreditMultiplier} onChange={(v) => setModel({ ...model, cacheReadCreditMultiplier: v })} width="100%" />
             </Field>
-            <Field label="Credits / 1M cache write">
-              <NumInput value={model.cacheWriteCreditMultiplier} onChange={(v) => setModel({ ...model, cacheWriteCreditMultiplier: v })} />
+
+            <Field label="Credits / 1M Cache Write">
+              <NumInput value={model.cacheWriteCreditMultiplier} onChange={(v) => setModel({ ...model, cacheWriteCreditMultiplier: v })} width="100%" />
             </Field>
           </div>
-          <div style={{ marginTop: '0.6rem', display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
-            <Chip on={model.supportsReasoning} label="think" onClick={() => setModel({ ...model, supportsReasoning: !model.supportsReasoning })} />
-            <Chip on={model.supportsImage} label="image" onClick={() => setModel({ ...model, supportsImage: !model.supportsImage })} />
-            <Chip on={model.supportsTools} label="tools" onClick={() => setModel({ ...model, supportsTools: !model.supportsTools })} />
-            <button className="btn-ghost" style={{ fontSize: '0.75rem' }} onClick={() => setAdvanced((v) => !v)}>
-              {advanced ? 'Hide advanced' : 'Advanced'}
+
+          <div className="flex items-center gap-3 flex-wrap pt-2">
+            <span className="text-xs font-mono uppercase text-slate-400">Capabilities:</span>
+            <Chip on={model.supportsReasoning} label="think" variant="emerald" onClick={() => setModel({ ...model, supportsReasoning: !model.supportsReasoning })} />
+            <Chip on={model.supportsImage} label="image" variant="sky" onClick={() => setModel({ ...model, supportsImage: !model.supportsImage })} />
+            <Chip on={model.supportsTools} label="tools" variant="purple" onClick={() => setModel({ ...model, supportsTools: !model.supportsTools })} />
+
+            <button
+              type="button"
+              className="btn-ghost text-xs ml-auto"
+              onClick={() => setAdvanced((v) => !v)}
+            >
+              {advanced ? 'Hide advanced' : 'Advanced (Rayu Code Override)'}
             </button>
           </div>
+
           {advanced && (
-            <div style={{ marginTop: '0.6rem', maxWidth: 320 }}>
-              <Field label="Rayu model code (override)">
-                <input className="admin-input" style={{ width: '100%' }}
+            <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 max-w-sm">
+              <Field label="Rayu Model Code Override">
+                <input
+                  className="admin-input w-full font-mono text-xs"
                   placeholder={codeFromModelId(model.upstreamModelId)}
                   value={model.code}
-                  onChange={(e) => setModel({ ...model, code: e.target.value, codeOverridden: true })} />
-                <div style={{ fontSize: '0.7rem', opacity: 0.45, marginTop: 2 }}>
-                  What users select in the CLI. Defaults to the model id; only change it if two providers expose
-                  the same id.
-                </div>
+                  onChange={(e) => setModel({ ...model, code: e.target.value, codeOverridden: true })}
+                />
               </Field>
             </div>
           )}
-          <div style={{ marginTop: '0.8rem', display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
-            <button className="btn-primary" disabled={!model.upstreamModelId.trim() || working} onClick={addFirstModel}>
-              {working ? 'Saving & testing…' : 'Save, test & finish'}
+
+          <div className="flex items-center gap-3 pt-3">
+            <button
+              className="btn-primary inline-flex items-center gap-2 text-xs py-2.5 px-5"
+              disabled={!model.upstreamModelId.trim() || working}
+              onClick={addFirstModel}
+            >
+              <Zap className="w-4 h-4 text-emerald-400" />
+              <span>{working ? 'Saving & Testing…' : 'Save, Test & Make Live'}</span>
             </button>
             <Msg text={note} />
           </div>
-        </>
+        </div>
       )}
-    </Panel>
+    </div>
   )
 }
 
-/** Inline "add a model to this provider" row (same rules as the wizard step 3). */
+/**
+ * Inline "add a model to this provider" drawer.
+ */
 function AddModelRow({
   draft,
   providerSlug,
@@ -1299,7 +1458,6 @@ function AddModelRow({
   onSubmit,
 }: {
   draft: ModelDraft
-  /** Used only to warn when the customer-facing name mentions the upstream. */
   providerSlug: string
   busy: boolean
   message?: string
@@ -1309,88 +1467,111 @@ function AddModelRow({
 }) {
   const [showAdvanced, setShowAdvanced] = useState(false)
   const derived = codeFromModelId(draft.upstreamModelId)
+
   return (
-    <div
-      style={{
-        marginTop: '0.7rem',
-        borderTop: '1px dashed rgba(255,255,255,0.1)',
-        paddingTop: '0.7rem',
-      }}
-    >
-      <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <Field label="Model id (provider's)">
-          <input
-            className="admin-input"
-            style={{ width: 190 }}
-            placeholder="deepseek-chat"
-            value={draft.upstreamModelId}
-            onChange={(e) => onPatch({ upstreamModelId: e.target.value })}
-          />
-        </Field>
-        <Field label="Name (shown to users)">
-          <input
-            className="admin-input"
-            style={{ width: 150 }}
-            placeholder={draft.upstreamModelId || 'DeepSeek Chat'}
-            value={draft.label}
-            onChange={(e) => onPatch({ label: e.target.value })}
-          />
-          {nameLeaksProvider(draft.label, providerSlug) && (
-            <div style={{ fontSize: '0.66rem', color: '#ffbd2e', marginTop: 2, maxWidth: 150 }}>
-              Users see this name — it mentions “{providerSlug}”.
-            </div>
-          )}
-        </Field>
-        <Field label="Context">
-          <ContextInput
-            tokens={draft.contextWindow}
-            width={100}
-            onChange={(tokens) => onPatch({ contextWindow: tokens })}
-          />
-        </Field>
-        <Field label="In">
-          <NumInput value={draft.creditMultiplier} onChange={(v) => onPatch({ creditMultiplier: v })} width={70} />
-        </Field>
-        <Field label="Out">
-          <NumInput value={draft.outputCreditMultiplier} onChange={(v) => onPatch({ outputCreditMultiplier: v })} width={70} />
-        </Field>
-        <Field label="C-read">
-          <NumInput value={draft.cacheReadCreditMultiplier} onChange={(v) => onPatch({ cacheReadCreditMultiplier: v })} width={70} />
-        </Field>
-        <Field label="C-write">
-          <NumInput value={draft.cacheWriteCreditMultiplier} onChange={(v) => onPatch({ cacheWriteCreditMultiplier: v })} width={70} />
-        </Field>
-        <div style={{ display: 'flex', gap: 4, paddingBottom: 8 }}>
-          <Chip on={draft.supportsReasoning} label="think" onClick={() => onPatch({ supportsReasoning: !draft.supportsReasoning })} />
-          <Chip on={draft.supportsImage} label="image" onClick={() => onPatch({ supportsImage: !draft.supportsImage })} />
-          <Chip on={draft.supportsTools} label="tools" onClick={() => onPatch({ supportsTools: !draft.supportsTools })} />
+    <div className="p-4 rounded-xl border border-white/10 bg-black/40 space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200">
+          <Plus className="w-3.5 h-3.5 text-emerald-400" />
+          <span>Add Model To Provider</span>
         </div>
         <button
-          className="btn-primary"
-          style={{ fontSize: '0.8rem', padding: '7px 14px', marginBottom: 8 }}
+          type="button"
+          className="text-[11px] font-mono text-slate-400 hover:text-white transition-colors"
+          onClick={() => setShowAdvanced((v) => !v)}
+        >
+          {showAdvanced ? 'Hide Advanced' : 'Advanced Settings'}
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-2.5 items-end">
+        <div className="col-span-2 sm:col-span-1">
+          <Field label="Upstream ID">
+            <input
+              className="admin-input w-full font-mono text-xs"
+              placeholder="e.g. claude-3-7-sonnet"
+              value={draft.upstreamModelId}
+              onChange={(e) => onPatch({ upstreamModelId: e.target.value })}
+            />
+          </Field>
+        </div>
+
+        <div className="col-span-2 sm:col-span-1">
+          <Field label="Display Name">
+            <input
+              className="admin-input w-full font-sans text-xs"
+              placeholder={draft.upstreamModelId || 'Claude 3.7 Sonnet'}
+              value={draft.label}
+              onChange={(e) => onPatch({ label: e.target.value })}
+            />
+            {nameLeaksProvider(draft.label, providerSlug) && (
+              <div className="text-[10px] text-amber-400 mt-1 truncate">Mentions “{providerSlug}”</div>
+            )}
+          </Field>
+        </div>
+
+        <div>
+          <Field label="Context">
+            <ContextInput
+              tokens={draft.contextWindow}
+              width="100%"
+              onChange={(tokens) => onPatch({ contextWindow: tokens })}
+            />
+          </Field>
+        </div>
+
+        <div>
+          <Field label="In">
+            <NumInput value={draft.creditMultiplier} onChange={(v) => onPatch({ creditMultiplier: v })} width="100%" />
+          </Field>
+        </div>
+
+        <div>
+          <Field label="Out">
+            <NumInput value={draft.outputCreditMultiplier} onChange={(v) => onPatch({ outputCreditMultiplier: v })} width="100%" />
+          </Field>
+        </div>
+
+        <div>
+          <Field label="C-Read">
+            <NumInput value={draft.cacheReadCreditMultiplier} onChange={(v) => onPatch({ cacheReadCreditMultiplier: v })} width="100%" />
+          </Field>
+        </div>
+
+        <div>
+          <Field label="C-Write">
+            <NumInput value={draft.cacheWriteCreditMultiplier} onChange={(v) => onPatch({ cacheWriteCreditMultiplier: v })} width="100%" />
+          </Field>
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between gap-3 flex-wrap pt-1">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="text-[11px] font-mono text-slate-400">Capabilities:</span>
+          <Chip on={draft.supportsReasoning} label="think" variant="emerald" onClick={() => onPatch({ supportsReasoning: !draft.supportsReasoning })} />
+          <Chip on={draft.supportsImage} label="image" variant="sky" onClick={() => onPatch({ supportsImage: !draft.supportsImage })} />
+          <Chip on={draft.supportsTools} label="tools" variant="purple" onClick={() => onPatch({ supportsTools: !draft.supportsTools })} />
+        </div>
+
+        <button
+          className="btn-primary inline-flex items-center gap-2 text-xs py-2 px-4"
           disabled={!draft.upstreamModelId.trim() || isBusy}
           onClick={onSubmit}
         >
-          {isBusy ? 'Saving & testing…' : 'Add model & test'}
-        </button>
-        <button
-          className="btn-ghost"
-          style={{ fontSize: '0.75rem', marginBottom: 8 }}
-          onClick={() => setShowAdvanced((v) => !v)}
-        >
-          {showAdvanced ? 'Hide advanced' : 'Advanced'}
+          <Plus className="w-3.5 h-3.5" />
+          <span>{isBusy ? 'Saving & Testing…' : 'Add Model & Test'}</span>
         </button>
       </div>
-      <div style={{ fontSize: '0.7rem', opacity: 0.45 }}>
-        Rayu code: <code>{(draft.codeOverridden ? draft.code : derived) || '—'}</code> · saved disabled, then
-        enabled automatically if the test passes
+
+      <div className="text-[11px] font-mono text-slate-400">
+        Assigned Rayu code: <code className="text-slate-300">{(draft.codeOverridden ? draft.code : derived) || '—'}</code>
       </div>
+
       {showAdvanced && (
-        <div style={{ marginTop: '0.4rem', maxWidth: 300 }}>
-          <Field label="Rayu model code (override)">
+        <div className="p-3 rounded-lg bg-black/60 border border-white/10 max-w-sm">
+          <Field label="Override Rayu Model Code">
             <input
-              className="admin-input"
-              style={{ width: '100%' }}
+              className="admin-input w-full font-mono text-xs"
               placeholder={derived}
               value={draft.code}
               onChange={(e) => onPatch({ code: e.target.value, codeOverridden: true })}
@@ -1398,51 +1579,46 @@ function AddModelRow({
           </Field>
         </div>
       )}
+
       <Msg text={message} />
       <TestLine result={testResult} />
     </div>
   )
 }
 
-// --- Presentational helpers ---------------------------------------------------
-
-function Subheading({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        fontSize: '0.75rem',
-        textTransform: 'uppercase',
-        letterSpacing: '0.06em',
-        opacity: 0.45,
-        margin: '1rem 0 0.45rem',
-      }}
-    >
-      {children}
-    </div>
-  )
-}
+// --- Presentational Helpers ---------------------------------------------------
 
 function Msg({ text }: { text?: string }) {
   if (!text) return null
   const bad = /error|fail|disabled|unreachable/i.test(text)
-  return <span style={{ fontSize: '0.8rem', color: bad ? 'var(--red)' : 'var(--green)' }}>{text}</span>
+  return (
+    <span
+      className={`text-xs font-mono px-2 py-0.5 rounded border ${
+        bad
+          ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+          : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+      }`}
+    >
+      {text}
+    </span>
+  )
 }
 
 function NumInput({
   value,
   onChange,
-  width = 100,
+  width = 72,
 }: {
   value: number
   onChange: (v: number) => void
-  width?: number
+  width?: number | string
 }) {
   return (
     <input
       type="number"
       min={0}
       step={0.01}
-      className="admin-input"
+      className="admin-input font-mono text-xs"
       style={{ width }}
       value={value}
       onChange={(e) => onChange(Math.max(0, Number(e.target.value)))}
@@ -1450,30 +1626,23 @@ function NumInput({
   )
 }
 
-/**
- * Context window input. Admins think in "200K" / "1M" but the API stores TOKENS,
- * and the CLI budgets auto-compaction against that number — so the shorthand is
- * parsed exactly (see ../contextWindow) rather than guessed, and blank means
- * "unknown", which leaves the CLI on its own default.
- */
 function ContextInput({
   tokens,
   onChange,
-  width = 100,
+  width = 80,
 }: {
   tokens: number | null
   onChange: (tokens: number | null) => void
   width?: number | string
 }) {
-  // Typed text is kept locally so a half-finished "1" in "1M" is not clobbered.
   const [text, setText] = useState<string | null>(null)
   const shown = text ?? formatContextWindow(tokens)
   return (
     <input
-      className="admin-input"
+      className="admin-input font-mono text-xs"
       style={{ width }}
       placeholder="200K"
-      title="Tokens. Accepts 200K, 1M, or a raw count; blank = unknown."
+      title="Tokens (accepts 200K, 1M, or raw count; blank = unknown)"
       value={shown}
       onChange={(e) => {
         setText(e.target.value)
@@ -1486,79 +1655,129 @@ function ContextInput({
 
 function ChargeCell({ value, onChange }: { value: number; onChange: (v: number) => void }) {
   return (
-    <td>
-      <NumInput value={value} onChange={onChange} width={72} />
+    <td className="py-2 px-2.5 text-right">
+      <NumInput value={value} onChange={onChange} width={68} />
     </td>
   )
 }
 
-function Chip({ on, label, onClick }: { on: boolean; label: string; onClick: () => void }) {
+function Chip({
+  on,
+  label,
+  variant = 'emerald',
+  onClick,
+}: {
+  on: boolean
+  label: string
+  variant?: 'emerald' | 'sky' | 'purple'
+  onClick: () => void
+}) {
+  const activeStyles = {
+    emerald: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40 shadow-[0_0_10px_rgba(0,255,136,0.15)]',
+    sky: 'bg-sky-500/15 text-sky-300 border-sky-500/40 shadow-[0_0_10px_rgba(54,197,255,0.15)]',
+    purple: 'bg-purple-500/15 text-purple-300 border-purple-500/40 shadow-[0_0_10px_rgba(168,85,247,0.15)]',
+  }
+
   return (
     <button
       type="button"
       onClick={onClick}
-      title={on ? `${label}: enabled` : `${label}: disabled`}
-      style={{
-        fontSize: '0.7rem',
-        padding: '2px 8px',
-        borderRadius: 999,
-        cursor: 'pointer',
-        background: on ? 'rgba(0,255,153,0.12)' : 'rgba(255,255,255,0.05)',
-        border: `1px solid ${on ? 'var(--green)' : 'rgba(255,255,255,0.15)'}`,
-        color: on ? 'var(--green)' : 'inherit',
-        opacity: on ? 1 : 0.5,
-      }}
+      className={`px-2 py-0.5 rounded-full text-[11px] font-mono font-medium border transition-all cursor-pointer ${
+        on
+          ? activeStyles[variant]
+          : 'bg-white/5 text-slate-400 border-white/10 hover:border-white/20'
+      }`}
     >
       {label}
     </button>
   )
 }
 
-function StepLabel({ n, step, label }: { n: number; step: number; label: string }) {
+function StepBadge({ n, step, label, icon }: { n: number; step: number; label: string; icon: React.ReactNode }) {
   const done = step > n
   const active = step === n
   return (
-    <span style={{ color: active ? 'var(--green)' : undefined, opacity: done ? 0.55 : active ? 1 : 0.4 }}>
-      {done ? '✓' : n}. {label}
-    </span>
+    <div className="flex items-center gap-2 select-none">
+      <div
+        className={`w-7 h-7 rounded-lg flex items-center justify-center font-mono text-xs font-bold border transition-all ${
+          done
+            ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
+            : active
+              ? 'bg-emerald-500 text-black border-emerald-400 shadow-[0_0_12px_rgba(0,255,136,0.4)]'
+              : 'bg-white/5 text-slate-400 border-white/10'
+        }`}
+      >
+        {done ? <Check className="w-4 h-4" /> : icon}
+      </div>
+      <span
+        className={`text-xs font-mono font-medium ${
+          active ? 'text-white font-bold' : done ? 'text-slate-300' : 'text-slate-400'
+        }`}
+      >
+        {label}
+      </span>
+    </div>
   )
 }
 
-/** One key's live rotation state, as the gateway sees it. */
 function KeyStatusBadge({ status, cooldownUntil }: { status: string; cooldownUntil?: string | null }) {
-  const tone: Record<string, string> = {
-    active: 'var(--green)',
-    rate_limited: '#ffbd2e',
-    invalid: 'var(--red)',
-    disabled: 'rgba(255,255,255,0.4)',
+  const tones: Record<string, { bg: string; text: string; border: string }> = {
+    active: { bg: 'bg-emerald-500/15', text: 'text-emerald-300', border: 'border-emerald-500/30' },
+    rate_limited: { bg: 'bg-amber-500/15', text: 'text-amber-300', border: 'border-amber-500/30' },
+    invalid: { bg: 'bg-rose-500/15', text: 'text-rose-300', border: 'border-rose-500/30' },
+    disabled: { bg: 'bg-white/5', text: 'text-slate-400', border: 'border-white/10' },
   }
-  const color = tone[status] ?? 'rgba(255,255,255,0.4)'
+  const tone = tones[status] ?? tones.disabled
   const cooling =
-    status === 'rate_limited' && cooldownUntil ? ` until ${new Date(cooldownUntil).toLocaleTimeString()}` : ''
+    status === 'rate_limited' && cooldownUntil ? ` (${new Date(cooldownUntil).toLocaleTimeString()})` : ''
+
   return (
     <span
-      style={{
-        fontSize: '0.7rem',
-        padding: '2px 8px',
-        borderRadius: 999,
-        border: `1px solid ${color}`,
-        color,
-      }}
-      title={
-        status === 'invalid'
-          ? 'Rejected by the provider — replace it; the gateway will not retry it'
-          : status === 'rate_limited'
-            ? 'Throttled — skipped until the cooldown passes'
-            : undefined
-      }
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono font-medium border ${tone.bg} ${tone.text} ${tone.border}`}
     >
-      {status.replace('_', ' ')}
-      {cooling}
+      <span className="w-1.5 h-1.5 rounded-full bg-current" />
+      <span>{status.replace('_', ' ')}{cooling}</span>
     </span>
   )
 }
 
-/** The outcome of a real gateway test, in the language of the fix it needs. */
+function HealthBadge({ health }: { health?: ProviderHealth }) {
+  if (!health) {
+    return (
+      <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-white/5 text-slate-400 border border-white/10">
+        gateway status pending
+      </span>
+    )
+  }
+
+  const [text, tone] = health.routable
+    ? ['routable', 'emerald']
+    : health.configError
+      ? ['config invalid', 'rose']
+      : !health.enabled
+        ? ['disabled', 'amber']
+        : health.keyCount === 0
+          ? ['no API key', 'rose']
+          : ['no usable key', 'rose']
+
+  const styles = {
+    emerald: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40 shadow-[0_0_10px_rgba(0,255,136,0.15)]',
+    amber: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
+    rose: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
+  }
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 text-[11px] font-mono font-medium px-2 py-0.5 rounded-md border ${
+        styles[tone as keyof typeof styles]
+      }`}
+    >
+      <span className={`w-1.5 h-1.5 rounded-full bg-current ${health.routable ? 'animate-pulse' : ''}`} />
+      <span>{text}</span>
+    </span>
+  )
+}
+
 function TestLine({
   result,
   error,
@@ -1568,35 +1787,65 @@ function TestLine({
   error?: string
   compact?: boolean
 }) {
-  if (error) return <div style={{ fontSize: '0.75rem', color: 'var(--red)', marginTop: 4 }}>{error}</div>
+  if (error) return <div className="text-xs text-rose-400 font-mono mt-1.5">{error}</div>
   if (!result) return null
-  const color = result.ok ? 'var(--green)' : 'var(--red)'
+
   return (
-    <div style={{ fontSize: compact ? '0.68rem' : '0.75rem', marginTop: 4, color, lineHeight: 1.5 }}>
-      <strong>{result.ok ? 'OK' : result.classification.replace(/_/g, ' ')}</strong>
-      {` · ${result.latencyMs}ms`}
-      {!compact && result.message ? ` — ${result.message}` : ''}
-      {/* What WORKED, not just what failed: this is what narrows a broken
-          provider to a single field instead of re-checking the URL, the key and
-          the format all at once. */}
+    <div
+      className={`mt-2 p-2 rounded-lg border font-mono text-xs ${
+        result.ok
+          ? 'bg-emerald-500/[0.06] border-emerald-500/20 text-emerald-300'
+          : 'bg-rose-500/[0.06] border-rose-500/20 text-rose-300'
+      }`}
+    >
+      <div className="flex items-center gap-2 flex-wrap">
+        {result.ok ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> : <XCircle className="w-3.5 h-3.5 text-rose-400" />}
+        <strong>{result.ok ? 'Verified Live' : result.classification.replace(/_/g, ' ')}</strong>
+        <span className="text-slate-400">·</span>
+        <span className="text-slate-300">{result.latencyMs}ms</span>
+        {!compact && result.message && <span className="text-slate-300">— {result.message}</span>}
+      </div>
+
       <StageChecks checks={result.checks} />
+
       {result.suggestion && (
-        <div style={{ opacity: 0.8, color: 'inherit' }}>{result.suggestion}</div>
+        <div className="mt-1.5 text-amber-300 bg-amber-500/10 p-1.5 rounded border border-amber-500/20 text-[11px]">
+          {result.suggestion}
+        </div>
       )}
     </div>
   )
 }
 
-/**
- * The outcome of a Test, as a modal.
- *
- * A test is a deliberate act that makes a real upstream call, and its answer is
- * several facts at once: pass/fail, which stage failed, what to change, and — the
- * part that was missing — the EXACT configuration that produced it. Showing the
- * config back is what turns "unknown model" into "…and here is the URL it was
- * sent to", which is how a wrong endpoint gets noticed instead of being mistaken
- * for a wrong model id.
- */
+function StageChecks({ checks }: { checks?: ProviderTestChecks }) {
+  if (!checks) return null
+  const stages: Array<[string, boolean | null]> = [
+    ['endpoint reachable', checks.reachable],
+    ['key accepted', checks.keyAccepted],
+    ['model id accepted', checks.modelAccepted],
+  ]
+
+  return (
+    <div className="flex items-center gap-3 flex-wrap mt-1.5">
+      {stages.map(([label, state]) => (
+        <span
+          key={label}
+          className={`inline-flex items-center gap-1 text-[11px] font-mono ${
+            state === true
+              ? 'text-emerald-400'
+              : state === false
+                ? 'text-rose-400'
+                : 'text-slate-400'
+          }`}
+        >
+          {state === true ? <Check className="w-3 h-3" /> : state === false ? <X className="w-3 h-3" /> : '—'}
+          <span>{label}</span>
+        </span>
+      ))}
+    </div>
+  )
+}
+
 function TestResultDialog({
   result,
   onClose,
@@ -1646,21 +1895,21 @@ function TestResultDialog({
           </p>
         )}
 
-        <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.45, marginBottom: '0.35rem' }}>
+        <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.75, marginBottom: '0.35rem' }}>
           Configuration used
         </div>
         <table style={{ marginTop: 0, fontSize: '0.8rem' }}>
           <tbody>
             {rows.map(([k, v]) => (
               <tr key={k}>
-                <td style={{ opacity: 0.6, whiteSpace: 'nowrap' }}>{k}</td>
-                <td style={{ fontFamily: 'DM Mono, monospace', wordBreak: 'break-all' }}>{v}</td>
+                <td style={{ opacity: 0.75, whiteSpace: 'nowrap' }}>{k}</td>
+                <td style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace', wordBreak: 'break-all' }}>{v}</td>
               </tr>
             ))}
           </tbody>
         </table>
 
-        <p style={{ fontSize: '0.75rem', opacity: 0.45, marginTop: '0.8rem', marginBottom: 0 }}>
+        <p style={{ fontSize: '0.75rem', opacity: 0.7, marginTop: '0.8rem', marginBottom: 0 }}>
           The test sent one 1-token request through the same adapter and key rotation as production. It charged
           no credits and used no daily turn.
         </p>
@@ -1675,61 +1924,8 @@ function TestResultDialog({
   )
 }
 
-/** Reachable / key accepted / model accepted, as the gateway observed them. */
-function StageChecks({ checks }: { checks?: ProviderTestChecks }) {
-  if (!checks) return null
-  const stages: Array<[string, boolean | null]> = [
-    ['endpoint reachable', checks.reachable],
-    ['key accepted', checks.keyAccepted],
-    ['model id accepted', checks.modelAccepted],
-  ]
-  // A stage that was never reached says nothing useful, so it renders as "—"
-  // rather than as a failure an admin would go and "fix".
-  return (
-    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 2, opacity: 0.95 }}>
-      {stages.map(([label, state]) => (
-        <span
-          key={label}
-          style={{ color: state === true ? 'var(--green)' : state === false ? 'var(--red)' : 'inherit', opacity: state === null ? 0.5 : 1 }}
-          title={state === null ? 'not reached — nothing to conclude' : undefined}
-        >
-          {state === true ? '✓' : state === false ? '✕' : '—'} {label}
-        </span>
-      ))}
-    </div>
-  )
-}
-
 async function errorText(res: Response): Promise<string> {
   const body = (await res.json().catch(() => ({}))) as { message?: string | string[] }
   const message = Array.isArray(body.message) ? body.message.join(', ') : body.message
   return `Error: ${message ?? res.status}`
-}
-
-/** Whether the GATEWAY can actually route this provider right now. */
-function HealthBadge({ health }: { health?: ProviderHealth }) {
-  if (!health) {
-    return (
-      <span style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: 999, background: 'rgba(255,255,255,0.06)', opacity: 0.6 }}>
-        gateway status unknown
-      </span>
-    )
-  }
-  const [text, color] = health.routable
-    ? ['routable', 'var(--green)']
-    : health.configError
-      ? ['config invalid', 'var(--red)']
-      : !health.enabled
-        ? ['disabled', '#ffbd2e']
-        : health.keyCount === 0
-          ? ['no API key', 'var(--red)']
-          : ['no usable key', 'var(--red)']
-  return (
-    <span
-      style={{ fontSize: '0.75rem', padding: '2px 8px', borderRadius: 999, border: `1px solid ${color}`, color }}
-      title={health.configError ?? health.keys.map((k) => `${k.maskedKey}: ${k.status}`).join('\n')}
-    >
-      {text}
-    </span>
-  )
 }

@@ -9,14 +9,34 @@ const AVATARS = [
   { initials: 'TL', bg: '#2a2218', color: '#e5c07b' },
 ]
 
+/**
+ * One command for every machine. The installer downloads the pre-bundled CLI
+ * (and a private Node runtime if the machine has none), so it does not depend
+ * on the visitor's Node/npm version or on write access to a global npm prefix —
+ * the two things that made `npm install -g` fail differently on every computer.
+ */
+const UNIX_COMMAND = 'curl -fsSL https://rayucode.com/install | bash'
+const WINDOWS_COMMAND = 'irm https://rayucode.com/install.ps1 | iex'
+
+type Platform = 'unix' | 'windows'
+
 export default function HeroCTA() {
   const [copied, setCopied] = useState(false)
+  const [platform, setPlatform] = useState<Platform>('unix')
+
+  const command = platform === 'unix' ? UNIX_COMMAND : WINDOWS_COMMAND
 
   function copy() {
-    navigator.clipboard.writeText('npm install -g @rayu-dev/rayu-cli').then(() => {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
-    })
+    navigator.clipboard.writeText(command).then(
+      () => {
+        setCopied(true)
+        setTimeout(() => setCopied(false), 2000)
+      },
+      () => {
+        // Clipboard is unavailable over plain http or when the user denied
+        // permission — the command is visible on the button, so say nothing.
+      },
+    )
   }
 
   return (
@@ -25,10 +45,49 @@ export default function HeroCTA() {
         onClick={copy}
         className="btn-terminal cursor-pointer flex items-center gap-2"
         title="Click to copy"
+        aria-label={`Copy install command: ${command}`}
       >
-        {copied ? '✓ Copied!' : '$ npm install -g @rayu-dev/rayu-cli'}
-        <span className="text-[0.75rem] opacity-50">{copied ? '' : '⎘'}</span>
+        <span className="truncate">{copied ? '✓ Copied!' : `$ ${command}`}</span>
+        <span aria-hidden="true" className="text-[0.75rem] opacity-50">
+          {copied ? '' : '⎘'}
+        </span>
       </button>
+
+      <div
+        className="flex items-center gap-3 mt-3 text-[0.8rem]"
+        role="group"
+        aria-label="Choose your operating system"
+      >
+        {(
+          [
+            ['unix', 'macOS / Linux'],
+            ['windows', 'Windows'],
+          ] as const
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => {
+              setPlatform(value)
+              setCopied(false)
+            }}
+            aria-pressed={platform === value}
+            className={`cursor-pointer px-2 py-1 rounded transition-opacity ${
+              platform === value
+                ? 'text-white opacity-100 underline underline-offset-4'
+                : 'text-[var(--text)] opacity-55 hover:opacity-85'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+        <a
+          href="/install.sh"
+          className="text-[var(--text)] opacity-55 hover:opacity-85 underline underline-offset-4"
+        >
+          read the script
+        </a>
+      </div>
 
       {/* Social proof */}
       <div className="flex items-center gap-3 mt-12">

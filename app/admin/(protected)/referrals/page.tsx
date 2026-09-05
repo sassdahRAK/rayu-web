@@ -22,18 +22,20 @@ import type {
   ReferralSettings,
   ReferralSettingsPatch,
 } from '../../types'
+import {
+  Gift,
+  Users,
+  Coins,
+  Award,
+  Check,
+  CheckCircle2,
+  Clock,
+  Settings,
+  Sparkles,
+  ArrowRight,
+  TrendingUp,
+} from 'lucide-react'
 
-const inputStyle: React.CSSProperties = {
-  padding: '0.5rem 0.7rem',
-  background: 'var(--surface)',
-  border: '1px solid var(--border)',
-  borderRadius: 6,
-  color: 'inherit',
-  fontSize: '0.9rem',
-  width: '100%',
-}
-
-/** Local edit state for the settings form. Numeric fields stay as strings so a half-typed "1" isn't forced to 1 and blanks are representable. */
 interface SettingsDraft {
   referralsEnabled: boolean
   refereeSignupCredits: string
@@ -50,7 +52,6 @@ function draftFromSettings(s: ReferralSettings): SettingsDraft {
   }
 }
 
-/** Non-negative integer from a text input, or null when invalid/blank. */
 function parseCredits(raw: string): number | null {
   if (raw.trim() === '') return null
   const n = Number(raw)
@@ -62,7 +63,6 @@ export default function AdminReferralsPage() {
   const { apiFetch, token } = useAdmin()
   const [settings, setSettings] = useState<ReferralSettings | null>(null)
   const [draft, setDraft] = useState<SettingsDraft | null>(null)
-  // Per-plan override inputs, keyed by plan code. '' = inherit default (sent as null).
   const [planInputs, setPlanInputs] = useState<Record<string, string>>({})
   const [recent, setRecent] = useState<AdminReferralRow[]>([])
   const [stats, setStats] = useState<AdminReferralsResponse['stats'] | null>(null)
@@ -82,7 +82,6 @@ export default function AdminReferralsPage() {
       const s = (await settingsRes.json()) as ReferralSettings
       setSettings(s)
       setDraft(draftFromSettings(s))
-      // Blank input = inherit; only show an explicit value when an override exists.
       const inputs: Record<string, string> = {}
       for (const p of s.plans) {
         if (p.referralRewardCredits != null) inputs[p.code] = String(p.referralRewardCredits)
@@ -135,7 +134,7 @@ export default function AdminReferralsPage() {
       const updated = (await res.json()) as ReferralSettings
       setSettings((prev) => (prev ? { ...prev, ...updated } : updated))
       setDraft(draftFromSettings(updated))
-      setSettingsMsg('Saved.')
+      setSettingsMsg('Settings saved successfully.')
     } finally {
       setSavingSettings(false)
     }
@@ -146,8 +145,6 @@ export default function AdminReferralsPage() {
     setSavingPlans(true)
     setPlansMsg('')
     try {
-      // Every plan is sent: a filled input sets the override, a blank one
-      // sends null to clear it and fall back to the default reward.
       const planRewards = settings.plans.map((p) => {
         const raw = (planInputs[p.code] ?? '').trim()
         return { planCode: p.code, referralRewardCredits: raw === '' ? null : parseCredits(raw) }
@@ -167,121 +164,198 @@ export default function AdminReferralsPage() {
       }
       const updated = (await res.json()) as ReferralSettings
       setSettings((prev) => (prev ? { ...prev, ...updated } : updated))
-      setPlansMsg('Saved.')
+      setPlansMsg('Plan rewards saved.')
     } finally {
       setSavingPlans(false)
     }
   }
 
-  function statusBadge(status: string) {
-    return status === 'rewarded' ? <Badge tone="active">Rewarded</Badge> : <Badge>Signed up</Badge>
-  }
-
   if (!loaded) return <CardSkeleton rows={6} />
 
   return (
-    <div>
+    <div className="space-y-6">
       <SectionHeader
-        title="Referrals"
-        subtitle="Configure the invite program: the friend's signup bonus, what a referrer earns on their invitee's first plan purchase (default + per-plan overrides), and the cap on rewarded referrals per user."
+        title="Referral & Affiliate Program"
+        subtitle="Manage user invite incentives, referee welcome bonuses, per-plan conversion kickbacks, and lifetime referral caps."
       />
 
-      {/* Settings */}
-      <Panel title="Program settings" style={{ marginBottom: '1.5rem' }}>
+      {/* Stats Grid */}
+      {stats && (
+        <StatGrid>
+          <StatCard
+            label="Total Invites"
+            value={stats.totalReferred.toLocaleString()}
+            icon={<Users className="w-4 h-4 text-sky-400" />}
+            tone="blue"
+          />
+          <StatCard
+            label="Rewarded Conversions"
+            value={stats.totalRewarded.toLocaleString()}
+            icon={<Award className="w-4 h-4 text-emerald-400" />}
+            tone="green"
+          />
+          <StatCard
+            label="Bonus Credits to Referees"
+            value={stats.creditsGrantedToReferees.toLocaleString()}
+            hint="Welcome credits granted"
+            icon={<Gift className="w-4 h-4 text-purple-400" />}
+            tone="purple"
+          />
+          <StatCard
+            label="Credits Earned by Referrers"
+            value={stats.creditsGrantedToReferrers.toLocaleString()}
+            hint="Conversion rewards paid"
+            icon={<Coins className="w-4 h-4 text-amber-400" />}
+            tone="amber"
+          />
+        </StatGrid>
+      )}
+
+      {/* Program Settings */}
+      <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md p-6 space-y-4 shadow-sm">
+        <div className="flex items-center justify-between pb-3 border-b border-white/10 flex-wrap gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400">
+              <Settings className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-white font-sans m-0">Program Rule Settings</h3>
+              <p className="text-xs text-slate-400 font-sans mt-0.5 m-0">Global rules governing credits and caps.</p>
+            </div>
+          </div>
+          <button
+            className="btn-primary text-xs py-2 px-4"
+            disabled={savingSettings || !draft}
+            onClick={saveSettings}
+          >
+            {savingSettings ? 'Saving…' : 'Save Rules'}
+          </button>
+        </div>
+
         {draft && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.9rem' }}>
-            <Field label="Referrals enabled">
-              <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '0.85rem', height: 38 }}>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Field label="Referrals State">
+              <label className="flex items-center gap-2.5 cursor-pointer h-10 text-xs font-mono text-slate-200">
                 <input
                   type="checkbox"
+                  className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
                   checked={draft.referralsEnabled}
                   onChange={(e) => setDraft({ ...draft, referralsEnabled: e.target.checked })}
                 />
-                {draft.referralsEnabled ? 'Live — invites are accepted' : 'Off — invites are ignored'}
+                <span>{draft.referralsEnabled ? 'Enabled (Accepting)' : 'Disabled (Paused)'}</span>
               </label>
             </Field>
-            <Field label="Friend signup bonus (credits)">
+
+            <Field label="Friend Signup Bonus (Credits)">
               <input
                 type="number"
                 min={0}
                 step={1}
-                className="admin-input"
-                style={inputStyle}
+                className="admin-input w-full font-mono text-xs"
                 value={draft.refereeSignupCredits}
                 onChange={(e) => setDraft({ ...draft, refereeSignupCredits: e.target.value })}
               />
             </Field>
-            <Field label="Default referrer reward (credits)">
+
+            <Field label="Default Referrer Reward (Credits)">
               <input
                 type="number"
                 min={0}
                 step={1}
-                className="admin-input"
-                style={inputStyle}
+                className="admin-input w-full font-mono text-xs"
                 value={draft.defaultReferrerRewardCredits}
                 onChange={(e) => setDraft({ ...draft, defaultReferrerRewardCredits: e.target.value })}
               />
             </Field>
-            <Field label="Max paid referrals per user (0 = unlimited)">
+
+            <Field label="Max Paid Referrals / User (0=∞)">
               <input
                 type="number"
                 min={0}
                 step={1}
-                className="admin-input"
-                style={inputStyle}
+                className="admin-input w-full font-mono text-xs"
                 value={draft.maxRewardedReferralsPerUser}
                 onChange={(e) => setDraft({ ...draft, maxRewardedReferralsPerUser: e.target.value })}
               />
             </Field>
           </div>
         )}
-        <div style={{ marginTop: '1rem', display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-          <button className="btn-primary" disabled={savingSettings || !draft} onClick={saveSettings}>
-            {savingSettings ? 'Saving…' : 'Save settings'}
-          </button>
-          {settingsMsg && (
-            <span style={{ fontSize: '0.85rem', color: settingsMsg.startsWith('Error') ? 'var(--red)' : 'var(--green)' }}>
+
+        {settingsMsg && (
+          <div>
+            <span
+              className={`text-xs font-mono px-2 py-0.5 rounded border ${
+                settingsMsg.startsWith('Error')
+                  ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                  : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+              }`}
+            >
               {settingsMsg}
             </span>
-          )}
-        </div>
-      </Panel>
+          </div>
+        )}
+      </div>
 
-      {/* Per-plan reward overrides */}
-      <Panel title="Per-plan referrer rewards" style={{ marginBottom: '1.5rem' }}>
+      {/* Plan-Specific Override Rewards */}
+      <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md p-6 space-y-4 shadow-sm">
+        <div className="flex items-center justify-between pb-3 border-b border-white/10 flex-wrap gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/25 flex items-center justify-center text-sky-400">
+              <Gift className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-white font-sans m-0">Per-Plan Referrer Reward Overrides</h3>
+              <p className="text-xs text-slate-400 font-sans mt-0.5 m-0">
+                Grant custom credit bonuses when an invited friend purchases specific plans.
+              </p>
+            </div>
+          </div>
+          <button
+            className="btn-primary text-xs py-2 px-4"
+            disabled={savingPlans || !settings}
+            onClick={savePlanRewards}
+          >
+            {savingPlans ? 'Saving…' : 'Save Plan Rewards'}
+          </button>
+        </div>
+
         {settings && settings.plans.length > 0 ? (
-          <TableScroll>
-            <table>
+          <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+            <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr><th>Plan</th><th>Price</th><th>Reward override (credits)</th><th>Effective</th></tr>
+                <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
+                  <th className="py-2.5 px-3">Plan</th>
+                  <th className="py-2.5 px-3">Monthly Price</th>
+                  <th className="py-2.5 px-3">Reward Override (Credits)</th>
+                  <th className="py-2.5 px-3 text-right">Effective Bounty</th>
+                </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-white/5 font-sans">
                 {settings.plans.map((p: ReferralPlanReward) => {
                   const raw = (planInputs[p.code] ?? '').trim()
                   const effective = raw === '' ? p.referralRewardCredits ?? settings.defaultReferrerRewardCredits : parseCredits(raw)
                   return (
-                    <tr key={p.code}>
-                      <td>
-                        <strong>{p.name}</strong>{' '}
-                        <span style={{ opacity: 0.45, fontSize: '0.8rem' }}>{p.code}</span>
+                    <tr key={p.code} className="hover:bg-white/[0.02]">
+                      <td className="py-2.5 px-3">
+                        <strong className="text-white">{p.name}</strong>{' '}
+                        <span className="font-mono text-slate-400 text-[11px]">({p.code})</span>
                       </td>
-                      <td style={{ fontFamily: 'DM Mono, monospace' }}>{usd(p.priceCents)}</td>
-                      <td style={{ maxWidth: 200 }}>
+                      <td className="py-2.5 px-3 font-mono text-slate-300">{usd(p.priceCents)}</td>
+                      <td className="py-2.5 px-3">
                         <input
                           type="number"
                           min={0}
                           step={1}
-                          className="admin-input"
-                          style={inputStyle}
+                          className="admin-input font-mono text-xs w-48"
                           placeholder={`${settings.defaultReferrerRewardCredits} (default)`}
                           value={planInputs[p.code] ?? ''}
                           onChange={(e) => setPlanInputs((prev) => ({ ...prev, [p.code]: e.target.value }))}
                         />
                       </td>
-                      <td style={{ fontFamily: 'DM Mono, monospace' }}>
-                        {effective == null ? '—' : effective.toLocaleString()}
+                      <td className="py-2.5 px-3 text-right font-mono text-emerald-400 font-semibold">
+                        {effective == null ? '—' : `${effective.toLocaleString()} credits`}
                         {raw === '' && p.referralRewardCredits != null && (
-                          <span style={{ opacity: 0.45, fontSize: '0.75rem' }}> (override)</span>
+                          <span className="text-slate-400 text-[10px] font-normal"> (override)</span>
                         )}
                       </td>
                     </tr>
@@ -289,69 +363,82 @@ export default function AdminReferralsPage() {
                 })}
               </tbody>
             </table>
-          </TableScroll>
-        ) : (
-          <EmptyState>No plans yet.</EmptyState>
-        )}
-        <div style={{ marginTop: '0.75rem', fontSize: '0.75rem', opacity: 0.45 }}>
-          Blank = use the default referrer reward. Overrides apply when the referred friend buys that plan as their first purchase.
-        </div>
-        <div style={{ marginTop: '1rem', display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-          <button className="btn-primary" disabled={savingPlans || !settings} onClick={savePlanRewards}>
-            {savingPlans ? 'Saving…' : 'Save plan rewards'}
-          </button>
-          {plansMsg && (
-            <span style={{ fontSize: '0.85rem', color: plansMsg.startsWith('Error') ? 'var(--red)' : 'var(--green)' }}>
-              {plansMsg}
-            </span>
-          )}
-        </div>
-      </Panel>
-
-      {/* Recent referrals + stats */}
-      <Panel title="Recent referrals">
-        {stats && (
-          <StatGrid>
-            <StatCard label="Referred signups" value={stats.totalReferred.toLocaleString()} />
-            <StatCard label="Rewarded" value={stats.totalRewarded.toLocaleString()} />
-            <StatCard label="Credits to referees" value={stats.creditsGrantedToReferees.toLocaleString()} hint="signup bonuses granted" />
-            <StatCard label="Credits to referrers" value={stats.creditsGrantedToReferrers.toLocaleString()} hint="first-purchase rewards" />
-          </StatGrid>
-        )}
-        {listError && (
-          <p style={{ color: 'var(--red)', marginTop: '1rem', marginBottom: 0 }}>{listError}</p>
-        )}
-        {!listError && recent.length === 0 ? (
-          <div style={{ marginTop: '1rem' }}>
-            <EmptyState>No referrals yet.</EmptyState>
           </div>
         ) : (
+          <EmptyState>No plans configured yet.</EmptyState>
+        )}
+
+        {plansMsg && (
+          <div>
+            <span
+              className={`text-xs font-mono px-2 py-0.5 rounded border ${
+                plansMsg.startsWith('Error')
+                  ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                  : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+              }`}
+            >
+              {plansMsg}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Recent Referral Activity */}
+      <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md p-6 space-y-4 shadow-sm">
+        <div className="flex items-center justify-between pb-3 border-b border-white/10">
+          <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200">
+            <Users className="w-4 h-4 text-emerald-400" />
+            <span>Recent Referrals Log</span>
+          </div>
+        </div>
+
+        {listError && <div className="text-xs font-mono text-rose-400">{listError}</div>}
+
+        {!listError && recent.length === 0 ? (
+          <EmptyState>No referral activity recorded yet.</EmptyState>
+        ) : (
           !listError && (
-            <div style={{ marginTop: '1.25rem' }}>
-              <TableScroll>
-                <table>
-                  <thead>
-                    <tr><th>Referrer</th><th>Friend</th><th>Status</th><th>Signed up</th><th>Rewarded</th><th>Reward</th><th>Plan</th></tr>
-                  </thead>
-                  <tbody>
-                    {recent.map((r: AdminReferralRow) => (
-                      <tr key={r.id}>
-                        <td>{r.referrerName}</td>
-                        <td>{r.refereeName}</td>
-                        <td>{statusBadge(r.status)}</td>
-                        <td style={{ fontFamily: 'DM Mono, monospace', fontSize: '0.8rem' }}>{fmtDateTime(r.createdAt)}</td>
-                        <td style={{ fontFamily: 'DM Mono, monospace', fontSize: '0.8rem' }}>{r.rewardedAt ? fmtDateTime(r.rewardedAt) : '—'}</td>
-                        <td style={{ fontFamily: 'DM Mono, monospace' }}>{r.referrerRewardCredits != null ? `+${r.referrerRewardCredits.toLocaleString()}` : '—'}</td>
-                        <td style={{ fontFamily: 'DM Mono, monospace', fontSize: '0.8rem' }}>{r.rewardedPlanCode ?? '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </TableScroll>
+            <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
+                    <th className="py-2.5 px-3">Referrer</th>
+                    <th className="py-2.5 px-3">Referred Friend</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3">Signed Up</th>
+                    <th className="py-2.5 px-3">Rewarded Date</th>
+                    <th className="py-2.5 px-3">Credits Paid</th>
+                    <th className="py-2.5 px-3">Plan</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5 font-sans">
+                  {recent.map((r: AdminReferralRow) => (
+                    <tr key={r.id} className="hover:bg-white/[0.02]">
+                      <td className="py-2.5 px-3 font-medium text-white">{r.referrerName}</td>
+                      <td className="py-2.5 px-3 font-medium text-slate-200">{r.refereeName}</td>
+                      <td className="py-2.5 px-3">
+                        <Badge tone={r.status === 'rewarded' ? 'active' : 'default'} dot>
+                          {r.status === 'rewarded' ? 'Rewarded' : 'Registered'}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-slate-400">{fmtDateTime(r.createdAt)}</td>
+                      <td className="py-2.5 px-3 font-mono text-slate-400">
+                        {r.rewardedAt ? fmtDateTime(r.rewardedAt) : '—'}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-emerald-400 font-semibold">
+                        {r.referrerRewardCredits != null ? `+${r.referrerRewardCredits.toLocaleString()}` : '—'}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-slate-300">
+                        {r.rewardedPlanCode ?? '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )
         )}
-      </Panel>
+      </div>
     </div>
   )
 }

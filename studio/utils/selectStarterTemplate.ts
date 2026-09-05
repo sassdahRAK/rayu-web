@@ -69,8 +69,14 @@ MOST IMPORTANT: YOU DONT HAVE TIME TO THINK JUST START RESPONDING BASED ON HUNCH
 
 const templates: Template[] = STARTER_TEMPLATES.filter((t) => !t.name.includes('shadcn'));
 
-const parseSelectedTemplate = (llmOutput: string): { template: string; title: string } | null => {
+const parseSelectedTemplate = (llmOutput: unknown): { template: string; title: string } | null => {
   try {
+    // The gateway can hand back shapes without a plain-text body (error objects,
+    // empty content); only a non-empty string can possibly contain the tags.
+    if (typeof llmOutput !== 'string' || llmOutput.trim() === '') {
+      return null;
+    }
+
     // Extract content between <templateName> tags
     const templateNameMatch = llmOutput.match(/<templateName>(.*?)<\/templateName>/);
     const titleMatch = llmOutput.match(/<title>(.*?)<\/title>/);
@@ -86,33 +92,73 @@ const parseSelectedTemplate = (llmOutput: string): { template: string; title: st
   }
 };
 
+/** Anthropic Messages response body: the text lives in `content[]` blocks. */
+interface AnthropicMessageResponse {
+  content?: Array<{ type?: string; text?: string }>;
+  error?: { message?: string } | string;
+}
+
+/**
+ * Picks a starter template for the user's first message.
+ *
+ * The gateway endpoint speaks the Anthropic Messages wire format — bolt.diy's
+ * original `{ message, model, provider }` body and `{ text }` response belong
+ * to its retired Remix `/api/chat` route, and posting them here made the
+ * upstream reject the request, leaving `text` undefined and crashing the very
+ * first chat message with "reading 'match'".
+ *
+ * Template selection is advisory: ANY failure (auth, network, refusal, odd
+ * response shape) falls back to the blank template instead of breaking the
+ * send flow that awaits this function.
+ */
 export const selectStarterTemplate = async (options: { message: string; model: string; provider: ProviderInfo }) => {
-  const { message, model, provider } = options;
-  const requestBody = {
-    message,
-    model,
-    provider,
-    system: starterTemplateSelectionPrompt(templates),
-  };
-  const response = await gatewayFetch(GATEWAY.messages, {
-    method: 'POST',
-    body: JSON.stringify(requestBody),
-  });
-  const respJson: { text: string } = await response.json();
-  console.log(respJson);
+  const { message, model } = options;
 
-  const { text } = respJson;
-  const selectedTemplate = parseSelectedTemplate(text);
+  const fallback = { template: 'blank', title: '' };
 
-  if (selectedTemplate) {
-    return selectedTemplate;
-  } else {
+  try {
+    const response = await gatewayFetch(GATEWAY.messages, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify({
+        model,
+        // Small cap: the reply is two short XML fields.
+        max_tokens: 1024,
+        stream: false,
+        system: starterTemplateSelectionPrompt(templates),
+        messages: [{ role: 'user', content: message }],
+      }),
+    });
+
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      console.warn(`Template selection failed with ${response.status}; using blank template`, detail.slice(0, 300));
+
+      return fallback;
+    }
+
+    const respJson = (await response.json()) as AnthropicMessageResponse;
+    const text = (respJson.content ?? [])
+      .filter((block) => block.type === 'text')
+      .map((block) => block.text ?? '')
+      .join('');
+
+    const selectedTemplate = parseSelectedTemplate(text);
+
+    if (selectedTemplate) {
+      return selectedTemplate;
+    }
+
     console.log('No template selected, using blank template');
 
-    return {
-      template: 'blank',
-      title: '',
-    };
+    return fallback;
+  } catch (error) {
+    console.warn('Template selection error, using blank template:', error);
+
+    return fallback;
   }
 };
 
@@ -188,7 +234,7 @@ export async function getTemplates(templateName: string, title?: string) {
   }
 
   const assistantMessage = `
-Bolt is initializing your project with the required files using the ${template.name} template.
+Rayucode is initializing your project with the required files using the ${template.name} template.
 <boltArtifact id="imported-files" title="${title || 'Create initial files'}" type="bundled">
 ${filesToImport.files
   .map(

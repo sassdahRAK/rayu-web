@@ -10,6 +10,13 @@ import { useState } from 'react';
 import type { ActionCallbackData } from '~/lib/runtime/message-parser';
 import { chatId } from '~/lib/persistence/useChatHistory';
 import { formatBuildFailureOutput } from './deployUtils';
+import {
+  getDeployTargetId,
+  setDeployTargetId,
+  setDeployUrl,
+  setLatestDeployId,
+  type NetlifyDeployResponse,
+} from './deployTargets';
 
 export function useNetlifyDeploy() {
   const [isDeploying, setIsDeploying] = useState(false);
@@ -142,24 +149,39 @@ export function useNetlifyDeploy() {
       const fileContents = await getAllFiles(finalBuildPath);
 
       // Use chatId instead of artifact.id
-      const existingSiteId = localStorage.getItem(`netlify-site-${currentChatId}`);
+      const existingSiteId = getDeployTargetId('netlify', currentChatId);
 
       const response = await backendFetch(BACKEND.netlifyDeploy, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
+        /*
+         * NO `token` FIELD.
+         *
+         * The backend validates with `forbidNonWhitelisted: true`, and its
+         * NetlifyDeployDto has no `token`, so including one made every deploy fail with
+         * a 400 before a single file was uploaded. It was never needed either: the
+         * backend authenticates upstream with the user's own encrypted connection
+         * credential (StudioUpstreamService.call -> connections.requireToken), which is
+         * the whole reason the deploy was moved server-side.
+         */
         body: JSON.stringify({
           siteId: existingSiteId || undefined,
           files: fileContents,
-          token: netlifyConn.token,
           chatId: currentChatId,
         }),
       });
 
-      const data = (await response.json()) as any;
+      const data = (await response.json()) as NetlifyDeployResponse;
 
-      if (!response.ok || !data.deploy || !data.site) {
+      /*
+       * The backend returns a FLAT `{ siteId, deployId, url }`. The ported bolt.diy code
+       * checked `data.site` and `data.deploy` — its own Remix route's shape — so this
+       * guard was true on every successful deploy and reported "Invalid deployment
+       * response" for a deploy that had actually worked.
+       */
+      if (!response.ok || !data.siteId || !data.deployId) {
         console.error('Invalid deploy response:', data);
 
         // Notify that deployment failed
@@ -170,28 +192,37 @@ export function useNetlifyDeploy() {
         throw new Error(data.error || 'Invalid deployment response');
       }
 
+      // Remember both ids before polling, so a page reload mid-deploy can still resolve
+      // the site rather than losing track of it.
+      setDeployTargetId('netlify', currentChatId, data.siteId);
+      setLatestDeployId('netlify', currentChatId, data.deployId);
+
       const maxAttempts = 20; // 2 minutes timeout
       let attempts = 0;
-      let deploymentStatus;
+      let deploymentStatus: { state?: string; ssl_url?: string; url?: string; error_message?: string } | undefined;
 
       while (attempts < maxAttempts) {
         try {
-          const statusResponse = await fetch(
-            `https://api.netlify.com/api/v1/sites/${data.site.id}/deploys/${data.deploy.id}`,
-            {
-              headers: {
-                Authorization: `Bearer ${netlifyConn.token}`,
-              },
-            },
-          );
+          /*
+           * Polled through the backend rather than api.netlify.com directly.
+           *
+           * The direct call needed the user's Netlify token in the browser, which is
+           * exactly what moving deploys server-side removed — and it addressed the
+           * deploy as `/sites/${data.site.id}/deploys/${data.deploy.id}` from fields
+           * that do not exist in the response, so it could only ever 404.
+           */
+          const statusResponse = await backendFetch(BACKEND.deploymentStatus, { method: 'GET' }, {
+            id: data.deployId,
+            provider: 'netlify',
+          });
 
-          deploymentStatus = (await statusResponse.json()) as any;
+          deploymentStatus = (await statusResponse.json()) as typeof deploymentStatus;
 
-          if (deploymentStatus.state === 'ready' || deploymentStatus.state === 'uploaded') {
+          if (deploymentStatus?.state === 'ready' || deploymentStatus?.state === 'uploaded') {
             break;
           }
 
-          if (deploymentStatus.state === 'error') {
+          if (deploymentStatus?.state === 'error') {
             // Notify that deployment failed
             deployArtifact.runner.handleDeployAction('deploying', 'failed', {
               error: 'Deployment failed: ' + (deploymentStatus.error_message || 'Unknown error'),
@@ -218,14 +249,20 @@ export function useNetlifyDeploy() {
         throw new Error('Deployment timed out');
       }
 
-      // Store the site ID if it's a new site
-      if (data.site) {
-        localStorage.setItem(`netlify-site-${currentChatId}`, data.site.id);
+      /*
+       * Prefer the polled URL, fall back to the one the deploy call already returned.
+       * Netlify reports `ssl_url` only once the certificate is issued, so a fresh site
+       * can legitimately reach 'ready' with only the plain `url` set.
+       */
+      const deployedUrl = deploymentStatus?.ssl_url || deploymentStatus?.url || data.url;
+
+      if (deployedUrl) {
+        setDeployUrl('netlify', currentChatId, deployedUrl);
       }
 
       // Notify that deployment completed successfully
       deployArtifact.runner.handleDeployAction('complete', 'complete', {
-        url: deploymentStatus.ssl_url || deploymentStatus.url,
+        url: deployedUrl ?? undefined,
         source: 'netlify',
       });
 

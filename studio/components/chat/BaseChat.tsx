@@ -1,5 +1,6 @@
 // @ts-nocheck
-import { fetchStudioModelCatalog } from '~/lib/chat/modelCatalog';
+import { fetchProviderModels, fetchStudioModelCatalog } from '~/lib/chat/modelCatalog';
+import { RAYU_HOSTED_PROVIDER } from '~/lib/modules/llm/provider-names';
 import { GATEWAY } from '~/lib/rayu/endpoints';
 import { gatewayFetch } from '~/lib/rayu/gatewayClient';
 import type { JSONValue, Message } from 'ai';
@@ -17,7 +18,7 @@ import styles from './BaseChat.module.scss';
 import { ImportButtons } from '~/components/chat/chatExportAndImport/ImportButtons';
 import { ExamplePrompts } from '~/components/chat/ExamplePrompts';
 import GitCloneButton from './GitCloneButton';
-import type { ProviderInfo } from '~/types/model';
+import type { IProviderSetting, ProviderInfo } from '~/types/model';
 import StarterTemplates from './StarterTemplates';
 import type { ActionAlert, SupabaseAlert, DeployAlert, LlmErrorAlertType } from '~/types/actions';
 import DeployChatAlert from '~/components/deploy/DeployAlert';
@@ -35,6 +36,56 @@ import type { ElementInfo } from '~/components/workbench/Inspector';
 import LlmErrorAlert from './LLMApiAlert';
 
 const TEXTAREA_MIN_HEIGHT = 76;
+
+/**
+ * Cookie attributes for the browser-held provider keys.
+ *
+ * `httpOnly` is impossible — the studio reads these keys in JS to attach them to a
+ * request — so the realistic goal is to stop them travelling further than they must:
+ * `secure` keeps them off plaintext HTTP, and `sameSite: 'strict'` keeps them out of
+ * cross-site requests. Left unset previously, which meant a plain-HTTP hop or a
+ * cross-site request could carry the user's Rayu API key.
+ *
+ * `secure` is conditional because it would silently drop the cookie on a
+ * plain-HTTP localhost dev server, which looks like "the key will not save".
+ */
+export const API_KEY_COOKIE_OPTIONS: { expires: number; secure: boolean; sameSite: 'strict' } = {
+  expires: 30,
+  secure: typeof window !== 'undefined' && window.location.protocol === 'https:',
+  sameSite: 'strict',
+};
+
+/**
+ * Last entry wins for a repeated `name`.
+ *
+ * The picker keys its option rows on `model.name`, so a duplicate is a React key
+ * collision, not a cosmetic issue.
+ */
+function dedupeModels(models: ModelInfo[]): ModelInfo[] {
+  const byName = new Map<string, ModelInfo>();
+
+  for (const m of models) {
+    byName.set(`${m.provider}:${m.name}`, m);
+  }
+
+  return [...byName.values()];
+}
+
+/** Provider settings in the shape LLMManager expects (name -> IProviderSetting). */
+function providerSettingsFor(providers: ProviderInfo[]): Record<string, IProviderSetting> {
+  const out: Record<string, IProviderSetting> = {};
+
+  for (const p of providers) {
+    // activeProviders entries are IProviderConfig, which carries `.settings`.
+    const settings = (p as unknown as { settings?: IProviderSetting }).settings;
+
+    if (settings) {
+      out[p.name] = settings;
+    }
+  }
+
+  return out;
+}
 
 interface BaseChatProps {
   // React 19: useRef<T>(null) yields RefObject<T | null>, so the type parameter
@@ -56,6 +107,8 @@ interface BaseChatProps {
   provider?: ProviderInfo;
   setProvider?: (provider: ProviderInfo) => void;
   providerList?: ProviderInfo[];
+  /** Hands freshly-entered provider keys up to the owner of the copy sent with a completion. */
+  onApiKeysUpdated?: (apiKeys: Record<string, string>) => void;
   handleStop?: () => void;
   sendMessage?: (event: React.UIEvent, messageInput?: string) => void;
   handleInputChange?: (event: React.ChangeEvent<HTMLTextAreaElement>) => void;
@@ -99,6 +152,7 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
       provider,
       setProvider,
       providerList,
+      onApiKeysUpdated,
       input = '',
       enhancingPrompt,
       handleInputChange,
@@ -140,6 +194,14 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
     const TEXTAREA_MAX_HEIGHT = chatStarted ? 400 : 200;
     const [apiKeys, setApiKeys] = useState<Record<string, string>>(getApiKeysFromCookies());
     const [modelList, setModelList] = useState<ModelInfo[]>([]);
+    /**
+     * Hosted models this plan cannot use yet, so the picker can show them locked.
+     *
+     * Kept next to modelList rather than derived inside ModelSelector because the
+     * distinction comes from the catalog fetch (see modelCatalog.ts) — the picker
+     * cannot tell a locked model from an allowed one by looking at a ModelInfo.
+     */
+    const [lockedModels, setLockedModels] = useState<Set<string>>(() => new Set());
     const [isModelSettingsCollapsed, setIsModelSettingsCollapsed] = useState(false);
     const [isListening, setIsListening] = useState(false);
     const [recognition, setRecognition] = useState<SpeechRecognition | null>(null);
@@ -218,14 +280,32 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
         setIsModelLoading('all');
 
         /*
-         * The gateway returns an OpenAI-style catalog already filtered to this
-         * user's plan; fetchStudioModelCatalog maps it to the ModelInfo shape the
-         * picker expects (the two disagree on field names, and passing the raw
-         * response through leaves the picker silently empty).
+         * TWO SOURCES, because 'Rayu' and the other providers answer differently.
+         *
+         * fetchStudioModelCatalog() returns the gateway's hosted catalog, every entry
+         * tagged provider 'Rayu' (the gateway resolves the upstream itself), merged
+         * with the models this plan cannot use yet so a padlock can be drawn.
+         *
+         * Every OTHER provider serves its own catalog through getDynamicModels(). It
+         * has to be fetched separately or the picker — which filters by
+         * `model.provider === provider.name` — shows an empty list for it. That was
+         * the bug: 'Rayu API Key' and all twenty BYO providers had no models at all.
          */
-        fetchStudioModelCatalog()
-          .then(({ modelList }) => {
-            setModelList(modelList);
+        const selected = provider?.name;
+
+        Promise.all([
+          fetchStudioModelCatalog(),
+          selected ? fetchProviderModels(selected, parsedApiKeys, providerSettingsFor(providerList)) : [],
+        ])
+          .then(([catalog, providerModels]) => {
+            const hostedNames = new Set(catalog.modelList.map((m) => m.name));
+
+            setModelList([
+              ...catalog.modelList,
+              // A provider must not restate a hosted model under its own name.
+              ...providerModels.filter((m) => m.provider !== RAYU_HOSTED_PROVIDER || !hostedNames.has(m.name)),
+            ]);
+            setLockedModels(catalog.lockedModels);
           })
           .catch((error) => {
             console.error('Error fetching model list:', error);
@@ -239,7 +319,16 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
     const onApiKeysChange = async (providerName: string, apiKey: string) => {
       const newApiKeys = { ...apiKeys, [providerName]: apiKey };
       setApiKeys(newApiKeys);
-      Cookies.set('apiKeys', JSON.stringify(newApiKeys));
+      Cookies.set('apiKeys', JSON.stringify(newApiKeys), API_KEY_COOKIE_OPTIONS);
+
+      /*
+       * Hand the new key up to Chat.client, which owns the copy that is actually sent
+       * with a completion. Without this the key lived only in the cookie and in this
+       * component's state until a full page reload — so entering a Rayu API key and
+       * sending a prompt silently billed the session instead, bypassing the key's own
+       * model scoping and credit limit.
+       */
+      onApiKeysUpdated?.(newApiKeys);
 
       setIsModelLoading(providerName);
 
@@ -250,16 +339,29 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
          * Re-reads the same gateway catalog. Entitlements can change between calls
          * (a plan upgrade, an admin enabling a model), so this is not cached.
          */
-        providerModels = (await fetchStudioModelCatalog()).modelList;
+        const catalog = await fetchStudioModelCatalog();
+        providerModels = catalog.modelList;
+        setLockedModels(catalog.lockedModels);
+
+        // The provider whose key just changed now has a different catalog to report.
+        if (providerName !== RAYU_HOSTED_PROVIDER) {
+          const own = await fetchProviderModels(providerName, newApiKeys, providerSettingsFor(providerList));
+          providerModels = [...providerModels, ...own];
+        }
       } catch (error) {
         console.error('Error loading dynamic models for:', providerName, error);
       }
 
-      // Only update models for the specific provider
-      setModelList((prevModels) => {
-        const otherModels = prevModels.filter((model) => model.provider !== providerName);
-        return [...otherModels, ...providerModels];
-      });
+      /*
+       * Replace outright rather than merging into the previous list.
+       *
+       * The old code kept `prevModels.filter(m => m.provider !== providerName)` and
+       * appended, but `providerModels` now also carries the freshly-refetched 'Rayu'
+       * catalog — so every hosted model was added a second time and the option rows
+       * collided on their React key. Both sources are re-read above, so the two
+       * together are already the complete list.
+       */
+      setModelList(dedupeModels(providerModels));
       setIsModelLoading(undefined);
     };
 
@@ -444,6 +546,7 @@ export const BaseChat = React.forwardRef<HTMLDivElement, BaseChatProps>(
                   model={model}
                   setModel={setModel}
                   modelList={modelList}
+                  lockedModels={lockedModels}
                   apiKeys={apiKeys}
                   isModelLoading={isModelLoading}
                   onApiKeysChange={onApiKeysChange}

@@ -3,7 +3,7 @@ import type { Template } from '~/types/template';
 
 export const WORK_DIR_NAME = 'project';
 export const WORK_DIR = `/home/${WORK_DIR_NAME}`;
-export const MODIFICATIONS_TAG_NAME = 'bolt_file_modifications';
+export const MODIFICATIONS_TAG_NAME = 'rayucode_file_modifications';
 export const MODEL_REGEX = /^\[Model: (.*?)\]\n\n/;
 export const PROVIDER_REGEX = /\[Provider: (.*?)\]\n\n/;
 export const DEFAULT_MODEL = 'claude-3-5-sonnet-latest';
@@ -25,8 +25,40 @@ const envStrings: Record<string, string> = Object.fromEntries(
 );
 const llmManager = LLMManager.getInstance(envStrings);
 
-export const PROVIDER_LIST = llmManager.getAllProviders();
-export const DEFAULT_PROVIDER = llmManager.getDefaultProvider();
+/**
+ * Providers pinned to the top of every provider list, in this order.
+ *
+ * Rayu's own two come first because they are the only ones that work with no setup:
+ * the hosted provider runs on the session the user already signed in with, and both
+ * bill through the account they already have. Leaving them in registration order
+ * buried them below twenty BYO-key providers that all read "not configured", which
+ * made the product's own offering look like the afterthought.
+ *
+ * Ordered here rather than in lib/stores/settings.ts (where the plan first put it)
+ * because PROVIDER_LIST is the single source every consumer derives from — the
+ * settings store, `useSettings().activeProviders`, and the model picker all inherit
+ * this order, and settings.ts imports from here, so sorting there would need a
+ * second sort and risk an import cycle.
+ */
+export const PINNED_PROVIDERS = ['Rayu', 'Rayu API Key'] as const;
+
+const providerRank = (name: string): number => {
+  const i = (PINNED_PROVIDERS as readonly string[]).indexOf(name);
+  return i === -1 ? PINNED_PROVIDERS.length : i;
+};
+
+export const PROVIDER_LIST = [...llmManager.getAllProviders()].sort(
+  (a, b) => providerRank(a.name) - providerRank(b.name) || a.name.localeCompare(b.name),
+);
+
+/**
+ * Rayu hosted, not whichever provider happened to register first.
+ *
+ * `LLMManager.getDefaultProvider()` returns the first entry of its internal map,
+ * which is registration order — and registration walks a module namespace object,
+ * whose key order is not something to depend on for a user-visible default.
+ */
+export const DEFAULT_PROVIDER = PROVIDER_LIST[0] ?? llmManager.getDefaultProvider();
 
 export const providerBaseUrlEnvKeys: Record<string, { baseUrlKey?: string; apiTokenKey?: string }> = {};
 PROVIDER_LIST.forEach((provider) => {

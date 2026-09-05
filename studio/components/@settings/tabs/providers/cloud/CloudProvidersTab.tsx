@@ -8,6 +8,9 @@ import { motion } from 'framer-motion';
 import { classNames } from '~/utils/classNames';
 import { toast } from 'react-toastify';
 import { providerBaseUrlEnvKeys } from '~/utils/constants';
+import { RAYU_HOSTED_PROVIDER } from '~/lib/modules/llm/provider-names';
+import { RAYU_APIKEY_PROVIDER } from '~/lib/modules/llm/provider-names';
+import { RayuProviderCard } from './RayuProviderCard';
 import { SiGoogle, SiGithub, SiHuggingface, SiPerplexity } from 'react-icons/si';
 /*
  * Simple Icons removed the Amazon and OpenAI marks (trademark policy), so those
@@ -73,7 +76,17 @@ const CloudProvidersTab = () => {
   // Load and filter providers
   useEffect(() => {
     const newFilteredProviders = Object.entries(settings.providers || {})
-      .filter(([key]) => !['Ollama', 'LMStudio', 'OpenAILike'].includes(key))
+      /*
+       * Local providers have their own tab. The two Rayu providers are excluded
+       * because RayuProviderCard above renders them together with the account and
+       * plan they belong to — leaving them here as well would show two switches for
+       * the same provider, and an empty API-key field for the hosted one, which takes
+       * no key.
+       */
+      .filter(
+        ([key]) =>
+          !['Ollama', 'LMStudio', 'OpenAILike', RAYU_HOSTED_PROVIDER, RAYU_APIKEY_PROVIDER].includes(key),
+      )
       .map(([key, value]) => ({
         name: key,
         settings: value.settings,
@@ -140,6 +153,8 @@ const CloudProvidersTab = () => {
 
   return (
     <div className="space-y-6">
+      <RayuProviderCard />
+
       <motion.div
         className="space-y-4"
         initial={{ opacity: 0, y: 20 }}

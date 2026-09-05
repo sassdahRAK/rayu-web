@@ -10,6 +10,13 @@ import { useState } from 'react';
 import type { ActionCallbackData } from '~/lib/runtime/message-parser';
 import { chatId } from '~/lib/persistence/useChatHistory';
 import { formatBuildFailureOutput } from './deployUtils';
+import {
+  getDeployTargetId,
+  setDeployTargetId,
+  setDeployUrl,
+  setLatestDeployId,
+  type VercelDeployResponse,
+} from './deployTargets';
 
 export function useVercelDeploy() {
   const [isDeploying, setIsDeploying] = useState(false);
@@ -179,25 +186,34 @@ export function useVercelDeploy() {
       }
 
       // Use chatId instead of artifact.id
-      const existingProjectId = localStorage.getItem(`vercel-project-${currentChatId}`);
+      const existingProjectId = getDeployTargetId('vercel', currentChatId);
 
       const response = await backendFetch(BACKEND.vercelDeploy, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
+        /*
+         * NO `token` FIELD — see the same note in NetlifyDeploy.client.tsx. The backend
+         * validates with `forbidNonWhitelisted: true` and VercelDeployDto has no
+         * `token`, so sending it made every deploy 400 outright.
+         */
         body: JSON.stringify({
           projectId: existingProjectId || undefined,
           files: fileContents,
           sourceFiles: allProjectFiles,
-          token: vercelConn.token,
           chatId: currentChatId,
         }),
       });
 
-      const data = (await response.json()) as any;
+      const data = (await response.json()) as VercelDeployResponse;
 
-      if (!response.ok || !data.deploy || !data.project) {
+      /*
+       * Flat `{ projectId, deployId, url }` from the backend. The ported code checked
+       * `data.project` / `data.deploy`, which is bolt.diy's own Remix shape, so this
+       * guard fired on every successful deploy.
+       */
+      if (!response.ok || !data.projectId || !data.deployId) {
         console.error('Invalid deploy response:', data);
 
         // Notify that deployment failed
@@ -208,13 +224,19 @@ export function useVercelDeploy() {
         throw new Error(data.error || 'Invalid deployment response');
       }
 
-      if (data.project) {
-        localStorage.setItem(`vercel-project-${currentChatId}`, data.project.id);
+      setDeployTargetId('vercel', currentChatId, data.projectId);
+
+      // The deploy id is what the status endpoint takes; without it the link component
+      // had nothing valid to poll with.
+      setLatestDeployId('vercel', currentChatId, data.deployId);
+
+      if (data.url) {
+        setDeployUrl('vercel', currentChatId, data.url);
       }
 
       // Notify that deployment completed successfully
       deployArtifact.runner.handleDeployAction('complete', 'complete', {
-        url: data.deploy.url,
+        url: data.url ?? undefined,
         source: 'vercel',
       });
 

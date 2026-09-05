@@ -27,6 +27,21 @@ import {
   type TeamMember,
 } from '@/lib/team'
 import { useAdmin } from '../../../AdminProvider'
+import {
+  Building2,
+  Users,
+  CreditCard,
+  RefreshCw,
+  AlertTriangle,
+  ArrowLeft,
+  Mail,
+  Shield,
+  ShieldAlert,
+  Clock,
+  CheckCircle2,
+  DollarSign,
+  UserPlus,
+} from 'lucide-react'
 
 interface AdminTeamPayment {
   id: number
@@ -46,12 +61,6 @@ interface AdminTeamDetail extends Team {
 
 type PendingAction = 'suspend' | 'resume' | 'renew' | null
 
-/**
- * Team detail for a super-admin: roster with per-seat balances, the shared pool,
- * payment history, and the three oversight actions (suspend, resume, force a
- * period renewal). Suspending is reversible by design — it cancels the
- * subscription and deactivates seats, but destroys nothing.
- */
 export default function AdminOrganizationDetailPage() {
   const params = useParams<{ id: string }>()
   const id = params.id
@@ -68,7 +77,7 @@ export default function AdminOrganizationDetailPage() {
       setOrg((await res.json()) as AdminTeamDetail)
       setError('')
     } else {
-      setError(`Could not load the team (${res.status})`)
+      setError(`Could not load team (${res.status})`)
     }
   }, [apiFetch, id])
 
@@ -88,10 +97,10 @@ export default function AdminOrganizationDetailPage() {
       }
       setNotice(
         action === 'suspend'
-          ? 'Team suspended — every member has lost access until it is resumed.'
+          ? 'Team suspended — member seats and subscription deactivated.'
           : action === 'resume'
-            ? 'Team resumed. The owner’s seat is active again; other members re-join or are re-invited.'
-            : 'Period renewed: the pool was re-seeded and every bucket reset to its quota.',
+            ? 'Team resumed — owner and seats reactivated.'
+            : 'Period renewed — pool and member quotas reseeded.',
       )
       await load()
     } finally {
@@ -104,30 +113,46 @@ export default function AdminOrganizationDetailPage() {
   const activeMembers = (org?.members ?? []).filter((m) => m.status === 'active')
 
   return (
-    <div>
+    <div className="space-y-6">
       <SectionHeader
-        title={org?.name ?? `Team ${id}`}
+        title={org?.name ?? `Team #${id}`}
         subtitle={org ? `/${org.slug} · ${billingStatusLabel(org)}` : undefined}
         actions={
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <Link href="/admin/organizations" className="btn-ghost" style={{ padding: '6px 14px' }}>
-              All teams
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <Link
+              href="/admin/organizations"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-colors"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>All Teams</span>
             </Link>
-            <button className="btn-ghost" disabled={busy} onClick={() => setPending('renew')}>
-              Renew period
+
+            <button
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-colors"
+              disabled={busy}
+              onClick={() => setPending('renew')}
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-sky-400" />
+              <span>Renew Period</span>
             </button>
+
             {org?.status === 'suspended' ? (
-              <button className="btn-ghost" disabled={busy} onClick={() => setPending('resume')}>
-                Resume
+              <button
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors"
+                disabled={busy}
+                onClick={() => setPending('resume')}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Resume Team</span>
               </button>
             ) : (
               <button
-                className="btn-ghost"
-                style={{ color: 'var(--red)' }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 transition-colors"
                 disabled={busy}
                 onClick={() => setPending('suspend')}
               >
-                Suspend
+                <ShieldAlert className="w-3.5 h-3.5" />
+                <span>Suspend Team</span>
               </button>
             )}
           </div>
@@ -135,13 +160,16 @@ export default function AdminOrganizationDetailPage() {
       />
 
       {error && (
-        <div className="card" style={{ borderColor: 'var(--red)', marginBottom: '1rem' }}>
-          <p style={{ color: 'var(--red)', margin: 0 }}>{error}</p>
+        <div className="p-4 rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300 text-sm flex items-center gap-3">
+          <AlertTriangle className="w-5 h-5 flex-shrink-0 text-rose-400" />
+          <span>{error}</span>
         </div>
       )}
+
       {notice && (
-        <div className="card" style={{ borderColor: 'var(--green)', marginBottom: '1rem' }}>
-          <p style={{ color: 'var(--green)', margin: 0 }}>{notice}</p>
+        <div className="p-4 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-sm flex items-center gap-3">
+          <CheckCircle2 className="w-5 h-5 flex-shrink-0 text-emerald-400" />
+          <span>{notice}</span>
         </div>
       )}
 
@@ -149,185 +177,256 @@ export default function AdminOrganizationDetailPage() {
         <Skeleton height={240} />
       ) : (
         <>
+          {/* KPI Stat Grid */}
           <StatGrid>
-            <StatCard label="Members" value={activeMembers.length.toLocaleString()} />
             <StatCard
-              label="Plan"
+              label="Active Members"
+              value={activeMembers.length.toLocaleString()}
+              icon={<Users className="w-4 h-4 text-emerald-400" />}
+              tone="green"
+            />
+            <StatCard
+              label="Subscription Plan"
               value={org.plan?.name ?? '—'}
               hint={org.plan ? `${usd(org.plan.priceCents)}/mo` : undefined}
+              icon={<CreditCard className="w-4 h-4 text-sky-400" />}
+              tone="blue"
             />
             <StatCard
-              label="Pool used"
+              label="Pool Consumption"
               value={`${poolUsedPct(pool).toFixed(0)}%`}
-              hint={pool ? `${pool.usedCredits.toLocaleString()} of ${pool.totalCredits.toLocaleString()}` : undefined}
+              hint={pool ? `${pool.usedCredits.toLocaleString()} / ${pool.totalCredits.toLocaleString()}` : undefined}
+              icon={<DollarSign className="w-4 h-4 text-purple-400" />}
+              tone="purple"
             />
             <StatCard
-              label="Allocated"
+              label="Allocated Quotas"
               value={allocatedCredits(org.members).toLocaleString()}
-              hint="sum of member quotas"
+              hint="Sum of individual seat quotas"
+              icon={<Building2 className="w-4 h-4 text-amber-400" />}
+              tone="amber"
             />
           </StatGrid>
 
-          <Panel title="Team" style={{ marginTop: '1.25rem' }}>
-            <div style={{ display: 'grid', gap: '0.4rem', fontSize: '0.88rem' }}>
-              <Row label="SSO domain" value={org.ssoDomain ?? 'invite only'} />
-              <Row label="Owner (user id)" value={String(org.adminId)} />
-              <Row label="Status" value={<Badge tone={statusTone(org.status)}>{org.status}</Badge>} />
-              <Row
-                label="Subscription"
-                value={
-                  org.subscription
-                    ? `${org.subscription.status} · ends ${fmtDate(org.subscription.currentPeriodEnd)}`
-                    : 'none'
-                }
-              />
-              <Row label="Pool period end" value={fmtDate(pool?.periodEnd ?? null)} />
-              <Row label="Created" value={fmtDateTime(org.createdAt)} />
-            </div>
-          </Panel>
+          {/* Details Overview Card */}
+          <div className="p-6 rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md space-y-4">
+            <h3 className="text-xs font-mono font-bold tracking-wider uppercase text-slate-200 m-0 pb-3 border-b border-white/10">
+              Team Overview &amp; SSO Binding
+            </h3>
 
-          <Panel title="Members" style={{ marginTop: '1.25rem' }}>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs font-mono">
+              <div className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
+                <span className="text-slate-400 text-[11px] uppercase">SSO Domain</span>
+                <div className="font-semibold text-white">{org.ssoDomain ?? 'Invite Only'}</div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
+                <span className="text-slate-400 text-[11px] uppercase">Owner Account</span>
+                <div>
+                  <Link href={`/admin/users/${org.adminId}`} className="text-emerald-400 hover:underline font-semibold">
+                    User #{org.adminId}
+                  </Link>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
+                <span className="text-slate-400 text-[11px] uppercase">Status</span>
+                <div>
+                  <Badge tone={statusTone(org.status)} dot>{org.status}</Badge>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
+                <span className="text-slate-400 text-[11px] uppercase">Subscription</span>
+                <div className="text-slate-200">
+                  {org.subscription
+                    ? `${org.subscription.status} (period ends ${fmtDate(org.subscription.currentPeriodEnd)})`
+                    : 'None active'}
+                </div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
+                <span className="text-slate-400 text-[11px] uppercase">Credit Period Ends</span>
+                <div className="text-slate-200">{fmtDate(pool?.periodEnd ?? null)}</div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
+                <span className="text-slate-400 text-[11px] uppercase">Created At</span>
+                <div className="text-slate-200">{fmtDateTime(org.createdAt)}</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Members Table */}
+          <div className="p-6 rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200">
+                <Users className="w-4 h-4 text-emerald-400" />
+                <span>Team Roster ({org.members.length})</span>
+              </div>
+            </div>
+
             {org.members.length === 0 ? (
-              <EmptyState>No members.</EmptyState>
+              <EmptyState>No members enrolled.</EmptyState>
             ) : (
-              <TableScroll>
-                <table>
+              <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+                <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr>
-                      <th>Member</th>
-                      <th>Role</th>
-                      <th>Quota</th>
-                      <th>Left</th>
-                      <th>Joined</th>
-                      <th>Status</th>
+                    <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
+                      <th className="py-2.5 px-3">Member</th>
+                      <th className="py-2.5 px-3">Role</th>
+                      <th className="py-2.5 px-3 text-right">Quota Limit</th>
+                      <th className="py-2.5 px-3 text-right">Remaining</th>
+                      <th className="py-2.5 px-3">Enrolled</th>
+                      <th className="py-2.5 px-3 text-right">Status</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-white/5 font-sans">
                     {org.members.map((m) => (
-                      <tr key={m.userId}>
-                        <td>
-                          <div>{m.displayName || m.email || `User ${m.userId}`}</div>
-                          {m.email && <div style={{ opacity: 0.45, fontSize: '0.75rem' }}>{m.email}</div>}
+                      <tr key={m.userId} className="hover:bg-white/[0.02] transition-colors">
+                        <td className="py-2.5 px-3">
+                          <Link href={`/admin/users/${m.userId}`} className="font-semibold text-white hover:text-emerald-400 transition-colors">
+                            {m.displayName || m.email || `User #${m.userId}`}
+                          </Link>
+                          {m.email && <div className="text-[11px] font-mono text-slate-400">{m.email}</div>}
                         </td>
-                        <td>
+                        <td className="py-2.5 px-3">
                           <Badge>{m.role}</Badge>
                         </td>
-                        <td style={{ fontFamily: 'DM Mono, monospace' }}>{m.bucketQuota.toLocaleString()}</td>
-                        <td style={{ fontFamily: 'DM Mono, monospace' }}>{m.bucketCredits.toLocaleString()}</td>
-                        <td style={{ fontSize: '0.8rem' }}>{fmtDate(m.joinedAt)}</td>
-                        <td>
-                          <Badge tone={statusTone(m.status === 'active' ? 'active' : 'warn')}>{m.status}</Badge>
+                        <td className="py-2.5 px-3 text-right font-mono text-slate-200">
+                          {m.bucketQuota.toLocaleString()}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono text-emerald-400 font-semibold">
+                          {m.bucketCredits.toLocaleString()}
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-slate-300">
+                          {fmtDate(m.joinedAt)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <Badge tone={statusTone(m.status === 'active' ? 'active' : 'warn')}>
+                            {m.status}
+                          </Badge>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              </TableScroll>
+              </div>
             )}
-          </Panel>
+          </div>
 
-          <Panel title="Pending invites" style={{ marginTop: '1.25rem' }}>
+          {/* Pending Invites */}
+          <div className="p-6 rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200">
+                <UserPlus className="w-4 h-4 text-sky-400" />
+                <span>Pending Invites</span>
+              </div>
+            </div>
+
             {org.invites.filter((i) => i.status === 'pending').length === 0 ? (
               <EmptyState>No pending invites.</EmptyState>
             ) : (
-              <TableScroll>
-                <table>
+              <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+                <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr>
-                      <th>Email</th>
-                      <th>Role</th>
-                      <th>Expires</th>
+                    <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
+                      <th className="py-2.5 px-3">Email</th>
+                      <th className="py-2.5 px-3">Role</th>
+                      <th className="py-2.5 px-3">Expires</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-white/5 font-sans">
                     {org.invites
                       .filter((i) => i.status === 'pending')
                       .map((i) => (
-                        <tr key={i.id}>
-                          <td>{i.email}</td>
-                          <td>
-                            <Badge>{i.role}</Badge>
-                          </td>
-                          <td style={{ fontSize: '0.8rem' }}>{fmtDate(i.expiresAt)}</td>
+                        <tr key={i.id} className="hover:bg-white/[0.02]">
+                          <td className="py-2.5 px-3 font-mono text-slate-200">{i.email}</td>
+                          <td className="py-2.5 px-3"><Badge>{i.role}</Badge></td>
+                          <td className="py-2.5 px-3 font-mono text-slate-400">{fmtDateTime(i.expiresAt)}</td>
                         </tr>
                       ))}
                   </tbody>
                 </table>
-              </TableScroll>
+              </div>
             )}
-          </Panel>
+          </div>
 
-          <Panel title="Payments" style={{ marginTop: '1.25rem' }}>
+          {/* Payments History */}
+          <div className="p-6 rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200">
+                <CreditCard className="w-4 h-4 text-emerald-400" />
+                <span>Billing &amp; Payment Transactions</span>
+              </div>
+            </div>
+
             {org.payments.length === 0 ? (
-              <EmptyState>No team payments yet.</EmptyState>
+              <EmptyState>No billing records found.</EmptyState>
             ) : (
-              <TableScroll>
-                <table>
+              <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+                <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Plan</th>
-                      <th>Provider</th>
-                      <th>Amount</th>
-                      <th>Status</th>
-                      <th>Paid</th>
+                    <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
+                      <th className="py-2.5 px-3">ID</th>
+                      <th className="py-2.5 px-3">Plan</th>
+                      <th className="py-2.5 px-3">Gateway</th>
+                      <th className="py-2.5 px-3">Amount</th>
+                      <th className="py-2.5 px-3">Date</th>
+                      <th className="py-2.5 px-3 text-right">Status</th>
                     </tr>
                   </thead>
-                  <tbody>
-                    {org.payments.map((p) => (
-                      <tr key={p.id}>
-                        <td style={{ fontSize: '0.8rem' }}>{fmtDateTime(p.createdAt)}</td>
-                        <td>{p.planCode ?? '—'}</td>
-                        <td>{p.provider}</td>
-                        <td style={{ fontFamily: 'DM Mono, monospace' }}>{usd(p.amountCents)}</td>
-                        <td>
-                          <Badge tone={statusTone(p.status === 'paid' ? 'active' : p.status)}>{p.status}</Badge>
+                  <tbody className="divide-y divide-white/5 font-sans">
+                    {org.payments.map((pm) => (
+                      <tr key={pm.id} className="hover:bg-white/[0.02]">
+                        <td className="py-2.5 px-3 font-mono text-slate-400">#{pm.id}</td>
+                        <td className="py-2.5 px-3 font-semibold text-slate-200">{pm.planCode ?? '—'}</td>
+                        <td className="py-2.5 px-3 font-mono text-slate-300">{pm.provider}</td>
+                        <td className="py-2.5 px-3 font-mono text-emerald-400 font-bold">{usd(pm.amountCents)}</td>
+                        <td className="py-2.5 px-3 font-mono text-slate-300">{fmtDate(pm.paidAt ?? pm.createdAt)}</td>
+                        <td className="py-2.5 px-3 text-right">
+                          <Badge tone={statusTone(pm.status)}>{pm.status}</Badge>
                         </td>
-                        <td style={{ fontSize: '0.8rem' }}>{fmtDateTime(p.paidAt)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              </TableScroll>
+              </div>
             )}
-          </Panel>
+          </div>
         </>
       )}
 
-      <ConfirmDialog
-        open={pending === 'suspend'}
-        title="Suspend this team?"
-        message="Every member loses access immediately: the subscription is canceled and all seats are deactivated. Members with their own individual plan fall back to it. Nothing is deleted — you can resume the team afterwards."
-        confirmLabel="Suspend"
-        tone="danger"
-        onConfirm={() => void run('suspend')}
-        onCancel={() => setPending(null)}
-      />
-      <ConfirmDialog
-        open={pending === 'resume'}
-        title="Resume this team?"
-        message="The subscription is re-activated and the owner’s seat is restored. Other members re-join via SSO or a new invite."
-        confirmLabel="Resume"
-        onConfirm={() => void run('resume')}
-        onCancel={() => setPending(null)}
-      />
+      {/* Confirmation Dialogs */}
       <ConfirmDialog
         open={pending === 'renew'}
-        title="Renew the billing period?"
-        message="The shared pool is re-seeded to the plan's allowance and every member's bucket is reset to their quota. Use this when a period has lapsed or after changing quotas."
-        confirmLabel="Renew"
-        onConfirm={() => void run('renew')}
+        title="Force Period Renewal?"
+        message="Reseed the credit pool and reset all member seat allocations to their monthly quota immediately."
+        confirmLabel="Renew Period"
+        tone="active"
+        onConfirm={() => run('renew')}
         onCancel={() => setPending(null)}
       />
-    </div>
-  )
-}
 
-function Row({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.75rem', borderBottom: '1px solid var(--border)', padding: '0.4rem 0' }}>
-      <span style={{ opacity: 0.55 }}>{label}</span>
-      <span style={{ fontFamily: 'DM Mono, monospace' }}>{value}</span>
+      <ConfirmDialog
+        open={pending === 'suspend'}
+        title="Suspend Organization?"
+        message={`Deactivate "${org?.name}" and revoke access for all members. This can be reversed at any time.`}
+        confirmLabel="Suspend Organization"
+        tone="danger"
+        onConfirm={() => run('suspend')}
+        onCancel={() => setPending(null)}
+      />
+
+      <ConfirmDialog
+        open={pending === 'resume'}
+        title="Resume Organization?"
+        message={`Reactivate "${org?.name}" and restore team access.`}
+        confirmLabel="Resume Organization"
+        tone="active"
+        onConfirm={() => run('resume')}
+        onCancel={() => setPending(null)}
+      />
     </div>
   )
 }

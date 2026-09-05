@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useLayoutEffect } from 'react';
 import { useStore } from '@nanostores/react';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
@@ -26,16 +26,28 @@ const toastAnimation = cssTransition({
   exit: 'animated fadeOutRight',
 });
 
+/*
+ * Layout effect on the client (re-applies data-theme before paint), plain
+ * effect on the server (a no-op there, and it avoids React's
+ * "useLayoutEffect does nothing on the server" warning since this component
+ * is server-rendered).
+ */
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
 export function StudioProviders({ children }: { children: React.ReactNode }): React.JSX.Element {
   const theme = useStore(themeStore);
 
   /*
-   * bolt set data-theme from an inline <script> in the document head to avoid a
-   * flash of the wrong theme. Next's equivalent lives in app/studio/layout.tsx as
-   * a beforeInteractive script; this effect keeps the attribute in sync when the
-   * user toggles the theme afterwards.
+   * The pre-paint value comes from the inline <head> script in app/layout.tsx;
+   * this effect keeps the attribute in sync with the store afterwards.
+   *
+   * It runs as a layout effect for one specific reason: in development, React
+   * Strict Mode remounts the tree and resets <html> to only the attributes it
+   * manages from JSX (data-theme="light"), discarding what the inline script
+   * set. A layout effect restores the store's value before paint, so the
+   * remount does not flash the wrong theme. In production it is a no-op.
    */
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     document.querySelector('html')?.setAttribute('data-theme', theme);
   }, [theme]);
 
