@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
+import fs from 'node:fs'
 
 const resolveModule = createRequire(import.meta.url).resolve
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -13,9 +14,13 @@ const nextConfig = {
     webpackMemoryOptimizations: true,
   },
   webpack: (config, { isServer, dev, webpack }) => {
+    const studioDir = path.resolve(__dirname, 'studio')
+    const hasStudio = fs.existsSync(studioDir)
+
     config.resolve.alias = {
       ...config.resolve.alias,
-      '~': path.resolve(__dirname, 'studio'),
+      ...(hasStudio ? { '~': studioDir } : {}),
+      '~/lib/stores/theme-key': path.resolve(__dirname, 'lib/stores/theme-key.ts'),
       '@/lib': path.resolve(__dirname, 'lib'),
       '@/components': path.resolve(__dirname, 'components'),
     }
