@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { kTheme } from '~/lib/stores/theme-key'
+import { kTheme } from '@/lib/stores/theme-key'
 import './globals.css'
 
 export const metadata: Metadata = {
