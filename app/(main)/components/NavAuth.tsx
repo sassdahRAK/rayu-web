@@ -47,7 +47,7 @@ export default function NavAuth() {
         {/* Quick Console Link */}
         <Link
           href="/dashboard"
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 hover:bg-emerald-500/20 transition-all cursor-pointer"
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 hover:bg-emerald-500/20 transition-all cursor-pointer"
         >
           <span>Console</span>
           <span>&rarr;</span>
@@ -179,20 +179,19 @@ export default function NavAuth() {
   }
 
   return (
-    <div className="flex items-center gap-2 sm:gap-3">
+    <div className="flex items-center gap-2">
       <button
         type="button"
         onClick={() => void signIn('google')}
-        className="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.06] transition-colors cursor-pointer"
+        className="px-2.5 py-1 text-xs font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
       >
         Sign in
       </button>
       <Link
         href="/plans"
-        className="px-3.5 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-mono font-bold text-xs tracking-tight transition-all shadow-[0_0_15px_rgba(0,255,136,0.3)] hover:shadow-[0_0_20px_rgba(0,255,136,0.5)] cursor-pointer flex items-center gap-1.5"
+        className="px-3.5 py-1.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-mono font-bold text-xs tracking-tight transition-all shadow-[0_0_12px_rgba(0,255,136,0.3)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] cursor-pointer flex items-center gap-1"
       >
-        <span>Start Free</span>
-        <span>&rarr;</span>
+        <span>Get Started</span>
       </Link>
     </div>
   )
