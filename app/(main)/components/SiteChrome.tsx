@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import GithubStars from './GithubStars'
@@ -12,30 +12,72 @@ import NavAuth from './NavAuth'
  */
 export default function SiteChrome({ children }: { children: React.ReactNode }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [productDropdownOpen, setProductDropdownOpen] = useState(false)
+  const [announcementDismissed, setAnnouncementDismissed] = useState(false)
+  const [cliCopied, setCliCopied] = useState(false)
+  const productDropdownRef = useRef<HTMLDivElement>(null)
+
+  const INSTALL_CMD = 'curl -fsSL https://rayucode.com/install | bash'
+
+  function copyInstallCmd(e: React.MouseEvent) {
+    e.stopPropagation()
+    navigator.clipboard.writeText(INSTALL_CMD).then(() => {
+      setCliCopied(true)
+      setTimeout(() => setCliCopied(false), 2200)
+    })
+  }
+
+  // Close product dropdown when clicking outside
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (productDropdownRef.current && !productDropdownRef.current.contains(e.target as Node)) {
+        setProductDropdownOpen(false)
+      }
+    }
+    if (productDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside)
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [productDropdownOpen])
 
   return (
     <div className="site min-h-screen flex flex-col">
-      {/* Top Banner / System Status */}
-      <div className="w-full bg-[#030507] border-b border-white/[0.06] text-xs font-mono py-1.5 px-4 sm:px-8 text-center text-slate-400 flex items-center justify-center gap-3">
-        <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          v0.1.0 Stable
-        </span>
-        <span className="hidden sm:inline text-slate-600">|</span>
-        <span className="hidden sm:inline">600+ MCP Tools &amp; 20+ Providers Supported</span>
-        <span className="text-slate-600">|</span>
-        <Link href="/docs" className="text-slate-300 hover:text-emerald-400 underline underline-offset-2 transition-colors">
-          View Docs &rarr;
-        </Link>
-      </div>
+      {/* Top Announcement Ribbon */}
+      {!announcementDismissed && (
+        <div className="relative w-full bg-gradient-to-r from-emerald-950/40 via-[#060c16] to-purple-950/40 border-b border-white/[0.06] text-xs font-mono py-2 px-4 sm:px-8 text-center text-slate-300 flex items-center justify-center gap-2.5 transition-all">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[11px] font-semibold">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            v0.1.0 Released
+          </span>
+          <span className="hidden sm:inline text-slate-300">
+            Multi-Provider Model Routing &amp; 600+ MCP Tools are live!
+          </span>
+          <Link
+            href="/docs"
+            className="text-emerald-400 hover:text-emerald-300 underline underline-offset-2 transition-colors ml-1 font-medium"
+          >
+            Explore Docs &rarr;
+          </Link>
+          <button
+            type="button"
+            onClick={() => setAnnouncementDismissed(true)}
+            className="absolute right-3 sm:right-6 p-1 text-slate-500 hover:text-slate-300 transition-colors"
+            aria-label="Dismiss announcement"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Main Sticky Navbar */}
-      <header className="sticky top-0 z-50 h-16 w-full border-b border-white/10 bg-[#030507]/85 backdrop-blur-xl transition-all">
-        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-          {/* Brand Logo */}
-          <div className="flex items-center gap-6">
+      <header className="sticky top-0 z-50 h-16 w-full border-b border-white/[0.08] bg-[#030507]/85 backdrop-blur-2xl transition-all shadow-[0_4px_30px_rgba(0,0,0,0.5)]">
+        <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+          {/* Brand Logo & Version Indicator */}
+          <div className="flex items-center gap-6 shrink-0">
             <Link href="/" className="flex items-center gap-3 group">
-              <div className="relative w-9 h-9 rounded-xl overflow-hidden border border-emerald-500/30 group-hover:border-emerald-400 transition-colors shadow-[0_0_12px_rgba(0,255,136,0.15)]">
+              <div className="relative w-9 h-9 rounded-xl overflow-hidden border border-emerald-500/30 group-hover:border-emerald-400 transition-all shadow-[0_0_12px_rgba(0,255,136,0.15)] group-hover:shadow-[0_0_18px_rgba(0,255,136,0.3)]">
                 <Image
                   src="/rayucode-logo.png"
                   alt="RAYU Code"
@@ -49,67 +91,186 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
                 <span className="font-mono font-black text-xl tracking-wider text-white group-hover:text-emerald-400 transition-colors">
                   RAYU
                 </span>
-                <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                  CLI
+                <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  v0.1.0
                 </span>
               </div>
             </Link>
 
-            {/* Desktop Navigation Links */}
-            <nav className="hidden md:flex items-center gap-1 lg:gap-2 ml-4">
-              <Link
-                href="/#features"
-                className="px-3 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-colors"
-              >
-                Features
-              </Link>
-              <Link
-                href="/#architecture"
-                className="px-3 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-colors"
-              >
-                Architecture
-              </Link>
-              <Link
-                href="/#models"
-                className="px-3 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-colors"
-              >
-                Models
-              </Link>
-              <Link
-                href="/#benchmarks"
-                className="px-3 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-colors"
-              >
-                Benchmarks
-              </Link>
-              <Link
-                href="/plans"
-                className="px-3 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-colors"
-              >
-                Plans
-              </Link>
+            {/* Desktop Navigation Menu */}
+            <nav className="hidden lg:flex items-center gap-1 ml-2">
+              {/* Product Dropdown */}
+              <div className="relative" ref={productDropdownRef}>
+                <button
+                  type="button"
+                  onClick={() => setProductDropdownOpen(!productDropdownOpen)}
+                  onMouseEnter={() => setProductDropdownOpen(true)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+                    productDropdownOpen
+                      ? 'bg-white/[0.06] text-white'
+                      : 'text-slate-300 hover:text-white hover:bg-white/[0.04]'
+                  }`}
+                >
+                  <span>Product</span>
+                  <svg
+                    className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
+                      productDropdownOpen ? 'rotate-180 text-emerald-400' : ''
+                    }`}
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+
+                {/* Dropdown Popover */}
+                {productDropdownOpen && (
+                  <div
+                    onMouseLeave={() => setProductDropdownOpen(false)}
+                    className="absolute left-0 top-full mt-2 w-80 rounded-2xl bg-[#060b13] border border-white/10 shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
+                  >
+                    <Link
+                      href="/#features"
+                      onClick={() => setProductDropdownOpen(false)}
+                      className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-white/[0.06] transition-colors group"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
+                        ⚡
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-white group-hover:text-emerald-400 transition-colors">
+                          Capabilities &amp; Features
+                        </div>
+                        <div className="text-[11px] text-slate-400 leading-snug mt-0.5">
+                          Multi-file AST diffs, test healing &amp; parallel swarms
+                        </div>
+                      </div>
+                    </Link>
+
+                    <Link
+                      href="/#architecture"
+                      onClick={() => setProductDropdownOpen(false)}
+                      className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-white/[0.06] transition-colors group"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
+                        🛠️
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-white group-hover:text-purple-400 transition-colors">
+                          Engine Architecture
+                        </div>
+                        <div className="text-[11px] text-slate-400 leading-snug mt-0.5">
+                          Deterministic sandbox, AST indexing &amp; surgical diffs
+                        </div>
+                      </div>
+                    </Link>
+
+                    <Link
+                      href="/#models"
+                      onClick={() => setProductDropdownOpen(false)}
+                      className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-white/[0.06] transition-colors group"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
+                        🌐
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-white group-hover:text-sky-400 transition-colors">
+                          Supported Runtimes
+                        </div>
+                        <div className="text-[11px] text-slate-400 leading-snug mt-0.5">
+                          20+ LLMs: Claude 3.7, DeepSeek R1, GPT-4o &amp; Ollama
+                        </div>
+                      </div>
+                    </Link>
+
+                    <Link
+                      href="/#benchmarks"
+                      onClick={() => setProductDropdownOpen(false)}
+                      className="flex items-start gap-3 p-2.5 rounded-xl hover:bg-white/[0.06] transition-colors group"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 mt-0.5 group-hover:scale-105 transition-transform">
+                        📊
+                      </div>
+                      <div>
+                        <div className="text-xs font-bold text-white group-hover:text-amber-400 transition-colors">
+                          Head-to-Head Benchmarks
+                        </div>
+                        <div className="text-[11px] text-slate-400 leading-snug mt-0.5">
+                          Performance comparison vs Claude Code &amp; Cursor
+                        </div>
+                      </div>
+                    </Link>
+                  </div>
+                )}
+              </div>
+
+              {/* Direct Navigation Links */}
               <Link
                 href="/docs"
-                className="px-3 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-colors"
+                className="px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-colors"
               >
                 Docs
               </Link>
               <Link
-                href="/changelog"
-                className="px-3 py-1.5 rounded-md text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-colors"
+                href="/plans"
+                className="px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-colors"
               >
-                Changelog
+                Plans
+              </Link>
+              <Link
+                href="/changelog"
+                className="px-3 py-1.5 rounded-lg text-sm font-medium text-slate-300 hover:text-white hover:bg-white/[0.04] transition-colors flex items-center gap-1.5"
+              >
+                <span>Changelog</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               </Link>
             </nav>
           </div>
 
           {/* Right Desktop Actions */}
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden lg:flex items-center gap-3">
+            {/* Quick Install Terminal Snippet */}
+            <button
+              type="button"
+              onClick={copyInstallCmd}
+              title="Click to copy install command"
+              className="hidden xl:inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-white/10 bg-[#080d17]/80 hover:border-emerald-500/40 text-slate-300 hover:text-white transition-all text-xs font-mono group cursor-pointer shadow-sm"
+            >
+              <span className="text-emerald-400 font-bold select-none">$</span>
+              <span className="text-slate-300 group-hover:text-white transition-colors">
+                {cliCopied ? (
+                  <span className="text-emerald-400 font-semibold">Copied command ✓</span>
+                ) : (
+                  <>
+                    <span>curl -fsSL rayucode.com/install</span>
+                    <span className="text-slate-500"> | </span>
+                    <span className="text-amber-300">bash</span>
+                  </>
+                )}
+              </span>
+              <svg
+                className={`w-3.5 h-3.5 transition-colors ${
+                  cliCopied ? 'text-emerald-400' : 'text-slate-500 group-hover:text-slate-300'
+                }`}
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+            </button>
+
+            {/* GitHub Stars */}
             <GithubStars />
+
+            {/* User Auth Controls */}
             <NavAuth />
           </div>
 
-          {/* Mobile Menu Button */}
-          <div className="flex items-center gap-2 md:hidden">
+          {/* Mobile Actions (< lg) */}
+          <div className="flex items-center gap-2 lg:hidden">
             <GithubStars />
             <button
               type="button"
@@ -132,7 +293,7 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
 
         {/* Mobile Dropdown Drawer */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-b border-white/10 bg-[#030507]/95 backdrop-blur-2xl px-4 pt-3 pb-6 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
+          <div className="lg:hidden border-b border-white/10 bg-[#030507]/95 backdrop-blur-2xl px-4 pt-3 pb-6 space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
             <div className="grid grid-cols-2 gap-2 pt-1 pb-3 border-b border-white/[0.08]">
               <Link
                 href="/#features"
