@@ -44,7 +44,7 @@ describe('buildVscodeRedirect', () => {
   it('targets the extension’s registered URI handler', () => {
     const url = new URL(buildVscodeRedirect('the-code', 'the-state'))
     expect(url.protocol).toBe('vscode:')
-    expect(url.host).toBe('rayu-dev.rayucode')
+    expect(url.host).toBe('rayucode.rayucode')
     expect(url.pathname).toBe('/auth')
   })
 
@@ -60,7 +60,7 @@ describe('buildVscodeRedirect', () => {
     // be an open redirect carrying a valid one-time code.
     const hostile = 'x&code=stolen#/evil'
     const url = new URL(buildVscodeRedirect('real-code', hostile))
-    expect(url.host).toBe('rayu-dev.rayucode')
+    expect(url.host).toBe('rayucode.rayucode')
     expect(url.searchParams.get('code')).toBe('real-code')
     expect(url.searchParams.get('state')).toBe(hostile)
   })
