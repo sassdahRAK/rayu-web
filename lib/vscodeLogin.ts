@@ -16,7 +16,20 @@
 // constrained to localhost.
 
 /** publisher.extension, matching `rayucode/packages/vscode/package.json`. */
-const VSCODE_EXTENSION_ID = 'rayu-dev.rayucode'
+// The PUBLISHED extension identity, `<publisher>.<name>` from the extension's
+// package.json (publisher "RayuCode", name "rayucode"), lowercased because VS Code
+// normalises the authority of a `vscode://` URI before routing it.
+//
+// This MUST match the installed extension exactly or the deep link is delivered to
+// nothing: the handler never fires, the broker waits for a URI that cannot arrive,
+// and sign-in only recovers by falling back to the slower loopback flow. It was
+// previously 'rayu-dev.rayucode', which matched no published extension.
+//
+// Still deliberately hardcoded rather than taken from a parameter — a caller-supplied
+// target would turn this page into an open redirect carrying a valid one-time code.
+// packages/vscode/test/uriAuth.test.ts pins the extension's own id against this
+// value so a rename breaks a test instead of breaking sign-in.
+const VSCODE_EXTENSION_ID = 'rayucode.rayucode'
 
 export interface VscodeLoginParams {
   state: string
