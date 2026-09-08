@@ -1,0 +1,520 @@
+[
+  {
+    "name": "Claude",
+    "slug": "claude",
+    "category": "AI & LLM Platforms",
+    "description": "Anthropic's AI assistant. Warm terracotta accent, clean editorial layout",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/claude/DESIGN.md"
+  },
+  {
+    "name": "Cohere",
+    "slug": "cohere",
+    "category": "AI & LLM Platforms",
+    "description": "Enterprise AI platform. Vibrant gradients, data-rich dashboard aesthetic",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/cohere/DESIGN.md"
+  },
+  {
+    "name": "ElevenLabs",
+    "slug": "elevenlabs",
+    "category": "AI & LLM Platforms",
+    "description": "AI voice platform. Dark cinematic UI, audio-waveform aesthetics",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/elevenlabs/DESIGN.md"
+  },
+  {
+    "name": "Minimax",
+    "slug": "minimax",
+    "category": "AI & LLM Platforms",
+    "description": "AI model provider. Bold dark interface with neon accents",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/minimax/DESIGN.md"
+  },
+  {
+    "name": "Mistral AI",
+    "slug": "mistral.ai",
+    "category": "AI & LLM Platforms",
+    "description": "Open-weight LLM provider. French-engineered minimalism, purple-toned",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/mistral.ai/DESIGN.md"
+  },
+  {
+    "name": "Ollama",
+    "slug": "ollama",
+    "category": "AI & LLM Platforms",
+    "description": "Run LLMs locally. Terminal-first, monochrome simplicity",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/ollama/DESIGN.md"
+  },
+  {
+    "name": "OpenCode AI",
+    "slug": "opencode.ai",
+    "category": "AI & LLM Platforms",
+    "description": "AI coding platform. Developer-centric dark theme",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/opencode.ai/DESIGN.md"
+  },
+  {
+    "name": "Replicate",
+    "slug": "replicate",
+    "category": "AI & LLM Platforms",
+    "description": "Run ML models via API. Clean white canvas, code-forward",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/replicate/DESIGN.md"
+  },
+  {
+    "name": "Runway",
+    "slug": "runwayml",
+    "category": "AI & LLM Platforms",
+    "description": "AI creative-tools platform with an editorial film-festival aesthetic \u2014 cinematic dark heroes, paper-white reading bands, single proprietary sans, and pure black pill CTAs.",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/runwayml/DESIGN.md"
+  },
+  {
+    "name": "Together AI",
+    "slug": "together.ai",
+    "category": "AI & LLM Platforms",
+    "description": "Open-source AI infrastructure. Technical, blueprint-style design",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/together.ai/DESIGN.md"
+  },
+  {
+    "name": "VoltAgent",
+    "slug": "voltagent",
+    "category": "AI & LLM Platforms",
+    "description": "AI agent framework. Void-black canvas, emerald accent, terminal-native",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/voltagent/DESIGN.md"
+  },
+  {
+    "name": "xAI",
+    "slug": "x.ai",
+    "category": "AI & LLM Platforms",
+    "description": "Elon Musk's AI lab. Stark monochrome, futuristic minimalism",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/x.ai/DESIGN.md"
+  },
+  {
+    "name": "BMW",
+    "slug": "bmw",
+    "category": "Automotive",
+    "description": "Luxury automotive. Dark premium surfaces, precise German engineering aesthetic",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/bmw/DESIGN.md"
+  },
+  {
+    "name": "BMW M",
+    "slug": "bmw-m",
+    "category": "Automotive",
+    "description": "Performance automotive. Motorsport-inspired contrast, M color accents, precision-driven layout",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/bmw-m/DESIGN.md"
+  },
+  {
+    "name": "Bugatti",
+    "slug": "bugatti",
+    "category": "Automotive",
+    "description": "Luxury hypercar. Cinema-black canvas, monochrome austerity, monumental display type",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/bugatti/DESIGN.md"
+  },
+  {
+    "name": "Ferrari",
+    "slug": "ferrari",
+    "category": "Automotive",
+    "description": "Luxury automotive. Chiaroscuro black-white editorial, Ferrari Red with extreme sparseness",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/ferrari/DESIGN.md"
+  },
+  {
+    "name": "Lamborghini",
+    "slug": "lamborghini",
+    "category": "Automotive",
+    "description": "Luxury automotive. True black cathedral, gold accent, LamboType custom Neo-Grotesk",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/lamborghini/DESIGN.md"
+  },
+  {
+    "name": "Renault",
+    "slug": "renault",
+    "category": "Automotive",
+    "description": "French automotive. Vivid aurora gradients, NouvelR proprietary typeface, zero-radius buttons",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/renault/DESIGN.md"
+  },
+  {
+    "name": "Tesla",
+    "slug": "tesla",
+    "category": "Automotive",
+    "description": "Electric vehicles. Radical subtraction, cinematic full-viewport photography, Universal Sans",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/tesla/DESIGN.md"
+  },
+  {
+    "name": "ClickHouse",
+    "slug": "clickhouse",
+    "category": "Backend, Database & DevOps",
+    "description": "Fast analytics database. Yellow-accented, technical documentation style",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/clickhouse/DESIGN.md"
+  },
+  {
+    "name": "Composio",
+    "slug": "composio",
+    "category": "Backend, Database & DevOps",
+    "description": "Tool integration platform. Modern dark with colorful integration icons",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/composio/DESIGN.md"
+  },
+  {
+    "name": "HashiCorp",
+    "slug": "hashicorp",
+    "category": "Backend, Database & DevOps",
+    "description": "Infrastructure automation. Enterprise-clean, black and white",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/hashicorp/DESIGN.md"
+  },
+  {
+    "name": "MongoDB",
+    "slug": "mongodb",
+    "category": "Backend, Database & DevOps",
+    "description": "Document database. Green leaf branding, developer documentation focus",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/mongodb/DESIGN.md"
+  },
+  {
+    "name": "PostHog",
+    "slug": "posthog",
+    "category": "Backend, Database & DevOps",
+    "description": "Product analytics. Playful hedgehog branding, developer-friendly dark UI",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/posthog/DESIGN.md"
+  },
+  {
+    "name": "Sanity",
+    "slug": "sanity",
+    "category": "Backend, Database & DevOps",
+    "description": "Headless content platform with a dark-first editorial marketing surface \u2014 112px display type, IBM Plex Mono technical eyebrows, and a single coral-red accent reserved for the highest-priority CTA.",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/sanity/DESIGN.md"
+  },
+  {
+    "name": "Sentry",
+    "slug": "sentry",
+    "category": "Backend, Database & DevOps",
+    "description": "Error monitoring. Dark dashboard, data-dense, pink-purple accent",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/sentry/DESIGN.md"
+  },
+  {
+    "name": "Supabase",
+    "slug": "supabase",
+    "category": "Backend, Database & DevOps",
+    "description": "Open-source Firebase alternative. Dark emerald theme, code-first",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/supabase/DESIGN.md"
+  },
+  {
+    "name": "Airtable",
+    "slug": "airtable",
+    "category": "Design & Creative Tools",
+    "description": "Spreadsheet-database hybrid. Colorful, friendly, structured data aesthetic",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/airtable/DESIGN.md"
+  },
+  {
+    "name": "Clay",
+    "slug": "clay",
+    "category": "Design & Creative Tools",
+    "description": "Creative agency. Organic shapes, soft gradients, art-directed layout",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/clay/DESIGN.md"
+  },
+  {
+    "name": "Figma",
+    "slug": "figma",
+    "category": "Design & Creative Tools",
+    "description": "Collaborative design tool. Vibrant multi-color, playful yet professional",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/figma/DESIGN.md"
+  },
+  {
+    "name": "Framer",
+    "slug": "framer",
+    "category": "Design & Creative Tools",
+    "description": "Website builder. Bold black and blue, motion-first, design-forward",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/framer/DESIGN.md"
+  },
+  {
+    "name": "Miro",
+    "slug": "miro",
+    "category": "Design & Creative Tools",
+    "description": "Visual collaboration. Bright yellow accent, infinite canvas aesthetic",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/miro/DESIGN.md"
+  },
+  {
+    "name": "Webflow",
+    "slug": "webflow",
+    "category": "Design & Creative Tools",
+    "description": "Visual web builder. Blue-accented, polished marketing site aesthetic",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/webflow/DESIGN.md"
+  },
+  {
+    "name": "Cursor",
+    "slug": "cursor",
+    "category": "Developer Tools & IDEs",
+    "description": "AI-first code editor. Sleek dark interface, gradient accents",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/cursor/DESIGN.md"
+  },
+  {
+    "name": "Expo",
+    "slug": "expo",
+    "category": "Developer Tools & IDEs",
+    "description": "React Native platform. Dark theme, tight letter-spacing, code-centric",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/expo/DESIGN.md"
+  },
+  {
+    "name": "Lovable",
+    "slug": "lovable",
+    "category": "Developer Tools & IDEs",
+    "description": "AI full-stack builder. Playful gradients, friendly dev aesthetic",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/lovable/DESIGN.md"
+  },
+  {
+    "name": "Raycast",
+    "slug": "raycast",
+    "category": "Developer Tools & IDEs",
+    "description": "Productivity launcher. Sleek dark chrome, vibrant gradient accents",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/raycast/DESIGN.md"
+  },
+  {
+    "name": "Superhuman",
+    "slug": "superhuman",
+    "category": "Developer Tools & IDEs",
+    "description": "Fast email client. Premium dark UI, keyboard-first, purple glow",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/superhuman/DESIGN.md"
+  },
+  {
+    "name": "Vercel",
+    "slug": "vercel",
+    "category": "Developer Tools & IDEs",
+    "description": "Frontend deployment platform. Black and white precision, Geist font",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/vercel/DESIGN.md"
+  },
+  {
+    "name": "Warp",
+    "slug": "warp",
+    "category": "Developer Tools & IDEs",
+    "description": "Modern terminal. Dark IDE-like interface, block-based command UI",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/warp/DESIGN.md"
+  },
+  {
+    "name": "Airbnb",
+    "slug": "airbnb",
+    "category": "E-commerce & Retail",
+    "description": "Travel marketplace. Warm coral accent, photography-driven, rounded UI",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/airbnb/DESIGN.md"
+  },
+  {
+    "name": "Meta",
+    "slug": "meta",
+    "category": "E-commerce & Retail",
+    "description": "Tech retail store. Photography-first, binary light/dark surfaces, Meta Blue CTAs",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/meta/DESIGN.md"
+  },
+  {
+    "name": "Nike",
+    "slug": "nike",
+    "category": "E-commerce & Retail",
+    "description": "Athletic retail. Monochrome UI, massive uppercase Futura, full-bleed photography",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/nike/DESIGN.md"
+  },
+  {
+    "name": "Shopify",
+    "slug": "shopify",
+    "category": "E-commerce & Retail",
+    "description": "E-commerce platform. Dark-first cinematic, neon green accent, ultra-light display type",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/shopify/DESIGN.md"
+  },
+  {
+    "name": "Starbucks",
+    "slug": "starbucks",
+    "category": "E-commerce & Retail",
+    "description": "Coffee retail flagship. Four-tier earth-green system, warm cream canvas, proprietary SoDoSans typography",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/starbucks/DESIGN.md"
+  },
+  {
+    "name": "Binance",
+    "slug": "binance",
+    "category": "Fintech & Crypto",
+    "description": "Crypto exchange. Bold Binance Yellow on monochrome, trading-floor urgency",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/binance/DESIGN.md"
+  },
+  {
+    "name": "Coinbase",
+    "slug": "coinbase",
+    "category": "Fintech & Crypto",
+    "description": "Crypto exchange. Clean blue identity, trust-focused, institutional feel",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/coinbase/DESIGN.md"
+  },
+  {
+    "name": "Kraken",
+    "slug": "kraken",
+    "category": "Fintech & Crypto",
+    "description": "Crypto trading platform. Purple-accented dark UI, data-dense dashboards",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/kraken/DESIGN.md"
+  },
+  {
+    "name": "Mastercard",
+    "slug": "mastercard",
+    "category": "Fintech & Crypto",
+    "description": "Global payments network. Warm cream canvas, orbital pill shapes, editorial warmth",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/mastercard/DESIGN.md"
+  },
+  {
+    "name": "Revolut",
+    "slug": "revolut",
+    "category": "Fintech & Crypto",
+    "description": "Digital banking. Sleek dark interface, gradient cards, fintech precision",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/revolut/DESIGN.md"
+  },
+  {
+    "name": "Stripe",
+    "slug": "stripe",
+    "category": "Fintech & Crypto",
+    "description": "Payment infrastructure. Signature purple gradients, weight-300 elegance",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/stripe/DESIGN.md"
+  },
+  {
+    "name": "Wise",
+    "slug": "wise",
+    "category": "Fintech & Crypto",
+    "description": "International money transfer. Bright green accent, friendly and clear",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/wise/DESIGN.md"
+  },
+  {
+    "name": "Apple",
+    "slug": "apple",
+    "category": "Media & Consumer Tech",
+    "description": "Consumer electronics. Premium white space, SF Pro, cinematic imagery",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/apple/DESIGN.md"
+  },
+  {
+    "name": "HP",
+    "slug": "hp",
+    "category": "Media & Consumer Tech",
+    "description": "PC and printer maker. Pure white canvas, HP Electric Blue signal CTA, geometric Forma DJR Micro, blue chevron decorations",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/hp/DESIGN.md"
+  },
+  {
+    "name": "IBM",
+    "slug": "ibm",
+    "category": "Media & Consumer Tech",
+    "description": "Enterprise technology. Carbon design system, structured blue palette",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/ibm/DESIGN.md"
+  },
+  {
+    "name": "NVIDIA",
+    "slug": "nvidia",
+    "category": "Media & Consumer Tech",
+    "description": "GPU computing. Green-black energy, technical power aesthetic",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/nvidia/DESIGN.md"
+  },
+  {
+    "name": "Pinterest",
+    "slug": "pinterest",
+    "category": "Media & Consumer Tech",
+    "description": "Visual discovery platform. Red accent, masonry grid, image-first",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/pinterest/DESIGN.md"
+  },
+  {
+    "name": "PlayStation",
+    "slug": "playstation",
+    "category": "Media & Consumer Tech",
+    "description": "Gaming console retail. Three-surface channel layout, cyan hover-scale interaction",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/playstation/DESIGN.md"
+  },
+  {
+    "name": "SpaceX",
+    "slug": "spacex",
+    "category": "Media & Consumer Tech",
+    "description": "Space technology. Stark black and white, full-bleed imagery, futuristic",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/spacex/DESIGN.md"
+  },
+  {
+    "name": "Spotify",
+    "slug": "spotify",
+    "category": "Media & Consumer Tech",
+    "description": "Music streaming. Vibrant green on dark, bold type, album-art-driven",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/spotify/DESIGN.md"
+  },
+  {
+    "name": "The Verge",
+    "slug": "theverge",
+    "category": "Media & Consumer Tech",
+    "description": "Tech editorial media. Acid-mint and ultraviolet accents, Manuka display type",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/theverge/DESIGN.md"
+  },
+  {
+    "name": "Uber",
+    "slug": "uber",
+    "category": "Media & Consumer Tech",
+    "description": "Mobility platform. Bold black and white, tight type, urban energy",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/uber/DESIGN.md"
+  },
+  {
+    "name": "Vodafone",
+    "slug": "vodafone",
+    "category": "Media & Consumer Tech",
+    "description": "Global telecom brand. Monumental uppercase display, Vodafone Red chapter bands",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/vodafone/DESIGN.md"
+  },
+  {
+    "name": "WIRED",
+    "slug": "wired",
+    "category": "Media & Consumer Tech",
+    "description": "Tech magazine. Paper-white broadsheet density, custom serif, ink-blue links",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/wired/DESIGN.md"
+  },
+  {
+    "name": "Cal.com",
+    "slug": "cal",
+    "category": "Productivity & SaaS",
+    "description": "Open-source scheduling. Clean neutral UI, developer-oriented simplicity",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/cal/DESIGN.md"
+  },
+  {
+    "name": "Intercom",
+    "slug": "intercom",
+    "category": "Productivity & SaaS",
+    "description": "Customer messaging. Friendly blue palette, conversational UI patterns",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/intercom/DESIGN.md"
+  },
+  {
+    "name": "Linear",
+    "slug": "linear.app",
+    "category": "Productivity & SaaS",
+    "description": "Project management for engineers. Ultra-minimal, precise, purple accent",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/linear.app/DESIGN.md"
+  },
+  {
+    "name": "Mintlify",
+    "slug": "mintlify",
+    "category": "Productivity & SaaS",
+    "description": "Documentation platform. Clean, green-accented, reading-optimized",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/mintlify/DESIGN.md"
+  },
+  {
+    "name": "Notion",
+    "slug": "notion",
+    "category": "Productivity & SaaS",
+    "description": "All-in-one workspace. Warm minimalism, serif headings, soft surfaces",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/notion/DESIGN.md"
+  },
+  {
+    "name": "Resend",
+    "slug": "resend",
+    "category": "Productivity & SaaS",
+    "description": "Email API for developers. Minimal dark theme, monospace accents",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/resend/DESIGN.md"
+  },
+  {
+    "name": "Slack",
+    "slug": "slack",
+    "category": "Productivity & SaaS",
+    "description": "Workplace messaging platform. Deep aubergine primary, cream-lavender hero gradients, humanist typography, and pastel-mesh mockups.",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/slack/DESIGN.md"
+  },
+  {
+    "name": "Zapier",
+    "slug": "zapier",
+    "category": "Productivity & SaaS",
+    "description": "Automation platform. Warm orange, friendly illustration-driven",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/zapier/DESIGN.md"
+  },
+  {
+    "name": "Dell (1996)",
+    "slug": "dell-1996",
+    "category": "Retro Web \u00b7 DESIGN.md Nostalgia",
+    "description": "Catalog-era enterprise web. Literal black page frame, flat color-block \"ribbon cards\", chunky Helvetica-Black titles over Times Roman body, and hand-cut GIF stickers (NEW! bursts, award seals, beveled product photos).",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/dell-1996/DESIGN.md"
+  },
+  {
+    "name": "Nintendo.com (2001)",
+    "slug": "nintendo-2001",
+    "category": "Retro Web \u00b7 DESIGN.md Nostalgia",
+    "description": "Y2K \"console chrome\" web. Brushed-periwinkle beveled metal panels, a halftone-dotted carbon nav glowing amber, outlined Arial-Black box-art wordmarks over circuit-board hero fields, and a pixel Mario welcome bubble.",
+    "raw_url": "https://raw.githubusercontent.com/VoltAgent/awesome-design-md/main/design-md/nintendo-2001/DESIGN.md"
+  }
+]

@@ -47,7 +47,7 @@ export default function NavAuth() {
         {/* Quick Console Link */}
         <Link
           href="/dashboard"
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 hover:bg-emerald-500/20 transition-all cursor-pointer"
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-mono font-semibold text-[#00d992] bg-[#1a1a1a] border border-[#3d3a39] hover:border-[#00d992]/40 hover:bg-[#222222] transition-all cursor-pointer"
         >
           <span>Console</span>
           <span>&rarr;</span>
@@ -58,7 +58,7 @@ export default function NavAuth() {
           <button
             type="button"
             onClick={() => setMenuOpen(!menuOpen)}
-            className="flex items-center gap-2 p-1 pl-1.5 pr-2.5 rounded-full bg-[#080d17] border border-white/10 hover:border-emerald-500/40 transition-all cursor-pointer group"
+            className="flex items-center gap-2 p-1 pl-1.5 pr-2.5 rounded-[6px] bg-[#101010] border border-[#3d3a39] hover:border-[#00d992]/40 transition-all cursor-pointer group"
             aria-expanded={menuOpen}
             aria-label="User account menu"
           >
@@ -66,18 +66,18 @@ export default function NavAuth() {
               <img
                 src={session.user.image}
                 alt={displayName}
-                className="w-7 h-7 rounded-full object-cover border border-emerald-500/30"
+                className="w-6 h-6 rounded-full object-cover border border-[#00d992]/30"
               />
             ) : (
-              <div className="w-7 h-7 rounded-full bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 font-mono font-bold text-xs flex items-center justify-center">
+              <div className="w-6 h-6 rounded-full bg-[#00d992]/20 border border-[#00d992]/30 text-[#00d992] font-mono font-bold text-xs flex items-center justify-center">
                 {initial}
               </div>
             )}
-            <span className="hidden md:inline-block max-w-[100px] truncate text-xs font-mono text-slate-200 group-hover:text-white">
+            <span className="hidden md:inline-block max-w-[100px] truncate text-xs font-mono text-[#bdbdbd] group-hover:text-white">
               {session.user.name?.split(' ')[0] ?? displayName}
             </span>
             <svg
-              className={`w-3 h-3 text-slate-400 transition-transform ${menuOpen ? 'rotate-180 text-emerald-400' : ''}`}
+              className={`w-3 h-3 text-[#8b949e] transition-transform ${menuOpen ? 'rotate-180 text-[#00d992]' : ''}`}
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -88,11 +88,11 @@ export default function NavAuth() {
 
           {/* User Dropdown Menu */}
           {menuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-56 rounded-2xl bg-[#070c16] border border-white/10 shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="absolute right-0 top-full mt-2 w-56 rounded-[8px] bg-[#101010] border border-[#3d3a39] shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               {/* User info card */}
-              <div className="px-3 py-2.5 border-b border-white/[0.08] mb-1">
-                <div className="text-xs font-bold text-white truncate">{displayName}</div>
-                <div className="text-[11px] font-mono text-slate-400 truncate mt-0.5">{session.user.email}</div>
+              <div className="px-3 py-2.5 border-b border-[#3d3a39] mb-1">
+                <div className="text-xs font-semibold text-white truncate">{displayName}</div>
+                <div className="text-[11px] font-mono text-[#8b949e] truncate mt-0.5">{session.user.email}</div>
               </div>
 
               {/* Navigation Items */}
@@ -183,13 +183,13 @@ export default function NavAuth() {
       <button
         type="button"
         onClick={() => void signIn('google')}
-        className="px-2.5 py-1 text-xs font-medium text-slate-300 hover:text-white transition-colors cursor-pointer"
+        className="px-3 py-1.5 text-xs font-medium text-[#bdbdbd] hover:text-white rounded-[6px] hover:bg-[#1a1a1a] transition-all cursor-pointer"
       >
         Sign in
       </button>
       <Link
         href="/plans"
-        className="px-3.5 py-1.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-mono font-bold text-xs tracking-tight transition-all shadow-[0_0_12px_rgba(0,255,136,0.3)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] cursor-pointer flex items-center gap-1"
+        className="px-3.5 py-1.5 rounded-[6px] bg-[#00d992] hover:bg-[#2fd6a1] text-[#101010] font-semibold text-xs transition-all shadow-[0_0_15px_rgba(0,217,146,0.25)] hover:shadow-[0_0_20px_rgba(0,217,146,0.4)] cursor-pointer flex items-center gap-1"
       >
         <span>Get Started</span>
       </Link>

@@ -258,7 +258,7 @@ export default function HeroTerminal() {
         @keyframes htPulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
       `}</style>
       <div
-        className="w-full max-w-2xl bg-[#060b13] border border-white/10 rounded-2xl overflow-hidden font-mono text-xs sm:text-sm flex flex-col h-[420px] sm:h-[460px] shadow-[0_25px_60px_rgba(0,0,0,0.8),0_0_35px_rgba(0,255,136,0.05)] transition-all hover:border-emerald-500/30"
+        className="w-full max-w-2xl bg-[#101010] border border-[#3d3a39] rounded-[8px] overflow-hidden font-mono text-xs sm:text-sm flex flex-col h-[420px] sm:h-[460px] shadow-[0_25px_60px_rgba(0,0,0,0.8),0_0_35px_rgba(0,217,146,0.05)] transition-all hover:border-[#00d992]/40"
         onClick={() => {
           if (viewMode === 'terminal') {
             setUserActive(true)
@@ -267,18 +267,18 @@ export default function HeroTerminal() {
         }}
       >
         {/* Title bar */}
-        <div className="bg-[#030507] border-b border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between shrink-0">
+        <div className="bg-[#1a1a1a] border-b border-[#3d3a39] px-3.5 py-2.5 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             <div className="flex gap-1.5">
               <div className="w-3 h-3 rounded-full bg-[#ff5f57]/80 hover:bg-[#ff5f57] transition-colors" />
               <div className="w-3 h-3 rounded-full bg-[#ffbd2e]/80 hover:bg-[#ffbd2e] transition-colors" />
-              <div className="w-3 h-3 rounded-full bg-[#27c93f]/80 hover:bg-[#27c93f] transition-colors" />
+              <div className="w-3 h-3 rounded-full bg-[#00d992]/80 hover:bg-[#00d992] transition-colors" />
             </div>
-            <span className="text-slate-400 text-xs ml-2 hidden sm:inline-flex items-center gap-1.5">
+            <span className="text-[#8b949e] text-xs ml-2 hidden sm:inline-flex items-center gap-1.5">
               <span>~/rayu-engine</span>
-              <span className="text-emerald-400/80">git:(main)</span>
-              <span className="text-slate-600">&bull;</span>
-              <span className="text-slate-500">Node v22.11</span>
+              <span className="text-[#00d992]">git:(main)</span>
+              <span className="text-[#3d3a39]">&bull;</span>
+              <span className="text-[#8b949e]">Node v22.11</span>
             </span>
           </div>
 
@@ -290,15 +290,15 @@ export default function HeroTerminal() {
                 e.stopPropagation()
                 setModelDropdownOpen(!modelDropdownOpen)
               }}
-              className="flex items-center gap-1.5 text-[11px] font-mono px-2 py-1 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20 transition-colors"
+              className="flex items-center gap-1.5 text-[11px] font-mono px-2 py-1 rounded-[4px] bg-[#101010] text-[#00d992] border border-[#3d3a39] hover:border-[#00d992]/50 transition-colors"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#00d992] animate-pulse" />
               {selectedModel}
-              <span className="text-[10px] text-emerald-400/60">&darr;</span>
+              <span className="text-[10px] text-[#00d992]/60">&darr;</span>
             </button>
 
             {modelDropdownOpen && (
-              <div className="absolute right-0 top-full mt-1.5 z-30 w-44 rounded-lg bg-[#0a101d] border border-white/10 shadow-2xl py-1">
+              <div className="absolute right-0 top-full mt-1.5 z-30 w-44 rounded-[6px] bg-[#1a1a1a] border border-[#3d3a39] shadow-2xl py-1">
                 {models.map((m) => (
                   <button
                     key={m}
@@ -310,8 +310,8 @@ export default function HeroTerminal() {
                     }}
                     className={`w-full text-left px-3 py-1.5 text-xs font-mono transition-colors ${
                       selectedModel === m
-                        ? 'bg-emerald-500/20 text-emerald-400 font-bold'
-                        : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                        ? 'bg-[#00d992]/15 text-[#00d992] font-bold'
+                        : 'text-[#bdbdbd] hover:bg-[#101010] hover:text-white'
                     }`}
                   >
                     {m}
@@ -323,7 +323,7 @@ export default function HeroTerminal() {
         </div>
 
         {/* View Mode Navigation Tabs */}
-        <div className="bg-[#03060a] border-b border-white/[0.06] px-3 flex items-center gap-1 shrink-0 overflow-x-auto">
+        <div className="bg-[#101010] border-b border-[#3d3a39] px-3 flex items-center gap-1 shrink-0 overflow-x-auto">
           <button
             type="button"
             onClick={(e) => {
@@ -332,8 +332,8 @@ export default function HeroTerminal() {
             }}
             className={`px-3 py-2 text-xs font-mono font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
               viewMode === 'terminal'
-                ? 'border-emerald-400 text-emerald-400 bg-white/[0.02]'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-[#00d992] text-[#00d992] bg-[#1a1a1a]'
+                : 'border-transparent text-[#8b949e] hover:text-[#f2f2f2]'
             }`}
           >
             <span>&gt;_</span>
@@ -347,13 +347,13 @@ export default function HeroTerminal() {
             }}
             className={`px-3 py-2 text-xs font-mono font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
               viewMode === 'diff'
-                ? 'border-emerald-400 text-emerald-400 bg-white/[0.02]'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-[#00d992] text-[#00d992] bg-[#1a1a1a]'
+                : 'border-transparent text-[#8b949e] hover:text-[#f2f2f2]'
             }`}
           >
-            <span className="text-amber-400">&plusmn;</span>
+            <span className="text-[#00d992]">&plusmn;</span>
             <span>Smart Diff</span>
-            <span className="text-[10px] px-1 rounded bg-emerald-500/20 text-emerald-300">+4 -2</span>
+            <span className="text-[10px] px-1 rounded bg-[#00d992]/20 text-[#00d992]">+4 -2</span>
           </button>
           <button
             type="button"
@@ -363,13 +363,13 @@ export default function HeroTerminal() {
             }}
             className={`px-3 py-2 text-xs font-mono font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
               viewMode === 'mcp'
-                ? 'border-emerald-400 text-emerald-400 bg-white/[0.02]'
-                : 'border-transparent text-slate-400 hover:text-slate-200'
+                ? 'border-[#00d992] text-[#00d992] bg-[#1a1a1a]'
+                : 'border-transparent text-[#8b949e] hover:text-[#f2f2f2]'
             }`}
           >
-            <span className="text-purple-400">&curren;</span>
+            <span className="text-[#2fd6a1]">&curren;</span>
             <span>MCP Traces</span>
-            <span className="text-[10px] px-1 rounded bg-purple-500/20 text-purple-300">RPC</span>
+            <span className="text-[10px] px-1 rounded bg-[#1a1a1a] border border-[#3d3a39] text-[#00d992]">RPC</span>
           </button>
         </div>
 
@@ -412,10 +412,10 @@ export default function HeroTerminal() {
 
             {/* Input Bar */}
             <div
-              className="flex items-center gap-2.5 pt-2 pb-2.5 px-3.5 border-t border-white/[0.08] bg-[#03060a] shrink-0"
+              className="flex items-center gap-2.5 pt-2 pb-2.5 px-3.5 border-t border-[#3d3a39] bg-[#1a1a1a] shrink-0"
               onClick={e => e.stopPropagation()}
             >
-              <span className="font-bold font-mono text-sm" style={{ color: busy ? '#4a5568' : 'var(--green)' }}>&gt;</span>
+              <span className="font-bold font-mono text-sm text-[#00d992]">&gt;</span>
               <input
                 ref={inputRef}
                 disabled={busy}
