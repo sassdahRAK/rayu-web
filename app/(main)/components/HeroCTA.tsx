@@ -36,14 +36,14 @@ export default function HeroCTA() {
   return (
     <div className="w-full max-w-xl flex flex-col items-start">
       {/* Terminal Box */}
-      <div className="w-full rounded-xl border border-white/10 bg-[#080d14]/90 backdrop-blur-md shadow-2xl shadow-black/60 overflow-hidden transition-all hover:border-emerald-500/40">
+      <div className="w-full rounded-[8px] border border-[#3d3a39] bg-[#101010] shadow-2xl shadow-black/80 overflow-hidden transition-all hover:border-[#00d992]/40">
         {/* OS Platform Tabs */}
-        <div className="flex items-center justify-between px-3 py-2 border-b border-white/[0.08] bg-[#030507]/60 text-xs font-mono">
+        <div className="flex items-center justify-between px-3 py-2 border-b border-[#3d3a39] bg-[#1a1a1a] text-xs font-mono">
           <div className="flex items-center gap-1.5">
             <div className="w-2.5 h-2.5 rounded-full bg-red-500/70" />
             <div className="w-2.5 h-2.5 rounded-full bg-yellow-500/70" />
-            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/70" />
-            <span className="ml-2 text-slate-500 text-[11px] hidden sm:inline">install.sh</span>
+            <div className="w-2.5 h-2.5 rounded-full bg-[#00d992]/70" />
+            <span className="ml-2 text-[#8b949e] text-[11px] hidden sm:inline">install.sh</span>
           </div>
 
           <div className="flex items-center gap-1" role="tablist">
@@ -63,10 +63,10 @@ export default function HeroCTA() {
                   setPlatform(value)
                   setCopied(false)
                 }}
-                className={`px-2.5 py-1 rounded text-xs transition-all ${
+                className={`px-2.5 py-1 rounded-[6px] text-xs transition-all ${
                   platform === value
-                    ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-semibold'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
+                    ? 'bg-[#00d992]/15 text-[#00d992] border border-[#00d992]/30 font-semibold'
+                    : 'text-[#8b949e] hover:text-[#f2f2f2] hover:bg-[#101010]'
                 }`}
               >
                 {label}
@@ -76,33 +76,33 @@ export default function HeroCTA() {
         </div>
 
         {/* Code Snippet & Copy Action */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between p-3.5 gap-3">
-          <div className="flex items-center gap-2.5 overflow-x-auto text-sm font-mono text-slate-200">
-            <span className="text-emerald-400 select-none font-bold">$</span>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between p-3.5 gap-3 bg-[#101010]">
+          <div className="flex items-center gap-2.5 overflow-x-auto text-sm font-mono text-[#f2f2f2]">
+            <span className="text-[#00d992] select-none font-bold">$</span>
             <code className="whitespace-nowrap tracking-tight select-all">
               {platform === 'unix' && (
                 <>
-                  <span className="text-sky-400">curl</span>
-                  <span className="text-slate-400"> -fsSL </span>
-                  <span className="text-emerald-300">https://rayucode.com/install</span>
-                  <span className="text-slate-400"> | </span>
-                  <span className="text-amber-300">bash</span>
+                  <span className="text-[#2fd6a1]">curl</span>
+                  <span className="text-[#8b949e]"> -fsSL </span>
+                  <span className="text-[#00d992]">https://rayucode.com/install</span>
+                  <span className="text-[#8b949e]"> | </span>
+                  <span className="text-white">bash</span>
                 </>
               )}
               {platform === 'windows' && (
                 <>
-                  <span className="text-sky-400">irm</span>
-                  <span className="text-slate-400"> </span>
-                  <span className="text-emerald-300">https://rayucode.com/install.ps1</span>
-                  <span className="text-slate-400"> | </span>
-                  <span className="text-amber-300">iex</span>
+                  <span className="text-[#2fd6a1]">irm</span>
+                  <span className="text-[#8b949e]"> </span>
+                  <span className="text-[#00d992]">https://rayucode.com/install.ps1</span>
+                  <span className="text-[#8b949e]"> | </span>
+                  <span className="text-white">iex</span>
                 </>
               )}
               {platform === 'npm' && (
                 <>
-                  <span className="text-sky-400">npm</span>
-                  <span className="text-slate-400"> install -g </span>
-                  <span className="text-emerald-300">rayu-cli</span>
+                  <span className="text-[#2fd6a1]">npm</span>
+                  <span className="text-[#8b949e]"> install -g </span>
+                  <span className="text-[#00d992]">rayu-cli</span>
                 </>
               )}
             </code>
@@ -112,22 +112,22 @@ export default function HeroCTA() {
             type="button"
             onClick={copy}
             aria-label="Copy install command"
-            className={`shrink-0 flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg font-mono text-xs font-semibold transition-all cursor-pointer ${
+            className={`shrink-0 flex items-center justify-center gap-2 px-3.5 py-2 rounded-[6px] font-mono text-xs font-semibold transition-all cursor-pointer ${
               copied
-                ? 'bg-emerald-500 text-[#030507] shadow-[0_0_15px_rgba(0,255,136,0.4)]'
-                : 'bg-white/[0.06] hover:bg-white/[0.12] text-slate-200 border border-white/10 hover:border-emerald-500/40'
+                ? 'bg-[#00d992] text-[#101010] shadow-[0_0_15px_rgba(0,217,146,0.4)]'
+                : 'bg-[#1a1a1a] hover:bg-[#222222] text-[#f2f2f2] border border-[#3d3a39] hover:border-[#00d992]/40'
             }`}
           >
             {copied ? (
               <>
-                <svg className="w-3.5 h-3.5" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                <svg className="w-3.5 h-3.5 text-[#101010]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                 </svg>
                 <span>Copied!</span>
               </>
             ) : (
               <>
-                <svg className="w-3.5 h-3.5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-3.5 h-3.5 text-[#8b949e]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                 </svg>
                 <span>Copy</span>
@@ -137,14 +137,14 @@ export default function HeroCTA() {
         </div>
 
         {/* Sub-footer details */}
-        <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#030507]/40 border-t border-white/[0.04] text-[11px] font-mono text-slate-500">
+        <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#1a1a1a] border-t border-[#3d3a39] text-[11px] font-mono text-[#8b949e]">
           <span className="flex items-center gap-1.5">
-            <span className="w-1 h-1 rounded-full bg-emerald-400" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#00d992]" />
             Standalone binary &middot; Self-updating &middot; ~3s install
           </span>
           <a
             href="/install.sh"
-            className="text-slate-400 hover:text-emerald-400 underline underline-offset-2 transition-colors"
+            className="text-[#bdbdbd] hover:text-[#00d992] underline underline-offset-2 transition-colors"
           >
             inspect script &rarr;
           </a>
@@ -158,14 +158,14 @@ export default function HeroCTA() {
             <div
               key={i}
               title={`${a.initials} · ${a.role}`}
-              className="w-8 h-8 rounded-full border-2 border-[#030507] flex items-center justify-center text-[10px] font-mono font-bold tracking-tight shadow-md"
+              className="w-8 h-8 rounded-full border-2 border-[#101010] flex items-center justify-center text-[10px] font-mono font-bold tracking-tight shadow-md"
               style={{ background: a.bg, color: a.color }}
             >
               {a.initials}
             </div>
           ))}
         </div>
-        <div className="text-xs font-mono text-slate-400">
+        <div className="text-xs font-mono text-[#8b949e]">
           Trusted by <span className="text-white font-semibold">2,400+ engineers</span> shipping agents daily
         </div>
       </div>
