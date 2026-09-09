@@ -191,15 +191,17 @@ export function anthropicSseToDataStream(
 
           buffered += decoder.decode(value, { stream: true });
 
-          // SSE events are separated by a blank line; a chunk boundary can fall
+          // SSE events are separated by a blank line (\n\n or \r\n\r\n); a chunk boundary can fall
           // anywhere, so only complete events are consumed.
-          let sep = buffered.indexOf('\n\n');
+          let match = buffered.match(/\r?\n\r?\n/);
 
-          while (sep !== -1) {
+          while (match && match.index !== undefined) {
+            const sep = match.index;
+            const sepLength = match[0].length;
             const raw = buffered.slice(0, sep);
-            buffered = buffered.slice(sep + 2);
+            buffered = buffered.slice(sep + sepLength);
 
-            for (const line of raw.split('\n')) {
+            for (const line of raw.split(/\r?\n/)) {
               if (!line.startsWith('data:')) {
                 continue;
               }
@@ -218,7 +220,7 @@ export function anthropicSseToDataStream(
               }
             }
 
-            sep = buffered.indexOf('\n\n');
+            match = buffered.match(/\r?\n\r?\n/);
           }
         }
 

@@ -165,6 +165,23 @@ export interface AdminAnalytics {
   activeByDay: Array<{ date: string; count: number }>
   usageByProvider: Array<{ provider: string; count: number }>
   usageByTool: Array<{ tool: string; count: number }>
+  usageByProduct: Array<{
+    product: string
+    requests: number
+    failures: number
+    uniqueUsers: number
+    credits: number
+  }>
+  usageByProductAuth: Array<{
+    product: string
+    authMethod: string
+    routeMode: string
+    requests: number
+    failures: number
+    uniqueUsers: number
+    credits: number
+  }>
+  mostUsedProduct: { product: string; requests: number } | null
   profit: {
     revenueCents: number
     aiCostCents: number

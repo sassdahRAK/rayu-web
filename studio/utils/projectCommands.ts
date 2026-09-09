@@ -138,39 +138,22 @@ ${commandString}
 }
 
 export function escapeBoltArtifactTags(input: string) {
-  // Regular expression to match boltArtifact tags and their content
-  const regex = /(<boltArtifact[^>]*>)([\s\S]*?)(<\/boltArtifact>)/g;
-
-  return input.replace(regex, (match, openTag, content, closeTag) => {
-    // Escape the opening tag
-    const escapedOpenTag = openTag.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-    // Escape the closing tag
-    const escapedCloseTag = closeTag.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-    // Return the escaped version
-    return `${escapedOpenTag}${content}${escapedCloseTag}`;
-  });
+  return input
+    .replace(/<boltArtifact/g, '&lt;boltArtifact')
+    .replace(/<\/boltArtifact>/g, '&lt;/boltArtifact&gt;');
 }
 
-export function escapeBoltAActionTags(input: string) {
-  // Regular expression to match boltArtifact tags and their content
-  const regex = /(<boltAction[^>]*>)([\s\S]*?)(<\/boltAction>)/g;
-
-  return input.replace(regex, (match, openTag, content, closeTag) => {
-    // Escape the opening tag
-    const escapedOpenTag = openTag.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-    // Escape the closing tag
-    const escapedCloseTag = closeTag.replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-    // Return the escaped version
-    return `${escapedOpenTag}${content}${escapedCloseTag}`;
-  });
+export function escapeBoltActionTags(input: string) {
+  return input
+    .replace(/<boltAction/g, '&lt;boltAction')
+    .replace(/<\/boltAction>/g, '&lt;/boltAction&gt;');
 }
+
+// Retain alias for backwards compatibility
+export const escapeBoltAActionTags = escapeBoltActionTags;
 
 export function escapeBoltTags(input: string) {
-  return escapeBoltArtifactTags(escapeBoltAActionTags(input));
+  return escapeBoltArtifactTags(escapeBoltActionTags(input));
 }
 
 // We have this seperate function to simplify the restore snapshot process in to one single artifact.

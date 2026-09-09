@@ -172,6 +172,10 @@ export interface UsageRecordRow {
   providerCode: string
   endpoint: string | null
   source: string
+  product: string
+  authMethod: string
+  routeMode: string
+  querySource: string | null
   inputTokens: number
   outputTokens: number
   cachedReadTokens: number
@@ -183,6 +187,26 @@ export interface UsageRecordRow {
   success: boolean
   errorCode: string | null
   createdAt: string
+}
+
+export interface GatewayProductSummary {
+  products: Array<{
+    product: string
+    requests: number
+    failures: number
+    uniqueUsers: number
+    credits: number
+  }>
+  combinations: Array<{
+    product: string
+    authMethod: string
+    routeMode: string
+    requests: number
+    failures: number
+    uniqueUsers: number
+    credits: number
+  }>
+  mostUsedProduct: { product: string; requests: number } | null
 }
 
 // ---------------------------------------------------------------------------
@@ -312,6 +336,9 @@ export const usageApi = {
 
   byApiKey: (token: string, days = 30, signal?: AbortSignal) =>
     get<ApiKeyUsageRow[]>(`/usage/v2/by-api-key?days=${days}`, token, signal),
+
+  byProduct: (token: string, days = 30, signal?: AbortSignal) =>
+    get<GatewayProductSummary>(`/usage/v2/by-product?days=${days}`, token, signal),
 
   records: (token: string, take = 50, skip = 0, signal?: AbortSignal) =>
     get<{ total: number; rows: UsageRecordRow[] }>(

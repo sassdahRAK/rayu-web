@@ -205,3 +205,26 @@ describe('studio asset and route references resolve', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('WebContainer preview ID validation', () => {
+  const PREVIEW_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
+
+  it('accepts valid preview IDs', () => {
+    expect(PREVIEW_ID_REGEX.test('preview-123')).toBe(true);
+    expect(PREVIEW_ID_REGEX.test('abc_DEF-456')).toBe(true);
+  });
+
+  it('rejects malicious URL tampering payloads with hash or query characters', () => {
+    expect(PREVIEW_ID_REGEX.test('evil.com#')).toBe(false);
+    expect(PREVIEW_ID_REGEX.test('evil.com?param=1')).toBe(false);
+    expect(PREVIEW_ID_REGEX.test('foo/bar')).toBe(false);
+    expect(PREVIEW_ID_REGEX.test('preview<script>')).toBe(false);
+    expect(PREVIEW_ID_REGEX.test('')).toBe(false);
+  });
+
+  it('preview page source validates previewId against regex', () => {
+    const pageSrc = fs.readFileSync(path.join(ROOT, 'app/studio/webcontainer/preview/[id]/page.tsx'), 'utf8');
+    expect(pageSrc).toContain('PREVIEW_ID_REGEX');
+    expect(pageSrc).toContain('Invalid preview identifier');
+  });
+});

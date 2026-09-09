@@ -3,6 +3,7 @@ import type { ModelInfo } from '~/lib/modules/llm/types';
 import type { IProviderSetting } from '~/types/model';
 import { GATEWAY_BASE_URL } from '@/lib/config';
 import { RAYU_APIKEY_PROVIDER, RAYU_API_KEY_PREFIX } from '~/lib/modules/llm/provider-names';
+import { STUDIO_CLIENT_PRODUCT, STUDIO_QUERY_SOURCE } from '~/lib/rayu/gatewayClient';
 
 export { RAYU_APIKEY_PROVIDER, RAYU_API_KEY_PREFIX };
 
@@ -133,7 +134,8 @@ export default class RayuApiKeyProvider extends BaseProvider {
         // key; a JWT on the same header still works, which is why the two providers
         // can share an endpoint.
         Authorization: `Bearer ${apiKey}`,
-        'X-Rayu-Query-Source': 'studio',
+        'X-Rayu-Client': STUDIO_CLIENT_PRODUCT,
+        'X-Rayu-Query-Source': STUDIO_QUERY_SOURCE,
       },
       signal: this.createTimeoutSignal(),
     });

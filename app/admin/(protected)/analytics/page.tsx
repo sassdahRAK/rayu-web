@@ -12,6 +12,7 @@ import {
 } from '@/components/admin/ui'
 import { useAdmin } from '../../AdminProvider'
 import { AdminAnalytics } from '../../types'
+import { authMethodLabel, productLabel } from '@/lib/gatewayAttribution'
 import {
   Users,
   Activity,
@@ -21,6 +22,7 @@ import {
   TrendingUp,
   RefreshCw,
   Calendar,
+  Boxes,
 } from 'lucide-react'
 
 const RANGES = [7, 30, 90]
@@ -151,6 +153,13 @@ export default function AnalyticsPage() {
       {/* KPI Stats */}
       <StatGrid>
         <StatCard
+          label="Most Used Product"
+          value={a.mostUsedProduct ? productLabel(a.mostUsedProduct.product) : 'No data'}
+          hint={a.mostUsedProduct ? `${a.mostUsedProduct.requests.toLocaleString()} requests in ${days}d` : `No requests in ${days}d`}
+          tone="green"
+          icon={<Boxes size={16} />}
+        />
+        <StatCard
           label="Total Users"
           value={a.totals.totalUsers.toLocaleString()}
           hint="All registered"
@@ -196,6 +205,40 @@ export default function AnalyticsPage() {
 
       {/* Analytics Charts Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <Panel
+          title="Requests by Rayu Product"
+          subtitle={`Gateway-observed inference requests in the last ${days} days`}
+        >
+          {a.usageByProduct.length ? (
+            <HBar
+              data={a.usageByProduct.map((row) => ({
+                label: productLabel(row.product),
+                value: row.requests,
+              }))}
+              color="#00FF88"
+            />
+          ) : (
+            <EmptyState>No gateway product events recorded in this period.</EmptyState>
+          )}
+        </Panel>
+
+        <Panel
+          title="Product Authentication Mix"
+          subtitle="Product surface and verified credential type are tracked independently"
+        >
+          {a.usageByProductAuth.length ? (
+            <HBar
+              data={a.usageByProductAuth.map((row) => ({
+                label: `${productLabel(row.product)} · ${authMethodLabel(row.authMethod)}${row.routeMode === 'byo' ? ' · BYO' : ''}`,
+                value: row.requests,
+              }))}
+              color="#36c5ff"
+            />
+          ) : (
+            <EmptyState>No authentication breakdown recorded in this period.</EmptyState>
+          )}
+        </Panel>
+
         <Panel
           title={`Signups (last ${days} days)`}
           subtitle="New developer accounts created per day"

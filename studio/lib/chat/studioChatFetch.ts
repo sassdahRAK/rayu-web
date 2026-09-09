@@ -2,7 +2,13 @@ import type { Message } from 'ai';
 import Cookies from 'js-cookie';
 import { gatewayUrl } from '@/lib/config';
 import { GATEWAY } from '~/lib/rayu/endpoints';
-import { gatewayHeaders, newRequestId, readCreditHeaders, STUDIO_QUERY_SOURCE } from '~/lib/rayu/gatewayClient';
+import {
+  gatewayHeaders,
+  newRequestId,
+  readCreditHeaders,
+  STUDIO_CLIENT_PRODUCT,
+  STUDIO_QUERY_SOURCE,
+} from '~/lib/rayu/gatewayClient';
 import { getAccessToken, redirectToSignIn, StudioAuthError } from '~/lib/rayu/session';
 import { RAYU_APIKEY_PROVIDER, RAYU_API_KEY_PREFIX } from '~/lib/modules/llm/provider-names';
 import { createScopedLogger } from '~/utils/logger';
@@ -228,7 +234,8 @@ export async function studioChatFetch(
         'X-Rayu-Token': sessionToken,
         Authorization: `Bearer ${byo.key}`,
         'X-Rayu-Upstream-URL': byo.url,
-        'X-Rayu-Query-Source': 'studio',
+        'X-Rayu-Client': STUDIO_CLIENT_PRODUCT,
+        'X-Rayu-Query-Source': STUDIO_QUERY_SOURCE,
         'anthropic-version': '2023-06-01',
       },
       body: JSON.stringify(anthropicRequest),
@@ -250,6 +257,7 @@ export async function studioChatFetch(
         'Content-Type': 'application/json',
         'anthropic-version': '2023-06-01',
         Authorization: `Bearer ${rayuApiKey}`,
+        'X-Rayu-Client': STUDIO_CLIENT_PRODUCT,
         'X-Rayu-Query-Source': STUDIO_QUERY_SOURCE,
         'X-Rayu-Request-Id': newRequestId(),
         'X-Rayu-Intended-Model': model,

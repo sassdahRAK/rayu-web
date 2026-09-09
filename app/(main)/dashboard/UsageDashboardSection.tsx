@@ -10,6 +10,7 @@ import {
   DailyCreditsChart,
   DailyRequestsChart,
   SubscriptionVsPaygChart,
+  ProductUsagePanel,
   UsageRecordsTable,
   UsageTotals,
 } from '@/components/usage/UsagePanels'
@@ -20,6 +21,7 @@ import {
   type DailyPointV2,
   type UsageRecordRow,
   type UsageSummaryV2,
+  type GatewayProductSummary,
 } from '@/lib/billingApi'
 import { Calendar, Activity, ChevronDown, RefreshCw, AlertCircle } from 'lucide-react'
 
@@ -32,6 +34,7 @@ export default function UsageDashboardSection({ token }: { token: string | null 
   const [byModel, setByModel] = useState<BreakdownRowV2[]>([])
   const [byProvider, setByProvider] = useState<BreakdownRowV2[]>([])
   const [byKey, setByKey] = useState<ApiKeyUsageRow[]>([])
+  const [byProduct, setByProduct] = useState<GatewayProductSummary | null>(null)
   const [records, setRecords] = useState<UsageRecordRow[]>([])
   const [showRecords, setShowRecords] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -42,18 +45,20 @@ export default function UsageDashboardSection({ token }: { token: string | null 
       if (!token) return
       setLoading(true)
       try {
-        const [s, d, m, p, k] = await Promise.all([
+        const [s, d, m, p, k, products] = await Promise.all([
           usageApi.summary(token, days, signal),
           usageApi.daily(token, days, signal),
           usageApi.byModel(token, days, signal),
           usageApi.byProvider(token, days, signal),
           usageApi.byApiKey(token, days, signal),
+          usageApi.byProduct(token, days, signal),
         ])
         setSummary(s)
         setDaily(d)
         setByModel(m)
         setByProvider(p)
         setByKey(k)
+        setByProduct(products)
         setError(null)
       } catch (e) {
         if ((e as Error).name === 'AbortError') return
@@ -171,6 +176,8 @@ export default function UsageDashboardSection({ token }: { token: string | null 
         <BreakdownPanel title="Credits by provider" rows={byProvider} />
         <ApiKeyUsagePanel rows={byKey} />
       </div>
+
+      {byProduct && <ProductUsagePanel summary={byProduct} />}
 
       {/* Collapsible Individual Requests Section */}
       <section className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-5 shadow-sm transition-all duration-200 hover:border-[var(--border-bright)]">

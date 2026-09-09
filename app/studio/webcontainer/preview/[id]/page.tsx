@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'next/navigation';
 
 const PREVIEW_CHANNEL = 'preview-updates';
+const PREVIEW_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 
 /**
  * Standalone WebContainer preview, opened in a new tab from the workbench.
@@ -26,6 +27,7 @@ const PREVIEW_CHANNEL = 'preview-updates';
 export default function WebContainerPreviewPage(): React.JSX.Element {
   const params = useParams<{ id: string }>();
   const previewId = params?.id;
+  const isValidPreviewId = typeof previewId === 'string' && PREVIEW_ID_REGEX.test(previewId);
 
   const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const broadcastChannelRef = useRef<BroadcastChannel | undefined>(undefined);
@@ -56,7 +58,7 @@ export default function WebContainerPreviewPage(): React.JSX.Element {
   }, [previewId, previewUrl]);
 
   useEffect(() => {
-    if (!previewId) {
+    if (!previewId || !isValidPreviewId) {
       return;
     }
 
@@ -88,12 +90,20 @@ export default function WebContainerPreviewPage(): React.JSX.Element {
     return () => {
       broadcastChannelRef.current?.close();
     };
-  }, [previewId, handleRefresh, notifyPreviewReady]);
+  }, [previewId, isValidPreviewId, handleRefresh, notifyPreviewReady]);
 
   if (!previewId) {
     return (
       <div className="w-full h-full flex items-center justify-center text-bolt-elements-textSecondary">
         Preview id is required.
+      </div>
+    );
+  }
+
+  if (!isValidPreviewId) {
+    return (
+      <div className="w-full h-full flex items-center justify-center text-bolt-elements-textSecondary">
+        Invalid preview identifier.
       </div>
     );
   }

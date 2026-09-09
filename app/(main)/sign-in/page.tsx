@@ -69,10 +69,17 @@ function SignInInner() {
     }
   }, [search, isAdmin])
 
+  const getRedirectTarget = (defaultTarget: string) => {
+    const next = search.get('next')
+    if (next && next.startsWith('/') && !next.startsWith('//')) {
+      return next
+    }
+    return defaultTarget
+  }
+
   // User domain: if already signed in via Google, exchange for a Rayu session.
   useEffect(() => {
-    if (isAdmin || !refReady) return
-    if (status !== 'authenticated' || !session?.idToken) return
+    if (isAdmin || !refReady || status !== 'authenticated' || !session?.idToken) return
     setLoading(true)
     fetch(apiUrl('/auth/oauth/google'), {
       method: 'POST',
@@ -92,11 +99,11 @@ function SignInInner() {
         }
         localStorage.setItem(RAYU_SESSION_KEY, JSON.stringify(data))
         localStorage.removeItem(REFERRAL_CODE_KEY)
-        router.push('/dashboard')
+        router.push(getRedirectTarget('/dashboard'))
       })
       .catch((err) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setLoading(false))
-  }, [status, session, router, refReady, referral, isAdmin])
+  }, [status, session, router, refReady, referral, isAdmin, search])
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -128,14 +135,15 @@ function SignInInner() {
         localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(data))
         // On admin.rayucode.com the root path IS the admin dashboard
         // (proxy.ts rewrites "/" → "/admin"), so navigate to "/".
-        router.push('/')
+        router.push(getRedirectTarget('/'))
       } else {
         localStorage.setItem(RAYU_SESSION_KEY, JSON.stringify(data))
         if (data.user.role === 'admin' || data.user.role === 'superadmin') {
           localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(data))
         }
         localStorage.removeItem(REFERRAL_CODE_KEY)
-        router.push(data.user.role === 'admin' || data.user.role === 'superadmin' ? '/admin' : '/dashboard')
+        const fallback = data.user.role === 'admin' || data.user.role === 'superadmin' ? '/admin' : '/dashboard'
+        router.push(getRedirectTarget(fallback))
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))

@@ -10,7 +10,9 @@ import type {
   DailyPointV2,
   UsageRecordRow,
   UsageSummaryV2,
+  GatewayProductSummary,
 } from '@/lib/billingApi'
+import { authMethodLabel, productLabel } from '@/lib/gatewayAttribution'
 import { CheckCircle2, XCircle } from 'lucide-react'
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
@@ -217,6 +219,43 @@ export function ApiKeyUsagePanel({ rows }: { rows: ApiKeyUsageRow[] }) {
   )
 }
 
+export function ProductUsagePanel({ summary }: { summary: GatewayProductSummary }) {
+  const requestData = summary.products.map((row) => ({
+    label: productLabel(row.product),
+    value: row.requests,
+  }))
+  return (
+    <section className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-5 shadow-sm">
+      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--border)]">
+        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-white m-0">Usage by Rayu Product</h3>
+        <span className="text-[11px] font-mono text-[var(--muted)]">
+          {summary.mostUsedProduct
+            ? `Most used: ${productLabel(summary.mostUsedProduct.product)}`
+            : 'No gateway requests'}
+        </span>
+      </div>
+      {requestData.length === 0 ? (
+        <p className="text-sm text-[var(--muted)] font-mono">No product-attributed requests in this period.</p>
+      ) : (
+        <div className="grid gap-5 lg:grid-cols-2">
+          <HBar data={requestData} valueFormat={int} color="#00FF88" />
+          <div className="space-y-2">
+            {summary.combinations.map((row) => (
+              <div key={`${row.product}:${row.authMethod}:${row.routeMode}`} className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-white/[0.02] px-3 py-2">
+                <span className="text-xs font-mono text-slate-300">
+                  {productLabel(row.product)} · {authMethodLabel(row.authMethod)}
+                  {row.routeMode === 'byo' ? ' · BYO' : ''}
+                </span>
+                <span className="text-xs font-mono font-semibold text-white tabular-nums">{int(row.requests)}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}
+
 /** The per-request detail table. */
 export function UsageRecordsTable({ rows }: { rows: UsageRecordRow[] }) {
   if (rows.length === 0) return <p className="text-sm text-[var(--muted)] font-mono">No requests recorded yet.</p>
@@ -227,6 +266,8 @@ export function UsageRecordsTable({ rows }: { rows: UsageRecordRow[] }) {
           <tr className="border-b border-[var(--border)] bg-white/[0.03]">
             <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">When</th>
             <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">Model</th>
+            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">Product</th>
+            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">Authentication</th>
             <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">In</th>
             <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">Out</th>
             <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">Cached</th>
@@ -246,6 +287,12 @@ export function UsageRecordsTable({ rows }: { rows: UsageRecordRow[] }) {
                 <span className="ml-1.5 px-1.5 py-0.2 rounded text-[10px] font-mono bg-white/5 text-[var(--muted)] border border-white/5">
                   {r.providerCode}
                 </span>
+              </td>
+              <td className="py-2.5 px-3 text-xs font-mono text-slate-300 whitespace-nowrap">
+                {productLabel(r.product)}
+              </td>
+              <td className="py-2.5 px-3 text-xs font-mono text-[var(--muted)] whitespace-nowrap">
+                {authMethodLabel(r.authMethod)}{r.routeMode === 'byo' ? ' · BYO' : ''}
               </td>
               <td className="py-2.5 px-3 text-right font-mono text-xs text-slate-300 tabular-nums">{compact(r.inputTokens)}</td>
               <td className="py-2.5 px-3 text-right font-mono text-xs text-slate-300 tabular-nums">{compact(r.outputTokens)}</td>
