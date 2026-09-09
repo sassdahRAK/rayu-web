@@ -151,13 +151,21 @@ export class ImportExportService {
         },
 
         // Connections
-        connections: {
-          // Netlify connection
-          netlify_connection: this._safeGetItem('netlify_connection'),
+        connections: includeSecrets
+          ? {
+              // Netlify connection
+              netlify_connection: this._safeGetItem('netlify_connection'),
 
-          // GitHub connections
-          ...this._getGitHubConnections(allCookies),
-        },
+              // GitHub connections
+              ...this._getGitHubConnections(allCookies),
+            }
+          : {
+              // Sanitized Netlify connection without tokens or secrets
+              netlify_connection: this._sanitizeConnection(this._safeGetItem('netlify_connection')),
+
+              // Sanitized GitHub connections without tokens or secrets
+              ...this._sanitizeConnections(this._getGitHubConnections(allCookies)),
+            },
 
         // Debug and logs
         debug: {
@@ -692,8 +700,65 @@ export class ImportExportService {
       lower.includes('refresh_token') ||
       lower.includes('access_token') ||
       lower.endsWith('_token') ||
-      lower.endsWith('_secret')
+      lower.endsWith('_secret') ||
+      lower.includes('token') ||
+      lower.includes('secret') ||
+      lower.includes('auth') ||
+      lower.includes('credential') ||
+      lower.includes('apikey') ||
+      lower.includes('connection') ||
+      lower.startsWith('github_') ||
+      lower.startsWith('gitlab_') ||
+      lower.startsWith('netlify_') ||
+      lower.startsWith('vercel_') ||
+      lower.startsWith('supabase')
     );
+  }
+
+  /**
+   * Sanitizes a connection object to strip authentication tokens and secrets.
+   */
+  private static _sanitizeConnection(data: any): any {
+    if (!data || typeof data !== 'object') {
+      return data;
+    }
+
+    if (Array.isArray(data)) {
+      return data.map((item) => this._sanitizeConnection(item));
+    }
+
+    const clean: Record<string, any> = {};
+
+    for (const [key, value] of Object.entries(data)) {
+      const lower = key.toLowerCase();
+
+      if (
+        lower.includes('token') ||
+        lower.includes('secret') ||
+        lower.includes('key') ||
+        lower.includes('password') ||
+        lower.includes('credential')
+      ) {
+        continue;
+      }
+
+      clean[key] = typeof value === 'object' && value !== null ? this._sanitizeConnection(value) : value;
+    }
+
+    return clean;
+  }
+
+  /**
+   * Sanitizes a dictionary of connection objects.
+   */
+  private static _sanitizeConnections(connections: Record<string, any>): Record<string, any> {
+    const result: Record<string, any> = {};
+
+    for (const [key, value] of Object.entries(connections)) {
+      result[key] = this._sanitizeConnection(value);
+    }
+
+    return result;
   }
 
   /** Cookies minus the credential-bearing ones, for the `_raw` debug block. */

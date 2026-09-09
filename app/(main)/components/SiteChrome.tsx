@@ -14,95 +14,124 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   return (
-    <div className="site min-h-screen flex flex-col pt-20 sm:pt-24 bg-[#101010] text-[#f2f2f2]">
-      {/* Precision Top Navbar */}
-      <header className="fixed top-3 sm:top-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-1.5rem)] sm:w-[calc(100%-3rem)] max-w-6xl">
-        <div className="h-14 px-3 sm:px-4 rounded-xl bg-[#101010]/90 backdrop-blur-xl border border-[#3d3a39] shadow-[0_12px_40px_rgba(0,0,0,0.8),0_1px_0_rgba(255,255,255,0.06)_inset] flex items-center justify-between transition-all hover:border-[#00d992]/40">
+    <div className="site min-h-screen flex flex-col bg-[#101010] text-[#f2f2f2]">
+      {/* High-tech engineering telemetry strip */}
+      <div className="w-full bg-[#141414] border-b border-[#3d3a39] py-2 px-4 sm:px-6 lg:px-8 text-xs font-mono text-[#8b949e]">
+        <div className="max-w-7xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <span className="w-2 h-2 rounded-full bg-[#00d992] shadow-[0_0_6px_#00d992] animate-pulse" />
+            <span className="text-[#f2f2f2] font-semibold">RAYU v0.1.0</span>
+            <span className="hidden sm:inline text-[#8b949e]">&mdash; Autonomous Multi-Provider AI Coding Agent</span>
+          </div>
+          <div className="flex items-center gap-4 sm:gap-6">
+            <Link href="/changelog" className="text-[#00d992] hover:underline flex items-center gap-1 font-medium">
+              <span>Release Notes</span>
+              <span>&rarr;</span>
+            </Link>
+            <span className="text-[#3d3a39] hidden md:inline">|</span>
+            <span className="text-[#8b949e] hidden md:inline">Zero Code Retention</span>
+            <span className="text-[#3d3a39] hidden md:inline">|</span>
+            <a
+              href="https://github.com/Choeng-Rayu/rayu-cli"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#bdbdbd] hover:text-white transition-colors flex items-center gap-1.5"
+            >
+              <span>GitHub OSS</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#1a1a1a] border border-[#3d3a39] text-[#00d992]">MIT</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Sticky Navbar */}
+      <header className="sticky top-0 z-50 w-full bg-[#101010]/95 backdrop-blur-xl border-b border-[#3d3a39] shadow-[0_4px_30px_rgba(0,0,0,0.6)]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
           {/* Left: Brand */}
-          <Link href="/" className="flex items-center gap-2.5 pl-1 group shrink-0">
-            <div className="relative w-7 h-7 rounded-lg overflow-hidden border border-[#00d992]/40 group-hover:border-[#00d992] transition-colors shadow-[0_0_10px_rgba(0,217,146,0.2)]">
+          <Link href="/" className="flex items-center gap-3.5 group shrink-0">
+            <div className="relative w-10 h-10 rounded-[8px] overflow-hidden border border-[#3d3a39] bg-[#1a1a1a] p-1 group-hover:border-[#00d992]/60 group-hover:shadow-[0_0_15px_rgba(0,217,146,0.25)] transition-all">
               <Image
                 src="/rayucode-logo.png"
                 alt="RAYU Code"
-                width={28}
-                height={28}
-                className="w-full h-full object-cover"
+                width={36}
+                height={36}
+                className="w-full h-full object-cover rounded-[6px]"
                 priority
               />
             </div>
-            <div className="flex items-center gap-2">
-              <span className="font-mono font-bold text-sm tracking-wider text-white group-hover:text-[#00d992] transition-colors">
+            <div className="flex items-center gap-2.5">
+              <span className="font-mono font-bold text-xl tracking-[0.06em] text-white group-hover:text-[#00d992] transition-colors">
                 RAYU
               </span>
-              <span className="w-1.5 h-1.5 rounded-full bg-[#00d992] shadow-[0_0_6px_#00d992] animate-pulse" />
-              <span className="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded-[4px] bg-[#1a1a1a] text-[#00d992] border border-[#3d3a39]">
+              <span className="w-2 h-2 rounded-full bg-[#00d992] shadow-[0_0_8px_#00d992] animate-pulse" />
+              <span className="hidden sm:inline-block text-xs font-mono font-semibold px-2 py-0.5 rounded-[4px] bg-[#1a1a1a] text-[#00d992] border border-[#3d3a39]">
                 v0.1.0
               </span>
             </div>
           </Link>
 
-          {/* Center: Clean Nav Links (Desktop) */}
-          <nav className="hidden md:flex items-center gap-0.5 lg:gap-1">
+          {/* Center: Desktop Navigation Links */}
+          <nav className="hidden lg:flex items-center gap-1 xl:gap-2">
             <Link
               href="/#features"
-              className="px-2.5 py-1.5 rounded-[6px] text-xs font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-all"
+              className="px-3.5 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-all"
             >
               Features
             </Link>
             <Link
               href="/#architecture"
-              className="px-2.5 py-1.5 rounded-[6px] text-xs font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-all"
+              className="px-3.5 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-all"
             >
               Architecture
             </Link>
             <Link
               href="/#models"
-              className="px-2.5 py-1.5 rounded-[6px] text-xs font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-all"
+              className="px-3.5 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-all"
             >
               Models
             </Link>
             <Link
               href="/#benchmarks"
-              className="px-2.5 py-1.5 rounded-[6px] text-xs font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-all"
+              className="px-3.5 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-all"
             >
               Benchmarks
             </Link>
             <Link
               href="/docs"
-              className="px-2.5 py-1.5 rounded-[6px] text-xs font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-all"
+              className="px-3.5 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-all"
             >
               Docs
             </Link>
             <Link
               href="/plans"
-              className="px-2.5 py-1.5 rounded-[6px] text-xs font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-all"
+              className="px-3.5 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-all"
             >
               Pricing
             </Link>
             <Link
               href="/changelog"
-              className="px-2.5 py-1.5 rounded-[6px] text-xs font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-all flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-all flex items-center gap-2"
             >
               <span>Changelog</span>
-              <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-[#00d992]/15 text-[#00d992] border border-[#00d992]/30">
+              <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-[4px] bg-[#00d992]/15 text-[#00d992] border border-[#00d992]/30">
                 NEW
               </span>
             </Link>
           </nav>
 
           {/* Right: Actions */}
-          <div className="flex items-center gap-2 sm:gap-2.5 pr-1">
+          <div className="flex items-center gap-3">
             <div className="hidden sm:flex items-center">
               <GithubStars />
             </div>
-            <div className="hidden sm:block h-4 w-px bg-[#3d3a39]" />
+            <div className="hidden sm:block h-6 w-px bg-[#3d3a39]" />
             <NavAuth />
 
-            {/* Mobile hamburger button */}
+            {/* Mobile Hamburger Button */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-1.5 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors md:hidden border border-[#3d3a39] ml-1"
+              className="h-10 w-10 flex items-center justify-center rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors lg:hidden border border-[#3d3a39] cursor-pointer"
               aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? (
@@ -118,73 +147,93 @@ export default function SiteChrome({ children }: { children: React.ReactNode }) 
           </div>
         </div>
 
-        {/* Mobile Dropdown Card */}
+        {/* Mobile Dropdown Panel */}
         {mobileMenuOpen && (
-          <div className="md:hidden mt-2 p-3 rounded-[8px] bg-[#101010]/98 backdrop-blur-2xl border border-[#3d3a39] shadow-2xl space-y-2 animate-in fade-in slide-in-from-top-2 duration-200">
-            <div className="grid grid-cols-2 gap-1.5 pb-2 border-b border-[#3d3a39] text-xs">
-              <Link
-                href="/#features"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
-              >
-                Features
-              </Link>
-              <Link
-                href="/#architecture"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
-              >
-                Architecture
-              </Link>
-              <Link
-                href="/#models"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
-              >
-                Models
-              </Link>
-              <Link
-                href="/#benchmarks"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
-              >
-                Benchmarks
-              </Link>
-              <Link
-                href="/docs"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
-              >
-                Docs
-              </Link>
-              <Link
-                href="/plans"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
-              >
-                Pricing
-              </Link>
-              <Link
-                href="/changelog"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3 py-2 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors flex items-center justify-between"
-              >
-                <span>Changelog</span>
-                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-[#00d992]/15 text-[#00d992] border border-[#00d992]/30">
-                  v0.1
-                </span>
-              </Link>
-              <a
-                href="https://github.com/Choeng-Rayu/rayu-cli"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-2 rounded-[6px] text-[#00d992] hover:bg-[#00d992]/10 transition-colors"
-              >
-                GitHub &rarr;
-              </a>
+          <div className="lg:hidden border-t border-[#3d3a39] bg-[#101010]/98 backdrop-blur-2xl shadow-2xl px-4 py-6 space-y-6 animate-in fade-in slide-in-from-top-2 duration-200 max-h-[calc(100vh-5rem)] overflow-y-auto">
+            {/* Navigation groups */}
+            <div className="space-y-4">
+              <div>
+                <div className="text-[11px] font-mono tracking-[2px] uppercase text-[#8b949e] font-semibold mb-2 px-3">
+                  Core Platform
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 text-sm font-medium">
+                  <Link
+                    href="/#features"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="px-3.5 py-2.5 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
+                  >
+                    Features
+                  </Link>
+                  <Link
+                    href="/#architecture"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="px-3.5 py-2.5 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
+                  >
+                    Architecture
+                  </Link>
+                  <Link
+                    href="/#models"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="px-3.5 py-2.5 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
+                  >
+                    Supported Models
+                  </Link>
+                  <Link
+                    href="/#benchmarks"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="px-3.5 py-2.5 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
+                  >
+                    Benchmarks
+                  </Link>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-[#3d3a39]">
+                <div className="text-[11px] font-mono tracking-[2px] uppercase text-[#8b949e] font-semibold mb-2 px-3">
+                  Developers &amp; Pricing
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 text-sm font-medium">
+                  <Link
+                    href="/docs"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="px-3.5 py-2.5 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
+                  >
+                    Documentation
+                  </Link>
+                  <Link
+                    href="/plans"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="px-3.5 py-2.5 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
+                  >
+                    Pricing &amp; Plans
+                  </Link>
+                  <Link
+                    href="/changelog"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="px-3.5 py-2.5 rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors flex items-center justify-between"
+                  >
+                    <span>Changelog</span>
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[#00d992]/15 text-[#00d992] border border-[#00d992]/30">
+                      v0.1
+                    </span>
+                  </Link>
+                  <a
+                    href="https://github.com/Choeng-Rayu/rayu-cli"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3.5 py-2.5 rounded-[6px] text-[#00d992] hover:bg-[#00d992]/10 transition-colors"
+                  >
+                    GitHub &rarr;
+                  </a>
+                </div>
+              </div>
             </div>
-            <div className="pt-1 flex items-center justify-between">
-              <GithubStars />
+
+            {/* Mobile Bottom Bar */}
+            <div className="pt-4 border-t border-[#3d3a39] flex flex-col gap-3">
+              <div className="w-full flex justify-center sm:hidden">
+                <GithubStars />
+              </div>
             </div>
           </div>
         )}

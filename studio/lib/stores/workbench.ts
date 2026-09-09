@@ -84,6 +84,10 @@ export class WorkbenchStore {
     this.#globalExecutionQueue = this.#globalExecutionQueue.then(() => callback());
   }
 
+  setChatId(chatId?: string) {
+    this.#filesStore.setChatId(chatId);
+  }
+
   get previews() {
     return this.#previewsStore.previews;
   }

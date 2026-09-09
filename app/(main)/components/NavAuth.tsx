@@ -34,7 +34,7 @@ export default function NavAuth() {
 
   if (loading) {
     return (
-      <div className="w-20 h-8 rounded-lg bg-white/[0.04] animate-pulse" />
+      <div className="w-28 h-10 rounded-[6px] bg-[#1a1a1a] animate-pulse border border-[#3d3a39]" />
     )
   }
 
@@ -43,11 +43,11 @@ export default function NavAuth() {
     const initial = (session.user.name?.[0] ?? session.user.email?.[0] ?? 'D').toUpperCase()
 
     return (
-      <div className="flex items-center gap-2 sm:gap-3" ref={menuRef}>
+      <div className="flex items-center gap-2 sm:gap-2.5" ref={menuRef}>
         {/* Quick Console Link */}
         <Link
           href="/dashboard"
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-mono font-semibold text-[#00d992] bg-[#1a1a1a] border border-[#3d3a39] hover:border-[#00d992]/40 hover:bg-[#222222] transition-all cursor-pointer"
+          className="hidden sm:inline-flex h-10 items-center gap-2 px-4 py-2 rounded-[6px] text-sm font-mono font-bold text-[#00d992] bg-[#1a1a1a] border border-[#3d3a39] hover:border-[#00d992]/60 hover:bg-[#222222] transition-all cursor-pointer shadow-sm"
         >
           <span>Console</span>
           <span>&rarr;</span>
@@ -58,7 +58,7 @@ export default function NavAuth() {
           <button
             type="button"
             onClick={() => setMenuOpen(!menuOpen)}
-            className="flex items-center gap-2 p-1 pl-1.5 pr-2.5 rounded-[6px] bg-[#101010] border border-[#3d3a39] hover:border-[#00d992]/40 transition-all cursor-pointer group"
+            className="h-10 flex items-center gap-2.5 px-3 py-1.5 rounded-[6px] bg-[#101010] border border-[#3d3a39] hover:border-[#00d992]/50 transition-all cursor-pointer group"
             aria-expanded={menuOpen}
             aria-label="User account menu"
           >
@@ -66,18 +66,18 @@ export default function NavAuth() {
               <img
                 src={session.user.image}
                 alt={displayName}
-                className="w-6 h-6 rounded-full object-cover border border-[#00d992]/30"
+                className="w-7 h-7 rounded-full object-cover border border-[#00d992]/40"
               />
             ) : (
-              <div className="w-6 h-6 rounded-full bg-[#00d992]/20 border border-[#00d992]/30 text-[#00d992] font-mono font-bold text-xs flex items-center justify-center">
+              <div className="w-7 h-7 rounded-full bg-[#00d992]/20 border border-[#00d992]/40 text-[#00d992] font-mono font-bold text-xs flex items-center justify-center">
                 {initial}
               </div>
             )}
-            <span className="hidden md:inline-block max-w-[100px] truncate text-xs font-mono text-[#bdbdbd] group-hover:text-white">
+            <span className="hidden md:inline-block max-w-[120px] truncate text-sm font-mono text-[#f2f2f2] group-hover:text-white">
               {session.user.name?.split(' ')[0] ?? displayName}
             </span>
             <svg
-              className={`w-3 h-3 text-[#8b949e] transition-transform ${menuOpen ? 'rotate-180 text-[#00d992]' : ''}`}
+              className={`w-3.5 h-3.5 text-[#8b949e] transition-transform ${menuOpen ? 'rotate-180 text-[#00d992]' : ''}`}
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -88,11 +88,11 @@ export default function NavAuth() {
 
           {/* User Dropdown Menu */}
           {menuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-56 rounded-[8px] bg-[#101010] border border-[#3d3a39] shadow-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="absolute right-0 top-full mt-2 w-64 rounded-[8px] bg-[#101010] border border-[#3d3a39] shadow-[0_12px_40px_rgba(0,0,0,0.8)] p-2.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               {/* User info card */}
-              <div className="px-3 py-2.5 border-b border-[#3d3a39] mb-1">
-                <div className="text-xs font-semibold text-white truncate">{displayName}</div>
-                <div className="text-[11px] font-mono text-[#8b949e] truncate mt-0.5">{session.user.email}</div>
+              <div className="px-3 py-2.5 border-b border-[#3d3a39] mb-1.5 bg-[#1a1a1a] rounded-[6px]">
+                <div className="text-sm font-semibold text-white truncate">{displayName}</div>
+                <div className="text-xs font-mono text-[#8b949e] truncate mt-0.5">{session.user.email}</div>
               </div>
 
               {/* Navigation Items */}
@@ -100,9 +100,9 @@ export default function NavAuth() {
                 <Link
                   href="/dashboard"
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.06] transition-colors"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
                 >
-                  <svg className="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-4 h-4 text-[#00d992]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
                   </svg>
                   <span>Dashboard</span>
@@ -111,9 +111,9 @@ export default function NavAuth() {
                 <Link
                   href="/dashboard/api-keys"
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.06] transition-colors"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
                 >
-                  <svg className="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-4 h-4 text-[#00d992]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
                   </svg>
                   <span>API Keys</span>
@@ -122,9 +122,9 @@ export default function NavAuth() {
                 <Link
                   href="/dashboard/team"
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.06] transition-colors"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
                 >
-                  <svg className="w-4 h-4 text-purple-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-4 h-4 text-[#00d992]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
                   </svg>
                   <span>Team</span>
@@ -133,9 +133,9 @@ export default function NavAuth() {
                 <Link
                   href="/billing"
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.06] transition-colors"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
                 >
-                  <svg className="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-4 h-4 text-[#00d992]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
                   </svg>
                   <span>Billing &amp; Usage</span>
@@ -145,9 +145,9 @@ export default function NavAuth() {
                   <a
                     href="/studio"
                     onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:text-white hover:bg-white/[0.06] transition-colors"
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
                   >
-                    <svg className="w-4 h-4 text-pink-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <svg className="w-4 h-4 text-[#00d992]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
                     </svg>
                     <span>Web Studio</span>
@@ -156,14 +156,14 @@ export default function NavAuth() {
               </div>
 
               {/* Sign out */}
-              <div className="pt-1 mt-1 border-t border-white/[0.08]">
+              <div className="pt-1.5 mt-1 border-t border-[#3d3a39]">
                 <button
                   type="button"
                   onClick={() => {
                     localStorage.removeItem(RAYU_SESSION_KEY)
                     void signOut({ callbackUrl: '/' })
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors cursor-pointer"
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors cursor-pointer"
                 >
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
@@ -179,19 +179,20 @@ export default function NavAuth() {
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2.5">
       <button
         type="button"
         onClick={() => void signIn('google')}
-        className="px-3 py-1.5 text-xs font-medium text-[#bdbdbd] hover:text-white rounded-[6px] hover:bg-[#1a1a1a] transition-all cursor-pointer"
+        className="h-10 px-4 py-2 text-sm font-medium text-[#bdbdbd] hover:text-white rounded-[6px] hover:bg-[#1a1a1a] transition-all cursor-pointer flex items-center"
       >
         Sign in
       </button>
       <Link
         href="/plans"
-        className="px-3.5 py-1.5 rounded-[6px] bg-[#00d992] hover:bg-[#2fd6a1] text-[#101010] font-semibold text-xs transition-all shadow-[0_0_15px_rgba(0,217,146,0.25)] hover:shadow-[0_0_20px_rgba(0,217,146,0.4)] cursor-pointer flex items-center gap-1"
+        className="h-10 px-5 py-2 rounded-[6px] bg-[#00d992] hover:bg-[#2fd6a1] text-[#101010] font-mono font-bold text-sm transition-all shadow-[0_0_20px_rgba(0,217,146,0.25)] hover:shadow-[0_0_28px_rgba(0,217,146,0.45)] cursor-pointer flex items-center gap-2"
       >
         <span>Get Started</span>
+        <span>&rarr;</span>
       </Link>
     </div>
   )

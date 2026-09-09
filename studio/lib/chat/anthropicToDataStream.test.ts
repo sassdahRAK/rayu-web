@@ -216,4 +216,28 @@ describe('anthropicSseToDataStream', () => {
     expect(out).toContain('d:{"finishReason":"error"');
     expect(out).not.toContain('0:"');
   });
+
+  it('correctly parses CRLF (\\r\\n\\r\\n) delimited SSE streams from HTTP proxies', async () => {
+    const crlfSse =
+      'event: message_start\r\ndata: {"type":"message_start","message":{"id":"msg_crlf","usage":{"input_tokens":10}}}\r\n\r\n' +
+      'event: content_block_start\r\ndata: {"type":"content_block_start","index":0,"content_block":{"type":"text"}}\r\n\r\n' +
+      'event: content_block_delta\r\ndata: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"CRLF Works"}}\r\n\r\n' +
+      'event: content_block_stop\r\ndata: {"type":"content_block_stop","index":0}\r\n\r\n' +
+      'event: message_delta\r\ndata: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":5}}\r\n\r\n' +
+      'event: message_stop\r\ndata: {"type":"message_stop"}\r\n\r\n';
+
+    const bytes = new TextEncoder().encode(crlfSse);
+    const stream = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(bytes);
+        c.close();
+      },
+    });
+
+    const out = await collect(anthropicSseToDataStream(stream));
+    expect(out).toContain('0:"CRLF Works"');
+    expect(out).toContain('d:{"finishReason":"stop"');
+    expect(out).toContain('"promptTokens":10');
+    expect(out).toContain('"completionTokens":5');
+  });
 });

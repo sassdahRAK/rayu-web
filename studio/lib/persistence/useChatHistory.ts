@@ -21,7 +21,7 @@ import {
 import type { FileMap } from '~/lib/stores/files';
 import type { Snapshot } from './types';
 import { webcontainer } from '~/lib/webcontainer';
-import { detectProjectCommands, createCommandActionsString } from '~/utils/projectCommands';
+import { detectProjectCommands, createCommandActionsString, escapeBoltTags } from '~/utils/projectCommands';
 import type { ContextAnnotation } from '~/types/context';
 
 export interface ChatHistoryItem {
@@ -158,7 +158,7 @@ export function useChatHistory() {
                       if (value?.type === 'file') {
                         return `
                       <boltAction type="file" filePath="${key}">
-${value.content}
+${escapeBoltTags(value.content)}
                       </boltAction>
                       `;
                       } else {
@@ -199,6 +199,7 @@ ${value.content}
             setUrlId(storedMessages.urlId);
             description.set(storedMessages.description);
             chatId.set(storedMessages.id);
+            workbenchStore.setChatId(storedMessages.id);
             chatMetadata.set(storedMessages.metadata);
           } else {
             navigate(studioHome(), { replace: true });
@@ -253,25 +254,51 @@ ${value.content}
       return;
     }
 
-    Object.entries(validSnapshot.files).forEach(async ([key, value]) => {
+    const entries = Object.entries(validSnapshot.files);
+
+    // 1. Ensure all explicit folders are created first sequentially
+    for (let [key, value] of entries) {
       if (key.startsWith(container.workdir)) {
         key = key.replace(container.workdir, '');
       }
 
       if (value?.type === 'folder') {
-        await container.fs.mkdir(key, { recursive: true });
+        try {
+          await container.fs.mkdir(key, { recursive: true });
+        } catch (error) {
+          console.warn(`Failed to create directory ${key}:`, error);
+        }
       }
-    });
-    Object.entries(validSnapshot.files).forEach(async ([key, value]) => {
+    }
+
+    // 2. Ensure parent directories exist and write all files sequentially
+    for (let [key, value] of entries) {
       if (value?.type === 'file') {
         if (key.startsWith(container.workdir)) {
           key = key.replace(container.workdir, '');
         }
 
-        await container.fs.writeFile(key, value.content, { encoding: value.isBinary ? undefined : 'utf8' });
-      } else {
+        const normalizedKey = key.startsWith('/') ? key.slice(1) : key;
+        const lastSlash = normalizedKey.lastIndexOf('/');
+
+        if (lastSlash > 0) {
+          const parentDir = normalizedKey.slice(0, lastSlash);
+          try {
+            await container.fs.mkdir(parentDir, { recursive: true });
+          } catch {
+            // Parent directory might already exist
+          }
+        }
+
+        try {
+          await container.fs.writeFile(key, value.content, {
+            encoding: value.isBinary ? undefined : 'utf8',
+          });
+        } catch (error) {
+          console.error(`Failed to restore file ${key}:`, error);
+        }
       }
-    });
+    }
 
     // workbenchStore.files.setKey(snapshot?.files)
   }, []);
@@ -337,6 +364,7 @@ ${value.content}
         const nextId = await getNextId(db);
 
         chatId.set(nextId);
+        workbenchStore.setChatId(nextId);
 
         if (!urlId) {
           navigateChat(nextId);

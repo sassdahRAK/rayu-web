@@ -76,22 +76,8 @@ export class FilesStore {
   constructor(webcontainerPromise: Promise<WebContainer>) {
     this.#webcontainer = webcontainerPromise;
 
-    // Load deleted paths from localStorage if available
-    try {
-      if (typeof localStorage !== 'undefined') {
-        const deletedPathsJson = localStorage.getItem('rayucode-deleted-paths');
-
-        if (deletedPathsJson) {
-          const deletedPaths = JSON.parse(deletedPathsJson);
-
-          if (Array.isArray(deletedPaths)) {
-            deletedPaths.forEach((path) => this.#deletedPaths.add(path));
-          }
-        }
-      }
-    } catch (error) {
-      logger.error('Failed to load deleted paths from localStorage', error);
-    }
+    // Load deleted paths from localStorage scoped to the current chat
+    this.#loadDeletedPaths();
 
     // Load locked files from localStorage
     this.#loadLockedFiles();
@@ -112,9 +98,9 @@ export class FilesStore {
         const currentChatId = getCurrentChatId();
 
         if (currentChatId !== lastChatId) {
-          logger.info(`Chat ID changed from ${lastChatId} to ${currentChatId}, reloading locks`);
+          logger.info(`Chat ID changed from ${lastChatId} to ${currentChatId}, reloading locks and deleted paths`);
           lastChatId = currentChatId;
-          this.#loadLockedFiles(currentChatId);
+          this.setChatId(currentChatId);
         }
       });
 
@@ -122,6 +108,11 @@ export class FilesStore {
     }
 
     this.#init();
+  }
+
+  setChatId(chatId?: string) {
+    this.#loadLockedFiles(chatId);
+    this.#loadDeletedPaths(chatId);
   }
 
   /**
@@ -709,8 +700,8 @@ export class FilesStore {
         case 'remove_dir': {
           this.files.setKey(sanitizedPath, undefined);
 
-          for (const [direntPath] of Object.entries(this.files)) {
-            if (direntPath.startsWith(sanitizedPath)) {
+          for (const [direntPath] of Object.entries(this.files.get())) {
+            if (direntPath.startsWith(sanitizedPath + '/')) {
               this.files.setKey(direntPath, undefined);
             }
           }
@@ -920,11 +911,38 @@ export class FilesStore {
     }
   }
 
-  // method to persist deleted paths to localStorage
-  #persistDeletedPaths() {
+  #getDeletedPathsKey(chatId?: string): string {
+    const id = chatId || getCurrentChatId();
+    return id && id !== 'default' ? `rayucode-deleted-paths:${id}` : 'rayucode-deleted-paths';
+  }
+
+  #loadDeletedPaths(chatId?: string) {
+    this.#deletedPaths.clear();
+
     try {
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('rayucode-deleted-paths', JSON.stringify([...this.#deletedPaths]));
+        const key = this.#getDeletedPathsKey(chatId);
+        const deletedPathsJson = localStorage.getItem(key);
+
+        if (deletedPathsJson) {
+          const deletedPaths = JSON.parse(deletedPathsJson);
+
+          if (Array.isArray(deletedPaths)) {
+            deletedPaths.forEach((path) => this.#deletedPaths.add(path));
+          }
+        }
+      }
+    } catch (error) {
+      logger.error('Failed to load deleted paths from localStorage', error);
+    }
+  }
+
+  // method to persist deleted paths to localStorage
+  #persistDeletedPaths(chatId?: string) {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        const key = this.#getDeletedPathsKey(chatId);
+        localStorage.setItem(key, JSON.stringify([...this.#deletedPaths]));
       }
     } catch (error) {
       logger.error('Failed to persist deleted paths to localStorage', error);
