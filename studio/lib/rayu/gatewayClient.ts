@@ -27,7 +27,8 @@ import {
  * occupied by the third-party credential being relayed.
  */
 
-/** Names the client so gateway usage rows can be attributed (usage_events.source). */
+/** Product and internal query-source are intentionally separate dimensions. */
+export const STUDIO_CLIENT_PRODUCT = 'studio';
 export const STUDIO_QUERY_SOURCE = 'studio';
 
 /** Credit figures the gateway reports on every billed response. */
@@ -82,6 +83,7 @@ export async function gatewayHeaders(
 
   return {
     Authorization: `Bearer ${token}`,
+    'X-Rayu-Client': STUDIO_CLIENT_PRODUCT,
     'X-Rayu-Query-Source': STUDIO_QUERY_SOURCE,
     'X-Rayu-Request-Id': newRequestId(),
     ...extra,

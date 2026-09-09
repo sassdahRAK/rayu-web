@@ -99,6 +99,11 @@ describe('a freshly entered Rayu API key reaches the request (silent mis-billing
     expect(transport).toContain('No valid Rayu API key is set');
   });
 
+  it('declares Studio independently from the selected credential', () => {
+    expect(transport).toContain("'X-Rayu-Client': STUDIO_CLIENT_PRODUCT");
+    expect(transport).toContain("'X-Rayu-Query-Source': STUDIO_QUERY_SOURCE");
+  });
+
   it('coerces cookie values to strings before they become a header', () => {
     // Browser-editable state; a non-string would be interpolated into Authorization.
     expect(transport).toMatch(/typeof entry\[1\] === 'string'/);
