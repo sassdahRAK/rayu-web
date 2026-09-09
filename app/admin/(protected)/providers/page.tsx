@@ -89,6 +89,7 @@ interface ModelDraft {
   code: string
   codeOverridden: boolean
   label: string
+  description: string
   contextWindow: number | null
   creditMultiplier: number
   outputCreditMultiplier: number
@@ -115,6 +116,7 @@ function blankModel(p?: Provider): ModelDraft {
     code: '',
     codeOverridden: false,
     label: '',
+    description: '',
     contextWindow: null,
     creditMultiplier: 1,
     outputCreditMultiplier: 1,
@@ -381,6 +383,7 @@ export default function ProvidersPage() {
       body: JSON.stringify({
         code,
         label: d.label.trim() || d.upstreamModelId.trim(),
+        description: d.description.trim() || null,
         providerId: p.id,
         upstreamModelId: d.upstreamModelId.trim(),
         contextWindow: d.contextWindow,
@@ -425,6 +428,7 @@ export default function ProvidersPage() {
       method: 'PATCH',
       body: JSON.stringify({
         label: m.label,
+        description: m.description?.trim() || null,
         upstreamModelId: m.upstreamModelId,
         contextWindow: m.contextWindow,
         creditMultiplier: m.creditMultiplier,
@@ -934,6 +938,16 @@ export default function ProvidersPage() {
                                 value={m.label}
                                 onChange={(e) => patchModel(m.code, { label: e.target.value })}
                               />
+                              <textarea
+                                className="admin-input font-sans text-xs w-56 min-h-16 mt-2 resize-y"
+                                placeholder="Plain-text model and credit summary"
+                                maxLength={500}
+                                value={m.description ?? ''}
+                                onChange={(e) => patchModel(m.code, { description: e.target.value })}
+                              />
+                              <div className="text-[10px] text-slate-500 text-right mt-0.5 font-mono">
+                                {(m.description ?? '').length}/500
+                              </div>
                               {nameLeaksProvider(m.label, p.name) && (
                                 <div className="text-[10px] text-amber-400 mt-1 flex items-center gap-1 font-mono">
                                   <AlertTriangle className="w-3 h-3 flex-shrink-0" />
@@ -1168,6 +1182,7 @@ function AddProviderWizard({
       body: JSON.stringify({
         code,
         label: model.label.trim() || model.upstreamModelId.trim(),
+        description: model.description.trim() || null,
         providerId: created.id,
         upstreamModelId: model.upstreamModelId.trim(),
         contextWindow: model.contextWindow,
@@ -1375,6 +1390,21 @@ function AddProviderWizard({
               />
             </Field>
 
+            <div className="md:col-span-2 lg:col-span-2">
+              <Field label="Model Description / Credit Summary">
+                <textarea
+                  className="admin-input w-full min-h-24 font-sans text-xs resize-y"
+                  placeholder="Describe the model's best use and credit profile. Plain text only."
+                  maxLength={500}
+                  value={model.description}
+                  onChange={(e) => setModel({ ...model, description: e.target.value })}
+                />
+                <div className="text-[10px] text-slate-500 text-right mt-1 font-mono">
+                  {model.description.length}/500
+                </div>
+              </Field>
+            </div>
+
             <Field label="Context Window">
               <ContextInput
                 tokens={model.contextWindow}
@@ -1493,6 +1523,21 @@ function AddModelRow({
               value={draft.upstreamModelId}
               onChange={(e) => onPatch({ upstreamModelId: e.target.value })}
             />
+          </Field>
+        </div>
+
+        <div className="col-span-2 sm:col-span-3 md:col-span-4 lg:col-span-7">
+          <Field label="Model Description / Credit Summary">
+            <textarea
+              className="admin-input w-full min-h-20 font-sans text-xs resize-y"
+              placeholder="Describe the model's best use and credit profile. Plain text only."
+              maxLength={500}
+              value={draft.description}
+              onChange={(e) => onPatch({ description: e.target.value })}
+            />
+            <div className="text-[10px] text-slate-500 text-right mt-1 font-mono">
+              {draft.description.length}/500
+            </div>
           </Field>
         </div>
 

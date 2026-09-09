@@ -18,7 +18,6 @@ import {
   pct,
   periodProgress,
   projectPeriodUsage,
-  providerBreakdown,
   totals,
 } from '@/lib/dashboard'
 import { poolUsedPct, type TeamMembership } from '@/lib/team'
@@ -54,8 +53,18 @@ import {
 interface AllowedModel {
   code: string
   label: string
-  provider: string
+  description: string | null
   creditMultiplier: number
+  creditPricePer1M: {
+    input: number
+    output: number
+    cacheRead: number
+    cacheWrite: number
+  }
+  contextWindow: number | null
+  supportsReasoning: boolean
+  supportsImage: boolean
+  supportsTools: boolean
 }
 
 interface Entitlements {
@@ -132,7 +141,6 @@ export default function DashboardPage() {
   const [refreshing, setRefreshing] = useState(false)
   const [activeTab, setActiveTab] = useState<TabType>('overview')
   const [modelSearch, setModelSearch] = useState('')
-  const [providerFilter, setProviderFilter] = useState('all')
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null)
 
   const stripeEnabled = useStripeEnabled(status === 'authenticated' ? token : null)
@@ -332,8 +340,6 @@ export default function DashboardPage() {
   const tot = totals(hist)
   const avgCr = avgCreditsPerRequest(hist)
   const byModel = aggregateByModel(hist)
-  const codeToProvider: Record<string, string> = Object.fromEntries(allowedModels.map((m) => [m.code, m.provider]))
-  const byProvider = providerBreakdown(hist, codeToProvider)
   const busiest = busiestDay(series)
   const lastActiveAt = hist[0]?.createdAt ?? null
 
@@ -341,14 +347,12 @@ export default function DashboardPage() {
   const isDanger = usedPct >= 90
   const isWarn = usedPct >= 75
 
-  // Unique providers list
-  const providers = ['all', ...Array.from(new Set(allowedModels.map((m) => m.provider)))]
   const filteredModels = allowedModels.filter((m) => {
-    const matchesQuery =
+    return (
       m.label.toLowerCase().includes(modelSearch.toLowerCase()) ||
-      m.code.toLowerCase().includes(modelSearch.toLowerCase())
-    const matchesProvider = providerFilter === 'all' || m.provider === providerFilter
-    return matchesQuery && matchesProvider
+      m.code.toLowerCase().includes(modelSearch.toLowerCase()) ||
+      (m.description ?? '').toLowerCase().includes(modelSearch.toLowerCase())
+    )
   })
 
   return (
@@ -970,7 +974,7 @@ export default function DashboardPage() {
               </p>
             </div>
 
-            {/* Search & Provider Filter */}
+            {/* Search */}
             <div className="flex items-center gap-2 flex-wrap">
               <div className="relative">
                 <Search size={13} className="absolute left-2.5 top-2.5 text-[var(--muted)]" />
@@ -983,17 +987,6 @@ export default function DashboardPage() {
                 />
               </div>
 
-              <select
-                value={providerFilter}
-                onChange={(e) => setProviderFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs font-mono bg-[var(--bg3)] border border-[var(--border)] rounded-lg text-white outline-none focus:border-[var(--green)] cursor-pointer"
-              >
-                {providers.map((p) => (
-                  <option key={p} value={p}>
-                    {p === 'all' ? 'All Providers' : p.toUpperCase()}
-                  </option>
-                ))}
-              </select>
             </div>
           </div>
 
@@ -1004,8 +997,6 @@ export default function DashboardPage() {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredModels.map((m) => {
-                const isHeavy = m.creditMultiplier >= 2
-                const isCheap = m.creditMultiplier <= 0.5
                 return (
                   <div
                     key={m.code}
@@ -1013,37 +1004,45 @@ export default function DashboardPage() {
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2 mb-2">
-                        <span className="text-[10px] font-mono font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-white/5 text-[var(--muted)] border border-white/5">
-                          {m.provider}
-                        </span>
                         <span
-                          className={`text-xs font-mono font-bold px-2 py-0.5 rounded-full border ${
-                            isCheap
-                              ? 'bg-[rgba(0,255,136,0.1)] text-[var(--green)] border-[rgba(0,255,136,0.25)]'
-                              : isHeavy
-                              ? 'bg-[rgba(255,189,46,0.1)] text-[#ffbd2e] border-[rgba(255,189,46,0.25)]'
-                              : 'bg-white/5 text-white border-white/10'
-                          }`}
+                          className="text-[10px] font-mono font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-[rgba(0,255,136,0.1)] text-[var(--green)] border border-[rgba(0,255,136,0.25)]"
                         >
-                          {m.creditMultiplier}× credits
+                          Available
                         </span>
                       </div>
                       <div className="text-sm font-bold font-sans text-white">{m.label}</div>
-                      <div className="text-xs font-mono text-[var(--muted)] truncate mt-0.5">{m.code}</div>
-                    </div>
-
-                    <div className="mt-4 pt-3 border-t border-[var(--border)] flex items-center justify-between text-[11px] font-mono text-[var(--muted)]">
-                      <span>
-                        {isCheap ? '⚡ Fast / Efficient' : isHeavy ? '🧠 Deep Reasoning' : '⚖️ Balanced Workhorse'}
-                      </span>
                       <button
                         type="button"
                         onClick={() => copyText(m.code)}
-                        className="text-slate-400 hover:text-white cursor-pointer"
-                        title="Copy model code"
+                        className="mt-1 flex w-full items-center justify-between gap-2 text-left text-xs font-mono text-[var(--muted)] hover:text-white cursor-pointer"
+                        aria-label={`Copy model ID ${m.code}`}
                       >
-                        {copiedCmd === m.code ? <Check size={12} className="text-[var(--green)]" /> : <Copy size={12} />}
+                        <code className="truncate">{m.code}</code>
+                        {copiedCmd === m.code ? <Check size={12} className="shrink-0 text-[var(--green)]" /> : <Copy size={12} className="shrink-0" />}
                       </button>
+                      <p className="mt-3 min-h-10 text-xs leading-5 text-[var(--muted)]">
+                        {m.description ?? 'No model description has been published yet.'}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[var(--border)] pt-3 font-mono text-[10px]">
+                      {([
+                        ['Input', m.creditPricePer1M.input],
+                        ['Output', m.creditPricePer1M.output],
+                        ['Cache read', m.creditPricePer1M.cacheRead],
+                        ['Cache write', m.creditPricePer1M.cacheWrite],
+                      ] as const).map(([label, value]) => (
+                        <div key={label} className="rounded bg-white/[0.03] px-2 py-1.5">
+                          <div className="text-[var(--muted)]">{label}</div>
+                          <div className="mt-0.5 font-semibold text-white">{compact(value)} cr / 1M</div>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-1.5 font-mono text-[10px] text-[var(--muted)]">
+                      {m.contextWindow != null && <span className="rounded border border-[var(--border)] px-2 py-1">{compact(m.contextWindow)} context</span>}
+                      {m.supportsReasoning && <span className="rounded border border-[var(--border)] px-2 py-1">Reasoning</span>}
+                      {m.supportsImage && <span className="rounded border border-[var(--border)] px-2 py-1">Vision</span>}
+                      {m.supportsTools && <span className="rounded border border-[var(--border)] px-2 py-1">Tools</span>}
                     </div>
                   </div>
                 )

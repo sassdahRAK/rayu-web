@@ -4,17 +4,9 @@ import { useState } from 'react'
 import Link from 'next/link'
 import HeroTerminal from './components/HeroTerminal'
 import HeroCTA from './components/HeroCTA'
-
-interface ProviderItem {
-  name: string
-  tag: string
-  category: 'frontier' | 'local' | 'fast' | 'oss'
-  latency?: string
-  badge?: string
-}
+import PublicModelCatalog from './components/PublicModelCatalog'
 
 export default function HomePage() {
-  const [activeProviderCategory, setActiveProviderCategory] = useState<'all' | 'frontier' | 'local' | 'fast' | 'oss'>('all')
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null)
   const [activeArchStep, setActiveArchStep] = useState<number>(0)
 
@@ -37,29 +29,6 @@ export default function HomePage() {
     'NVIDIA NIM',
     'vLLM Self-Hosted',
   ]
-
-  const providers: ProviderItem[] = [
-    { name: 'Anthropic', tag: 'Claude 3.7 / Sonnet', category: 'frontier', badge: 'Frontier Tier' },
-    { name: 'DeepSeek', tag: 'V3 / R1 Reasoning', category: 'frontier', badge: 'Fast Reasoning' },
-    { name: 'OpenAI', tag: 'GPT-4o / o3-mini', category: 'frontier', badge: 'Frontier Tier' },
-    { name: 'Google Vertex', tag: 'Gemini 2.0 Flash', category: 'frontier', badge: '1M Context' },
-    { name: 'Ollama', tag: 'Local Offline Models', category: 'local', badge: 'Air-Gapped' },
-    { name: 'LM Studio', tag: 'Local Server API', category: 'local', badge: 'Zero Cloud' },
-    { name: 'vLLM', tag: 'High-Throughput OSS', category: 'local', badge: 'Self-Hosted' },
-    { name: 'Groq', tag: 'LPU Ultra-Low Latency', category: 'fast', latency: '<180ms', badge: 'Lightning' },
-    { name: 'Cerebras', tag: 'Wafer-Scale Inference', category: 'fast', latency: '<220ms', badge: 'Lightning' },
-    { name: 'SambaNova', tag: 'DataScale SN40L', category: 'fast', latency: '<250ms', badge: 'Fast Inference' },
-    { name: 'Together AI', tag: 'Hosted Llama & Qwen', category: 'oss', badge: 'Hosted OSS' },
-    { name: 'OpenRouter', tag: 'Multi-Model Fallback', category: 'oss', badge: 'Smart Router' },
-    { name: 'Fireworks AI', tag: 'Optimized Serverless', category: 'oss', badge: 'Hosted OSS' },
-    { name: 'AWS Bedrock', tag: 'Enterprise Claude & Titan', category: 'frontier', badge: 'Enterprise' },
-    { name: 'Mistral', tag: 'Large 2 & Codestral', category: 'frontier', badge: 'Code Specialist' },
-    { name: 'NVIDIA NIM', tag: 'Microservices on CUDA', category: 'local', badge: 'On-Prem' },
-  ]
-
-  const filteredProviders = activeProviderCategory === 'all'
-    ? providers
-    : providers.filter(p => p.category === activeProviderCategory)
 
   const testimonials = [
     {
@@ -592,73 +561,25 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Provider Ecosystem & Filterable Directory */}
+      {/* Live Rayu hosted-model catalog */}
       <section id="models" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 border-t border-dashed border-[#3d3a39]">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-10">
+        <div className="mb-10">
           <div>
             <div className="text-[11px] font-mono tracking-[2.52px] text-[#00d992] uppercase font-semibold mb-3">
-              // SUPPORTED RUNTIMES
+              // AVAILABLE THROUGH THE RAYU API
             </div>
             <h2 className="text-3xl sm:text-4xl font-normal text-white tracking-[-0.65px]">
-              One Unified CLI. Every Model You Trust.
+              Live Hosted Model Catalog
             </h2>
             <p className="text-[#bdbdbd] text-sm sm:text-base mt-2 max-w-xl">
-              Bring your personal API keys, connect to local hardware, or use Rayu-hosted gateway credits.
+              Copy a Rayu model ID directly into your API request and compare its current credit charges and capabilities.
+            </p>
+            <p className="text-[#8b949e] text-xs font-mono mt-3 max-w-2xl">
+              This lists every globally enabled model. Your plan and API-key scope determine which models your key can invoke.
             </p>
           </div>
-
-          {/* Filter Categories */}
-          <div className="flex flex-wrap items-center gap-1.5 p-1 rounded-[8px] bg-[#1a1a1a] border border-[#3d3a39] font-mono text-xs">
-            {(
-              [
-                ['all', 'All Providers'],
-                ['frontier', 'Frontier LLMs'],
-                ['local', 'Local & Air-Gapped'],
-                ['fast', 'Fast Inference'],
-                ['oss', 'Hosted OSS'],
-              ] as const
-            ).map(([cat, label]) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setActiveProviderCategory(cat)}
-                className={`px-3 py-1.5 rounded-[6px] transition-all cursor-pointer ${
-                  activeProviderCategory === cat
-                    ? 'bg-[#00d992] text-[#101010] font-bold shadow-[0_0_12px_rgba(0,217,146,0.3)]'
-                    : 'text-[#8b949e] hover:text-white hover:bg-[#101010]'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
         </div>
-
-        {/* Provider Chips Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-          {filteredProviders.map((p) => (
-            <div
-              key={p.name}
-              className="p-4 rounded-[8px] border border-[#3d3a39] bg-[#101010] hover:border-[#00d992]/50 hover:bg-[#1a1a1a] hover:-translate-y-0.5 transition-all flex items-center justify-between"
-            >
-              <div className="flex items-center gap-3">
-                <span className="w-2 h-2 rounded-full bg-[#00d992] shadow-[0_0_6px_rgba(0,217,146,0.6)]" />
-                <div>
-                  <div className="font-mono font-bold text-sm text-white">{p.name}</div>
-                  <div className="text-xs text-[#8b949e] font-mono">{p.tag}</div>
-                </div>
-              </div>
-              <div className="text-right">
-                <span className="px-2 py-0.5 rounded-[4px] text-[10px] font-mono bg-[#1a1a1a] text-[#bdbdbd] border border-[#3d3a39]">
-                  {p.badge}
-                </span>
-                {p.latency && (
-                  <div className="text-[10px] font-mono text-[#00d992] mt-1">{p.latency}</div>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
+        <PublicModelCatalog />
       </section>
 
       {/* Developer Social Proof & Testimonials */}
