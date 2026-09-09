@@ -930,6 +930,7 @@ export interface HostedModel {
   id: number
   code: string
   label: string
+  description: string | null
   providerId: number
   /** Present when the API returns the model with its provider row attached. */
   provider?: Pick<Provider, 'id' | 'name' | 'label' | 'format' | 'enabled'>
