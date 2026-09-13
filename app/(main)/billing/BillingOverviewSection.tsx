@@ -29,7 +29,13 @@ import {
 
 type Tab = 'ledger' | 'purchases' | 'invoices'
 
-export default function BillingOverviewSection({ token }: { token: string | null }) {
+export default function BillingOverviewSection({
+  token,
+  refreshKey = 0,
+}: {
+  token: string | null
+  refreshKey?: number
+}) {
   const [overview, setOverview] = useState<BillingOverview | null>(null)
   const [ledger, setLedger] = useState<LedgerRowV2[]>([])
   const [purchases, setPurchases] = useState<PaygHistoryRow[]>([])
@@ -68,7 +74,7 @@ export default function BillingOverviewSection({ token }: { token: string | null
     const ac = new AbortController()
     void load(ac.signal)
     return () => ac.abort()
-  }, [load])
+  }, [load, refreshKey])
 
   /**
    * Run a mutation, then RELOAD rather than patching local state.

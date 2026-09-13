@@ -107,7 +107,7 @@ export default function HomePage() {
     },
     {
       q: 'How does billing work? Can I use it for free?',
-      a: 'Rayu CLI is free and open-source under the MIT license when you bring your own API keys or run local models. For developers who prefer not to manage individual provider keys, the Rayu Hosted Gateway offers pay-as-you-go top-ups with Bakong KHQR and Stripe card checkout.',
+      a: 'Rayu CLI is free and open-source under the MIT license when you bring your own API keys or run local models. For developers who prefer not to manage individual provider keys, the Rayu Hosted Gateway offers non-expiring pay-as-you-go credits with ABA and Stripe card checkout.',
     },
   ]
 

@@ -21,7 +21,7 @@ import { apiUrl } from './config'
  *
  * A redirect is NOT proof of payment — the buyer can close the hosted page
  * before the charge lands, or the success URL can fire before the webhook
- * settles. Polling the status endpoint (which itself polls Bakong / waits for
+ * settles. Polling the status endpoint (which waits for ABA or Stripe
  * the Stripe webhook to flip the row) is what confirms the grant.
  */
 
@@ -75,11 +75,11 @@ export function useStripeReturnPoll(
   pollIntervalMs = 3000,
 ): {
   pendingPaymentId: number | null
-  status: 'pending' | 'paid' | 'expired' | 'canceled' | null
+  status: 'pending' | 'paid' | 'failed' | 'expired' | 'canceled' | 'refunded' | null
 } {
   const [pendingPaymentId, setPendingPaymentId] = useState<number | null>(null)
   const [status, setStatus] = useState<
-    'pending' | 'paid' | 'expired' | 'canceled' | null
+    'pending' | 'paid' | 'failed' | 'expired' | 'canceled' | 'refunded' | null
   >(null)
 
   useEffect(() => {
@@ -95,6 +95,7 @@ export function useStripeReturnPoll(
     if (!Number.isFinite(paymentId) || paymentId <= 0) return
     setPendingPaymentId(paymentId)
     let alive = true
+    let timer: ReturnType<typeof setInterval> | null = null
     const poll = async (): Promise<void> => {
       try {
         const res = await fetch(apiUrl(`/payments/${paymentId}/status`), {
@@ -106,11 +107,13 @@ export function useStripeReturnPoll(
         if (data.status === 'paid') {
           setStatus('paid')
           clearPending()
+          if (timer) clearInterval(timer)
           return
         }
-        if (data.status === 'expired' || data.status === 'canceled') {
-          setStatus(data.status as 'expired' | 'canceled')
+        if (['failed', 'expired', 'canceled', 'refunded'].includes(data.status)) {
+          setStatus(data.status as 'failed' | 'expired' | 'canceled' | 'refunded')
           clearPending()
+          if (timer) clearInterval(timer)
           return
         }
         setStatus('pending')
@@ -119,10 +122,10 @@ export function useStripeReturnPoll(
       }
     }
     void poll()
-    const timer = setInterval(() => void poll(), pollIntervalMs)
+    timer = setInterval(() => void poll(), pollIntervalMs)
     return () => {
       alive = false
-      clearInterval(timer)
+      if (timer) clearInterval(timer)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])

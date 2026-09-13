@@ -185,6 +185,18 @@ export default function DashboardPage() {
     void loadAll()
   }, [loadAll])
 
+  useEffect(() => {
+    if (stripeReturn.status === 'paid') {
+      setPaid(true)
+      void loadAll()
+    } else if (
+      stripeReturn.status &&
+      ['failed', 'expired', 'canceled', 'refunded'].includes(stripeReturn.status)
+    ) {
+      setError(`Card payment ${stripeReturn.status}. Please start a new payment.`)
+    }
+  }, [loadAll, stripeReturn.status])
+
   function stopPolling() {
     if (pollRef.current) {
       clearInterval(pollRef.current)
@@ -210,7 +222,7 @@ export default function DashboardPage() {
       const res = await fetch(apiUrl('/payments/topup-khqr'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ credits: targetCredits }),
+        body: JSON.stringify({ credits: targetCredits, method: 'aba' }),
       })
       if (!res.ok) {
         const e = (await res.json()) as { message?: string }
@@ -230,6 +242,10 @@ export default function DashboardPage() {
           setPaid(true)
           setKhqr(null)
           void loadAll()
+        } else if (['failed', 'expired', 'canceled', 'refunded'].includes(s.status)) {
+          stopPolling()
+          setKhqr(null)
+          setError(`Payment ${s.status}. Please start a new ABA payment.`)
         }
       }, 3000)
     } catch (err) {
@@ -761,7 +777,7 @@ export default function DashboardPage() {
                     disabled={creditsPerDollar <= 0 || topupCredits <= 0}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-mono font-semibold bg-[var(--green)] text-[#030507] hover:bg-[var(--green-dim)] transition-all cursor-pointer shadow-[0_0_10px_var(--green-glow)]"
                   >
-                    <span>Bakong KHQR</span>
+                    <span>Pay with ABA</span>
                   </button>
                   {stripeEnabled && (
                     <button
@@ -868,7 +884,7 @@ export default function DashboardPage() {
                 Pay-As-You-Go Credit Deposit
               </h2>
               <p className="text-xs sm:text-sm text-[var(--muted)] font-sans max-w-md mx-auto">
-                Credits never expire and roll over indefinitely. Use them for overflow compute when your plan allowance runs out.
+                PAYG credits never expire and do not change your subscription. Use them on enabled hosted models with Free, Basic, or any paid plan.
               </p>
             </div>
 
@@ -927,7 +943,7 @@ export default function DashboardPage() {
                 disabled={creditsPerDollar <= 0 || topupCredits <= 0}
                 className="w-full flex items-center justify-center gap-2 py-3 rounded-xl font-mono text-sm font-semibold bg-[var(--green)] text-[#030507] hover:bg-[var(--green-dim)] shadow-[0_0_15px_var(--green-glow)] transition-all cursor-pointer disabled:opacity-50"
               >
-                <span>Generate Bakong KHQR (${dollars.toFixed(2)})</span>
+                <span>Generate ABA QR (${dollars.toFixed(2)})</span>
               </button>
 
               {stripeEnabled && (
