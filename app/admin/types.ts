@@ -546,7 +546,6 @@ export interface UserBilling {
 
 /** Human labels for `payments.provider`. */
 export const PAYMENT_RAIL_LABELS: Record<string, string> = {
-  bakong: 'Bakong KHQR',
   aba: 'ABA transfer',
   stripe: 'Card (Stripe)',
   promo: 'Promo code ($0)',

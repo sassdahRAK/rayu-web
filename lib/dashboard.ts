@@ -102,7 +102,7 @@ export function isPremiumPlan(
   planCode?: string,
 ): boolean {
   if (creditsPerPeriod != null) return true
-  return ['pro', 'pro_plus', 'max'].includes(planCode ?? '')
+  return ['basic', 'pro', 'pro_plus', 'max'].includes(planCode ?? '')
 }
 
 export interface SeriesPoint {

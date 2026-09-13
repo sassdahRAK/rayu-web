@@ -9,7 +9,7 @@ import KhqrCard from '@/components/KhqrCard'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
 import BillingOverviewSection from './BillingOverviewSection'
 
-const PAID_PLAN_CODES = ['pro', 'pro_plus', 'max'] as const
+const PAID_PLAN_CODES = ['basic', 'pro', 'pro_plus', 'max'] as const
 type PaidPlanCode = typeof PAID_PLAN_CODES[number]
 
 interface KhqrResponse {
@@ -23,7 +23,7 @@ interface KhqrResponse {
 
 interface PaymentStatus {
   paymentId: number
-  status: 'pending' | 'paid' | 'failed'
+  status: 'pending' | 'paid' | 'failed' | 'expired' | 'canceled' | 'refunded'
   planCode: string
   activated: boolean
 }
@@ -65,6 +65,7 @@ export default function BillingPage() {
   const [me, setMe] = useState<Entitlements | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [billingRefreshKey, setBillingRefreshKey] = useState(0)
   // Promo code state.
   const [promoInput, setPromoInput] = useState('')
   const [promo, setPromo] = useState<PromoPreview | null>(null)
@@ -122,20 +123,53 @@ export default function BillingPage() {
         if (!res.ok) return
         const status = (await res.json()) as PaymentStatus
         setPollStatus(status)
-        if (status.status === 'paid' || status.status === 'failed') {
+        if (status.status !== 'pending') {
           stopPolling()
-          // Refresh history
-          const histRes = await fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } })
+          if (status.status === 'paid') setBillingRefreshKey((key) => key + 1)
+          // Refresh both history and entitlements so the fresh 30-day plan and
+          // full admin-configured allowance appear immediately after settlement.
+          const [histRes, entRes] = await Promise.all([
+            fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } }),
+            fetch(apiUrl('/me/entitlements'), { headers: { Authorization: `Bearer ${token}` } }),
+          ])
           if (histRes.ok) {
             const data = (await histRes.json()) as { items: PaymentHistoryItem[] }
             setHistory(data.items)
           }
+          if (entRes.ok) setMe((await entRes.json()) as Entitlements)
         }
       } catch { /* silent */ }
     }, 3000)
   }
 
   useEffect(() => () => stopPolling(), [])
+
+  // Stripe redirects away from the page, so its shared return poll cannot reuse
+  // startPolling above. Refresh every billing view when the webhook confirms it.
+  useEffect(() => {
+    const paymentId = stripeReturn.pendingPaymentId
+    if (!token || stripeReturn.status !== 'paid' || paymentId == null) return
+    void (async () => {
+      const [histRes, entRes] = await Promise.all([
+        fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(apiUrl('/me/entitlements'), { headers: { Authorization: `Bearer ${token}` } }),
+      ])
+      if (histRes.ok) {
+        setHistory(((await histRes.json()) as { items: PaymentHistoryItem[] }).items)
+      }
+      if (entRes.ok) {
+        const next = (await entRes.json()) as Entitlements
+        setMe(next)
+        setPollStatus({
+          paymentId,
+          status: 'paid',
+          planCode: next.plan.code,
+          activated: true,
+        })
+      }
+      setBillingRefreshKey((key) => key + 1)
+    })()
+  }, [stripeReturn.pendingPaymentId, stripeReturn.status, token])
 
   async function initiatePayment() {
     if (!token || !selectedPlan) return
@@ -150,6 +184,7 @@ export default function BillingPage() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           planCode: selectedPlan,
+          method: 'aba',
           // Apply a validated, non-free promo so the QR is for the discounted amount.
           ...(promo && !promo.isFree ? { promoCode: promo.code } : {}),
         }),
@@ -242,10 +277,13 @@ export default function BillingPage() {
         planCode: selectedPlan,
         activated: true,
       })
-      const histRes = await fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } })
-      if (histRes.ok) {
-        setHistory(((await histRes.json()) as { items: PaymentHistoryItem[] }).items)
-      }
+      const [histRes, entRes] = await Promise.all([
+        fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(apiUrl('/me/entitlements'), { headers: { Authorization: `Bearer ${token}` } }),
+      ])
+      if (histRes.ok) setHistory(((await histRes.json()) as { items: PaymentHistoryItem[] }).items)
+      if (entRes.ok) setMe((await entRes.json()) as Entitlements)
+      setBillingRefreshKey((key) => key + 1)
     } catch (e) {
       setPromoError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -290,7 +328,7 @@ export default function BillingPage() {
           BILLING
         </span>
         <h1 className="mt-2">Upgrade Your Plan</h1>
-        <p className="opacity-60">Pay securely via Bakong KHQR. Scan the QR code in your Bakong app.</p>
+        <p className="opacity-60">Pay securely with ABA. Each plan purchase starts a fresh 30-day period.</p>
       </div>
 
       {/*
@@ -300,7 +338,7 @@ export default function BillingPage() {
         change how a balance is displayed.
       */}
       <div className="mb-12">
-        <BillingOverviewSection token={token} />
+        <BillingOverviewSection token={token} refreshKey={billingRefreshKey} />
       </div>
 
 
@@ -349,7 +387,7 @@ export default function BillingPage() {
       )}
 
       {/* Failed state */}
-      {pollStatus?.status === 'failed' && (
+      {pollStatus && !['pending', 'paid'].includes(pollStatus.status) && (
         <div className="relative overflow-hidden bg-[rgba(255,51,102,0.05)] border border-[var(--red)] rounded-xl mb-8 text-center p-8">
           <p className="text-[var(--red)] font-semibold mb-4">Payment failed or expired.</p>
           <button
@@ -496,12 +534,12 @@ export default function BillingPage() {
       {stripeReturn.pendingPaymentId != null && stripeReturn.status !== 'paid' && (
         <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl max-w-[420px] mx-auto mb-8 text-center p-8 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
           <p className="font-semibold mb-2">
-            {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
+            {['failed', 'expired', 'canceled', 'refunded'].includes(stripeReturn.status ?? '')
               ? 'Card payment was not completed.'
               : 'Confirming your card payment…'}
           </p>
           <p className="opacity-60 text-[0.9rem]">
-            {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
+            {['failed', 'expired', 'canceled', 'refunded'].includes(stripeReturn.status ?? '')
               ? 'The checkout expired or was canceled. Try again to start a new one.'
               : 'We are waiting for Stripe to confirm the charge. This usually takes a few seconds after you complete the hosted page.'}
           </p>
