@@ -2,11 +2,12 @@ import { MetadataRoute } from 'next'
 import fs from 'fs'
 import path from 'path'
 import { getDocs } from './docs/getDocs'
+import { fetchPublicModelCatalogCached } from '@/lib/publicModels'
 
 const BASE_URL = 'https://rayucode.com'
 
-// Revalidate every hour so lastModified reflects real file changes
-export const revalidate = 3600
+// Refresh the live admin-managed model catalog every five minutes.
+export const revalidate = 300
 
 function fileMtime(filePath: string, fallback = new Date()): Date {
   try {
@@ -35,10 +36,16 @@ function changelogMtime(): Date {
  * Only publicly accessible, canonical pages belong in this sitemap. Account,
  * billing, dashboard, admin, and API routes are intentionally excluded.
  */
-export default function sitemap(): MetadataRoute.Sitemap {
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date()
 
   const publicPages: MetadataRoute.Sitemap = [
+    {
+      url: `${BASE_URL}/models`,
+      lastModified: now,
+      changeFrequency: 'daily',
+      priority: 0.9,
+    },
     {
       url: BASE_URL,
       lastModified: now,
@@ -50,12 +57,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified: now,
       changeFrequency: 'weekly',
       priority: 0.8,
-    },
-    {
-      url: `${BASE_URL}/sign-in`,
-      lastModified: now,
-      changeFrequency: 'yearly',
-      priority: 0.3,
     },
     {
       url: `${BASE_URL}/docs`,
@@ -78,5 +79,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }))
 
-  return [...publicPages, ...documentationPages]
+  const catalog = await fetchPublicModelCatalogCached().catch(() => ({ models: [] }))
+  const modelPages: MetadataRoute.Sitemap = catalog.models.map((model) => ({
+    url: `${BASE_URL}/models/${encodeURIComponent(model.id)}`,
+    lastModified: new Date(model.updatedAt),
+    changeFrequency: 'weekly',
+    priority: 0.8,
+  }))
+
+  return [...publicPages, ...documentationPages, ...modelPages]
 }

@@ -22,8 +22,7 @@ export interface TeamCreditPool {
   usedCredits: number
   remainingCredits: number
   /**
-   * Credits the admin BOUGHT for the current period, on top of the plan's
-   * allowance. Optional because an older backend (or an admin page built before
+   * Permanent PAYG credits the admin bought for the team. Optional because an older backend (or an admin page built before
    * this shipped) may not send it; absent means the team bought nothing.
    */
   extraCredits?: number
@@ -164,8 +163,8 @@ export interface TeamMembership {
  *
  * Mirrors the backend field for field. A client must NEVER compute a price from a
  * rate of its own: `amountCents` is what the purchase costs at the admin's
- * current rate, and `expiresAt`/`daysLeft` are what the buyer has to see before
- * paying, because purchased credits die with the period they land in.
+ * current rate. `expiresAt`/`daysLeft` remain nullable for compatibility; new
+ * PAYG purchases never expire.
  */
 export interface TeamTopupQuote {
   enabled: boolean
@@ -224,9 +223,8 @@ export function creditExpiryLabel(
  * The warning to show BEFORE the pay button, or null when there is nothing to
  * warn about.
  *
- * Purchased credits are zeroed when the period renews, so buying two days out is
- * buying two days. Allowing that is the product decision; saying so at the moment
- * of payment rather than at renewal is the honest way to ship it.
+ * Retained for older servers that issued period-bound team credit. New servers
+ * return no warning because team PAYG is permanent.
  */
 export function purchaseWarning(quote: TeamTopupQuote | null): string | null {
   if (!quote || !quote.enabled) return null
@@ -346,8 +344,11 @@ export function bucketUsedPct(member: {
  */
 export function billingStatusLabel(team: Team): string {
   if (team.status === 'suspended') return 'Team suspended — contact support'
+  const paygRemaining = team.creditPool?.extraRemaining ?? team.creditPool?.extraCredits ?? 0
   if (!team.subscription || !team.plan) {
-    return 'No team plan yet — buy one to give members credits'
+    return paygRemaining > 0
+      ? 'PAYG active — purchased team credits never expire'
+      : 'No team plan yet — transfer a personal plan, buy a team plan, or add PAYG'
   }
   if (team.subscription.status === 'past_due') {
     return 'Payment past due — members cannot spend team credits'
@@ -355,14 +356,20 @@ export function billingStatusLabel(team: Team): string {
   if (team.subscription.status === 'canceled') return 'Team plan canceled'
   const end = team.subscription.currentPeriodEnd
   if (end && new Date(end).getTime() <= Date.now()) {
-    return 'Team period ended — renew to restore access'
+    return paygRemaining > 0
+      ? 'Plan ended — permanent team PAYG remains active'
+      : 'Team period ended — renew or add PAYG to restore access'
   }
   return 'Active'
 }
 
 /** True when members can currently spend the team's credits. */
 export function isTeamBillable(team: Team): boolean {
-  return billingStatusLabel(team) === 'Active'
+  if (team.status !== 'active') return false
+  const paygRemaining = team.creditPool?.extraRemaining ?? team.creditPool?.extraCredits ?? 0
+  if (paygRemaining > 0) return true
+  if (!team.subscription || team.subscription.status !== 'active') return false
+  return !team.subscription.currentPeriodEnd || new Date(team.subscription.currentPeriodEnd).getTime() > Date.now()
 }
 
 /**

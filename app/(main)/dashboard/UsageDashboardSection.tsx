@@ -173,7 +173,7 @@ export default function UsageDashboardSection({ token }: { token: string | null 
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <BreakdownPanel title="Credits by provider" rows={byProvider} />
+        <BreakdownPanel title="Usage by hosting" rows={byProvider} />
         <ApiKeyUsagePanel rows={byKey} />
       </div>
 

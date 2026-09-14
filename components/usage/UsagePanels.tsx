@@ -285,7 +285,7 @@ export function UsageRecordsTable({ rows }: { rows: UsageRecordRow[] }) {
               <td className="py-2.5 px-3 text-xs">
                 <span className="font-mono text-white font-medium">{r.modelCode}</span>
                 <span className="ml-1.5 px-1.5 py-0.2 rounded text-[10px] font-mono bg-white/5 text-[var(--muted)] border border-white/5">
-                  {r.providerCode}
+                  {r.providerCode === 'byo' ? 'BYO' : 'Rayu'}
                 </span>
               </td>
               <td className="py-2.5 px-3 text-xs font-mono text-slate-300 whitespace-nowrap">

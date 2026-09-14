@@ -4,6 +4,7 @@ const MODEL = {
   id: 'rayu-code-1',
   name: 'Rayu Code One',
   description: 'Credit-aware coding model.',
+  updatedAt: '2026-09-14T00:00:00.000Z',
   creditChargePer1M: { input: 100, output: 500, cacheRead: 10, cacheWrite: 125 },
   pricingVersion: 2,
   contextWindow: 200_000,

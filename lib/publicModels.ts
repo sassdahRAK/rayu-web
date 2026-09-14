@@ -4,6 +4,7 @@ export interface PublicHostedModel {
   id: string
   name: string
   description: string | null
+  updatedAt: string
   creditChargePer1M: { input: number; output: number; cacheRead: number; cacheWrite: number }
   pricingVersion: number
   contextWindow: number | null
@@ -30,6 +31,7 @@ function parseModel(value: unknown): PublicHostedModel | null {
     typeof value.id !== 'string' ||
     typeof value.name !== 'string' ||
     !(value.description === null || typeof value.description === 'string') ||
+    typeof value.updatedAt !== 'string' ||
     !isRecord(charges) ||
     !isFiniteNumber(charges.input) ||
     !isFiniteNumber(charges.output) ||
@@ -59,6 +61,13 @@ export function parsePublicModelCatalog(value: unknown): PublicModelCatalog {
 
 export async function fetchPublicModelCatalog(signal?: AbortSignal): Promise<PublicModelCatalog> {
   const response = await fetch(apiUrl('/models'), { cache: 'no-store', signal })
+  if (!response.ok) throw new Error(`Model catalog request failed (${response.status})`)
+  return parsePublicModelCatalog(await response.json())
+}
+
+/** Server-side catalog for indexable pages and sitemap; admin changes appear within 5 minutes. */
+export async function fetchPublicModelCatalogCached(): Promise<PublicModelCatalog> {
+  const response = await fetch(apiUrl('/models'), { next: { revalidate: 300 } })
   if (!response.ok) throw new Error(`Model catalog request failed (${response.status})`)
   return parsePublicModelCatalog(await response.json())
 }

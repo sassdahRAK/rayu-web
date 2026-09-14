@@ -280,8 +280,9 @@ export default function PlansPage() {
 
       {/* Footer note */}
       <p className="mt-12 text-center text-[0.9rem] text-[color:var(--muted)]">
-        All plans include access to the Rayu CLI. Credits are consumed when using hosted Rayu proxy models.{' '}
-        <a href="/docs" className="text-[color:var(--green)] underline">Learn more</a>
+        All plans include access to the Rayu CLI. Credits are consumed when using Rayu-hosted models.{' '}
+        <a href="/models" className="text-[color:var(--green)] underline">Browse models</a>{' · '}
+        <a href="/docs" className="text-[color:var(--green)] underline">Read the docs</a>
       </p>
     </main>
   )

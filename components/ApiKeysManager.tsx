@@ -30,6 +30,7 @@ import {
 } from 'lucide-react'
 
 type CodeExampleTab = 'python' | 'typescript' | 'curl'
+type KeyUsage = { requests: number; credits: number; successRate: number; topModel: string | null; lastUsedAt: string | null }
 
 export default function ApiKeysManager({
   token,
@@ -48,6 +49,8 @@ export default function ApiKeysManager({
   const [copied, setCopied] = useState(false)
   const [copiedSnippet, setCopiedSnippet] = useState(false)
   const [codeTab, setCodeTab] = useState<CodeExampleTab>('python')
+  const [usageDays, setUsageDays] = useState<7 | 30 | 90>(30)
+  const [keyUsage, setKeyUsage] = useState<Record<number, KeyUsage>>({})
 
   // Rotation state
   const [rotatingId, setRotatingId] = useState<number | null>(null)
@@ -80,6 +83,20 @@ export default function ApiKeysManager({
   useEffect(() => {
     void fetchKeys()
   }, [fetchKeys])
+
+  useEffect(() => {
+    if (!token || keys.length === 0) return
+    let canceled = false
+    void Promise.all(keys.map(async (key) => {
+      const res = await fetch(apiUrl(`/me/api-keys/${key.id}/usage?days=${usageDays}`), {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      return [key.id, res.ok ? await res.json() as KeyUsage : null] as const
+    })).then((rows) => {
+      if (!canceled) setKeyUsage(Object.fromEntries(rows.filter((row) => row[1] != null)) as Record<number, KeyUsage>)
+    })
+    return () => { canceled = true }
+  }, [token, keys, usageDays])
 
   const handleCreate = async () => {
     if (!token || !name.trim()) return
@@ -630,6 +647,12 @@ for await (const chunk of stream) {
         </div>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[rgba(3,5,7,0.4)]">
+          <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+            <span className="text-xs font-mono text-[var(--muted)]">Rayu API usage by key</span>
+            <select value={usageDays} onChange={(e) => setUsageDays(Number(e.target.value) as 7 | 30 | 90)} className="rounded bg-black/40 px-2 py-1 text-xs text-white border border-[var(--border)]">
+              <option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option>
+            </select>
+          </div>
           <table className="w-full text-left text-sm border-collapse">
             <thead>
               <tr className="border-b border-[var(--border)] bg-white/[0.03]">
@@ -646,7 +669,7 @@ for await (const chunk of stream) {
                   Last Invoked
                 </th>
                 <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
-                  Created Date
+                  Usage / Top model
                 </th>
                 <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">
                   Actions
@@ -699,7 +722,9 @@ for await (const chunk of stream) {
                       {formatLastUsed(k.lastUsedAt)}
                     </td>
                     <td className="py-3.5 px-4 font-mono text-xs text-[var(--muted)]">
-                      {new Date(k.createdAt).toLocaleDateString()}
+                      {keyUsage[k.id]
+                        ? <><span className="text-white">{keyUsage[k.id].requests.toLocaleString()} requests · {keyUsage[k.id].credits.toLocaleString()} credits</span><br/><span>{keyUsage[k.id].topModel ?? 'No model yet'} · {(keyUsage[k.id].successRate * 100).toFixed(1)}% success</span></>
+                        : 'No usage in this window'}
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       {isActive && (
