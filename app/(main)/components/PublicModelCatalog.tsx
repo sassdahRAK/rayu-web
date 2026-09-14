@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Check, Copy, RefreshCw } from 'lucide-react'
+import Link from 'next/link'
 import { fetchPublicModelCatalog, type PublicHostedModel } from '@/lib/publicModels'
 
 function formatCredits(value: number): string {
@@ -80,6 +81,9 @@ function ModelCard({ model }: { model: PublicHostedModel }) {
           <span key={capability} className="rounded border border-[#3d3a39] px-2 py-1">{capability}</span>
         ))}
       </div>
+      <Link href={`/models/${encodeURIComponent(model.id)}`} className="mt-4 text-sm font-medium text-[#00d992] hover:underline">
+        View {model.name} API details →
+      </Link>
     </article>
   )
 }

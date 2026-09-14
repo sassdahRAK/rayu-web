@@ -47,7 +47,8 @@ export default function NewTeamPage() {
         return
       }
       const team = (await res.json()) as { slug: string }
-      // Straight to the team page, where the next step (buy a team plan) is.
+      // Straight to the team page, where an eligible personal plan can be
+      // transferred or a new team plan/PAYG balance can be purchased.
       router.push(`/dashboard/team/${team.slug}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -79,8 +80,9 @@ export default function NewTeamPage() {
         <span className={eyebrowClass}>TEAM</span>
         <h1 className="mt-2 mb-[0.35rem]">Create a team</h1>
         <p className="opacity-60 m-0">
-          You become the team admin. Nothing is charged yet — you pick a team plan on the
-          next screen.
+          You become the team admin. Nothing is charged yet. On the next screen you can
+          transfer your active personal plan with its original expiry, buy a team plan,
+          or add permanent team PAYG credit.
         </p>
       </div>
 

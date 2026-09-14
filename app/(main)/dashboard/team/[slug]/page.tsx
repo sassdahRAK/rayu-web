@@ -43,6 +43,15 @@ interface TeamKhqr {
   md5: string
 }
 
+interface BillingTransferPreview {
+  previewVersion: string
+  plan: { code: string; name: string }
+  periodEnd: string
+  planTransferred: number
+  paygTransferred: number
+  scheduledChange: boolean
+}
+
 function usd(cents: number): string {
   return `$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`
 }
@@ -85,6 +94,8 @@ export default function TeamDetailPage() {
   const [quote, setQuote] = useState<TeamTopupQuote | null>(null)
   const [creditKhqr, setCreditKhqr] = useState<TeamTopupCheckout | null>(null)
   const [busy, setBusy] = useState(false)
+  const [transferPreview, setTransferPreview] = useState<BillingTransferPreview | null>(null)
+  const [transferUnavailable, setTransferUnavailable] = useState(false)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const authHeaders = useCallback(
@@ -123,6 +134,41 @@ export default function TeamDetailPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    const activeDestinationPlan = team?.subscription?.status === 'active' &&
+      (!team.subscription.currentPeriodEnd || new Date(team.subscription.currentPeriodEnd).getTime() > Date.now())
+    if (!token || !team || team.viewer.role !== 'admin' || activeDestinationPlan || transferUnavailable) return
+    void fetch(apiUrl(`/teams/${slug}/billing-transfer/preview`), { headers: authHeaders() })
+      .then(async (res) => {
+        if (!res.ok) { setTransferUnavailable(true); return }
+        setTransferPreview((await res.json()) as BillingTransferPreview)
+      })
+      .catch(() => setTransferUnavailable(true))
+  }, [token, team, slug, authHeaders, transferUnavailable])
+
+  async function transferPersonalBilling() {
+    if (!token || !transferPreview) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const res = await fetch(apiUrl(`/teams/${slug}/billing-transfer`), {
+        method: 'POST', headers: authHeaders(true),
+        body: JSON.stringify({
+          previewVersion: transferPreview.previewVersion,
+          idempotencyKey: crypto.randomUUID(),
+        }),
+      })
+      const body = (await res.json().catch(() => ({}))) as { message?: string }
+      if (!res.ok) throw new Error(body.message ?? `Transfer failed (${res.status})`)
+      setNotice('Your remaining plan and PAYG credits are now shared with this team. The inherited plan keeps its original expiry; PAYG never expires.')
+      setTransferPreview(null)
+      await load()
+      window.setTimeout(() => window.location.reload(), 800)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      setTransferUnavailable(false)
+    } finally { setBusy(false) }
+  }
 
   const stopPolling = useCallback(() => {
     if (pollRef.current) {
@@ -454,16 +500,12 @@ export default function TeamDetailPage() {
                 {allocatedCredits(team.members).toLocaleString()} allocated across {activeMembers.length}{' '}
                 member{activeMembers.length === 1 ? '' : 's'}
               </div>
-              {/* The two tiers are named separately because they behave
-                  differently: the plan's allowance renews, purchased credits do
-                  not — they expire with this period. */}
+              {/* Plan allowance expires; purchased PAYG does not. */}
               {(pool?.extraCredits ?? 0) > 0 && (
                 <div className="text-[0.78rem] opacity-70 mt-1.5">
                   {split.plan.toLocaleString()} from the {team.plan?.name ?? 'team'} plan ·{' '}
                   <strong>{split.purchased.toLocaleString()} purchased</strong>
-                  {pool?.periodEnd
-                    ? ` (${creditExpiryLabel(pool.periodEnd, null)}, not carried over)`
-                    : ''}
+                  {' (PAYG never expires)'}
                 </div>
               )}
               {isOverAllocated(team.members, pool) && (
@@ -481,6 +523,25 @@ export default function TeamDetailPage() {
           </div>
 
           {/* CHECKOUT (admin only) */}
+          {isAdmin && transferPreview && !(
+            team.subscription?.status === 'active' &&
+            (!team.subscription.currentPeriodEnd || new Date(team.subscription.currentPeriodEnd).getTime() > Date.now())
+          ) && (
+            <section className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--green)] rounded-xl p-6 mb-5">
+              <span className="font-[Orbitron,sans-serif] text-[0.95rem]">Use your current plan with this team</span>
+              <p className="mt-3 text-[0.85rem] opacity-75">
+                Transfer <strong>{transferPreview.plan.name}</strong> with{' '}
+                <strong>{transferPreview.planTransferred.toLocaleString()} unused plan credits</strong>{' '}
+                and <strong>{transferPreview.paygTransferred.toLocaleString()} permanent PAYG credits</strong>.
+                The plan expires on {new Date(transferPreview.periodEnd).toLocaleDateString()} and will not renew as a team plan.
+              </p>
+              {transferPreview.scheduledChange && <p className="text-[0.8rem] text-[#f5a623]">Your scheduled personal plan change will be canceled.</p>}
+              <button className="btn-primary mt-3" disabled={busy} onClick={() => void transferPersonalBilling()}>
+                {busy ? 'Transferring…' : 'Confirm transfer to team'}
+              </button>
+            </section>
+          )}
+
           {isAdmin && (
             <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
               <span className="font-[Orbitron,sans-serif] text-[0.95rem]">
