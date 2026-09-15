@@ -5,6 +5,7 @@ import {
   getAccessToken,
   redirectToSignIn,
 } from './session';
+import { getClientContextHeaders } from './clientContext';
 
 /**
  * Client for rayu-backend's `/api/studio/*` endpoints.
@@ -53,6 +54,7 @@ async function authorizedFetch(url: string, init: RequestInit, retryOn401 = true
     ...init,
     headers: {
       ...(init.headers as Record<string, string> | undefined),
+      ...getClientContextHeaders(),
       Authorization: `Bearer ${token}`,
     },
   });

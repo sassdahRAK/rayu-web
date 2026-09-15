@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import HeroTerminal from './components/HeroTerminal'
 import HeroCTA from './components/HeroCTA'
@@ -9,6 +9,16 @@ import PublicModelCatalog from './components/PublicModelCatalog'
 export default function HomePage() {
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null)
   const [activeArchStep, setActiveArchStep] = useState<number>(0)
+  const [version, setVersion] = useState<string>('v2.0.1')
+
+  useEffect(() => {
+    fetch('/api/version')
+      .then(res => res.json())
+      .then(data => {
+        if (data?.version) setVersion(data.version)
+      })
+      .catch(() => {})
+  }, [])
 
   const tickerItems = [
     'Claude 3.7 Sonnet',
@@ -144,7 +154,7 @@ export default function HomePage() {
             {/* Engineering Badge */}
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[4px] bg-[#1a1a1a] border border-[#3d3a39] text-xs font-mono text-[#00d992] shadow-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-[#00d992] animate-pulse" />
-              <span className="tracking-[2px] uppercase font-semibold text-[11px]">RAYU v0.1.0 // MULTI-PROVIDER AI RUNTIME</span>
+              <span className="tracking-[2px] uppercase font-semibold text-[11px]">RAYU {version} // MULTI-PROVIDER AI RUNTIME</span>
             </div>
 
             {/* Main Headline */}

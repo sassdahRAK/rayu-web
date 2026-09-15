@@ -381,7 +381,7 @@ export default function HeroTerminal() {
               className="flex-1 overflow-y-auto px-4 py-3 flex flex-col gap-1.5 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-slate-800 [&::-webkit-scrollbar-thumb]:rounded"
             >
               <div className="text-xs text-slate-500 font-mono pb-1 border-b border-white/[0.04] mb-1">
-                // Rayu Agentic Runtime v0.1.0 ready &middot; Type commands below or let demo run
+                // Rayu Agentic Runtime ready &middot; Type commands below or let demo run
               </div>
               {messages.map(msg => msg.role === 'user' ? (
                 <div key={msg.id} className="flex gap-2 mt-1.5 mb-0.5">
