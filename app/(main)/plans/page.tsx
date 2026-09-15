@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import { apiUrl } from '@/lib/config'
 import { Plan, sortPlans } from '@/lib/plans'
+import PlanCheckoutModal from './PlanCheckoutModal'
 
 interface PricingFeature {
   text: string
@@ -85,7 +86,18 @@ const CARD_POSITION_CLASSES: Record<CardPosition, string> = {
   last:   'rounded-xl border border-[color:var(--border)] md:rounded-l-none md:rounded-r-xl md:border-l-0',
 }
 
-function PricingCard({ plan, isPopular, position }: { plan: Plan; isPopular?: boolean; position: CardPosition }) {
+function PricingCard({
+  plan,
+  isPopular,
+  position,
+  onCheckout,
+}: {
+  plan: Plan
+  isPopular?: boolean
+  position: CardPosition
+  /** Paid plans open the checkout modal in place instead of redirecting to /billing. */
+  onCheckout?: (plan: Plan) => void
+}) {
   const isFree = plan.code === 'free'
   const isEnterprise = plan.code === 'enterprise'
   const isAvailable = plan.availability === 'active'
@@ -93,10 +105,13 @@ function PricingCard({ plan, isPopular, position }: { plan: Plan; isPopular?: bo
 
   let ctaLabel = 'Coming soon'
   let ctaHref: string | null = null
+  // Paid plans have no href — clicking opens the in-page checkout modal, where
+  // the user signs in (if needed), applies a promo, and confirms to get a QR.
+  let openCheckout = false
   if (isAvailable) {
     if (isFree)            { ctaLabel = 'Get started free'; ctaHref = '/dashboard' }
     else if (isEnterprise) { ctaLabel = 'Contact sales'; ctaHref = 'mailto:sales@rayu.dev?subject=Enterprise%20Plan%20Inquiry' }
-    else                   { ctaLabel = 'Get started'; ctaHref = `/billing?plan=${plan.code}` }
+    else                   { ctaLabel = 'Get started'; openCheckout = true }
   } else if (isEnterprise) { ctaLabel = 'Contact sales'; ctaHref = 'mailto:sales@rayu.dev?subject=Enterprise%20Plan%20Inquiry' }
 
   const features = PLAN_FEATURES[plan.code] ?? []
@@ -125,7 +140,14 @@ function PricingCard({ plan, isPopular, position }: { plan: Plan; isPopular?: bo
       </div>
 
       <div className="mb-6">
-        {ctaHref ? (
+        {openCheckout && onCheckout ? (
+          <button
+            onClick={() => onCheckout(plan)}
+            className={`w-full py-[0.7rem] px-4 text-center ${isPopular ? 'btn-primary' : 'btn-ghost'}`}
+          >
+            {ctaLabel} →
+          </button>
+        ) : ctaHref ? (
           <a
             href={ctaHref}
             className={`w-full py-[0.7rem] px-4 text-center ${isPopular ? 'btn-primary' : 'btn-ghost'}`}
@@ -181,6 +203,8 @@ export default function PlansPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [retryCount, setRetry] = useState(0)
+  // The plan whose checkout modal is open (null = closed).
+  const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -258,6 +282,7 @@ export default function PlansPage() {
               plan={plan}
               isPopular={plan.code === 'basic'}
               position={i === 0 ? 'first' : i === byokPlans.length - 1 ? 'last' : 'middle'}
+              onCheckout={setCheckoutPlan}
             />
           ))}
         </div>
@@ -273,10 +298,17 @@ export default function PlansPage() {
               plan={plan}
               isPopular={plan.code === 'pro_plus'}
               position={i === 0 ? 'first' : i === hostedPlans.length - 1 ? 'last' : 'middle'}
+              onCheckout={setCheckoutPlan}
             />
           ))}
         </div>
       </section>
+
+      {/* In-page checkout modal — sign-in prompt, promo code, KHQR QR,
+          and a Telegram support line while the QR is showing. */}
+      {checkoutPlan && (
+        <PlanCheckoutModal plan={checkoutPlan} onClose={() => setCheckoutPlan(null)} />
+      )}
 
       {/* Footer note */}
       <p className="mt-12 text-center text-[0.9rem] text-[color:var(--muted)]">

@@ -410,6 +410,17 @@ export default function BillingPage() {
             onCancel={retry}
             status="pending"
           />
+          <a
+            href="https://t.me/rayucode"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md border border-[rgba(255,255,255,0.12)] text-[0.95rem] text-[var(--text)] hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white transition-all"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M21.9 4.6c.2-1.1-.8-2-1.9-1.6L2.7 9.7c-1.2.5-1.1 2.2.1 2.6l4.6 1.4 1.7 5.4c.3 1 1.6 1.3 2.3.5l2.4-2.5 4.7 3.5c.9.7 2.2.2 2.4-.9l3-14.9zM8.8 12.7l9.3-5.8-7.5 6.9-.2 3.1-1.6-4.2z" />
+            </svg>
+            Already paid but still seeing this? Contact us on Telegram
+          </a>
         </div>
       )}
 
@@ -425,6 +436,17 @@ export default function BillingPage() {
             onCancel={retry}
             status="pending"
           />
+          <a
+            href="https://t.me/rayucode"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md border border-[rgba(255,255,255,0.12)] text-[0.95rem] text-[var(--text)] hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white transition-all"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M21.9 4.6c.2-1.1-.8-2-1.9-1.6L2.7 9.7c-1.2.5-1.1 2.2.1 2.6l4.6 1.4 1.7 5.4c.3 1 1.6 1.3 2.3.5l2.4-2.5 4.7 3.5c.9.7 2.2.2 2.4-.9l3-14.9zM8.8 12.7l9.3-5.8-7.5 6.9-.2 3.1-1.6-4.2z" />
+            </svg>
+            Already paid but still seeing this? Contact us on Telegram
+          </a>
         </div>
       )}
 
