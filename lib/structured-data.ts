@@ -4,7 +4,7 @@ export function getOrganizationSchema() {
     '@type': 'Organization',
     name: 'Rayu',
     url: 'https://rayucode.com',
-    logo: 'https://rayucode.com/logo.png',
+    logo: 'https://rayucode.com/rayucode-logo.png',
     sameAs: [
       'https://github.com/Choeng-Rayu/rayu-cli',
     ],
