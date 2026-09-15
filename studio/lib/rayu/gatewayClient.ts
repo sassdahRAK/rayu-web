@@ -6,6 +6,7 @@ import {
   getAccessToken,
   redirectToSignIn,
 } from './session';
+import { getClientContextHeaders } from './clientContext';
 
 /**
  * Client for rayu-gateway — the ONLY service the studio may ask for a model
@@ -86,6 +87,7 @@ export async function gatewayHeaders(
     'X-Rayu-Client': STUDIO_CLIENT_PRODUCT,
     'X-Rayu-Query-Source': STUDIO_QUERY_SOURCE,
     'X-Rayu-Request-Id': newRequestId(),
+    ...getClientContextHeaders(),
     ...extra,
   };
 }

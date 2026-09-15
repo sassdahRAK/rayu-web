@@ -34,7 +34,7 @@ export default function NavAuth() {
 
   if (loading) {
     return (
-      <div className="w-28 h-10 rounded-[6px] bg-[#1a1a1a] animate-pulse border border-[#3d3a39]" />
+      <div className="w-24 h-9 rounded-[6px] bg-[#161616] animate-pulse border border-[#333333]" />
     )
   }
 
@@ -47,7 +47,7 @@ export default function NavAuth() {
         {/* Quick Console Link */}
         <Link
           href="/dashboard"
-          className="hidden sm:inline-flex h-10 items-center gap-2 px-4 py-2 rounded-[6px] text-sm font-mono font-bold text-[#00d992] bg-[#1a1a1a] border border-[#3d3a39] hover:border-[#00d992]/60 hover:bg-[#222222] transition-all cursor-pointer shadow-sm"
+          className="hidden sm:inline-flex h-9 items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-mono font-bold text-[#00d992] bg-[#161616] border border-[#333333] hover:border-[#00d992]/60 hover:bg-[#202020] transition-all cursor-pointer shadow-sm"
         >
           <span>Console</span>
           <span>&rarr;</span>
@@ -58,7 +58,7 @@ export default function NavAuth() {
           <button
             type="button"
             onClick={() => setMenuOpen(!menuOpen)}
-            className="h-10 flex items-center gap-2.5 px-3 py-1.5 rounded-[6px] bg-[#101010] border border-[#3d3a39] hover:border-[#00d992]/50 transition-all cursor-pointer group"
+            className="h-9 flex items-center gap-2 px-2.5 py-1 rounded-[6px] bg-[#161616] border border-[#333333] hover:border-[#00d992]/50 transition-all cursor-pointer group"
             aria-expanded={menuOpen}
             aria-label="User account menu"
           >
@@ -66,14 +66,14 @@ export default function NavAuth() {
               <img
                 src={session.user.image}
                 alt={displayName}
-                className="w-7 h-7 rounded-full object-cover border border-[#00d992]/40"
+                className="w-6 h-6 rounded-full object-cover border border-[#00d992]/40"
               />
             ) : (
-              <div className="w-7 h-7 rounded-full bg-[#00d992]/20 border border-[#00d992]/40 text-[#00d992] font-mono font-bold text-xs flex items-center justify-center">
+              <div className="w-6 h-6 rounded-full bg-[#00d992]/20 border border-[#00d992]/40 text-[#00d992] font-mono font-bold text-[10px] flex items-center justify-center">
                 {initial}
               </div>
             )}
-            <span className="hidden md:inline-block max-w-[120px] truncate text-sm font-mono text-[#f2f2f2] group-hover:text-white">
+            <span className="hidden md:inline-block max-w-[100px] truncate text-xs font-mono text-[#f2f2f2] group-hover:text-white">
               {session.user.name?.split(' ')[0] ?? displayName}
             </span>
             <svg
@@ -179,17 +179,17 @@ export default function NavAuth() {
   }
 
   return (
-    <div className="flex items-center gap-2.5">
+    <div className="flex items-center gap-2">
       <button
         type="button"
         onClick={() => void signIn('google')}
-        className="h-10 px-4 py-2 text-sm font-medium text-[#bdbdbd] hover:text-white rounded-[6px] hover:bg-[#1a1a1a] transition-all cursor-pointer flex items-center"
+        className="h-9 px-3 py-1.5 text-xs font-medium text-[#bdbdbd] hover:text-white rounded-[6px] hover:bg-[#1a1a1a] transition-all cursor-pointer flex items-center"
       >
         Sign in
       </button>
       <Link
         href="/plans"
-        className="h-10 px-5 py-2 rounded-[6px] bg-[#00d992] hover:bg-[#2fd6a1] text-[#101010] font-mono font-bold text-sm transition-all shadow-[0_0_20px_rgba(0,217,146,0.25)] hover:shadow-[0_0_28px_rgba(0,217,146,0.45)] cursor-pointer flex items-center gap-2"
+        className="h-9 px-3.5 py-1.5 rounded-[6px] bg-[#00d992] hover:bg-[#2fd6a1] text-[#101010] font-mono font-bold text-xs transition-all shadow-[0_0_15px_rgba(0,217,146,0.2)] hover:shadow-[0_0_22px_rgba(0,217,146,0.35)] cursor-pointer flex items-center gap-1.5"
       >
         <span>Get Started</span>
         <span>&rarr;</span>

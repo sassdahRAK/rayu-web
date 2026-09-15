@@ -3,6 +3,7 @@ import Script from 'next/script'
 import SiteChrome from './components/SiteChrome'
 import { Providers } from '../providers'
 import { getOrganizationSchema, getWebsiteSchema } from '@/lib/structured-data'
+import { getLatestChangelogVersion } from '@/lib/version'
 
 export const metadata: Metadata = {
   robots: {
@@ -63,6 +64,7 @@ export default function MainLayout({
 }) {
   const organizationJson = JSON.stringify(getOrganizationSchema())
   const websiteJson = JSON.stringify(getWebsiteSchema())
+  const version = getLatestChangelogVersion()
 
   return (
     <Providers>
@@ -76,7 +78,7 @@ export default function MainLayout({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: websiteJson }}
       />
-      <SiteChrome>{children}</SiteChrome>
+      <SiteChrome version={version}>{children}</SiteChrome>
     </Providers>
   )
 }
