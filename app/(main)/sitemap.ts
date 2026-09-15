@@ -41,6 +41,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const publicPages: MetadataRoute.Sitemap = [
     {
+      url: `${BASE_URL}/download`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.9,
+    },
+    {
       url: `${BASE_URL}/models`,
       lastModified: now,
       changeFrequency: 'daily',

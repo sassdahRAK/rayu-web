@@ -67,13 +67,19 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
             </Link>
           </div>
 
-          {/* Center: Desktop Navigation Links (Only Models, Pricing, Docs, Changelog) */}
+          {/* Center: Desktop Navigation Links (Only Models, Install, Pricing, Docs, Changelog) */}
           <nav className="hidden md:flex items-center gap-1">
             <Link
               href="/#models"
               className="px-3.5 py-1.5 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-white/[0.04] transition-colors"
             >
               Models
+            </Link>
+            <Link
+              href="/download"
+              className="px-3.5 py-1.5 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-white/[0.04] transition-colors"
+            >
+              Install
             </Link>
             <Link
               href="/plans"
@@ -133,6 +139,13 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
                 className="px-3.5 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#161616] transition-colors"
               >
                 Models
+              </Link>
+              <Link
+                href="/download"
+                onClick={() => setMobileMenuOpen(false)}
+                className="px-3.5 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#161616] transition-colors"
+              >
+                Install
               </Link>
               <Link
                 href="/plans"
@@ -206,6 +219,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
             <div className="space-y-3">
               <h4 className="font-mono text-xs uppercase tracking-[2px] text-white font-semibold">Product</h4>
               <ul className="space-y-2 text-sm text-[#bdbdbd]">
+                <li><Link href="/download" className="hover:text-white transition-colors">Install CLI &amp; VS Code Extension</Link></li>
                 <li><Link href="/#features" className="hover:text-white transition-colors">Features</Link></li>
                 <li><Link href="/#architecture" className="hover:text-white transition-colors">Architecture</Link></li>
                 <li><Link href="/#models" className="hover:text-white transition-colors">Supported Models</Link></li>
@@ -221,6 +235,16 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
                 <li><Link href="/docs" className="hover:text-white transition-colors">Documentation</Link></li>
                 <li><Link href="/docs/14-api-keys" className="hover:text-white transition-colors">API Keys &amp; SDK</Link></li>
                 <li><Link href="/changelog" className="hover:text-white transition-colors">Release Notes</Link></li>
+                <li>
+                  <a
+                    href="https://marketplace.visualstudio.com/items?itemName=RayuCode.rayucode"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-white transition-colors"
+                  >
+                    VS Code Marketplace
+                  </a>
+                </li>
                 <li><a href="https://modelcontextprotocol.io" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">MCP Protocol</a></li>
                 <li><a href="https://github.com/Choeng-Rayu/rayu-cli" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">GitHub Repository</a></li>
               </ul>
