@@ -144,6 +144,46 @@ describe('billingApi · failure handling', () => {
   })
 })
 
+describe('billingApi · pacing switch', () => {
+  /**
+   * `PUT`, not `POST`: the body is the complete new state of one setting, so
+   * repeating the call must be a no-op rather than toggling.
+   */
+  it('PUTs the complete mode to the limit-mode route', async () => {
+    mockFetch({ json: async () => ({ limitMode: 'full_credits' }) })
+    const res = await billingApi.setLimitMode('tok-123', 'full_credits')
+
+    const [url, init] = calls[0]
+    expect(url).toContain('/billing/limit-mode')
+    expect(init?.method).toBe('PUT')
+    expect(init?.headers).toMatchObject({ authorization: 'Bearer tok-123' })
+    expect(JSON.parse(String(init?.body))).toEqual({ mode: 'full_credits' })
+    expect(res).toEqual({ limitMode: 'full_credits' })
+  })
+
+  it('sends the gated mode when turning pacing back on', async () => {
+    mockFetch({ json: async () => ({ limitMode: 'gated' }) })
+    await billingApi.setLimitMode('tok', 'gated')
+    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ mode: 'gated' })
+  })
+
+  /**
+   * A failed switch must THROW. Resolving silently would leave the UI showing the new
+   * state while the gateway kept enforcing the old one — the user would believe their
+   * limits were off when they were not.
+   */
+  it('throws on failure rather than reporting a phantom success', async () => {
+    mockFetch({
+      ok: false,
+      status: 400,
+      json: async () => ({ message: 'mode must be one of: gated, full_credits' }),
+    })
+    await expect(billingApi.setLimitMode('tok', 'gated')).rejects.toThrow(
+      'mode must be one of: gated, full_credits',
+    )
+  })
+})
+
 describe('usageApi · windows', () => {
   it('derives an ISO from/to pair from a day count', async () => {
     mockFetch({ json: async () => ({}) })
