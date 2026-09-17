@@ -22,6 +22,7 @@ import {
 } from '@/lib/dashboard'
 import { poolUsedPct, type TeamMembership } from '@/lib/team'
 import ApiKeysManager from '@/components/ApiKeysManager'
+import PacingSwitch from '@/components/billing/PacingSwitch'
 import UsageDashboardSection from './UsageDashboardSection'
 import {
   LayoutDashboard,
@@ -97,6 +98,22 @@ interface GatewayCredits {
   turnsUsedToday: number
   turnsRemaining: number | null
   turnsResetSeconds: number
+  /**
+   * PACING windows, from the gateway. `null` on a window means the PLAN does not
+   * set one (ungated), not capped at zero. All optional so a gateway that predates
+   * pacing still parses — the same convention the neighboring fields use.
+   */
+  creditsPerWeek?: number | null
+  weekUsedCredits?: number
+  weekRemainingCredits?: number | null
+  weekResetSeconds?: number
+  creditsPer5h?: number | null
+  windowUsedCredits?: number
+  windowRemainingCredits?: number | null
+  windowResetSeconds?: number
+  sessionWindowMinutes?: number
+  /** 'gated' | 'full_credits' — see `LimitMode` in lib/billingApi. */
+  limitMode?: 'gated' | 'full_credits' | null
 }
 
 interface TopupKhqr {
@@ -708,6 +725,24 @@ export default function DashboardPage() {
       {/* TAB: OVERVIEW (Unified High-Impact Highlights) */}
       {activeTab === 'overview' && (
         <div className="space-y-8">
+          {/* Credit pacing: the "use all credits" switch + live window usage. Reads
+              live counters from the gateway (same source as the CLI's /usage) and
+              writes through the backend, which owns the column. */}
+          <PacingSwitch
+            token={token}
+            limitMode={usage?.limitMode}
+            windows={{
+              creditsPerWeek: usage?.creditsPerWeek,
+              weekUsedCredits: usage?.weekUsedCredits,
+              weekResetSeconds: usage?.weekResetSeconds,
+              creditsPer5h: usage?.creditsPer5h,
+              windowUsedCredits: usage?.windowUsedCredits,
+              windowResetSeconds: usage?.windowResetSeconds,
+              sessionWindowMinutes: usage?.sessionWindowMinutes,
+            }}
+            onChanged={() => loadAll(true)}
+          />
+
           {/* Telemetry Snapshot (Rollup V2) */}
           <UsageDashboardSection token={token} />
 

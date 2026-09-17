@@ -61,7 +61,31 @@ export interface BillingOverview {
   }
   /** 'legacy' | 'shadow' | 'v2' — which engine produced these numbers. */
   authority: string
+  /**
+   * How this account's allowance is PACED.
+   *
+   * `'gated'` — the plan releases credits through a rolling session window and a
+   * week; hitting one pauses spending until it rolls.
+   * `'full_credits'` — the account uses its whole period allowance at once.
+   *
+   * Only a PACE: switching to `full_credits` never grants extra credit, and the
+   * period totals are identical either way.
+   */
+  limitMode: LimitMode
+  /**
+   * The windows this plan sets, in whole credits, so the switch can say what it is
+   * turning off. `null` means the plan does not set that window — the switch is then
+   * a no-op and the UI must not offer it.
+   */
+  pacing: {
+    creditsPerWeek: number | null
+    creditsPer5h: number | null
+    sessionWindowMinutes: number
+  }
 }
+
+/** Mirrors `LIMIT_MODES` in rayu-backend's `common/enums.ts`. */
+export type LimitMode = 'gated' | 'full_credits'
 
 export interface PlanChangePreview {
   direction: 'upgrade' | 'downgrade' | 'same'
@@ -299,6 +323,19 @@ export const billingApi = {
     send<{ changed: boolean; autoRenew: boolean }>('PUT', '/billing/auto-renew', token, {
       enabled,
     }),
+
+  /**
+   * Turn the plan's session/weekly PACING windows on or off for this account.
+   *
+   * `PUT` with the complete new state, so repeating the call is a no-op. Turning
+   * them off does not grant credit — the period allowance is unchanged; it only
+   * stops the windows pacing how fast it can be spent.
+   *
+   * The gateway picks this up on its next entitlement resolve (its user cache is
+   * ~10s), so the UI should say "within a few seconds" rather than "instantly".
+   */
+  setLimitMode: (token: string, mode: LimitMode) =>
+    send<{ limitMode: LimitMode }>('PUT', '/billing/limit-mode', token, { mode }),
 
   ledger: (token: string, take = 50, signal?: AbortSignal) =>
     get<{ total: number; rows: LedgerRowV2[] }>(`/billing/ledger?take=${take}`, token, signal),
