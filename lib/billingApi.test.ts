@@ -15,7 +15,7 @@
  *    jobs;
  *  * query values must be encoded, or a plan code with a `+` silently becomes a space.
  */
-import { billingApi, usageApi } from './billingApi'
+import { billingApi, isPacingEnforced, usageApi } from './billingApi'
 
 type FetchArgs = [input: string, init?: RequestInit]
 
@@ -181,6 +181,20 @@ describe('billingApi · pacing switch', () => {
     await expect(billingApi.setLimitMode('tok', 'gated')).rejects.toThrow(
       'mode must be one of: gated, full_credits',
     )
+  })
+
+  /**
+   * The only value that turns pacing OFF is the explicit opt-in. Everything else —
+   * including a null from an older backend, or a mode this UI has never heard of —
+   * must read as gated, so the switch can never claim pacing is off while the
+   * gateway is still enforcing it.
+   */
+  it('reads everything except the explicit opt-in as gated', () => {
+    expect(isPacingEnforced('full_credits')).toBe(false)
+    expect(isPacingEnforced('gated')).toBe(true)
+    for (const absent of [null, undefined]) {
+      expect(isPacingEnforced(absent)).toBe(true)
+    }
   })
 })
 

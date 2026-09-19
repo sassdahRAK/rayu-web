@@ -6,6 +6,8 @@
 // billing figures are the last place you want to discover a display bug from a
 // user's screenshot.
 
+import type { LimitMode } from './billingApi'
+
 export type OrgRole = 'admin' | 'member'
 export type OrgStatus = 'active' | 'suspended'
 
@@ -15,7 +17,26 @@ export interface TeamPlan {
   priceCents: number
   isTeamPlan: boolean
   seatCredits: number
+  /**
+   * PER-SEAT pacing windows, in credits. `null` (or absent on an older backend)
+   * means that window is not set — so members are not paced by it at all.
+   *
+   * These are the amounts the gateway enforces per member when the team's pacing
+   * is on. Shown to the admin so "pacing" is a number rather than a mystery.
+   */
+  creditsPerWeek?: number | null
+  creditsPer5h?: number | null
 }
+
+/**
+ * How a team's members are paced. The SAME two wire values as a user's own
+ * `LimitMode` (aliased rather than re-spelled, so a mode added in the backend
+ * cannot end up representable in one place and not the other).
+ *
+ * On a team this is ORG-LEVEL and admin-only: the gateway reads the organization's
+ * mode, never a member's own, so a member cannot lift the team's pace.
+ */
+export type TeamLimitMode = LimitMode
 
 export interface TeamCreditPool {
   totalCredits: number
@@ -49,6 +70,12 @@ export interface Team {
   plan: TeamPlan | null
   subscription: TeamSubscription | null
   creditPool: TeamCreditPool | null
+  /**
+   * The team's credit-pacing switch. Optional because an older backend may not
+   * send it; absent is treated as `gated`, matching the column default and the
+   * gateway's own fail-safe direction.
+   */
+  limitMode?: TeamLimitMode | null
 }
 
 export interface TeamMember {

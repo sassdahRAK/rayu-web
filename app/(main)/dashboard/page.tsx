@@ -21,6 +21,7 @@ import {
   totals,
 } from '@/lib/dashboard'
 import { poolUsedPct, type TeamMembership } from '@/lib/team'
+import type { LimitMode } from '@/lib/billingApi'
 import ApiKeysManager from '@/components/ApiKeysManager'
 import PacingSwitch from '@/components/billing/PacingSwitch'
 import UsageDashboardSection from './UsageDashboardSection'
@@ -75,6 +76,13 @@ interface Entitlements {
   maxDailyTurns: number | null
   topupBalance: number
   allowedModels?: AllowedModel[]
+  /**
+   * The pacing switch and its one-way lock, from the backend — the service that
+   * owns both. The gateway response below carries the live window COUNTERS and a
+   * `limitMode` of its own; that one is the gateway's cached view, so the switch's
+   * state is read here instead and the two cannot disagree in the UI.
+   */
+  pacing?: { limitMode: LimitMode; limitModeLockedUntil: string | null }
 }
 
 interface GatewayCredits {
@@ -112,8 +120,7 @@ interface GatewayCredits {
   windowRemainingCredits?: number | null
   windowResetSeconds?: number
   sessionWindowMinutes?: number
-  /** 'gated' | 'full_credits' — see `LimitMode` in lib/billingApi. */
-  limitMode?: 'gated' | 'full_credits' | null
+  limitMode?: LimitMode | null
 }
 
 interface TopupKhqr {
@@ -363,7 +370,17 @@ export default function DashboardPage() {
   const period = periodProgress(periodEnd)
   const projection = projectPeriodUsage(usedCredits, period?.fractionElapsed ?? 0, creditsPerPeriod)
   const allowedModels = ent?.allowedModels ?? []
-  const resetLabel = usage ? fmtReset(usage.resetSeconds) : period ? `${period.daysLeft}d` : '—'
+  // The gateway's live reset ETA (the TTL of the period counter) is authoritative,
+  // but it reads 0 whenever there is no counter — a plan with no period end, or a
+  // period the counter has not been seeded for yet. A 0 must not SUPPRESS the
+  // period-end fallback the page already resolved, or a paid plan renders
+  // "Resets in —" while `periodEnd` sits right there in the same payload.
+  const resetLabel =
+    usage && usage.resetSeconds > 0
+      ? fmtReset(usage.resetSeconds)
+      : period
+        ? `${period.daysLeft}d`
+        : '—'
   const cappedTurns = maxDailyTurns != null && maxDailyTurns > 0
 
   // History analytics (last up to 200 events)
@@ -730,7 +747,8 @@ export default function DashboardPage() {
               writes through the backend, which owns the column. */}
           <PacingSwitch
             token={token}
-            limitMode={usage?.limitMode}
+            limitMode={ent?.pacing?.limitMode ?? usage?.limitMode}
+            lockedUntil={ent?.pacing?.limitModeLockedUntil ?? null}
             windows={{
               creditsPerWeek: usage?.creditsPerWeek,
               weekUsedCredits: usage?.weekUsedCredits,

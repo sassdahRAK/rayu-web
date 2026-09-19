@@ -73,12 +73,26 @@ export interface BillingOverview {
    */
   limitMode: LimitMode
   /**
+   * The instant pacing may be re-enabled after a switch to `'full_credits'`; `null`
+   * = switching back is allowed now.
+   *
+   * The switch is deliberately ONE-WAY until the weekly reset, because the window
+   * counters keep running while pacing is off — re-enabling mid-week would re-gate
+   * the user against usage they were told to ignore. The backend enforces this; the
+   * UI reads it here so it can disable the switch and name the date rather than
+   * letting the user toggle it into a 400.
+   */
+  limitModeLockedUntil: string | null
+  /**
    * The windows this plan sets, in whole credits, so the switch can say what it is
    * turning off. `null` means the plan does not set that window — the switch is then
    * a no-op and the UI must not offer it.
    */
   pacing: {
     creditsPerWeek: number | null
+    /** The session window as the percentage of the week the admin edits. */
+    creditsPer5hPercent: number | null
+    /** The same window as the credits it releases — what the gateway enforces. */
     creditsPer5h: number | null
     sessionWindowMinutes: number
   }
@@ -86,6 +100,18 @@ export interface BillingOverview {
 
 /** Mirrors `LIMIT_MODES` in rayu-backend's `common/enums.ts`. */
 export type LimitMode = 'gated' | 'full_credits'
+
+/**
+ * Whether a stored mode means the pacing windows are enforced.
+ *
+ * An ABSENT value reads as gated: that is the column default and the gateway's
+ * own fail-safe (it reads anything unrecognised as gated), so a UI built against
+ * an older backend still shows the switch in the position that is actually being
+ * enforced rather than silently claiming pacing is off.
+ */
+export function isPacingEnforced(mode: LimitMode | null | undefined): boolean {
+  return mode !== 'full_credits'
+}
 
 export interface PlanChangePreview {
   direction: 'upgrade' | 'downgrade' | 'same'
@@ -335,7 +361,12 @@ export const billingApi = {
    * ~10s), so the UI should say "within a few seconds" rather than "instantly".
    */
   setLimitMode: (token: string, mode: LimitMode) =>
-    send<{ limitMode: LimitMode }>('PUT', '/billing/limit-mode', token, { mode }),
+    send<{ limitMode: LimitMode; limitModeLockedUntil: string | null }>(
+      'PUT',
+      '/billing/limit-mode',
+      token,
+      { mode },
+    ),
 
   ledger: (token: string, take = 50, signal?: AbortSignal) =>
     get<{ total: number; rows: LedgerRowV2[] }>(`/billing/ledger?take=${take}`, token, signal),
