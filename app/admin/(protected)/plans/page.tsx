@@ -118,6 +118,8 @@ export default function PlansAndCreditsPage() {
           availability: plan.availability,
           maxDailyTurns: plan.maxDailyTurns,
           creditsPerPeriod: plan.creditsPerPeriod,
+          creditsPerWeek: plan.creditsPerWeek,
+          creditsPer5hPercent: plan.creditsPer5hPercent,
           topUpEnabled: plan.topUpEnabled,
           features: plan.features,
         }),
@@ -320,6 +322,54 @@ export default function PlansAndCreditsPage() {
                     ≈ {(plan.creditsPerPeriod * tokensPerCredit).toLocaleString()} baseline tokens
                   </div>
                 )}
+              </Field>
+
+              <Field label="Weekly Pacing Cap">
+                <input
+                  type="number"
+                  min={0}
+                  placeholder="Not paced (—)"
+                  className="admin-input w-full font-mono text-sm"
+                  value={plan.creditsPerWeek ?? ''}
+                  onChange={(e) =>
+                    patchPlan(plan.code, {
+                      creditsPerWeek:
+                        e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))),
+                    })
+                  }
+                />
+                <div className="text-[11px] font-mono text-[var(--muted)] mt-1">
+                  Credits released per week. Empty = no weekly window.
+                </div>
+              </Field>
+
+              {/*
+                A PERCENTAGE, not an amount, and the helper below shows what it
+                resolves to. Storing the amount separately is what let the two drift
+                apart: raising the weekly cap left the session window where it was,
+                silently changing the share of the week a user could spend in one
+                sitting.
+              */}
+              <Field label="Session Window (% of week)">
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  placeholder="Not paced (—)"
+                  className="admin-input w-full font-mono text-sm"
+                  value={plan.creditsPer5hPercent ?? ''}
+                  onChange={(e) =>
+                    patchPlan(plan.code, {
+                      creditsPer5hPercent:
+                        e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))),
+                    })
+                  }
+                />
+                <div className="text-[11px] font-mono text-[var(--muted)] mt-1">
+                  {plan.creditsPer5h != null && plan.creditsPerWeek != null
+                    ? `≈ ${plan.creditsPer5h.toLocaleString()} of ${plan.creditsPerWeek.toLocaleString()} credits per session window`
+                    : 'Empty = no session window. Cannot exceed 100% of the week.'}
+                </div>
               </Field>
 
               <Field label="Top-Up Purchases">

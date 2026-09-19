@@ -98,6 +98,17 @@ export interface PlanAdminView {
   availability: 'active' | 'coming_soon'
   maxDailyTurns: number | null
   creditsPerPeriod: number | null
+  /**
+   * The weekly PACING cap, in whole credits, and the session window as a
+   * PERCENTAGE of it. `null` = that window is not enforced at all.
+   *
+   * The session window is stored as a percentage rather than an amount so it stays
+   * the same share of the week when the weekly cap is retuned; `creditsPer5h` is
+   * the amount it resolves to, sent by the API for display only.
+   */
+  creditsPerWeek: number | null
+  creditsPer5hPercent: number | null
+  creditsPer5h: number | null
   topUpEnabled: boolean
   features: Record<string, FeatureEntitlement>
   /**

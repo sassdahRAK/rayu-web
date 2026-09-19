@@ -23,6 +23,7 @@ import {
   type TeamTopupCheckout,
   type TeamTopupQuote,
 } from '@/lib/team'
+import { isPacingEnforced } from '@/lib/billingApi'
 import { useRayuToken } from '@/lib/useRayuToken'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
 
@@ -432,6 +433,7 @@ export default function TeamDetailPage() {
   }
 
   const isAdmin = team?.viewer.role === 'admin'
+  const teamPacingOn = isPacingEnforced(team?.limitMode)
   const pool = team?.creditPool ?? null
   const split = allowanceSplit(pool)
   const activeMembers = (team?.members ?? []).filter((m) => m.status === 'active')
@@ -521,6 +523,64 @@ export default function TeamDetailPage() {
               )}
             </div>
           </div>
+
+          {/* CREDIT PACING (admin only) — the team-wide switch. Hidden entirely
+              when the team's plan sets no per-seat windows, because then pacing
+              cannot apply and an admin would be toggling nothing. */}
+          {isAdmin && (team.plan?.creditsPerWeek != null || team.plan?.creditsPer5h != null) && (
+            <div className="bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-5">
+              <div className="flex items-start justify-between gap-4 flex-wrap">
+                <div>
+                  <div className="font-[Orbitron,sans-serif] text-[0.95rem]">Credit pacing</div>
+                  <p className="text-[0.82rem] opacity-75 mt-2 max-w-2xl">
+                    {teamPacingOn
+                      ? `Each member is released roughly ${
+                          team.plan.creditsPer5h?.toLocaleString() ?? '—'
+                        } credits per session window and ${
+                          team.plan.creditsPerWeek?.toLocaleString() ?? '—'
+                        } a week. Reaching either pauses that member until it rolls.`
+                      : 'Pacing is off: every member can spend their share of the pool at once, with no session or weekly window.'}
+                  </p>
+                  <p className="text-[0.78rem] opacity-55 mt-1.5 max-w-2xl">
+                    {/* Stated because it is the reasonable misreading, and because
+                        the pool is the number that actually limits the team. */}
+                    This only changes how fast a member can spend — the team&apos;s pool is
+                    unchanged, and it is still the hard limit.
+                  </p>
+                </div>
+                <label className="flex items-center gap-2.5 cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label="Turn off credit pacing for the team"
+                    className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20 disabled:opacity-50"
+                    // Checked means "no pacing", i.e. NOT gated. Inverted here so the
+                    // control's own semantics stay obvious, like the personal switch.
+                    checked={!teamPacingOn}
+                    disabled={busy}
+                    onChange={(e) =>
+                      void act(
+                        `/organizations/${slug}/limit-mode`,
+                        {
+                          method: 'PUT',
+                          body: JSON.stringify({
+                            mode: e.target.checked ? 'full_credits' : 'gated',
+                          }),
+                        },
+                        e.target.checked
+                          ? 'Credit pacing is off for the team.'
+                          : 'Credit pacing is on for the team.',
+                      )
+                    }
+                  />
+                  <span className="text-[0.8rem] opacity-80">No pacing</span>
+                </label>
+              </div>
+              <p className="text-[0.78rem] opacity-55 mt-3">
+                Members cannot change this themselves — only a team admin can.
+              </p>
+            </div>
+          )}
 
           {/* CHECKOUT (admin only) */}
           {isAdmin && transferPreview && !(
