@@ -462,6 +462,27 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Credit pacing: the "use all credits" switch + live window usage. Reads
+          live counters from the gateway (same source as the CLI's /usage) and
+          writes through the backend, which owns the column. Rendered above every
+          other panel (and outside the tab panels) so pacing is the first thing a
+          user sees on the dashboard. Renders nothing on plans with no window. */}
+      <PacingSwitch
+        token={token}
+        limitMode={ent?.pacing?.limitMode ?? usage?.limitMode}
+        lockedUntil={ent?.pacing?.limitModeLockedUntil ?? null}
+        windows={{
+          creditsPerWeek: usage?.creditsPerWeek,
+          weekUsedCredits: usage?.weekUsedCredits,
+          weekResetSeconds: usage?.weekResetSeconds,
+          creditsPer5h: usage?.creditsPer5h,
+          windowUsedCredits: usage?.windowUsedCredits,
+          windowResetSeconds: usage?.windowResetSeconds,
+          sessionWindowMinutes: usage?.sessionWindowMinutes,
+        }}
+        onChanged={() => loadAll(true)}
+      />
+
       {/* Alerts */}
       {error && (
         <div className="rounded-xl border border-[rgba(255,51,102,0.3)] bg-[rgba(255,51,102,0.08)] p-4 flex items-center justify-between gap-3">
@@ -742,25 +763,6 @@ export default function DashboardPage() {
       {/* TAB: OVERVIEW (Unified High-Impact Highlights) */}
       {activeTab === 'overview' && (
         <div className="space-y-8">
-          {/* Credit pacing: the "use all credits" switch + live window usage. Reads
-              live counters from the gateway (same source as the CLI's /usage) and
-              writes through the backend, which owns the column. */}
-          <PacingSwitch
-            token={token}
-            limitMode={ent?.pacing?.limitMode ?? usage?.limitMode}
-            lockedUntil={ent?.pacing?.limitModeLockedUntil ?? null}
-            windows={{
-              creditsPerWeek: usage?.creditsPerWeek,
-              weekUsedCredits: usage?.weekUsedCredits,
-              weekResetSeconds: usage?.weekResetSeconds,
-              creditsPer5h: usage?.creditsPer5h,
-              windowUsedCredits: usage?.windowUsedCredits,
-              windowResetSeconds: usage?.windowResetSeconds,
-              sessionWindowMinutes: usage?.sessionWindowMinutes,
-            }}
-            onChanged={() => loadAll(true)}
-          />
-
           {/* Telemetry Snapshot (Rollup V2) */}
           <UsageDashboardSection token={token} />
 

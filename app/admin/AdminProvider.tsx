@@ -11,6 +11,10 @@ import {
 } from 'react'
 import { useRouter } from 'next/navigation'
 import { apiUrl } from '@/lib/config'
+// Single source of truth for "who may open the control room" and for the
+// localStorage key the session lives under. Both are also used by the sign-in
+// page; sharing them keeps the two boundaries from drifting.
+import { ADMIN_SESSION_KEY, isAdminRole } from './sign-in/adminLoginFlow'
 
 export interface AdminMe {
   id: number
@@ -38,7 +42,6 @@ interface AdminCtx {
 }
 
 const Ctx = createContext<AdminCtx | null>(null)
-const LOCAL_SESSION_KEY = 'rayu_admin_session'
 const REFRESH_SKEW_MS = 60_000
 
 function getAdminSignInUrl(): string {
@@ -48,29 +51,29 @@ function getAdminSignInUrl(): string {
 
 function readStoredAdmin(): AdminSession | null {
   if (typeof window === 'undefined') return null
-  const raw = localStorage.getItem(LOCAL_SESSION_KEY)
+  const raw = localStorage.getItem(ADMIN_SESSION_KEY)
   if (!raw) return null
   try {
     const parsed = JSON.parse(raw) as AdminSession
     if (!parsed?.accessToken || !parsed?.refreshToken || !parsed?.expiresAt || !parsed?.user) {
-      localStorage.removeItem(LOCAL_SESSION_KEY)
+      localStorage.removeItem(ADMIN_SESSION_KEY)
       return null
     }
     return parsed
   } catch {
-    localStorage.removeItem(LOCAL_SESSION_KEY)
+    localStorage.removeItem(ADMIN_SESSION_KEY)
     return null
   }
 }
 
 function writeStoredAdmin(s: AdminSession): void {
   if (typeof window === 'undefined') return
-  localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(s))
+  localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(s))
 }
 
 function clearStoredAdmin(): void {
   if (typeof window === 'undefined') return
-  localStorage.removeItem(LOCAL_SESSION_KEY)
+  localStorage.removeItem(ADMIN_SESSION_KEY)
 }
 
 async function refreshAdminSession(s: AdminSession): Promise<AdminSession | null> {
@@ -124,7 +127,7 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     async (s: AdminSession): Promise<void> => {
       try {
         const user = await validateToken(s.accessToken)
-        if (user.role !== 'admin' && user.role !== 'superadmin') {
+        if (!isAdminRole(user.role)) {
           clearStoredAdmin()
           setForbidden(true)
           return

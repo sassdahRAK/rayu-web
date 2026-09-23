@@ -6,9 +6,9 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { RAYU_SESSION_KEY } from '@/lib/useRayuToken'
+import { ADMIN_SESSION_KEY, isAdminRole } from '@/lib/adminSession'
 
 const REFERRAL_CODE_KEY = 'rayu_referral_code'
-const ADMIN_SESSION_KEY = 'rayu_admin_session'
 
 interface ReferralPreview {
   valid?: boolean
@@ -129,7 +129,7 @@ function SignInInner() {
         user: { id: number; email: string | null; displayName: string | null; role: string }
       }
       if (isAdmin) {
-        if (data.user.role !== 'admin' && data.user.role !== 'superadmin') {
+        if (!isAdminRole(data.user.role)) {
           throw new Error('Your account does not have administrator access.')
         }
         localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(data))
@@ -138,11 +138,11 @@ function SignInInner() {
         router.push(getRedirectTarget('/'))
       } else {
         localStorage.setItem(RAYU_SESSION_KEY, JSON.stringify(data))
-        if (data.user.role === 'admin' || data.user.role === 'superadmin') {
+        if (isAdminRole(data.user.role)) {
           localStorage.setItem(ADMIN_SESSION_KEY, JSON.stringify(data))
         }
         localStorage.removeItem(REFERRAL_CODE_KEY)
-        const fallback = data.user.role === 'admin' || data.user.role === 'superadmin' ? '/admin' : '/dashboard'
+        const fallback = isAdminRole(data.user.role) ? '/admin' : '/dashboard'
         router.push(getRedirectTarget(fallback))
       }
     } catch (err) {
