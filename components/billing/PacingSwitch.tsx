@@ -210,29 +210,63 @@ export default function PacingSwitch({
           </p>
         </div>
 
-        <label
-          className={`flex items-center gap-2.5 shrink-0 ${
-            locked ? 'cursor-not-allowed' : 'cursor-pointer'
+        {/* A drawn switch, not a bare native checkbox. The reason is legibility: the
+            unchecked default meant "pacing is ON", so a grey empty box read as a
+            disabled feature rather than a control awaiting a click. Drawing the
+            track, naming the state in words, and making the whole pill the hit
+            target removes that ambiguity. */}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={!gated}
+          aria-label="Use all credits without pacing"
+          // ON means "use all credits", i.e. NOT gated — the same inversion the
+          // checkbox carried, kept so the control's own semantics stay obvious:
+          // on = the windows are off.
+          onClick={() => requestToggle(!gated)}
+          // Locked disables the control in BOTH positions: the mode cannot change
+          // until the weekly reset, so leaving it live would only produce a 400.
+          disabled={saving || !token || locked}
+          className={`group flex shrink-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(255,189,46,0.6)] disabled:cursor-not-allowed disabled:opacity-50 ${
+            locked ? '' : 'cursor-pointer'
+          } ${
+            gated
+              ? 'border-[var(--border)] bg-[var(--bg3)] hover:border-white/25'
+              : 'border-[rgba(255,189,46,0.45)] bg-[rgba(255,189,46,0.08)] hover:border-[#ffbd2e]'
           }`}
         >
-          <input
-            type="checkbox"
-            role="switch"
-            aria-label="Use all credits without pacing"
-            className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20 disabled:opacity-50"
-            // Checked means "use all credits", i.e. NOT gated. Inverting here (rather
-            // than on the wire) keeps the control's own semantics obvious.
-            checked={!gated}
-            // Locked disables the control in BOTH positions: the mode cannot change
-            // until the weekly reset, so leaving it live would only produce a 400.
-            disabled={saving || !token || locked}
-            onChange={(e) => requestToggle(!e.target.checked)}
-          />
-          <span className="text-xs font-mono text-slate-200">
-            {saving ? 'Saving…' : 'Use all credits'}
+          <span
+            className={`relative inline-flex h-7 w-[52px] shrink-0 items-center rounded-full border transition-colors duration-200 ${
+              gated
+                ? 'border-[var(--border)] bg-[var(--bg2)]'
+                : 'border-[#ffbd2e] bg-[#ffbd2e] shadow-[0_0_12px_rgba(255,189,46,0.35)]'
+            }`}
+          >
+            <span
+              className={`absolute left-[3px] h-5 w-5 rounded-full transition-transform duration-200 ${
+                gated
+                  ? 'translate-x-0 bg-slate-400 group-hover:bg-slate-200'
+                  : 'translate-x-[26px] bg-[#030507]'
+              }`}
+            />
           </span>
-          {saving && <Loader2 size={13} className="animate-spin text-[var(--muted)]" />}
-        </label>
+
+          <span className="min-w-0">
+            <span className="flex items-center gap-1.5 text-xs font-mono font-semibold text-white">
+              {saving ? 'Saving…' : 'Use all credits'}
+              {saving && <Loader2 size={12} className="animate-spin text-[var(--muted)]" />}
+            </span>
+            <span className="mt-0.5 block text-[10px] font-mono text-[var(--muted)]">
+              {/* Naming both states in words is what stops the switch position from
+                  having to be decoded — including why it is unavailable. */}
+              {locked
+                ? `Locked until ${lockDate}`
+                : gated
+                ? 'Pacing on — resets weekly'
+                : 'Pacing off — spending freely'}
+            </span>
+          </span>
+        </button>
       </div>
 
       {/* The confirmation. Switching pacing off is one-way until the weekly reset,
