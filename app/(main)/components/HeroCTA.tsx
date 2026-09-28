@@ -12,7 +12,7 @@ const AVATARS = [
 const COMMANDS = {
   unix: 'curl -fsSL https://rayucode.com/install | bash',
   windows: 'irm https://rayucode.com/install.ps1 | iex',
-  npm: 'npm install -g rayu-cli',
+  npm: 'npm install -g @rayu-dev/rayu-cli',
 }
 
 type Platform = 'unix' | 'windows' | 'npm'
@@ -102,7 +102,7 @@ export default function HeroCTA() {
                 <>
                   <span className="text-[#2fd6a1]">npm</span>
                   <span className="text-[#8b949e]"> install -g </span>
-                  <span className="text-[#00d992]">rayu-cli</span>
+                  <span className="text-[#00d992]">@rayu-dev/rayu-cli</span>
                 </>
               )}
             </code>
