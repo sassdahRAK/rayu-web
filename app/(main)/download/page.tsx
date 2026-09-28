@@ -21,7 +21,7 @@ const VSCODE_CLI_COMMAND = 'code --install-extension RayuCode.rayucode'
 const CLI_COMMANDS = {
   unix: 'curl -fsSL https://rayucode.com/install | bash',
   windows: 'irm https://rayucode.com/install.ps1 | iex',
-  npm: 'npm install -g rayu-cli',
+  npm: 'npm install -g @rayu-dev/rayu-cli',
 } as const
 
 type CliPlatform = keyof typeof CLI_COMMANDS
@@ -31,13 +31,13 @@ const NEXT_STEPS = [
     num: '01',
     title: 'Install',
     desc: 'One-click the VS Code extension above, or paste the CLI one-liner into your terminal. ~3 seconds, no manual PATH setup.',
-    code: '✓ rayu-cli installed (v2.0.1)',
+    code: '✓ rayu-cli installed (v2.0.14)',
   },
   {
     num: '02',
     title: 'Authenticate',
     desc: 'Sign in with your Rayu account to use hosted credits, or bring your own provider keys with /login and /connect.',
-    code: '$ rayu login\n→ opens rayucode.com/cli-login',
+    code: '$ rayu\n> /login\n→ opens rayucode.com/cli-login',
   },
   {
     num: '03',
@@ -331,7 +331,7 @@ export default function DownloadPage() {
         </div>
 
         <p className="text-center text-xs font-mono text-[#8b949e] mt-10">
-          Prefer the browser first? <a href="/studio" className="text-[#00d992] hover:underline underline-offset-2">Try Rayu Studio</a> — no install required, then link your CLI or extension with <span className="text-[#bdbdbd]">/web-bridge</span>.
+          Prefer the browser first? <a href="https://studio.rayucode.com" className="text-[#00d992] hover:underline underline-offset-2">Try Rayu Studio</a> — no install required, then link your CLI or extension with <span className="text-[#bdbdbd]">/web-bridge</span>.
         </p>
       </section>
     </main>

@@ -890,8 +890,8 @@ export default function DashboardPage() {
                 },
                 {
                   step: '2. Authenticate',
-                  cmd: 'rayu login',
-                  desc: 'Syncs OAuth session and credit balance',
+                  cmd: '/login',
+                  desc: 'Inside a rayu session — syncs OAuth session and credit balance',
                 },
                 {
                   step: '3. Start Chatting',
