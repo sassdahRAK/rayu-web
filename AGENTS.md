@@ -11,10 +11,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 # RAYU Product Relationship Map
 
-This section explains how `rayu-web` (including its `studio/` IDE) relates to
-`rayu-backend`, `rayu-gateway-rust`, `rayu-cli`, and the VS Code extension.
-Read this before changing anything cross-service, especially the Web Bridge
-(the "Studio can remote-control a CLI/VS Code session" feature).
+This section explains how the `rayu-web` website and the separate
+`rayu-studio` application relate to `rayu-backend`, `rayu-gateway-rust`,
+`rayu-cli`, and the VS Code extension. Read this before changing anything
+cross-service, especially the Web Bridge (the "Studio can remote-control a
+CLI/VS Code session" feature).
 
 ## The six pieces
 
@@ -36,8 +37,14 @@ Read this before changing anything cross-service, especially the Web Bridge
       ▼                                          ▲
 ┌──────────────────────────┐                     │
 │        rayu-web           │─────────────────────┘
-│  (main) · admin · studio  │
+│       main · admin        │
 └──────────────────────────┘
+            ▲
+            │ standalone React + Remix UI/server routes
+┌───────────┴───────────┐
+│      rayu-studio      │
+│ browser app + Electron│
+└───────────────────────┘
       ▲
       │ same outbound Socket.IO protocol, separate implementation
 ┌─────┴───────┐
@@ -55,9 +62,11 @@ Read this before changing anything cross-service, especially the Web Bridge
 - **`rayu-backend`** — accounts, billing, admin, and the Socket.IO relay that
   makes remote-control possible (see below). Shares one Postgres database
   with `rayu-gateway-rust`.
-- **`rayu-web`** — this repo: the general website (`(main)`, `admin`) and
-  Rayu Studio (`studio/`, mounted at `app/studio`), covered in this repo's
-  `README.md`.
+- **`rayu-web`** — this repo: the public website (`(main)`, `admin`) and the
+  server-side Google OAuth bridge used by standalone Studio.
+- **`rayu-studio`** — separate React + Remix app and Electron desktop package.
+  Its server routes own Studio's UI APIs; it is deployed at
+  `studio.rayucode.com`.
 
 None of the six calls another over anything but HTTP/WebSocket to a public
 API — there is no shared in-process code between `rayu-web` and `rayu-cli`.
@@ -97,8 +106,8 @@ Mechanics, precisely:
 2. `rayu-backend`'s `WebBridgeCliGateway` (`src/web-bridge/`) accepts that
    socket, authenticates it, and registers the session by `(user, machineId)`
    — this is what makes the session show up in Studio's picker.
-3. Opening `/studio/remote` in `rayu-web` (`app/studio/remote`,
-   `studio/components/remote/*`) opens a **second**, separate Socket.IO
+3. Opening `/remote` in Rayu Studio (`rayu-studio/app/routes/remote.tsx`,
+   `rayu-studio/app/components/remote/*`) opens a **second**, separate Socket.IO
    connection — this one browser → `rayu-backend`, via
    `WebBridgeBrowserGateway` — authenticated with the user's Rayu session, not
    the CLI's. The browser lists that user's connected machines and attaches
@@ -121,12 +130,11 @@ Mechanics, precisely:
    sessionHandle.ts` (mirrors the same handle shape on purpose). Concretely:
    a user can run `/web-bridge` in a terminal session OR have it active from
    the VS Code extension, and either one is drivable from the exact same
-   `/studio/remote` page in `rayu-web` with no code path in Studio caring
+   `/remote` page in standalone Studio with no code path in Studio caring
    which one it is talking to.
 
-This is a different mechanism from the "AI chat" inside Studio itself
-(`studio/lib/chat/`, `studio/lib/runtime/action-runner.ts`): that is Studio's
-own independent in-browser agent driving a WebContainer, with no CLI process
-involved at all. The Web Bridge is specifically for attaching to and
-remote-controlling an *already-running* `rayu-cli` or VS Code session on a
-user's own machine.
+This is a different mechanism from the AI chat inside Studio itself
+(`rayu-studio/app/components/chat/` and its Remix generation routes): that is
+Studio's own agent driving a WebContainer, with no CLI process involved. The
+Web Bridge is specifically for attaching to and remote-controlling an
+*already-running* `rayu-cli` or VS Code session on a user's own machine.

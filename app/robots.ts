@@ -16,7 +16,6 @@ export default function robots(): MetadataRoute.Robots {
         '/miniapp/',
         '/sign-in/',
         '/sign-up/',
-        '/studio/',
         '/vscode-login/',
       ],
     },

@@ -2,8 +2,7 @@
   "testEnvironment": "node",
   "roots": [
     "<rootDir>/lib",
-    "<rootDir>/app/admin",
-    "<rootDir>/studio"
+    "<rootDir>/app/admin"
   ],
   "testMatch": [
     "**/*.test.ts"
@@ -13,7 +12,6 @@
   },
   "moduleNameMapper": {
     "\\.(css|scss|sass)$": "<rootDir>/jest/style-stub.cjs",
-    "^~/(.*)$": "<rootDir>/studio/$1",
     "^@/(.*)$": "<rootDir>/$1"
   }
 }

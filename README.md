@@ -1,22 +1,20 @@
 # rayu-web
 
-Next.js 15 + NextAuth. One app, three audiences, split by route group under
-`app/`. It is the human-facing surface of the Rayu product: sign up, pay,
-manage an account, administer the platform, or code in the browser.
+Next.js + NextAuth. This repo serves Rayu's public website, account dashboard,
+and internal admin console. Rayu Studio is a separate Remix application at
+`studio.rayucode.com`.
 
 ```
 app/
 ├─ (main)   general users   — marketing, auth, dashboard, billing, docs
-├─ admin    staff only      — provider/model/plan/org administration
-└─ studio   general users   — in-browser IDE (opt-in product surface)
+└─ admin    staff only      — provider/model/plan/org administration
 ```
 
-Both `(main)` and `admin` call `rayu-backend` and `rayu-gateway-rust`
-directly through the root `lib/config.ts` (`apiUrl()`, `gatewayUrl()`).
-`studio/` is functionally a separate app mounted inside the same Next.js
-project — it has its own client layer (`studio/lib/rayu/*Client.ts`) rather
-than reusing the root one — because it is built to be extractable/embeddable
-on its own later without dragging the rest of the site with it.
+The main site and admin console call `rayu-backend` and `rayu-gateway-rust`
+through the root `lib/config.ts` (`apiUrl()`, `gatewayUrl()`). This repo also
+hosts the Google OAuth bridge used by Studio. The Google client secret stays
+server-side; the bridge sends the verified Google ID token directly to the
+backend and redirects Studio with only a short-lived, one-time code.
 
 ## General website — `app/(main)` and `app/admin`
 
@@ -41,59 +39,35 @@ docs, and a changelog.
   `rayu-gateway-rust` reads at request time, so a change made here is live
   for the gateway on its next config refresh, no redeploy.
 
-## Rayu Studio — `app/studio`
+## Standalone Rayu Studio
 
-A small web-based IDE: the browser-based sibling of the CLI, for people who
-want to prompt-and-code from a tab instead of a terminal. Lives under
-`app/studio/` (routes: `chat`, `git`, `remote`, `webcontainer/preview`) with
-its implementation in the sibling `studio/` directory (`components/`, `lib/`).
+The IDE is maintained in the separate `rayu-studio` repository and deployed at
+`https://studio.rayucode.com`. It owns the Remix UI/server routes and Electron
+desktop package. This website retains only the Google OAuth bridge at
+`/studio-login`; it issues a short-lived one-time code and never redirects
+Google or Rayu tokens. The old `/studio/...` links redirect to the matching
+standalone route. Studio's server APIs and the backend Web Bridge remain in
+`rayu-backend` because they serve the standalone app.
 
-What it's built from:
-
-- **WebContainer** (`@webcontainer/api`) — runs a real Node.js environment
-  *inside the browser tab* (no server-side execution container), so `npm
-  install` / dev servers / a live preview all happen client-side.
-  `studio/lib/webcontainer/` and the `webcontainer/preview` route drive it.
-- **Editor & terminal** — CodeMirror (with language packs for JS/TS, Python,
-  C++, CSS, HTML, Markdown, Sass, Vue, WASM text) and xterm.js, wired up in
-  `studio/components/editor` and `studio/components/workbench`.
-- **AI chat** — `studio/lib/chat/` builds requests, translates Anthropic
-  streaming events into the Vercel AI SDK's data-stream format
-  (`anthropicToDataStream.ts`), and an `enhanced-message-parser.ts` +
-  `action-runner.ts` in `studio/lib/runtime/` turn the model's response into
-  actual file writes and shell commands inside the WebContainer. This is
-  Studio's own lightweight agent loop — a different implementation from the
-  `rayu-cli` engine, not a reuse of it.
-- **Git & remote** — `studio/components/git` and `app/studio/git` for
-  GitHub/GitLab (browse repos/branches, commit, push); `isomorphic-git` runs
-  client-side, but the actual GitHub/GitLab/Supabase API calls are proxied
-  through `rayu-backend`'s `studio-*` controllers so provider tokens never
-  reach the browser. `app/studio/remote` and `studio/components/remote`
-  cover attaching to a remote/headless target.
-- **Live CLI attach** — `studio/lib/webBridge/` is the browser-side client
-  for `rayu-backend`'s `web-bridge` Socket.IO relay: Studio can attach to a
-  running `rayu-cli` terminal session and stream its output, forward
-  tool-call/plan/question decisions, from the browser.
-- **Deploy & settings** — `studio/components/deploy` and `@settings` cover
-  publishing a project and per-workspace configuration (MCP servers, model
-  choice, provider keys).
-
-Studio's own client layer, `studio/lib/rayu/`:
-
-| File | Talks to |
-|---|---|
-| `backendClient.ts`, `endpoints.ts`, `routes.ts` | `rayu-backend` REST endpoints |
-| `gatewayClient.ts` | `rayu-gateway-rust` (model calls, live credit usage) |
-| `session.ts`, `entitlements.ts` | resolving the logged-in user's plan/entitlements, shared across Studio's UI to gate features by plan |
+Configure `STUDIO_ALLOWED_REDIRECT_URIS` on rayu-web with exact callback URIs
+(`https://studio.rayucode.com/auth/callback`, `rayustudio://auth`, and local
+development callbacks). Keep `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`
+here, with the matching Google client ID configured in rayu-backend.
+For Docker deployments, set `NEXTAUTH_SECRET`, `NEXTAUTH_URL`,
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and
+`STUDIO_ALLOWED_REDIRECT_URIS` on the **running container**. They are not
+Docker build arguments; only `NEXT_PUBLIC_*` URLs are frozen into the browser
+bundle at build time. Build that bundle with the production API and gateway
+URLs, not localhost values.
 
 ## How it fits with the other services
 
 - `rayu-web` never talks to an AI provider directly and holds no provider
   credentials — every model call and every third-party (GitHub/GitLab/
   Supabase) call is proxied through `rayu-backend` or `rayu-gateway-rust`.
-- `rayu-backend` is the accounts/billing/admin API for both the general site
-  and Studio, and the Studio-specific proxy layer (`studio-*` controllers)
-  and the `web-bridge` live-attach relay.
+- `rayu-backend` is the accounts/billing/admin API and serves Studio's
+  authenticated proxy layer (`studio-*` controllers), OAuth handoff codes, and
+  the `web-bridge` live-attach relay.
 - `rayu-gateway-rust` is where Studio's and the dashboard's *live model
   traffic and credit numbers* actually come from — the general site reads
   usage/credit state from it the same way `rayu-cli` does when a user is on

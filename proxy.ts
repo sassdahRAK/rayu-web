@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import { studioRedirectTarget } from './lib/studioRedirect'
 
 const STUDIO_PREFIX = '/studio'
-const studioEnabled = process.env.NEXT_PUBLIC_STUDIO_ENABLED === 'true'
 
 /**
  * Set on the rewrite /admin/* request so the second proxy pass (rewrites are
@@ -56,6 +56,11 @@ export default async function middleware(req: NextRequest) {
     return NextResponse.next()
   }
 
+  if (pathname === STUDIO_PREFIX || pathname.startsWith(`${STUDIO_PREFIX}/`)) {
+    const target = studioRedirectTarget(pathname, req.nextUrl.search)
+    return NextResponse.redirect(target, 308)
+  }
+
   const isLocalDev =
     hostname === 'localhost' ||
     hostname === '127.0.0.1' ||
@@ -70,17 +75,6 @@ export default async function middleware(req: NextRequest) {
   const { auth } = await import('./auth')
   const authProxy = auth((authReq) => {
     const p = authReq.nextUrl.pathname
-
-    if (p === STUDIO_PREFIX || p.startsWith(`${STUDIO_PREFIX}/`)) {
-      if (!studioEnabled) {
-        return NextResponse.rewrite(new URL('/404', authReq.url))
-      }
-      if (!authReq.auth?.user) {
-        const signIn = new URL('/sign-in', authReq.url)
-        signIn.searchParams.set('next', p)
-        return NextResponse.redirect(signIn)
-      }
-    }
 
     return NextResponse.next()
   })

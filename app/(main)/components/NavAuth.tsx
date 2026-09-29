@@ -13,7 +13,6 @@ import { RAYU_SESSION_KEY } from '@/lib/useRayuToken'
 export default function NavAuth() {
   const { data: session, status } = useSession()
   const loading = status === 'loading'
-  const studioEnabled = process.env.NEXT_PUBLIC_STUDIO_ENABLED === 'true'
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
 
@@ -141,18 +140,16 @@ export default function NavAuth() {
                   <span>Billing &amp; Usage</span>
                 </Link>
 
-                {studioEnabled && (
-                  <a
-                    href="/studio"
-                    onClick={() => setMenuOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
-                  >
-                    <svg className="w-4 h-4 text-[#00d992]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
-                    </svg>
-                    <span>Web Studio</span>
-                  </a>
-                )}
+                <a
+                  href="https://studio.rayucode.com"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
+                >
+                  <svg className="w-4 h-4 text-[#00d992]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+                  </svg>
+                  <span>Web Studio</span>
+                </a>
               </div>
 
               {/* Sign out */}

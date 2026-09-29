@@ -26,9 +26,6 @@
       "@/*": [
         "./*"
       ],
-      "~/*": [
-        "./studio/*"
-      ],
       "@/lib/*": [
         "./lib/*"
       ],
@@ -48,6 +45,7 @@
   "exclude": [
     "node_modules",
     "apps",
-    "packages"
+    "packages",
+    ".next/dev"
   ]
 }

@@ -1,6 +1,37 @@
 import type { Metadata } from 'next'
+import { Space_Grotesk, Inter, JetBrains_Mono } from 'next/font/google'
 import { kTheme } from '@/lib/stores/theme-key'
 import './globals.css'
+
+/**
+ * The site's three type roles:
+ *  - display: Space Grotesk — headings and brand moments. Characterful without
+ *    being loud; its tight apertures read "engineered" next to Inter.
+ *  - sans: Inter — body copy, UI chrome.
+ *  - mono: JetBrains Mono — code, terminal snippets, eyebrow labels. Replaces
+ *    the system mono stack everywhere `font-mono` / var(--font-mono) is used.
+ *
+ * All three only set CSS variables here; globals.css and tailwind.config.js
+ * decide where each role applies, so every page inherits the system at once.
+ */
+const display = Space_Grotesk({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-display',
+  display: 'swap',
+})
+
+const sans = Inter({
+  subsets: ['latin'],
+  variable: '--font-sans',
+  display: 'swap',
+})
+
+const mono = JetBrains_Mono({
+  subsets: ['latin'],
+  variable: '--font-mono',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://rayucode.com'),
@@ -17,9 +48,9 @@ export const metadata: Metadata = {
 }
 
 /**
- * Applies the persisted studio theme before first paint.
+ * Applies the persisted Rayu website theme before first paint.
  *
- * The studio's CSS variables are keyed on :root[data-theme], so without this
+ * The site's CSS variables are keyed on :root[data-theme], so without this
  * the page renders light and flips to dark once the theme store hydrates.
  * This is the inline-script pattern from the Next guide "Preventing flash
  * before hydration": a synchronous <script> in <head> runs during HTML
@@ -48,7 +79,7 @@ export default function WebLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
       </head>
-      <body>{children}</body>
+      <body className={`${display.variable} ${sans.variable} ${mono.variable}`}>{children}</body>
     </html>
   )
 }
