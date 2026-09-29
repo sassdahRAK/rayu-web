@@ -64,7 +64,7 @@ export default function DownloadPage() {
   const cliCommand = CLI_COMMANDS[cliPlatform]
 
   return (
-    <main className="w-full text-slate-100">
+    <main className="relative w-full text-slate-100 overflow-hidden">
       {/* Hero */}
       <section className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 sm:pt-20 pb-16">
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[700px] h-[300px] bg-[#00d992]/[0.07] blur-[140px] rounded-full pointer-events-none -z-10" />
@@ -75,9 +75,9 @@ export default function DownloadPage() {
             <span className="tracking-[2px] uppercase font-semibold text-[11px]">INSTALLATION</span>
           </div>
 
-          <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-normal tracking-[-0.65px] text-white leading-[1.12]">
+          <h1 className="text-[clamp(2rem,5.5vw,3.5rem)] font-normal tracking-[-0.65px] text-white leading-[1.08] sm:leading-[1.12]">
             Get Rayu Running in{' '}
-            <span className="text-[#00d992] underline decoration-[#00d992]/40 underline-offset-8">
+            <span className="text-gradient">
               Under a Minute.
             </span>
           </h1>
@@ -153,7 +153,7 @@ export default function DownloadPage() {
               <button
                 type="button"
                 onClick={() => copy(VSCODE_CLI_COMMAND, 'vscode-cli')}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-[6px] font-mono text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                className={`flex items-center gap-2 min-w-0 max-w-full px-4 py-2.5 rounded-[6px] font-mono text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                   copiedKey === 'vscode-cli'
                     ? 'bg-[#00d992] text-[#101010]'
                     : 'bg-[#1a1a1a] hover:bg-[#222222] text-[#f2f2f2] border border-[#3d3a39] hover:border-[#00d992]/40'
@@ -162,9 +162,9 @@ export default function DownloadPage() {
                 {copiedKey === 'vscode-cli' ? (
                   <span>Copied!</span>
                 ) : (
-                  <span className="text-[#8b949e]">
-                    <span className="text-[#00d992] select-none font-bold">$ </span>
-                    {VSCODE_CLI_COMMAND}
+                  <span className="text-[#8b949e] flex items-center gap-2 min-w-0">
+                    <span className="text-[#00d992] select-none font-bold shrink-0">$ </span>
+                    <span className="truncate">{VSCODE_CLI_COMMAND}</span>
                   </span>
                 )}
               </button>

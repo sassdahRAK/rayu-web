@@ -122,7 +122,7 @@ export default function HomePage() {
   ]
 
   return (
-    <main className="w-full text-slate-100 overflow-hidden">
+    <main className="relative w-full text-slate-100 overflow-hidden">
       {/* Schema.org Structured Data */}
       <script
         type="application/ld+json"
@@ -143,24 +143,31 @@ export default function HomePage() {
         }}
       />
 
-      {/* Ambient background glows */}
-      <div className="absolute top-16 left-1/2 -translate-x-1/2 w-[700px] h-[350px] bg-[#00d992]/[0.07] blur-[140px] rounded-full pointer-events-none -z-10" />
+      {/* Ambient background glows — dual-tone: brand green plus a cool
+          counterpoint, layered at different depths. pointer-events-none and
+          -z-10 so they never interfere with touch targets on mobile. */}
+      <div className="absolute top-16 left-1/2 -translate-x-1/2 w-[280px] sm:w-[420px] lg:w-[700px] h-[220px] sm:h-[300px] lg:h-[350px] bg-[#00d992]/[0.07] blur-[100px] sm:blur-[140px] rounded-full pointer-events-none -z-10" />
+      <div className="absolute top-40 right-[-80px] w-[260px] sm:w-[360px] h-[260px] sm:h-[360px] bg-[#2563eb]/[0.05] blur-[110px] rounded-full pointer-events-none -z-10 hidden sm:block" />
 
       {/* Hero Section */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 sm:pt-14 pb-20 sm:pb-28">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
           {/* Hero Left Column */}
-          <div className="lg:col-span-6 flex flex-col items-start space-y-6">
+          <div className="lg:col-span-6 flex flex-col items-start space-y-6 reveal">
             {/* Engineering Badge */}
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[4px] bg-[#1a1a1a] border border-[#3d3a39] text-xs font-mono text-[#00d992] shadow-sm">
               <span className="w-1.5 h-1.5 rounded-full bg-[#00d992] animate-pulse" />
-              <span className="tracking-[2px] uppercase font-semibold text-[11px]">RAYU {version} // MULTI-PROVIDER AI RUNTIME</span>
+              <span className="tracking-[1.4px] sm:tracking-[2px] uppercase font-semibold text-[10px] sm:text-[11px]">
+                RAYU {version}{' '}
+                <span className="hidden sm:inline">// MULTI-PROVIDER AI RUNTIME</span>
+              </span>
             </div>
 
-            {/* Main Headline */}
-            <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-normal tracking-[-0.65px] text-white leading-[1.12]">
+            {/* Main Headline — one gradient phrase per page, per the design
+                system; scales down cleanly on mobile via the fluid clamp. */}
+            <h1 className="text-[clamp(2.25rem,6vw,3.5rem)] font-normal tracking-[-0.65px] text-white leading-[1.08] sm:leading-[1.12]">
               The Autonomous AI Coding Agent Built for{' '}
-              <span className="text-[#00d992] underline decoration-[#00d992]/40 underline-offset-8">
+              <span className="text-gradient">
                 Software Engineers.
               </span>
             </h1>
@@ -170,18 +177,20 @@ export default function HomePage() {
               Connect any LLM, deploy self-healing multi-agent swarms, orchestrate 600+ MCP tools, and inspect deterministic diffs — right inside your terminal. Zero vendor lock-in. Zero code telemetry.
             </p>
 
-            {/* Action Buttons */}
+            {/* Action Buttons — full-width, 44px+ touch targets on mobile;
+                press feedback via active:scale, gated to 150ms so it stays
+                inside the UI-feedback motion budget. */}
             <div className="flex flex-wrap items-center gap-3.5 w-full pt-2">
               <Link
                 href="/plans"
-                className="px-6 py-3.5 rounded-[6px] bg-[#00d992] hover:bg-[#2fd6a1] text-[#101010] font-semibold text-sm sm:text-base flex items-center justify-center gap-2 transition-all shadow-[0_0_20px_rgba(0,217,146,0.3)] hover:shadow-[0_0_30px_rgba(0,217,146,0.5)] cursor-pointer"
+                className="px-6 py-3.5 rounded-[6px] bg-[#00d992] hover:bg-[#2fd6a1] active:scale-[0.98] transition-all duration-150 text-[#101010] font-semibold text-sm sm:text-base flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(0,217,146,0.3)] hover:shadow-[0_0_30px_rgba(0,217,146,0.5)] cursor-pointer"
               >
                 <span>Start Building Free</span>
-                <span>&rarr;</span>
+                <span aria-hidden="true">&rarr;</span>
               </Link>
               <Link
                 href="/docs"
-                className="px-6 py-3.5 rounded-[6px] bg-[#1a1a1a] hover:bg-[#222222] text-[#f2f2f2] border border-[#3d3a39] hover:border-[#00d992]/40 font-mono font-medium text-sm sm:text-base flex items-center justify-center transition-all cursor-pointer"
+                className="px-6 py-3.5 rounded-[6px] bg-[#1a1a1a] hover:bg-[#222222] active:scale-[0.98] transition-all duration-150 text-[#f2f2f2] border border-[#3d3a39] hover:border-[#00d992]/40 font-mono font-medium text-sm sm:text-base flex items-center justify-center cursor-pointer"
               >
                 Read Documentation
               </Link>

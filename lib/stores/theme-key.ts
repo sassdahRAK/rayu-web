@@ -1,5 +1,5 @@
 /**
- * localStorage key under which the studio persists the user's theme choice.
+ * localStorage key under which the website persists the user's theme choice.
  *
  * Deliberately dependency-free: the server-rendered root layout
  * (app/layout.tsx) inlines a pre-paint script that reads this key, and it must

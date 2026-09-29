@@ -54,10 +54,12 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
               </span>
             </Link>
 
-            {/* Dynamic Version Badge linking to Changelog */}
+            {/* Dynamic Version Badge linking to Changelog — hidden below 420px
+                so the brand row never overflows the smallest phones (the
+                version still appears in the mobile menu's Changelog link). */}
             <Link
               href="/changelog"
-              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#161616] hover:bg-[#202020] border border-[#333333] hover:border-[#00d992]/50 transition-all text-xs font-mono text-[#8b949e] hover:text-[#00d992] group/ver"
+              className="hidden min-[420px]:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#161616] hover:bg-[#202020] border border-[#333333] hover:border-[#00d992]/50 transition-all text-xs font-mono text-[#8b949e] hover:text-[#00d992] group/ver"
               title={`Rayu ${currentVersion} — Click to view Changelog`}
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[#00d992] shadow-[0_0_6px_#00d992] animate-pulse" />
@@ -67,8 +69,11 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
             </Link>
           </div>
 
-          {/* Center: Desktop Navigation Links (Only Models, Install, Pricing, Docs, Changelog) */}
-          <nav className="hidden md:flex items-center gap-1">
+          {/* Center: Desktop Navigation Links (Only Models, Install, Pricing, Docs, Changelog) —
+              lg+ only: at md the row (brand + nav + GitHub stars + auth) exceeds the
+              viewport and pushes page-level horizontal scroll, so md–lg uses the
+              hamburger menu instead. */}
+          <nav className="hidden lg:flex items-center gap-1">
             <Link
               href="/#models"
               className="px-3.5 py-1.5 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-white/[0.04] transition-colors"
@@ -113,7 +118,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="h-9 w-9 flex items-center justify-center rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#161616] transition-colors md:hidden border border-[#333333] cursor-pointer"
+              className="h-9 w-9 flex items-center justify-center rounded-[6px] text-[#bdbdbd] hover:text-white hover:bg-[#161616] transition-colors lg:hidden border border-[#333333] cursor-pointer"
               aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? (
@@ -131,7 +136,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
 
         {/* Mobile Dropdown Panel */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-[#262626] bg-[#101010]/98 backdrop-blur-2xl shadow-2xl px-4 py-4 space-y-4 animate-in fade-in slide-in-from-top-2 duration-150">
+          <div className="lg:hidden border-t border-[#262626] bg-[#101010]/98 backdrop-blur-2xl shadow-2xl px-4 py-4 space-y-4 animate-in fade-in slide-in-from-top-2 duration-150">
             <div className="flex flex-col space-y-1">
               <Link
                 href="/#models"
