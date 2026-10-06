@@ -5,6 +5,7 @@ import Link from 'next/link'
 import HeroTerminal from './components/HeroTerminal'
 import HeroCTA from './components/HeroCTA'
 import PublicModelCatalog from './components/PublicModelCatalog'
+import DragonCanvas from './components/DragonCanvas'
 
 export default function HomePage() {
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null)
@@ -142,6 +143,11 @@ export default function HomePage() {
           }),
         }}
       />
+
+      {/* Interactive wireframe dragon — fixed, transparent, full-page
+          background layer. Roams behind content, follows the cursor,
+          and auto-flies when idle. See DragonCanvas.tsx. */}
+      <DragonCanvas />
 
       {/* Ambient background glows — dual-tone: brand green plus a cool
           counterpoint, layered at different depths. pointer-events-none and
