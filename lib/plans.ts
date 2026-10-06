@@ -1,5 +1,11 @@
 export type PlanAvailability = 'active' | 'coming_soon'
 
+/** A single marketing bullet on the public pricing page. */
+export interface PlanBenefit {
+  text: string
+  included: boolean
+}
+
 export interface Plan {
   id: number
   code: string
@@ -7,6 +13,12 @@ export interface Plan {
   priceCents: number
   availability: PlanAvailability
   limits: Record<string, unknown> | null
+  /**
+   * Public pricing-page marketing copy, editable in the admin dashboard.
+   * `null`/empty → the page falls back to its hardcoded default.
+   */
+  description?: string | null
+  benefits?: PlanBenefit[] | null
 }
 
 export interface PlanView {
