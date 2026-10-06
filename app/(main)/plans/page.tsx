@@ -10,6 +10,17 @@ interface PricingFeature {
   included: boolean
 }
 
+/** Public PAYG config from GET /plans/payg. */
+interface PaygInfo {
+  enabled: boolean
+  creditsPerDollar: number
+  minTopupCents: number
+  description: string | null
+}
+
+/** Shown when the admin has not set a PAYG blurb. */
+const PAYG_DEFAULT_DESC = 'Top up credits anytime — pay only for what you use.'
+
 const PLAN_DESCRIPTIONS: Record<string, string> = {
   free:       'For individuals and side projects.',
   basic:      'Power up your CLI workflow. BYOK with full features.',
@@ -114,8 +125,15 @@ function PricingCard({
     else                   { ctaLabel = 'Get started'; openCheckout = true }
   } else if (isEnterprise) { ctaLabel = 'Contact sales'; ctaHref = 'mailto:sales@rayu.dev?subject=Enterprise%20Plan%20Inquiry' }
 
-  const features = PLAN_FEATURES[plan.code] ?? []
-  const desc = PLAN_DESCRIPTIONS[plan.code] ?? ''
+  // API-first with hardcoded fallback: an empty/missing DB value must never
+  // blank the page mid-migration. Filter out malformed items (e.g. a benefit
+  // with a blank/absent text) so they neither render a stray marker nor
+  // suppress the fallback.
+  const apiFeatures = (plan.benefits ?? []).filter(
+    f => f && typeof f.text === 'string' && f.text.trim(),
+  )
+  const features = apiFeatures.length ? apiFeatures : (PLAN_FEATURES[plan.code] ?? [])
+  const desc = plan.description?.trim() ? plan.description : (PLAN_DESCRIPTIONS[plan.code] ?? '')
 
   return (
     <div
@@ -164,9 +182,9 @@ function PricingCard({
       <div className="mb-5 h-px bg-[color:var(--border)]" />
 
       <ul className="m-0 flex flex-1 list-none flex-col gap-[0.6rem] p-0">
-        {features.map((f) => (
+        {features.map((f, i) => (
           <li
-            key={f.text}
+            key={i}
             className={`flex items-start gap-[0.6rem] text-[0.95rem] leading-[1.4] ${
               f.included ? '' : 'opacity-[0.35] line-through'
             }`}
@@ -198,11 +216,32 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   )
 }
 
+/**
+ * Fetch the public PAYG config. This is fully fault-isolated: ANY failure —
+ * network error, non-ok status, non-JSON body (proxy/captive portal), or a
+ * payload missing the fields we render — resolves to null, so the PAYG
+ * section is simply hidden and the plans fetch is never affected.
+ */
+async function fetchPaygInfo(): Promise<PaygInfo | null> {
+  try {
+    const res = await fetch(apiUrl('/plans/payg'), { cache: 'no-store' })
+    if (!res.ok) return null
+    const info = (await res.json()) as Partial<PaygInfo>
+    const rate = info?.creditsPerDollar
+    if (typeof rate !== 'number' || !Number.isFinite(rate) || rate <= 0) return null
+    return info as PaygInfo
+  } catch {
+    return null
+  }
+}
+
 export default function PlansPage() {
   const [plans, setPlans] = useState<Plan[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [retryCount, setRetry] = useState(0)
+  // PAYG config; null = not loaded / endpoint unavailable → section hidden.
+  const [payg, setPayg] = useState<PaygInfo | null>(null)
   // The plan whose checkout modal is open (null = closed).
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null)
 
@@ -211,14 +250,21 @@ export default function PlansPage() {
     setLoading(true)
     setError(false)
     setPlans([])
+    setPayg(null)
 
     async function load() {
       try {
-        const res = await fetch(apiUrl('/plans'), { cache: 'no-store' })
-        if (!res.ok) { if (!cancelled) setError(true); return }
-        const data = (await res.json()) as Plan[]
+        // PAYG is fetched alongside plans; a failure there only hides the
+        // section — it must never error the whole pricing page.
+        const [plansRes, paygInfo] = await Promise.all([
+          fetch(apiUrl('/plans'), { cache: 'no-store' }),
+          fetchPaygInfo(),
+        ])
+        if (!plansRes.ok) { if (!cancelled) setError(true); return }
+        const data = (await plansRes.json()) as Plan[]
         if (!data.length) { if (!cancelled) setError(true); return }
         if (!cancelled) setPlans(sortPlans(data))
+        if (!cancelled) setPayg(paygInfo)
       } catch {
         if (!cancelled) setError(true)
       } finally {
@@ -303,6 +349,33 @@ export default function PlansPage() {
           ))}
         </div>
       </section>
+
+      {/* Pay As You Go — hidden entirely when disabled or the endpoint is down. */}
+      {payg?.enabled && (
+        <section className="mb-16">
+          <SectionLabel>Pay As You Go</SectionLabel>
+          <div className="mx-auto max-w-[720px] rounded-xl border border-[color:var(--border)] bg-[color:var(--bg2)] px-7 py-8">
+            <h3 className="mb-[0.4rem] text-[1.3rem] font-bold">Top up on demand</h3>
+            <p className="mb-6 text-[0.9rem] text-[color:var(--muted)]">
+              {payg.description?.trim() || PAYG_DEFAULT_DESC}
+            </p>
+            <div className="flex flex-wrap items-baseline gap-x-10 gap-y-3">
+              <div>
+                <span className="text-[2rem] font-black text-white">$1</span>
+                <span className="ml-2 text-[0.95rem] text-[color:var(--muted)]">
+                  = {payg.creditsPerDollar.toLocaleString()} credits
+                </span>
+              </div>
+              {payg.minTopupCents > 0 && (
+                <div className="text-[0.9rem] text-[color:var(--muted)]">
+                  Minimum purchase{' '}
+                  <span className="font-bold text-white">{formatPrice(payg.minTopupCents)}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* In-page checkout modal — sign-in prompt, promo code, KHQR QR,
           and a Telegram support line while the QR is showing. */}

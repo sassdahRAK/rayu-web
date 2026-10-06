@@ -90,6 +90,12 @@ export interface FeatureEntitlement {
   limit?: number | null
 }
 
+/** A single marketing bullet on the public pricing page. */
+export interface PlanBenefitView {
+  text: string
+  included: boolean
+}
+
 export interface PlanAdminView {
   id: number
   code: string
@@ -116,6 +122,12 @@ export interface PlanAdminView {
    * (hosted_models.allowedPlanCodes) but edited here as a per-plan checklist.
    */
   allowedModelCodes: string[]
+  /**
+   * Public pricing-page marketing copy. `null` → the public page falls back
+   * to its hardcoded default for this plan.
+   */
+  description: string | null
+  benefits: PlanBenefitView[] | null
 }
 
 /** A hosted model as it appears in the plan model-access checklist. */
@@ -989,6 +1001,8 @@ export interface AppSettings {
    * /admin/users/:id/credits/* routes reject with 400.
    */
   maxAdminCreditGrant: number
+  /** Public Pay As You Go blurb. `null`/empty → the page uses its default. */
+  paygDescription: string | null
 }
 
 export interface ProjectionModel {

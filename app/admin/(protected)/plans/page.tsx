@@ -20,6 +20,7 @@ import {
   FeatureCatalogItem,
   FeatureEntitlement,
   PlanAdminView,
+  PlanBenefitView,
   PlanModelOption,
   PlansResponse,
 } from '../../types'
@@ -41,6 +42,8 @@ import {
   Zap,
   CheckCircle2,
   Info,
+  Globe,
+  Trash2,
 } from 'lucide-react'
 
 export default function PlansAndCreditsPage() {
@@ -105,6 +108,41 @@ export default function PlansAndCreditsPage() {
   function patchSettings(patch: Partial<AppSettings>) {
     setSettings((prev) => (prev ? { ...prev, ...patch } : prev))
   }
+  function patchBenefit(code: string, index: number, patch: Partial<PlanBenefitView>) {
+    setPlans((prev) =>
+      prev.map((p) =>
+        p.code === code
+          ? { ...p, benefits: (p.benefits ?? []).map((b, i) => (i === index ? { ...b, ...patch } : b)) }
+          : p,
+      ),
+    )
+  }
+  function addBenefit(code: string) {
+    setPlans((prev) =>
+      prev.map((p) =>
+        p.code === code ? { ...p, benefits: [...(p.benefits ?? []), { text: '', included: true }] } : p,
+      ),
+    )
+  }
+  function removeBenefit(code: string, index: number) {
+    setPlans((prev) =>
+      prev.map((p) =>
+        p.code === code ? { ...p, benefits: (p.benefits ?? []).filter((_, i) => i !== index) } : p,
+      ),
+    )
+  }
+  function moveBenefit(code: string, index: number, dir: -1 | 1) {
+    setPlans((prev) =>
+      prev.map((p) => {
+        if (p.code !== code) return p
+        const list = [...(p.benefits ?? [])]
+        const target = index + dir
+        if (target < 0 || target >= list.length) return p
+        ;[list[index], list[target]] = [list[target], list[index]]
+        return { ...p, benefits: list }
+      }),
+    )
+  }
 
   async function savePlan(plan: PlanAdminView) {
     setSavingCode(plan.code)
@@ -122,6 +160,8 @@ export default function PlansAndCreditsPage() {
           creditsPer5hPercent: plan.creditsPer5hPercent,
           topUpEnabled: plan.topUpEnabled,
           features: plan.features,
+          description: plan.description ?? undefined,
+          benefits: plan.benefits ?? undefined,
         }),
       })
       if (!res.ok) {
@@ -166,6 +206,7 @@ export default function PlansAndCreditsPage() {
         assumedUsagePercent: settings.assumedUsagePercent,
         infraCostCentsPerUser: settings.infraCostCentsPerUser,
         maxAdminCreditGrant: settings.maxAdminCreditGrant,
+        paygDescription: settings.paygDescription ?? undefined,
       }),
     })
     const detail = res.ok ? '' : await errorText(res)
@@ -385,6 +426,99 @@ export default function PlansAndCreditsPage() {
               </Field>
             </div>
 
+            {/* Public Pricing Page copy */}
+            <div>
+              <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200 mb-3">
+                <Globe className="w-4 h-4 text-emerald-400" />
+                <span>Public Pricing Page</span>
+              </div>
+              <div className="space-y-4">
+                <Field label="Description">
+                  <textarea
+                    className="admin-input font-sans text-sm w-full min-h-16 resize-y"
+                    placeholder="Short marketing line shown under the plan name"
+                    maxLength={500}
+                    value={plan.description ?? ''}
+                    onChange={(e) => patchPlan(plan.code, { description: e.target.value })}
+                  />
+                  <div className="text-[10px] text-slate-500 text-right mt-0.5 font-mono">
+                    {(plan.description ?? '').length}/500
+                  </div>
+                </Field>
+
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="admin-field-label">Benefits</span>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors"
+                      onClick={() => addBenefit(plan.code)}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add benefit</span>
+                    </button>
+                  </div>
+
+                  {(plan.benefits ?? []).length === 0 ? (
+                    <div className="text-[11px] font-mono text-slate-500">
+                      No benefits — the public page falls back to its default list.
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      {(plan.benefits ?? []).map((b, i, arr) => (
+                        <div key={i} className="flex items-center gap-2">
+                          <label
+                            className="flex items-center gap-2 cursor-pointer flex-shrink-0"
+                            title={b.included ? 'Shown as included' : 'Shown as excluded'}
+                          >
+                            <input
+                              type="checkbox"
+                              className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                              checked={b.included}
+                              onChange={(e) => patchBenefit(plan.code, i, { included: e.target.checked })}
+                            />
+                          </label>
+                          <input
+                            className="admin-input font-sans text-sm flex-1 min-w-0"
+                            placeholder="Benefit text"
+                            maxLength={191}
+                            value={b.text}
+                            onChange={(e) => patchBenefit(plan.code, i, { text: e.target.value })}
+                          />
+                          <button
+                            type="button"
+                            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                            disabled={i === 0}
+                            onClick={() => moveBenefit(plan.code, i, -1)}
+                            title="Move up"
+                          >
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                            disabled={i === arr.length - 1}
+                            onClick={() => moveBenefit(plan.code, i, 1)}
+                            title="Move down"
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
+                            onClick={() => removeBenefit(plan.code, i)}
+                            title="Remove benefit"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
             {/* Features Entitlements */}
             <div>
               <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200 mb-3">
@@ -589,6 +723,19 @@ export default function PlansAndCreditsPage() {
             </div>
           </Field>
         </div>
+
+        <Field label="Public PAYG Blurb">
+          <textarea
+            className="admin-input font-sans text-sm w-full min-h-16 resize-y"
+            placeholder="Top up credits anytime — pay only for what you use."
+            maxLength={500}
+            value={settings.paygDescription ?? ''}
+            onChange={(e) => patchSettings({ paygDescription: e.target.value })}
+          />
+          <div className="text-[11px] font-mono text-slate-400 mt-1">
+            Shown on the public Pay As You Go section. Leave blank to use the default blurb.
+          </div>
+        </Field>
 
         {msg.__settings && (
           <div>
