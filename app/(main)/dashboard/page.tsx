@@ -291,7 +291,40 @@ export default function DashboardPage() {
     }
   }
 
-  if (status === 'unauthenticated') {
+  // Auth here is a valid `rayu_session` in localStorage (see lib/useRayuToken):
+  // an email/password user has one but no NextAuth cookie, so NextAuth's
+  // `unauthenticated` status must NOT gate this page. Wait for the session
+  // lookup to resolve, then only gate on the actual Rayu token.
+  if (status === 'loading') {
+    return (
+      <main className="relative z-[2] mx-auto max-w-4xl px-6 py-20">
+        <p className="text-center text-[var(--muted)] font-mono text-sm">Loading…</p>
+      </main>
+    )
+  }
+
+  if (authError) {
+    return (
+      <main className="relative z-[2] mx-auto max-w-4xl px-6 py-20">
+        <div className="rounded-2xl border border-[rgba(255,51,102,0.3)] bg-[rgba(255,51,102,0.05)] p-8 text-center shadow-2xl">
+          <div className="w-12 h-12 rounded-xl bg-[rgba(255,51,102,0.1)] border border-[rgba(255,51,102,0.3)] flex items-center justify-center text-[var(--red)] mx-auto mb-4">
+            <AlertCircle size={24} />
+          </div>
+          <h1 className="text-xl font-bold text-white mb-2 font-sans">Authentication Error</h1>
+          <p className="text-sm font-mono text-[var(--red)] mb-6">{authError}</p>
+          <Link
+            href="/sign-in"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/10 transition-colors"
+          >
+            <span>Try signing in again</span>
+            <ArrowRight size={13} />
+          </Link>
+        </div>
+      </main>
+    )
+  }
+
+  if (!token) {
     return (
       <main className="relative z-[2] mx-auto max-w-4xl px-6 py-20">
         <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg2)] p-8 sm:p-12 text-center shadow-2xl">
@@ -313,27 +346,6 @@ export default function DashboardPage() {
           >
             <span>Sign In to Continue</span>
             <ArrowRight size={14} />
-          </Link>
-        </div>
-      </main>
-    )
-  }
-
-  if (authError) {
-    return (
-      <main className="relative z-[2] mx-auto max-w-4xl px-6 py-20">
-        <div className="rounded-2xl border border-[rgba(255,51,102,0.3)] bg-[rgba(255,51,102,0.05)] p-8 text-center shadow-2xl">
-          <div className="w-12 h-12 rounded-xl bg-[rgba(255,51,102,0.1)] border border-[rgba(255,51,102,0.3)] flex items-center justify-center text-[var(--red)] mx-auto mb-4">
-            <AlertCircle size={24} />
-          </div>
-          <h1 className="text-xl font-bold text-white mb-2 font-sans">Authentication Error</h1>
-          <p className="text-sm font-mono text-[var(--red)] mb-6">{authError}</p>
-          <Link
-            href="/sign-in"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/10 transition-colors"
-          >
-            <span>Try signing in again</span>
-            <ArrowRight size={13} />
           </Link>
         </div>
       </main>

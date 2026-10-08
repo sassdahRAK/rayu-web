@@ -3,7 +3,7 @@
 import { signIn, useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { RAYU_SESSION_KEY } from '@/lib/useRayuToken'
 
@@ -16,6 +16,20 @@ interface ReferralPreview {
   referrerName?: string | null
 }
 
+/**
+ * Look a code up via the public preview endpoint. Returns null when the
+ * endpoint is unavailable or the code is not recognized — callers treat a
+ * null/invalid result as "no referral", never as a hard failure.
+ */
+async function previewReferral(code: string): Promise<ReferralPreview | null> {
+  try {
+    const res = await fetch(apiUrl(`/referrals/preview/${encodeURIComponent(code)}`))
+    return res.ok ? ((await res.json()) as ReferralPreview) : null
+  } catch {
+    return null
+  }
+}
+
 function SignUpInner() {
   const { data: session, status } = useSession()
   const router = useRouter()
@@ -25,45 +39,83 @@ function SignUpInner() {
   const [displayName, setDisplayName] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  // Invite actually applied (validated via the public preview endpoint):
-  // the code is sent with registration, the name feeds the banner.
-  const [referral, setReferral] = useState<{ code: string; name: string | null } | null>(null)
-  // True once the preview lookup settled — the OAuth exchange waits for it so
-  // the referral code is never raced.
+  // Manual "Referral code" field — pre-filled from a ?ref link / stored code,
+  // then freely editable so a user can also type a code by hand.
+  const [refInput, setRefInput] = useState('')
+  // Inline feedback for the field. An unrecognized code is still submitted
+  // (the backend is fail-open) but flagged so the user can correct it.
+  const [refStatus, setRefStatus] = useState<'idle' | 'checking' | 'valid' | 'invalid'>('idle')
+  const [referrerName, setReferrerName] = useState<string | null>(null)
+  // Latest code to submit — the typed value is the most recent intent, so it
+  // wins over any ?ref/stored code. Held in a ref so typing never re-fires the
+  // one-shot OAuth exchange below.
+  const referralCode = refInput.trim().toUpperCase()
+  const referralCodeRef = useRef('')
+  // True once the ?ref/stored code has been loaded — the OAuth exchange waits
+  // for it so a link-borne code is never raced.
   const [refReady, setRefReady] = useState(false)
 
-  // Pick up ?ref= (URL wins over a previously stored code), persist it, then
-  // validate it publicly. A dead code is discarded so it is never sent along
-  // with the signup — an invalid referral must never block signing up.
+  // Keep the submit/OAuth code in a ref so the OAuth exchange below fires once
+  // and is not re-run on every keystroke.
+  useEffect(() => {
+    referralCodeRef.current = referralCode
+  }, [referralCode])
+
+  // Pick up ?ref= (URL wins over a previously stored code) and hand it to the
+  // field. The link-borne code is uppercased for storage so later comparisons
+  // (and its inline validation) line up with the backend's normalization.
   useEffect(() => {
     const urlCode = search.get('ref')?.trim()
-    if (urlCode) localStorage.setItem(REFERRAL_CODE_KEY, urlCode)
-    const code = urlCode || localStorage.getItem(REFERRAL_CODE_KEY)?.trim() || ''
+    if (urlCode) localStorage.setItem(REFERRAL_CODE_KEY, urlCode.toUpperCase())
+    const code = (urlCode || localStorage.getItem(REFERRAL_CODE_KEY)?.trim() || '').toUpperCase()
+    if (code) setRefInput(code)
+    setRefReady(true)
+  }, [search])
+
+  // Persist the raw typed code on every change, decoupled from validation. The
+  // store must reflect the user's latest intent immediately — it must NOT wait
+  // for the 500ms preview below: a code typed and then used (e.g. the Google
+  // button clicked before the debounce resolves) still survives the OAuth
+  // round-trip, and a code typed after an earlier validated one replaces it
+  // instead of being shadowed by that stale value. An unvalidated — even
+  // invalid — code is stored on purpose; the backend is fail-open. Clearing the
+  // field clears the stored code.
+  useEffect(() => {
+    const code = refInput.trim().toUpperCase()
+    if (code) localStorage.setItem(REFERRAL_CODE_KEY, code)
+    else localStorage.removeItem(REFERRAL_CODE_KEY)
+  }, [refInput])
+
+  // Validate the field's code (debounced) purely for inline feedback. This is
+  // the single validation path for both link-borne and hand-typed codes; it no
+  // longer reads or writes localStorage (persistence is handled above).
+  useEffect(() => {
+    const code = refInput.trim().toUpperCase()
     if (!code) {
-      setRefReady(true)
+      setRefStatus('idle')
+      setReferrerName(null)
       return
     }
+    setRefStatus('checking')
     let cancelled = false
-    void (async () => {
-      try {
-        const res = await fetch(apiUrl(`/referrals/preview/${encodeURIComponent(code)}`))
-        const preview = res.ok ? ((await res.json()) as ReferralPreview) : null
+    const timer = setTimeout(() => {
+      void (async () => {
+        const preview = await previewReferral(code)
         if (cancelled) return
         if (preview?.valid) {
-          setReferral({ code, name: preview.referrerName ?? null })
-        } else if (localStorage.getItem(REFERRAL_CODE_KEY) === code) {
-          localStorage.removeItem(REFERRAL_CODE_KEY)
+          setReferrerName(preview.referrerName ?? null)
+          setRefStatus('valid')
+        } else {
+          setReferrerName(null)
+          setRefStatus('invalid')
         }
-      } catch {
-        // Preview unavailable — continue without a code; signup comes first.
-      } finally {
-        if (!cancelled) setRefReady(true)
-      }
-    })()
+      })()
+    }, 500)
     return () => {
       cancelled = true
+      clearTimeout(timer)
     }
-  }, [search])
+  }, [refInput])
 
   useEffect(() => {
     if (!refReady) return
@@ -74,7 +126,7 @@ function SignUpInner() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         idToken: session.idToken,
-        ...(referral ? { referralCode: referral.code } : {}),
+        ...(referralCodeRef.current ? { referralCode: referralCodeRef.current } : {}),
       }),
     })
       .then(async (res) => {
@@ -91,7 +143,7 @@ function SignUpInner() {
       })
       .catch((err) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setLoading(false))
-  }, [status, session, router, refReady, referral])
+  }, [status, session, router, refReady])
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -105,7 +157,7 @@ function SignUpInner() {
           email,
           password,
           displayName: displayName || undefined,
-          referralCode: referral?.code,
+          referralCode: referralCode || undefined,
         }),
       })
       if (!res.ok) {
@@ -128,11 +180,11 @@ function SignUpInner() {
       <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
         <h1 className="mb-6">Create your Rayu account</h1>
 
-        {referral && (
+        {refStatus === 'valid' && (
           <div className="mb-6 px-[0.9rem] py-[0.7rem] border border-[var(--border-bright)] rounded-md bg-[var(--green-glow)] text-[0.88rem]">
-            {referral.name ? (
+            {referrerName ? (
               <>
-                Invited by <strong>{referral.name}</strong> — you&apos;ll get free credits when you
+                Invited by <strong>{referrerName}</strong> — you&apos;ll get free credits when you
                 sign up.
               </>
             ) : (
@@ -177,6 +229,30 @@ function SignUpInner() {
             required
             className="px-[0.9rem] py-[0.7rem]"
           />
+          <input
+            type="text"
+            placeholder="Referral code (optional)"
+            aria-label="Referral code (optional)"
+            value={refInput}
+            onChange={(e) => setRefInput(e.target.value.toUpperCase())}
+            autoComplete="off"
+            spellCheck={false}
+            className="px-[0.9rem] py-[0.7rem]"
+          />
+          {refStatus === 'valid' && (
+            <p className="text-[0.85rem] text-[var(--green)] -mt-2">
+              {referrerName ? (
+                <>
+                  Invited by <strong>{referrerName}</strong>
+                </>
+              ) : (
+                'Referral code applied'
+              )}
+            </p>
+          )}
+          {refStatus === 'invalid' && (
+            <p className="text-[0.85rem] text-[var(--muted)] -mt-2">Code not recognized</p>
+          )}
           {error && <p className="text-[var(--red)] text-[0.9rem]">{error}</p>}
           <button
             type="submit"

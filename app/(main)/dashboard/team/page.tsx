@@ -49,7 +49,21 @@ export default function TeamPage() {
   const cardClass =
     "relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]"
 
-  if (status === 'unauthenticated') {
+  // Auth here is a valid `rayu_session` in localStorage (see lib/useRayuToken):
+  // an email/password user has one but no NextAuth cookie, so NextAuth's
+  // `unauthenticated` status must NOT gate this page. Wait for the session
+  // lookup to resolve, then only gate on the actual Rayu token.
+  if (status === 'loading') {
+    return (
+      <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
+        <span className="font-['Times_New_Roman',monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">TEAM</span>
+        <h1 className="mt-2">Teams</h1>
+        <p className="opacity-60">Loading…</p>
+      </main>
+    )
+  }
+
+  if (!token) {
     return (
       <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
         <span className="font-['Times_New_Roman',monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">TEAM</span>
