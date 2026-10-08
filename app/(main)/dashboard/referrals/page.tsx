@@ -71,12 +71,16 @@ export default function ReferralsPage() {
     }
   }
 
-  if (status === 'unauthenticated') {
+  // Authenticate the same way /dashboard does: a valid `rayu_session` in
+  // localStorage is sufficient. NextAuth's `unauthenticated` status must NOT
+  // gate this page — an email/password user holds a Rayu session but has no
+  // NextAuth cookie, and would otherwise be wrongly told to sign in.
+  if (status === 'loading') {
     return (
       <main className="container">
         <span className="section-eyebrow">REFERRALS</span>
         <h1 style={{ marginTop: '0.5rem' }}>Invite friends, earn credits</h1>
-        <p style={{ opacity: 0.6 }}>Please sign in to view your referrals.</p>
+        <p style={{ opacity: 0.5 }}>Loading…</p>
       </main>
     )
   }
@@ -86,6 +90,15 @@ export default function ReferralsPage() {
         <span className="section-eyebrow">REFERRALS</span>
         <h1 style={{ marginTop: '0.5rem' }}>Invite friends, earn credits</h1>
         <p style={{ color: 'var(--red)' }}>{authError}</p>
+      </main>
+    )
+  }
+  if (!token) {
+    return (
+      <main className="container">
+        <span className="section-eyebrow">REFERRALS</span>
+        <h1 style={{ marginTop: '0.5rem' }}>Invite friends, earn credits</h1>
+        <p style={{ opacity: 0.6 }}>Please sign in to view your referrals.</p>
       </main>
     )
   }
@@ -198,7 +211,12 @@ export default function ReferralsPage() {
                               Rewarded
                             </span>
                           ) : (
-                            <span className="badge">Signed up</span>
+                            <>
+                              <span className="badge">Signed up</span>
+                              <div style={{ marginTop: '0.35rem', fontSize: '0.72rem', opacity: 0.45 }}>
+                                Reward when they make their first paid plan purchase.
+                              </div>
+                            </>
                           )}
                         </td>
                         <td style={{ fontFamily: 'DM Mono, monospace' }}>

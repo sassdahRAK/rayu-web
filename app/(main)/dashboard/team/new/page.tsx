@@ -64,7 +64,21 @@ export default function NewTeamPage() {
   const eyebrowClass =
     "font-['Times_New_Roman',monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]"
 
-  if (status === 'unauthenticated') {
+  // Auth here is a valid `rayu_session` in localStorage (see lib/useRayuToken):
+  // an email/password user has one but no NextAuth cookie, so NextAuth's
+  // `unauthenticated` status must NOT gate this page. Wait for the session
+  // lookup to resolve, then only gate on the actual Rayu token.
+  if (status === 'loading') {
+    return (
+      <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
+        <span className={eyebrowClass}>TEAM</span>
+        <h1 className="mt-2">Create a team</h1>
+        <p className="opacity-60">Loading…</p>
+      </main>
+    )
+  }
+
+  if (!token) {
     return (
       <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
         <span className={eyebrowClass}>TEAM</span>

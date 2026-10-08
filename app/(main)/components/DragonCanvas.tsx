@@ -3,16 +3,36 @@
 import { useEffect, useRef } from 'react'
 
 /**
- * Interactive wireframe dragon, extracted from the portfolio's
- * DragonVisualization — dragon only (no text-collision layout).
+ * Interactive wireframe dragon that roams the landing page as a transparent
+ * fixed background layer, ported from the portfolio's DragonVisualization
+ * (Rayu_Portfolio/version_dragon).
  *
- * Renders a fixed, full-page, transparent canvas at -z-10: the dragon
- * roams the page background, follows the visitor's cursor, and
- * auto-flies a lazy figure-eight when there is no pointer input.
- * pointer-events-none so it never blocks touch targets.
+ * What it draws (all geometry preserved from the original):
+ *  - the dragon itself (cross-sectional rings, longitudinal wires, diagonal
+ *    bracing, dorsal fin spines, clawed limbs, head wireframe + eye, swaying
+ *    whiskers, tail fin, tail particles, smoothed head angle, mouse/touch
+ *    follow and idle figure-eight auto-flight).
  *
- * Brand note: stroke palette uses the rayu-web green (#00d992) and its
- * lighter hover tone (#2fd6a1) instead of the original orange.
+ * What it does to the page:
+ *  - there is NO canvas text any more. Instead, the dragon's collision nodes
+ *    drive the REAL landing-page DOM elements with a faithful port of the
+ *    source's word-dodging solver (DragonVisualization's updateAndDrawText):
+ *    nearby headings, cards, buttons and the installer box slide HORIZONTALLY
+ *    out of the dragon's exclusion intervals while a neighbour-coupling pass
+ *    shoves the rest of the row along like a chain, then everything glides home
+ *    when the dragon passes. Displacement is written to the independent CSS
+ *    `translate` property (never `transform`) so the page's own entrance
+ *    animations, hover transforms and 3D/compositing state are untouched.
+ *
+ * Adaptations for this repo, all deliberate:
+ *  - This is a page BACKGROUND, not a takeover. The canvas stays
+ *    `fixed inset-0 pointer-events-none -z-10` and aria-hidden; there is no
+ *    opaque #0a0a0a fill (only clearRect) so the page's own background shows
+ *    through, and the canvas is never interactive.
+ *  - Brand palette: green (#00d992 / #2fd6a1) instead of the original orange.
+ *  - Touch listeners are passive — the original preventDefault()s global
+ *    touch events, which would break mobile scrolling on a content page.
+ *  - The original's "SHAHNAB" footer markup is intentionally not copied.
  */
 export default function DragonCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -33,6 +53,8 @@ export default function DragonCanvas() {
       canvas.height = height * dpr
       canvas.style.width = `${width}px`
       canvas.style.height = `${height}px`
+      // setTransform (not scale) so repeated calls on resize do not
+      // compound the DPR scale — the original's ctx.scale is buggy here.
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     }
     sizeCanvas()
@@ -93,11 +115,15 @@ export default function DragonCanvas() {
         width = window.innerWidth
         height = window.innerHeight
         sizeCanvas()
+        // Viewport class can change (mobile <-> desktop), so re-collect the
+        // elements worth pushing and re-evaluate the displacement budget.
+        discoverTargets()
       }, 200)
     }
     window.addEventListener('resize', handleResize)
 
     let time = 0
+    let collisionNodes: { x: number; y: number; radius: number }[] = []
     let particles: {
       x: number
       y: number
@@ -110,6 +136,7 @@ export default function DragonCanvas() {
     let smoothHeadAngle = segments[0].angle
 
     const drawDragon = () => {
+      collisionNodes = []
       if (!hasActiveTouch && !hasMouseInput) {
         autoAngle += 0.008
         baseTargetX = width * 0.5 + Math.sin(autoAngle * 1.1) * width * 0.38
@@ -186,6 +213,12 @@ export default function DragonCanvas() {
         rightPoints.push({ x: seg.x - nx * vw, y: seg.y - ny * vw })
         centerPoints.push({ x: seg.x, y: seg.y })
         dorsalPts.push({ x: seg.x + nx * (bw + dh), y: seg.y + ny * (bw + dh) })
+
+        // Collision seeds for the DOM-displacement pass. A node is pushed for
+        // every segment here (~120 per frame), and the displacement solver
+        // consumes all of them; the exclusion builder merges overlapping
+        // intervals, keeping the work cheap. Body radius plus a small padding.
+        collisionNodes.push({ x: seg.x, y: seg.y, radius: Math.max(bw, vw) + 14 })
       }
 
       ctx.save()
@@ -675,12 +708,365 @@ export default function DragonCanvas() {
       ctx.restore()
     }
 
+    // --- DOM displacement --------------------------------------------------
+    //
+    // Faithful port of the source's word-dodging solver (DragonVisualization's
+    // updateAndDrawText) onto REAL page elements.
+    //
+    // The source treated each row of words as a 1-D line: the dragon's
+    // collision nodes carve exclusion intervals out of the line, and a
+    // relaxation solver evicts words from those intervals while a two-pass
+    // neighbour coupling shoves the rest of the row along like a chain. Words
+    // slide horizontally only and glide back to their home x when the dragon
+    // leaves. There is no radial scatter and no magnitude cap — an element
+    // moves exactly as far as eviction + coupling require.
+    //
+    // Here a "line" becomes a row of DOM elements (ones whose home y-extents
+    // overlap) and a "word" becomes one element, whose home-left and width
+    // stand in for the word's baseX and width. Because `isTitle` and the
+    // y-extent are per element (a row can mix an H2 with a card), exclusion
+    // intervals are computed per element; for a uniform row this is identical
+    // to the source's per-line exclusion set.
+    //
+    // No IntersectionObserver: the tracked set is small (~40 targets) and a
+    // cheap per-frame rect-bounds check already skips off-screen elements, so
+    // re-reading every tracked rect each frame is simpler and cheaper than
+    // maintaining a visible set, and it makes teardown trivial.
+    //
+    // Offsets are written to the independent CSS `translate` property, never
+    // `transform`, so the page's own entrance keyframes and hover transforms
+    // are not clobbered (they compose independently). Elements whose CSS
+    // `transition-property` is `all` (or explicitly includes `translate`) WOULD
+    // animate those per-frame writes into a laggy rubber-band, so for those we
+    // temporarily set `transition: none` while displaced and restore it at rest.
+
+    type DisplaceTarget = {
+      el: HTMLElement
+      // Current applied horizontal offset, in px (0 = at rest).
+      x: number
+      // True when this element's CSS transition would animate `translate`.
+      coversTranslate: boolean
+    }
+
+    // Per-frame view of one visible target: the geometry the solver needs, its
+    // exclusion intervals, and the solver's scratch target position. Positions
+    // here are ABSOLUTE page x (the source's baseX/targetX), not offsets.
+    type TargetInfo = {
+      t: DisplaceTarget
+      top: number
+      bottom: number
+      homeLeft: number
+      width: number
+      isTitle: boolean
+      exclusions: { start: number; end: number }[]
+      targetX: number
+    }
+
+    let targets: DisplaceTarget[] = []
+
+    const isMobile = () => width < 768
+    const maxTargets = () => (isMobile() ? 20 : 120)
+
+    // Clearance kept between an evicted element and the dragon's exclusion
+    // interval. The source measured ctx.measureText(' '); for DOM we use 8px
+    // (titles get none, exactly like the source). Neighbour coupling does NOT
+    // use this — it uses each pair's natural home gap (see the row solver) so
+    // rows can return to rest.
+    const MIN_SPACE = 8
+    // Two elements share a row when their home y-extents overlap by at least
+    // this tolerance (keeps cards that share a CSS row together).
+    const ROW_TOLERANCE = 8
+
+    // Atomic elements only — never whole sections (displacing a section looks
+    // broken). `querySelectorAll` returns document order, so ancestors come
+    // first and the dedupe below keeps the OUTERMOST match, which prevents an
+    // inner button/heading from double-moving relative to its card.
+    const ELEMENT_SELECTOR = [
+      'h1',
+      'h1 + p',
+      'h2',
+      '.reveal > div:first-child', // hero engineering badge
+      '.max-w-xl', // HeroCTA installer box
+      'a[href="/plans"]',
+      'a[href="/docs"]',
+      '.group', // stat / feature / testimonial cards
+      'button', // architecture steps, FAQ rows, install tabs
+    ].join(',')
+
+    const transitionCoversTranslate = (el: HTMLElement) => {
+      const prop = window.getComputedStyle(el).transitionProperty
+      if (prop === 'all') return true
+      return prop.split(',').some((p) => p.trim() === 'translate')
+    }
+
+    const discoverTargets = () => {
+      // Release anything currently displaced before re-collecting.
+      for (const t of targets) {
+        t.el.style.translate = ''
+        t.el.style.transition = ''
+      }
+      targets = []
+
+      const root = document.querySelector('main')
+      if (!root) return
+
+      const accepted: HTMLElement[] = []
+      const candidates = root.querySelectorAll<HTMLElement>(ELEMENT_SELECTOR)
+      for (let i = 0; i < candidates.length; i++) {
+        const el = candidates[i]
+        const tag = el.tagName
+        if (tag === 'CANVAS' || tag === 'SCRIPT' || tag === 'SECTION') continue
+        // Skip nodes React has already swapped out of the document.
+        if (!el.isConnected) continue
+        const rect = el.getBoundingClientRect()
+        if (rect.width < 8 || rect.height < 8) continue
+        // Keep outermost only (see selector comment above).
+        if (accepted.some((a) => a.contains(el))) continue
+        accepted.push(el)
+        if (accepted.length >= maxTargets()) break
+      }
+
+      targets = accepted.map((el) => ({
+        el,
+        x: 0,
+        coversTranslate: transitionCoversTranslate(el),
+      }))
+    }
+
+    // Merged exclusion intervals for one element: for every dragon collision
+    // node, project a horizontal interval at the element's y-band, then merge
+    // overlapping intervals (merge gap 40px, as in the source).
+    const buildExclusions = (
+      top: number,
+      bottom: number,
+      isTitle: boolean
+    ): { start: number; end: number }[] => {
+      const pad = isTitle ? 30 : 15
+      const raw: { start: number; end: number }[] = []
+      // Consume ALL collision nodes (the source did) — 120 nodes across ~40
+      // targets is trivially cheap.
+      for (let i = 0; i < collisionNodes.length; i++) {
+        const node = collisionNodes[i]
+        const r = node.radius + pad
+        // Distance from node.y to the element's y-band: 0 inside, else the gap
+        // to the nearest edge. Reduces to |node.y - center| for thin lines.
+        let dy = 0
+        if (node.y < top) dy = top - node.y
+        else if (node.y > bottom) dy = node.y - bottom
+        if (dy < r) {
+          const dx = Math.sqrt(r * r - dy * dy)
+          raw.push({ start: node.x - dx, end: node.x + dx })
+        }
+      }
+      if (raw.length === 0) return raw
+      raw.sort((a, b) => a.start - b.start)
+      const merged: { start: number; end: number }[] = []
+      let current = raw[0]
+      for (let i = 1; i < raw.length; i++) {
+        if (raw[i].start <= current.end + 40) {
+          current.end = Math.max(current.end, raw[i].end)
+        } else {
+          merged.push(current)
+          current = raw[i]
+        }
+      }
+      merged.push(current)
+      return merged
+    }
+
+    const updateDomDisplacement = () => {
+      if (targets.length === 0 || collisionNodes.length === 0) return
+
+      const maxIter = isMobile() ? 30 : 100
+
+      // 1. Collect the visible targets and their home geometry. Iterate
+      //    backwards so a detached node can be spliced out in place.
+      const visible: TargetInfo[] = []
+      for (let i = targets.length - 1; i >= 0; i--) {
+        const t = targets[i]
+
+        // Detached: React replaced this node, so its rect is all zeros (which
+        // would sail through the off-screen cull). Release it and drop it.
+        if (!t.el.isConnected) {
+          t.el.style.translate = ''
+          t.el.style.transition = ''
+          targets.splice(i, 1)
+          continue
+        }
+
+        const rect = t.el.getBoundingClientRect()
+
+        // Off-screen: release to rest and skip the physics.
+        if (
+          rect.bottom < -40 ||
+          rect.top > height + 40 ||
+          rect.right < -40 ||
+          rect.left > width + 40
+        ) {
+          if (t.x !== 0) {
+            t.x = 0
+            t.el.style.translate = ''
+            if (t.coversTranslate) t.el.style.transition = ''
+          }
+          continue
+        }
+
+        // getBoundingClientRect already includes the offset we applied last
+        // frame; subtract it back out (x only now) to recover the home left.
+        const homeLeft = rect.left - t.x
+        const isTitle = t.el.tagName === 'H1' || t.el.tagName === 'H2'
+        visible.push({
+          t,
+          top: rect.top,
+          bottom: rect.bottom,
+          homeLeft,
+          width: rect.width,
+          isTitle,
+          exclusions: buildExclusions(rect.top, rect.bottom, isTitle),
+          targetX: homeLeft,
+        })
+      }
+
+      if (visible.length === 0) return
+
+      // 2. Group into rows by overlapping home y-extents. Union-find so a chain
+      //    of overlapping elements collapses into a single row.
+      const n = visible.length
+      const parent = visible.map((_, i) => i)
+      const find = (i: number): number => {
+        while (parent[i] !== i) {
+          parent[i] = parent[parent[i]]
+          i = parent[i]
+        }
+        return i
+      }
+      for (let i = 0; i < n; i++) {
+        for (let j = i + 1; j < n; j++) {
+          if (
+            visible[i].top < visible[j].bottom + ROW_TOLERANCE &&
+            visible[j].top < visible[i].bottom + ROW_TOLERANCE
+          ) {
+            const ri = find(i)
+            const rj = find(j)
+            if (ri !== rj) parent[rj] = ri
+          }
+        }
+      }
+      const rows = new Map<number, TargetInfo[]>()
+      for (let i = 0; i < n; i++) {
+        const root = find(i)
+        const row = rows.get(root)
+        if (row) row.push(visible[i])
+        else rows.set(root, [visible[i]])
+      }
+
+      // 3. Relax each row exactly like the source solver.
+      rows.forEach((row) => {
+        row.sort((a, b) => a.homeLeft - b.homeLeft)
+        const count = row.length
+
+        // Neighbour rest gaps. The source enforced `minSpace` (a space width)
+        // between words because words at rest sat exactly one space apart, so
+        // home was a fixed point. DOM elements sit at whatever gap the layout
+        // gives them (often 0-6px, sometimes overlapping), so forcing a fixed
+        // 8px gap would leave a permanent shove even with no dragon nearby.
+        // Using each pair's natural home gap keeps the coupling identical in
+        // effect (a shoved element drags its neighbours) while guaranteeing
+        // the row returns to rest. gap[i] is the home gap between i-1 and i.
+        const gap: number[] = []
+        for (let i = 1; i < count; i++) {
+          gap[i] = row[i].homeLeft - (row[i - 1].homeLeft + row[i - 1].width)
+        }
+
+        // Reset every element to its home x each frame (as the source does).
+        for (const w of row) w.targetX = w.homeLeft
+
+        for (let iter = 0; iter < maxIter; iter++) {
+          let moved = false
+
+          // Eviction: push any element overlapping an exclusion interval fully
+          // outside it, to the side its HOME centre favours. Elements that
+          // touch nothing stay at home — coupling below is what propagates.
+          for (const w of row) {
+            const minSpace = w.isTitle ? 0 : MIN_SPACE
+            for (const excl of w.exclusions) {
+              if (
+                w.targetX + w.width > excl.start + 0.1 &&
+                w.targetX < excl.end - 0.1
+              ) {
+                const homeCx = w.homeLeft + w.width / 2
+                if (homeCx < (excl.start + excl.end) / 2) {
+                  w.targetX = excl.start - w.width - minSpace
+                } else {
+                  w.targetX = excl.end + minSpace
+                }
+                moved = true
+              }
+            }
+          }
+
+          // Forward coupling: element i shoved past element i-1's end.
+          for (let i = 1; i < count; i++) {
+            const prevEnd = row[i - 1].targetX + row[i - 1].width + gap[i]
+            if (row[i].targetX < prevEnd - 0.1) {
+              const overlap = prevEnd - row[i].targetX
+              row[i - 1].targetX -= overlap * 0.5
+              row[i].targetX += overlap * 0.5
+              moved = true
+            }
+          }
+
+          // Backward coupling: symmetric, pushing the other way.
+          for (let i = count - 2; i >= 0; i--) {
+            const nextStart = row[i + 1].targetX - row[i].width - gap[i + 1]
+            if (row[i].targetX > nextStart + 0.1) {
+              const overlap = row[i].targetX - nextStart
+              row[i].targetX -= overlap * 0.5
+              row[i + 1].targetX += overlap * 0.5
+              moved = true
+            }
+          }
+
+          if (!moved) break
+        }
+      })
+
+      // 4. Convert to an offset, lerp towards it, snap on arrival, clamp as a
+      //    guard, and write the horizontal-only `translate`.
+      for (const w of visible) {
+        // Guard only (the source has no clamp): never let a pathological wide
+        // interval fling an element fully off-screen. Resultant left
+        // (targetX, absolute) is kept within [-width, viewportWidth].
+        if (w.targetX < -w.width) w.targetX = -w.width
+        else if (w.targetX > width) w.targetX = width
+
+        const desired = w.targetX - w.homeLeft
+        const k = w.isTitle ? 0.15 : 0.25
+        w.t.x += (desired - w.t.x) * k
+        if (Math.abs(desired - w.t.x) < 0.1) w.t.x = desired
+
+        const displaced = w.t.x !== 0
+        if (w.t.coversTranslate) {
+          const want = displaced ? 'none' : ''
+          if (w.t.el.style.transition !== want) w.t.el.style.transition = want
+        }
+        w.t.el.style.translate = displaced ? `${w.t.x.toFixed(2)}px 0px` : ''
+      }
+    }
+
+    discoverTargets()
+
     let animationFrameId: number
     const loop = () => {
+      // No opaque fill: clearRect keeps the canvas transparent so the page's
+      // own background and content show through this layer.
       ctx.clearRect(0, 0, width, height)
 
       time += 1
+      // Draw the dragon first so its freshly computed collision nodes drive
+      // the DOM displacement in the same frame.
       drawDragon()
+      updateDomDisplacement()
 
       animationFrameId = requestAnimationFrame(loop)
     }
@@ -693,7 +1079,14 @@ export default function DragonCanvas() {
       window.removeEventListener('touchmove', handleTouchMove)
       window.removeEventListener('touchend', handleTouchEnd)
       window.removeEventListener('resize', handleResize)
+      clearTimeout(resizeTimeout)
       cancelAnimationFrame(animationFrameId)
+      // Release every element we moved.
+      for (const t of targets) {
+        t.el.style.translate = ''
+        t.el.style.transition = ''
+      }
+      targets = []
     }
   }, [])
 

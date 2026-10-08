@@ -18,6 +18,11 @@ export interface RayuSession {
 }
 
 export const RAYU_SESSION_KEY = 'rayu_session'
+// Key the sign-up/sign-in pages use to carry a referral code across the Google
+// OAuth round-trip. Read here and forwarded only on the fresh-OAuth exchange
+// below, so a brand-new Google signup that lands on /dashboard still credits
+// the referrer (the sign-up page's own exchange never runs for that visitor).
+const REFERRAL_CODE_KEY = 'rayu_referral_code'
 // Refresh this far ahead of the access-token expiry so a request never leaves
 // with a token that expires in-flight.
 const REFRESH_SKEW_MS = 60_000
@@ -128,16 +133,31 @@ export function useRayuToken() {
       // 2. Exchange a Google ID token for a Rayu session.
       if (status !== 'authenticated' || !session?.idToken) return
       try {
+        // For a first-time Google signup this is the exchange that actually
+        // runs (the sign-up page's own exchange is skipped once next-auth
+        // redirects to /dashboard). Forward the referral code the user typed
+        // on /sign-up, read from localStorage, and only when non-empty so other
+        // auth flows are unaffected. The backend is fail-open on it.
+        const referralCode =
+          typeof window !== 'undefined'
+            ? localStorage.getItem(REFERRAL_CODE_KEY)?.trim() || ''
+            : ''
         const res = await fetch(apiUrl('/auth/oauth/google'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ idToken: session.idToken }),
+          body: JSON.stringify({
+            idToken: session.idToken,
+            ...(referralCode ? { referralCode } : {}),
+          }),
         })
         if (!res.ok) throw new Error(`Session failed (${res.status})`)
         const data = (await res.json()) as RayuSession
         writeStoredSession(data)
         setToken(data.accessToken)
         setRayuSession(data)
+        // Exchange succeeded — consume the referral code so a stale one can't
+        // be forwarded on a later signup by a different person on this browser.
+        if (typeof window !== 'undefined') localStorage.removeItem(REFERRAL_CODE_KEY)
       } catch (err) {
         setAuthError(err instanceof Error ? err.message : String(err))
       }
