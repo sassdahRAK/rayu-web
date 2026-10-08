@@ -219,6 +219,8 @@ export interface AdminAnalytics {
 export interface FeedbackItem {
   id: number
   type: string
+  /** Which RayuCode product submitted the feedback. */
+  source: 'cli' | 'vscode' | 'studio' | 'web'
   message: string
   rating: number | null
   createdAt: string

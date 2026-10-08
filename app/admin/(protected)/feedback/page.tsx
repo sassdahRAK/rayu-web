@@ -98,6 +98,7 @@ export default function FeedbackPage() {
             <thead>
               <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
                 <th className="py-3 px-4 w-28">Category</th>
+                <th className="py-3 px-4 w-24">Source</th>
                 <th className="py-3 px-4">User Message</th>
                 <th className="py-3 px-4 w-28 text-center">Satisfaction</th>
                 <th className="py-3 px-4 w-52">Submitter</th>
@@ -125,6 +126,12 @@ export default function FeedbackPage() {
                         <HelpCircle className="w-3 h-3 text-sky-400" />
                       )}
                       <span className="capitalize">{f.type}</span>
+                    </span>
+                  </td>
+
+                  <td className="py-3 px-4">
+                    <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium border bg-emerald-500/15 text-emerald-300 border-emerald-500/30">
+                      <span>{f.source}</span>
                     </span>
                   </td>
 
