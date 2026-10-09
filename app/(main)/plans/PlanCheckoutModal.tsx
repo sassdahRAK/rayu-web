@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { Plan } from '@/lib/plans'
 import { useRayuToken } from '@/lib/useRayuToken'
+import { billingApi, type BillingOverview } from '@/lib/billingApi'
 import KhqrCard from '@/components/KhqrCard'
+
+/** Statuses in which a paid plan still applies, so renewing now forfeits its time. */
+const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period']
 
 /**
  * Checkout modal opened directly from a pricing card on /plans, so the user
@@ -71,10 +75,23 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
   const [promo, setPromo] = useState<PromoPreview | null>(null)
   const [promoBusy, setPromoBusy] = useState(false)
   const [promoError, setPromoError] = useState('')
+  // The billing overview, fetched once the session is resolved, so a renew-early
+  // purchase can be warned about before payment. Best-effort: checkout still works if
+  // it fails, just without the warning.
+  const [overview, setOverview] = useState<BillingOverview | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const planPrice = (plan.priceCents / 100).toFixed(2)
   const payAmount = promo ? (promo.finalCents / 100).toFixed(2) : planPrice
+
+  // Renewing early forfeits the current plan's remaining days but carries its unused
+  // plan credits into the new plan — warn before the user pays.
+  const liveSub = overview?.subscription
+  const showRenewEarlyWarning =
+    !!liveSub &&
+    LIVE_SUBSCRIPTION_STATUSES.includes(liveSub.status) &&
+    liveSub.planCode !== 'free'
+  const remainingPlanCredits = overview?.credits.subscriptionRemaining ?? 0
 
   function stopPolling() {
     if (pollRef.current) {
@@ -84,6 +101,20 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
   }
 
   useEffect(() => () => stopPolling(), [])
+
+  // Load the billing overview once the session is known so an active paid plan can be
+  // detected for the renew-early warning.
+  useEffect(() => {
+    if (!token) return
+    const ac = new AbortController()
+    billingApi
+      .overview(token, ac.signal)
+      .then(setOverview)
+      .catch(() => {
+        /* warning is best-effort; the purchase flow must not depend on it */
+      })
+    return () => ac.abort()
+  }, [token])
 
   function startPolling(paymentId: number) {
     stopPolling()
@@ -265,6 +296,20 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
         {/* ── Stage: promo + confirm (signed in) ── */}
         {token && stage === 'checkout' && (
           <div>
+            {showRenewEarlyWarning && (
+              <div className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-[0.85rem] leading-relaxed">
+                <p className="font-semibold text-amber-400 mb-1">Renewing early</p>
+                <p className="opacity-80">
+                  Your current plan&rsquo;s remaining days will be removed when the new plan
+                  activates, but your unused plan credits (
+                  {remainingPlanCredits.toLocaleString()}) will be added to your new
+                  plan&rsquo;s credits.
+                  {liveSub?.periodEnd
+                    ? ` Your current period ends ${new Date(liveSub.periodEnd).toLocaleDateString()}.`
+                    : ''}
+                </p>
+              </div>
+            )}
             <p className="m-0 mb-2 opacity-50 text-[0.8rem] uppercase">Promo code (optional)</p>
             <div className="flex gap-2 flex-wrap mb-2">
               <input

@@ -84,9 +84,8 @@ describe('billingApi · request shape', () => {
     expect(calls[0][1]?.method).toBe('DELETE')
 
     calls.length = 0
-    await billingApi.setAutoRenew('tok', false)
-    expect(calls[0][1]?.method).toBe('PUT')
-    expect(calls[0][1]?.body).toBe(JSON.stringify({ enabled: false }))
+    await billingApi.reactivate('tok')
+    expect(calls[0][1]?.method).toBe('POST')
   })
 
   it('passes an abort signal through, so a navigation cancels the request', async () => {

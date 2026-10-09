@@ -38,7 +38,7 @@ function daysUntil(iso: string | null): number | null {
  * The wording matters more than it looks. `past_due` and `grace_period` mean the user
  * still has full access — telling them "expired" or showing a red banner would make
  * them think they had already lost it, which is both wrong and likely to lose the
- * renewal.
+ * customer.
  */
 function statusCopy(s: BillingOverview['subscription']): {
   label: string
@@ -49,12 +49,18 @@ function statusCopy(s: BillingOverview['subscription']): {
     case 'active':
       if (s.cancelAtPeriodEnd) {
         return {
-          label: 'Active — cancels at period end',
+          label: 'Active — ends at period end',
           tone: 'warn',
           detail: `You keep everything until ${date(s.periodEnd)}. Reactivate any time before then.`,
         }
       }
-      return { label: 'Active', tone: 'ok', detail: null }
+      // Nothing renews automatically any more, so an active plan is simply time-boxed: name the
+      // date it lapses rather than letting "Active" imply it runs on by itself.
+      return {
+        label: 'Active',
+        tone: 'ok',
+        detail: s.periodEnd ? `Your current period ends ${date(s.periodEnd)}.` : null,
+      }
     case 'past_due': {
       const left = daysUntil(s.graceUntil)
       return {
@@ -97,14 +103,12 @@ export function SubscriptionPanel({
   busy,
   onCancel,
   onReactivate,
-  onToggleAutoRenew,
   onCancelPendingChange,
 }: {
   overview: BillingOverview
   busy: boolean
   onCancel: () => void
   onReactivate: () => void
-  onToggleAutoRenew: (enabled: boolean) => void
   onCancelPendingChange: () => void
 }) {
   const s = overview.subscription
@@ -133,16 +137,15 @@ export function SubscriptionPanel({
           </dd>
         </div>
         <div>
-          <dt className="opacity-60">
-            {s.cancelAtPeriodEnd ? 'Ends' : s.autoRenew ? 'Renews' : 'Expires'}
-          </dt>
+          {/* Nothing renews automatically, so the period end is always an expiry. */}
+          <dt className="opacity-60">Expires</dt>
           <dd>{date(s.periodEnd)}</dd>
         </div>
         <div>
           <dt className="opacity-60">Payment method</dt>
           <dd>
             {s.billingRail === 'stripe'
-              ? 'Card (renews automatically)'
+              ? 'Card'
               : s.billingRail === 'khqr'
                 ? 'KHQR (renew manually)'
                 : s.billingRail === 'aba'
@@ -151,10 +154,6 @@ export function SubscriptionPanel({
                     ? 'Promotional'
                     : '—'}
           </dd>
-        </div>
-        <div>
-          <dt className="opacity-60">Auto-renew</dt>
-          <dd>{s.autoRenew ? 'On' : 'Off'}</dd>
         </div>
         {s.pendingPlanCode && (
           <div>
@@ -209,14 +208,6 @@ export function SubscriptionPanel({
               Cancel at period end
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => onToggleAutoRenew(!s.autoRenew)}
-            disabled={busy}
-            className="rounded border border-white/20 px-3 py-1.5 disabled:opacity-50"
-          >
-            {s.autoRenew ? 'Turn off auto-renew' : 'Turn on auto-renew'}
-          </button>
         </div>
       )}
     </section>

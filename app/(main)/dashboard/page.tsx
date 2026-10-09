@@ -545,7 +545,7 @@ export default function DashboardPage() {
             </div>
             <p className="text-xs sm:text-sm text-[var(--muted)] font-sans m-0">
               {periodEnd
-                ? `Renews on ${new Date(periodEnd).toLocaleDateString()}${period ? ` · ${period.daysLeft} day${period.daysLeft === 1 ? '' : 's'} remaining in billing cycle` : ''}`
+                ? `Current period ends ${new Date(periodEnd).toLocaleDateString()}${period ? ` · ${period.daysLeft} day${period.daysLeft === 1 ? '' : 's'} remaining in billing cycle` : ''}`
                 : premium
                 ? 'Active monthly hosted plan with rollover compute capacity'
                 : 'Free community plan. Connect external API keys or upgrade for hosted credits.'}
