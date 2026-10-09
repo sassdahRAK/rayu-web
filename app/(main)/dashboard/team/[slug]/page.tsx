@@ -513,7 +513,7 @@ export default function TeamDetailPage() {
               </div>
               <div className="text-[0.78rem] opacity-[0.55] mt-2">
                 {split.total.toLocaleString()} credits left for the whole team
-                {pool?.periodEnd ? ` · renews ${new Date(pool.periodEnd).toLocaleDateString()}` : ''}
+                {pool?.periodEnd ? ` · period ends ${new Date(pool.periodEnd).toLocaleDateString()}` : ''}
                 {' · '}
                 {allocatedCredits(team.members).toLocaleString()} allocated across {activeMembers.length}{' '}
                 member{activeMembers.length === 1 ? '' : 's'}

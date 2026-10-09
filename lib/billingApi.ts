@@ -31,7 +31,6 @@ export interface BillingOverview {
     status: string
     tier: number
     priceCents: number
-    autoRenew: boolean
     cancelAtPeriodEnd: boolean
     /** 'stripe' | 'khqr' | 'aba' | 'promo' | 'free' */
     billingRail: string
@@ -342,13 +341,12 @@ export const billingApi = {
       token,
     ),
 
+  /**
+   * Undo a pending cancellation. This is the cancel-at-period-end undo — it has
+   * nothing to do with automatic renewal, which no longer exists as a feature.
+   */
   reactivate: (token: string) =>
-    send<{ changed: boolean; autoRenew: boolean }>('POST', '/billing/reactivate', token),
-
-  setAutoRenew: (token: string, enabled: boolean) =>
-    send<{ changed: boolean; autoRenew: boolean }>('PUT', '/billing/auto-renew', token, {
-      enabled,
-    }),
+    send<{ changed: boolean }>('POST', '/billing/reactivate', token),
 
   /**
    * Turn the plan's session/weekly PACING windows on or off for this account.

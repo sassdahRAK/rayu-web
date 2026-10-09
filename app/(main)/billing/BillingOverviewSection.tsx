@@ -32,9 +32,15 @@ type Tab = 'ledger' | 'purchases' | 'invoices'
 export default function BillingOverviewSection({
   token,
   refreshKey = 0,
+  onOverview,
 }: {
   token: string | null
   refreshKey?: number
+  /**
+   * Called with the freshly-loaded overview (or nothing on failure) so a parent can
+   * read fields it needs without issuing a second `/billing/overview` request.
+   */
+  onOverview?: (overview: BillingOverview | null) => void
 }) {
   const [overview, setOverview] = useState<BillingOverview | null>(null)
   const [ledger, setLedger] = useState<LedgerRowV2[]>([])
@@ -62,12 +68,13 @@ export default function BillingOverviewSection({
         setPurchases(p.rows)
         setInvoices(i.rows)
         setError(null)
+        onOverview?.(o)
       } catch (e) {
         if ((e as Error).name === 'AbortError') return
         setError((e as Error).message)
       }
     },
-    [token],
+    [token, onOverview],
   )
 
   useEffect(() => {
@@ -80,9 +87,9 @@ export default function BillingOverviewSection({
    * Run a mutation, then RELOAD rather than patching local state.
    *
    * A plan change or cancellation can move several things at once (status, pending
-   * plan, auto-renew, and sometimes credit), so reconstructing the new state in the
-   * client would be guesswork that drifts from the server. One extra fetch is cheaper
-   * than a wrong balance.
+   * plan, and sometimes credit), so reconstructing the new state in the client would
+   * be guesswork that drifts from the server. One extra fetch is cheaper than a wrong
+   * balance.
    */
   const run = useCallback(
     async (fn: () => Promise<unknown>, fallbackNotice: string) => {
@@ -135,13 +142,7 @@ export default function BillingOverviewSection({
           void run(() => billingApi.cancel(token), 'Your plan will end at the period end.')
         }
         onReactivate={() =>
-          void run(() => billingApi.reactivate(token), 'Your plan will keep renewing.')
-        }
-        onToggleAutoRenew={(enabled) =>
-          void run(
-            () => billingApi.setAutoRenew(token, enabled),
-            enabled ? 'Auto-renew is on.' : 'Auto-renew is off.',
-          )
+          void run(() => billingApi.reactivate(token), 'Your plan will stay active.')
         }
         onCancelPendingChange={() =>
           void run(

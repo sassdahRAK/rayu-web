@@ -7,7 +7,11 @@ import { useRayuToken } from '@/lib/useRayuToken'
 import { Plan, purchasablePlans } from '@/lib/plans'
 import KhqrCard from '@/components/KhqrCard'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
+import type { BillingOverview } from '@/lib/billingApi'
 import BillingOverviewSection from './BillingOverviewSection'
+
+/** Statuses in which a paid plan still applies, so renewing now forfeits its time. */
+const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period']
 
 const PAID_PLAN_CODES = ['basic', 'pro', 'pro_plus', 'max'] as const
 type PaidPlanCode = typeof PAID_PLAN_CODES[number]
@@ -63,6 +67,9 @@ export default function BillingPage() {
   const [pollStatus, setPollStatus] = useState<PaymentStatus | null>(null)
   const [history, setHistory] = useState<PaymentHistoryItem[]>([])
   const [me, setMe] = useState<Entitlements | null>(null)
+  // Populated by the embedded BillingOverviewSection, so the renew-early warning can
+  // read the current subscription and remaining credits without a second round-trip.
+  const [overview, setOverview] = useState<BillingOverview | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [billingRefreshKey, setBillingRefreshKey] = useState(0)
@@ -337,6 +344,15 @@ export default function BillingPage() {
     )
   }
 
+  // Renewing early forfeits the current plan's remaining days but carries its unused
+  // plan credits into the new plan, so warn before the user starts paying.
+  const liveSub = overview?.subscription
+  const showRenewEarlyWarning =
+    !!liveSub &&
+    LIVE_SUBSCRIPTION_STATUSES.includes(liveSub.status) &&
+    liveSub.planCode !== 'free'
+  const remainingPlanCredits = overview?.credits.subscriptionRemaining ?? 0
+
   return (
     <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
       <div className="mb-12">
@@ -354,7 +370,11 @@ export default function BillingPage() {
         change how a balance is displayed.
       */}
       <div className="mb-12">
-        <BillingOverviewSection token={token} refreshKey={billingRefreshKey} />
+        <BillingOverviewSection
+          token={token}
+          refreshKey={billingRefreshKey}
+          onOverview={setOverview}
+        />
       </div>
 
 
@@ -463,6 +483,23 @@ export default function BillingPage() {
             </svg>
             Already paid but still seeing this? Contact us on Telegram
           </a>
+        </div>
+      )}
+
+      {/* Renew-early warning — only once the user has actually chosen a plan to
+          buy (or arrived pre-selected via ?plan=), never on page load with a
+          merely-active subscription. Hidden during QR/Stripe checkout as before. */}
+      {!khqr && !pollStatus && !!selectedPlan && showRenewEarlyWarning && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-5 mb-8 text-[0.95rem]">
+          <p className="font-semibold text-amber-400 mb-1">Renewing early</p>
+          <p className="opacity-80 leading-relaxed">
+            Your current plan&rsquo;s remaining days will be removed when the new plan
+            activates, but your unused plan credits ({remainingPlanCredits.toLocaleString()})
+            will be added to your new plan&rsquo;s credits.
+            {liveSub?.periodEnd
+              ? ` Your current period ends ${new Date(liveSub.periodEnd).toLocaleDateString()}.`
+              : ''}
+          </p>
         </div>
       )}
 
