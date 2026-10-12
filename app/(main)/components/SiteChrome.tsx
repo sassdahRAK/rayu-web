@@ -11,6 +11,35 @@ interface SiteChromeProps {
   version?: string
 }
 
+/** Public social profiles, shown in the footer. Each `d` is a 24×24 logo path. */
+const SOCIAL_LINKS: { label: string; href: string; d: string }[] = [
+  {
+    label: 'Facebook',
+    href: 'https://web.facebook.com/profile.php?id=61564054611610',
+    d: 'M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z',
+  },
+  {
+    label: 'X',
+    href: 'https://x.com/ChoengRayu',
+    d: 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z',
+  },
+  {
+    label: 'LinkedIn',
+    href: 'https://www.linkedin.com/in/rayu-choeng-351243335/',
+    d: 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433a2.062 2.062 0 01-2.063-2.065 2.064 2.064 0 112.063 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z',
+  },
+  {
+    label: 'Telegram',
+    href: 'https://t.me/rayu_code',
+    d: 'M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z',
+  },
+]
+
+/** Telegram community & support destinations shown in the footer. */
+const TELEGRAM_COMMUNITY_URL = 'https://t.me/rayu_code'
+const TELEGRAM_SUPPORT_HANDLE = '@rayucode'
+const TELEGRAM_SUPPORT_URL = 'https://t.me/rayucode'
+
 /**
  * Marketing site header + footer, wrapped around every page.
  * Features a clean, responsive header with dynamic versioning based on CHANGELOG.md.
@@ -183,6 +212,53 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
                 <GithubStars />
               </div>
             </div>
+
+            {/* Social + Telegram (mirrors the footer) */}
+            <div className="pt-3 border-t border-[#262626] space-y-3">
+              <div className="flex items-center gap-2.5">
+                {SOCIAL_LINKS.map((s) => (
+                  <a
+                    key={s.label}
+                    href={s.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Rayu on ${s.label}`}
+                    title={s.label}
+                    className="w-9 h-9 flex items-center justify-center rounded-[6px] border border-[#333333] bg-[#161616] text-[#bdbdbd] hover:text-[#00d992] hover:border-[#00d992]/50 transition-all"
+                  >
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                      <path d={s.d} />
+                    </svg>
+                  </a>
+                ))}
+              </div>
+              <ul className="space-y-1.5 text-sm text-[#bdbdbd]">
+                <li>
+                  Join the community:{' '}
+                  <a
+                    href={TELEGRAM_COMMUNITY_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#00d992] hover:underline font-medium"
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    @rayu_code
+                  </a>
+                </li>
+                <li>
+                  Support:{' '}
+                  <a
+                    href={TELEGRAM_SUPPORT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#00d992] hover:underline font-medium"
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    {TELEGRAM_SUPPORT_HANDLE}
+                  </a>
+                </li>
+              </ul>
+            </div>
           </div>
         )}
       </header>
@@ -217,6 +293,56 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] bg-[#1a1a1a] border border-[#3d3a39] text-xs font-mono text-[#00d992]">
                 <span className="w-2 h-2 rounded-full bg-[#00d992] animate-pulse" />
                 All Systems Operational &middot; 99.9% Uptime
+              </div>
+
+              {/* Follow us on social media */}
+              <div className="space-y-3 pt-3">
+                <h4 className="font-mono text-xs uppercase tracking-[2px] text-white font-semibold">
+                  Follow Us
+                </h4>
+                <div className="flex items-center gap-2.5">
+                  {SOCIAL_LINKS.map((s) => (
+                    <a
+                      key={s.label}
+                      href={s.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`Rayu on ${s.label}`}
+                      title={s.label}
+                      className="w-9 h-9 flex items-center justify-center rounded-[6px] border border-[#3d3a39] bg-[#161616] text-[#bdbdbd] hover:text-[#00d992] hover:border-[#00d992]/50 hover:shadow-[0_0_12px_rgba(0,217,146,0.25)] transition-all"
+                    >
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                        <path d={s.d} />
+                      </svg>
+                    </a>
+                  ))}
+                </div>
+
+                {/* Telegram — community group + support handle */}
+                <ul className="space-y-1.5 pt-1 text-sm text-[#bdbdbd]">
+                  <li>
+                    Join the community:{' '}
+                    <a
+                      href={TELEGRAM_COMMUNITY_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#00d992] hover:underline font-medium"
+                    >
+                      @rayu_code
+                    </a>
+                  </li>
+                  <li>
+                    Support:{' '}
+                    <a
+                      href={TELEGRAM_SUPPORT_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#00d992] hover:underline font-medium"
+                    >
+                      {TELEGRAM_SUPPORT_HANDLE}
+                    </a>
+                  </li>
+                </ul>
               </div>
             </div>
 
