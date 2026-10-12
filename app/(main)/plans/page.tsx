@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { apiUrl } from '@/lib/config'
-import { Plan, sortPlans } from '@/lib/plans'
+import { Plan, sortPlans, planPromo, formatPrice, PROMO_DISCOUNT_PERCENT } from '@/lib/plans'
 import PlanCheckoutModal from './PlanCheckoutModal'
 
 interface PricingFeature {
@@ -83,12 +83,6 @@ const PLAN_FEATURES: Record<string, PricingFeature[]> = {
   ],
 }
 
-function formatPrice(priceCents: number): string {
-  if (priceCents === 0) return 'Free'
-  const d = priceCents / 100
-  return d % 1 === 0 ? `$${d}` : `$${d.toFixed(2)}`
-}
-
 type CardPosition = 'first' | 'middle' | 'last'
 
 const CARD_POSITION_CLASSES: Record<CardPosition, string> = {
@@ -113,6 +107,7 @@ function PricingCard({
   const isEnterprise = plan.code === 'enterprise'
   const isAvailable = plan.availability === 'active'
   const priceLabel = isEnterprise ? 'Custom' : formatPrice(plan.priceCents)
+  const promo = planPromo(plan)
 
   let ctaLabel = 'Coming soon'
   let ctaHref: string | null = null
@@ -137,10 +132,16 @@ function PricingCard({
 
   return (
     <div
-      className={`relative flex flex-col px-7 py-8 transition-[border-color,box-shadow] duration-200 ${
+      className={`pricing-card relative flex flex-col px-7 py-8 ${
         isPopular ? 'bg-[color:var(--bg3)]' : 'bg-[color:var(--bg2)]'
       } ${CARD_POSITION_CLASSES[position]}`}
     >
+      {promo && (
+        <span className="plan-discount-tag" aria-label={`${promo.percent}% off`}>
+          −{promo.percent}%
+        </span>
+      )}
+
       {isPopular && (
         <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[color:var(--green)] px-3.5 py-1 text-[0.7rem] font-extrabold uppercase tracking-[0.12em] text-[#030507]">
           ★ Most Popular
@@ -151,9 +152,28 @@ function PricingCard({
       <p className="mb-5 min-h-[2.5rem] text-[0.9rem] text-[color:var(--muted)]">{desc}</p>
 
       <div className="mb-6">
-        <span className="text-[2.5rem] font-black text-white">{priceLabel}</span>
-        {!isFree && !isEnterprise && (
-          <span className="ml-1 text-[0.9rem] text-[color:var(--muted)]">/mo</span>
+        {promo ? (
+          <div className="flex flex-col gap-[0.35rem]">
+            <div className="flex items-center gap-[0.5rem]">
+              <span className="plan-price-was text-[1.05rem] font-semibold text-[color:var(--muted)]">
+                {formatPrice(promo.anchorCents)}
+              </span>
+              <span className="plan-save-pill">Save {promo.percent}%</span>
+            </div>
+            <div>
+              <span className="plan-price-now text-[2.5rem] font-black text-[color:var(--green)]">
+                {formatPrice(promo.priceCents)}
+              </span>
+              <span className="ml-1 text-[0.9rem] text-[color:var(--muted)]">/mo</span>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <span className="text-[2.5rem] font-black text-white">{priceLabel}</span>
+            {!isFree && !isEnterprise && (
+              <span className="ml-1 text-[0.9rem] text-[color:var(--muted)]">/mo</span>
+            )}
+          </div>
         )}
       </div>
 
@@ -310,16 +330,26 @@ export default function PlansPage() {
   return (
     <main className="container !max-w-[1100px]">
       {/* Header */}
-      <div className="reveal mb-16 text-center">
+      <div className="pricing-header reveal mb-16 text-center">
         <span className="section-eyebrow">Pricing</span>
         <h1 className="mb-4 mt-2">Simple, transparent pricing</h1>
         <p className="mx-auto max-w-[480px] text-[1.1rem] text-[color:var(--muted)]">
           No hidden fees. No surprises. Cancel anytime.
         </p>
+        {PROMO_DISCOUNT_PERCENT > 0 && (
+          <div className="mt-7 flex justify-center">
+            <div className="promo-banner">
+              <span className="promo-banner__tag">Limited time</span>
+              <span className="promo-banner__text">
+                <strong>{PROMO_DISCOUNT_PERCENT}% off</strong> every paid plan
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* BYOK Tiers */}
-      <section className="mb-20">
+      <section className="reveal mb-20">
         <SectionLabel>Bring Your Own Key (BYOK)</SectionLabel>
         <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3 md:gap-0">
           {byokPlans.map((plan, i) => (
@@ -335,7 +365,7 @@ export default function PlansPage() {
       </section>
 
       {/* Hosted Tiers */}
-      <section className="mb-16">
+      <section className="reveal mb-16">
         <SectionLabel>Rayu Hosted — No API Key Required</SectionLabel>
         <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3 md:gap-0">
           {hostedPlans.map((plan, i) => (
@@ -352,7 +382,7 @@ export default function PlansPage() {
 
       {/* Pay As You Go — hidden entirely when disabled or the endpoint is down. */}
       {payg?.enabled && (
-        <section className="mb-16">
+        <section className="reveal mb-16">
           <SectionLabel>Pay As You Go</SectionLabel>
           <div className="mx-auto max-w-[720px] rounded-xl border border-[color:var(--border)] bg-[color:var(--bg2)] px-7 py-8">
             <h3 className="mb-[0.4rem] text-[1.3rem] font-bold">Top up on demand</h3>
@@ -384,7 +414,7 @@ export default function PlansPage() {
       )}
 
       {/* Footer note */}
-      <p className="mt-12 text-center text-[0.9rem] text-[color:var(--muted)]">
+      <p className="reveal mt-12 text-center text-[0.9rem] text-[color:var(--muted)]">
         All plans include access to the Rayu CLI. Credits are consumed when using Rayu-hosted models.{' '}
         <a href="/models" className="text-[color:var(--green)] underline">Browse models</a>{' · '}
         <a href="/docs" className="text-[color:var(--green)] underline">Read the docs</a>

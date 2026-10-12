@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { apiUrl } from '@/lib/config'
-import { Plan } from '@/lib/plans'
+import { Plan, planPromo, formatPrice } from '@/lib/plans'
 import { useRayuToken } from '@/lib/useRayuToken'
 import { billingApi, type BillingOverview } from '@/lib/billingApi'
 import KhqrCard from '@/components/KhqrCard'
@@ -83,6 +83,9 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
 
   const planPrice = (plan.priceCents / 100).toFixed(2)
   const payAmount = promo ? (promo.finalCents / 100).toFixed(2) : planPrice
+  // Cosmetic "was" anchor for the on-page promo; the DB price (what this modal
+  // charges) is unchanged — see planPromo().
+  const planSale = planPromo(plan)
 
   // Renewing early forfeits the current plan's remaining days but carries its unused
   // plan credits into the new plan — warn before the user pays.
@@ -253,7 +256,12 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
             <h3 className="text-[1.5rem] font-bold mt-1">
               {plan.name}{' '}
               <span className="text-[var(--muted)] font-normal text-[1rem]">
-                ${planPrice}/mo
+                {planSale && (
+                  <span className="plan-price-was mr-1.5">
+                    {formatPrice(planSale.anchorCents)}
+                  </span>
+                )}
+                {formatPrice(plan.priceCents)}/mo
               </span>
             </h3>
           </div>

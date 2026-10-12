@@ -61,6 +61,48 @@ export function toPlanView(plan: Plan): PlanView {
   }
 }
 
+/**
+ * Static promotional discount for the pricing UI — DISPLAY ONLY.
+ *
+ * The plan price in the DB is the price the customer actually pays (and what
+ * checkout charges). This promo never changes that: it renders a higher,
+ * fabricated "original" anchor price beside it so a card reads as a
+ * limited-time discount. No DB, backend, or checkout involvement — purely
+ * cosmetic marketing copy. Set to 0 to disable the whole treatment.
+ */
+export const PROMO_DISCOUNT_PERCENT = 70
+
+export interface PlanPromo {
+  /** Headline percentage shown on the badge. */
+  percent: number
+  /** Price the customer pays — the DB plan price, unchanged. */
+  priceCents: number
+  /** Fabricated higher anchor shown struck-through, for the discount look. */
+  anchorCents: number
+}
+
+/** Format cents as a price label (`$0.90`, `$3`, `Free`). */
+export function formatPrice(priceCents: number): string {
+  if (priceCents === 0) return 'Free'
+  const d = priceCents / 100
+  return d % 1 === 0 ? `$${d}` : `$${d.toFixed(2)}`
+}
+
+/**
+ * Promo display data for a plan, or null when the promo does not apply (free,
+ * custom-priced, or a non-positive price). The anchor is derived so the shown
+ * percentage is accurate to ~1%, rounded to a whole dollar for a clean label.
+ */
+export function planPromo(plan: Plan): PlanPromo | null {
+  if (PROMO_DISCOUNT_PERCENT <= 0) return null
+  if (plan.code === 'free' || plan.code === 'enterprise') return null
+  if (!(plan.priceCents > 0)) return null
+  const keep = (100 - PROMO_DISCOUNT_PERCENT) / 100
+  const anchorCents = Math.round(plan.priceCents / keep / 100) * 100
+  if (anchorCents <= plan.priceCents) return null
+  return { percent: PROMO_DISCOUNT_PERCENT, priceCents: plan.priceCents, anchorCents }
+}
+
 export function sortPlans(plans: Plan[]): Plan[] {
   const order = ['free', 'basic', 'pro', 'pro_plus', 'max', 'enterprise']
   return [...plans].sort(
