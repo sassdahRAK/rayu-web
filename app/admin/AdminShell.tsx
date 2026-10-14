@@ -61,6 +61,7 @@ const NAV_GROUPS: NavSection[] = [
     section: 'System',
     items: [
       { href: '/admin/providers', label: 'Providers', icon: Cpu },
+      { href: '/admin/studio', label: 'Studio', icon: Building2 },
       { href: '/admin/model-order', label: 'Model Order', icon: ArrowUpDown },
       { href: '/admin/audit', label: 'Audit Trail', icon: FileText },
       { href: '/admin/feedback', label: 'Feedback', icon: MessageSquare },

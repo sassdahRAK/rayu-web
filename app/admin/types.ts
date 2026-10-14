@@ -290,6 +290,7 @@ export interface AuditFilters {
  * enumerate verbs one at a time.
  */
 export const AUDIT_ACTION_GROUPS = [
+  { value: 'studio', label: 'Studio' },
   { value: '', label: 'All actions' },
   { value: 'user', label: 'Users & moderation' },
   { value: 'credits', label: 'Credits' },

@@ -16,6 +16,7 @@ import {
   usd,
 } from '@/components/admin/ui'
 import { useAdmin } from '../../../AdminProvider'
+import { StudioManagement } from '../../../StudioManagement'
 import {
   ArrowLeft,
   User,
@@ -77,6 +78,7 @@ const TABS = [
   { id: 'access', label: 'Access' },
   { id: 'activity', label: 'Activity' },
   { id: 'audit', label: 'Audit' },
+  { id: 'studio', label: 'Studio' },
 ] as const
 
 type TabId = (typeof TABS)[number]['id']
@@ -547,6 +549,7 @@ export default function UserDetailPage() {
       />
 
       {msg && <p style={{ color: msg.startsWith('Error') ? 'var(--red)' : 'var(--green)', fontSize: '0.9rem' }}>{msg}</p>}
+      {tab === 'studio' && <StudioManagement userId={id} />}
 
       {tab === 'overview' && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>

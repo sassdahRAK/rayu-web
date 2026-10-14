@@ -1,0 +1,94 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAdmin } from './AdminProvider'
+import { Panel, SectionHeader, StatCard, StatGrid, Tabs } from '@/components/admin/ui'
+
+type Area = 'overview' | 'connections' | 'projects' | 'deployments' | 'providers'
+type Metadata = { id: string | number; userId: number; kind?: string; provider?: string; status?: string; name?: string; model?: string; url?: string; updatedAt?: string; createdAt?: string; failureCode?: string }
+type Configuration = { clientId?: string; hasClientSecret?: boolean; redirectUri?: string; slug?: string; scopes?: string[]; allowedHosts?: string[] }
+type Provider = { kind: string; name: string; enabled: boolean; ready: boolean; category: string; configuration: Configuration | null }
+
+export function StudioManagement({ userId }: { userId?: string }) {
+  const { apiFetch, me } = useAdmin()
+  const [area, setArea] = useState<Area>('overview')
+  const [owner, setOwner] = useState(userId ?? '')
+  const [provider, setProvider] = useState('')
+  const [status, setStatus] = useState('')
+  const [page, setPage] = useState(1)
+  const [total, setTotal] = useState(0)
+  const [items, setItems] = useState<Metadata[]>([])
+  const [providers, setProviders] = useState<Provider[]>([])
+  const [overview, setOverview] = useState<Record<string, number>>({})
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [editing, setEditing] = useState<Provider | null>(null)
+  const [saving, setSaving] = useState(false)
+  const requestGeneration = useRef(0)
+  const load = useCallback(async () => {
+    const generation = ++requestGeneration.current
+    setLoading(true); setError('')
+    try {
+      const query = new URLSearchParams({ page: String(page), pageSize: '25' })
+      if (owner) query.set('userId', owner)
+      if (provider && area !== 'overview') query.set('provider', provider)
+      if (status && ['connections', 'deployments'].includes(area)) query.set('status', status)
+      const response = await apiFetch(`/admin/studio/${area}?${query}`)
+      if (!response.ok) throw new Error(`Studio request failed (${response.status})`)
+      const data = await response.json()
+      if (generation !== requestGeneration.current) return
+      if (area === 'overview') setOverview(data)
+      else if (area === 'providers') setProviders(data)
+      else { setItems(data.items); setTotal(data.total) }
+    } catch (cause) { if (generation === requestGeneration.current) setError(cause instanceof Error ? cause.message : 'Could not load Studio metadata.') }
+    finally { if (generation === requestGeneration.current) setLoading(false) }
+  }, [apiFetch, area, owner, provider, status, page])
+  useEffect(() => { void load() }, [load])
+  const remove = async (item: Metadata) => {
+    const verb = area === 'connections' ? 'Disconnect this account connection' : 'Delete only this internal metadata (not local files or external websites)'
+    const reason = window.prompt(`${verb}? Enter an audit reason:`)
+    if (!reason || reason.trim().length < 3) return
+    setLoading(true)
+    try {
+      const response = await apiFetch(`/admin/studio/${area}/${item.id}`, { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason: reason.trim() }) })
+      if (!response.ok) throw new Error(`Action failed (${response.status})`)
+      await load()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Action failed.') }
+    finally { setLoading(false) }
+  }
+  const save = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    if (!editing) return
+    const form = new FormData(event.currentTarget)
+    const secret = String(form.get('clientSecret') ?? '').trim()
+    const clientId = String(form.get('clientId') ?? '').trim()
+    const slug = String(form.get('slug') ?? '').trim()
+    const list = (key: string) => String(form.get(key) ?? '').split(/[\s,]+/).filter(Boolean)
+    setSaving(true); setError('')
+    try {
+      const response = await apiFetch(`/admin/studio/providers/${encodeURIComponent(editing.kind)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+        enabled: form.get('enabled') === 'on', reason: String(form.get('reason') ?? ''),
+        ...(editing.category === 'service' ? { ...(clientId ? { clientId } : {}), ...(clientId || editing.configuration?.clientId ? { redirectUri: String(form.get('redirectUri') ?? '') } : {}), scopes: list('scopes'), ...(editing.kind === 'vercel' && slug ? { slug } : {}) } : {}),
+        ...(secret ? { clientSecret: secret } : {}), allowedHosts: list('allowedHosts'),
+      }) })
+      if (!response.ok) { const data = await response.json(); throw new Error(typeof data.message === 'string' ? data.message : 'Configuration rejected.') }
+      setEditing(null); await load()
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Save failed.') }
+    finally { setSaving(false) }
+  }
+  const areas: Area[] = userId ? ['overview', 'connections', 'projects', 'deployments'] : ['overview', 'connections', 'projects', 'deployments', 'providers']
+  return <div className="space-y-5 min-w-0">
+    <SectionHeader title="Studio" subtitle="Account connections and metadata only. Private chats and source files remain on user devices." />
+    <Tabs tabs={areas.map((id) => ({ id, label: id[0].toUpperCase() + id.slice(1) }))} active={area} onChange={(id) => { setArea(id as Area); setPage(1); setEditing(null) }} />
+    {area !== 'providers' && <div className="flex flex-wrap gap-3">
+      {!userId && <label>Owner ID <input aria-label="Owner ID" type="number" min="1" value={owner} onChange={(event) => { setOwner(event.target.value); setPage(1) }} /></label>}
+      {area !== 'overview' && <><label>Provider <input aria-label="Provider filter" value={provider} onChange={(event) => { setProvider(event.target.value); setPage(1) }} /></label>{area !== 'projects' && <label>Status <select value={status} onChange={(event) => { setStatus(event.target.value); setPage(1) }}><option value="">All</option>{['connected', 'expired', 'error', 'creating', 'processing', 'ready', 'cancelled'].map((value) => <option key={value}>{value}</option>)}</select></label>}</>}
+      <button className="btn-secondary" onClick={() => void load()} disabled={loading}>Refresh</button>
+    </div>}
+    {loading && <p role="status">Loading…</p>}{error && <p role="alert" className="text-red-400 break-words">{error}</p>}
+    {area === 'overview' && <StatGrid>{Object.entries(overview).map(([key, value]) => <StatCard key={key} label={key.replace(/([A-Z])/g, ' $1')} value={value} />)}</StatGrid>}
+    {['connections', 'projects', 'deployments'].includes(area) && <Panel title={area}><div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr>{['Owner', 'Provider / Name', 'Status / Model', 'Updated', 'Public URL', 'Action'].map((label) => <th key={label} className="p-2 text-left">{label}</th>)}</tr></thead><tbody>{items.map((item) => <tr key={item.id} className="border-t border-[var(--border)]"><td className="p-2">{item.userId}</td><td className="p-2">{item.name || item.kind || item.provider || 'Project'}{item.name && item.provider && <small className="block text-[var(--muted)]">{item.provider}</small>}</td><td className="p-2">{item.status || item.model || '—'}{item.failureCode && <small className="block">{item.failureCode}</small>}</td><td className="p-2">{new Date(item.updatedAt || item.createdAt || '').toLocaleString()}</td><td className="p-2">{item.url?.startsWith('https://') ? <a href={item.url} target="_blank" rel="noopener noreferrer">Open site</a> : '—'}</td><td className="p-2"><button className="btn-secondary" disabled={loading} onClick={() => void remove(item)}>{area === 'connections' ? 'Disconnect' : 'Delete metadata'}</button></td></tr>)}</tbody></table></div>{!items.length && !loading && <p>No records found.</p>}<div className="flex gap-3 mt-4"><button className="btn-secondary" disabled={loading || page <= 1} onClick={() => setPage(page - 1)}>Previous</button><span>Page {page} · {total} records</span><button className="btn-secondary" disabled={loading || page * 25 >= total} onClick={() => setPage(page + 1)}>Next</button></div></Panel>}
+    {area === 'providers' && <div className="grid gap-3 sm:grid-cols-2">{providers.map((item) => <Panel key={item.kind} title={item.name}><p>{item.enabled ? item.ready ? 'Ready' : 'OAuth application not configured' : 'Disabled'}</p><p className="text-xs">{item.kind}</p>{me?.role === 'superadmin' && <button className="btn-secondary" onClick={() => setEditing(item)}>Configure</button>}</Panel>)}</div>}
+    {editing && me?.role === 'superadmin' && <Panel title={`Configure ${editing.name}`}><form onSubmit={(event) => void save(event)} className="space-y-3"><label className="block"><input name="enabled" type="checkbox" defaultChecked={editing.enabled} /> Enabled</label>{editing.category === 'service' && <><label className="block">OAuth client ID <input className="input-field w-full" name="clientId" defaultValue={editing.configuration?.clientId} /></label><label className="block">Client secret ({editing.configuration?.hasClientSecret ? 'saved; leave blank to keep' : 'not saved'}) <input className="input-field w-full" name="clientSecret" type="password" autoComplete="new-password" /></label><label className="block">Approved callback URL <input className="input-field w-full" name="redirectUri" type="url" defaultValue={editing.configuration?.redirectUri || `https://studio.rayucode.com/api/studio/oauth/${editing.kind}/callback`} required /></label>{editing.kind === 'vercel' && <label className="block">Integration slug <input className="input-field w-full" name="slug" defaultValue={editing.configuration?.slug} /></label>}<label className="block">Scopes <input className="input-field w-full" name="scopes" defaultValue={editing.configuration?.scopes?.join(' ')} /></label></>}<label className="block">Approved custom HTTPS hostnames <input className="input-field w-full" name="allowedHosts" defaultValue={editing.configuration?.allowedHosts?.join(', ')} /></label><label className="block">Audit reason <input className="input-field w-full" name="reason" minLength={3} maxLength={500} required /></label><div className="flex gap-3"><button className="btn-secondary" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save configuration'}</button><button className="btn-secondary" type="button" disabled={saving} onClick={() => setEditing(null)}>Cancel</button></div></form></Panel>}
+  </div>
+}
