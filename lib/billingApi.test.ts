@@ -15,7 +15,14 @@
  *    jobs;
  *  * query values must be encoded, or a plan code with a `+` silently becomes a space.
  */
-import { billingApi, isPacingEnforced, usageApi } from './billingApi'
+import {
+  billingApi,
+  downloadInvoicePdf,
+  invoicePdfPath,
+  isPacingEnforced,
+  usageApi,
+} from './billingApi'
+import { API_BASE_URL } from './config'
 
 type FetchArgs = [input: string, init?: RequestInit]
 
@@ -25,6 +32,7 @@ function mockFetch(response: {
   ok?: boolean
   status?: number
   json?: () => Promise<unknown>
+  blob?: () => Promise<Blob>
 }) {
   const fn = jest.fn(async (input: unknown, init?: RequestInit) => {
     calls.push([String(input), init])
@@ -32,6 +40,7 @@ function mockFetch(response: {
       ok: response.ok ?? true,
       status: response.status ?? 200,
       json: response.json ?? (async () => ({})),
+      blob: response.blob ?? (async () => new Blob([])),
     } as Response
   })
   global.fetch = fn as unknown as typeof fetch
@@ -194,6 +203,36 @@ describe('billingApi · pacing switch', () => {
     for (const absent of [null, undefined]) {
       expect(isPacingEnforced(absent)).toBe(true)
     }
+  })
+})
+
+describe('billingApi · invoice PDF', () => {
+  /**
+   * The path is a top-level helper so the route lives in one place. Asserting the
+   * exact URL through the shared api base catches an accidental hard-coded host or a
+   * missing segment before it reaches a user who is trying to download a receipt.
+   */
+  it('builds the invoice PDF path under the shared api base', () => {
+    expect(invoicePdfPath(42)).toBe(`${API_BASE_URL}/billing/invoices/42/pdf`)
+  })
+
+  it('downloads the PDF with the bearer token, uncached, and returns the blob', async () => {
+    const blob = new Blob(['%PDF-1.4'], { type: 'application/pdf' })
+    mockFetch({ blob: async () => blob })
+
+    const out = await downloadInvoicePdf('tok-123', 7)
+
+    const [url, init] = calls[0]
+    expect(url).toBe(invoicePdfPath(7))
+    expect((init?.headers as Record<string, string>).authorization).toBe('Bearer tok-123')
+    // A receipt must never be served from cache — the invoice can be voided or replaced.
+    expect(init?.cache).toBe('no-store')
+    expect(out).toBe(blob)
+  })
+
+  it('throws rather than resolving to a corrupt/empty blob on failure', async () => {
+    mockFetch({ ok: false, status: 404, json: async () => ({ message: 'Invoice not found' }) })
+    await expect(downloadInvoicePdf('tok', 999)).rejects.toThrow('Invoice not found')
   })
 })
 

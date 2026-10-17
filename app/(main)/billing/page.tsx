@@ -7,7 +7,8 @@ import { useRayuToken } from '@/lib/useRayuToken'
 import { Plan, purchasablePlans } from '@/lib/plans'
 import KhqrCard from '@/components/KhqrCard'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
-import type { BillingOverview } from '@/lib/billingApi'
+import { downloadInvoicePdf, type BillingOverview } from '@/lib/billingApi'
+import { saveBlob } from '@/lib/download'
 import BillingOverviewSection from './BillingOverviewSection'
 
 /** Statuses in which a paid plan still applies, so renewing now forfeits its time. */
@@ -30,6 +31,9 @@ interface PaymentStatus {
   status: 'pending' | 'paid' | 'failed' | 'expired' | 'canceled' | 'refunded'
   planCode: string
   activated: boolean
+  /** Set once the payment settled and an invoice row exists; null before that. */
+  invoiceId?: number | null
+  invoiceNumber?: string | null
 }
 
 interface PaymentHistoryItem {
@@ -78,6 +82,7 @@ export default function BillingPage() {
   const [promo, setPromo] = useState<PromoPreview | null>(null)
   const [promoBusy, setPromoBusy] = useState(false)
   const [promoError, setPromoError] = useState('')
+  const [receiptBusy, setReceiptBusy] = useState(false)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   // Card rail availability + return-poll for a Stripe Checkout in flight.
   const stripeEnabled = useStripeEnabled(status === 'authenticated' ? token : null)
@@ -161,22 +166,40 @@ export default function BillingPage() {
         fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } }),
         fetch(apiUrl('/me/entitlements'), { headers: { Authorization: `Bearer ${token}` } }),
       ])
+      // History and entitlements are a best-effort refresh. The paid confirmation
+      // below must NOT depend on either succeeding: the webhook already settled the
+      // charge and the return-poll has stopped, so a transient failure here would
+      // otherwise hide the success panel and the receipt button for good.
+      let planCode = ''
       if (histRes.ok) {
-        setHistory(((await histRes.json()) as { items: PaymentHistoryItem[] }).items)
+        const items = ((await histRes.json()) as { items: PaymentHistoryItem[] }).items
+        setHistory(items)
+        // Fallback plan code from the settled payment row, so the confirmation is
+        // never blank just because the entitlements call failed.
+        planCode = items.find((item) => item.id === paymentId)?.planCode ?? ''
       }
       if (entRes.ok) {
         const next = (await entRes.json()) as Entitlements
         setMe(next)
-        setPollStatus({
-          paymentId,
-          status: 'paid',
-          planCode: next.plan.code,
-          activated: true,
-        })
+        planCode = next.plan.code
       }
+      setPollStatus({
+        paymentId,
+        status: 'paid',
+        planCode,
+        activated: true,
+        invoiceId: stripeReturn.invoiceId ?? null,
+        invoiceNumber: stripeReturn.invoiceNumber ?? null,
+      })
       setBillingRefreshKey((key) => key + 1)
     })()
-  }, [stripeReturn.pendingPaymentId, stripeReturn.status, token])
+  }, [
+    stripeReturn.pendingPaymentId,
+    stripeReturn.status,
+    stripeReturn.invoiceId,
+    stripeReturn.invoiceNumber,
+    token,
+  ])
 
   async function initiatePayment() {
     if (!token || !selectedPlan) return
@@ -283,6 +306,8 @@ export default function BillingPage() {
         status: 'paid',
         planCode: selectedPlan,
         activated: true,
+        invoiceId: (data as { invoiceId?: number | null }).invoiceId ?? null,
+        invoiceNumber: (data as { invoiceNumber?: string | null }).invoiceNumber ?? null,
       })
       const [histRes, entRes] = await Promise.all([
         fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } }),
@@ -302,6 +327,22 @@ export default function BillingPage() {
     setKhqr(null)
     setPollStatus(null)
     stopPolling()
+  }
+
+  // Post-payment receipt: the invoice id arrives on the settled status payload,
+  // so the button only exists once the backend has generated the invoice row.
+  async function downloadReceipt() {
+    if (!token || pollStatus?.invoiceId == null) return
+    setReceiptBusy(true)
+    setError('')
+    try {
+      const blob = await downloadInvoicePdf(token, pollStatus.invoiceId)
+      saveBlob(blob, `${pollStatus.invoiceNumber ?? `receipt-${pollStatus.invoiceId}`}.pdf`)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setReceiptBusy(false)
+    }
   }
 
   // Auth here is a valid `rayu_session` in localStorage (see lib/useRayuToken):
@@ -413,12 +454,25 @@ export default function BillingPage() {
           <p className="opacity-70 mb-6">
             Your <strong>{pollStatus.planCode}</strong> plan has been activated.
           </p>
-          <a
-            href="/plans"
-            className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-block shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
-          >
-            Go to Dashboard
-          </a>
+          <div className="flex items-center justify-center gap-3 flex-wrap">
+            <a
+              href="/plans"
+              className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-block shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+            >
+              Go to Dashboard
+            </a>
+            {/* Hidden until the settled payload carries an invoice id. */}
+            {pollStatus.invoiceId != null && (
+              <button
+                type="button"
+                onClick={() => void downloadReceipt()}
+                disabled={receiptBusy}
+                className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] px-7 py-3 text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white disabled:opacity-50"
+              >
+                {receiptBusy ? 'Preparing…' : 'Download receipt'}
+              </button>
+            )}
+          </div>
         </div>
       )}
 

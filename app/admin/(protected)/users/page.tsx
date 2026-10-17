@@ -17,6 +17,7 @@ import {
   usd,
 } from '@/components/admin/ui'
 import { useAdmin } from '../../AdminProvider'
+import { saveBlob } from '@/lib/download'
 import { AdminUser, PlanAdminView, USER_SORTS, UserList } from '../../types'
 import {
   Search,
@@ -141,14 +142,7 @@ export default function UsersPage() {
         return
       }
       const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `rayu-users-${new Date().toISOString().slice(0, 10)}.csv`
-      document.body.appendChild(a)
-      a.click()
-      a.remove()
-      URL.revokeObjectURL(url)
+      saveBlob(blob, `rayu-users-${new Date().toISOString().slice(0, 10)}.csv`)
       setMsg('Export downloaded. Recorded in audit trail.')
     } finally {
       setExporting(false)
