@@ -380,6 +380,40 @@ export const billingApi = {
     get<{ total: number; rows: InvoiceRow[] }>(`/billing/invoices?take=${take}`, token, signal),
 }
 
+// ---------------------------------------------------------------------------
+// Invoice PDFs
+// ---------------------------------------------------------------------------
+
+/**
+ * Where a customer's invoice PDF lives.
+ *
+ * Exposed as its own function (rather than inlined at the download site) so the
+ * path and the fetch that uses it can never drift, and so the route is testable
+ * without a network call.
+ */
+export function invoicePdfPath(id: number): string {
+  return apiUrl(`/billing/invoices/${id}/pdf`)
+}
+
+/**
+ * Fetch a customer's invoice as a PDF blob.
+ *
+ * Returns the raw blob and leaves the object URL to the caller, because only the
+ * caller knows how long the download anchor needs to live before it is revoked.
+ * Throws on a non-2xx like every other call here: a 0-byte "receipt" that opens
+ * as a corrupt file is a worse outcome than a visible error.
+ */
+export async function downloadInvoicePdf(token: string, id: number): Promise<Blob> {
+  const res = await fetch(invoicePdfPath(id), {
+    headers: { authorization: `Bearer ${token}` },
+    cache: 'no-store',
+  })
+  if (!res.ok) {
+    throw new Error((await errorDetail(res)) || `invoice ${id} PDF failed with ${res.status}`)
+  }
+  return res.blob()
+}
+
 export const usageApi = {
   summary: (token: string, days = 30, signal?: AbortSignal) => {
     const to = new Date()

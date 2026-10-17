@@ -21,11 +21,13 @@ import {
 } from '@/components/billing/BillingPanels'
 import {
   billingApi,
+  downloadInvoicePdf,
   type BillingOverview,
   type InvoiceRow,
   type LedgerRowV2,
   type PaygHistoryRow,
 } from '@/lib/billingApi'
+import { saveBlob } from '@/lib/download'
 
 type Tab = 'ledger' | 'purchases' | 'invoices'
 
@@ -50,6 +52,7 @@ export default function BillingOverviewSection({
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [downloadingId, setDownloadingId] = useState<number | null>(null)
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -107,6 +110,33 @@ export default function BillingOverviewSection({
       }
     },
     [load],
+  )
+
+  /**
+   * Download one invoice as a PDF.
+   *
+   * The blob is handed to the shared `saveBlob` helper, which clicks a synthetic
+   * `<a download>` and revokes the object URL immediately after — the same
+   * pattern the admin CSV export uses. A guard on `downloadingId` stops a
+   * double-click firing two fetches.
+   */
+  const handleDownload = useCallback(
+    async (invoice: InvoiceRow) => {
+      if (!token || downloadingId != null) return
+      setError(null)
+      setNotice(null)
+      setDownloadingId(invoice.id)
+      try {
+        const blob = await downloadInvoicePdf(token, invoice.id)
+        saveBlob(blob, `${invoice.number}.pdf`)
+        setNotice(`Receipt ${invoice.number} downloaded.`)
+      } catch (e) {
+        setError((e as Error).message)
+      } finally {
+        setDownloadingId(null)
+      }
+    },
+    [token, downloadingId],
   )
 
   if (!token) {
@@ -178,7 +208,9 @@ export default function BillingOverviewSection({
         <div className="mt-4">
           {tab === 'ledger' && <LedgerTable rows={ledger} />}
           {tab === 'purchases' && <PaygHistoryTable rows={purchases} />}
-          {tab === 'invoices' && <InvoicesTable rows={invoices} />}
+          {tab === 'invoices' && (
+            <InvoicesTable rows={invoices} onDownload={handleDownload} />
+          )}
         </div>
       </section>
 

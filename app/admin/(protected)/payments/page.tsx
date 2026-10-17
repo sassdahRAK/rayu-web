@@ -21,6 +21,7 @@ import {
   type RefundRequest,
 } from '@/components/admin/RefundDialog'
 import { useAdmin } from '../../AdminProvider'
+import { saveBlob } from '@/lib/download'
 import { PAYMENT_RAIL_LABELS, PaymentItem } from '../../types'
 import {
   Receipt,
@@ -31,6 +32,7 @@ import {
   RefreshCw,
   ArrowRight,
   ShieldCheck,
+  Download,
 } from 'lucide-react'
 
 const STATUSES = ['all', 'paid', 'pending', 'failed', 'refunded'] as const
@@ -52,6 +54,7 @@ export default function PaymentsPage() {
   const [refundError, setRefundError] = useState('')
   const [loading, setLoading] = useState(false)
   const [msg, setMsg] = useState('')
+  const [receiptBusyId, setReceiptBusyId] = useState<number | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -96,6 +99,30 @@ export default function PaymentsPage() {
       await load()
     } finally {
       setRefundBusy(false)
+    }
+  }
+
+  /**
+   * Download the receipt PDF for one payment.
+   *
+   * Uses the ADMIN token via `apiFetch` — the admin receipt route is an operator
+   * surface, unlike the customer-facing /billing/invoices/:id/pdf which takes the
+   * rayu session token.
+   */
+  async function downloadReceipt(p: PaymentItem) {
+    if (p.invoiceId == null) return
+    setReceiptBusyId(p.id)
+    setMsg('')
+    try {
+      const res = await apiFetch(`/admin/payments/${p.id}/receipt`)
+      if (!res.ok) {
+        setMsg(`Receipt download failed: ${await errorText(res)}`)
+        return
+      }
+      const blob = await res.blob()
+      saveBlob(blob, `${p.invoiceNumber ?? `receipt-${p.id}`}.pdf`)
+    } finally {
+      setReceiptBusyId(null)
     }
   }
 
@@ -164,7 +191,7 @@ export default function PaymentsPage() {
       {msg && (
         <div
           className={`p-3.5 rounded-xl text-xs font-mono border ${
-            msg.includes('already')
+            msg.includes('already') || msg.includes('failed')
               ? 'bg-[rgba(255,189,46,0.08)] border-[rgba(255,189,46,0.25)] text-[#ffbd2e]'
               : 'bg-[rgba(0,255,136,0.08)] border-[rgba(0,255,136,0.25)] text-[var(--green)]'
           }`}
@@ -256,23 +283,36 @@ export default function PaymentsPage() {
                       {fmtDate(p.createdAt)}
                     </td>
                     <td className="py-3 px-4 text-right">
-                      {p.status === 'paid' && p.planCode == null ? (
-                        <button
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono text-[var(--red)] bg-[rgba(255,51,102,0.08)] hover:bg-[rgba(255,51,102,0.18)] border border-[rgba(255,51,102,0.25)] transition-colors cursor-pointer"
-                          onClick={() =>
-                            setRefund({
-                              paymentId: p.id,
-                              amountCents: p.amountCents,
-                              userEmail: p.userEmail ?? null,
-                            })
-                          }
-                        >
-                          <RotateCcw size={11} />
-                          <span>Refund</span>
-                        </button>
-                      ) : (
-                        <span className="text-xs font-mono text-[var(--muted)] opacity-40">—</span>
-                      )}
+                      <div className="flex items-center justify-end gap-2">
+                        {p.invoiceId != null && (
+                          <button
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono text-[var(--text)] bg-white/5 hover:bg-white/10 border border-[var(--border)] transition-colors cursor-pointer disabled:opacity-50"
+                            onClick={() => void downloadReceipt(p)}
+                            disabled={receiptBusyId === p.id}
+                            title={p.invoiceNumber ?? undefined}
+                          >
+                            <Download size={11} />
+                            <span>{receiptBusyId === p.id ? 'Preparing…' : 'Receipt'}</span>
+                          </button>
+                        )}
+                        {p.status === 'paid' && p.planCode == null ? (
+                          <button
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono text-[var(--red)] bg-[rgba(255,51,102,0.08)] hover:bg-[rgba(255,51,102,0.18)] border border-[rgba(255,51,102,0.25)] transition-colors cursor-pointer"
+                            onClick={() =>
+                              setRefund({
+                                paymentId: p.id,
+                                amountCents: p.amountCents,
+                                userEmail: p.userEmail ?? null,
+                              })
+                            }
+                          >
+                            <RotateCcw size={11} />
+                            <span>Refund</span>
+                          </button>
+                        ) : p.invoiceId == null ? (
+                          <span className="text-xs font-mono text-[var(--muted)] opacity-40">—</span>
+                        ) : null}
+                      </div>
                     </td>
                   </tr>
                 ))}

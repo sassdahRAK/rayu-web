@@ -373,7 +373,18 @@ export function PaygHistoryTable({ rows }: { rows: PaygHistoryRow[] }) {
   )
 }
 
-export function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
+export function InvoicesTable({
+  rows,
+  onDownload,
+}: {
+  rows: InvoiceRow[]
+  /**
+   * When provided, a Receipt column is added with a per-row "Download" button.
+   * The table stays presentational: it hands the row straight back rather than
+   * knowing how the PDF is fetched.
+   */
+  onDownload?: (invoice: InvoiceRow) => void
+}) {
   if (rows.length === 0) return <p className="text-sm opacity-50">No invoices yet.</p>
   return (
     <div className="overflow-x-auto">
@@ -385,6 +396,7 @@ export function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
             <th className="py-2 pr-4 font-normal">For</th>
             <th className="py-2 pr-4 text-right font-normal">Amount</th>
             <th className="py-2 font-normal">Status</th>
+            {onDownload && <th className="py-2 font-normal">Receipt</th>}
           </tr>
         </thead>
         <tbody>
@@ -428,6 +440,17 @@ export function InvoicesTable({ rows }: { rows: InvoiceRow[] }) {
                   </span>
                 )}
               </td>
+              {onDownload && (
+                <td className="py-2">
+                  <button
+                    type="button"
+                    onClick={() => onDownload(i)}
+                    className="rounded border border-white/20 px-2 py-0.5 text-xs hover:bg-white/10"
+                  >
+                    Download
+                  </button>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

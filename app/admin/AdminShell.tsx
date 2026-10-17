@@ -15,6 +15,7 @@ import {
   ArrowUpDown,
   CreditCard,
   Scale,
+  Receipt,
   FileText,
   MessageSquare,
   LogOut,
@@ -51,6 +52,7 @@ const NAV_GROUPS: NavSection[] = [
     section: 'Monetization',
     items: [
       { href: '/admin/plans', label: 'Plans & Credits', icon: Sliders },
+      { href: '/admin/invoice-settings', label: 'Invoice', icon: Receipt },
       { href: '/admin/promo-codes', label: 'Promo Codes', icon: Tag },
       { href: '/admin/referrals', label: 'Referrals', icon: Gift },
       { href: '/admin/payments', label: 'Payments', icon: CreditCard },

@@ -83,6 +83,11 @@ export interface PaymentItem {
   stripeChargeId?: string | null
   stripeCheckoutSessionId?: string | null
   expiresAt?: string | null
+  // --- Receipt correlation --------------------------------------------------
+  // Both null until the payment has settled and an invoice row was generated.
+  // The admin Receipt download is keyed off `invoiceId`.
+  invoiceId?: number | null
+  invoiceNumber?: string | null
 }
 
 export interface FeatureEntitlement {
@@ -1046,6 +1051,26 @@ export interface CreditProjection {
   models: ProjectionModel[]
   plans: ProjectionPlan[]
 }
+
+// --- Invoice / receipt seller identity ---------------------------------------
+
+/**
+ * The seller block printed on every invoice and receipt PDF.
+ *
+ * Global, not per-user: these are Rayu's own legal identity and support contact,
+ * so a customer's receipt always names the entity they paid.
+ */
+export interface InvoiceSettings {
+  legalName: string
+  addressLines: string
+  taxId: string
+  supportEmail: string
+  website: string
+  footerNote: string
+}
+
+/** Body of PATCH /admin/invoice-settings — any subset of the seller fields. */
+export type InvoiceSettingsPatch = Partial<InvoiceSettings>
 
 // --- Referrals ---------------------------------------------------------------
 

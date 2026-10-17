@@ -76,11 +76,17 @@ export function useStripeReturnPoll(
 ): {
   pendingPaymentId: number | null
   status: 'pending' | 'paid' | 'failed' | 'expired' | 'canceled' | 'refunded' | null
+  // Carried from the settled status payload so a caller can offer the receipt.
+  // null until the payment is paid (and null for any pre-invoice status).
+  invoiceId: number | null
+  invoiceNumber: string | null
 } {
   const [pendingPaymentId, setPendingPaymentId] = useState<number | null>(null)
   const [status, setStatus] = useState<
     'pending' | 'paid' | 'failed' | 'expired' | 'canceled' | 'refunded' | null
   >(null)
+  const [invoiceId, setInvoiceId] = useState<number | null>(null)
+  const [invoiceNumber, setInvoiceNumber] = useState<string | null>(null)
 
   useEffect(() => {
     if (!token) return
@@ -102,10 +108,17 @@ export function useStripeReturnPoll(
           headers: { Authorization: `Bearer ${token}` },
         })
         if (!res.ok) return
-        const data = (await res.json()) as { status: string; activated: boolean }
+        const data = (await res.json()) as {
+          status: string
+          activated: boolean
+          invoiceId?: number | null
+          invoiceNumber?: string | null
+        }
         if (!alive) return
         if (data.status === 'paid') {
           setStatus('paid')
+          setInvoiceId(data.invoiceId ?? null)
+          setInvoiceNumber(data.invoiceNumber ?? null)
           clearPending()
           if (timer) clearInterval(timer)
           return
@@ -130,7 +143,7 @@ export function useStripeReturnPoll(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
-  return { pendingPaymentId, status }
+  return { pendingPaymentId, status, invoiceId, invoiceNumber }
 }
 
 function clearPending(): void {
