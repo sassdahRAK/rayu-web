@@ -104,12 +104,15 @@ export function SubscriptionPanel({
   onCancel,
   onReactivate,
   onCancelPendingChange,
+  onRenew,
 }: {
   overview: BillingOverview
   busy: boolean
   onCancel: () => void
   onReactivate: () => void
   onCancelPendingChange: () => void
+  /** Jump to checkout with this plan pre-selected; payment is what extends the period. */
+  onRenew: () => void
 }) {
   const s = overview.subscription
   const copy = statusCopy(s)
@@ -187,8 +190,29 @@ export function SubscriptionPanel({
         </div>
       )}
 
+      {isPaid && s.planCode !== 'free' && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+          {/*
+            Early renewal: pay for the SAME plan again. The backend starts a fresh
+            30-day period only once the payment confirms, so a failed or abandoned
+            QR leaves the current period exactly as it is.
+          */}
+          <button
+            type="button"
+            onClick={onRenew}
+            disabled={busy}
+            className="rounded bg-[var(--green)] px-4 py-1.5 font-semibold text-[#030507] hover:bg-[var(--green-dim)] disabled:opacity-50"
+          >
+            Renew plan
+          </button>
+          <span className="opacity-60">
+            Pay now to start a new 30-day period. Nothing changes unless payment confirms.
+          </span>
+        </div>
+      )}
+
       {isPaid && (
-        <div className="mt-4 flex flex-wrap gap-3 text-sm">
+        <div className="mt-3 flex flex-wrap gap-3 text-sm">
           {s.cancelAtPeriodEnd ? (
             <button
               type="button"
