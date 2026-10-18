@@ -379,6 +379,8 @@ export default function DashboardPage() {
     usage?.turnsRemaining ?? (maxDailyTurns != null ? Math.max(0, maxDailyTurns - turnsUsedToday) : null)
 
   const premium = isPremiumPlan(creditsPerPeriod, planCode)
+  // A paid plan with a price is renewable; free/premium-without-price is not.
+  const canRenew = priceCents > 0 && !!planCode
   const period = periodProgress(periodEnd)
   const projection = projectPeriodUsage(usedCredits, period?.fractionElapsed ?? 0, creditsPerPeriod)
   const allowedModels = ent?.allowedModels ?? []
@@ -562,6 +564,15 @@ export default function DashboardPage() {
                 <Coins size={14} className="text-[#ffbd2e]" />
                 <span>Buy Credits</span>
               </button>
+            )}
+            {canRenew && (
+              <Link
+                href={`/billing?plan=${encodeURIComponent(planCode)}`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-semibold bg-transparent text-[var(--green)] border border-[rgba(0,255,136,0.4)] hover:bg-[rgba(0,255,136,0.08)] hover:border-[var(--green)] transition-all"
+              >
+                <RefreshCw size={14} />
+                <span>Renew Plan</span>
+              </Link>
             )}
             <Link
               href="/billing"

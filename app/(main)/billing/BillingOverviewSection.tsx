@@ -35,6 +35,7 @@ export default function BillingOverviewSection({
   token,
   refreshKey = 0,
   onOverview,
+  onRenew,
 }: {
   token: string | null
   refreshKey?: number
@@ -43,6 +44,8 @@ export default function BillingOverviewSection({
    * read fields it needs without issuing a second `/billing/overview` request.
    */
   onOverview?: (overview: BillingOverview | null) => void
+  /** Preselect this plan in the page's checkout, ready to pay for another period. */
+  onRenew?: (planCode: string) => void
 }) {
   const [overview, setOverview] = useState<BillingOverview | null>(null)
   const [ledger, setLedger] = useState<LedgerRowV2[]>([])
@@ -180,6 +183,7 @@ export default function BillingOverviewSection({
             'The scheduled plan change was cancelled.',
           )
         }
+        onRenew={() => onRenew?.(overview.subscription.planCode)}
       />
 
       <CreditsPanel credits={overview.credits} />

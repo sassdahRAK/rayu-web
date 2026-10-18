@@ -314,7 +314,9 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
                   plan&rsquo;s credits.
                   {liveSub?.periodEnd
                     ? ` Your current period ends ${new Date(liveSub.periodEnd).toLocaleDateString()}.`
-                    : ''}
+                    : ''}{' '}
+                  If the payment does not complete, your current plan stays active and nothing
+                  changes.
                 </p>
               </div>
             )}

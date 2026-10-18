@@ -111,14 +111,29 @@ export default function BillingPage() {
     })()
   }, [token])
 
-  // Pre-select plan from query param
+  // Pre-select plan from query param (e.g. the dashboard's "Renew Plan" button).
+  // The ref marks this as a deep link so the page scrolls to the checkout once it
+  // renders, landing the user on the pay button instead of the overview above it.
+  const deepLinkedPlan = useRef(false)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const plan = params.get('plan')
     if (plan && (PAID_PLAN_CODES as readonly string[]).includes(plan)) {
+      deepLinkedPlan.current = true
       setSelectedPlan(plan as PaidPlanCode)
     }
   }, [])
+
+  // The overview above the checkout loads asynchronously and pushes it down, so
+  // scroll once it is on the page: re-running on `overview` keeps the target in
+  // view instead of leaving the user scrolled to where the box used to be.
+  useEffect(() => {
+    if (!deepLinkedPlan.current || !selectedPlan || !token) return
+    const el = document.getElementById('plan-checkout')
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (overview) deepLinkedPlan.current = false
+  }, [selectedPlan, token, overview])
 
   function stopPolling() {
     if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null }
@@ -329,6 +344,23 @@ export default function BillingPage() {
     stopPolling()
   }
 
+  // Renew early: preselect the plan the customer already holds and jump to the
+  // checkout that is already on this page. Nothing here touches the subscription —
+  // the backend only starts the new 30-day period once a payment confirms, so an
+  // abandoned QR or a failed card charge leaves the current plan untouched.
+  function renewPlan() {
+    const code = overview?.subscription.planCode ?? me?.plan.code ?? ''
+    if (!(PAID_PLAN_CODES as readonly string[]).includes(code)) return
+    retry()
+    setSelectedPlan(code as PaidPlanCode)
+    setPromo(null)
+    setPromoError('')
+    setPromoInput('')
+    requestAnimationFrame(() => {
+      document.getElementById('plan-checkout')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
+
   // Post-payment receipt: the invoice id arrives on the settled status payload,
   // so the button only exists once the backend has generated the invoice row.
   async function downloadReceipt() {
@@ -388,11 +420,16 @@ export default function BillingPage() {
   // Renewing early forfeits the current plan's remaining days but carries its unused
   // plan credits into the new plan, so warn before the user starts paying.
   const liveSub = overview?.subscription
+  const currentPlanCode = liveSub?.planCode ?? me?.plan.code ?? ''
   const showRenewEarlyWarning =
     !!liveSub &&
     LIVE_SUBSCRIPTION_STATUSES.includes(liveSub.status) &&
     liveSub.planCode !== 'free'
   const remainingPlanCredits = overview?.credits.subscriptionRemaining ?? 0
+  // Buying the plan you already hold is a renewal, not an upgrade — label the
+  // checkout so the user knows the click extends the current plan.
+  const isRenewal = !!selectedPlan && selectedPlan === currentPlanCode
+  const selectedPlanName = plans.find((p) => p.code === selectedPlan)?.name ?? ''
 
   return (
     <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
@@ -415,6 +452,7 @@ export default function BillingPage() {
           token={token}
           refreshKey={billingRefreshKey}
           onOverview={setOverview}
+          onRenew={renewPlan}
         />
       </div>
 
@@ -552,15 +590,22 @@ export default function BillingPage() {
             will be added to your new plan&rsquo;s credits.
             {liveSub?.periodEnd
               ? ` Your current period ends ${new Date(liveSub.periodEnd).toLocaleDateString()}.`
-              : ''}
+              : ''}{' '}
+            If you cancel or the payment does not complete, your current plan and credits stay
+            exactly as they are.
           </p>
         </div>
       )}
 
       {/* Plan picker — only show when no active QR */}
       {!khqr && !pollStatus && (
-        <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-8 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
-          <p className="m-0 mb-4 opacity-50 text-[0.8rem] uppercase">Select a Plan</p>
+        <div
+          id="plan-checkout"
+          className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-8 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]"
+        >
+          <p className="m-0 mb-4 opacity-50 text-[0.8rem] uppercase">
+            {isRenewal ? 'Renew your plan' : 'Select a Plan'}
+          </p>
           {plans.length === 0 && !token && <p className="opacity-40">Loading plans...</p>}
           {plans.length === 0 && token && <p className="opacity-40">No paid plans are currently available.</p>}
           <div className="grid gap-4 mb-6 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
@@ -574,7 +619,14 @@ export default function BillingPage() {
                     : "bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] p-4 flex flex-col gap-1 text-left hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white"
                 }
               >
-                <span className="font-bold">{p.name}</span>
+                <span className="font-bold flex items-center gap-2 flex-wrap">
+                  {p.name}
+                  {p.code === currentPlanCode && (
+                    <span className="text-[0.65rem] font-semibold uppercase tracking-[0.08em] opacity-80 border border-current rounded px-1.5 py-0.5">
+                      Current
+                    </span>
+                  )}
+                </span>
                 <span className="text-[0.85rem] opacity-70">${(p.priceCents / 100).toFixed(0)}/mo</span>
               </button>
             ))}
@@ -636,8 +688,10 @@ export default function BillingPage() {
                 {loading
                   ? 'Generating QR...'
                   : promo
-                    ? `Pay $${(promo.finalCents / 100).toFixed(2)} with ABA KHQR`
-                    : 'Pay with ABA KHQR'}
+                    ? `${isRenewal ? 'Renew' : 'Pay'} $${(promo.finalCents / 100).toFixed(2)} with ABA KHQR`
+                    : isRenewal
+                      ? 'Renew with ABA KHQR'
+                      : 'Pay with ABA KHQR'}
               </button>
               {stripeEnabled && (
                 <button
@@ -648,11 +702,19 @@ export default function BillingPage() {
                   {loading
                     ? 'Redirecting…'
                     : promo
-                      ? `Pay $${(promo.finalCents / 100).toFixed(2)} with card`
-                      : 'Pay with card'}
+                      ? `${isRenewal ? 'Renew' : 'Pay'} $${(promo.finalCents / 100).toFixed(2)} with card`
+                      : isRenewal
+                        ? 'Renew with card'
+                        : 'Pay with card'}
                 </button>
               )}
             </div>
+          )}
+          {isRenewal && !promo?.isFree && (
+            <p className="mt-3 text-[0.85rem] opacity-60 leading-relaxed">
+              This starts a fresh 30-day {selectedPlanName} period when the payment confirms.
+              If the payment is not completed, your current plan and credits are unchanged.
+            </p>
           )}
         </div>
       )}

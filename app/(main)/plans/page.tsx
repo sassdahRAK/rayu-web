@@ -3,6 +3,8 @@
 import { useEffect, useState, useMemo } from 'react'
 import { apiUrl } from '@/lib/config'
 import { Plan, sortPlans, planPromo, formatPrice, PROMO_DISCOUNT_PERCENT } from '@/lib/plans'
+import { billingApi } from '@/lib/billingApi'
+import { useRayuToken } from '@/lib/useRayuToken'
 import PlanCheckoutModal from './PlanCheckoutModal'
 
 interface PricingFeature {
@@ -96,16 +98,20 @@ function PricingCard({
   isPopular,
   position,
   onCheckout,
+  currentPlanCode,
 }: {
   plan: Plan
   isPopular?: boolean
   position: CardPosition
   /** Paid plans open the checkout modal in place instead of redirecting to /billing. */
   onCheckout?: (plan: Plan) => void
+  /** The plan the signed-in visitor already holds, if any. */
+  currentPlanCode?: string | null
 }) {
   const isFree = plan.code === 'free'
   const isEnterprise = plan.code === 'enterprise'
   const isAvailable = plan.availability === 'active'
+  const isCurrent = !!currentPlanCode && plan.code === currentPlanCode
   const priceLabel = isEnterprise ? 'Custom' : formatPrice(plan.priceCents)
   const promo = planPromo(plan)
 
@@ -119,6 +125,10 @@ function PricingCard({
     else if (isEnterprise) { ctaLabel = 'Contact sales'; ctaHref = 'mailto:sales@rayu.dev?subject=Enterprise%20Plan%20Inquiry' }
     else                   { ctaLabel = 'Get started'; openCheckout = true }
   } else if (isEnterprise) { ctaLabel = 'Contact sales'; ctaHref = 'mailto:sales@rayu.dev?subject=Enterprise%20Plan%20Inquiry' }
+
+  // The visitor already holds this plan: the same checkout is an early renewal
+  // (a new 30-day period), so say so instead of offering a "new" purchase.
+  if (isCurrent && openCheckout) ctaLabel = 'Renew early'
 
   // API-first with hardcoded fallback: an empty/missing DB value must never
   // blank the page mid-migration. Filter out malformed items (e.g. a benefit
@@ -148,7 +158,14 @@ function PricingCard({
         </span>
       )}
 
-      <h3 className="mb-[0.4rem] text-[1.3rem] font-bold">{plan.name}</h3>
+      <div className="mb-[0.4rem] flex flex-wrap items-center gap-2">
+        <h3 className="m-0 text-[1.3rem] font-bold">{plan.name}</h3>
+        {isCurrent && (
+          <span className="rounded border border-[color:var(--green)] px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.08em] text-[color:var(--green)]">
+            Current plan
+          </span>
+        )}
+      </div>
       <p className="mb-5 min-h-[2.5rem] text-[0.9rem] text-[color:var(--muted)]">{desc}</p>
 
       <div className="mb-6">
@@ -256,6 +273,7 @@ async function fetchPaygInfo(): Promise<PaygInfo | null> {
 }
 
 export default function PlansPage() {
+  const { token } = useRayuToken()
   const [plans, setPlans] = useState<Plan[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -264,6 +282,24 @@ export default function PlansPage() {
   const [payg, setPayg] = useState<PaygInfo | null>(null)
   // The plan whose checkout modal is open (null = closed).
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null)
+  // The plan this visitor already holds, so its card offers "Renew early".
+  // Best-effort: the cards still work as new-plan purchases if this fails.
+  const [currentPlanCode, setCurrentPlanCode] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!token) {
+      setCurrentPlanCode(null)
+      return
+    }
+    const ac = new AbortController()
+    billingApi
+      .overview(token, ac.signal)
+      .then((o) => setCurrentPlanCode(o.subscription.planCode))
+      .catch(() => {
+        /* best-effort: no badge/label rather than a broken pricing page */
+      })
+    return () => ac.abort()
+  }, [token])
 
   useEffect(() => {
     let cancelled = false
@@ -359,6 +395,7 @@ export default function PlansPage() {
               isPopular={plan.code === 'basic'}
               position={i === 0 ? 'first' : i === byokPlans.length - 1 ? 'last' : 'middle'}
               onCheckout={setCheckoutPlan}
+              currentPlanCode={currentPlanCode}
             />
           ))}
         </div>
@@ -375,6 +412,7 @@ export default function PlansPage() {
               isPopular={plan.code === 'pro_plus'}
               position={i === 0 ? 'first' : i === hostedPlans.length - 1 ? 'last' : 'middle'}
               onCheckout={setCheckoutPlan}
+              currentPlanCode={currentPlanCode}
             />
           ))}
         </div>
