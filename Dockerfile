@@ -39,4 +39,12 @@ COPY --from=builder /app/.next/static ./.next/static
 
 EXPOSE 3000
 ENV PORT=3000
+# Next's standalone server binds to `process.env.HOSTNAME || '0.0.0.0'`, and Docker
+# always sets HOSTNAME to the container id. In a normal container that name
+# resolves through /etc/hosts, so it usually works — but it is unnecessary
+# indirection: if the name does not resolve (custom networks, overridden
+# hostname, some orchestrators) the server fails to start. Next's own standalone
+# docs recommend pinning it. This is hardening, not a confirmed fix for any
+# observed outage.
+ENV HOSTNAME=0.0.0.0
 CMD ["node", "server.js"]
