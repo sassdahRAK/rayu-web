@@ -65,9 +65,49 @@ export async function fetchPublicModelCatalog(signal?: AbortSignal): Promise<Pub
   return parsePublicModelCatalog(await response.json())
 }
 
+/**
+ * How long a server render will wait for the backend's catalog before giving up.
+ *
+ * `/models` and `/models/[modelCode]` are SERVER components: the fetch happens
+ * during the render. An unreachable or stalled backend otherwise holds the
+ * response open until the CDN in front of us gives up — Cloudflare answers that
+ * with a 524 after ~100s, so one sick backend takes the page (and any crawler
+ * hitting it) down with it. The call sites already `.catch()` and render an
+ * empty catalog, so a timeout degrades to "no models listed" instead.
+ */
+const CATALOG_TIMEOUT_MS = 5_000
+
+/**
+ * Reject a promise that takes too long.
+ *
+ * Deliberately NOT an AbortSignal: the framework's fetch docs state that passing
+ * a signal opts the request OUT of the data cache, which would silently drop the
+ * `revalidate: 300` that keeps these indexable pages cheap. Racing the promise
+ * bounds the RENDER without changing the caching behaviour.
+ */
+function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${what} timed out after ${ms}ms`)), ms)
+    promise.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (error) => {
+        clearTimeout(timer)
+        reject(error)
+      },
+    )
+  })
+}
+
 /** Server-side catalog for indexable pages and sitemap; admin changes appear within 5 minutes. */
 export async function fetchPublicModelCatalogCached(): Promise<PublicModelCatalog> {
-  const response = await fetch(apiUrl('/models'), { next: { revalidate: 300 } })
+  const response = await withTimeout(
+    fetch(apiUrl('/models'), { next: { revalidate: 300 } }),
+    CATALOG_TIMEOUT_MS,
+    'Model catalog request',
+  )
   if (!response.ok) throw new Error(`Model catalog request failed (${response.status})`)
   return parsePublicModelCatalog(await response.json())
 }
