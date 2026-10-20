@@ -5,6 +5,7 @@ import { apiUrl } from '@/lib/config'
 import { Plan, planPromo, formatPrice } from '@/lib/plans'
 import { useRayuToken } from '@/lib/useRayuToken'
 import { billingApi, type BillingOverview } from '@/lib/billingApi'
+import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
 import KhqrCard from '@/components/KhqrCard'
 
 /** Statuses in which a paid plan still applies, so renewing now forfeits its time. */
@@ -70,6 +71,9 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
   const [khqr, setKhqr] = useState<KhqrResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  // Every action in this modal is a local payment (KHQR or a $0 promo claim), so
+  // the same acceptance gate covers both buttons.
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
   // Promo code state.
   const [promoInput, setPromoInput] = useState('')
   const [promo, setPromo] = useState<PromoPreview | null>(null)
@@ -144,7 +148,7 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
 
   // Confirm → generate the KHQR QR for the (discounted) amount.
   async function initiatePayment() {
-    if (!token) return
+    if (!token || !acceptedTerms) return
     setLoading(true)
     setError('')
     try {
@@ -200,7 +204,7 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
 
   // Claim a $0 (100%-off) plan — activates immediately, no QR needed.
   async function claimFree() {
-    if (!token || !promo?.isFree) return
+    if (!token || !promo?.isFree || !acceptedTerms) return
     setPromoBusy(true)
     setPromoError('')
     setError('')
@@ -251,7 +255,7 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
         <div className="flex items-start justify-between gap-4 mb-5">
           <div>
             <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[0.85rem] uppercase tracking-[2px]">
-              //_CHECKOUT
+              {'//_CHECKOUT'}
             </span>
             <h3 className="text-[1.5rem] font-bold mt-1">
               {plan.name}{' '}
@@ -366,18 +370,49 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
 
             {error && <p className="text-[var(--red)] text-[0.9rem] mb-3">{error}</p>}
 
+            {/* Required acceptance for every local payment action below. */}
+            <div className="mt-4 mb-3 rounded-md border border-[var(--border)] bg-[rgba(255,255,255,0.02)] p-3">
+              <label
+                htmlFor="accept-local-terms"
+                className="flex items-start gap-2.5 text-[0.85rem] leading-relaxed cursor-pointer"
+              >
+                <input
+                  id="accept-local-terms"
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="mt-[0.2rem] h-4 w-4 shrink-0 accent-[var(--green)] cursor-pointer"
+                />
+                <span>
+                  I accept the{' '}
+                  <a
+                    href={LOCAL_PAYMENT_TERMS_PATH}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[var(--green)] underline decoration-dashed underline-offset-2 hover:opacity-80"
+                  >
+                    Local Payment Terms
+                  </a>
+                </span>
+              </label>
+              <p className="mt-2 pl-[1.6rem] text-[0.78rem] leading-relaxed opacity-50">
+                Your subscription does not renew automatically. Renew manually when you
+                wish to continue.
+              </p>
+            </div>
+
             {/* Action: claim for $0 or confirm → generate QR */}
             {promo?.isFree ? (
               <button
-                disabled={promoBusy}
+                disabled={promoBusy || !acceptedTerms}
                 onClick={() => void claimFree()}
-                className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center w-full shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)]"
+                className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center w-full shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
               >
                 {promoBusy ? 'Claiming…' : 'Claim for $0 & activate →'}
               </button>
             ) : (
               <button
-                disabled={loading}
+                disabled={loading || !acceptedTerms}
                 onClick={() => void initiatePayment()}
                 className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center w-full shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out] disabled:opacity-60"
               >

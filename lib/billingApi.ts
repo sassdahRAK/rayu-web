@@ -172,6 +172,246 @@ export interface InvoiceRow {
   }> | null
 }
 
+/** One row on an invoice document. `creditsMicro` is a serialised µcredit snapshot. */
+export interface InvoiceLineItem {
+  description: string
+  quantity: number
+  unitAmountCents: number
+  amountCents: number
+  creditsMicro?: string | number
+  metadata?: Record<string, unknown> | null
+}
+
+export interface InvoiceDetailBuyer {
+  displayName: string | null
+  email: string | null
+}
+
+/**
+ * The seller identity from the admin-editable `invoice_settings` singleton.
+ *
+ * Returned by the detail endpoint so the on-screen document and the PDF print the
+ * same seller; `addressLines` is newline-separated, exactly as stored.
+ */
+export interface InvoiceDetailSeller {
+  legalName: string
+  phone: string
+  addressLines: string
+  /** Tax / VAT registration id. Empty means "not printed", not "unknown". */
+  taxId: string
+  supportEmail: string
+  website: string
+  /** Free-text line printed at the foot of the document. */
+  footerNote: string
+}
+
+/** The money side of a document, as far as the UI needs it. */
+export interface InvoiceDetailPayment {
+  /** 'aba' | 'bakong' | 'stripe' | 'promo' */
+  provider: string
+  externalRef: string | null
+  stripePaymentIntentId: string | null
+  paidAt: string | null
+  status: string
+  currency: string
+}
+
+/**
+ * Renewal facts, only present when a subscription is attached.
+ *
+ * `subscriptionEnds` is the INVOICE's period end, not the subscription's current
+ * end, so an old receipt never advertises a date that moved after it was issued.
+ */
+export interface InvoiceDetailRenewal {
+  autoRenew: boolean
+  billingRail: string
+  subscriptionEnds: string | null
+}
+
+/**
+ * One invoice document, mirroring `GET /billing/invoices/:id` field for field.
+ *
+ * `credits` is a WHOLE-CREDIT number, matching `GET /billing/invoices`: µcredits
+ * never cross this boundary because a `bigint` does not survive
+ * `JSON.stringify`.
+ */
+export interface InvoiceDetail {
+  id: number
+  number: string
+  /** 'subscription' | 'payg' | 'proration' | 'credit_note' */
+  kind: string
+  status: string
+  currency: string
+  subtotalCents: number
+  discountCents: number
+  taxCents: number
+  totalCents: number
+  amountPaidCents: number
+  amountRefundedCents: number
+  credits: number
+  /** Frozen at checkout on the payment, then copied onto the invoice. */
+  promoCode: string | null
+  /** The payment behind this document, so the UI can link to it. */
+  paymentId: number | null
+  periodStart: string | null
+  periodEnd: string | null
+  issuedAt: string | null
+  paidAt: string | null
+  lineItems: InvoiceLineItem[] | null
+  seller: InvoiceDetailSeller
+  buyer: InvoiceDetailBuyer | null
+  payment: InvoiceDetailPayment | null
+  renewal: InvoiceDetailRenewal | null
+  /**
+   * The Local Payment Terms version this buyer ACTUALLY accepted, from
+   * `terms_acceptances`. Null when the payment predates the record. Never the
+   * current constant: an old document must show the wording its buyer saw.
+   */
+  termsVersion: string | null
+}
+
+// ---------------------------------------------------------------------------
+// Document formatting — pure, shared with the on-screen invoice document.
+//
+// These mirror `receipt-pdf.ts` in rayu-backend exactly: the same Intl options,
+// the same fallbacks, the same labels. The PDF is the reference document, so a
+// customer who compares the screen to the download must see the same strings.
+// ---------------------------------------------------------------------------
+
+/** Every date on a document is read in the market's local time, not UTC. */
+const INVOICE_TIME_ZONE = 'Asia/Phnom_Penh'
+
+const INVOICE_DATE_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: INVOICE_TIME_ZONE,
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+})
+
+const INVOICE_DATE_TIME_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: INVOICE_TIME_ZONE,
+  day: '2-digit',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+
+const INVOICE_CREDITS_FORMAT = new Intl.NumberFormat('en-US', {
+  maximumFractionDigits: 0,
+})
+
+function invoiceDateValue(value: string | Date | null | undefined): Date | null {
+  if (value == null) return null
+  const date = value instanceof Date ? value : new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+function invoiceDateParts(value: Date): { day: string; month: string; year: string } {
+  const parts = INVOICE_DATE_FORMAT.formatToParts(value)
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? ''
+  return { day: pick('day'), month: pick('month'), year: pick('year') }
+}
+
+/**
+ * `06 Oct 2026` in Cambodia time, or an em dash when there is no such moment.
+ *
+ * Identical to `formatPhnomPenhDate` in `receipt-pdf.ts`.
+ */
+export function formatInvoiceDate(value: string | Date | null | undefined): string {
+  const date = invoiceDateValue(value)
+  return date ? INVOICE_DATE_FORMAT.format(date) : '—'
+}
+
+/** `17 Oct 2026, 14:32` in Cambodia time, including the time of day. */
+export function formatInvoiceDateTime(value: string | Date | null | undefined): string {
+  const date = invoiceDateValue(value)
+  return date ? INVOICE_DATE_TIME_FORMAT.format(date) : '—'
+}
+
+/**
+ * `17 Oct – 16 Nov 2026`, or both years when the period crosses a year boundary.
+ *
+ * A single known endpoint is printed on its own rather than paired with an em
+ * dash, so a half-recorded period still states the date it does have.
+ */
+export function formatInvoicePeriod(
+  start: string | Date | null | undefined,
+  end: string | Date | null | undefined,
+): string {
+  const from = invoiceDateValue(start)
+  const to = invoiceDateValue(end)
+  if (!from) return to ? formatInvoiceDate(to) : '—'
+  if (!to) return formatInvoiceDate(from)
+  const a = invoiceDateParts(from)
+  const b = invoiceDateParts(to)
+  if (a.year === b.year) {
+    return `${a.day} ${a.month} – ${b.day} ${b.month} ${b.year}`
+  }
+  return `${a.day} ${a.month} ${a.year} – ${b.day} ${b.month} ${b.year}`
+}
+
+/**
+ * Format integer cents as a currency string.
+ *
+ * Same implementation as the PDF's `money`: the invoice's own currency code
+ * travels with the amount, and a code `Intl` rejects falls back to a plain
+ * amount rather than taking the document down. `Intl` prints negatives with an
+ * ASCII hyphen (U+002D), which is also what PDFKit can render — the panel must
+ * never emit U+2212.
+ */
+export function formatInvoiceMoney(cents: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(cents / 100)
+  } catch {
+    return `${(cents / 100).toFixed(2)} ${currency}`
+  }
+}
+
+/**
+ * `40,000 credits` from a whole-credit number.
+ *
+ * Truncates the fractional credit before formatting, exactly like the PDF, which
+ * formats from integer µcredits at 0 decimal places. Rounding here could print a
+ * different number than the downloaded receipt.
+ */
+export function formatInvoiceCredits(credits: number): string {
+  if (!Number.isFinite(credits)) return '0 credits'
+  return `${INVOICE_CREDITS_FORMAT.format(Math.trunc(credits))} credits`
+}
+
+/** The total row's label. `Total paid` is a claim only a settled charge may make. */
+export function invoiceTotalLabel(kind: string, status: string): string {
+  if (kind === 'credit_note') return 'Total'
+  return status === 'paid' ? 'Total paid' : 'Total'
+}
+
+/**
+ * The promo/discount row, or null when there is nothing to say.
+ *
+ * A frozen promo code is printed even at a $0 discount, because the code is part
+ * of the purchase record. A zero discount prints `$0.00`, never `-$0.00`.
+ */
+export function invoicePromoRow(
+  promoCode: string | null | undefined,
+  discountCents: number,
+  currency: string,
+): { label: string; value: string } | null {
+  const code = promoCode?.trim()
+  if (code) {
+    const value =
+      discountCents > 0
+        ? `-${formatInvoiceMoney(discountCents, currency)}`
+        : formatInvoiceMoney(0, currency)
+    return { label: `Promo code: ${code}`, value }
+  }
+  if (discountCents > 0) {
+    return { label: 'Discount', value: `-${formatInvoiceMoney(discountCents, currency)}` }
+  }
+  return null
+}
+
 export interface UsageSummaryV2 {
   from: string
   to: string
@@ -378,6 +618,15 @@ export const billingApi = {
 
   invoices: (token: string, take = 25, signal?: AbortSignal) =>
     get<{ total: number; rows: InvoiceRow[] }>(`/billing/invoices?take=${take}`, token, signal),
+
+  /**
+   * One invoice as a document, for the post-payment panel and the detail page.
+   *
+   * Ownership is enforced server-side (another user's id answers 404), so there is
+   * no client-side filtering to mirror — a resolved payload is always safe to show.
+   */
+  invoiceDetail: (token: string, id: number, signal?: AbortSignal) =>
+    get<InvoiceDetail>(`/billing/invoices/${id}`, token, signal),
 }
 
 // ---------------------------------------------------------------------------

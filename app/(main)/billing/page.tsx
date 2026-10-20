@@ -5,10 +5,17 @@ import { useEffect, useRef, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { useRayuToken } from '@/lib/useRayuToken'
 import { Plan, purchasablePlans } from '@/lib/plans'
+import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
 import KhqrCard from '@/components/KhqrCard'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
-import { downloadInvoicePdf, type BillingOverview } from '@/lib/billingApi'
+import {
+  billingApi,
+  downloadInvoicePdf,
+  type BillingOverview,
+  type InvoiceDetail,
+} from '@/lib/billingApi'
 import { saveBlob } from '@/lib/download'
+import InvoiceDocument from '@/components/billing/InvoiceDocument'
 import BillingOverviewSection from './BillingOverviewSection'
 
 /** Statuses in which a paid plan still applies, so renewing now forfeits its time. */
@@ -16,6 +23,15 @@ const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period']
 
 const PAID_PLAN_CODES = ['basic', 'pro', 'pro_plus', 'max'] as const
 type PaidPlanCode = typeof PAID_PLAN_CODES[number]
+
+/**
+ * The invoice row is issued in a follow-up step after the payment flips to
+ * `paid`, so the status endpoint can briefly report a settled payment with
+ * `invoiceId: null`. Keep asking for a bounded time, then stop: the success
+ * panel stays, and the receipt appears only if an id actually arrives.
+ */
+const INVOICE_ID_RETRY_ATTEMPTS = 5
+const INVOICE_ID_RETRY_DELAY_MS = 2000
 
 interface KhqrResponse {
   paymentId: number
@@ -82,8 +98,19 @@ export default function BillingPage() {
   const [promo, setPromo] = useState<PromoPreview | null>(null)
   const [promoBusy, setPromoBusy] = useState(false)
   const [promoError, setPromoError] = useState('')
+  // Required acceptance for every local payment action in this inline checkout.
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [receiptBusy, setReceiptBusy] = useState(false)
+  // The document for the just-settled payment. Fetched independently of the PDF so
+  // a failed detail request can never hide the success panel or its download.
+  const [invoiceDetail, setInvoiceDetail] = useState<InvoiceDetail | null>(null)
+  const [invoiceLoading, setInvoiceLoading] = useState(false)
+  const [invoiceError, setInvoiceError] = useState('')
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const invoiceRetryRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Guards the bounded retry so a timer that fires after navigation cannot
+  // update state on an unmounted page.
+  const unmountedRef = useRef(false)
   // Card rail availability + return-poll for a Stripe Checkout in flight.
   const stripeEnabled = useStripeEnabled(status === 'authenticated' ? token : null)
   const stripeReturn = useStripeReturnPoll(status === 'authenticated' ? token : null)
@@ -137,6 +164,53 @@ export default function BillingPage() {
 
   function stopPolling() {
     if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null }
+    if (invoiceRetryRef.current) { clearTimeout(invoiceRetryRef.current); invoiceRetryRef.current = null }
+  }
+
+  /**
+   * Re-check a settled payment until its invoice id exists.
+   *
+   * Deliberately bounded: after `INVOICE_ID_RETRY_ATTEMPTS` the panel simply
+   * keeps showing what it has and no download appears. Every await is followed
+   * by an unmount check, and `stopPolling` clears the pending timer, so leaving
+   * the page cancels the whole chain.
+   */
+  function chaseInvoiceId(paymentId: number, attemptsLeft: number) {
+    if (!token || unmountedRef.current || attemptsLeft <= 0) return
+    invoiceRetryRef.current = setTimeout(async () => {
+      invoiceRetryRef.current = null
+      if (!token || unmountedRef.current) return
+      try {
+        const res = await fetch(apiUrl(`/payments/${paymentId}/status`), {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (unmountedRef.current) return
+        if (!res.ok) {
+          chaseInvoiceId(paymentId, attemptsLeft - 1)
+          return
+        }
+        const next = (await res.json()) as PaymentStatus
+        if (unmountedRef.current) return
+        // Merge only the invoice identity: the paid confirmation already on
+        // screen must not be replaced by a narrower payload.
+        setPollStatus((prev) =>
+          prev && prev.paymentId === next.paymentId
+            ? {
+                ...prev,
+                invoiceId: next.invoiceId ?? prev.invoiceId,
+                invoiceNumber: next.invoiceNumber ?? prev.invoiceNumber,
+              }
+            : next,
+        )
+        if (next.invoiceId == null && attemptsLeft > 1) {
+          chaseInvoiceId(paymentId, attemptsLeft - 1)
+        }
+      } catch {
+        if (!unmountedRef.current && attemptsLeft > 1) {
+          chaseInvoiceId(paymentId, attemptsLeft - 1)
+        }
+      }
+    }, INVOICE_ID_RETRY_DELAY_MS)
   }
 
   function startPolling(paymentId: number) {
@@ -152,7 +226,14 @@ export default function BillingPage() {
         setPollStatus(status)
         if (status.status !== 'pending') {
           stopPolling()
-          if (status.status === 'paid') setBillingRefreshKey((key) => key + 1)
+          if (status.status === 'paid') {
+            setBillingRefreshKey((key) => key + 1)
+            // The status can flip before the invoice row exists; without this
+            // the receipt would never load even though the payment settled.
+            if (status.invoiceId == null) {
+              chaseInvoiceId(status.paymentId, INVOICE_ID_RETRY_ATTEMPTS)
+            }
+          }
           // Refresh both history and entitlements so the fresh 30-day plan and
           // full admin-configured allowance appear immediately after settlement.
           const [histRes, entRes] = await Promise.all([
@@ -169,7 +250,14 @@ export default function BillingPage() {
     }, 3000)
   }
 
-  useEffect(() => () => stopPolling(), [])
+  useEffect(() => {
+    unmountedRef.current = false
+    return () => {
+      unmountedRef.current = true
+      stopPolling()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Stripe redirects away from the page, so its shared return poll cannot reuse
   // startPolling above. Refresh every billing view when the webhook confirms it.
@@ -207,7 +295,13 @@ export default function BillingPage() {
         invoiceNumber: stripeReturn.invoiceNumber ?? null,
       })
       setBillingRefreshKey((key) => key + 1)
+      // Same post-settlement race as the QR poll: the card is charged before
+      // the invoice row is issued, so the returned payload can be id-less.
+      if (stripeReturn.invoiceId == null) {
+        chaseInvoiceId(paymentId, INVOICE_ID_RETRY_ATTEMPTS)
+      }
     })()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     stripeReturn.pendingPaymentId,
     stripeReturn.status,
@@ -216,8 +310,38 @@ export default function BillingPage() {
     token,
   ])
 
+  // Show the receipt, do not merely offer it. The invoice id arrives only once the
+  // backend has issued the row, so this shares the Download receipt gate below.
+  // A failure here is non-fatal: the success panel and the PDF download stay usable.
+  useEffect(() => {
+    const invoiceId = pollStatus?.status === 'paid' ? (pollStatus.invoiceId ?? null) : null
+    if (!token || invoiceId == null) {
+      setInvoiceDetail(null)
+      setInvoiceLoading(false)
+      setInvoiceError('')
+      return
+    }
+    const ac = new AbortController()
+    setInvoiceDetail(null)
+    setInvoiceLoading(true)
+    setInvoiceError('')
+    void billingApi
+      .invoiceDetail(token, invoiceId, ac.signal)
+      .then((detail) => {
+        if (!ac.signal.aborted) setInvoiceDetail(detail)
+      })
+      .catch((e: unknown) => {
+        if (ac.signal.aborted) return
+        setInvoiceError(e instanceof Error ? e.message : String(e))
+      })
+      .finally(() => {
+        if (!ac.signal.aborted) setInvoiceLoading(false)
+      })
+    return () => ac.abort()
+  }, [token, pollStatus?.status, pollStatus?.invoiceId])
+
   async function initiatePayment() {
-    if (!token || !selectedPlan) return
+    if (!token || !selectedPlan || !acceptedTerms) return
     setLoading(true)
     setError('')
     setKhqr(null)
@@ -254,7 +378,7 @@ export default function BillingPage() {
   // amount is what the card is charged. A redirect is not proof of payment —
   // useStripeReturnPoll resumes polling the status endpoint on return.
   async function initiateCardPayment() {
-    if (!token || !selectedPlan) return
+    if (!token || !selectedPlan || !acceptedTerms) return
     setLoading(true)
     setError('')
     try {
@@ -300,7 +424,7 @@ export default function BillingPage() {
 
   // Claim a $0 (100%-off) plan — activates immediately, no QR/payment.
   async function claimFree() {
-    if (!token || !selectedPlan || !promo?.isFree) return
+    if (!token || !selectedPlan || !promo?.isFree || !acceptedTerms) return
     setPromoBusy(true)
     setPromoError('')
     setError('')
@@ -499,8 +623,10 @@ export default function BillingPage() {
             >
               Go to Dashboard
             </a>
-            {/* Hidden until the settled payload carries an invoice id. */}
-            {pollStatus.invoiceId != null && (
+            {/* Hidden until the settled payload carries an invoice id. Kept as the
+                fallback while the document below is loading or could not be fetched;
+                once it renders, the document carries the same download action. */}
+            {pollStatus.invoiceId != null && !invoiceDetail && (
               <button
                 type="button"
                 onClick={() => void downloadReceipt()}
@@ -511,6 +637,24 @@ export default function BillingPage() {
               </button>
             )}
           </div>
+
+          {pollStatus.invoiceId != null && (
+            <div className="mt-8 text-left">
+              {invoiceLoading && <p className="text-sm opacity-60">Loading your receipt…</p>}
+              {invoiceError && (
+                <p className="text-sm text-[var(--red)]">
+                  Could not load the receipt ({invoiceError}). You can still download the PDF.
+                </p>
+              )}
+              {invoiceDetail && (
+                <InvoiceDocument
+                  detail={invoiceDetail}
+                  onDownload={() => void downloadReceipt()}
+                  downloadBusy={receiptBusy}
+                />
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -669,21 +813,53 @@ export default function BillingPage() {
             )}
           </div>
 
+          {/* Required acceptance for every local payment action below. The terms
+              open in a new tab so the checkout state (plan, promo) is preserved. */}
+          <div className="mb-6 rounded-md border border-[var(--border)] bg-[rgba(255,255,255,0.02)] p-3">
+            <label
+              htmlFor="billing-accept-local-terms"
+              className="flex items-start gap-2.5 text-[0.85rem] leading-relaxed cursor-pointer"
+            >
+              <input
+                id="billing-accept-local-terms"
+                type="checkbox"
+                checked={acceptedTerms}
+                onChange={(e) => setAcceptedTerms(e.target.checked)}
+                className="mt-[0.2rem] h-4 w-4 shrink-0 accent-[var(--green)] cursor-pointer"
+              />
+              <span>
+                I accept the{' '}
+                <a
+                  href={LOCAL_PAYMENT_TERMS_PATH}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--green)] underline decoration-dashed underline-offset-2 hover:opacity-80"
+                >
+                  Local Payment Terms
+                </a>
+              </span>
+            </label>
+            <p className="mt-2 pl-[1.6rem] text-[0.78rem] leading-relaxed opacity-50">
+              Your subscription does not renew automatically. Renew manually when you
+              wish to continue.
+            </p>
+          </div>
+
           {/* Action: claim for $0 (100%-off) or pay the (discounted) amount. */}
           {promo?.isFree ? (
             <button
-              disabled={promoBusy}
+              disabled={promoBusy || !acceptedTerms}
               onClick={() => void claimFree()}
-              className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+              className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
             >
               {promoBusy ? 'Claiming…' : 'Claim for $0 & activate →'}
             </button>
           ) : (
             <div className="flex gap-3 flex-wrap">
               <button
-                disabled={!selectedPlan || loading}
+                disabled={!selectedPlan || loading || !acceptedTerms}
                 onClick={() => void initiatePayment()}
-                className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+                className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
               >
                 {loading
                   ? 'Generating QR...'
@@ -695,9 +871,9 @@ export default function BillingPage() {
               </button>
               {stripeEnabled && (
                 <button
-                  disabled={!selectedPlan || loading}
+                  disabled={!selectedPlan || loading || !acceptedTerms}
                   onClick={() => void initiateCardPayment()}
-                  className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center px-7 py-3 hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white"
+                  className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center px-7 py-3 hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {loading
                     ? 'Redirecting…'
