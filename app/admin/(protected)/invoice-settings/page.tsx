@@ -11,10 +11,11 @@ import { useAdmin } from '../../AdminProvider'
 import type { InvoiceSettings, InvoiceSettingsPatch } from '../../types'
 import { Receipt, Info } from 'lucide-react'
 
-/** Only the six seller fields; anything else the API returns is dropped. */
+/** Only the seven seller fields; anything else the API returns is dropped. */
 function draftFromSettings(s: InvoiceSettings): InvoiceSettings {
   return {
     legalName: s.legalName ?? '',
+    phone: s.phone ?? '',
     addressLines: s.addressLines ?? '',
     taxId: s.taxId ?? '',
     supportEmail: s.supportEmail ?? '',
@@ -123,6 +124,15 @@ export default function InvoiceSettingsPage() {
               className="admin-input w-full font-mono text-xs"
               value={draft.legalName}
               onChange={(e) => setDraft({ ...draft, legalName: e.target.value })}
+            />
+          </Field>
+
+          <Field label="Phone">
+            <input
+              type="tel"
+              className="admin-input w-full font-mono text-xs"
+              value={draft.phone}
+              onChange={(e) => setDraft({ ...draft, phone: e.target.value })}
             />
           </Field>
 

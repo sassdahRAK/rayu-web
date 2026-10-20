@@ -388,7 +388,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
                 <li><span className="text-[#8b949e]">Zero Code Retention</span></li>
                 <li><span className="text-[#8b949e]">Air-Gapped Local Mode</span></li>
                 <li><a href="#" className="hover:text-white transition-colors">Privacy Policy</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Terms of Service</a></li>
+                <li><a href="/terms" className="hover:text-white transition-colors">Local Payment Terms</a></li>
                 <li><span className="text-[#00d992] font-mono text-xs">MIT Licensed Core</span></li>
               </ul>
             </div>

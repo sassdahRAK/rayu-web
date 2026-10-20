@@ -1,5 +1,7 @@
 // Shared response types for the admin pages (mirror the backend payloads).
 
+import type { InvoiceDetail } from '@/lib/billingApi'
+
 export interface AdminUser {
   id: number
   email: string | null
@@ -1062,6 +1064,7 @@ export interface CreditProjection {
  */
 export interface InvoiceSettings {
   legalName: string
+  phone: string
   addressLines: string
   taxId: string
   supportEmail: string
@@ -1071,6 +1074,81 @@ export interface InvoiceSettings {
 
 /** Body of PATCH /admin/invoice-settings — any subset of the seller fields. */
 export type InvoiceSettingsPatch = Partial<InvoiceSettings>
+
+// --- Admin invoice register (GET /admin/invoices) ---------------------------
+
+/**
+ * One row of the operator invoice register.
+ *
+ * `ownerType` + `ownerId` are the invoice's polymorphic owner pair. `ownerLabel`
+ * is already resolved by the API to the operator-facing identity (the user's
+ * email or the team's name) and is null only when the owner row was deleted.
+ */
+export interface AdminInvoiceListItem {
+  id: number
+  number: string
+  ownerType: 'user' | 'org'
+  ownerLabel: string | null
+  /** 'subscription' | 'payg' | 'proration' | 'credit_note'. */
+  kind: string
+  /** 'paid' | 'open' | 'draft' | 'void' | 'uncollectible' | 'refunded'. */
+  status: string
+  currency: string
+  subtotalCents: number
+  discountCents: number
+  totalCents: number
+  /** Whole credits, never micro-credits — µcredits do not cross the API boundary. */
+  credits: number
+  promoCode: string | null
+  issuedAt: string | null
+  paidAt: string | null
+  paymentId: number | null
+}
+
+/** Filters accepted by GET /admin/invoices. `q` matches number/promo/owner email. */
+export interface AdminInvoiceFilters {
+  page?: number
+  pageSize?: number
+  status?: string
+  kind?: string
+  q?: string
+}
+
+export interface AdminInvoiceList {
+  items: AdminInvoiceListItem[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+/** The resolved owner behind a polymorphic invoice. */
+export interface AdminInvoiceOwner {
+  type: 'user' | 'org'
+  id: number
+  label: string | null
+}
+
+/**
+ * The TermsAcceptance row recorded server-side at checkout.
+ *
+ * `null` on the detail (not an empty object) is itself information: the payment
+ * predates the record or was issued without one.
+ */
+export interface AdminInvoiceTermsAcceptance {
+  version: string
+  acceptedAt: string
+  source: string
+}
+
+/**
+ * GET /admin/invoices/:id — the customer document plus the two facts only an
+ * operator needs: who the invoice belongs to and whether terms were accepted.
+ */
+export interface AdminInvoiceDetail extends InvoiceDetail {
+  paymentId: number | null
+  owner: AdminInvoiceOwner
+  termsAcceptance: AdminInvoiceTermsAcceptance | null
+}
 
 // --- Referrals ---------------------------------------------------------------
 

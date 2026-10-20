@@ -11,6 +11,7 @@
  * balance — which half they are about to lose. A combined total is shown too, labelled
  * as such, because it is what people ask for; it is never the only number on screen.
  */
+import Link from 'next/link'
 import type {
   BillingOverview,
   InvoiceRow,
@@ -426,7 +427,16 @@ export function InvoicesTable({
         <tbody>
           {rows.map((i) => (
             <tr key={i.id} className="border-t border-white/5">
-              <td className="py-2 pr-4 font-mono text-xs">{i.number}</td>
+              <td className="py-2 pr-4 font-mono text-xs">
+                {/* The document itself is a page now; the download button beside
+                    it stays optional for people who want the PDF immediately. */}
+                <Link
+                  href={`/billing/invoices/${i.id}`}
+                  className="underline decoration-white/20 underline-offset-2 hover:text-[var(--green)] hover:decoration-[var(--green)]"
+                >
+                  {i.number}
+                </Link>
+              </td>
               <td className="py-2 pr-4 whitespace-nowrap opacity-70">{date(i.issuedAt)}</td>
               <td className="py-2 pr-4">
                 {i.kind === 'credit_note'
@@ -440,7 +450,7 @@ export function InvoicesTable({
               <td className="py-2 pr-4 text-right tabular-nums">
                 {/* A credit note is money going BACK, so it reads as negative even
                     though it is stored positive with the sign carried by `kind`. */}
-                {i.kind === 'credit_note' ? '−' : ''}
+                {i.kind === 'credit_note' ? '-' : ''}
                 {money(i.totalCents, i.currency)}
               </td>
               <td className="py-2">

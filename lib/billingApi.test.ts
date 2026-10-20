@@ -18,7 +18,14 @@
 import {
   billingApi,
   downloadInvoicePdf,
+  formatInvoiceCredits,
+  formatInvoiceDate,
+  formatInvoiceDateTime,
+  formatInvoiceMoney,
+  formatInvoicePeriod,
+  invoicePromoRow,
   invoicePdfPath,
+  invoiceTotalLabel,
   isPacingEnforced,
   usageApi,
 } from './billingApi'
@@ -233,6 +240,154 @@ describe('billingApi · invoice PDF', () => {
   it('throws rather than resolving to a corrupt/empty blob on failure', async () => {
     mockFetch({ ok: false, status: 404, json: async () => ({ message: 'Invoice not found' }) })
     await expect(downloadInvoicePdf('tok', 999)).rejects.toThrow('Invoice not found')
+  })
+})
+
+describe('billingApi · invoice detail', () => {
+  /**
+   * The detail payload is the document the customer sees after paying. Asserting
+   * the exact route through the shared base catches a hard-coded host or a missing
+   * segment before the success panel silently shows a fetch error instead of a
+   * receipt.
+   */
+  it('fetches one invoice with the bearer token, uncached', async () => {
+    mockFetch({ json: async () => ({ id: 42 }) })
+    await billingApi.invoiceDetail('tok-123', 42)
+
+    const [url, init] = calls[0]
+    expect(url).toBe(`${API_BASE_URL}/billing/invoices/42`)
+    expect((init?.headers as Record<string, string>).authorization).toBe('Bearer tok-123')
+    // An invoice can be voided or replaced; a cached document can be actively wrong.
+    expect(init?.cache).toBe('no-store')
+  })
+
+  it('passes an abort signal through, so leaving the page cancels the request', async () => {
+    mockFetch({ json: async () => ({}) })
+    const ctrl = new AbortController()
+    await billingApi.invoiceDetail('tok', 7, ctrl.signal)
+    expect(calls[0][1]?.signal).toBe(ctrl.signal)
+  })
+})
+
+/**
+ * The on-screen document and the PDF are the same document, so their strings
+ * must be identical. These pin the exact output of the shared helpers — the
+ * implementations mirror `receipt-pdf.ts` line for line, and a change here that
+ * the PDF does not also make is a defect, not a preference.
+ */
+describe('invoice document formatting', () => {
+  describe('money', () => {
+    it('formats USD the way the PDF does', () => {
+      expect(formatInvoiceMoney(105, 'USD')).toBe('$1.05')
+      expect(formatInvoiceMoney(4_000_000, 'USD')).toBe('$40,000.00')
+      expect(formatInvoiceMoney(0, 'USD')).toBe('$0.00')
+    })
+
+    it('uses an ASCII hyphen for negatives, not U+2212', () => {
+      const out = formatInvoiceMoney(-105, 'USD')
+      expect(out).toBe('-$1.05')
+      // PDFKit cannot render the typographic minus; the panel must not emit it.
+      expect(out.codePointAt(0)).toBe(0x2d)
+      expect(out).not.toContain('−')
+    })
+
+    it('falls back to a plain amount for an unrenderable currency code', () => {
+      expect(formatInvoiceMoney(105, 'NOT_A_CURRENCY')).toBe('1.05 NOT_A_CURRENCY')
+    })
+  })
+
+  describe('credits', () => {
+    it('renders whole credits with grouping, like the PDF', () => {
+      expect(formatInvoiceCredits(40_000)).toBe('40,000 credits')
+      expect(formatInvoiceCredits(0)).toBe('0 credits')
+    })
+
+    it('truncates a fractional credit rather than rounding it', () => {
+      // The PDF formats from integer µcredits at 0dp and truncates.
+      expect(formatInvoiceCredits(39_999.999)).toBe('39,999 credits')
+    })
+
+    it('degrades to 0 credits for a non-finite value', () => {
+      expect(formatInvoiceCredits(Number.NaN)).toBe('0 credits')
+    })
+  })
+
+  describe('dates', () => {
+    it('reads the instant in Asia/Phnom_Penh with a two-digit day', () => {
+      expect(formatInvoiceDate('2026-10-06T03:00:00Z')).toBe('06 Oct 2026')
+      // 18:30 UTC is already the next calendar day in Phnom Penh (UTC+7).
+      expect(formatInvoiceDate('2026-10-05T18:30:00Z')).toBe('06 Oct 2026')
+      expect(formatInvoiceDate(new Date('2026-10-17T00:00:00Z'))).toBe('17 Oct 2026')
+    })
+
+    it('includes the time of day for a payment date', () => {
+      expect(formatInvoiceDateTime('2026-10-17T07:32:00Z')).toBe('17 Oct 2026, 14:32')
+    })
+
+    it('renders an em dash only when there is no renderable instant', () => {
+      expect(formatInvoiceDate(null)).toBe('—')
+      expect(formatInvoiceDate('not-a-date')).toBe('—')
+      expect(formatInvoiceDateTime(undefined)).toBe('—')
+    })
+
+    it('compresses a same-year period and keeps both years across a boundary', () => {
+      expect(formatInvoicePeriod('2026-10-17T00:00:00Z', '2026-11-16T00:00:00Z')).toBe(
+        '17 Oct – 16 Nov 2026',
+      )
+      expect(formatInvoicePeriod('2026-12-17T00:00:00Z', '2027-01-16T00:00:00Z')).toBe(
+        '17 Dec 2026 – 16 Jan 2027',
+      )
+    })
+
+    it('prints a single known endpoint instead of pairing it with a dash', () => {
+      expect(formatInvoicePeriod('2026-10-17T00:00:00Z', null)).toBe('17 Oct 2026')
+      expect(formatInvoicePeriod(null, '2026-11-16T00:00:00Z')).toBe('16 Nov 2026')
+      expect(formatInvoicePeriod(null, null)).toBe('—')
+    })
+  })
+
+  describe('total label', () => {
+    it('says "Total paid" only for a settled charge', () => {
+      expect(invoiceTotalLabel('subscription', 'paid')).toBe('Total paid')
+    })
+
+    it('says "Total" for an open or draft invoice', () => {
+      expect(invoiceTotalLabel('subscription', 'open')).toBe('Total')
+      expect(invoiceTotalLabel('proration', 'draft')).toBe('Total')
+    })
+
+    it('always says "Total" on a credit note, even when it is settled', () => {
+      expect(invoiceTotalLabel('credit_note', 'paid')).toBe('Total')
+      expect(invoiceTotalLabel('credit_note', 'open')).toBe('Total')
+    })
+  })
+
+  describe('promo row', () => {
+    it('prints a frozen code at a zero discount as $0.00, never -$0.00', () => {
+      expect(invoicePromoRow('RAYU70', 0, 'USD')).toEqual({
+        label: 'Promo code: RAYU70',
+        value: '$0.00',
+      })
+    })
+
+    it('signs a real discount with an ASCII hyphen', () => {
+      expect(invoicePromoRow('RAYU70', 500, 'USD')).toEqual({
+        label: 'Promo code: RAYU70',
+        value: '-$5.00',
+      })
+    })
+
+    it('falls back to a generic Discount label when no code is frozen', () => {
+      expect(invoicePromoRow(null, 500, 'USD')).toEqual({
+        label: 'Discount',
+        value: '-$5.00',
+      })
+    })
+
+    it('omits the row when there is neither a code nor a discount', () => {
+      expect(invoicePromoRow(null, 0, 'USD')).toBeNull()
+      expect(invoicePromoRow('   ', 0, 'USD')).toBeNull()
+    })
   })
 })
 
