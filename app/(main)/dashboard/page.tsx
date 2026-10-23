@@ -25,6 +25,7 @@ import type { LimitMode } from '@/lib/billingApi'
 import ApiKeysManager from '@/components/ApiKeysManager'
 import PacingSwitch from '@/components/billing/PacingSwitch'
 import UsageDashboardSection from './UsageDashboardSection'
+import ReferralClaimPrompt from './ReferralClaimPrompt'
 import {
   LayoutDashboard,
   Coins,
@@ -155,7 +156,7 @@ function compact(n: number): string {
 }
 
 export default function DashboardPage() {
-  const { token, authError, status } = useRayuToken()
+  const { token, authError, status, referralClaimable } = useRayuToken()
   const [ent, setEnt] = useState<Entitlements | null>(null)
   const [usage, setUsage] = useState<GatewayCredits | null>(null)
   const [gatewayDown, setGatewayDown] = useState(false)
@@ -421,6 +422,11 @@ export default function DashboardPage() {
 
   return (
     <main className="relative z-[2] mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
+      {/* One-shot, only on the visit whose exchange created the account. */}
+      {referralClaimable && token && (
+        <ReferralClaimPrompt token={token} onClaimed={() => void loadAll(true)} />
+      )}
+
       {/* 1. Header & Live Indicator Ribbon */}
       <div className="flex items-start sm:items-center justify-between gap-4 flex-wrap pb-4 border-b border-[var(--border)]">
         <div className="space-y-1">

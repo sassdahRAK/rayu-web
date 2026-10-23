@@ -5,7 +5,8 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useState } from 'react'
 import { apiUrl } from '@/lib/config'
-import { RAYU_SESSION_KEY } from '@/lib/useRayuToken'
+import { persistRayuSession, type RayuSession, type TransientExchangeFields } from '@/lib/useRayuToken'
+import { stashReferralClaimable } from '@/lib/referralClaimFlag'
 
 const REFERRAL_CODE_KEY = 'rayu_referral_code'
 
@@ -80,13 +81,9 @@ function SignInInner() {
     })
       .then(async (res) => {
         if (!res.ok) throw new Error(`OAuth session failed (${res.status})`)
-        const data = (await res.json()) as {
-          accessToken: string
-          refreshToken: string
-          expiresAt: number
-          user: { id: number; email: string | null; displayName: string | null; avatarUrl: string | null; role: string }
-        }
-        localStorage.setItem(RAYU_SESSION_KEY, JSON.stringify(data))
+        const data = (await res.json()) as RayuSession & TransientExchangeFields
+        persistRayuSession(data)
+        if (data.referralClaimable) stashReferralClaimable()
         localStorage.removeItem(REFERRAL_CODE_KEY)
         router.push(getRedirectTarget('/dashboard'))
       })
