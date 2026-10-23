@@ -1,5 +1,12 @@
 # ---- Builder ----
-FROM node:20-alpine AS builder
+#
+# The Node version is pinned to the exact patch release that carries the Brotli
+# decoder fix for CVE-2026-111497 (out-of-bounds write, High). The fix landed in
+# 22.23.4; earlier 22.x releases and the whole end-of-life 20.x line do NOT
+# contain it and never will, so a floating tag or a 20.x base cannot be patched
+# in place. This image matches the backend's base image so both services run
+# the same Node patch release and Alpine variant.
+FROM node:22.23.4-alpine3.23 AS builder
 WORKDIR /app
 
 ENV NODE_ENV=development
@@ -25,7 +32,10 @@ ENV NODE_OPTIONS=--max-old-space-size=5120
 RUN npm run build
 
 # ---- Runner ----
-FROM node:20-alpine AS runner
+#
+# Same pinned Node patch release as the builder — see the note at the builder
+# stage for why the version is exact rather than a floating tag.
+FROM node:22.23.4-alpine3.23 AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
