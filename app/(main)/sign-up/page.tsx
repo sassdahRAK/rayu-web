@@ -5,30 +5,13 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { apiUrl } from '@/lib/config'
-import { RAYU_SESSION_KEY } from '@/lib/useRayuToken'
+import { persistRayuSession, type RayuSession, type TransientExchangeFields } from '@/lib/useRayuToken'
+import { stashReferralClaimable } from '@/lib/referralClaimFlag'
+import { useReferralPreview } from '@/lib/useReferralPreview'
 
 // Persists the ?ref= invite code across navigation and the Google OAuth
 // round-trip (the code must survive leaving the site and coming back).
 const REFERRAL_CODE_KEY = 'rayu_referral_code'
-
-interface ReferralPreview {
-  valid?: boolean
-  referrerName?: string | null
-}
-
-/**
- * Look a code up via the public preview endpoint. Returns null when the
- * endpoint is unavailable or the code is not recognized — callers treat a
- * null/invalid result as "no referral", never as a hard failure.
- */
-async function previewReferral(code: string): Promise<ReferralPreview | null> {
-  try {
-    const res = await fetch(apiUrl(`/referrals/preview/${encodeURIComponent(code)}`))
-    return res.ok ? ((await res.json()) as ReferralPreview) : null
-  } catch {
-    return null
-  }
-}
 
 function SignUpInner() {
   const { data: session, status } = useSession()
@@ -41,8 +24,7 @@ function SignUpInner() {
   const [refInput, setRefInput] = useState('')
   // Inline feedback for the field. An unrecognized code is still submitted
   // (the backend is fail-open) but flagged so the user can correct it.
-  const [refStatus, setRefStatus] = useState<'idle' | 'checking' | 'valid' | 'invalid'>('idle')
-  const [referrerName, setReferrerName] = useState<string | null>(null)
+  const { status: refStatus, referrerName } = useReferralPreview(refInput)
   // Latest code to submit — the typed value is the most recent intent, so it
   // wins over any ?ref/stored code. Held in a ref so typing never re-fires the
   // one-shot OAuth exchange below.
@@ -83,37 +65,6 @@ function SignUpInner() {
     else localStorage.removeItem(REFERRAL_CODE_KEY)
   }, [refInput])
 
-  // Validate the field's code (debounced) purely for inline feedback. This is
-  // the single validation path for both link-borne and hand-typed codes; it no
-  // longer reads or writes localStorage (persistence is handled above).
-  useEffect(() => {
-    const code = refInput.trim().toUpperCase()
-    if (!code) {
-      setRefStatus('idle')
-      setReferrerName(null)
-      return
-    }
-    setRefStatus('checking')
-    let cancelled = false
-    const timer = setTimeout(() => {
-      void (async () => {
-        const preview = await previewReferral(code)
-        if (cancelled) return
-        if (preview?.valid) {
-          setReferrerName(preview.referrerName ?? null)
-          setRefStatus('valid')
-        } else {
-          setReferrerName(null)
-          setRefStatus('invalid')
-        }
-      })()
-    }, 500)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [refInput])
-
   useEffect(() => {
     if (!refReady) return
     if (status !== 'authenticated' || !session?.idToken) return
@@ -128,13 +79,11 @@ function SignUpInner() {
     })
       .then(async (res) => {
         if (!res.ok) throw new Error(`OAuth session failed (${res.status})`)
-        const data = (await res.json()) as {
-          accessToken: string
-          refreshToken: string
-          expiresAt: number
-          user: { id: number; email: string | null; displayName: string | null; avatarUrl: string | null; role: string }
-        }
-        localStorage.setItem(RAYU_SESSION_KEY, JSON.stringify(data))
+        const data = (await res.json()) as RayuSession & TransientExchangeFields
+        persistRayuSession(data)
+        // Navigation follows immediately, so the dashboard cannot see the
+        // exchange response — hand the one-shot flag across the redirect.
+        if (data.referralClaimable) stashReferralClaimable()
         localStorage.removeItem(REFERRAL_CODE_KEY)
         router.push('/dashboard')
       })

@@ -3,6 +3,7 @@
 import { useSession } from 'next-auth/react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiUrl } from './config'
+import { consumeReferralClaimable } from './referralClaimFlag'
 
 export interface RayuSession {
   accessToken: string
@@ -44,9 +45,26 @@ function readStoredSession(): RayuSession | null {
   }
 }
 
+/** Fields the exchange returns that describe THIS request, not the account. */
+export type TransientExchangeFields = { referralClaimable?: boolean }
+
 function writeStoredSession(s: RayuSession): void {
   if (typeof window === 'undefined') return
   localStorage.setItem(RAYU_SESSION_KEY, JSON.stringify(s))
+}
+
+function withoutTransientFields(raw: RayuSession & TransientExchangeFields): RayuSession {
+  const { referralClaimable: _claimable, ...session } = raw
+  return session
+}
+
+/**
+ * Persist an exchange response. Every caller that receives a Rayu session from
+ * POST /auth/oauth/google goes through this, so exchange-only flags can never
+ * leak into localStorage and re-fire on a later load.
+ */
+export function persistRayuSession(raw: RayuSession & TransientExchangeFields): void {
+  writeStoredSession(withoutTransientFields(raw))
 }
 
 function clearStoredSession(): void {
@@ -85,7 +103,7 @@ async function refreshSession(s: RayuSession): Promise<RayuSession | null> {
 
 /**
  * Returns the active Rayu session, sourcing it from:
- * 1. A previously stored session in localStorage (email/password or Google OAuth)
+ * 1. A previously stored session in localStorage (Google OAuth exchange)
  * 2. A Google OAuth session exchanged via POST /auth/oauth/google
  *
  * Sessions persist across browser restarts (localStorage) and are silently
@@ -98,6 +116,10 @@ export function useRayuToken() {
   const [token, setToken] = useState<string | null>(null)
   const [authError, setAuthError] = useState('')
   const [rayuSession, setRayuSession] = useState<RayuSession | null>(null)
+  // One-shot: set only by an exchange that CREATED the account without ending up
+  // attributed to a code (backend `referralClaimable`). Deliberately transient —
+  // never written to localStorage, so the prompt cannot reappear on a later visit.
+  const [referralClaimable, setReferralClaimable] = useState(false)
 
   /**
    * If the access token is still valid for at least REFRESH_SKEW_MS, return
@@ -116,8 +138,11 @@ export function useRayuToken() {
   }, [])
 
   useEffect(() => {
+    // A claim flag stashed by /sign-in or /sign-up before redirecting here.
+    // Consumed exactly once, regardless of which session path resolves below.
+    if (consumeReferralClaimable()) setReferralClaimable(true)
     void (async () => {
-      // 1. Prefer an existing stored Rayu session (email/password or prior OAuth).
+      // 1. Prefer an existing stored Rayu session (prior OAuth exchange).
       const stored = readStoredSession()
       if (stored) {
         const fresh = await ensureFresh(stored)
@@ -151,10 +176,13 @@ export function useRayuToken() {
           }),
         })
         if (!res.ok) throw new Error(`Session failed (${res.status})`)
-        const data = (await res.json()) as RayuSession
-        writeStoredSession(data)
+        const data = (await res.json()) as RayuSession & TransientExchangeFields
+        persistRayuSession(data)
         setToken(data.accessToken)
-        setRayuSession(data)
+        setRayuSession(withoutTransientFields(data))
+        // Only ever turn the prompt ON: a later re-run must not be able to
+        // retract an offer the user is currently looking at.
+        if (data.referralClaimable) setReferralClaimable(true)
         // Exchange succeeded — consume the referral code so a stale one can't
         // be forwarded on a later signup by a different person on this browser.
         if (typeof window !== 'undefined') localStorage.removeItem(REFERRAL_CODE_KEY)
@@ -187,5 +215,5 @@ export function useRayuToken() {
     return () => clearTimeout(id)
   }, [rayuSession])
 
-  return { token, rayuSession, authError, status }
+  return { token, rayuSession, authError, status, referralClaimable }
 }
