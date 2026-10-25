@@ -285,7 +285,14 @@ export default function PlansAndCreditsPage() {
                     </span>
                   </div>
                   <div className="text-xs text-slate-400 font-mono mt-1">
-                    {usd(plan.priceCents)}/month · {plan.creditsPerPeriod ? `${plan.creditsPerPeriod.toLocaleString()} credits` : 'Unlimited quota'}
+                    {usd(plan.priceCents)}/month ·{' '}
+                    {plan.creditsPerPeriod
+                      ? `${plan.creditsPerPeriod.toLocaleString()} credits / month`
+                      : // On Free, an empty allowance means "no monthly credit", not
+                        // "unlimited": free users are BYOK-only until one is set.
+                        plan.code === 'free'
+                        ? 'No monthly credits'
+                        : 'Unlimited quota'}
                   </div>
                 </div>
               </div>
@@ -348,7 +355,7 @@ export default function PlansAndCreditsPage() {
                 <input
                   type="number"
                   min={0}
-                  placeholder="Unlimited (—)"
+                  placeholder={plan.code === 'free' ? 'No monthly credits (—)' : 'Unlimited (—)'}
                   className="admin-input w-full font-mono text-sm"
                   value={plan.creditsPerPeriod ?? ''}
                   onChange={(e) =>
@@ -361,6 +368,12 @@ export default function PlansAndCreditsPage() {
                 {plan.creditsPerPeriod != null && tokensPerCredit > 0 && (
                   <div className="text-[11px] font-mono text-emerald-400 mt-1">
                     ≈ {(plan.creditsPerPeriod * tokensPerCredit).toLocaleString()} baseline tokens
+                  </div>
+                )}
+                {plan.code === 'free' && (
+                  <div className="text-[11px] font-mono text-slate-400 mt-1 leading-snug">
+                    Given to every Free user each month and reset on renewal — unused credit
+                    expires, exactly like a paid period. Leave empty for BYOK-only.
                   </div>
                 )}
               </Field>
