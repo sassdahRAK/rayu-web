@@ -12,6 +12,9 @@ import { useReferralPreview } from '@/lib/useReferralPreview'
  *
  * Claiming reuses POST /me/referrals/claim, which delegates to the same
  * capture rules as signup — nothing about eligibility is re-implemented here.
+ *
+ * `program` is owned by the dashboard (one GET /me/referrals serves both this
+ * prompt and the invite modal), so the two never race to mint the referral code.
  */
 
 interface ProgramInfo {
@@ -39,12 +42,16 @@ const REASON_MESSAGES: Record<string, string> = {
 
 export default function ReferralClaimPrompt({
   token,
+  program,
   onClaimed,
+  onFinished,
 }: {
   token: string
+  program: ProgramInfo
   onClaimed?: () => void
+  /** Called on every close path (skip, claim, backdrop, Escape, ✕). */
+  onFinished?: () => void
 }) {
-  const [program, setProgram] = useState<ProgramInfo | null>(null)
   const [dismissed, setDismissed] = useState(false)
   const [code, setCode] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -53,41 +60,25 @@ export default function ReferralClaimPrompt({
 
   const { status: previewStatus, referrerName } = useReferralPreview(code)
 
-  // The prompt explains the offer, so read the live program settings from the
-  // existing referrals endpoint. A failed read leaves the prompt closed.
-  useEffect(() => {
-    let cancelled = false
-    void (async () => {
-      try {
-        const res = await fetch(apiUrl('/me/referrals'), {
-          headers: { Authorization: `Bearer ${token}` },
-        })
-        if (!res.ok) return
-        const data = (await res.json()) as ProgramInfo
-        if (!cancelled) {
-          setProgram({
-            enabled: data.enabled,
-            refereeSignupCredits: data.refereeSignupCredits,
-          })
-        }
-      } catch {
-        // Leave program null → prompt stays closed.
-      }
-    })()
-    return () => {
-      cancelled = true
-    }
-  }, [token])
+  // Every close route goes through here so the dashboard can continue to the
+  // invite-link modal exactly once.
+  function finish() {
+    setDismissed(true)
+    onFinished?.()
+  }
 
   // Escape closes, like the checkout modal.
   useEffect(() => {
     if (dismissed) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDismissed(true)
+      if (e.key === 'Escape') {
+        setDismissed(true)
+        onFinished?.()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [dismissed])
+  }, [dismissed, onFinished])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -123,14 +114,14 @@ export default function ReferralClaimPrompt({
   }
 
   if (dismissed) return null
-  // Stay hidden until the program is known to be enabled — never advertise a
-  // bonus the backend would silently decline.
-  if (!program || !program.enabled) return null
+  // Stay hidden unless the program is enabled — never advertise a bonus the
+  // backend would silently decline.
+  if (!program.enabled) return null
 
   return (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm px-4 py-8 overflow-y-auto"
-      onClick={() => setDismissed(true)}
+      onClick={finish}
       role="dialog"
       aria-modal="true"
       aria-label="Add an invite code"
@@ -147,7 +138,7 @@ export default function ReferralClaimPrompt({
             <h3 className="text-[1.35rem] font-bold mt-1">Were you invited?</h3>
           </div>
           <button
-            onClick={() => setDismissed(true)}
+            onClick={finish}
             aria-label="Close"
             className="shrink-0 w-9 h-9 flex items-center justify-center rounded-md border border-[var(--border)] text-[var(--muted)] hover:text-white hover:border-[rgba(255,255,255,0.3)] transition-colors cursor-pointer"
           >
@@ -169,7 +160,7 @@ export default function ReferralClaimPrompt({
               Your friend earns a reward after your first paid plan purchase.
             </p>
             <button
-              onClick={() => setDismissed(true)}
+              onClick={finish}
               className="w-full bg-[var(--green)] text-[#030507] px-5 py-2.5 text-[1rem] font-semibold rounded-md hover:bg-[var(--green-dim)] transition-colors cursor-pointer"
             >
               Continue
@@ -194,7 +185,7 @@ export default function ReferralClaimPrompt({
                 autoComplete="off"
                 spellCheck={false}
                 autoFocus
-                className="px-[0.9rem] py-[0.7rem] uppercase"
+                className="px-[0.9rem] py-[0.7rem] uppercase w-full bg-[var(--bg3)] text-[var(--text)] border border-[var(--border)] rounded-md outline-none focus:border-[var(--green)]"
               />
               {previewStatus === 'valid' && (
                 <p className="text-[0.85rem] text-[var(--green)] -mt-1">
@@ -220,7 +211,7 @@ export default function ReferralClaimPrompt({
               </button>
               <button
                 type="button"
-                onClick={() => setDismissed(true)}
+                onClick={finish}
                 disabled={submitting}
                 className="text-[0.85rem] opacity-55 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-40"
               >

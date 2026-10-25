@@ -125,7 +125,7 @@ function SignUpInner() {
           onChange={(e) => setRefInput(e.target.value.toUpperCase())}
           autoComplete="off"
           spellCheck={false}
-          className="w-full px-[0.9rem] py-[0.7rem] mb-3"
+          className="w-full px-[0.9rem] py-[0.7rem] mb-3 bg-[var(--bg3)] text-[var(--text)] border border-[var(--border)] rounded-md outline-none focus:border-[var(--green)]"
         />
         {refStatus === 'valid' && (
           <p className="text-[0.85rem] text-[var(--green)] mb-3">

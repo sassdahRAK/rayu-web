@@ -109,51 +109,72 @@ export default function ReferralsPage() {
     <main className="container">
       <span className="section-eyebrow">REFERRALS</span>
       <h1 style={{ marginTop: '0.5rem', marginBottom: '0.75rem' }}>Invite friends, earn credits</h1>
-      <p style={{ maxWidth: 640, marginTop: 0, opacity: 0.65, lineHeight: 1.7 }}>
-        Share your personal link — your friend gets{' '}
-        <strong>{(data?.refereeSignupCredits ?? 0).toLocaleString()} free credits</strong> instantly when they
-        sign up, and you earn credits when they make their first plan purchase.
-      </p>
+      {/* Only promise credits once the program is known to be live. */}
+      {(!data || enabled) && (
+        <p style={{ maxWidth: 640, marginTop: 0, opacity: 0.65, lineHeight: 1.7 }}>
+          Share your personal link — your friend gets{' '}
+          <strong>{(data?.refereeSignupCredits ?? 0).toLocaleString()} free credits</strong> instantly
+          when they sign up, and you earn credits when they make their first plan purchase.
+        </p>
+      )}
 
       {loadError && <p style={{ color: 'var(--red)' }}>{loadError}</p>}
       {!data && !loadError && <p style={{ opacity: 0.5 }}>Loading…</p>}
 
+      {/* The user's own code/link is ALWAYS shown when we have it, whether or not
+          the program is currently accepting signups: it is their permanent invite
+          handle, and hiding it is exactly why nobody could find their referral. */}
+      {data && (
+        <div className="card" style={{ marginTop: '1.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <input
+              type="text"
+              readOnly
+              value={data.referralLink ?? ''}
+              placeholder={data.referralCode ? undefined : 'Your referral code is not ready yet'}
+              onFocus={(e) => e.currentTarget.select()}
+              aria-label="Your referral link"
+              // Explicit colours: there is no global input styling on the site,
+              // so a bare input renders as a white box with unreadable text.
+              style={{
+                flex: '1 1 320px',
+                padding: '0.7rem 0.9rem',
+                fontFamily: 'DM Mono, monospace',
+                fontSize: '0.88rem',
+                background: 'var(--bg3)',
+                color: 'var(--text)',
+                border: '1px solid var(--border)',
+                borderRadius: 8,
+              }}
+            />
+            <button className="btn-primary" onClick={() => void copyLink()} disabled={!data.referralLink}>
+              {copied ? 'Copied!' : 'Copy link'}
+            </button>
+          </div>
+          {data.referralCode && (
+            <div style={{ marginTop: '0.6rem', fontSize: '0.78rem', opacity: 0.45 }}>
+              Your code: <span style={{ fontFamily: 'DM Mono, monospace' }}>{data.referralCode}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Paused notice — says the link works but the bonus is off, instead of
+          hiding the link entirely. */}
       {data && !enabled && (
-        <div className="card" style={{ borderColor: 'var(--border)', padding: '2rem', textAlign: 'center', marginTop: '1.5rem' }}>
-          <p style={{ margin: 0, opacity: 0.6 }}>
-            Referrals are currently unavailable.
+        <div className="card" style={{ borderColor: 'var(--border)', padding: '1.25rem 1.5rem', marginTop: '1rem' }}>
+          <p style={{ margin: 0, opacity: 0.7 }}>
+            <strong>The referral program is paused.</strong> Your link above still works, but new
+            signups and rewards are not being paid out while it is off.
           </p>
-          <p style={{ margin: '0.5rem 0 0', fontSize: '0.85rem', opacity: 0.45 }}>
-            Check back soon — this program can be switched on at any time.
+          <p style={{ margin: '0.4rem 0 0', fontSize: '0.85rem', opacity: 0.45 }}>
+            This can be switched back on at any time.
           </p>
         </div>
       )}
 
       {data && enabled && (
         <>
-          {/* SHARE LINK */}
-          <div className="card" style={{ marginTop: '1.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-              <input
-                type="text"
-                readOnly
-                value={data.referralLink ?? ''}
-                placeholder={data.referralCode ? undefined : 'Your referral code is not ready yet'}
-                onFocus={(e) => e.currentTarget.select()}
-                aria-label="Your referral link"
-                style={{ flex: '1 1 320px', padding: '0.7rem 0.9rem', fontFamily: 'DM Mono, monospace', fontSize: '0.88rem' }}
-              />
-              <button className="btn-primary" onClick={() => void copyLink()} disabled={!data.referralLink}>
-                {copied ? 'Copied!' : 'Copy link'}
-              </button>
-            </div>
-            {data.referralCode && (
-              <div style={{ marginTop: '0.6rem', fontSize: '0.78rem', opacity: 0.45 }}>
-                Your code: <span style={{ fontFamily: 'DM Mono, monospace' }}>{data.referralCode}</span>
-              </div>
-            )}
-          </div>
-
           {/* STATS */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '1rem', margin: '1.5rem 0' }}>
             <StatTile label="Friends invited" value={data.stats.invitedCount} />
