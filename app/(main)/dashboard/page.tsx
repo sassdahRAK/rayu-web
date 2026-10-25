@@ -26,6 +26,7 @@ import ApiKeysManager from '@/components/ApiKeysManager'
 import PacingSwitch from '@/components/billing/PacingSwitch'
 import UsageDashboardSection from './UsageDashboardSection'
 import ReferralClaimPrompt from './ReferralClaimPrompt'
+import ReferralInvitePrompt, { type ReferralProgram } from './ReferralInvitePrompt'
 import {
   LayoutDashboard,
   Coins,
@@ -167,6 +168,12 @@ export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<TabType>('overview')
   const [modelSearch, setModelSearch] = useState('')
   const [copiedCmd, setCopiedCmd] = useState<string | null>(null)
+  // Referral program data, fetched ONCE per dashboard load and shared by the
+  // two first-run modals. Sharing matters: GET /me/referrals is what mints the
+  // user's code, so a second caller could consume the one-shot `isNewCode`.
+  const [referral, setReferral] = useState<ReferralProgram | null>(null)
+  const [claimVisible, setClaimVisible] = useState(false)
+  const [inviteVisible, setInviteVisible] = useState(false)
 
   const stripeEnabled = useStripeEnabled(status === 'authenticated' ? token : null)
   const stripeReturn = useStripeReturnPoll(status === 'authenticated' ? token : null)
@@ -209,6 +216,61 @@ export default function DashboardPage() {
   useEffect(() => {
     void loadAll()
   }, [loadAll])
+
+  // First-run referral state. GET /me/referrals lazily mints the user's code and
+  // answers `isNewCode: true` exactly on the call that minted it — a
+  // server-authoritative one-time marker that needs no extra column and works
+  // across browsers. Fetching it here (not inside each modal) also guarantees
+  // the claim prompt and the invite modal cannot race to consume that flag.
+  useEffect(() => {
+    if (referralClaimable) setClaimVisible(true)
+  }, [referralClaimable])
+
+  // Exactly one request per access token, and its response is NEVER discarded.
+  // The server consumes the one-shot `isNewCode` when it mints the code, so a
+  // dropped response (which is what the usual `cancelled` cleanup does — App
+  // Router runs effects twice in development, and an unmount mid-flight also
+  // triggers it) would burn the signal and the modal would never appear. The
+  // ref stops the second StrictMode run from firing a second request, and is
+  // cleared on failure so a later token change can retry.
+  const referralFetchedFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (!token || referralFetchedFor.current === token) return
+    referralFetchedFor.current = token
+    void (async () => {
+      try {
+        const res = await fetch(apiUrl('/me/referrals'), {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!res.ok) {
+          referralFetchedFor.current = null
+          return
+        }
+        const data = (await res.json()) as ReferralProgram
+        // Sticky on isNewCode: two responses can land out of order and only one
+        // of them carries the one-shot flag, so a later `false` must not retract
+        // a modal the user is about to see.
+        setReferral((prev) =>
+          prev?.isNewCode && !data.isNewCode ? { ...data, isNewCode: true } : data,
+        )
+      } catch {
+        referralFetchedFor.current = null
+        // The invite link is a nicety — the referral page still works.
+      }
+    })()
+  }, [token])
+
+  // Show the invite modal only after an invited new user has finished the claim
+  // prompt, so the two first-run dialogs never stack.
+  useEffect(() => {
+    if (!referral?.enabled || !referral.isNewCode || claimVisible) return
+    setInviteVisible(true)
+  }, [referral, claimVisible])
+
+  // Stable handlers: the claim prompt re-subscribes its Escape listener on every
+  // change of `onFinished`, so an inline arrow would churn it on each render.
+  const closeClaimPrompt = useCallback(() => setClaimVisible(false), [])
+  const closeInvite = useCallback(() => setInviteVisible(false), [])
 
   useEffect(() => {
     if (stripeReturn.status === 'paid') {
@@ -422,9 +484,18 @@ export default function DashboardPage() {
 
   return (
     <main className="relative z-[2] mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-14 space-y-8">
-      {/* One-shot, only on the visit whose exchange created the account. */}
-      {referralClaimable && token && (
-        <ReferralClaimPrompt token={token} onClaimed={() => void loadAll(true)} />
+      {/* First-run dialogs: invited new users answer the claim prompt first,
+          then see their own invite link; everyone else sees the link once. */}
+      {referralClaimable && token && referral && claimVisible && (
+        <ReferralClaimPrompt
+          token={token}
+          program={referral}
+          onClaimed={() => void loadAll(true)}
+          onFinished={closeClaimPrompt}
+        />
+      )}
+      {token && referral && inviteVisible && (
+        <ReferralInvitePrompt data={referral} onClose={closeInvite} />
       )}
 
       {/* 1. Header & Live Indicator Ribbon */}
@@ -471,6 +542,18 @@ export default function DashboardPage() {
             <RefreshCw size={13} className={refreshing ? 'animate-spin text-[var(--green)]' : 'text-[var(--muted)]'} />
             <span>{refreshing ? 'Syncing…' : 'Refresh'}</span>
           </button>
+
+          {/* Only while the program is live — otherwise this leads to a page
+              that just says "referrals are currently unavailable". */}
+          {referral?.enabled && (
+            <Link
+              href="/dashboard/referrals"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-medium text-[#ffbd2e] bg-[rgba(255,189,46,0.08)] hover:bg-[rgba(255,189,46,0.14)] border border-[rgba(255,189,46,0.25)] transition-colors"
+            >
+              <Gift size={13} />
+              <span>Invite friends</span>
+            </Link>
+          )}
 
           <Link
             href="/billing"
@@ -1258,7 +1341,7 @@ export default function DashboardPage() {
                 <h3 className="text-base font-bold font-sans text-white m-0">Invite Colleagues & Earn Credits</h3>
               </div>
               <p className="text-xs sm:text-sm text-[var(--muted)] font-sans m-0">
-                Share your personal link — invited developers get starter credits on registration, and you receive compute bonuses on their first deposit.
+                Share your personal link — invited developers get starter credits on registration, and you receive compute bonuses after their first paid plan purchase.
               </p>
             </div>
             <Link
