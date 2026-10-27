@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { Plan, planPromo, formatPrice } from '@/lib/plans'
 import { useRayuToken } from '@/lib/useRayuToken'
+import { usePromoPreview } from '@/lib/usePromoPreview'
 import { billingApi, type BillingOverview } from '@/lib/billingApi'
 import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
 import KhqrCard from '@/components/KhqrCard'
@@ -16,7 +17,8 @@ const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period']
  * never has to re-select the plan on /billing. Stages:
  *
  *   not signed in  →  sign-in prompt
- *   signed in      →  promo code (apply or skip) → Confirm
+ *   signed in      →  promo code (auto-validated after a short pause; Apply is
+ *                     a manual retry) → Confirm
  *   confirm        →  KHQR QR generated in the modal + status polling
  *   QR showing     →  Cancel + "already paid?" Telegram support button
  *   paid           →  success
@@ -44,16 +46,6 @@ interface PaymentStatus {
   activated: boolean
 }
 
-// Result of POST /payments/promo/preview — the discounted price for a plan.
-interface PromoPreview {
-  code: string
-  originalCents: number
-  discountCents: number
-  finalCents: number
-  isFree: boolean
-  currency: string
-}
-
 type Stage = 'checkout' | 'qr' | 'paid' | 'failed'
 
 export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
@@ -74,11 +66,18 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
   // Every action in this modal is a local payment (KHQR or a $0 promo claim), so
   // the same acceptance gate covers both buttons.
   const [acceptedTerms, setAcceptedTerms] = useState(false)
-  // Promo code state.
+  // Promo code state. The preview is validated automatically ~500ms after the
+  // user stops typing; Apply (revalidatePromo) is the manual retry path.
   const [promoInput, setPromoInput] = useState('')
-  const [promo, setPromo] = useState<PromoPreview | null>(null)
-  const [promoBusy, setPromoBusy] = useState(false)
-  const [promoError, setPromoError] = useState('')
+  const {
+    preview: promo,
+    error: promoError,
+    checking: promoChecking,
+    revalidate: revalidatePromo,
+  } = usePromoPreview({ token, planCode: plan.code, code: promoInput })
+  // The $0 claim has its own busy/error state — the hook owns the preview only.
+  const [claimBusy, setClaimBusy] = useState(false)
+  const [claimError, setClaimError] = useState('')
   // The billing overview, fetched once the session is resolved, so a renew-early
   // purchase can be warned about before payment. Best-effort: checkout still works if
   // it fails, just without the warning.
@@ -177,36 +176,11 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
     }
   }
 
-  // Validate a promo code for this plan and show the discounted price.
-  async function applyPromo() {
-    if (!token || !promoInput.trim()) return
-    setPromoBusy(true)
-    setPromoError('')
-    setPromo(null)
-    try {
-      const res = await fetch(apiUrl('/payments/promo/preview'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ planCode: plan.code, code: promoInput.trim() }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        setPromoError((data as { message?: string }).message ?? `Error ${res.status}`)
-        return
-      }
-      setPromo(data as PromoPreview)
-    } catch (e) {
-      setPromoError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setPromoBusy(false)
-    }
-  }
-
   // Claim a $0 (100%-off) plan — activates immediately, no QR needed.
   async function claimFree() {
     if (!token || !promo?.isFree || !acceptedTerms) return
-    setPromoBusy(true)
-    setPromoError('')
+    setClaimBusy(true)
+    setClaimError('')
     setError('')
     try {
       const res = await fetch(apiUrl('/payments/promo/claim'), {
@@ -216,14 +190,14 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
       })
       if (!res.ok) {
         const data = (await res.json()) as { message?: string }
-        setPromoError(data.message ?? `Error ${res.status}`)
+        setClaimError(data.message ?? `Error ${res.status}`)
         return
       }
       setStage('paid')
     } catch (e) {
-      setPromoError(e instanceof Error ? e.message : String(e))
+      setClaimError(e instanceof Error ? e.message : String(e))
     } finally {
-      setPromoBusy(false)
+      setClaimBusy(false)
     }
   }
 
@@ -328,23 +302,31 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
             <div className="flex gap-2 flex-wrap mb-2">
               <input
                 value={promoInput}
+                aria-busy={promoChecking}
                 onChange={(e) => {
                   setPromoInput(e.target.value)
-                  setPromo(null)
-                  setPromoError('')
+                  setClaimError('')
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    revalidatePromo()
+                  }
                 }}
                 placeholder="e.g. rayu-cli"
                 className="flex-1 min-w-[160px] px-[0.8rem] py-[0.6rem] bg-[var(--surface)] border border-[var(--border)] rounded-md text-inherit text-[0.95rem]"
               />
               <button
-                disabled={!promoInput.trim() || promoBusy}
-                onClick={() => void applyPromo()}
+                disabled={!promoInput.trim() || promoChecking}
+                onClick={revalidatePromo}
                 className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] text-[1rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center px-[1.4rem] py-0 hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed"
               >
-                {promoBusy ? 'Checking…' : 'Apply'}
+                {promoChecking ? 'Checking…' : 'Apply'}
               </button>
             </div>
-            {promoError && <p className="text-[var(--red)] text-[0.85rem] mb-2">{promoError}</p>}
+            {(promoError || claimError) && (
+              <p className="text-[var(--red)] text-[0.85rem] mb-2">{promoError || claimError}</p>
+            )}
             {promo && (
               <div className="mt-2 mb-3 text-[0.9rem]">
                 <div className="flex justify-between">
@@ -404,11 +386,11 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
             {/* Action: claim for $0 or confirm → generate QR */}
             {promo?.isFree ? (
               <button
-                disabled={promoBusy || !acceptedTerms}
+                disabled={claimBusy || !acceptedTerms}
                 onClick={() => void claimFree()}
                 className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center w-full shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
               >
-                {promoBusy ? 'Claiming…' : 'Claim for $0 & activate →'}
+                {claimBusy ? 'Claiming…' : 'Claim for $0 & activate →'}
               </button>
             ) : (
               <button
