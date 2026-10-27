@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic'
 import { useEffect, useRef, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { useRayuToken } from '@/lib/useRayuToken'
+import { usePromoPreview } from '@/lib/usePromoPreview'
 import { Plan, purchasablePlans } from '@/lib/plans'
 import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
 import KhqrCard from '@/components/KhqrCard'
@@ -69,16 +70,6 @@ interface Entitlements {
   topupBalance: number
 }
 
-// Result of POST /payments/promo/preview — the discounted price for a plan.
-interface PromoPreview {
-  code: string
-  originalCents: number
-  discountCents: number
-  finalCents: number
-  isFree: boolean
-  currency: string
-}
-
 export default function BillingPage() {
   const { token, authError, status } = useRayuToken()
   const [plans, setPlans] = useState<Plan[]>([])
@@ -93,11 +84,18 @@ export default function BillingPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [billingRefreshKey, setBillingRefreshKey] = useState(0)
-  // Promo code state.
+  // Promo code state. The preview is validated automatically ~500ms after the
+  // user stops typing; Apply (revalidatePromo) is the manual retry path.
   const [promoInput, setPromoInput] = useState('')
-  const [promo, setPromo] = useState<PromoPreview | null>(null)
-  const [promoBusy, setPromoBusy] = useState(false)
-  const [promoError, setPromoError] = useState('')
+  const {
+    preview: promo,
+    error: promoError,
+    checking: promoChecking,
+    revalidate: revalidatePromo,
+  } = usePromoPreview({ token, planCode: selectedPlan, code: promoInput })
+  // The $0 claim has its own busy/error state — the hook owns the preview only.
+  const [claimBusy, setClaimBusy] = useState(false)
+  const [claimError, setClaimError] = useState('')
   // Required acceptance for every local payment action in this inline checkout.
   const [acceptedTerms, setAcceptedTerms] = useState(false)
   const [receiptBusy, setReceiptBusy] = useState(false)
@@ -397,36 +395,11 @@ export default function BillingPage() {
     }
   }
 
-  // Validate a promo code for the selected plan and show its discounted price.
-  async function applyPromo() {
-    if (!token || !selectedPlan || !promoInput.trim()) return
-    setPromoBusy(true)
-    setPromoError('')
-    setPromo(null)
-    try {
-      const res = await fetch(apiUrl('/payments/promo/preview'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ planCode: selectedPlan, code: promoInput.trim() }),
-      })
-      const data = await res.json()
-      if (!res.ok) {
-        setPromoError((data as { message?: string }).message ?? `Error ${res.status}`)
-        return
-      }
-      setPromo(data as PromoPreview)
-    } catch (e) {
-      setPromoError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setPromoBusy(false)
-    }
-  }
-
   // Claim a $0 (100%-off) plan — activates immediately, no QR/payment.
   async function claimFree() {
     if (!token || !selectedPlan || !promo?.isFree || !acceptedTerms) return
-    setPromoBusy(true)
-    setPromoError('')
+    setClaimBusy(true)
+    setClaimError('')
     setError('')
     try {
       const res = await fetch(apiUrl('/payments/promo/claim'), {
@@ -436,7 +409,7 @@ export default function BillingPage() {
       })
       const data = await res.json()
       if (!res.ok) {
-        setPromoError((data as { message?: string }).message ?? `Error ${res.status}`)
+        setClaimError((data as { message?: string }).message ?? `Error ${res.status}`)
         return
       }
       // Reuse the paid-success UI.
@@ -456,9 +429,9 @@ export default function BillingPage() {
       if (entRes.ok) setMe((await entRes.json()) as Entitlements)
       setBillingRefreshKey((key) => key + 1)
     } catch (e) {
-      setPromoError(e instanceof Error ? e.message : String(e))
+      setClaimError(e instanceof Error ? e.message : String(e))
     } finally {
-      setPromoBusy(false)
+      setClaimBusy(false)
     }
   }
 
@@ -477,8 +450,7 @@ export default function BillingPage() {
     if (!(PAID_PLAN_CODES as readonly string[]).includes(code)) return
     retry()
     setSelectedPlan(code as PaidPlanCode)
-    setPromo(null)
-    setPromoError('')
+    setClaimError('')
     setPromoInput('')
     requestAnimationFrame(() => {
       document.getElementById('plan-checkout')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -756,7 +728,7 @@ export default function BillingPage() {
             {plans.map((p) => (
               <button
                 key={p.code}
-                onClick={() => { setSelectedPlan(p.code as PaidPlanCode); setPromo(null); setPromoError('') }}
+                onClick={() => { setSelectedPlan(p.code as PaidPlanCode); setClaimError('') }}
                 className={
                   selectedPlan === p.code
                     ? "relative overflow-hidden bg-[var(--green)] text-[#030507] border-none text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] p-4 flex flex-col gap-1 text-left shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
@@ -781,20 +753,29 @@ export default function BillingPage() {
             <div className="flex gap-2 flex-wrap">
               <input
                 value={promoInput}
-                onChange={(e) => { setPromoInput(e.target.value); setPromo(null); setPromoError('') }}
+                aria-busy={promoChecking}
+                onChange={(e) => { setPromoInput(e.target.value); setClaimError('') }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    revalidatePromo()
+                  }
+                }}
                 placeholder="e.g. rayu-cli"
                 className="flex-1 min-w-[160px] px-[0.8rem] py-[0.6rem] bg-[var(--surface)] border border-[var(--border)] rounded-md text-inherit text-[0.95rem]"
               />
               <button
-                disabled={!selectedPlan || !promoInput.trim() || promoBusy}
-                onClick={() => void applyPromo()}
+                disabled={!selectedPlan || !promoInput.trim() || promoChecking}
+                onClick={revalidatePromo}
                 className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center px-[1.4rem] py-0 hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white"
               >
-                {promoBusy ? 'Checking…' : 'Apply'}
+                {promoChecking ? 'Checking…' : 'Apply'}
               </button>
             </div>
             {!selectedPlan && <p className="opacity-40 text-[0.8rem] mt-1.5">Select a plan first.</p>}
-            {promoError && <p className="text-[var(--red)] text-[0.85rem] mt-1.5">{promoError}</p>}
+            {(promoError || claimError) && (
+              <p className="text-[var(--red)] text-[0.85rem] mt-1.5">{promoError || claimError}</p>
+            )}
             {promo && (
               <div className="mt-3 text-[0.9rem] max-w-[320px]">
                 <div className="flex justify-between">
@@ -848,11 +829,11 @@ export default function BillingPage() {
           {/* Action: claim for $0 (100%-off) or pay the (discounted) amount. */}
           {promo?.isFree ? (
             <button
-              disabled={promoBusy || !acceptedTerms}
+              disabled={claimBusy || !acceptedTerms}
               onClick={() => void claimFree()}
               className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
             >
-              {promoBusy ? 'Claiming…' : 'Claim for $0 & activate →'}
+              {claimBusy ? 'Claiming…' : 'Claim for $0 & activate →'}
             </button>
           ) : (
             <div className="flex gap-3 flex-wrap">
