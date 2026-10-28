@@ -159,6 +159,14 @@ export interface FeatureCatalogItem {
   supportsLimit: boolean
 }
 
+/** The account a promo code is linked to (the referral owner). */
+export interface PromoOwner {
+  id: number
+  email: string | null
+  displayName: string | null
+  status: string
+}
+
 // Admin promo/discount code (mirrors the backend PromoCode model).
 export interface PromoCode {
   id: number
@@ -174,6 +182,15 @@ export interface PromoCode {
   active: boolean
   createdAt: string
   updatedAt: string
+  // --- Linked-account referral rewards --------------------------------------
+  ownerUserId: number | null
+  ownerRewardCredits: number
+  redeemerRewardCredits: number
+  owner: PromoOwner | null
+  /** Sum of owner rewards actually granted from applied redemptions. */
+  ownerCreditsEarned: number
+  /** Shareable plan-checkout link, e.g. https://rayucode.com/plans?promo=CODE */
+  shareUrl: string
 }
 
 export interface AdminAnalytics {
@@ -470,6 +487,8 @@ export const GRANT_SOURCE_LABELS: Record<string, string> = {
   admin_grant: 'Admin grant',
   admin_deduction: 'Admin deduction',
   admin_compensation: 'Admin compensation',
+  promo_referral: 'Promo code reward (new account)',
+  promo_referral_reward: 'Promo code reward (owner)',
 }
 
 /**

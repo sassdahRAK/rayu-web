@@ -23,6 +23,13 @@ interface PaygInfo {
 /** Shown when the admin has not set a PAYG blurb. */
 const PAYG_DEFAULT_DESC = 'Top up credits anytime — pay only for what you use.'
 
+/**
+ * Where a promo code shared as `/plans?promo=CODE` is remembered, so it still
+ * pre-fills checkout after a reload or a hop through sign-in. Mirrored in
+ * PlanCheckoutModal (which also persists what the user types).
+ */
+const PROMO_STORAGE_KEY = 'rayu_promo_code'
+
 const PLAN_DESCRIPTIONS: Record<string, string> = {
   free:       'For individuals and side projects.',
   basic:      'Power up your CLI workflow. BYOK with full features.',
@@ -282,6 +289,9 @@ export default function PlansPage() {
   const [payg, setPayg] = useState<PaygInfo | null>(null)
   // The plan whose checkout modal is open (null = closed).
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null)
+  // Promo code prefilled into checkout: captured from `?promo=` on a share link,
+  // or the last code this browser entered.
+  const [initialPromo, setInitialPromo] = useState('')
   // The plan this visitor already holds, so its card offers "Renew early".
   // Best-effort: the cards still work as new-plan purchases if this fails.
   const [currentPlanCode, setCurrentPlanCode] = useState<string | null>(null)
@@ -300,6 +310,27 @@ export default function PlansPage() {
       })
     return () => ac.abort()
   }, [token])
+
+  // Capture `?promo=` from a share link without useSearchParams() — that hook
+  // would force this page's tree into a Suspense boundary. The code is stored
+  // so it survives a reload; with no query parameter the stored one is used.
+  useEffect(() => {
+    const fromUrl = new URLSearchParams(window.location.search).get('promo')?.trim() ?? ''
+    // The share link applies even when storage is unavailable, so the URL value
+    // is taken first and only the persistence is best-effort.
+    setInitialPromo(fromUrl)
+    try {
+      if (fromUrl) {
+        localStorage.setItem(PROMO_STORAGE_KEY, fromUrl)
+      } else {
+        const stored = localStorage.getItem(PROMO_STORAGE_KEY)?.trim() ?? ''
+        if (stored) setInitialPromo(stored)
+      }
+    } catch {
+      // Storage unavailable (private mode / disabled cookies): checkout still
+      // works, it just does not remember the code.
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -448,7 +479,11 @@ export default function PlansPage() {
       {/* In-page checkout modal — sign-in prompt, promo code, KHQR QR,
           and a Telegram support line while the QR is showing. */}
       {checkoutPlan && (
-        <PlanCheckoutModal plan={checkoutPlan} onClose={() => setCheckoutPlan(null)} />
+        <PlanCheckoutModal
+          plan={checkoutPlan}
+          onClose={() => setCheckoutPlan(null)}
+          initialPromo={initialPromo}
+        />
       )}
 
       {/* Footer note */}

@@ -1,7 +1,7 @@
 'use client'
 export const dynamic = 'force-dynamic'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { useRayuToken } from '@/lib/useRayuToken'
 
@@ -14,6 +14,26 @@ interface MyReferralRow {
   referrerRewardCredits?: number | null
 }
 
+/** A promo code an admin issued to (linked to) this account. */
+interface MyPromoEntry {
+  id: number
+  code: string
+  description: string | null
+  discountType: 'percent' | 'fixed'
+  discountValue: number
+  ownerRewardCredits: number
+  redeemerRewardCredits: number
+  usedCount: number
+  maxRedemptions: number | null
+  active: boolean
+  startsAt: string | null
+  endsAt: string | null
+  /** e.g. https://rayucode.com/plans?promo=CODE */
+  shareLink: string
+  /** Sum of applied redemptions with rewards granted. */
+  creditsEarned: number
+}
+
 interface MyReferralsResponse {
   referralCode: string | null
   referralLink: string | null
@@ -22,6 +42,29 @@ interface MyReferralsResponse {
   defaultReferrerRewardCredits: number
   stats: { invitedCount: number; rewardedCount: number; creditsEarned: number }
   referrals: MyReferralRow[]
+  /** Returned even when the signup-referral program is paused. */
+  promoCodes: MyPromoEntry[]
+}
+
+/**
+ * Derived stock/validity state. `usedCount` is the single source of truth; the
+ * per-account limit is structural (1), so `maxRedemptions` is the total cap.
+ */
+function promoStatus(p: MyPromoEntry): { label: string; color: string; border: string; background: string } {
+  if (!p.active) {
+    return { label: 'Paused', color: 'var(--muted)', border: 'var(--border)', background: 'transparent' }
+  }
+  const now = Date.now()
+  if (p.endsAt && new Date(p.endsAt).getTime() <= now) {
+    return { label: 'Expired', color: 'var(--red)', border: 'var(--border)', background: 'transparent' }
+  }
+  if (p.maxRedemptions != null && p.usedCount >= p.maxRedemptions) {
+    return { label: 'Out of stock', color: 'var(--red)', border: 'var(--border)', background: 'transparent' }
+  }
+  if (p.startsAt && new Date(p.startsAt).getTime() > now) {
+    return { label: 'Scheduled', color: 'var(--muted)', border: 'var(--border)', background: 'transparent' }
+  }
+  return { label: 'Active', color: 'var(--green)', border: 'var(--border-bright)', background: 'var(--green-glow)' }
 }
 
 function StatTile({ label, value }: { label: string; value: number }) {
@@ -38,6 +81,14 @@ export default function ReferralsPage() {
   const [data, setData] = useState<MyReferralsResponse | null>(null)
   const [loadError, setLoadError] = useState('')
   const [copied, setCopied] = useState(false)
+  // Per-promo copied feedback, separate from the referral-link `copied` flag
+  // above so one section's toast never lights up the other's buttons.
+  const [promoCopied, setPromoCopied] = useState<{ id: number; kind: 'link' | 'code' } | null>(null)
+  const promoCopyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => () => {
+    if (promoCopyTimer.current) clearTimeout(promoCopyTimer.current)
+  }, [])
 
   const load = useCallback(async () => {
     if (!token) return
@@ -68,6 +119,18 @@ export default function ReferralsPage() {
     } catch {
       // Clipboard unavailable (permissions/insecure context) — the link stays
       // selectable in the read-only input.
+    }
+  }
+
+  async function copyPromo(id: number, kind: 'link' | 'code', text: string) {
+    try {
+      await navigator.clipboard.writeText(text)
+      setPromoCopied({ id, kind })
+      if (promoCopyTimer.current) clearTimeout(promoCopyTimer.current)
+      promoCopyTimer.current = setTimeout(() => setPromoCopied(null), 2000)
+    } catch {
+      // Clipboard unavailable — the share link stays selectable in the input
+      // and the code is still visible on the card.
     }
   }
 
@@ -251,6 +314,100 @@ export default function ReferralsPage() {
             )}
           </div>
         </>
+      )}
+
+      {/* PROMO CODES — issued to this account by Rayu. Rendered outside the
+          `enabled` block above: codes are a separate program and keep working
+          while the signup-referral program is paused. Only code/link/counts are
+          shown — never redeemer identities. */}
+      {data && !!data.promoCodes?.length && (
+        <section style={{ marginTop: '2rem' }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.75rem', marginBottom: '0.5rem' }}>
+            <span style={{ fontFamily: 'Orbitron, sans-serif', fontSize: '0.95rem', letterSpacing: '0.04em' }}>Your promo codes</span>
+            <span style={{ fontSize: '0.72rem', opacity: 0.4 }}>{data.promoCodes.length} total</span>
+          </div>
+          <p style={{ margin: '0 0 1rem', maxWidth: 640, fontSize: '0.85rem', opacity: 0.55, lineHeight: 1.7 }}>
+            Codes are issued by Rayu. Buyers get the discount at checkout, and you earn credits
+            after a real paid purchase.
+          </p>
+          <div style={{ display: 'grid', gap: '1rem' }}>
+            {data.promoCodes.map((p) => {
+              const status = promoStatus(p)
+              const discount =
+                p.discountType === 'fixed'
+                  ? `$${(p.discountValue / 100).toFixed(2)} off`
+                  : `${p.discountValue}% off`
+              const usage =
+                p.maxRedemptions != null
+                  ? `${p.usedCount.toLocaleString()} / ${p.maxRedemptions.toLocaleString()}`
+                  : `${p.usedCount.toLocaleString()} used (unlimited)`
+              const linkCopied = promoCopied?.id === p.id && promoCopied.kind === 'link'
+              const codeCopied = promoCopied?.id === p.id && promoCopied.kind === 'code'
+              return (
+                <div key={p.id} className="card" style={{ padding: '1.25rem 1.5rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontFamily: 'DM Mono, monospace', fontSize: '1.05rem', fontWeight: 700 }}>{p.code}</span>
+                    <span style={{
+                      padding: '3px 9px',
+                      borderRadius: 5,
+                      fontSize: '0.72rem',
+                      color: status.color,
+                      border: `1px solid ${status.border}`,
+                      background: status.background,
+                    }}>
+                      {status.label}
+                    </span>
+                    <span style={{ fontSize: '0.82rem', opacity: 0.6 }}>{discount}</span>
+                  </div>
+                  {p.description && (
+                    <p style={{ margin: '0.5rem 0 0', fontSize: '0.88rem', opacity: 0.7, lineHeight: 1.6 }}>
+                      {p.description}
+                    </p>
+                  )}
+                  <div style={{ display: 'flex', gap: '1.5rem', flexWrap: 'wrap', marginTop: '0.75rem', fontSize: '0.82rem', opacity: 0.65 }}>
+                    <span>
+                      Usage:{' '}
+                      <strong style={{ fontFamily: 'DM Mono, monospace', fontWeight: 600 }}>{usage}</strong>
+                    </span>
+                    <span>
+                      Credits earned:{' '}
+                      <strong style={{ fontFamily: 'DM Mono, monospace', fontWeight: 600 }}>
+                        {(p.creditsEarned ?? 0).toLocaleString()}
+                      </strong>
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', marginTop: '0.9rem' }}>
+                    <input
+                      type="text"
+                      readOnly
+                      value={p.shareLink}
+                      onFocus={(e) => e.currentTarget.select()}
+                      aria-label={`Share link for promo code ${p.code}`}
+                      // Explicit colours, matching the referral link above: there
+                      // is no global input styling on the site.
+                      style={{
+                        flex: '1 1 320px',
+                        padding: '0.6rem 0.8rem',
+                        fontFamily: 'DM Mono, monospace',
+                        fontSize: '0.82rem',
+                        background: 'var(--bg3)',
+                        color: 'var(--text)',
+                        border: '1px solid var(--border)',
+                        borderRadius: 8,
+                      }}
+                    />
+                    <button className="btn-primary" onClick={() => void copyPromo(p.id, 'link', p.shareLink)}>
+                      {linkCopied ? 'Copied!' : 'Copy Link'}
+                    </button>
+                    <button className="btn-ghost" onClick={() => void copyPromo(p.id, 'code', p.code)}>
+                      {codeCopied ? 'Copied!' : 'Copy Code'}
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
       )}
     </main>
   )

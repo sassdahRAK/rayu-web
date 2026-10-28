@@ -11,6 +11,11 @@ export interface PromoPreview {
   finalCents: number
   isFree: boolean
   currency: string
+  /**
+   * Credits the buyer receives after a real paid purchase (0 for a $0/free
+   * claim, and 0 when the caller owns the promo code — self-use earns nothing).
+   */
+  rewardCredits: number
 }
 
 /** Quiet period after the last keystroke before the code is validated. */

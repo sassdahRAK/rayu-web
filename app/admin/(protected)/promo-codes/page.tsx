@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import {
+  Badge,
   CardSkeleton,
   ConfirmDialog,
   Field,
@@ -12,7 +13,7 @@ import {
   fmtDateTime,
 } from '@/components/admin/ui'
 import { useAdmin } from '../../AdminProvider'
-import { PromoCode } from '../../types'
+import { PromoCode, PromoOwner } from '../../types'
 import {
   Tag,
   Percent,
@@ -29,6 +30,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   Layers,
+  Copy,
+  Link2,
 } from 'lucide-react'
 
 const PLAN_OPTIONS = ['basic', 'pro', 'pro_plus', 'max', 'enterprise', 'free']
@@ -47,6 +50,32 @@ function fromLocalInput(v: string): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString()
 }
 
+type PromoState = 'active' | 'scheduled' | 'expired' | 'halted' | 'out_of_stock'
+
+/**
+ * Derived stock status. `usedCount` stays the single source of truth — there is
+ * no stored state to drift, and `maxRedemptions` is a total cap (the per-account
+ * limit of 1 is structural).
+ */
+function promoState(p: PromoCode, now = Date.now()): PromoState {
+  if (!p.active) return 'halted'
+  if (p.endsAt && new Date(p.endsAt).getTime() < now) return 'expired'
+  if (p.startsAt && new Date(p.startsAt).getTime() > now) return 'scheduled'
+  if (p.maxRedemptions != null && p.usedCount >= p.maxRedemptions) return 'out_of_stock'
+  return 'active'
+}
+
+const PROMO_STATE_BADGE: Record<
+  PromoState,
+  { label: string; tone: 'active' | 'warn' | 'danger' | 'info' | 'default' }
+> = {
+  active: { label: 'ACTIVE', tone: 'active' },
+  scheduled: { label: 'SCHEDULED', tone: 'info' },
+  expired: { label: 'EXPIRED', tone: 'warn' },
+  halted: { label: 'HALTED', tone: 'default' },
+  out_of_stock: { label: 'OUT OF STOCK', tone: 'danger' },
+}
+
 type Editable = Pick<
   PromoCode,
   | 'code'
@@ -58,6 +87,9 @@ type Editable = Pick<
   | 'startsAt'
   | 'endsAt'
   | 'active'
+  | 'ownerUserId'
+  | 'ownerRewardCredits'
+  | 'redeemerRewardCredits'
 >
 
 const EMPTY_DRAFT: Editable = {
@@ -70,13 +102,148 @@ const EMPTY_DRAFT: Editable = {
   startsAt: null,
   endsAt: null,
   active: true,
+  ownerUserId: null,
+  ownerRewardCredits: 0,
+  redeemerRewardCredits: 0,
+}
+
+/**
+ * Debounced user search + selected-account chip.
+ *
+ * The backend only resolves the owner for saved rows, so for a fresh create
+ * draft the picked user is held locally until `selected` (from `promo.owner`)
+ * arrives. Fetch errors deliberately leave the result list empty — a search
+ * failure must not break the form.
+ */
+function OwnerPicker({
+  value,
+  selected,
+  onChange,
+  apiFetch,
+}: {
+  value: number | null
+  selected: PromoOwner | null
+  onChange: (patch: Partial<Pick<Editable, 'ownerUserId' | 'ownerRewardCredits'>>) => void
+  apiFetch: (path: string, init?: RequestInit) => Promise<Response>
+}) {
+  const [q, setQ] = useState('')
+  const [results, setResults] = useState<PromoOwner[]>([])
+  const [picked, setPicked] = useState<PromoOwner | null>(null)
+
+  // `selected` is the SAVED owner (from the promo row); after the admin picks a
+  // different account it is stale, so it only applies while its id still matches
+  // the draft value — otherwise the chip would show the previous owner's email.
+  const shown =
+    value == null
+      ? null
+      : selected && selected.id === value
+        ? selected
+        : picked && picked.id === value
+          ? picked
+          : null
+
+  useEffect(() => {
+    const term = q.trim()
+    if (!term) {
+      setResults([])
+      return
+    }
+    let cancelled = false
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await apiFetch(
+            `/admin/users?search=${encodeURIComponent(term)}&pageSize=6`
+          )
+          if (!res.ok) {
+            if (!cancelled) setResults([])
+            return
+          }
+          const data = (await res.json()) as { items?: PromoOwner[] }
+          if (!cancelled) setResults((data.items ?? []).slice(0, 6))
+        } catch {
+          if (!cancelled) setResults([])
+        }
+      })()
+    }, 350)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [q, apiFetch])
+
+  return (
+    <div>
+      <div className="admin-field-label">Linked Account (referral owner)</div>
+      {value != null ? (
+        <div className="flex items-center gap-2 h-10 px-3 rounded-lg bg-white/5 border border-white/10">
+          <Link2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+          <span className="text-xs font-mono text-slate-200 truncate">
+            {shown ? shown.email ?? shown.displayName ?? `#${shown.id}` : `User #${value}`}
+          </span>
+          {shown?.email && shown.displayName && (
+            <span className="text-xs text-slate-500 truncate">{shown.displayName}</span>
+          )}
+          <button
+            type="button"
+            className="ml-auto text-[11px] font-mono text-rose-300 hover:text-rose-200 shrink-0"
+            onClick={() => {
+              setPicked(null)
+              setQ('')
+              setResults([])
+              onChange({ ownerUserId: null, ownerRewardCredits: 0 })
+            }}
+          >
+            Clear
+          </button>
+        </div>
+      ) : (
+        <div className="relative">
+          <input
+            className="admin-input w-full text-xs"
+            placeholder="Search by email or name…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          {results.length > 0 && (
+            <div className="absolute z-20 mt-1 w-full rounded-lg border border-white/10 bg-[var(--bg2)] shadow-xl max-h-56 overflow-auto">
+              {results.map((u) => (
+                <button
+                  type="button"
+                  key={u.id}
+                  className="w-full text-left px-3 py-2 hover:bg-white/5 transition-colors"
+                  onClick={() => {
+                    setPicked(u)
+                    setQ('')
+                    setResults([])
+                    onChange({ ownerUserId: u.id })
+                  }}
+                >
+                  <div className="text-xs font-mono text-slate-200 truncate">
+                    {u.email ?? u.displayName ?? `#${u.id}`}
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">
+                    {u.displayName ? `${u.displayName} · ` : ''}#{u.id} · {u.status}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
 }
 
 function PromoFields({
   draft,
+  owner,
+  apiFetch,
   onChange,
 }: {
   draft: Editable
+  owner: PromoOwner | null
+  apiFetch: (path: string, init?: RequestInit) => Promise<Response>
   onChange: (patch: Partial<Editable>) => void
 }) {
   const plans = draft.appliesToPlans ?? []
@@ -137,7 +304,7 @@ function PromoFields({
         />
       </Field>
 
-      <Field label="Max Redemptions (blank = ∞)">
+      <Field label="Total Redemption Limit (blank = ∞)">
         <input
           type="number"
           min={1}
@@ -148,7 +315,47 @@ function PromoFields({
             onChange({ maxRedemptions: e.target.value === '' ? null : Math.max(1, Math.round(Number(e.target.value))) })
           }
         />
+        <span className="block mt-1 text-[11px] text-slate-500 font-sans">
+          Total across all accounts. Each account can redeem a code once.
+        </span>
       </Field>
+
+      <OwnerPicker
+        value={draft.ownerUserId ?? null}
+        selected={owner}
+        apiFetch={apiFetch}
+        onChange={onChange}
+      />
+
+      <Field label="Owner reward per redemption (credits)">
+        <input
+          type="number"
+          min={0}
+          disabled={draft.ownerUserId == null}
+          className="admin-input w-full font-mono text-xs disabled:opacity-40 disabled:cursor-not-allowed"
+          placeholder={draft.ownerUserId == null ? 'Link an account first' : '0'}
+          value={draft.ownerRewardCredits ?? 0}
+          onChange={(e) =>
+            onChange({ ownerRewardCredits: Math.max(0, Math.round(Number(e.target.value) || 0)) })
+          }
+        />
+      </Field>
+
+      <Field label="New-account reward (credits)">
+        <input
+          type="number"
+          min={0}
+          className="admin-input w-full font-mono text-xs"
+          value={draft.redeemerRewardCredits ?? 0}
+          onChange={(e) =>
+            onChange({ redeemerRewardCredits: Math.max(0, Math.round(Number(e.target.value) || 0)) })
+          }
+        />
+      </Field>
+
+      <div className="col-span-1 md:col-span-2 lg:col-span-3 text-[11px] text-slate-500 font-sans -mt-1">
+        Rewards are paid only after a real paid plan purchase. The linked account can share the code; it cannot create codes.
+      </div>
 
       <Field label="Active State">
         <label className="flex items-center gap-2.5 cursor-pointer h-10 text-xs font-mono text-slate-200">
@@ -217,6 +424,22 @@ export default function PromoCodesPage() {
   const [msg, setMsg] = useState<Record<string, string>>({})
   const [savingId, setSavingId] = useState<number | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<PromoCode | null>(null)
+  // Transient "Copied!" marker, keyed `${promoId}:link` / `${promoId}:code`.
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
+
+  function copyText(key: string, text: string) {
+    try {
+      void navigator.clipboard
+        ?.writeText(text)
+        .then(() => {
+          setCopiedKey(key)
+          window.setTimeout(() => setCopiedKey((k) => (k === key ? null : k)), 1500)
+        })
+        .catch(() => {})
+    } catch {
+      /* clipboard unavailable (insecure context) — ignore */
+    }
+  }
 
   const reload = useCallback(async () => {
     const res = await apiFetch('/admin/promo-codes')
@@ -239,6 +462,9 @@ export default function PromoCodesPage() {
       startsAt: d.startsAt,
       endsAt: d.endsAt,
       active: d.active,
+      ownerUserId: d.ownerUserId ?? null,
+      ownerRewardCredits: d.ownerRewardCredits ?? 0,
+      redeemerRewardCredits: d.redeemerRewardCredits ?? 0,
     }
   }
 
@@ -307,6 +533,9 @@ export default function PromoCodesPage() {
   const totalPromos = promos.length
   const activePromos = promos.filter((p) => p.active).length
   const totalRedemptions = promos.reduce((sum, p) => sum + (p.usedCount || 0), 0)
+  const outOfStockPromos = promos.filter(
+    (p) => p.maxRedemptions != null && p.usedCount >= p.maxRedemptions
+  ).length
 
   return (
     <div className="space-y-6">
@@ -330,10 +559,16 @@ export default function PromoCodesPage() {
           tone="blue"
         />
         <StatCard
-          label="Total Redemptions"
+          label="Slots Taken"
           value={totalRedemptions.toLocaleString()}
           icon={<Users className="w-4 h-4 text-purple-400" />}
           tone="purple"
+        />
+        <StatCard
+          label="Out of Stock"
+          value={outOfStockPromos.toLocaleString()}
+          icon={<AlertTriangle className="w-4 h-4 text-rose-400" />}
+          tone="rose"
         />
       </StatGrid>
 
@@ -349,7 +584,12 @@ export default function PromoCodesPage() {
           </div>
         </div>
 
-        <PromoFields draft={draft} onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))} />
+        <PromoFields
+          draft={draft}
+          owner={null}
+          apiFetch={apiFetch}
+          onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
+        />
 
         <div className="flex items-center gap-3 pt-2">
           <button
@@ -386,9 +626,24 @@ export default function PromoCodesPage() {
           </div>
         ) : (
           promos.map((promo) => {
-            const pct = promo.maxRedemptions
-              ? Math.min(100, Math.round((promo.usedCount / promo.maxRedemptions) * 100))
-              : null
+            const state = promoState(promo)
+            const stateBadge = PROMO_STATE_BADGE[state]
+            const exhausted =
+              promo.maxRedemptions != null && promo.usedCount >= promo.maxRedemptions
+            const left =
+              promo.maxRedemptions != null
+                ? Math.max(0, promo.maxRedemptions - promo.usedCount)
+                : null
+            const pct =
+              promo.maxRedemptions != null && promo.maxRedemptions > 0
+                ? Math.min(100, Math.round((promo.usedCount / promo.maxRedemptions) * 100))
+                : null
+            const barColor =
+              pct != null && pct >= 100
+                ? 'bg-rose-500'
+                : pct != null && pct >= 80
+                  ? 'bg-amber-400'
+                  : 'bg-slate-500'
 
             return (
               <div
@@ -402,16 +657,16 @@ export default function PromoCodesPage() {
                       {promo.code}
                     </code>
 
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium border ${
-                        promo.active
-                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                          : 'bg-slate-700/30 text-slate-400 border-slate-600/30'
-                      }`}
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                      <span>{promo.active ? 'ACTIVE' : 'ENDED'}</span>
-                    </span>
+                    <Badge tone={stateBadge.tone} dot={state === 'active'}>
+                      {stateBadge.label}
+                    </Badge>
+
+                    {exhausted && state !== 'out_of_stock' && (
+                      <Badge tone="danger">
+                        <AlertTriangle className="w-3 h-3" />
+                        OUT OF STOCK
+                      </Badge>
+                    )}
 
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/25 text-xs font-mono font-bold">
                       {promo.discountType === 'percent'
@@ -419,10 +674,33 @@ export default function PromoCodesPage() {
                         : `$${(promo.discountValue / 100).toFixed(2)} OFF`}
                     </span>
 
-                    <span className="text-xs font-mono text-slate-300">
-                      {promo.maxRedemptions == null
-                        ? `${promo.usedCount} redemptions (unlimited)`
-                        : `${promo.usedCount} / ${promo.maxRedemptions} redemptions (${pct}%)`}
+                    <Badge tone={promo.owner ? 'info' : 'default'}>
+                      {promo.owner
+                        ? `Linked to ${promo.owner.email ?? promo.owner.displayName ?? `#${promo.owner.id}`}`
+                        : 'No linked account'}
+                    </Badge>
+
+                    {(promo.ownerCreditsEarned ?? 0) > 0 && (
+                      <span className="text-xs font-mono text-emerald-300">
+                        Owner earned {promo.ownerCreditsEarned.toLocaleString()} credits
+                      </span>
+                    )}
+
+                    <span className="inline-flex items-center gap-2 text-xs font-mono text-slate-300">
+                      <span>
+                        {promo.maxRedemptions == null
+                          ? `${promo.usedCount} used (unlimited)`
+                          : `${promo.usedCount} / ${promo.maxRedemptions} · ${left} left`}
+                      </span>
+                      <span
+                        className="inline-block h-1.5 w-28 rounded-full bg-white/10 overflow-hidden"
+                        title={promo.maxRedemptions == null ? 'Unlimited' : `${pct}% used`}
+                      >
+                        <span
+                          className={`block h-full rounded-full ${barColor}`}
+                          style={{ width: `${pct ?? 0}%` }}
+                        />
+                      </span>
                     </span>
                   </div>
 
@@ -458,8 +736,44 @@ export default function PromoCodesPage() {
                   </div>
                 </div>
 
+                {/* Share link */}
+                {promo.shareUrl && (
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[11px] font-mono uppercase tracking-wider text-slate-500">
+                      Share link
+                    </span>
+                    <input
+                      readOnly
+                      value={promo.shareUrl}
+                      className="admin-input flex-1 min-w-[220px] font-mono text-[11px]"
+                      onFocus={(e) => e.currentTarget.select()}
+                    />
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
+                      onClick={() => copyText(`${promo.id}:link`, promo.shareUrl)}
+                    >
+                      <Link2 className="w-3.5 h-3.5 text-sky-400" />
+                      <span>{copiedKey === `${promo.id}:link` ? 'Copied!' : 'Copy Link'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
+                      onClick={() => copyText(`${promo.id}:code`, promo.code)}
+                    >
+                      <Copy className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>{copiedKey === `${promo.id}:code` ? 'Copied!' : 'Copy Code'}</span>
+                    </button>
+                  </div>
+                )}
+
                 {/* Form Fields */}
-                <PromoFields draft={promo} onChange={(patch) => patchLocal(promo.id, patch)} />
+                <PromoFields
+                  draft={promo}
+                  owner={promo.owner}
+                  apiFetch={apiFetch}
+                  onChange={(patch) => patchLocal(promo.id, patch)}
+                />
 
                 {/* Active Window */}
                 <div className="text-xs font-mono text-slate-400 pt-1 flex items-center gap-2">
