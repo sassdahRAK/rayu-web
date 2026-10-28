@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 import { Space_Grotesk, Inter, JetBrains_Mono } from 'next/font/google'
-import { kTheme } from '@/lib/stores/theme-key'
 import './globals.css'
 
 /**
@@ -47,38 +46,16 @@ export const metadata: Metadata = {
   },
 }
 
-/**
- * Applies the persisted Rayu website theme before first paint.
- *
- * The site's CSS variables are keyed on :root[data-theme], so without this
- * the page renders light and flips to dark once the theme store hydrates.
- * This is the inline-script pattern from the Next guide "Preventing flash
- * before hydration": a synchronous <script> in <head> runs during HTML
- * parsing, before React hydrates, so the correct attribute is already in the
- * DOM at first paint. It must live in the root layout — `beforeInteractive`
- * in a nested layout is not a supported placement in the App Router.
- */
-const themeBootstrap = `(function(){try{var t=localStorage.getItem(${JSON.stringify(kTheme)});if(!t)t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`
-
 export default function WebLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
+  // DESIGN.md specifies a dark-only canvas; there is no [data-theme] selector
+  // in globals.css and no light mode, so the former pre-hydration theme
+  // bootstrap script was dead code and has been removed.
   return (
-    /*
-     * The themeBootstrap script above mutates data-theme on this element
-     * before React hydrates, so the DOM legitimately differs from the
-     * server-rendered markup for users with a dark preference. That mismatch
-     * is intentional and unavoidable — suppressHydrationWarning (scoped to
-     * this element only, never its children) tells React to accept the DOM.
-     * Removing it re-creates the "server rendered HTML didn't match the
-     * client properties" hydration error on <html>.
-     */
-    <html lang="en" data-theme="light" suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: themeBootstrap }} />
-      </head>
+    <html lang="en">
       <body className={`${display.variable} ${sans.variable} ${mono.variable}`}>{children}</body>
     </html>
   )

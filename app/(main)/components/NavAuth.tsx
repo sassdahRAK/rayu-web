@@ -1,9 +1,9 @@
 'use client'
 
 import { useState, useRef, useEffect } from 'react'
-import { signIn, signOut, useSession } from 'next-auth/react'
+import { signIn, useSession } from 'next-auth/react'
 import Link from 'next/link'
-import { RAYU_SESSION_KEY } from '@/lib/useRayuToken'
+import { signOutToLanding } from '@/lib/homeNavigation'
 
 /**
  * Navbar auth controls.
@@ -33,7 +33,7 @@ export default function NavAuth() {
 
   if (loading) {
     return (
-      <div className="w-24 h-9 rounded-[6px] bg-[#161616] animate-pulse border border-[#333333]" />
+      <div className="w-24 h-9 rounded-[6px] bg-[var(--canvas-3)] animate-pulse border border-[var(--hairline)]" />
     )
   }
 
@@ -46,7 +46,7 @@ export default function NavAuth() {
         {/* Quick Console Link */}
         <Link
           href="/dashboard"
-          className="hidden sm:inline-flex h-9 items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-mono font-bold text-[#00d992] bg-[#161616] border border-[#333333] hover:border-[#00d992]/60 hover:bg-[#202020] transition-all cursor-pointer shadow-sm"
+          className="hidden sm:inline-flex h-9 items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-xs font-mono font-bold text-[var(--primary)] bg-[var(--canvas-3)] border border-[var(--hairline)] hover:border-[rgba(0,217,146,0.6)] hover:bg-[#202020] transition-all cursor-pointer shadow-sm"
         >
           <span>Console</span>
           <span>&rarr;</span>
@@ -57,7 +57,7 @@ export default function NavAuth() {
           <button
             type="button"
             onClick={() => setMenuOpen(!menuOpen)}
-            className="h-9 flex items-center gap-2 px-2.5 py-1 rounded-[6px] bg-[#161616] border border-[#333333] hover:border-[#00d992]/50 transition-all cursor-pointer group"
+            className="h-9 flex items-center gap-2 px-2.5 py-1 rounded-[6px] bg-[var(--canvas-3)] border border-[var(--hairline)] hover:border-[rgba(0,217,146,0.5)] transition-all cursor-pointer group"
             aria-expanded={menuOpen}
             aria-label="User account menu"
           >
@@ -65,18 +65,18 @@ export default function NavAuth() {
               <img
                 src={session.user.image}
                 alt={displayName}
-                className="w-6 h-6 rounded-full object-cover border border-[#00d992]/40"
+                className="w-6 h-6 rounded-full object-cover border border-[rgba(0,217,146,0.4)]"
               />
             ) : (
-              <div className="w-6 h-6 rounded-full bg-[#00d992]/20 border border-[#00d992]/40 text-[#00d992] font-mono font-bold text-[10px] flex items-center justify-center">
+              <div className="w-6 h-6 rounded-full bg-[rgba(0,217,146,0.2)] border border-[rgba(0,217,146,0.4)] text-[var(--primary)] font-mono font-bold text-[10px] flex items-center justify-center">
                 {initial}
               </div>
             )}
-            <span className="hidden md:inline-block max-w-[100px] truncate text-xs font-mono text-[#f2f2f2] group-hover:text-white">
+            <span className="hidden md:inline-block max-w-[100px] truncate text-xs font-mono text-[var(--ink)] group-hover:text-white">
               {session.user.name?.split(' ')[0] ?? displayName}
             </span>
             <svg
-              className={`w-3.5 h-3.5 text-[#8b949e] transition-transform ${menuOpen ? 'rotate-180 text-[#00d992]' : ''}`}
+              className={`w-3.5 h-3.5 text-[var(--mute)] transition-transform ${menuOpen ? 'rotate-180 text-[var(--primary)]' : ''}`}
               fill="none"
               viewBox="0 0 24 24"
               stroke="currentColor"
@@ -87,11 +87,11 @@ export default function NavAuth() {
 
           {/* User Dropdown Menu */}
           {menuOpen && (
-            <div className="absolute right-0 top-full mt-2 w-64 rounded-[8px] bg-[#101010] border border-[#3d3a39] shadow-[0_12px_40px_rgba(0,0,0,0.8)] p-2.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div className="absolute right-0 top-full mt-2 w-64 rounded-[8px] bg-[var(--canvas)] border border-[var(--hairline)] shadow-[0_12px_40px_rgba(0,0,0,0.8)] p-2.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
               {/* User info card */}
-              <div className="px-3 py-2.5 border-b border-[#3d3a39] mb-1.5 bg-[#1a1a1a] rounded-[6px]">
+              <div className="px-3 py-2.5 border-b border-[var(--hairline)] mb-1.5 bg-[var(--canvas-soft)] rounded-[6px]">
                 <div className="text-sm font-semibold text-white truncate">{displayName}</div>
-                <div className="text-xs font-mono text-[#8b949e] truncate mt-0.5">{session.user.email}</div>
+                <div className="text-xs font-mono text-[var(--mute)] truncate mt-0.5">{session.user.email}</div>
               </div>
 
               {/* Navigation Items */}
@@ -99,9 +99,9 @@ export default function NavAuth() {
                 <Link
                   href="/dashboard"
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-[var(--canvas-soft)] transition-colors"
                 >
-                  <svg className="w-4 h-4 text-[#00d992]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-4 h-4 text-[var(--primary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
                   </svg>
                   <span>Dashboard</span>
@@ -110,9 +110,9 @@ export default function NavAuth() {
                 <Link
                   href="/dashboard/api-keys"
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-[var(--canvas-soft)] transition-colors"
                 >
-                  <svg className="w-4 h-4 text-[#00d992]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-4 h-4 text-[var(--primary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
                   </svg>
                   <span>API Keys</span>
@@ -121,9 +121,9 @@ export default function NavAuth() {
                 <Link
                   href="/dashboard/team"
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-[var(--canvas-soft)] transition-colors"
                 >
-                  <svg className="w-4 h-4 text-[#00d992]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-4 h-4 text-[var(--primary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
                   </svg>
                   <span>Team</span>
@@ -132,20 +132,20 @@ export default function NavAuth() {
                 <Link
                   href="/dashboard/referrals"
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-[var(--canvas-soft)] transition-colors"
                 >
-                  <svg className="w-4 h-4 text-[#00d992]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-4 h-4 text-[var(--primary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
                   </svg>
                   <span>Referrals</span>
                 </Link>
 
                 <Link
-                  href="/billing"
+                  href="/dashboard/plan"
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-[var(--canvas-soft)] transition-colors"
                 >
-                  <svg className="w-4 h-4 text-[#00d992]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-4 h-4 text-[var(--primary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
                   </svg>
                   <span>Billing &amp; Usage</span>
@@ -154,9 +154,9 @@ export default function NavAuth() {
                 <a
                   href="https://studio.rayucode.com"
                   onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[#bdbdbd] hover:text-white hover:bg-[#1a1a1a] transition-colors"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-[var(--canvas-soft)] transition-colors"
                 >
-                  <svg className="w-4 h-4 text-[#00d992]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <svg className="w-4 h-4 text-[var(--primary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
                   </svg>
                   <span>Web Studio</span>
@@ -164,12 +164,11 @@ export default function NavAuth() {
               </div>
 
               {/* Sign out */}
-              <div className="pt-1.5 mt-1 border-t border-[#3d3a39]">
+              <div className="pt-1.5 mt-1 border-t border-[var(--hairline)]">
                 <button
                   type="button"
                   onClick={() => {
-                    localStorage.removeItem(RAYU_SESSION_KEY)
-                    void signOut({ callbackUrl: '/' })
+                    void signOutToLanding()
                   }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-[6px] text-sm font-medium text-red-400 hover:bg-red-500/10 hover:text-red-300 transition-colors cursor-pointer"
                 >
@@ -191,13 +190,13 @@ export default function NavAuth() {
       <button
         type="button"
         onClick={() => void signIn('google')}
-        className="h-9 px-3 py-1.5 text-xs font-medium text-[#bdbdbd] hover:text-white rounded-[6px] hover:bg-[#1a1a1a] transition-all cursor-pointer flex items-center"
+        className="h-9 px-3 py-1.5 text-xs font-medium text-[var(--body)] hover:text-white rounded-[6px] hover:bg-[var(--canvas-soft)] transition-all cursor-pointer flex items-center"
       >
         Sign in
       </button>
       <Link
         href="/plans"
-        className="h-9 px-3.5 py-1.5 rounded-[6px] bg-[#00d992] hover:bg-[#2fd6a1] text-[#101010] font-mono font-bold text-xs transition-all shadow-[0_0_15px_rgba(0,217,146,0.2)] hover:shadow-[0_0_22px_rgba(0,217,146,0.35)] cursor-pointer flex items-center gap-1.5"
+        className="h-9 px-3.5 py-1.5 rounded-[6px] bg-[var(--primary)] hover:bg-[var(--primary-soft)] text-[var(--canvas)] font-mono font-bold text-xs transition-all shadow-[0_0_15px_rgba(0,217,146,0.2)] hover:shadow-[0_0_22px_rgba(0,217,146,0.35)] cursor-pointer flex items-center gap-1.5"
       >
         <span>Get Started</span>
         <span>&rarr;</span>

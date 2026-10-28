@@ -5,19 +5,47 @@
 @tailwind components;
 @tailwind utilities;
 
+/* =========================================================================
+   DESIGN.md tokens — the single source of truth for color across the site.
+   Values are the DESIGN.md alpha spec (#00d992 primary on a #101010
+   dark-only canvas, #3d3a39 hairlines, no light mode).
+   The legacy names below are kept as ALIASES so every existing marketing,
+   dashboard, and admin rule continues to resolve — just through tokens
+   instead of duplicated hexes.
+   ========================================================================= */
 :root {
-  --green:          #00FF88;
-  --green-dim:      #00cc6e;
-  --green-glow:     rgba(0,255,136,0.18);
-  --green-glow-btn: rgba(0,255,136,0.35);
-  --red:            #FF3366;
-  --bg:             #030507;
-  --bg2:            #080d14;
-  --bg3:            #0e1520;
-  --border:         rgba(255,255,255,0.12);
-  --border-bright:  rgba(0,255,136,0.35);
-  --text:           #f8fafc;
-  --muted:          #94a3b8;
+  /* brand */
+  --primary:        #00d992;
+  --primary-soft:   #2fd6a1;
+  --primary-deep:   #10b981;
+  /* surfaces */
+  --canvas:         #101010;
+  --canvas-soft:    #1a1a1a;
+  --canvas-3:       #141414;
+  /* lines */
+  --hairline:       #3d3a39;
+  --hairline-soft:  #b8b3b0;
+  /* text */
+  --ink:            #f2f2f2;
+  --ink-strong:     #ffffff;
+  --body:           #bdbdbd;
+  --mute:           #8b949e;
+  /* semantic */
+  --danger:         #ff4d5e;
+
+  /* legacy aliases — retained for existing pages/components */
+  --green:          var(--primary);
+  --green-dim:      var(--primary-deep);
+  --green-glow:     rgba(0,217,146,0.18);
+  --green-glow-btn: rgba(0,217,146,0.35);
+  --bg:             var(--canvas);
+  --bg2:            var(--canvas-soft);
+  --bg3:            var(--canvas-3);
+  --border:         var(--hairline);
+  --border-bright:  rgba(0,217,146,0.35);
+  --text:           var(--ink);
+  --muted:          var(--mute);
+  --red:            var(--danger);
 }
 
 * {
@@ -28,8 +56,8 @@ html,
 body {
   margin: 0;
   padding: 0;
-  background-color: var(--bg);
-  color: var(--text);
+  background-color: var(--canvas);
+  color: var(--ink);
   font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   line-height: 1.5;
   min-height: 100vh;

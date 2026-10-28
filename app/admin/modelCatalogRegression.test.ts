@@ -33,11 +33,12 @@ describe('dynamic customer model catalog', () => {
   })
 
   test('signed-in model cards show customer metadata without provider identity', () => {
-    const dashboard = read('app/(main)/dashboard/page.tsx')
-    expect(dashboard).toContain("['Input', m.creditPricePer1M.input]")
-    expect(dashboard).toContain("['Output', m.creditPricePer1M.output]")
-    expect(dashboard).toContain('m.description ??')
-    expect(dashboard).not.toMatch(/m\.provider/)
-    expect(dashboard).not.toContain('providerFilter')
+    // Packet C moved the model grid from the tabbed dashboard to its own route.
+    const models = read('app/(app)/dashboard/models/page.tsx')
+    expect(models).toContain("['Input', m.creditPricePer1M.input]")
+    expect(models).toContain("['Output', m.creditPricePer1M.output]")
+    expect(models).toContain('m.description ??')
+    expect(models).not.toMatch(/m\.provider/)
+    expect(models).not.toContain('providerFilter')
   })
 })

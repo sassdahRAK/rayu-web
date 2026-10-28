@@ -6,6 +6,7 @@ import HeroTerminal from './components/HeroTerminal'
 import HeroCTA from './components/HeroCTA'
 import PublicModelCatalog from './components/PublicModelCatalog'
 import DragonCanvas from './components/DragonCanvas'
+import HomeRedirectGate from '@/components/app/HomeRedirectGate'
 
 export default function HomePage() {
   const [expandedFaq, setExpandedFaq] = useState<number | null>(null)
@@ -124,6 +125,9 @@ export default function HomePage() {
 
   return (
     <main className="relative w-full text-slate-100 overflow-hidden">
+      {/* Signed-in visitors are sent to /dashboard; see HomeRedirectGate. */}
+      <HomeRedirectGate />
+
       {/* Schema.org Structured Data */}
       <script
         type="application/ld+json"

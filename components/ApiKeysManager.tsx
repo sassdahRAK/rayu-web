@@ -34,10 +34,8 @@ type KeyUsage = { requests: number; credits: number; successRate: number; topMod
 
 export default function ApiKeysManager({
   token,
-  status,
 }: {
   token: string | null
-  status: string
 }) {
   const [keys, setKeys] = useState<ApiKeyRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -195,7 +193,10 @@ export default function ApiKeysManager({
     setTimeout(() => setCopiedHeader(false), 2000)
   }
 
-  if (status === 'unauthenticated') {
+  // Gate on the Rayu token, NOT NextAuth's `status`: an email/password user
+  // holds a `rayu_session` with no NextAuth cookie, so `unauthenticated` does
+  // not mean signed out here — a present token always does the managing.
+  if (!token) {
     return (
       <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-6 text-center">
         <p className="text-sm font-mono text-[var(--muted)] m-0">Please sign in to manage API keys.</p>

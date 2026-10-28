@@ -7,7 +7,15 @@ import { signIn } from 'next-auth/react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { joinBlockedReason, type JoinLinkPreview } from '@/lib/team'
-import { useRayuToken } from '@/lib/useRayuToken'
+import { useCustomer } from '@/lib/useCustomer'
+import { PageHeader, Surface } from '@/components/app/ui'
+
+const primaryBtnClass =
+  'inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--canvas)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50'
+const ghostBtnClass =
+  'inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)] disabled:cursor-not-allowed disabled:opacity-50'
+const inputClass =
+  'w-full rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2 text-sm text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]'
 
 /**
  * Request-to-join landing page (/dashboard/team/<slug>/join/<token>).
@@ -26,7 +34,7 @@ export default function RequestToJoinPage() {
   const slug = routeParams.slug
   const joinToken = routeParams.token
   const router = useRouter()
-  const { token, status } = useRayuToken()
+  const { token, status } = useCustomer()
 
   const [preview, setPreview] = useState<JoinLinkPreview | null>(null)
   const [message, setMessage] = useState('')
@@ -90,62 +98,58 @@ export default function RequestToJoinPage() {
   const pending = preview?.request?.status === 'pending'
   const isMember = preview?.membership === 'member'
 
-  const cardClass =
-    "relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]"
-  const ghostBtnClass =
-    "bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)]"
-  const primaryBtnClass =
-    "relative overflow-hidden bg-[var(--green)] text-[#030507] border-none text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
-
   return (
-    <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16 !max-w-[620px]">
-      <span className="font-['Times_New_Roman',monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">JOIN A TEAM</span>
-      <h1 className="mt-2">Join {teamName}</h1>
-      {preview && (
-        <p className="opacity-55 mb-5 mt-0 text-[0.85rem]">
-          /{preview.team.slug} · {preview.team.memberCount}{' '}
-          member{preview.team.memberCount === 1 ? '' : 's'}
-          {preview.team.ssoDomain ? ` · ${preview.team.ssoDomain}` : ''}
-        </p>
-      )}
+    <div className="mx-auto max-w-[620px] space-y-6">
+      <PageHeader
+        title={`Join ${teamName}`}
+        description={
+          preview
+            ? `/${preview.team.slug} · ${preview.team.memberCount} member${
+                preview.team.memberCount === 1 ? '' : 's'
+              }${preview.team.ssoDomain ? ` · ${preview.team.ssoDomain}` : ''}`
+            : 'Join a team'
+        }
+      />
 
+      {/* This pair is correct here, not the B-1 defect: the gate is
+          `status === 'unauthenticated' AND !token`, so a Rayu-token holder (an
+          email/password user) is never told to sign in. */}
       {status === 'unauthenticated' && !token && (
-        <div className={cardClass}>
-          <p className="mt-0 opacity-70">
+        <Surface>
+          <p className="m-0 text-sm leading-6 text-[var(--body)]">
             Sign in first — your request is sent to the team admin from your account, so they
             know exactly who they are approving.
           </p>
-          <button
-            className={`${primaryBtnClass} px-[22px] py-2.5`}
-            onClick={() => void signIn('google')}
-          >
+          <button className={`${primaryBtnClass} mt-4`} onClick={() => void signIn('google')}>
             Sign in to continue
           </button>
-        </div>
+        </Surface>
       )}
 
       {error && (
-        <div className={`${cardClass} !border-[var(--red)] !bg-[rgba(255,51,102,0.05)]`}>
-          <p className="text-[var(--red)] mt-0">{error}</p>
-          <Link href="/dashboard/team" className={`${ghostBtnClass} px-4 py-2`}>
+        <div className="rounded-lg border border-[rgba(255,77,94,0.35)] bg-[rgba(255,77,94,0.1)] p-4">
+          <p className="m-0 mb-4 text-sm text-[var(--danger)]">{error}</p>
+          <Link href="/dashboard/team" className={ghostBtnClass}>
             Back to teams
           </Link>
         </div>
       )}
 
       {notice && !error && (
-        <div className={`${cardClass} mb-4 !border-[var(--green)] !bg-[var(--green-glow)]`}>
-          <p className="text-[var(--green)] m-0">{notice}</p>
+        <div className="rounded-lg border border-[rgba(0,217,146,0.35)] bg-[rgba(0,217,146,0.08)] p-4 text-sm text-[var(--primary)]">
+          {notice}
         </div>
       )}
 
       {preview && !error && (
-        <div className={cardClass}>
+        <Surface>
           {isMember ? (
             <>
-              <p className="mt-0 opacity-70">You&apos;re already on this team.</p>
+              <p className="m-0 text-sm leading-6 text-[var(--body)]">
+                You&apos;re already on this team.
+              </p>
               <button
-                className={`${primaryBtnClass} px-5 py-[9px]`}
+                className={`${primaryBtnClass} mt-4`}
                 onClick={() => router.push(`/dashboard/team/${preview.team.slug}`)}
               >
                 Go to the team
@@ -153,15 +157,15 @@ export default function RequestToJoinPage() {
             </>
           ) : pending ? (
             <>
-              <p className="mt-0 opacity-75">
+              <p className="m-0 text-sm leading-6 text-[var(--body)]">
                 Your request is in. A team admin has to approve it before you get a seat —
                 you&apos;ll see the team on your dashboard once they do.
               </p>
-              <p className="opacity-50 text-[0.8rem]">
+              <p className="mt-2 text-xs text-[var(--mute)]">
                 Asked {new Date(preview.request!.createdAt).toLocaleString()}
               </p>
               <button
-                className={`${ghostBtnClass} px-4 py-2 text-[0.82rem]`}
+                className={`${ghostBtnClass} mt-4`}
                 disabled={busy}
                 onClick={() => void send('cancel', 'Request withdrawn')}
               >
@@ -170,39 +174,36 @@ export default function RequestToJoinPage() {
             </>
           ) : blocked ? (
             <>
-              <p className="mt-0 opacity-75">{blocked}</p>
-              <Link href="/dashboard/team" className={`${ghostBtnClass} px-4 py-2`}>
+              <p className="m-0 text-sm leading-6 text-[var(--body)]">{blocked}</p>
+              <Link href="/dashboard/team" className={`${ghostBtnClass} mt-4`}>
                 Back to teams
               </Link>
             </>
           ) : (
             <>
-              <p className="mt-0 opacity-70">
+              <p className="m-0 text-sm leading-6 text-[var(--body)]">
                 This link lets you ask to join. A team admin approves requests, so you are not a
                 member — and cannot spend the team&apos;s credits — until they do.
               </p>
               {preview.request?.status === 'rejected' && (
-                <p className="text-[#f5a623] text-[0.82rem]">
+                <p className="mt-3 text-sm text-[#ffbd2e]">
                   A previous request of yours was declined. You can ask again, and the admin will
                   see that this is a second ask.
                 </p>
               )}
-              <label
-                htmlFor="join-message"
-                className="block text-[0.8rem] opacity-60 mb-1"
-              >
+              <label htmlFor="join-message" className="mt-4 mb-1.5 block text-sm text-[var(--mute)]">
                 Add a note for the admin (optional)
               </label>
               <input
                 id="join-message"
-                className="bg-[var(--bg3)] border border-[var(--border)] text-[var(--text)] rounded-lg px-[0.8rem] py-[0.6rem] font-['Times_New_Roman',serif] text-[1.08rem] [transition:border-color_0.15s_ease,box-shadow_0.15s_ease] focus:outline-none focus:border-[var(--green)] focus:shadow-[0_0_0_3px_var(--green-glow)] w-full"
+                className={inputClass}
                 maxLength={280}
                 placeholder="e.g. I'm the new backend contractor"
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
               />
               <button
-                className={`${primaryBtnClass} px-[22px] py-2.5 mt-[0.9rem]`}
+                className={`${primaryBtnClass} mt-4`}
                 disabled={busy}
                 onClick={() => void send('request', 'Request sent — waiting for an admin')}
               >
@@ -210,8 +211,8 @@ export default function RequestToJoinPage() {
               </button>
             </>
           )}
-        </div>
+        </Surface>
       )}
-    </main>
+    </div>
   )
 }
