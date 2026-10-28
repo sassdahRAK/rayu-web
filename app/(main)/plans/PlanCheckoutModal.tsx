@@ -30,6 +30,9 @@ const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period']
 
 const TELEGRAM_SUPPORT_URL = 'https://t.me/rayucode'
 
+/** Shared with /plans (which writes the `?promo=` share-link value here). */
+const PROMO_STORAGE_KEY = 'rayu_promo_code'
+
 interface KhqrResponse {
   paymentId: number
   planCode: string
@@ -48,7 +51,16 @@ interface PaymentStatus {
 
 type Stage = 'checkout' | 'qr' | 'paid' | 'failed'
 
-export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClose: () => void }) {
+export default function PlanCheckoutModal({
+  plan,
+  onClose,
+  initialPromo,
+}: {
+  plan: Plan
+  onClose: () => void
+  /** Promo code from `/plans?promo=...` or the previously stored one. */
+  initialPromo?: string
+}) {
   const { token, status } = useRayuToken()
   // useRayuToken resolves the stored session asynchronously; give it a beat
   // before deciding the user is signed out, so the sign-in prompt never flashes
@@ -68,7 +80,7 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
   const [acceptedTerms, setAcceptedTerms] = useState(false)
   // Promo code state. The preview is validated automatically ~500ms after the
   // user stops typing; Apply (revalidatePromo) is the manual retry path.
-  const [promoInput, setPromoInput] = useState('')
+  const [promoInput, setPromoInput] = useState(initialPromo ?? '')
   const {
     preview: promo,
     error: promoError,
@@ -121,6 +133,19 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
       })
     return () => ac.abort()
   }, [token])
+
+  // Remember a code the user typed so it pre-fills the next checkout. Clearing
+  // the input deliberately leaves the stored value alone.
+  useEffect(() => {
+    const code = promoInput.trim()
+    if (!code) return
+    try {
+      localStorage.setItem(PROMO_STORAGE_KEY, code)
+    } catch {
+      // Storage unavailable (private mode / disabled cookies): the code still
+      // applies for this checkout.
+    }
+  }, [promoInput])
 
   function startPolling(paymentId: number) {
     stopPolling()
@@ -347,6 +372,12 @@ export default function PlanCheckoutModal({ plan, onClose }: { plan: Plan; onClo
                     {promo.isFree ? 'FREE' : `$${(promo.finalCents / 100).toFixed(2)}`}
                   </span>
                 </div>
+                {promo.rewardCredits > 0 && (
+                  <p className="mt-1 text-[0.82rem] opacity-60">
+                    You&apos;ll receive {promo.rewardCredits.toLocaleString()} credits after this
+                    paid purchase.
+                  </p>
+                )}
               </div>
             )}
 
