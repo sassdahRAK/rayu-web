@@ -431,7 +431,7 @@ export function InvoicesTable({
                 {/* The document itself is a page now; the download button beside
                     it stays optional for people who want the PDF immediately. */}
                 <Link
-                  href={`/billing/invoices/${i.id}`}
+                  href={`/dashboard/invoices/${i.id}`}
                   className="underline decoration-white/20 underline-offset-2 hover:text-[var(--green)] hover:decoration-[var(--green)]"
                 >
                   {i.number}

@@ -1,0 +1,388 @@
+/**
+ * Hairline UI primitives for the customer app shell (DESIGN.md language):
+ * 1px `--hairline` borders on `--canvas`/`--canvas-soft` surfaces, no shadows,
+ * no glow, 6px buttons / 8px cards / pill status tags. Colors resolve through
+ * the DESIGN.md tokens declared in app/globals.css.
+ *
+ * Deliberately hook-free (no 'use client' needed): every export renders in both
+ * Server and Client Components. Later dashboard pages are client components
+ * that pass event handlers through props as usual.
+ */
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { cn } from '@/lib/utils'
+
+/* ------------------------------------------------------------------ surfaces */
+
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: ReactNode
+  description?: ReactNode
+  actions?: ReactNode
+}) {
+  return (
+    <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
+      <div className="min-w-0">
+        <h1 className="font-display text-2xl font-bold leading-8 tracking-[-0.02em] text-[var(--ink-strong)]">
+          {title}
+        </h1>
+        {description ? (
+          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-[var(--body)]">{description}</p>
+        ) : null}
+      </div>
+      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+    </header>
+  )
+}
+
+export function Surface({
+  children,
+  className,
+  padded = true,
+}: {
+  children: ReactNode
+  className?: string
+  /** 24px interior padding (DESIGN.md card chrome); off for dense tables. */
+  padded?: boolean
+}) {
+  return (
+    <section
+      className={cn(
+        'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)]',
+        padded && 'p-6',
+        className,
+      )}
+    >
+      {children}
+    </section>
+  )
+}
+
+/* -------------------------------------------------------------------- stats */
+
+type Tone = 'default' | 'positive' | 'warning' | 'danger'
+
+const STAT_TONE_TEXT: Record<Tone, string> = {
+  default: 'text-[var(--ink-strong)]',
+  positive: 'text-[var(--primary)]',
+  warning: 'text-[#ffbd2e]',
+  danger: 'text-[var(--danger)]',
+}
+
+export function Stat({
+  label,
+  value,
+  hint,
+  tone = 'default',
+}: {
+  label: ReactNode
+  value: ReactNode
+  hint?: ReactNode
+  tone?: Tone
+}) {
+  return (
+    <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5">
+      <div className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--mute)]">
+        {label}
+      </div>
+      <div className={cn('mt-2 font-mono text-2xl font-semibold leading-8', STAT_TONE_TEXT[tone])}>
+        {value}
+      </div>
+      {hint ? <div className="mt-1 text-xs leading-5 text-[var(--mute)]">{hint}</div> : null}
+    </div>
+  )
+}
+
+export function StatRow({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">{children}</div>
+  )
+}
+
+/* --------------------------------------------------------------------- pills */
+
+export type PillTone = 'default' | 'positive' | 'warning' | 'danger' | 'info'
+
+const PILL_STYLES: Record<PillTone, { wrap: string; dot: string }> = {
+  default: {
+    wrap: 'border-[var(--hairline)] bg-[var(--canvas)] text-[var(--ink)]',
+    dot: 'bg-[var(--mute)]',
+  },
+  positive: {
+    wrap: 'border-[rgba(0,217,146,0.35)] bg-[rgba(0,217,146,0.08)] text-[var(--primary)]',
+    dot: 'bg-[var(--primary)]',
+  },
+  warning: {
+    wrap: 'border-[rgba(255,189,46,0.3)] bg-[rgba(255,189,46,0.1)] text-[#ffbd2e]',
+    dot: 'bg-[#ffbd2e]',
+  },
+  danger: {
+    wrap: 'border-[rgba(255,77,94,0.35)] bg-[rgba(255,77,94,0.1)] text-[var(--danger)]',
+    dot: 'bg-[var(--danger)]',
+  },
+  info: {
+    wrap: 'border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--body)]',
+    dot: 'bg-[var(--hairline-soft)]',
+  },
+}
+
+export function Pill({
+  children,
+  tone = 'default',
+  dot,
+}: {
+  children: ReactNode
+  tone?: PillTone
+  /** Leading 6px status dot, tinted with the tone. */
+  dot?: boolean
+}) {
+  const s = PILL_STYLES[tone]
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium',
+        s.wrap,
+      )}
+    >
+      {dot ? <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', s.dot)} /> : null}
+      {children}
+    </span>
+  )
+}
+
+/* --------------------------------------------------------------------- table */
+
+/**
+ * Hairline data table. `head` is the column-header row; `children` are the
+ * `<tr>` body rows. The wrapper scrolls horizontally on narrow screens.
+ */
+export function DataTable({ head, children }: { head: ReactNode[]; children: ReactNode }) {
+  return (
+    <div className="w-full overflow-x-auto rounded-lg border border-[var(--hairline)]">
+      <table className="m-0 w-full border-none bg-transparent text-sm">
+        <thead>
+          <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
+            {head.map((col, i) => (
+              <th
+                key={i}
+                className="border-none bg-transparent px-4 py-3 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mute)]"
+              >
+                {col}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody className="[&_tr]:border-b [&_tr]:border-[var(--hairline)] [&_tr:last-child]:border-b-0 [&_td]:border-none [&_td]:bg-transparent [&_td]:px-4 [&_td]:py-3 [&_td]:text-[color:var(--body)]">
+          {children}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/* --------------------------------------------------------------- empty state */
+
+export function EmptyState({
+  title,
+  description,
+  action,
+}: {
+  title: ReactNode
+  description?: ReactNode
+  action?: ReactNode
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[var(--hairline)] px-6 py-14 text-center">
+      <div className="text-sm font-semibold text-[var(--ink)]">{title}</div>
+      {description ? (
+        <p className="mt-1.5 max-w-md text-sm leading-6 text-[var(--mute)]">{description}</p>
+      ) : null}
+      {action ? <div className="mt-5">{action}</div> : null}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ skeleton */
+
+export function Skeleton({
+  h = 16,
+  w,
+  className,
+}: {
+  /** Height in px. */
+  h?: number
+  /** Width — number (px) or any CSS width, e.g. '60%'. */
+  w?: number | string
+  className?: string
+}) {
+  return (
+    <div
+      className={cn('animate-pulse rounded-md bg-[var(--canvas-3)]', className)}
+      style={{ height: typeof h === 'number' ? `${h}px` : h, width: typeof w === 'number' ? `${w}px` : w }}
+    />
+  )
+}
+
+/* -------------------------------------------------------------------- button */
+
+export type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'danger'
+export type ButtonSize = 'sm' | 'md'
+
+const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
+  // DESIGN.md button-primary: brand green fill, near-black label.
+  primary:
+    'bg-[var(--primary)] text-[var(--canvas)] hover:bg-[var(--primary-soft)] disabled:hover:bg-[var(--primary)]',
+  // DESIGN.md button-outline-on-dark: hairline border on the canvas.
+  outline:
+    'border border-[var(--hairline)] bg-[var(--canvas)] text-[var(--ink)] hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]',
+  // DESIGN.md button-ghost-green: borderless green label.
+  ghost: 'bg-transparent text-[var(--primary-soft)] hover:bg-[rgba(0,217,146,0.08)]',
+  // Destructive action, kept in the hairline language (tinted, not glowing).
+  danger:
+    'border border-[rgba(255,77,94,0.4)] bg-[rgba(255,77,94,0.08)] text-[var(--danger)] hover:bg-[rgba(255,77,94,0.16)]',
+}
+
+const BUTTON_SIZES: Record<ButtonSize, string> = {
+  sm: 'h-8 gap-1.5 px-3 text-xs',
+  md: 'h-10 gap-2 px-4 text-sm',
+}
+
+export function Button({
+  variant = 'primary',
+  size = 'md',
+  className,
+  type = 'button',
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  variant?: ButtonVariant
+  size?: ButtonSize
+}) {
+  return (
+    <button
+      type={type}
+      className={cn(
+        'inline-flex items-center justify-center whitespace-nowrap rounded-md font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        BUTTON_VARIANTS[variant],
+        BUTTON_SIZES[size],
+        className,
+      )}
+      {...rest}
+    />
+  )
+}
+
+/* -------------------------------------------------------------- form field */
+
+export function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: ReactNode
+  hint?: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block font-mono text-xs font-medium uppercase tracking-[0.06em] text-[var(--mute)]">
+        {label}
+      </span>
+      {children}
+      {hint ? <span className="mt-1.5 block text-xs leading-5 text-[var(--mute)]">{hint}</span> : null}
+    </label>
+  )
+}
+
+/* -------------------------------------------------------------------- dialog */
+
+/**
+ * Controlled modal: the parent owns `open` (and Escape handling where it
+ * matters). Backdrop click and the close affordance call `onClose`. Kept
+ * hook-free so the file stays server-component-safe; the modal itself is
+ * meaningless without a client parent, which every dialog caller is.
+ */
+export function Dialog({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+}: {
+  open: boolean
+  onClose: () => void
+  title: ReactNode
+  children: ReactNode
+  footer?: ReactNode
+}) {
+  if (!open) return null
+  return (
+    <div
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgba(0,0,0,0.65)] p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof title === 'string' ? title : undefined}
+        className="w-full max-w-[520px] rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <h2 className="font-display text-lg font-semibold leading-7 text-[var(--ink-strong)]">
+            {title}
+          </h2>
+          <button
+            type="button"
+            aria-label="Close dialog"
+            onClick={onClose}
+            className="-mr-1 -mt-1 shrink-0 rounded-md p-1 text-[var(--mute)] transition-colors hover:bg-[var(--canvas-3)] hover:text-[var(--ink)]"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div className="mt-4 text-sm leading-6 text-[var(--body)]">{children}</div>
+        {footer ? <div className="mt-6 flex flex-wrap justify-end gap-2">{footer}</div> : null}
+      </div>
+    </div>
+  )
+}
+
+/* ---------------------------------------------------------------- formatters */
+
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
+
+/** Cents to a USD string: `money(1234)` → `"$12.34"`. */
+export function money(cents: number): string {
+  return usd.format((cents ?? 0) / 100)
+}
+
+const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+const DATETIME = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+})
+
+function toDate(value: string | number | Date | null | undefined): Date | null {
+  if (value == null || value === '') return null
+  const d = value instanceof Date ? value : new Date(value)
+  return Number.isNaN(d.getTime()) ? null : d
+}
+
+/** "Oct 28, 2026" — or an em dash for null/invalid input. */
+export function fmtDate(value: string | number | Date | null | undefined): string {
+  const d = toDate(value)
+  return d ? DAY.format(d) : '—'
+}
+
+/** "Oct 28, 2026, 3:04 PM" — or an em dash for null/invalid input. */
+export function fmtDateTime(value: string | number | Date | null | undefined): string {
+  const d = toDate(value)
+  return d ? DATETIME.format(d) : '—'
+}

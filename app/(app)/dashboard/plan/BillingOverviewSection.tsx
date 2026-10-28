@@ -5,7 +5,7 @@
  *
  * # Why this is a component rather than a rewritten page
  *
- * `app/(main)/billing/page.tsx` also owns checkout — KHQR rendering, Stripe redirect,
+ * `app/(app)/dashboard/plan/page.tsx` also owns checkout — KHQR rendering, Stripe redirect,
  * promo preview, payment polling — and that machinery is orthogonal to how billing
  * STATE is displayed. Replacing the whole page would mean re-testing checkout to change
  * a balance readout. This section is dropped into the existing page instead, so the two

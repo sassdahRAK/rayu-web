@@ -6,7 +6,8 @@ import { useParams, useRouter } from 'next/navigation'
 import { signIn } from 'next-auth/react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiUrl } from '@/lib/config'
-import { useRayuToken } from '@/lib/useRayuToken'
+import { useCustomer } from '@/lib/useCustomer'
+import { PageHeader, Surface } from '@/components/app/ui'
 
 type State = 'idle' | 'accepting' | 'joined' | 'failed'
 
@@ -23,7 +24,7 @@ export default function AcceptInvitePage() {
   const slug = routeParams.slug
   const inviteToken = routeParams.token
   const router = useRouter()
-  const { token, status } = useRayuToken()
+  const { token, status } = useCustomer()
   const [state, setState] = useState<State>('idle')
   const [error, setError] = useState('')
 
@@ -59,54 +60,53 @@ export default function AcceptInvitePage() {
     if (token && state === 'idle') void accept()
   }, [token, state, accept])
 
-  const cardClass =
-    "relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]"
-
   return (
-    <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16 !max-w-[620px]">
-      <span className="font-['Times_New_Roman',monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">TEAM INVITE</span>
-      <h1 className="mt-2">Join {slug}</h1>
+    <div className="mx-auto max-w-[620px] space-y-6">
+      <PageHeader title={`Join ${slug}`} description="Team invite" />
 
+      {/* This pair is correct here, not the B-1 defect: the gate is
+          `status === 'unauthenticated' AND !token`, so a Rayu-token holder (an
+          email/password user) is never told to sign in. */}
       {status === 'unauthenticated' && !token && (
-        <div className={cardClass}>
-          <p className="mt-0 opacity-70">
+        <Surface>
+          <p className="m-0 text-sm leading-6 text-[var(--body)]">
             Sign in with the Google account this invite was sent to, and you&apos;ll join the
             team automatically.
           </p>
           <button
-            className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-[22px] py-2.5 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
+            className="mt-4 inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--canvas)] transition-colors hover:bg-[var(--primary-soft)]"
             onClick={() => void signIn('google')}
           >
             Sign in to accept
           </button>
-        </div>
+        </Surface>
       )}
 
-      {state === 'accepting' && <p className="opacity-60">Accepting your invite…</p>}
+      {state === 'accepting' && (
+        <p className="text-sm text-[var(--mute)]">Accepting your invite…</p>
+      )}
 
       {state === 'joined' && (
-        <div className={`${cardClass} !border-[var(--green)] !bg-[var(--green-glow)]`}>
-          <p className="text-[var(--green)] m-0">
-            You&apos;re in. Taking you to the team…
-          </p>
+        <div className="rounded-lg border border-[rgba(0,217,146,0.35)] bg-[rgba(0,217,146,0.08)] p-4 text-sm text-[var(--primary)]">
+          You&apos;re in. Taking you to the team…
         </div>
       )}
 
       {state === 'failed' && (
-        <div className={`${cardClass} !border-[var(--red)] !bg-[rgba(255,51,102,0.05)]`}>
-          <p className="text-[var(--red)] mt-0">{error}</p>
-          <p className="opacity-60 text-[0.85rem] mb-4">
+        <div className="rounded-lg border border-[rgba(255,77,94,0.35)] bg-[rgba(255,77,94,0.1)] p-4">
+          <p className="m-0 text-sm text-[var(--danger)]">{error}</p>
+          <p className="mt-2 mb-4 text-xs leading-5 text-[var(--body)]">
             Invites expire after 7 days and only work for the address they were sent to. Ask the
             team admin to send a new one if this link is stale.
           </p>
           <Link
             href="/dashboard/team"
-            className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] px-4 py-2 text-[1.08rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)]"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
           >
             Back to teams
           </Link>
         </div>
       )}
-    </main>
+    </div>
   )
 }

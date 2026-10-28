@@ -24,8 +24,9 @@ import {
   type TeamTopupQuote,
 } from '@/lib/team'
 import { isPacingEnforced } from '@/lib/billingApi'
-import { useRayuToken } from '@/lib/useRayuToken'
+import { useCustomer } from '@/lib/useCustomer'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
+import { PageHeader, Skeleton } from '@/components/app/ui'
 
 interface PlanRow {
   code: string
@@ -72,7 +73,7 @@ function memberLabel(m: TeamDetail['members'][number]): string {
 export default function TeamDetailPage() {
   const routeParams = useParams<{ slug: string }>()
   const slug = routeParams.slug
-  const { token, authError, status } = useRayuToken()
+  const { token, authError, status } = useCustomer()
   const [team, setTeam] = useState<TeamDetail | null>(null)
   const [plans, setPlans] = useState<PlanRow[]>([])
   const [error, setError] = useState('')
@@ -86,8 +87,11 @@ export default function TeamDetailPage() {
   const [quotaDraft, setQuotaDraft] = useState<Record<number, string>>({})
   const [khqr, setKhqr] = useState<TeamKhqr | null>(null)
   // Card rail availability + return-poll for a Stripe Checkout in flight.
-  const stripeEnabled = useStripeEnabled(status === 'authenticated' ? token : null)
-  const stripeReturn = useStripeReturnPoll(status === 'authenticated' ? token : null)
+  // Pass the Rayu token directly: gating on NextAuth `authenticated` would
+  // null it for email/password users (no NextAuth cookie), disabling the
+  // card rail for accounts that hold a perfectly valid session.
+  const stripeEnabled = useStripeEnabled(token)
+  const stripeReturn = useStripeReturnPoll(token)
   // Buying credits: the amount the admin typed, the live quote for it, and who it
   // is for ('' = the shared pool).
   const [creditAmount, setCreditAmount] = useState('')
@@ -424,27 +428,22 @@ export default function TeamDetailPage() {
   // an email/password user has one but no NextAuth cookie, so NextAuth's
   // `unauthenticated` status must NOT gate this page. Wait for the session
   // lookup to resolve, then only gate on the actual Rayu token.
-  if (status === 'loading') {
+  if (status === 'loading' && !token) {
     return (
-      <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
-        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">
-          TEAM
-        </span>
-        <h1 className="mt-2">Team</h1>
-        <p className="opacity-60">Loading…</p>
-      </main>
+      <div className="space-y-6">
+        <PageHeader title="Team" description="Loading…" />
+        <Skeleton h={140} />
+        <Skeleton h={220} />
+      </div>
     )
   }
 
   if (!token) {
     return (
-      <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
-        <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[1.02rem] uppercase tracking-[2px] mb-3 inline-flex items-center before:content-['//_'] before:text-[var(--muted)]">
-          TEAM
-        </span>
-        <h1 className="mt-2">Team</h1>
-        <p className="opacity-60">Please sign in to view this team.</p>
-      </main>
+      <div className="space-y-6">
+        <PageHeader title="Team" />
+        <p className="text-sm text-[var(--body)]">Please sign in to view this team.</p>
+      </div>
     )
   }
 
@@ -459,36 +458,39 @@ export default function TeamDetailPage() {
   const pct = poolUsedPct(pool)
 
   return (
-    <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16">
-      <div className="mb-5">
-        <Link href="/dashboard/team" className="text-[0.8rem] opacity-60">
-          ← All teams
-        </Link>
-        <h1 className="mt-[0.6rem] mb-[0.3rem]">{team?.name ?? slug}</h1>
-        <p className="opacity-55 m-0 text-[0.85rem]">
-          /{slug}
-          {team?.ssoDomain ? ` · auto-join ${team.ssoDomain}` : ' · invite only'}
-          {team ? ` · ${billingStatusLabel(team)}` : ''}
-        </p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title={team?.name ?? slug}
+        description={`/${slug}${
+          team?.ssoDomain ? ` · auto-join ${team.ssoDomain}` : ' · invite only'
+        }${team ? ` · ${billingStatusLabel(team)}` : ''}`}
+        actions={
+          <Link
+            href="/dashboard/team"
+            className="inline-flex h-10 items-center gap-2 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
+          >
+            All teams
+          </Link>
+        }
+      />
 
       {(error || authError) && (
-        <div className="relative overflow-hidden border border-[var(--red)] bg-[rgba(255,51,102,0.05)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
-          <p className="text-[var(--red)] m-0">{error || authError}</p>
+        <div className="rounded-lg border border-[rgba(255,77,94,0.35)] bg-[rgba(255,77,94,0.1)] p-4 text-sm text-[var(--danger)]">
+          {error || authError}
         </div>
       )}
       {notice && (
-        <div className="relative overflow-hidden border border-[var(--green)] bg-[var(--green-glow)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
-          <p className="text-[var(--green)] m-0">{notice}</p>
+        <div className="rounded-lg border border-[rgba(0,217,146,0.35)] bg-[rgba(0,217,146,0.08)] p-4 text-sm text-[var(--primary)]">
+          {notice}
         </div>
       )}
 
       {!team ? (
-        <p className="opacity-50">Loading…</p>
+        <Skeleton h={200} />
       ) : (
         <>
           {/* CREDIT POOL */}
-          <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+          <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 mb-5">
             <div className="flex justify-between items-baseline flex-wrap gap-2">
               <span className="font-[Orbitron,sans-serif] text-[0.95rem]">Shared credit pool</span>
               <span className="text-[0.78rem] opacity-50">
@@ -569,7 +571,7 @@ export default function TeamDetailPage() {
                     type="checkbox"
                     role="switch"
                     aria-label="Turn off credit pacing for the team"
-                    className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20 disabled:opacity-50"
+                    className="h-4 w-4 cursor-pointer accent-[var(--primary)] disabled:opacity-50"
                     // Checked means "no pacing", i.e. NOT gated. Inverted here so the
                     // control's own semantics stay obvious, like the personal switch.
                     checked={!teamPacingOn}
@@ -603,7 +605,7 @@ export default function TeamDetailPage() {
             team.subscription?.status === 'active' &&
             (!team.subscription.currentPeriodEnd || new Date(team.subscription.currentPeriodEnd).getTime() > Date.now())
           ) && (
-            <section className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--green)] rounded-xl p-6 mb-5">
+            <section className="rounded-lg border border-[rgba(0,217,146,0.35)] bg-[var(--canvas-soft)] p-6 mb-5">
               <span className="font-[Orbitron,sans-serif] text-[0.95rem]">Use your current plan with this team</span>
               <p className="mt-3 text-[0.85rem] opacity-75">
                 Transfer <strong>{transferPreview.plan.name}</strong> with{' '}
@@ -619,7 +621,7 @@ export default function TeamDetailPage() {
           )}
 
           {isAdmin && (
-            <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+            <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 mb-5">
               <span className="font-[Orbitron,sans-serif] text-[0.95rem]">
                 {team.subscription ? 'Renew or change the team plan' : 'Buy a team plan'}
               </span>
@@ -686,7 +688,7 @@ export default function TeamDetailPage() {
           {/* Stripe Checkout return — confirming a card payment that just
               redirected away and back. A redirect is not proof of payment. */}
           {stripeReturn.pendingPaymentId != null && stripeReturn.status !== 'paid' && (
-            <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-5 mb-5 text-center [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+            <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 mb-5 text-center">
               <p className="font-semibold mb-1">
                 {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
                   ? 'Card payment was not completed.'
@@ -702,7 +704,7 @@ export default function TeamDetailPage() {
 
           {/* BUY CREDITS (admin only) — pay-as-you-go on top of the plan */}
           {isAdmin && (
-            <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+            <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 mb-5">
               <span className="font-[Orbitron,sans-serif] text-[0.95rem]">
                 Buy credits
               </span>
@@ -864,7 +866,7 @@ export default function TeamDetailPage() {
           )}
 
           {/* MEMBERS */}
-          <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+          <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 mb-5">
             <div className="flex justify-between items-baseline gap-2 flex-wrap">
               <span className="font-[Orbitron,sans-serif] text-[0.95rem]">
                 Members ({activeMembers.length})
@@ -973,7 +975,7 @@ export default function TeamDetailPage() {
 
           {/* JOIN REQUESTS (admin only) — the approval queue for link joiners */}
           {isAdmin && team.joinRequests.length > 0 && (
-            <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--purple,#7c3aed)] rounded-xl p-6 mb-5 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+            <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 mb-5">
               <span className="font-[Orbitron,sans-serif] text-[0.95rem]">
                 Requests to join ({team.joinRequests.length})
               </span>
@@ -1045,7 +1047,7 @@ export default function TeamDetailPage() {
 
           {/* INVITES (admin only) */}
           {isAdmin && (
-            <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
+            <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6">
               <span className="font-[Orbitron,sans-serif] text-[0.95rem]">Invite people</span>
               <p className="opacity-[0.55] text-[0.82rem] mt-1.5">
                 {team.ssoDomain
@@ -1214,6 +1216,6 @@ export default function TeamDetailPage() {
           )}
         </>
       )}
-    </main>
+    </div>
   )
 }
