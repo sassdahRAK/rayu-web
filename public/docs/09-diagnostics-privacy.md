@@ -1,5 +1,22 @@
 # 9. Diagnostics & Privacy
 
+## Doctor
+
+Two ways to run a health check:
+
+```bash
+rayu doctor      # from the shell — checks the install / auto-updater health
+```
+
+```
+/doctor          # in a session — diagnoses and verifies your RAYU installation
+                 # and settings
+```
+
+`rayu doctor` runs health checks that can spawn stdio MCP servers and skips the
+workspace trust dialog, so only run it in directories you trust. Set
+`DISABLE_DOCTOR_COMMAND=1` to hide the `/doctor` command.
+
 ## Diagnostics log
 
 Rayu records runtime **bugs, issues, and vulnerabilities** to a structured,
@@ -40,7 +57,7 @@ Each line is a JSON record:
 
 | Variable | Effect |
 |----------|--------|
-| `RAYU_DIAGNOSTICS=1` | Also echo each diagnostic to stderr (handy during debugging/tests) |
+| `RAYU_DIAGNOSTICS=1` | Also echo each diagnostic to stderr (handy during debugging/tests; `DEBUG=1` does the same) |
 | `RAYU_DIAGNOSTICS_NO_FILE=1` | Don't write the JSONL file |
 
 Secrets (API keys, tokens) are never written to diagnostics — providers are
@@ -55,7 +72,7 @@ jq 'select(.kind=="vulnerability")' ~/.rayu/diagnostics.jsonl   # just vulnerabi
 
 ## Privacy & network posture
 
-Rayu is **telemetry-off by default**. Privacy levels:
+Rayu is **telemetry-off by default**. Privacy levels, most restrictive last:
 
 - **`no-telemetry`** (default) — analytics/telemetry disabled.
 - **`essential-traffic`** — *all* nonessential network traffic disabled
@@ -67,9 +84,19 @@ Rayu is **telemetry-off by default**. Privacy levels:
 |----------|--------|
 | `RAYU_TELEMETRY=1` | Opt back in to default telemetry behavior |
 | `DISABLE_TELEMETRY` | Force `no-telemetry` |
+| `RAYU_DISABLE_NONESSENTIAL_TRAFFIC` | Force `essential-traffic` outright |
 
-The only outbound calls during normal use go to the **provider endpoint you
-configured** (and any MCP servers you add). Project code/secrets are not sent
-anywhere else.
+### What Rayu talks to
+
+Outbound calls during normal use go only to services you have enabled:
+
+- **Bring-your-own-key**: the **provider endpoint you configured** — nothing else.
+- **Rayu-hosted models** (you ran `/login`): the Rayu API/gateway hosts
+  (rayucode.com) for sign-in, models, billing, and proxied inference.
+- **MCP servers you add**, the image/video model endpoints you use, and the
+  Telegram Bot API only if you connect `/telegram-bot`.
+
+Project code and secrets are not sent anywhere beyond the endpoint serving the
+model you chose.
 
 Next: [Troubleshooting →](./10-troubleshooting.md)

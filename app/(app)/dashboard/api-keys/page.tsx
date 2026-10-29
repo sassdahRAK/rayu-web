@@ -21,7 +21,7 @@ export default function ApiKeysPage() {
         description="Provision and rotate secret keys to connect autonomous agents, CI runners, and custom apps to Rayu-hosted models."
         actions={
           <Link
-            href="/docs/14-api-keys"
+            href="/docs/15-api-keys"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex h-10 items-center gap-2 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"

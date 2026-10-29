@@ -35,6 +35,8 @@ export function getDocs(): DocItem[] {
         .map(word => {
           if (word.toUpperCase() === 'MCP') return 'MCP'
           if (word.toUpperCase() === 'CLI') return 'CLI'
+          if (word.toUpperCase() === 'VSCODE') return 'VS Code'
+          if (word.toUpperCase() === 'API') return 'API'
           return word.charAt(0).toUpperCase() + word.slice(1)
         })
         .join(' ')

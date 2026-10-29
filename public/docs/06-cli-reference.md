@@ -5,108 +5,164 @@ rayu [options] [prompt]
 rayu <subcommand> [options]
 ```
 
-- No subcommand + no `--print` → **interactive** session (TUI).
-- `--print "..."` (or piped stdin) → **non-interactive** single run.
-- A subcommand (e.g. `mcp`, `plugin`, `install`) runs that subcommand.
+- No subcommand and no `--print` → **interactive** session (terminal UI).
+- `-p` / `--print` (or piped stdin) → **non-interactive** one-shot run.
+- A subcommand (`mcp`, `plugin`, `doctor`, …) runs that subcommand.
+
+> **Build note.** A few subcommands (`--bg`/`ps`/`logs`/`attach`/`kill`,
+> `daemon`, `remote-control`) are compiled in only for specific builds. If a
+> flag below reports "unknown command/option", your build simply does not ship
+> that feature. `rayu --help` lists exactly what yours supports.
 
 ---
 
-## Common options
+## Model, effort & tools
 
 | Flag | Description |
 |------|-------------|
-| `-p, --print` | Print response and exit (non-interactive). The workspace trust dialog is skipped in print mode — only use in trusted directories. |
-| `--model <model>` | Model for this session. Provide an alias (`sonnet`, `opus`) or a full id (e.g. `claude-sonnet-4-6`). |
-| `--fallback-model <model>` | Fallback when the main model is overloaded (`--print` only). |
-| `--effort <level>` | Effort level: `low`, `medium`, `high`, `max`, `auto`. |
-| `--output-format <fmt>` | `text` (default), `json`, or `stream-json` (`--print` only). |
-| `--input-format <fmt>` | `text` (default) or `stream-json` (`--print` only). |
-| `--json-schema <schema>` | Constrain output to a JSON schema (`--print` only). |
-| `--max-turns <n>` | Maximum agentic turns before early exit (`--print` only). |
-| `--max-budget-usd <amount>` | Cap spend for the run (`--print` only). |
+| `--model <model>` | Model for this session: an alias or a full id (provider-dependent, e.g. `deepseek-chat`). See [Models](./04-models.md). |
+| `--effort <level>` | Effort level: `low`, `medium`, `high`, `max`. |
+| `--fallback-model <model>` | Automatically fall back to this model when the default is overloaded (`--print` only). |
+| `--betas <betas...>` | Beta API headers to include (API-key providers only). |
+| `--agent <agent>` | Run as a named agent (built-in or custom); overrides the `agent` setting. |
+| `--agents <json>` | Define custom agents inline, e.g. `'{"reviewer": {"description": "Reviews code", "prompt": "You are a code reviewer"}}'`. |
+| `--tools <tools...>` | Restrict the built-in tool set: `""` disables all, `"default"` uses all, or name them (`"Bash,Edit,Read"`). |
+| `--allowed-tools <tools...>` | Tools allowed without prompting, e.g. `"Bash(git:*) Edit"`. Also `--allowedTools`. |
+| `--disallowed-tools <tools...>` | Tools denied outright. Also `--disallowedTools`. |
 
-## Session control
+## Sessions & history
 
 | Flag | Description |
 |------|-------------|
 | `-c, --continue` | Continue the most recent conversation in the current directory. |
-| `-r, --resume [id\|term]` | Resume a session by ID or open the interactive picker (optional search term). |
-| `--from-pr [pr\|term]` | Resume a session linked to a PR by number/URL, or open the picker. |
-| `--fork-session` | When resuming, create a new session ID instead of reusing the original. |
-| `--session-id <uuid>` | Use a specific session UUID. |
-| `-n, --name <name>` | Set a display name for the session (shown in `/resume` and terminal title). |
-| `--no-session-persistence` | Disable session persistence — sessions won't be saved or resumable (`--print` only). |
-
-## Directories & context
-
-| Flag | Description |
-|------|-------------|
-| `--add-dir <dirs...>` | Allow tool access to additional directories (space-separated). |
-| `--system-prompt <prompt>` | Override the system prompt for this session. |
-| `--append-system-prompt <prompt>` | Append text to the default system prompt. |
-| `--settings <file-or-json>` | Load additional settings from a JSON file path or inline JSON string. |
-
-## Agents & tools
-
-| Flag | Description |
-|------|-------------|
-| `--agent <agent>` | Select an agent for this session (overrides the `agent` setting). |
-| `--agents <json>` | Define custom agents as a JSON object, e.g. `'{"reviewer": {"prompt": "…"}}'`. |
-| `--tools <tools...>` | Set available built-in tools. `""` disables all; `"default"` uses all; or specify names: `"Bash,Edit,Read"`. |
-| `--allowed-tools <tools...>` | Comma or space-separated list of tool names to allow (e.g. `"Bash(git:*) Edit"`). Also `--allowedTools`. |
-| `--disallowed-tools <tools...>` | Comma or space-separated list of tool names to deny. Also `--disallowedTools`. |
-| `--betas <betas...>` | Beta headers to include in API requests (API key users only). |
+| `-r, --resume [id\|term]` | Resume a session by ID, or open the interactive picker (optional search term). |
+| `--from-pr [pr\|term]` | Resume the session linked to a PR (number or URL), or open the picker. |
+| `--fork-session` | When resuming, create a new session id instead of reusing the original. |
+| `--session-id <uuid>` | Use a specific session UUID (must not already exist). |
+| `-n, --name <name>` | Display name for the session (shown in `/resume` and the terminal title). |
+| `--no-session-persistence` | Do not save the session to disk (`--print` only). |
 
 ## Permissions & safety
 
 | Flag | Description |
 |------|-------------|
-| `--permission-mode <mode>` | One of `default`, `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions`, `fullManage`. |
-| `--dangerously-skip-permissions` | Bypass all permission checks. Use only in sandboxes with no sensitive data or internet. |
-| `--allow-dangerously-skip-permissions` | Enable bypass permissions as an option without activating it by default. |
+| `--permission-mode <mode>` | Session permission mode — see the table below. |
+| `--dangerously-skip-permissions` | Bypass all permission checks. Only for sandboxes with no internet access. |
+| `--allow-dangerously-skip-permissions` | Make the bypass option available without activating it by default. |
 
-### Permission mode details
+Bash sandboxing is configured in `settings.json` (see
+[Configuration](./05-configuration.md)), not via a CLI flag.
 
-- `default` — asks before any tool that modifies files or executes commands.
-- `acceptEdits` — auto-accept file edits; still asks before shell commands.
-- `plan` — plan first, don't execute any tools.
-- `dontAsk` — run tools without prompting (same as `bypassPermissions` for most tools).
-- `bypassPermissions` — run everything without prompting. Sandbox/CI use only.
-- `fullManage` — full tool management mode.
+| Mode | Behavior |
+|------|----------|
+| `default` | Ask before any tool that modifies files or runs commands. |
+| `acceptEdits` | Auto-accept file edits; still ask before shell commands. |
+| `plan` | Research and plan only — no execution. |
+| `dontAsk` | Run tools without prompting. |
+| `bypassPermissions` | Run everything without prompting (sandbox/CI only). |
+| `fullManage` | Full tool-management mode. |
+| `orchestrator` | Start in Orchestrator mode (delegation only). See [Orchestrator](./12-orchestrator.md). |
 
-In non-interactive `--print` mode, `bypassPermissions` is often required for tool-using runs (no prompt to approve).
+## Context & directories
+
+| Flag | Description |
+|------|-------------|
+| `--add-dir <dirs...>` | Allow tool access to additional directories (space-separated). |
+| `--system-prompt <prompt>` | Replace the default system prompt for this session. |
+| `--append-system-prompt <prompt>` | Append text to the default system prompt. |
+| `--settings <file-or-json>` | Load extra settings from a JSON file path or inline JSON string. |
+| `--setting-sources <sources>` | Comma-separated sources to load: `user`, `project`, `local`. |
+| `--file <specs...>` | Download file resources at startup (`file_id:relative_path`). |
 
 ## MCP & plugins
 
 | Flag | Description |
 |------|-------------|
-| `--mcp-config <configs...>` | Load MCP servers from JSON files or inline JSON strings (space-separated). |
-| `--strict-mcp-config` | Only use MCP servers from `--mcp-config`; ignore all other MCP configurations. |
+| `--mcp-config <configs...>` | Load MCP servers from JSON files or inline JSON (space-separated). |
+| `--strict-mcp-config` | Use only MCP servers from `--mcp-config`; ignore every other MCP config. |
 | `--plugin-dir <path>` | Load plugins from a directory for this session only. Repeatable: `--plugin-dir A --plugin-dir B`. |
 | `--disable-slash-commands` | Disable all skills/slash commands for this session. |
 
-## Worktree & IDE
+## Worktree, IDE & browser
 
 | Flag | Description |
 |------|-------------|
-| `-w, --worktree [name]` | Create a new git worktree for this session (optionally specify a name). |
-| `--tmux` | Create a tmux session for the worktree (requires `--worktree`). Add `--tmux=classic` for traditional tmux instead of iTerm2 panes. |
-| `--ide` | Automatically connect to IDE on startup if exactly one valid IDE is available. |
+| `-w, --worktree [name]` | Run this session in a fresh git worktree (optionally named). |
+| `--tmux` | Create a tmux session for the worktree (requires `--worktree`; `--tmux=classic` for traditional tmux). |
+| `--ide` | Auto-connect to the IDE on startup when exactly one valid IDE is available. |
+| `--chrome` / `--no-chrome` | Enable / disable Rayu-in-Chrome integration. |
 
-## Debug & diagnostics
+## Output & diagnostics
 
 | Flag | Description |
 |------|-------------|
-| `-d, --debug [filter]` | Enable debug logging. Optional category filter, e.g. `"api,hooks"` or `"!1p,!file"`. |
-| `--debug-file <path>` | Write debug logs to a specific file (implicitly enables debug mode). |
-| `--verbose` | Override verbose mode setting from config. |
-| `--bare` | Minimal mode: skip hooks, LSP, plugin sync, auto-memory, background prefetches, keychain reads, and RAYU.md auto-discovery. Sets `RAYU_SIMPLE=1`. |
+| `-p, --print` | Print the response and exit (non-interactive). Trust dialog is skipped — run only in trusted directories. |
+| `--output-format <fmt>` | With `--print`: `text` (default), `json`, `stream-json`. |
+| `--input-format <fmt>` | With `--print`: `text` (default) or `stream-json`. |
+| `--json-schema <schema>` | Validate/constrain the final output against a JSON Schema (`--print` only). |
+| `--include-partial-messages` | Emit partial message chunks as they arrive (`--print` + `stream-json`). |
+| `--include-hook-events` | Include hook lifecycle events in the output stream (`stream-json`). |
+| `--replay-user-messages` | Re-emit stdin user messages on stdout for acknowledgment (both stream formats). |
+| `--max-turns <n>` | Stop after N agentic turns (`--print` only). |
+| `--max-budget-usd <amount>` | Cap API spend for the run (`--print` only). |
+| `--task-budget <tokens>` | API-side task budget in tokens (`--print` only). |
+| `-d, --debug [filter]` | Debug logging with optional category filter (`"api,hooks"`, `"!1p,!file"`). |
+| `--debug-file <path>` | Write debug logs to a file (implicitly enables debug). |
+| `--verbose` | Override the verbose-mode setting. |
+| `--bare` | Minimal mode: skip hooks, LSP, plugin sync, auto-memory, keychain reads, and RAYU.md discovery. Sets `RAYU_SIMPLE=1`; supply context explicitly (`--system-prompt`, `--add-dir`, `--mcp-config`, `--settings`, `--agents`, `--plugin-dir`). |
 | `-v, --version` | Print version. |
 | `-h, --help` | Show help. |
 
-Run `rayu --help` for the complete, current list.
+> **Provider note:** `--model` accepts any model your active provider serves.
+> To choose the *provider* itself, use `/connect` inside a session, edit
+> `~/.rayu/providers.json`, or set provider key env vars (see
+> [API keys](./15-api-keys.md)). See also [Configuration](./05-configuration.md).
 
-> **Note on Rayu providers:** `--model` accepts any model id your active provider serves (e.g. `meta/llama-3.3-70b-instruct`). To pick the *provider*, use `/connect`, the saved `providers.json`, or the `RAYU_OPENAI_*` env vars (see [Providers](./03-providers.md)). Anthropic aliases (`sonnet`, `opus`, `haiku`) only apply to the Anthropic provider.
+---
+
+## Headless usage (`-p`)
+
+`--print` makes Rayu pipe-friendly: give it a prompt (or stdin), it answers,
+it exits.
+
+```bash
+# Plain text — good in scripts
+rayu -p "explain what src/auth.ts does"
+
+# Pipe in context
+cat error.log | rayu -p "summarize the failure and suggest a fix"
+
+# Machine-readable result
+rayu -p --output-format json "list the modules" | jq -r '.result'
+```
+
+`--output-format json` returns one object with `result`, `usage`,
+`total_cost_usd`, `num_turns`, and `session_id`.
+`--output-format stream-json` returns newline-delimited JSON events in real
+time — pair it with `--input-format stream-json` to drive a long-running
+session over stdin:
+
+```bash
+echo '{"type":"user","message":{"role":"user","content":"hello"}}' \
+  | rayu -p --input-format stream-json --output-format stream-json
+```
+
+Structured output validated against a schema:
+
+```bash
+rayu -p --output-format json \
+  --json-schema '{"type":"object","properties":{"name":{"type":"string"}},"required":["name"]}' \
+  "Give me the package name of this repo"
+```
+
+CI-friendly limits and session control:
+
+```bash
+rayu -p --max-turns 10 --max-budget-usd 0.50 --output-format json "fix the lint errors"
+rayu -p --session-id 123e4567-e89b-42d3-a456-426614174000 "review this diff"   # fixed id
+rayu -p --no-session-persistence "one-off question"                             # nothing saved
+rayu -c -p "continue: now add tests"                                            # resume last session
+```
 
 ---
 
@@ -114,46 +170,63 @@ Run `rayu --help` for the complete, current list.
 
 | Command | Description |
 |---------|-------------|
-| `rayu mcp …` | Manage MCP servers — see [MCP](./08-mcp.md). |
-| `rayu plugin …` | Manage plugins (install, uninstall, enable, disable, update, list). |
-| `rayu agents` | List configured agents and their definitions. |
-| `rayu install [target]` | Install Rayu native build. Target: `stable`, `latest`, or a specific version. Add `--force` to reinstall. |
-| `rayu update` / `rayu upgrade` | Check for updates and upgrade. |
-| `rayu uninstall` / `rayu remove` | Uninstall Rayu. |
+| `rayu mcp …` | Manage MCP servers (see below, and [MCP](./08-mcp.md)). |
+| `rayu plugin …` (alias `plugins`) | Manage plugins and marketplaces (see below). |
+| `rayu agents` | List configured agents. |
+| `rayu doctor` | Check installation and settings health. |
+| `rayu update` / `rayu upgrade` | Check for updates and install if available. |
+| `rayu install [target]` | Install a Rayu native build (`stable`, `latest`, or a version; `--force` to reinstall). |
+| `rayu uninstall` / `rayu remove` | Uninstall the Rayu CLI. |
+| `rayu completion <bash\|zsh\|fish>` | Print (or `--output <file>` write) a shell completion script. |
 
-### `rayu mcp` subcommands
-
-| Command | Description |
-|---------|-------------|
-| `rayu mcp add <name> <command\|url> [args...]` | Add an MCP server. Transport defaults to `stdio`; use `-t http` or `-t sse` for remote servers. Options: `-s <scope>` (`local`/`user`/`project`), `-e KEY=val` (env vars), `-H "Header: val"` (headers), `--client-id` / `--client-secret` (OAuth). |
-| `rayu mcp add-json <name> <json>` | Add an MCP server from a JSON string directly. Use `-s <scope>`. |
-| `rayu mcp remove <name>` | Remove an MCP server. Use `-s <scope>` to target a specific scope. |
-| `rayu mcp serve` | Start the Rayu MCP server (exposes Rayu as an MCP server itself). |
-
-### `rayu plugin` subcommands
+### `rayu mcp`
 
 | Command | Description |
 |---------|-------------|
-| `rayu plugin list` | List installed plugins. Add `--json` for JSON output. |
-| `rayu plugin install <plugin>` | Install a plugin from a configured marketplace. Use `-s <scope>`. |
-| `rayu plugin uninstall <plugin>` | Uninstall a plugin. Aliases: `remove`, `rm`. |
-| `rayu plugin enable <plugin>` | Enable a disabled plugin. |
-| `rayu plugin disable [plugin]` | Disable a plugin. Use `-a` to disable all. |
-| `rayu plugin update <plugin>` | Update a plugin to the latest version. |
-| `rayu plugin marketplace add <source>` | Add a marketplace from a URL, path, or GitHub repo. |
-| `rayu plugin marketplace list` | List all configured marketplaces. |
+| `rayu mcp add <name> <command\|url> [args...]` | Add a server. `-t stdio\|sse\|http` picks the transport (default stdio), `-s local\|user\|project` the scope, `-e KEY=val` env vars, `-H "Header: val"` headers, `--client-id` / `--client-secret` / `--callback-port` for OAuth. |
+| `rayu mcp add-json <name> <json>` | Add a server from a JSON string. `-s <scope>` (default `local`). |
+| `rayu mcp list` | List configured servers (health-checks stdio servers — run in trusted dirs). |
+| `rayu mcp get <name>` | Show one server's details. |
+| `rayu mcp remove <name>` | Remove a server (`-s <scope>` optional — auto-detects). |
+| `rayu mcp serve` | Start Rayu itself as an MCP server. |
+| `rayu mcp reset-project-choices` | Forget all approved/rejected `.mcp.json` servers for this project. |
+
+### `rayu plugin`
+
+| Command | Description |
+|---------|-------------|
+| `rayu plugin validate <path>` | Validate a plugin or marketplace manifest. |
+| `rayu plugin list` | List installed plugins (`--json`; `--available` adds marketplace listings). |
+| `rayu plugin install <plugin>` | Install from a marketplace (`plugin@marketplace` to choose one; `-s user\|project\|local`). |
+| `rayu plugin uninstall <plugin>` | Uninstall (aliases `remove`, `rm`; `--keep-data` preserves plugin data). |
+| `rayu plugin enable <plugin>` / `rayu plugin disable [plugin]` | Toggle plugins (`disable -a` disables all). |
+| `rayu plugin update <plugin>` | Update to the latest version (restart to apply). |
+| `rayu plugin marketplace add <source>` | Add a marketplace from URL, path, or GitHub repo. |
+| `rayu plugin marketplace list` / `remove <name>` / `update [name]` | Manage configured marketplaces. |
+
+### Build-specific subcommands
+
+These appear only in builds that compile the feature in:
+
+| Command | Description |
+|---------|-------------|
+| `rayu ps` / `logs <id>` / `attach <id>` / `kill <id>` | Manage background sessions in the `~/.rayu/sessions/` registry. |
+| `rayu --bg "prompt"` | Start a detached background session (see below). |
+| `rayu daemon` | Long-running local supervisor process. |
+| `rayu remote-control` (aliases `rc`, `remote`, `sync`, `bridge`) | Connect this machine to upstream Remote Control sessions. |
 
 ---
 
-## Output formats (`--print`)
+## Background sessions
 
-- `text` — plain text result (default).
-- `json` — a single JSON result object with `result`, `usage`, `total_cost_usd`, `num_turns`, `session_id`, etc.
-- `stream-json` — newline-delimited JSON events as they arrive. Pair with `--input-format stream-json` for streaming input. Add `--include-hook-events` to include hook lifecycle events in the stream.
+In builds with background-session support, `rayu --bg "task"` launches a
+detached session that keeps working without your terminal. Manage it with:
 
 ```bash
-rayu --print --output-format json "list the modules" | jq .result
-rayu --print --output-format stream-json "summarize this repo"
+rayu ps                 # list background sessions
+rayu logs <id>          # tail a session's output
+rayu attach <id>        # re-attach interactively
+rayu kill <id>          # stop it
 ```
 
 ---
@@ -161,6 +234,6 @@ rayu --print --output-format stream-json "summarize this repo"
 ## Exit codes
 
 - `0` — success.
-- `1` — error (e.g. API error, no input provided to `--print`, invalid args).
+- `1` — error (API failure, invalid arguments, or no input for `--print`).
 
 Next: [Slash Commands →](./07-slash-commands.md)

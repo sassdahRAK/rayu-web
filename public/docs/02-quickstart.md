@@ -1,81 +1,136 @@
 # 2. Quickstart
 
-## First run (interactive)
+The fastest path is your Rayu account: sign in once and Rayu's hosted models
+are ready to use — no API keys, no provider setup. Bring-your-own-key (BYOK)
+works too and is fully covered in [Providers](./03-providers.md).
+
+## 1. Install and start
 
 ```bash
 rayu
 ```
 
-On first launch you'll go through a short setup:
+(Not installed yet? See [Installation](./01-installation.md).)
 
-1. **Theme** — pick a color theme.
-2. **Provider setup** — choose a provider (Anthropic, NVIDIA, DeepSeek, Kimi/Moonshot, Doubleword, GLM, MiniMax, Fugu, OpenAI, OpenRouter, xAI/Grok, GitHub Copilot, Login with Gemini, Vertex AI, Bedrock, Ollama, or a local/custom endpoint) and paste your **API key** (or sign in via OAuth for Copilot/Gemini/Kiro).
-3. **Trust** — confirm you trust the current working directory (Rayu can read,
-   edit, and run files there).
+On the very first launch Rayu asks you to pick a theme, then shows a short
+setup screen.
 
-Rayu then fetches the provider's model list and drops you into the chat REPL.
+## 2. Connect Rayu
 
-> Already have your key in a `.env` file? Rayu auto-imports known keys on
-> startup — see [Providers](./03-providers.md#auto-import-from-env).
+The setup screen offers two ways to get a credential:
 
-## Your first conversation
+1. **Sign in to Rayu — opens your browser (recommended)**
+2. **Use a Rayu API key — paste a `rayu_sk_live_…` key**
 
-Type a prompt and press Enter:
+Choose the first one. Rayu opens your browser at `rayucode.com/cli-login`;
+sign in (Google), approve, and the terminal finishes on its own.
+
+You'll see:
+
+```
+Signed in to Rayu as you@example.com.
+```
+
+What just happened:
+
+- Your session token is stored in `~/.rayu/rayu-auth.json` (owner-only, `0600`).
+  It refreshes automatically; sign out any time with `/logout`.
+- If the browser doesn't open (SSH, WSL, headless machine), the sign-in link is
+  printed in the terminal — copy it into any browser.
+- With a paid plan, the **Rayu hosted provider is activated automatically** —
+  no `/connect`, no API key. See [Subscription plans](./18-subscription-plans.md).
+
+You can also run `/login` later at any time to switch accounts.
+
+> On this first screen you need a Rayu credential (account or API key). Other
+> providers — Anthropic, OpenAI, DeepSeek, local models, … — are added right
+> after it with `/connect`, and are fully documented in
+> [Providers](./03-providers.md).
+
+## 3. Trust the folder
+
+Rayu can read, edit, and run files in your current directory, so the first time
+you open it in a folder it asks you to confirm you trust it. Choose yes to
+continue. (Permission prompts for individual actions still apply — see
+[CLI Reference](./06-cli-reference.md).)
+
+## 4. Pick a model
+
+```
+/model
+```
+
+Open the picker and choose a hosted model — e.g. **DeepSeek V4 Pro** or any
+model your plan includes. You'll see the choice in the status line, like:
+
+```
+deepseek-v4-pro · Rayu
+```
+
+The hosted catalog is live and admin-managed, so what you see is what is
+available today — see [Models](./04-models.md).
+
+## 5. Ask for your first task
 
 ```
 > explain what this project does and list its main modules
 ```
 
-Useful in-session commands (type `/` to see all):
+Rayu streams its answer, reads files, and proposes edits or commands with a
+confirmation prompt each time. Press `Esc` to cancel a running turn; `Ctrl+C`
+twice to exit.
+
+Useful while you go (type `/` to see all commands):
 
 | Command | Action |
 |---------|--------|
-| `/connect` | Add or switch to another provider |
-| `/model` | Search & switch model (across all connected providers) |
-| `/help` | List all slash commands |
-| `/context` | Show context-window usage |
-| `/cost` | Show token usage / cost for the session |
+| `/model` | Search & switch models across all connected providers |
+| `/connect` | Add or switch to another provider (BYOK) |
+| `/usage` | Your credits and plan usage |
+| `/billing` | Plan, balance and invoices |
+| `/context` | Context-window usage for the current session |
 | `/clear` | Start a fresh conversation |
 | `/exit` | Quit |
 
-Press `Esc` to cancel a running turn; `Ctrl+C` twice to exit.
+## Headless / one-shot use
 
-## Headless / scripted use (print mode)
-
-Run a single prompt and print the result (no TUI):
+Run a single prompt and print the result without the interactive UI:
 
 ```bash
-rayu --print "write a one-line summary of package.json"
+rayu -p "write a one-line summary of package.json"
 ```
 
-With explicit provider + model (no saved config needed):
+Sign in once and scripts use your hosted models automatically — no keys in the
+environment. JSON output for pipelines:
 
 ```bash
-RAYU_OPENAI_COMPATIBLE=1 \
-RAYU_OPENAI_BASE_URL=https://integrate.api.nvidia.com/v1 \
-RAYU_OPENAI_API_KEY=nvapi-xxxxx \
-rayu --print --model meta/llama-3.3-70b-instruct "summarize this repo"
+rayu -p --output-format json "list top-level modules" | jq .result
 ```
 
-JSON output for scripts:
+More flags (`--model`, `--permission-mode`, subagents, session options) are in
+the [CLI Reference](./06-cli-reference.md).
 
-```bash
-rayu --print --output-format json "list top-level modules"
+## In VS Code instead?
+
+**RayuCode** is the same agent inside VS Code — same account, same models.
+Install it from the Marketplace or <https://rayucode.com/download>; see
+[VS Code Extension](./17-vscode-extension.md).
+
+## Bring your own key instead
+
+Already hold an Anthropic, OpenAI, NVIDIA, DeepSeek (or any other) API key?
+
+```
+/connect
 ```
 
-Auto-approve tool use (sandboxes/CI only — see security note in
-[CLI Reference](./06-cli-reference.md)):
+Pick the provider, paste your key, choose a model — that's it. Keys are stored
+in `~/.rayu/providers.json` (owner-only, `0600`), requests go **directly to the
+provider**, and you keep full control of billing. The full provider list, the
+`.env` auto-import, and headless environment-variable setup are documented in
+[Providers](./03-providers.md).
 
-```bash
-rayu --print --permission-mode bypassPermissions "read README and summarize"
-```
-
-## Pick a *chat* model
-
-When choosing a model, prefer instruction/chat models
-(e.g. `meta/llama-3.3-70b-instruct`, `deepseek-chat`, `deepseek-ai/deepseek-v4-pro`).
-Base/code/embedding/OCR models (`codegemma`, `*-embedding`, `*-ocr`, `starcoder`)
-are not chat models and will return `404` on the chat endpoint. See
-[Troubleshooting](./10-troubleshooting.md#api-error-404).
+One note: BYOK models use your own provider billing; Rayu plans and credits
+cover the hosted catalog — see [Credits and limits](./19-credits-and-limits.md).
 
 Next: [Providers →](./03-providers.md)

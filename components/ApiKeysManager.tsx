@@ -286,7 +286,7 @@ for await (const chunk of stream) {
 
         <div className="flex items-center gap-2.5 flex-wrap">
           <Link
-            href="/docs/14-api-keys"
+            href="/docs/15-api-keys"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-medium text-slate-300 bg-white/5 hover:bg-white/10 border border-[var(--border)] hover:border-white/20 transition-colors"
@@ -381,7 +381,7 @@ for await (const chunk of stream) {
               </div>
             </div>
             <Link
-              href="/docs/14-api-keys"
+              href="/docs/15-api-keys"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-[#36c5ff] text-[#030507] hover:bg-[#36c5ff]/90 transition-all shrink-0 shadow-sm"
@@ -770,7 +770,7 @@ for await (const chunk of stream) {
             <h4 className="text-sm font-bold font-sans text-white m-0">Connecting to Rayu Gateway</h4>
           </div>
           <Link
-            href="/docs/14-api-keys"
+            href="/docs/15-api-keys"
             target="_blank"
             rel="noopener noreferrer"
             className="text-xs font-mono text-[var(--green)] hover:underline inline-flex items-center gap-1"
