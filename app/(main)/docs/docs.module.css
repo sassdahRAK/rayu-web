@@ -1,0 +1,220 @@
+/*
+ * Docs and changelog: read surfaces (DESIGN.md). Colours come from the .rs
+ * tokens in app/(main)/_site/site.css so light and dark both work. Selectors
+ * that compete with `.rs a`, `.rs h2` etc. use two classes so they win
+ * regardless of stylesheet order.
+ */
+
+/* ---------- Docs shell ---------- */
+.shell {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 32px 0;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr) 200px;
+  gap: 56px;
+  align-items: start;
+}
+
+.sidebar {
+  position: sticky;
+  top: 96px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  padding-bottom: 24px;
+  overscroll-behavior: contain;
+}
+.sideHead { margin-bottom: 16px; }
+.navList { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.sidebar .navLink {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: -0.005em;
+  color: var(--body);
+  transition: background-color .15s, color .15s;
+}
+.sidebar .navLink:hover { background: var(--hover); color: var(--ink); }
+.sidebar .navLink[aria-current="page"] { background: var(--primary-tint); color: var(--primary-text); font-weight: 500; }
+.num { font: 400 12px/1 var(--mono); color: var(--faint); min-width: 18px; flex: none; }
+.sidebar .navLink[aria-current="page"] .num { color: var(--primary-text); }
+
+/* Mobile disclosure, hidden on desktop */
+.mobileNav { display: none; }
+
+.article { min-width: 0; max-width: 68ch; }
+.crumb { margin-bottom: 20px; }
+
+.toc { position: sticky; top: 96px; max-height: calc(100vh - 120px); overflow-y: auto; }
+.tocList { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 2px; border-left: 1px solid var(--hairline); }
+.toc .tocLink {
+  display: block;
+  padding: 5px 0 5px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: 0;
+  color: var(--muted);
+  transition: color .15s;
+}
+.toc .tocLink:hover { color: var(--ink); }
+.toc .tocSub { padding-left: 26px; }
+
+/* Prev / next */
+.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 64px; padding-top: 32px; border-top: 1px solid var(--hairline); }
+.pager .pagerLink {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 16px 18px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: var(--card);
+  transition: border-color .15s;
+}
+.pager .pagerLink:hover { border-color: var(--hairline-strong); }
+.pager .pagerNext { text-align: right; grid-column: 2; }
+.pagerDir { font: 500 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.pagerTitle { font-size: 15px; font-weight: 500; color: var(--ink); }
+.pager .pagerLink:hover .pagerTitle { color: var(--primary-text); }
+
+/* ---------- Changelog shell ---------- */
+.single { max-width: calc(68ch + 64px); margin: 0 auto; padding: 24px 32px 0; }
+.pageHead { padding-bottom: 8px; }
+.pageHead h1 { margin-top: 16px; }
+.pageHead p { margin-top: 14px; }
+
+/* ---------- Markdown ---------- */
+.md { color: var(--body); font-size: 16.5px; line-height: 1.65; letter-spacing: -0.006em; overflow-wrap: break-word; }
+.md > :first-child { margin-top: 0; }
+
+.md .h1, .md .h2, .md .h3, .md .h4 { color: var(--ink); scroll-margin-top: 112px; position: relative; }
+.md .h1 { font-size: clamp(30px, 3.6vw, 40px); font-weight: 400; line-height: 1.14; letter-spacing: -0.025em; margin: 0 0 24px; }
+.md .h2 { font-size: 24px; font-weight: 400; line-height: 1.3; letter-spacing: -0.015em; margin: 56px 0 16px; }
+.md .h3 { font-size: 17px; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; margin: 36px 0 10px; }
+.md .h4 { font-size: 15px; font-weight: 600; line-height: 1.4; letter-spacing: 0; margin: 28px 0 8px; }
+.md .anchor {
+  margin-left: 8px;
+  color: var(--faint);
+  font-weight: 400;
+  opacity: 0;
+  transition: opacity .15s, color .15s;
+}
+.md .h1:hover .anchor, .md .h2:hover .anchor, .md .h3:hover .anchor, .md .h4:hover .anchor, .md .anchor:focus-visible { opacity: 1; }
+.md .anchor:hover { color: var(--primary-text); }
+
+.md p { margin: 0 0 18px; }
+.md strong { color: var(--ink); font-weight: 600; }
+.md hr { border: 0; border-top: 1px solid var(--hairline); margin: 40px 0; }
+
+.md .link { color: var(--primary-text); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; text-decoration-thickness: 1px; transition: text-decoration-color .15s; }
+.md .link:hover { text-decoration-color: currentColor; }
+
+.md ul, .md ol { margin: 0 0 20px; padding-left: 22px; }
+.md ul { list-style: disc; }
+.md ol { list-style: decimal; }
+.md li { margin: 6px 0; padding-left: 4px; }
+.md li::marker { color: var(--faint); }
+.md li > ul, .md li > ol { margin: 6px 0 0; }
+.md li > p { margin-bottom: 8px; }
+.md input[type="checkbox"] { margin-right: 8px; accent-color: var(--primary); }
+
+/* Inline code */
+.md :not(pre) > code {
+  font: 400 0.86em/1.4 var(--mono);
+  color: var(--ink);
+  background: var(--canvas-soft);
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+  padding: 1px 5px;
+  overflow-wrap: anywhere;
+}
+.md .link code { color: inherit; }
+
+/* Code blocks */
+.codeBlock { position: relative; margin: 0 0 24px; }
+.codeBlock pre {
+  margin: 0;
+  padding: 16px 18px;
+  padding-right: 72px;
+  background: var(--canvas-soft);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  overflow-x: auto;
+  font: 400 13.5px/1.65 var(--mono);
+  color: var(--ink);
+  tab-size: 2;
+}
+.codeBlock pre code { font: inherit; background: none; border: 0; padding: 0; white-space: pre; }
+.codeBlock .copyBtn { position: absolute; top: 8px; right: 8px; }
+.lang { position: absolute; top: 15px; right: 80px; font: 500 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); pointer-events: none; }
+
+/* Tables (globals.css styles bare `table`; reset those here) */
+.tableWrap { overflow-x: auto; margin: 8px 0 28px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--card); }
+.md .table { width: 100%; margin: 0; border: 0; border-radius: 0; background: none; border-collapse: collapse; font-size: 14.5px; line-height: 1.5; }
+.md .th, .md .td { padding: 11px 14px; text-align: left; vertical-align: top; border: 0; border-bottom: 1px solid var(--hairline-soft); }
+.md .th { background: var(--canvas-soft); color: var(--muted); font: 500 12px/1.3 var(--mono); letter-spacing: .04em; text-transform: uppercase; border-bottom-color: var(--hairline); white-space: nowrap; }
+.md .td { color: var(--body); font-size: 14.5px; }
+.md .tr:last-child .td { border-bottom: 0; }
+.md .tr:hover .td { background: transparent; }
+.md .td strong { color: var(--ink); }
+
+/* Callouts: tint, no stripe */
+.md .quote { margin: 0 0 24px; padding: 14px 18px; border-radius: 10px; background: var(--primary-tint); color: var(--ink); }
+.md .quote > :last-child { margin-bottom: 0; }
+
+.md .img { max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--hairline); }
+
+/* ---------- Changelog release headings ---------- */
+.changelog > .h1:first-child { display: none; }
+/* The page header already says this; the source intro would repeat it. */
+.changelog > .h1:first-child + p { display: none; }
+.md .release {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px 14px;
+  margin: 48px 0 16px;
+  padding-top: 40px;
+  border-top: 1px solid var(--hairline);
+}
+.md .release:first-of-type { margin-top: 32px; }
+.ver { font-size: 24px; font-weight: 400; letter-spacing: -0.015em; color: var(--ink); }
+.date { font: 400 13px/1 var(--mono); color: var(--muted); letter-spacing: 0; }
+.changelog li { margin: 10px 0; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1200px) {
+  .shell { grid-template-columns: 220px minmax(0, 1fr); gap: 48px; }
+  .toc { display: none; }
+}
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .sidebar { display: none; }
+  .article { max-width: none; }
+  .mobileNav { display: block; margin-bottom: 32px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--card); }
+  .mobileNav summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 13px 16px; cursor: pointer; font-size: 15px; font-weight: 500; color: var(--ink); }
+  .mobileNav summary::-webkit-details-marker { display: none; }
+  .mobileNav summary :global(.small) { flex: none; margin-left: auto; }
+  .chev { flex: none; color: var(--muted); transition: transform .2s var(--ease); }
+  .mobileNav[open] .chev { transform: rotate(180deg); }
+  .mobileNav .navList { padding: 6px; border-top: 1px solid var(--hairline-soft); max-height: 60vh; overflow-y: auto; }
+  .mobileNav .navLink { display: flex; gap: 10px; align-items: baseline; padding: 10px; border-radius: 8px; font-size: 15px; color: var(--body); }
+  .mobileNav .navLink:hover { background: var(--hover); color: var(--ink); }
+  .mobileNav .navLink[aria-current="page"] { background: var(--primary-tint); color: var(--primary-text); font-weight: 500; }
+  .mobileNav .navLink[aria-current="page"] .num { color: var(--primary-text); }
+}
+@media (max-width: 640px) {
+  .shell, .single { padding: 8px 20px 0; }
+  .md { font-size: 16px; }
+  .md .h2 { font-size: 22px; margin-top: 44px; }
+  .pager { grid-template-columns: 1fr; }
+  .pager .pagerNext { grid-column: 1; }
+  .codeBlock pre { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .md .anchor, .chev, .pager .pagerLink, .sidebar .navLink { transition: none; }
+}

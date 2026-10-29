@@ -53,9 +53,11 @@ export default async function DocSlugPage({ params }: PageProps) {
     notFound()
   }
 
+  const content = getDocContent(slug)
+
   return (
-    <DocsLayout docs={docs} activeSlug={slug}>
-      <DocsRenderer content={getDocContent(slug)} />
+    <DocsLayout docs={docs} activeSlug={slug} content={content}>
+      <DocsRenderer content={content} />
     </DocsLayout>
   )
 }

@@ -10,7 +10,7 @@ export default function DocsPage() {
   const activeSlug = defaultDoc ? defaultDoc.slug : ''
 
   return (
-    <DocsLayout docs={docs} activeSlug={activeSlug}>
+    <DocsLayout docs={docs} activeSlug={activeSlug} content={content}>
       <DocsRenderer content={content} />
     </DocsLayout>
   )
