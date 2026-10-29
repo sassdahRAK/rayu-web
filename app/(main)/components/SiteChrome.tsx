@@ -105,8 +105,14 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
       (es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }),
       { threshold: 0.15 },
     )
-    root.querySelectorAll('.rv:not(.in)').forEach((n) => io.observe(n))
-    return () => io.disconnect()
+    const observe = () => root.querySelectorAll('.rv:not(.in)').forEach((n) => io.observe(n))
+    observe()
+    // Pages that fetch content after mount (e.g. /plans) add `.rv` nodes later; watch for them.
+    const mo = new MutationObserver((mutations) => {
+      if (mutations.some((m) => m.addedNodes.length > 0)) observe()
+    })
+    mo.observe(root, { childList: true, subtree: true })
+    return () => { io.disconnect(); mo.disconnect() }
   }, [pathname])
 
   const toggleTheme = () => {
