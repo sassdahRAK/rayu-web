@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { usePathname } from 'next/navigation'
 import GithubStars from './GithubStars'
 import NavAuth from './NavAuth'
 import { homeLink, hasStoredSession, HOME_PATH } from '@/lib/homeNavigation'
@@ -46,6 +47,8 @@ const TELEGRAM_SUPPORT_URL = 'https://t.me/rayucode'
  * Features a clean, responsive header with dynamic versioning based on CHANGELOG.md.
  */
 export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeProps) {
+  // The home page draws its own glass nav and footer (app/(main)/_home).
+  const isHome = usePathname() === HOME_PATH
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [currentVersion, setCurrentVersion] = useState(version)
   /**
@@ -78,6 +81,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
   return (
     <div className="site min-h-screen flex flex-col bg-[var(--canvas)] text-[var(--ink)]">
       {/* Main Sticky Navbar */}
+      {!isHome && (
       <header className="sticky top-0 z-50 w-full bg-[rgba(16,16,16,0.95)] backdrop-blur-xl border-b border-[#262626] shadow-[0_4px_30px_rgba(0,0,0,0.6)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           {/* Left: Brand + Dynamic Version */}
@@ -280,6 +284,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
           </div>
         )}
       </header>
+      )}
 
       {/* Main Page Content */}
       <div className="flex-1">
@@ -287,6 +292,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
       </div>
 
       {/* Engineering Footer */}
+      {!isHome && (
       <footer className="w-full border-t border-[var(--hairline)] bg-[var(--canvas)] pt-16 pb-12 mt-24 text-[var(--mute)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-[var(--hairline)]">
@@ -434,6 +440,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
           </div>
         </div>
       </footer>
+      )}
     </div>
   )
 }

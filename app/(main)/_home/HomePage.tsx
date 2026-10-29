@@ -1,0 +1,531 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
+import Link from 'next/link'
+import { useSession } from 'next-auth/react'
+import Glyph from './Glyph'
+import LiveSession from './LiveSession'
+import { cost, ctxLabel, fmt, pickRoles, priceLabel, spread, type HomeData, type HomeModel } from './data'
+import './home.css'
+
+const INSTALL_CMD = 'curl -fsSL https://rayucode.com/install | bash'
+
+const NAV = [
+  { href: '#models', label: 'Models' },
+  { href: '/download', label: 'Install' },
+  { href: '#pricing', label: 'Pricing' },
+  { href: '/docs', label: 'Docs' },
+  { href: '/changelog', label: 'Changelog' },
+]
+
+const SIZES = [
+  { label: 'Small fix', i: 40_000, o: 4_000 },
+  { label: 'New feature', i: 300_000, o: 30_000 },
+  { label: 'Big refactor', i: 1_200_000, o: 120_000 },
+]
+
+type Task = [state: 'done' | 'run' | 'rev' | 'plan' | 'grep', title: string, model: string]
+const TASK_STATE = {
+  done: ['p-done', 'Done'], run: ['p-read', 'Running'], rev: ['p-edit', 'Review'], plan: ['p-think', 'Planning'], grep: ['p-grep', 'Searching'],
+} as const
+
+/** Board rows name real models from the live catalog, so they follow admin changes. */
+function boardRows(models: HomeModel[]): Task[][] {
+  const { planner, cheapest } = pickRoles(models)
+  const mid = models.find((m) => m.id !== planner.id && m.id !== cheapest.id) ?? cheapest
+  const cr = (m: HomeModel, i: number, o: number) => `${m.name} · ${fmt(Math.max(1, cost(m, i, o)))} cr`
+  return [
+    [['done', 'Fix token refresh', cr(cheapest, 20_000, 3_000)], ['run', 'Add rate limiter', planner.name], ['rev', 'Refactor billing query', cr(mid, 15_000, 3_000)], ['done', 'Upgrade worker', cr(cheapest, 28_000, 4_000)], ['grep', 'Find dead exports', mid.name]],
+    [['plan', 'Migrate auth to sessions', planner.name], ['done', 'Retry webhooks', cr(cheapest, 20_000, 3_000)], ['rev', 'Tune cache headers', cr(planner, 20_000, 4_000)], ['done', 'Rename user fields', cr(cheapest, 10_000, 2_000)]],
+    [['run', 'Write e2e for checkout', cheapest.name], ['done', 'Split utils module', cr(mid, 14_000, 2_000)], ['grep', 'Trace slow query', mid.name], ['rev', 'Audit log export', cr(planner, 48_000, 8_000)], ['done', 'Bump Next.js', cr(cheapest, 18_000, 3_000)]],
+    [['done', 'Fix KHQR callback', cr(mid, 24_000, 4_000)], ['plan', 'Design plan limits', planner.name], ['done', 'Typecheck admin pages', cr(cheapest, 12_000, 2_000)], ['run', 'Sandbox resume fix', mid.name]],
+  ]
+}
+
+export default function HomePage({ data }: { data: HomeData }) {
+  const { models, plans, version, usingDefaults } = data
+  const { status } = useSession()
+  const signedIn = status === 'authenticated'
+  const root = useRef<HTMLDivElement>(null)
+
+  /* nav */
+  const [scrolled, setScrolled] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [theme, setTheme] = useState<'light' | 'dark'>('light')
+  useEffect(() => {
+    setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
+    const onScroll = () => setScrolled(window.scrollY > 8)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    document.documentElement.dataset.theme = next
+    try { localStorage.setItem('rayu-theme', next) } catch { /* storage unavailable */ }
+    setTheme(next)
+  }
+
+  /* reveal on scroll; content stays visible if JS never runs */
+  useEffect(() => {
+    const el = root.current
+    if (!el) return
+    el.classList.add('rv-on')
+    const io = new IntersectionObserver(
+      (es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }),
+      { threshold: 0.15 },
+    )
+    el.querySelectorAll('.rv').forEach((n) => io.observe(n))
+    return () => io.disconnect()
+  }, [])
+
+  /* circuit steps: spine fills with scroll */
+  const stepsRef = useRef<HTMLDivElement>(null)
+  const [fill, setFill] = useState(0)
+  const [lit, setLit] = useState<boolean[]>([false, false, false, false])
+  useEffect(() => {
+    const onScroll = () => {
+      const s = stepsRef.current
+      if (!s) return
+      const r = s.getBoundingClientRect()
+      const mid = window.innerHeight * 0.55
+      setFill(Math.min(1, Math.max(0, (mid - r.top) / r.height)))
+      setLit([...s.querySelectorAll('.node')].map((n) => n.getBoundingClientRect().top < mid))
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  /* price race */
+  const lanes = spread(models, 6)
+  const [size, setSize] = useState(0)
+  const [raced, setRaced] = useState(false)
+  const raceRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = raceRef.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setRaced(true); io.disconnect() } }, { threshold: 0.3 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  const job = SIZES[size]
+  const vals = lanes.map((m) => cost(m, job.i, job.o))
+  const max = Math.max(...vals)
+  const min = Math.min(...vals)
+
+  /* ways to work: tabs auto-advance, pause on hover */
+  const [tab, setTab] = useState(0)
+  const [paused, setPaused] = useState(false)
+  const [tabStarted, setTabStarted] = useState(false)
+  const ucRef = useRef<HTMLDivElement>(null)
+  const DUR = 7000
+  useEffect(() => {
+    const el = ucRef.current
+    if (!el) return
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setTabStarted(true); io.disconnect() } }, { threshold: 0.4 })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  useEffect(() => {
+    if (!tabStarted || paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const t = setTimeout(() => setTab((x) => (x + 1) % 3), DUR)
+    return () => clearTimeout(t)
+  }, [tab, paused, tabStarted])
+
+  const [copied, setCopied] = useState(false)
+  const copy = useCallback(() => {
+    void navigator.clipboard?.writeText(INSTALL_CMD)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1200)
+  }, [])
+
+  const { planner, cheapest } = pickRoles(models)
+  const rows = boardRows(models)
+  const ringNames = models.slice(0, 9).map((m) => m.name)
+  const paid = plans.filter((p) => p.priceCents > 0)
+  const featured = paid.find((p) => p.code === 'pro')?.code ?? paid[1]?.code ?? paid[0]?.code
+  const cheapestPaid = paid.length ? Math.min(...paid.map((p) => p.priceCents)) : null
+
+  const Cmd = () => (
+    <span className="cmd">
+      <span><span className="p">$</span> {INSTALL_CMD}</span>
+      <button className="copy" type="button" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
+    </span>
+  )
+
+  return (
+    <div className="rh" ref={root}>
+      {/* glass nav */}
+      <div className={`hnav-shell${scrolled ? ' scrolled' : ''}${menu ? ' open' : ''}`}>
+        <nav className="hnav" aria-label="Main">
+          <div className="brand">
+            <Link className="mark" href="/?stay=1" aria-label="Rayu Code home">
+              <Image className="logo" src="/rayu-fox.png" width={28} height={28} alt="" />Rayu Code
+            </Link>
+            <Link className="ver" href="/changelog" title="Latest release notes">{version}</Link>
+          </div>
+          <ul>{NAV.map((n) => <li key={n.label}><Link href={n.href}>{n.label}</Link></li>)}</ul>
+          <div className="r">
+            <button className="icon-btn theme-btn" type="button" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
+              <svg className="sun" width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.3" /><path d="M9 1.5v1.8M9 14.7v1.8M1.5 9h1.8M14.7 9h1.8M3.7 3.7l1.3 1.3M13 13l1.3 1.3M3.7 14.3 5 13M13 5l1.3-1.3" /></svg>
+              <svg className="moon" width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true"><path d="M15.2 11.2A6.6 6.6 0 0 1 6.8 2.8a6.6 6.6 0 1 0 8.4 8.4Z" /></svg>
+            </button>
+            {signedIn
+              ? <Link className="hbtn hbtn-white" href="/dashboard">Dashboard</Link>
+              : <Link className="hbtn hbtn-white" href="/sign-in">Sign in</Link>}
+            <Link className="hbtn hbtn-primary" href="/download">Install</Link>
+            <button className="icon-btn menu-btn" type="button" aria-label="Open menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><span /></button>
+          </div>
+        </nav>
+        <div className="drawer">
+          {NAV.map((n) => <Link key={n.label} href={n.href} onClick={() => setMenu(false)}>{n.label === 'Changelog' ? `Changelog ${version}` : n.label}</Link>)}
+          <Link href={signedIn ? '/dashboard' : '/sign-in'} onClick={() => setMenu(false)}>{signedIn ? 'Dashboard' : 'Sign in'}</Link>
+        </div>
+      </div>
+
+      {/* hero */}
+      <header className="hero">
+        <div className="c">
+          <div className="hero-copy">
+            <h1 className="d-mega hook">Assign a model to <em className="s">each</em> job your coding agent does.</h1>
+            <p className="lead">
+              Rayu Code is an AI coding agent for your terminal and VS Code. Plan with {planner.name}, hand the edits to {cheapest.name}, and pay
+              from one credit balance{cheapestPaid ? `, from ${priceLabel(cheapestPaid)} a month` : ''}. Or bring your own keys for 30+ providers.
+            </p>
+            <div className="hero-ctas">
+              <Link className="hbtn hbtn-ink" href="/download">Install Rayu</Link>
+              <a className="hbtn hbtn-primary" href="#models" style={{ height: 44, padding: '0 18px' }}>Compare prices <Glyph /></a>
+            </div>
+            <div className="hero-cmd"><Cmd /></div>
+          </div>
+        </div>
+
+        <LiveSession models={models} />
+
+        <div className="board-wrap" aria-hidden="true">
+          <div className="board">
+            {rows.map((r, k) => (
+              <div className="brow" key={k}>
+                {[0, 1, 2, 3].flatMap((rep) => r.map(([s, t, m], j) => (
+                  <div className="task" key={`${rep}-${j}`}>
+                    <span className={`pill ${TASK_STATE[s][0]}`}>{TASK_STATE[s][1]}</span>{t}<span className="m">{m}</span><span className="k">⋮</span>
+                  </div>
+                )))}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="board-cap"><span className="live" />Every job runs on the model you assign, from one balance</div>
+      </header>
+
+      {/* price race */}
+      <section className="sec" id="models">
+        <div className="c">
+          <div className="sec-head rv">
+            <span className="label"><Glyph />Model prices</span>
+            <h2 className="d-lg">Same job. <em className="s">Different</em> prices.</h2>
+            <p className="lead">Pick the size of the job and see what each hosted model would charge before you run it.</p>
+          </div>
+          <div className="race rv" ref={raceRef}>
+            <div className="race-top">
+              <div className="hseg" role="group" aria-label="Job size">
+                {SIZES.map((s, k) => (
+                  <button key={s.label} type="button" aria-pressed={k === size} onClick={() => setSize(k)}>{s.label}</button>
+                ))}
+              </div>
+              <span className="race-meta">{fmt(job.i / 1000)}k tokens in · {fmt(job.o / 1000)}k out</span>
+            </div>
+            <div className="lanes">
+              {lanes.map((m, k) => (
+                <div className={`lane${vals[k] === min ? ' best' : ''}`} key={m.id}>
+                  <span className="nm">{m.name}<small>{[ctxLabel(m.ctx), `${fmt(m.inp)} · ${fmt(m.out)} per 1M`].filter(Boolean).join(' · ')}</small></span>
+                  <span className="track"><i style={{ width: raced ? `${Math.max(2.5, (vals[k] / max) * 100)}%` : 0 }} /></span>
+                  <span className="cr"><b>{fmt(vals[k])}</b><small>credits</small></span>
+                </div>
+              ))}
+            </div>
+            <div className="race-note">
+              <span className="small">{usingDefaults ? 'Default rates shown; the live catalog is unavailable right now.' : 'Live catalog rates.'} Before cache discounts; cache reads cost about a tenth of input.</span>
+              <Link className="hbtn hbtn-text" href="/models">All models and rates →</Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* circuit steps */}
+      <section className="sec" id="how">
+        <div className="c">
+          <div className="sec-head center rv">
+            <span className="label"><Glyph kind="cross" />How it works</span>
+            <h2 className="d-lg">From install to merged fix<br />in <em className="s">four</em> steps.</h2>
+          </div>
+          <div className="steps" ref={stepsRef}>
+            <svg className="traces" viewBox="0 0 1320 1600" preserveAspectRatio="none" fill="none" stroke="currentColor" strokeWidth="1" aria-hidden="true">
+              <path d="M60 0V300l40 40V700" /><path d="M110 0V180l-30 30V520l40 40V1100" /><path d="M1260 0V260l-40 40V820" /><path d="M1210 120V400l30 30V1300" />
+              <path d="M60 900V1250l40 40v310" /><path d="M1260 980V1400l-40 40v160" />
+              <g fill="currentColor" stroke="none"><circle cx="100" cy="700" r="3" /><circle cx="120" cy="1100" r="3" /><circle cx="1220" cy="820" r="3" /><circle cx="1240" cy="1300" r="3" /></g>
+            </svg>
+            <div className="spine"><i style={{ height: `${fill * 100}%` }} /></div>
+            {STEPS(models, cheapest, planner).map((s, k) => (
+              <div className={`step ${k % 2 ? 'l' : 'r'}${lit[k] ? ' on' : ''}`} key={s.title}>
+                <span className="node">0{k + 1}</span>
+                <div className="slot">
+                  <span className="link" />
+                  <article className="scard">
+                    <div className="stage-art">{s.art}</div>
+                    <div className="cap">
+                      <h3>{s.title} <span className="ticks">{[0, 1, 2, 3].map((t) => <i key={t} className={t <= k ? 'f' : ''} />)}</span></h3>
+                      <p>{s.body}</p>
+                    </div>
+                  </article>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ways to work */}
+      <section className="sec">
+        <div className="c">
+          <div className="sec-head rv">
+            <span className="label"><Glyph kind="ring" />Ways to work</span>
+            <h2 className="d-lg">Spend on thinking.<br />Save on <em className="s">typing</em>.</h2>
+          </div>
+          <div className={`uc${paused ? ' paused' : ''}`} ref={ucRef} style={{ ['--dur' as string]: `${DUR}ms` }} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+            <div className="uc-list" role="tablist" aria-label="Ways to work">
+              {WAYS.map((w, k) => (
+                <button key={w.title} className="uc-item" type="button" role="tab" aria-selected={k === tab} aria-controls={`sc${k}`} onClick={() => setTab(k)}>
+                  <div className="row"><span className="d-sm">{w.title}</span><Glyph kind={w.glyph} size={18} className="glyph" /></div>
+                  <div className="more"><div><p>{w.body}</p><div className="bar"><i key={k === tab ? `on-${tab}` : 'off'} /></div></div></div>
+                </button>
+              ))}
+            </div>
+            <div className="uc-stage rv">
+              <div className={`scene${tab === 0 ? ' on' : ''}`} id="sc0" role="tabpanel">
+                <div className="win" style={{ width: '62%' }}>
+                  <div className="wh"><Image className="logo" src="/rayu-fox.png" width={20} height={20} alt="" />Orchestrator<span className="tag">{planner.name}</span></div>
+                  <div className="wb">
+                    <div className="plan-li"><b>1</b>Move rate limits into middleware</div>
+                    <div className="plan-li"><b>2</b>Update 3 route files to use it</div>
+                    <div className="plan-li"><b>3</b>Add tests for burst and reset</div>
+                  </div>
+                </div>
+                <div className="win" style={{ width: '66%', margin: '22px 0 0 auto' }}>
+                  <div className="wh">Subagents<span className="tag g">{cheapest.name} × 3</span></div>
+                  <div className="wb">
+                    {[['routes/orders.ts', 70_000, 9_000], ['routes/users.ts', 62_000, 8_000]].map(([f, i, o]) => (
+                      <div className="worker" key={f as string}><span className="ok-ic"><Glyph kind="check" size={10} /></span>{f}<span className="m">{fmt(cost(cheapest, i as number, o as number))} cr</span></div>
+                    ))}
+                    <div className="worker"><span className="spin" />routes/payments.ts<span className="m">running</span></div>
+                    <div className="total">
+                      <span>Plan {fmt(cost(planner, 60_000, 8_000))} cr · Edits {fmt(cost(cheapest, 220_000, 30_000))} cr</span>
+                      <span>{fmt(cost(planner, 60_000, 8_000) + cost(cheapest, 220_000, 30_000))} cr</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className={`scene${tab === 1 ? ' on' : ''}`} id="sc1" role="tabpanel">
+                <div className="win">
+                  <div className="wh">Ask the repo<span className="tag">{longest(models).name}{ctxLabel(longest(models).ctx) ? ` · ${ctxLabel(longest(models).ctx)}` : ''}</span></div>
+                  <div className="wb">
+                    <div className="small">Context used</div>
+                    <div className="meter"><i /></div>
+                    <div className="small mono">812,400 tokens · 1,420 files</div>
+                    <div className="files" style={{ marginTop: 12 }}>
+                      {['src/billing/ledger.ts', 'src/billing/stripe.ts', 'src/payments/khqr.ts', 'src/jobs/settle.ts'].map((f) => <div key={f}><span>{f}</span><span>read</span></div>)}
+                    </div>
+                    <div className="answer">Refunds are written in <code>ledger.ts</code> but <code>settle.ts</code> never reads them back, so a refunded top-up still counts toward the balance until the nightly job reruns.</div>
+                  </div>
+                </div>
+              </div>
+              <div className={`scene${tab === 2 ? ' on' : ''}`} id="sc2" role="tabpanel">
+                <div className="win">
+                  <div className="wh">Rayu Studio · /remote<span className="tag g">Connected</span></div>
+                  <div className="wb">
+                    <div className="worker" style={{ marginTop: 0 }}><span className="ok-ic"><Glyph size={10} /></span>MacBook Pro · rayu · shop-api<span className="m">live</span></div>
+                    <div className="term" style={{ marginTop: 12 }}><span className="d">›</span> run the migration on staging<br /><span className="d">Plan</span>  bun run db:migrate --env=staging<br /><span className="d">Waiting for approval…</span></div>
+                    <div className="approve"><span style={{ flex: 1, fontSize: 13.5 }}>Allow <code>bun run db:migrate</code>?</span><span className="hbtn hbtn-white">Deny</span><span className="hbtn hbtn-primary">Allow once</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* roadmap */}
+      <section className="sec" id="roadmap">
+        <div className="c">
+          <div className="sec-head rv">
+            <span className="label"><Glyph kind="cross" />Roadmap</span>
+            <h2 className="d-lg">Terminal today.<br />Browser and desktop <em className="s">next</em>.</h2>
+            <p className="lead">The same agent, account and credits on every surface.</p>
+          </div>
+          <div className="road">
+            <div className="stop now rv">
+              <span className="pin">{version} · Now</span>
+              <div className="rcard">
+                <div className="frame"><div className="fwin"><div className="fh"><i /><i /><i />Terminal</div><div className="fb"><span className="g">$</span> rayu<br />› /model {cheapest.id}<br /><span className="g">✓</span> switched</div></div></div>
+                <h3>CLI and VS Code</h3>
+                <p>Run Rayu in any terminal or inside VS Code. Both use one engine and one account.</p>
+                <div className="tags"><span className="tag g">Available</span></div>
+              </div>
+            </div>
+            <div className="stop rv">
+              <span className="pin">3.0 · Next</span>
+              <div className="rcard">
+                <div className="frame"><div className="fwin"><div className="fh"><i /><i /><i /><span className="url" /></div><div className="fb"><div className="bars"><i style={{ width: '70%' }} /><i style={{ width: '90%' }} /><i style={{ width: '55%' }} /></div></div></div></div>
+                <h3>Rayu Code 3.0 in the browser</h3>
+                <p>Open the agent in a browser tab and work on your projects without installing anything.</p>
+                <div className="tags"><span className="tag">Coming next</span></div>
+              </div>
+            </div>
+            <div className="stop rv">
+              <span className="pin">4.0 · Later</span>
+              <div className="rcard">
+                <div className="frame"><div className="fwin desk"><div className="fh"><i /><i /><i />Rayu Code</div><div className="rail" /><div className="fb"><div className="bars"><i style={{ width: '85%' }} /><i style={{ width: '60%' }} /><i style={{ width: '75%' }} /></div></div></div></div>
+                <h3>Rayu Code 4.0 on desktop</h3>
+                <p>A desktop app for macOS, Windows and Linux, with the same models and credits.</p>
+                <div className="tags"><span className="tag">Planned</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* pricing */}
+      <section className="sec" id="pricing">
+        <div className="c">
+          <div className="sec-head center rv">
+            <span className="label"><Glyph />Pricing</span>
+            <h2 className="d-lg">Pay for tokens, <em className="s">not</em> seats.</h2>
+            <p className="lead">Plan credits renew each month. Top-up credits never expire and are used after your plan credits. Pay by card, or by QR with Bakong KHQR in Cambodia.</p>
+          </div>
+          <div className="tiers" style={{ ['--n' as string]: plans.length }}>
+            {plans.map((p) => (
+              <div className={`tier${p.code === featured ? ' feat' : ''} rv`} key={p.code}>
+                <h3 className="t-md">{p.name}</h3>
+                <div className="hprice">{priceLabel(p.priceCents)} <small>{p.priceCents === 0 ? 'forever' : '/ month'}</small></div>
+                <p className="desc">{p.credits ? `${fmt(p.credits)} credits a month.` : 'Bring your own keys.'}</p>
+                <ul>{p.features.map((f) => <li key={f}><Glyph className="glyph" />{f}</li>)}</ul>
+                <Link className={`hbtn ${p.code === featured ? 'hbtn-primary' : 'hbtn-white'}`} href={p.priceCents === 0 ? '/download' : '/plans'}>
+                  {p.priceCents === 0 ? 'Install free' : `Choose ${p.name}`}
+                </Link>
+              </div>
+            ))}
+          </div>
+          <p className="small" style={{ textAlign: 'center', marginTop: 16 }}>
+            {usingDefaults ? 'Default plans shown; live pricing is unavailable right now. ' : ''}Full details and checkout on the <Link href="/plans" style={{ textDecoration: 'underline' }}>plans page</Link>.
+          </p>
+        </div>
+      </section>
+
+      <div className="c"><div className="rule" /></div>
+
+      {/* faq */}
+      <section className="sec" style={{ paddingTop: 100 }}>
+        <div className="c faq">
+          <div className="faq-head rv">
+            <span className="label"><Glyph kind="cross" />FAQ</span>
+            <h2 className="d-lg" style={{ marginTop: 16 }}>Questions we<br />get <em className="s">asked</em>.</h2>
+            <p className="lead">Short answers. The <Link href="/docs" style={{ textDecoration: 'underline' }}>docs</Link> have the long ones.</p>
+          </div>
+          <div className="faq-list rv">
+            <details open><summary>Which models can I use?<span className="pm" /></summary><p>Signed in on a paid plan, you get Rayu&rsquo;s hosted catalog: {models.map((m) => m.name).join(', ')}. The list updates live. With your own keys you can also use Anthropic, OpenAI, Gemini, OpenRouter and about 30 other providers.</p></details>
+            <details><summary>How do I give each job its own model?<span className="pm" /></summary><p>Use <code>/model</code> to set the main model, <code>/subagent_models</code> to put subagents on a different one, and <code>/orchestrator</code> to have the main agent plan and delegate the work.</p></details>
+            <details><summary>How do credits work?<span className="pm" /></summary><p>Each hosted model charges credits per million tokens at its own rate, and cache reads cost about a tenth of fresh input. Plan credits are used first, then any top-up credits. Plan credits renew monthly; top-up credits never expire.</p></details>
+            <details><summary>Can I use my own keys or local models?<span className="pm" /></summary><p>Yes, on every plan including Free. Run <code>/connect</code> to add a provider key, or point Rayu at Ollama, LM Studio or vLLM. That traffic goes straight to the provider and uses no Rayu credits.</p></details>
+            <details><summary>How do I pay?<span className="pm" /></summary><p>By card, or by QR with Bakong KHQR in Cambodia. Run <code>/topup</code> in the CLI, or open billing on rayucode.com.</p></details>
+            <details><summary>When do the browser and desktop versions come?<span className="pm" /></summary><p>Rayu Code 3.0 brings the agent to the browser, and 4.0 brings a desktop app. Follow the <Link href="/changelog" style={{ textDecoration: 'underline' }}>changelog</Link> or the Telegram community for release news.</p></details>
+          </div>
+        </div>
+      </section>
+
+      {/* closing */}
+      <section className="orbit">
+        <svg className="ring" viewBox="0 0 640 640" aria-hidden="true">
+          <defs><path id="rh-circ" d="M320,320 m-280,0 a280,280 0 1,1 560,0 a280,280 0 1,1 -560,0" /></defs>
+          <text><textPath href="#rh-circ" textLength="1755">
+            {ringNames.map((n, k) => <tspan key={n} className={k % 3 === 1 ? 'hl' : undefined}>{n} · </tspan>)}
+            <tspan className="hl">your own keys</tspan> ·
+          </textPath></text>
+        </svg>
+        <div className="orbit-in rv">
+          <h2 className="d-lg">Right model.<br />Right <em className="s">price</em>.</h2>
+          <p className="lead">Install the CLI, pick a plan{cheapestPaid ? ` from ${priceLabel(cheapestPaid)}` : ''}, and give every job the model it needs.</p>
+          <div className="hero-ctas"><Link className="hbtn hbtn-primary" href="/download" style={{ height: 44, padding: '0 18px' }}>Install Rayu Code <Glyph /></Link></div>
+          <div style={{ marginTop: 14 }}><Cmd /></div>
+        </div>
+      </section>
+
+      <footer>
+        <div className="c">
+          <div className="fgrid">
+            <div>
+              <Link className="mark" href="/?stay=1"><Image className="logo" src="/rayu-fox.png" width={28} height={28} alt="" />Rayu Code</Link>
+              <p>An AI coding agent for the terminal and VS Code. Assign a model to each job, on one credit balance or your own keys.</p>
+            </div>
+            <div><div className="fh">Product</div>
+              <Link className="l" href="/download">Install</Link>
+              <a className="l" href="https://marketplace.visualstudio.com/items?itemName=RayuCode.rayucode">VS Code extension</a>
+              <a className="l" href="https://studio.rayucode.com">Rayu Studio</a>
+              <a className="l" href="https://github.com/Choeng-Rayu/rayu-cli">GitHub</a>
+            </div>
+            <div><div className="fh">Pricing</div>
+              <Link className="l" href="/plans">Plans</Link>
+              <Link className="l" href="/models">Models and rates</Link>
+              <Link className="l" href="/docs/19-credits-and-limits">Credits and limits</Link>
+            </div>
+            <div><div className="fh">Resources</div>
+              <Link className="l" href="/docs">Docs</Link>
+              <Link className="l" href="/changelog">Changelog</Link>
+              <a className="l" href="https://t.me/rayu_code">Telegram community</a>
+              <Link className="l" href="/terms">Terms</Link>
+            </div>
+          </div>
+          <div className="giant" aria-hidden="true">rayu<span>.</span></div>
+          <div className="legal"><span>© {new Date().getFullYear()} Rayu Code</span><span>Made in Cambodia</span></div>
+        </div>
+      </footer>
+    </div>
+  )
+}
+
+function longest(models: HomeModel[]) {
+  return [...models].sort((a, b) => (b.ctx ?? 0) - (a.ctx ?? 0) || cost(a, 1, 1) - cost(b, 1, 1))[0]
+}
+
+const WAYS = [
+  { title: 'Plan big, edit cheap', glyph: 'dots' as const, body: <>Run <code>/orchestrator</code> and the main agent plans the work, then hands each piece to a subagent. Put those subagents on a cheaper model with <code>/subagent_models</code>.</> },
+  { title: 'Read the whole repo', glyph: 'cross' as const, body: <>Point a long-context model at the entire codebase when you need an answer that spans hundreds of files, then hand the fix to whichever model fits.</> },
+  { title: 'Drive it from the browser', glyph: 'ring' as const, body: <>Run <code>/web-bridge</code> in a terminal or VS Code session and control it from Rayu Studio in any browser. Approve tool calls from wherever you are.</> },
+]
+
+function STEPS(models: HomeModel[], cheapest: HomeModel, planner: HomeModel) {
+  const picks = [planner, ...models.filter((m) => m.id !== planner.id && m.id !== cheapest.id).slice(0, 2), cheapest]
+  return [
+    {
+      title: 'Install the CLI',
+      body: 'One command on macOS and Linux, or PowerShell on Windows. The VS Code extension runs the same engine with the same account.',
+      art: <div className="mini"><div className="mh"><i /><i /><i />Terminal</div><div className="mb"><span className="g">$</span> {INSTALL_CMD}<br />✓ rayu installed<div className="prog"><i /></div></div></div>,
+    },
+    {
+      title: 'Sign in once',
+      body: <>Run <code>rayu</code> and choose Sign in. Your browser opens, you approve with Google, and the terminal finishes on its own. No API keys to copy.</>,
+      art: <div className="mini"><div className="mh"><i /><i /><i />rayucode.com/cli-login</div><div className="mb" style={{ fontFamily: 'var(--sans)', textAlign: 'center', color: 'var(--ink)' }}>Approve sign-in for Rayu CLI?<div className="small" style={{ margin: '6px 0 4px' }}>you@example.com · Google</div></div><div className="acts"><span>Cancel</span><span className="ok">Approve</span></div></div>,
+    },
+    {
+      title: 'Assign a model per job',
+      body: <>Set the main model with <code>/model</code> and the subagents with <code>/subagent_models</code>. Every hosted model draws from the same credits.</>,
+      art: <div className="mini"><div className="mh"><i /><i /><i />/model</div><div style={{ padding: '6px 0' }}>{picks.map((m) => <div className={`mrow${m.id === cheapest.id ? ' on' : ''}`} key={m.id}><span className="rd" />{m.name}<em>{fmt(m.inp)} · {fmt(m.out)}</em></div>)}</div></div>,
+    },
+    {
+      title: 'Review and ship',
+      body: <>The agent edits, runs your tests and shows the diff before anything lands. Check what it cost with <code>/usage</code>.</>,
+      art: <div className="mini"><div className="mh"><i /><i /><i />src/auth/refresh.ts</div><div className="mb diff"><div className="d">- return now &gt; exp</div><div className="a">+ const drift = 60_000</div><div className="a">+ return now &gt; exp + drift</div><div style={{ marginTop: 6 }}><span className="g">✓</span> 18/18 tests pass · {fmt(Math.max(1, cost(cheapest, 22_000, 4_000)))} credits</div></div></div>,
+    },
+  ]
+}
