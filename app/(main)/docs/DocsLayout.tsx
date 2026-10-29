@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import DocsSearch from './DocsSearch'
 import CopyPage from './CopyPage'
+import DocsToc from './DocsToc'
 import { buildNav, docGroup, docTitle, readingOrder, type DocIcon, type NavGroup, type SearchEntry } from './docsNav'
 import s from './docs.module.css'
 
@@ -119,8 +120,8 @@ function NavGroups({ nav, activeSlug }: { nav: NavGroup[]; activeSlug: string })
 
 /**
  * Full-screen docs shell (SiteChrome renders no site nav or footer under /docs):
- * a fixed sidebar with brand, search and grouped pages, the article column,
- * and an "On this page" rail with a copy-page action.
+ * a fixed sidebar with brand and grouped pages, a sticky glass bar with the
+ * centred search, the article column, and an "On this page" rail.
  */
 export default function DocsLayout({
   children,
@@ -157,7 +158,6 @@ export default function DocsLayout({
             <Image src="/rayu-fox.png" width={28} height={28} alt="" priority />
             <span className={s.brandText}>Rayu Code<small>Docs · {version}</small></span>
           </Link>
-          <DocsSearch index={index} />
         </div>
         <nav className={s.sideNav} aria-label="Docs pages">
           <NavGroups nav={nav} activeSlug={activeSlug} />
@@ -182,10 +182,11 @@ export default function DocsLayout({
             </nav>
           </details>
           <div className={s.topSearch}><DocsSearch index={index} /></div>
+          <span className={s.topSpacer} aria-hidden="true" />
         </header>
 
         <div className={s.columns}>
-          <main className={s.article}>
+          <main className={s.article} data-docs-article>
             <div className={s.pageHead}>
               <div className={s.pageLabel}>{label}</div>
               <div className={s.titleRow}>
@@ -215,18 +216,7 @@ export default function DocsLayout({
           </main>
 
           <aside className={s.toc} aria-label="On this page">
-            {toc.length > 1 && (
-              <>
-                <div className={s.tocHead}>On this page</div>
-                <ul className={s.tocList}>
-                  {toc.map((h) => (
-                    <li key={h.id}>
-                      <a href={`#${h.id}`} className={`${s.tocLink}${h.depth === 3 ? ` ${s.tocSub}` : ''}`}>{h.text}</a>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
+            {toc.length > 1 && <DocsToc items={toc} />}
             {content && <div className={s.tocCopy}><CopyPage markdown={content} compact /></div>}
           </aside>
         </div>

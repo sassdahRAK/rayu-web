@@ -47,18 +47,31 @@
 .sideLinks a { color: var(--muted); }
 .sideLinks a:hover { color: var(--ink); }
 
-/* Search trigger (sidebar + mobile top bar) */
+/* Search trigger: a centred glass pill in the sticky top bar */
 .app .searchBtn {
-  display: flex; align-items: center; gap: 9px; width: 100%; height: 36px; padding: 0 8px 0 11px;
-  border-radius: 9px; border: 1px solid var(--hairline); background: var(--card);
-  font-size: 14px; color: var(--faint); text-align: left; cursor: pointer;
-  transition: border-color .15s, color .15s;
+  display: flex; align-items: center; gap: 10px; width: 100%; height: 42px; padding: 0 8px 0 14px;
+  border-radius: 999px; border: 1px solid var(--glass-line);
+  background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
+  box-shadow: 0 1px 0 var(--glass-hi) inset, 0 10px 30px -16px rgba(var(--sh), var(--sh-a)), 0 1px 2px rgba(var(--sh), .05);
+  font-size: 14px; color: var(--muted); text-align: left; cursor: pointer;
+  transition: border-color .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease), background-color .2s var(--ease);
 }
-.app .searchBtn:hover { border-color: var(--hairline-strong); color: var(--body); }
+.app .searchBtn:hover {
+  color: var(--body); background: var(--glass-strong);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--glass-line));
+  box-shadow: 0 1px 0 var(--glass-hi) inset, 0 0 0 4px var(--primary-tint), 0 14px 34px -16px rgba(var(--sh), var(--sh-a));
+}
+.app .searchBtn:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--primary); }
+.searchBtn svg { flex: none; color: var(--faint); transition: color .2s; }
+.searchBtn:hover svg { color: var(--primary-text); }
 .searchBtn span { flex: 1; }
 .searchBtn kbd, .searchField kbd, .searchFoot kbd {
   font: 500 11px/1 var(--mono); color: var(--muted); padding: 4px 6px; border-radius: 5px;
   border: 1px solid var(--hairline); background: var(--canvas-soft);
+}
+.app .searchBtn kbd { padding: 5px 8px; border-radius: 999px; background: var(--card); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app .searchBtn { background: var(--card); }
 }
 
 /* Search dialog */
@@ -100,10 +113,18 @@ li[aria-selected="true"] > .searchItem svg { color: var(--primary-text); }
 
 /* Main column */
 .body { min-width: 0; }
-.topbar { display: none; }
+/* Sticky top bar: transparent, with a soft fade so text scrolls away under the glass search. */
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: grid; grid-template-columns: 1fr minmax(0, 520px) 1fr; align-items: center;
+  height: 72px; padding: 0 40px;
+  background: linear-gradient(to bottom, var(--canvas) 30%, color-mix(in srgb, var(--canvas) 0%, transparent));
+}
+.topSearch { grid-column: 2; }
+.topSpacer { grid-column: 3; }
 .columns {
   display: grid; grid-template-columns: minmax(0, 720px) 220px; gap: 64px;
-  justify-content: center; padding: 56px 40px 0;
+  justify-content: center; padding: 24px 40px 0;
 }
 .article { min-width: 0; }
 
@@ -118,16 +139,30 @@ li[aria-selected="true"] > .searchItem svg { color: var(--primary-text); }
 }
 .app .copyPage:hover { border-color: var(--hairline-strong); }
 .copyPage svg, .copyLink svg { color: var(--muted); }
-.copyLink { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
-.copyLink:hover { color: var(--ink); }
+.app .copyLink { display: inline-flex; font-weight: 400; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.app .copyLink:hover { color: var(--ink); }
 
-/* On this page */
-.toc { position: sticky; top: 56px; max-height: calc(100vh - 80px); overflow-y: auto; padding-top: 4px; }
-.tocHead { font-size: 13px; font-weight: 500; color: var(--ink); }
-.tocList { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 1px; border-left: 1px solid var(--hairline); }
-.toc .tocLink { display: block; padding: 5px 0 5px 14px; margin-left: -1px; border-left: 1px solid transparent; font-size: 13px; line-height: 1.45; color: var(--muted); transition: color .15s, border-color .15s; }
-.toc .tocLink:hover { color: var(--ink); border-left-color: var(--hairline-strong); }
-.toc .tocSub { padding-left: 26px; }
+/* On this page: a 1px rail that bends at h3 items; a green stretch of it
+   slides and resizes to cover every section currently on screen. */
+.toc { position: sticky; top: 88px; max-height: calc(100vh - 112px); overflow-y: auto; padding-top: 4px; scrollbar-width: none; }
+.toc::-webkit-scrollbar { display: none; }
+.tocHead { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--ink); }
+.tocHead svg { color: var(--muted); }
+.tocList { position: relative; list-style: none; margin: 12px 0 0; padding: 0; }
+.tocRail { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.tocTrack { fill: none; stroke: var(--hairline-strong); stroke-width: 1; }
+.tocThumb {
+  fill: none; stroke: var(--primary); stroke-width: 2; stroke-linecap: round;
+  transition: clip-path .35s var(--ease);
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--primary) 45%, transparent));
+}
+.toc .tocLink {
+  display: block; padding: 5px 0 5px 22px; font-size: 13px; line-height: 1.45; color: var(--muted);
+  transition: color .2s var(--ease), transform .25s var(--ease);
+}
+.toc .tocLink:hover { color: var(--ink); }
+.toc .tocLink[data-active] { color: var(--primary-text); }
+.toc .tocSub { padding-left: 34px; }
 .tocCopy { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--hairline); }
 
 /* Prev / next */
@@ -167,7 +202,7 @@ li[aria-selected="true"] > .searchItem svg { color: var(--primary-text); }
 .noTitle > .h1:first-child { display: none; }
 .noTitle > .h1:first-child + * { margin-top: 0; }
 
-.md .h1, .md .h2, .md .h3, .md .h4 { color: var(--ink); scroll-margin-top: 32px; position: relative; }
+.md .h1, .md .h2, .md .h3, .md .h4 { color: var(--ink); scroll-margin-top: 96px; position: relative; }
 .md .h1 { font-size: clamp(30px, 3.6vw, 40px); font-weight: 400; line-height: 1.14; letter-spacing: -0.025em; margin: 0 0 24px; }
 .md .h2 { font-size: 21px; font-weight: 400; line-height: 1.3; letter-spacing: -0.015em; margin: 56px 0 16px; }
 .md .h3 { font-size: 16px; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; margin: 36px 0 10px; }
@@ -271,12 +306,12 @@ li[aria-selected="true"] > .searchItem svg { color: var(--primary-text); }
   .app { grid-template-columns: minmax(0, 1fr); }
   .sidebar { display: none; }
   .topbar {
-    display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 20;
-    padding: 10px 16px; border-bottom: 1px solid var(--hairline);
+    display: flex; gap: 10px; height: auto; padding: 10px 16px; border-bottom: 1px solid var(--hairline);
     background: var(--glass-strong); -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px);
   }
-  .topSearch { flex: none; width: 44px; }
-  .app .topSearch .searchBtn { padding: 0; justify-content: center; }
+  .topSpacer { display: none; }
+  .topSearch { flex: none; width: 40px; }
+  .app .topSearch .searchBtn { height: 36px; padding: 0; justify-content: center; }
   .topSearch .searchBtn span, .topSearch .searchBtn kbd { display: none; }
   .mobileNav { display: block; flex: 1; min-width: 0; position: relative; }
   .mobileNav summary { list-style: none; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--hairline); background: var(--card); cursor: pointer; font-size: 14.5px; font-weight: 500; color: var(--ink); }
@@ -300,5 +335,5 @@ li[aria-selected="true"] > .searchItem svg { color: var(--primary-text); }
   .searchFoot { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .md .anchor, .chev, .pager .pagerLink, .sidebar .navLink, .toc .tocLink { transition: none; }
+  .md .anchor, .chev, .pager .pagerLink, .sidebar .navLink, .toc .tocLink, .tocThumb, .app .searchBtn { transition: none; }
 }
