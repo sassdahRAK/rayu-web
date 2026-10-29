@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { fetchPublicModelCatalogCached } from '@/lib/publicModels'
 import Glyph from '../_home/Glyph'
+import BrandMark from '../components/BrandMark'
 import s from './models.module.css'
 
 export const revalidate = 300
@@ -60,6 +61,7 @@ export default async function ModelsPage() {
                       <tr key={model.id} className={best ? s.best : undefined}>
                         <td className={s.first}>
                           <span className={s.name}>
+                            <BrandMark of={model.id} />
                             <Link href={`/models/${encodeURIComponent(model.id)}`}>{model.name}</Link>
                             {best && <span className="tag g">Cheapest</span>}
                           </span>

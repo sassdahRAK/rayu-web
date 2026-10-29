@@ -242,3 +242,7 @@ html:has(.rs) body::before,html:has(.rs) body::after{display:none}
 .rs .acct-menu{min-width:220px}
 .rs .acct .hbtn svg{color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.rs .pmenu-panel{animation:none}.rs .pmenu-chev{transition:none}}
+
+/* Provider and model logos (components/BrandMark) */
+.rs .brand-mark{display:inline-block;vertical-align:-3px;flex:none;object-fit:contain}
+.rs .brand-mono{background-color:currentColor;-webkit-mask-size:contain;mask-size:contain;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;color:var(--ink)}

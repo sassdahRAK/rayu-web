@@ -34,15 +34,15 @@ function railPath(segs: Seg[]): string {
 
 /**
  * "On this page" rail. Every section that is on screen is highlighted, and a
- * green stretch of the rail tracks the scroll position across those items.
+ * green stretch of the rail slides with them, covering exactly those items.
  */
 export default function DocsToc({ items }: { items: Heading[] }) {
   const list = useRef<HTMLUListElement>(null)
   const [segs, setSegs] = useState<Seg[]>([])
   const [active, setActive] = useState<number[]>([])
   const thumb = useRef<SVGPathElement>(null)
-  const segsRef = useRef<Seg[]>([])
-  segsRef.current = segs
+  // Where the green line is drawn now, and where it is heading.
+  const pos = useRef({ lo: 0, hi: 0, toLo: 0, toHi: 0, h: 0, raf: 0, ready: false })
 
   // Measure each link so the rail and the highlight follow real line heights.
   const measure = useCallback(() => {
@@ -63,8 +63,6 @@ export default function DocsToc({ items }: { items: Heading[] }) {
   }, [measure])
 
   // A section runs from its heading to the next one; it is active while any part of it is on screen.
-  // The green stretch is written straight to the DOM every frame, scaled by how much of the first and
-  // last visible sections is on screen, so it glides with the scroll instead of jumping per item.
   useEffect(() => {
     let frame = 0
     const update = () => {
@@ -72,38 +70,21 @@ export default function DocsToc({ items }: { items: Heading[] }) {
       const tops = items.map((h) => document.getElementById(h.id)?.getBoundingClientRect().top ?? Infinity)
       const end = document.querySelector('[data-docs-article]')?.getBoundingClientRect().bottom ?? Infinity
       const view = window.innerHeight
-      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
       const on: number[] = []
-      const shown: number[] = []
       tops.forEach((top, i) => {
         const bottom = i < tops.length - 1 ? tops[i + 1] : end
-        const visTop = Math.max(top, TOP_OFFSET)
-        const visBottom = Math.min(bottom, view)
-        if (visBottom > visTop) { on.push(i); shown.push(Math.min(1, Math.max(0, (visTop - top) / (bottom - top || 1)))) }
+        if (Math.min(bottom, view) > Math.max(top, TOP_OFFSET)) on.push(i)
       })
-      if (atBottom && !on.includes(items.length - 1)) { on.push(items.length - 1); shown.push(0) }
+      // At the very bottom the last sections may never reach the top line; include the last one.
+      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2 && !on.includes(items.length - 1)) {
+        on.push(items.length - 1)
+      }
       if (!on.length) {
         let last = 0
         tops.forEach((t, i) => { if (t < TOP_OFFSET) last = i })
         on.push(last)
-        shown.push(0)
       }
       setActive((was) => (was.length === on.length && was.every((v, k) => v === on[k]) ? was : on))
-
-      const sg = segsRef.current
-      const path = thumb.current
-      if (!path || !sg.length) return
-      const first = sg[on[0]]
-      const lastI = on[on.length - 1]
-      const last = sg[lastI]
-      const lastTop = tops[lastI]
-      const lastBottom = lastI < tops.length - 1 ? tops[lastI + 1] : end
-      const lastShown = atBottom ? 1 : Math.min(1, Math.max(0, (view - lastTop) / (lastBottom - lastTop || 1)))
-      // Never shrink an item below a third of its row, so the highlight always reads.
-      const lo = first.top + (first.bottom - first.top) * Math.min(shown[0], 0.66)
-      const hi = Math.max(lo + (last.bottom - last.top) / 3, last.top + (last.bottom - last.top) * lastShown)
-      const height = sg[sg.length - 1].bottom
-      path.style.clipPath = `inset(${lo.toFixed(1)}px 0 ${Math.max(0, height - hi).toFixed(1)}px 0)`
     }
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(update) }
     update()
@@ -114,7 +95,29 @@ export default function DocsToc({ items }: { items: Heading[] }) {
       window.removeEventListener('resize', onScroll)
       if (frame) cancelAnimationFrame(frame)
     }
-  }, [items, segs])
+  }, [items])
+
+  // The line chases the highlighted items a fixed fraction per frame. Unlike a CSS transition it never
+  // restarts when the target moves mid-scroll, so it stays within a few frames of the text.
+  useEffect(() => {
+    const p = pos.current
+    if (!segs.length || !active.length) return
+    p.toLo = segs[active[0]].top
+    p.toHi = segs[active[active.length - 1]].bottom
+    p.h = segs[segs.length - 1].bottom
+    const paint = () => { thumb.current?.style.setProperty('clip-path', `inset(${p.lo.toFixed(2)}px 0 ${Math.max(0, p.h - p.hi).toFixed(2)}px 0)`) }
+    const still = !p.ready || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (still) { p.lo = p.toLo; p.hi = p.toHi; p.ready = true; paint(); return }
+    const step = () => {
+      p.lo += (p.toLo - p.lo) * 0.3
+      p.hi += (p.toHi - p.hi) * 0.3
+      if (Math.abs(p.toLo - p.lo) < 0.3 && Math.abs(p.toHi - p.hi) < 0.3) { p.lo = p.toLo; p.hi = p.toHi; p.raf = 0 }
+      else p.raf = requestAnimationFrame(step)
+      paint()
+    }
+    if (!p.raf) p.raf = requestAnimationFrame(step)
+  }, [active, segs])
+  useEffect(() => () => { if (pos.current.raf) cancelAnimationFrame(pos.current.raf) }, [])
 
   // Keep the first active item in view when the list is taller than the rail.
   useEffect(() => {

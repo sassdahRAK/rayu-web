@@ -97,3 +97,5 @@
 }
 /* Hovered rows use --hover, which matches the tag fill in dark mode; a hairline keeps tags legible. */
 .table tbody tr :global(.tag){box-shadow:inset 0 0 0 1px var(--hairline-strong)}
+
+.detailTitle{display:flex;align-items:center;gap:14px;flex-wrap:wrap}

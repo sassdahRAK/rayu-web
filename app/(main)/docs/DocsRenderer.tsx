@@ -4,7 +4,21 @@ import React, { useMemo, useState } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { createSlugger, extractHeadings } from './DocsLayout'
+import BrandMark from '../components/BrandMark'
+import { brandLogo } from '@/lib/brandLogo'
 import s from './docs.module.css'
+
+/**
+ * Long inline code in a table cell (URLs, paths) may wrap only after "/", "." or "?",
+ * never inside a word, so `https://api.openai.com/v1` breaks as `https://api.openai.com/` + `v1`.
+ */
+function breakable(node: React.ReactNode): React.ReactNode {
+  if (!React.isValidElement<{ children?: React.ReactNode }>(node) || node.type !== 'code') return node
+  const text = toText(node.props.children)
+  if (text.length < 24 || !/[/.?]/.test(text)) return node
+  const pieces = text.split(/(?<=[/.?])/)
+  return React.cloneElement(node, {}, pieces.flatMap((p, i) => (i ? [<wbr key={i} />, p] : [p])))
+}
 
 /** Flattens rendered heading children to plain text for the anchor id. */
 function toText(node: React.ReactNode): string {
@@ -116,7 +130,19 @@ function buildComponents(variant: 'docs' | 'changelog', content: string): Compon
     ),
     tr: ({ children }) => <tr className={s.tr}>{children}</tr>,
     th: ({ children, style }) => <th className={s.th} style={style}>{children}</th>,
-    td: ({ children, style }) => <td className={s.td} style={style}>{children}</td>,
+    td: ({ children, style }) => {
+      const parts = React.Children.toArray(children).filter((c) => !(typeof c === 'string' && !c.trim()))
+      const only = parts.length === 1 && React.isValidElement<{ children?: React.ReactNode }>(parts[0]) && parts[0].type === 'code' ? toText(parts[0].props.children) : null
+      // A cell that is just a provider or model id (`openai`, `deepseek-v4-pro`) gets its logo.
+      if (only && /^[a-z0-9][a-z0-9.-]*$/i.test(only) && brandLogo(only)) {
+        return (
+          <td className={`${s.td} ${s.idCell}`} style={style}>
+            <span className={s.idWrap}><BrandMark of={only} />{children}</span>
+          </td>
+        )
+      }
+      return <td className={s.td} style={style}>{React.Children.map(children, breakable)}</td>
+    },
     blockquote: ({ children }) => <blockquote className={s.quote}>{children}</blockquote>,
     // eslint-disable-next-line @next/next/no-img-element -- markdown images have unknown sizes
     img: ({ src, alt, title }) => <img className={s.img} src={typeof src === 'string' ? src : undefined} alt={alt ?? ''} title={title} loading="lazy" />,

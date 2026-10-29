@@ -49,7 +49,17 @@
 
 .sideFoot { padding: 12px 14px 14px; border-top: 1px solid var(--hairline); display: grid; gap: 12px; }
 .sideCta { width: 100%; }
+.sideRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }
 .sideLinks { display: flex; justify-content: space-between; font-size: 13px; }
+
+/* Light / Dark / System segmented switch; the thumb slides under the chosen mode. */
+.theme { position: relative; flex: none; display: grid; grid-template-columns: repeat(3, 26px); height: 28px; padding: 2px; border-radius: 999px; border: 1px solid var(--hairline); background: var(--canvas); }
+.themeThumb { position: absolute; top: 2px; left: 2px; width: 26px; height: 22px; border-radius: 999px; background: var(--card); box-shadow: 0 1px 2px rgba(var(--sh), .14), 0 0 0 1px var(--hairline); transition: transform .25s var(--ease); }
+.theme[data-mode="dark"] .themeThumb { transform: translateX(26px); }
+.theme[data-mode="system"] .themeThumb { transform: translateX(52px); }
+.theme .themeBtn { position: relative; display: grid; place-items: center; height: 22px; border-radius: 999px; color: var(--muted); cursor: pointer; transition: color .15s; }
+.theme .themeBtn:hover, .theme .themeBtn[aria-checked="true"] { color: var(--ink); }
+.theme .themeBtn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .sideLinks a { color: var(--muted); }
 .sideLinks a:hover { color: var(--ink); }
 
@@ -191,14 +201,14 @@
 .tocTrack { fill: none; stroke: var(--hairline-strong); stroke-width: 1; }
 .tocThumb {
   fill: none; stroke: var(--primary); stroke-width: 2; stroke-linecap: round;
+  /* Moved per frame by DocsToc; starts hidden until the first measurement. */
   clip-path: inset(0 0 100% 0);
-  /* Short easing only smooths wheel steps; position comes from scroll every frame. */
-  transition: clip-path .08s linear;
   will-change: clip-path;
 }
 .toc .tocLink {
   display: block; padding: 5px 0 5px 22px; font-size: 13px; line-height: 1.45; color: var(--muted);
-  transition: color .2s var(--ease);
+  /* About as long as the line takes to arrive (~6 frames). */
+  transition: color .12s linear;
 }
 .toc .tocLink:hover { color: var(--ink); }
 .toc .tocLink[data-active] { color: var(--primary-text); }
@@ -313,6 +323,15 @@
 .md .tr:last-child .td { border-bottom: 0; }
 .md .tr:hover .td { background: transparent; }
 .md .td strong { color: var(--ink); }
+/* Ids and keys never break mid-word: the first column stays on one line, and
+   inline code elsewhere only wraps at its own punctuation (URLs at "/", ".", "-"). */
+.md .td:first-child { white-space: nowrap; }
+.md .td :not(pre) > code, .md .td > code { overflow-wrap: normal; word-break: normal; }
+.md .td:first-child code { white-space: nowrap; }
+.md .idWrap { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.md .idWrap :global(.brand-mark) { flex: none; }
+/* Ids without a known logo line up with the ones that have one (16px mark + 8px gap). */
+.md .table:has(.idWrap) .td:first-child:not(.idCell) { padding-left: 38px; }
 
 /* Callouts: tint, no stripe */
 .md .quote { margin: 0 0 24px; padding: 14px 18px; border-radius: 10px; background: var(--primary-tint); color: var(--ink); }
@@ -367,6 +386,7 @@
   .mobileNav[open] .chev { transform: rotate(180deg); }
   .mobileSheet { position: absolute; left: 0; right: -54px; top: calc(100% + 8px); max-height: 70vh; overflow-y: auto; padding: 6px 8px 14px; border-radius: 14px; border: 1px solid var(--hairline); background: var(--card); box-shadow: 0 24px 48px -20px rgba(var(--sh), var(--sh-a)); }
   .columns { padding: 32px 20px 0; }
+  .mobileTheme { display: flex; align-items: center; justify-content: space-between; margin: 14px 2px 0; padding: 12px 10px 0; border-top: 1px solid var(--hairline-soft); font-size: 13px; color: var(--muted); }
 }
 @media (max-width: 640px) {
   .single { padding: 8px 20px 0; }
@@ -391,4 +411,5 @@
 @media (prefers-reduced-motion: reduce) {
   .md .anchor, .chev, .pager .pagerLink, .sidebar .navLink, .toc .tocLink, .tocThumb, .app .searchBtn, .searchEnter, .searchIcon { transition: none; }
   .searchOverlay, .searchPanel { animation: none; }
+  .themeThumb { transition: none; }
 }

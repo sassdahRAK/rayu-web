@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { fetchPublicModelCatalogCached, type PublicHostedModel } from '@/lib/publicModels'
 import Glyph from '../../_home/Glyph'
+import BrandMark from '../../components/BrandMark'
 import s from '../models.module.css'
 
 export const revalidate = 300
@@ -73,7 +74,7 @@ export default async function ModelPage({ params }: Props) {
         <nav aria-label="Breadcrumb" className={s.crumb}><Link href="/">Rayu</Link><span aria-hidden="true">/</span><Link href="/models">Models</Link><span aria-hidden="true">/</span><span aria-current="page">{model.name}</span></nav>
         <header className={s.detailHead}>
           <span className="label"><Glyph />Hosted by Rayu</span>
-          <h1 className="d-lg">{model.name} API</h1>
+          <h1 className={`d-lg ${s.detailTitle}`}><BrandMark of={model.id} size={34} />{model.name} API</h1>
           <p className={s.idLine}>Rayu model ID <code>{model.id}</code></p>
           <p className="lead">{model.description ?? `Build with ${model.name} through Rayu's OpenAI-compatible hosted API.`}</p>
         </header>

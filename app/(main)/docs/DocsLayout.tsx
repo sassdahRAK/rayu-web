@@ -7,6 +7,7 @@ import CopyPage from './CopyPage'
 import DocsToc from './DocsToc'
 import DocsAccount from './DocsAccount'
 import SidebarFocus from './SidebarFocus'
+import ThemeSwitch from './ThemeSwitch'
 import { buildNav, docGroup, docTitle, readingOrder, type NavGroup, type SearchEntry } from './docsNav'
 import { ICONS } from './docIcons'
 import s from './docs.module.css'
@@ -163,6 +164,7 @@ export default function DocsLayout({
           <div className={s.sideLinks}>
             <Link href="/?stay=1">Home</Link><Link href="/plans">Pricing</Link><Link href="/changelog">Changelog</Link>
           </div>
+          <div className={s.sideRow}><span>Theme</span><ThemeSwitch /></div>
           <Link href="/download" className={`hbtn hbtn-primary ${s.sideCta}`}>Install Rayu</Link>
         </div>
       </aside>
@@ -174,9 +176,12 @@ export default function DocsLayout({
               <span className={s.mobileTitle}>{title}</span>
               <ChevronDown size={16} strokeWidth={1.75} className={s.chev} aria-hidden="true" />
             </summary>
-            <nav className={s.mobileSheet} aria-label="Docs pages">
-              <NavGroups nav={nav} activeSlug={activeSlug} />
-            </nav>
+            <div className={s.mobileSheet}>
+              <nav aria-label="Docs pages">
+                <NavGroups nav={nav} activeSlug={activeSlug} />
+              </nav>
+              <div className={s.mobileTheme}><span>Theme</span><ThemeSwitch /></div>
+            </div>
           </details>
           <div className={s.topSearch}><DocsSearch index={index} /></div>
           <DocsAccount />

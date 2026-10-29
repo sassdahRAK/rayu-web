@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import Glyph from './Glyph'
 import LiveSession from './LiveSession'
+import BrandMark from '../components/BrandMark'
 import { cost, ctxLabel, fmt, pickRoles, priceLabel, spread, type HomeData, type HomeModel } from './data'
 import './home.css'
 
@@ -171,7 +172,7 @@ export default function HomePage({ data }: { data: HomeData }) {
             <div className="lanes">
               {lanes.map((m, k) => (
                 <div className={`lane${vals[k] === min ? ' best' : ''}`} key={m.id}>
-                  <span className="nm">{m.name}<small>{[ctxLabel(m.ctx), `${fmt(m.inp)} · ${fmt(m.out)} per 1M`].filter(Boolean).join(' · ')}</small></span>
+                  <span className="nm"><span className="nm-row"><BrandMark of={m.id} />{m.name}</span><small>{[ctxLabel(m.ctx), `${fmt(m.inp)} · ${fmt(m.out)} per 1M`].filter(Boolean).join(' · ')}</small></span>
                   <span className="track"><i style={{ width: raced ? `${Math.max(2.5, (vals[k] / max) * 100)}%` : 0 }} /></span>
                   <span className="cr"><b>{fmt(vals[k])}</b><small>credits</small></span>
                 </div>
