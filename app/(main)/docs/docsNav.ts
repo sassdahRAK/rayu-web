@@ -72,6 +72,18 @@ export function docTitle(slug: string, fallback: string): string {
   return fallback
 }
 
+/** Position of a slug in sidebar order (unlisted docs sort last). */
+export function docRank(slug: string): number {
+  const at = GROUPS.flatMap((g) => g.items.map((i) => i.slug)).indexOf(slug)
+  return at < 0 ? Number.MAX_SAFE_INTEGER : at
+}
+
+/** Sidebar icon name for a slug. */
+export function docIconName(slug: string): DocIcon {
+  for (const g of GROUPS) for (const i of g.items) if (i.slug === slug) return i.icon
+  return 'book'
+}
+
 /** Group label used as the small section label above a page title. */
 export function docGroup(slug: string): string {
   for (const g of GROUPS) if (g.items.some((i) => i.slug === slug)) return g.label

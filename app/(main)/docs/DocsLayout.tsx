@@ -1,15 +1,14 @@
 import React from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import {
-  BookOpen, Binary, Calculator, ChevronDown, CodeXml, CreditCard, Cpu, Download, Gauge, Image as ImageIcon,
-  KeyRound, LifeBuoy, Network, PlugZap, Rocket, Send, Server, Settings2, ShieldCheck, SquareSlash,
-  SquareTerminal, Workflow, type LucideIcon,
-} from 'lucide-react'
+import { BookOpen, ChevronDown } from 'lucide-react'
 import DocsSearch from './DocsSearch'
 import CopyPage from './CopyPage'
 import DocsToc from './DocsToc'
-import { buildNav, docGroup, docTitle, readingOrder, type DocIcon, type NavGroup, type SearchEntry } from './docsNav'
+import DocsAccount from './DocsAccount'
+import SidebarFocus from './SidebarFocus'
+import { buildNav, docGroup, docTitle, readingOrder, type NavGroup, type SearchEntry } from './docsNav'
+import { ICONS } from './docIcons'
 import s from './docs.module.css'
 
 export interface DocItem {
@@ -82,12 +81,6 @@ export function extractHeadings(markdown: string): Heading[] {
   return out
 }
 
-const ICONS: Record<DocIcon, LucideIcon> = {
-  book: BookOpen, download: Download, rocket: Rocket, plug: PlugZap, cpu: Cpu, settings: Settings2,
-  terminal: SquareTerminal, slash: SquareSlash, network: Network, workflow: Workflow, image: ImageIcon,
-  code: CodeXml, send: Send, key: KeyRound, credit: CreditCard, gauge: Gauge, calculator: Calculator,
-  shield: ShieldCheck, life: LifeBuoy, binary: Binary, server: Server,
-}
 
 function NavGroups({ nav, activeSlug }: { nav: NavGroup[]; activeSlug: string }) {
   return (
@@ -121,7 +114,7 @@ function NavGroups({ nav, activeSlug }: { nav: NavGroup[]; activeSlug: string })
 /**
  * Full-screen docs shell (SiteChrome renders no site nav or footer under /docs):
  * a fixed sidebar with brand and grouped pages, a sticky glass bar with the
- * centred search, the article column, and an "On this page" rail.
+ * centred search and the reader's account, the article column, and an "On this page" rail.
  */
 export default function DocsLayout({
   children,
@@ -130,6 +123,7 @@ export default function DocsLayout({
   content = '',
   index,
   version,
+  toc: tocItems,
 }: {
   children: React.ReactNode
   docs: DocItem[]
@@ -139,6 +133,8 @@ export default function DocsLayout({
   content?: string
   index: SearchEntry[]
   version: string
+  /** Rail items for pages without markdown (the docs home); defaults to the content's h2/h3. */
+  toc?: Heading[]
 }) {
   const nav = buildNav(docs)
   const order = readingOrder(nav)
@@ -146,7 +142,7 @@ export default function DocsLayout({
   const prev = at > 0 ? order[at - 1] : undefined
   const next = at >= 0 && at < order.length - 1 ? order[at + 1] : activeSlug === '' ? order[0] : undefined
   const titleOf = (slug: string) => docTitle(slug, docs.find((d) => d.slug === slug)?.title ?? slug)
-  const toc = extractHeadings(content).filter((h) => h.depth === 2 || h.depth === 3)
+  const toc = tocItems ?? extractHeadings(content).filter((h) => h.depth === 2 || h.depth === 3)
   const label = activeSlug ? docGroup(activeSlug) : 'Start here'
   const title = activeSlug ? titleOf(activeSlug) : 'Rayu Code documentation'
 
@@ -159,9 +155,10 @@ export default function DocsLayout({
             <span className={s.brandText}>Rayu Code<small>Docs · {version}</small></span>
           </Link>
         </div>
-        <nav className={s.sideNav} aria-label="Docs pages">
+        <nav className={s.sideNav} aria-label="Docs pages" data-docs-sidenav>
           <NavGroups nav={nav} activeSlug={activeSlug} />
         </nav>
+        <SidebarFocus slug={activeSlug} />
         <div className={s.sideFoot}>
           <div className={s.sideLinks}>
             <Link href="/?stay=1">Home</Link><Link href="/plans">Pricing</Link><Link href="/changelog">Changelog</Link>
@@ -182,7 +179,7 @@ export default function DocsLayout({
             </nav>
           </details>
           <div className={s.topSearch}><DocsSearch index={index} /></div>
-          <span className={s.topSpacer} aria-hidden="true" />
+          <DocsAccount />
         </header>
 
         <div className={s.columns}>

@@ -34,12 +34,15 @@ function railPath(segs: Seg[]): string {
 
 /**
  * "On this page" rail. Every section that is on screen is highlighted, and a
- * green stretch of the rail slides and resizes to cover exactly those items.
+ * green stretch of the rail tracks the scroll position across those items.
  */
 export default function DocsToc({ items }: { items: Heading[] }) {
   const list = useRef<HTMLUListElement>(null)
   const [segs, setSegs] = useState<Seg[]>([])
   const [active, setActive] = useState<number[]>([])
+  const thumb = useRef<SVGPathElement>(null)
+  const segsRef = useRef<Seg[]>([])
+  segsRef.current = segs
 
   // Measure each link so the rail and the highlight follow real line heights.
   const measure = useCallback(() => {
@@ -60,6 +63,8 @@ export default function DocsToc({ items }: { items: Heading[] }) {
   }, [measure])
 
   // A section runs from its heading to the next one; it is active while any part of it is on screen.
+  // The green stretch is written straight to the DOM every frame, scaled by how much of the first and
+  // last visible sections is on screen, so it glides with the scroll instead of jumping per item.
   useEffect(() => {
     let frame = 0
     const update = () => {
@@ -67,21 +72,38 @@ export default function DocsToc({ items }: { items: Heading[] }) {
       const tops = items.map((h) => document.getElementById(h.id)?.getBoundingClientRect().top ?? Infinity)
       const end = document.querySelector('[data-docs-article]')?.getBoundingClientRect().bottom ?? Infinity
       const view = window.innerHeight
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2
       const on: number[] = []
+      const shown: number[] = []
       tops.forEach((top, i) => {
         const bottom = i < tops.length - 1 ? tops[i + 1] : end
-        if (bottom > TOP_OFFSET + 8 && top < view - 40) on.push(i)
+        const visTop = Math.max(top, TOP_OFFSET)
+        const visBottom = Math.min(bottom, view)
+        if (visBottom > visTop) { on.push(i); shown.push(Math.min(1, Math.max(0, (visTop - top) / (bottom - top || 1)))) }
       })
-      // At the very bottom the last sections may never reach the top line; show the last one.
-      if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2 && !on.includes(items.length - 1)) {
-        on.push(items.length - 1)
-      }
+      if (atBottom && !on.includes(items.length - 1)) { on.push(items.length - 1); shown.push(0) }
       if (!on.length) {
         let last = 0
         tops.forEach((t, i) => { if (t < TOP_OFFSET) last = i })
         on.push(last)
+        shown.push(0)
       }
       setActive((was) => (was.length === on.length && was.every((v, k) => v === on[k]) ? was : on))
+
+      const sg = segsRef.current
+      const path = thumb.current
+      if (!path || !sg.length) return
+      const first = sg[on[0]]
+      const lastI = on[on.length - 1]
+      const last = sg[lastI]
+      const lastTop = tops[lastI]
+      const lastBottom = lastI < tops.length - 1 ? tops[lastI + 1] : end
+      const lastShown = atBottom ? 1 : Math.min(1, Math.max(0, (view - lastTop) / (lastBottom - lastTop || 1)))
+      // Never shrink an item below a third of its row, so the highlight always reads.
+      const lo = first.top + (first.bottom - first.top) * Math.min(shown[0], 0.66)
+      const hi = Math.max(lo + (last.bottom - last.top) / 3, last.top + (last.bottom - last.top) * lastShown)
+      const height = sg[sg.length - 1].bottom
+      path.style.clipPath = `inset(${lo.toFixed(1)}px 0 ${Math.max(0, height - hi).toFixed(1)}px 0)`
     }
     const onScroll = () => { if (!frame) frame = requestAnimationFrame(update) }
     update()
@@ -92,7 +114,7 @@ export default function DocsToc({ items }: { items: Heading[] }) {
       window.removeEventListener('resize', onScroll)
       if (frame) cancelAnimationFrame(frame)
     }
-  }, [items])
+  }, [items, segs])
 
   // Keep the first active item in view when the list is taller than the rail.
   useEffect(() => {
@@ -108,8 +130,6 @@ export default function DocsToc({ items }: { items: Heading[] }) {
 
   const height = segs.length ? segs[segs.length - 1].bottom : 0
   const d = railPath(segs)
-  const lo = active.length ? Math.min(...active.map((i) => segs[i]?.top ?? 0)) : 0
-  const hi = active.length ? Math.max(...active.map((i) => segs[i]?.bottom ?? 0)) : 0
 
   return (
     <>
@@ -118,11 +138,7 @@ export default function DocsToc({ items }: { items: Heading[] }) {
         {segs.length > 0 && (
           <svg className={s.tocRail} width="24" height={height} viewBox={`0 0 24 ${height}`} aria-hidden="true">
             <path d={d} className={s.tocTrack} />
-            <path
-              d={d}
-              className={s.tocThumb}
-              style={{ clipPath: `inset(${lo}px 0 ${Math.max(0, height - hi)}px 0)` }}
-            />
+            <path ref={thumb} d={d} className={s.tocThumb} />
           </svg>
         )}
         {items.map((h, i) => (

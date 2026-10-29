@@ -5,9 +5,10 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { ChevronDown, LayoutDashboard, KeyRound, LogOut, Moon, Sun, Users, CreditCard, Globe } from 'lucide-react'
-import { homeLink, hasStoredSession, HOME_PATH, signOutToLanding } from '@/lib/homeNavigation'
+import { Moon, Sun } from 'lucide-react'
+import { homeLink, hasStoredSession, HOME_PATH } from '@/lib/homeNavigation'
 import ProductMenu, { PRODUCT_ITEMS } from './ProductMenu'
+import AccountMenu from './AccountMenu'
 import '../_site/site.css'
 
 interface SiteChromeProps {
@@ -64,7 +65,6 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
   const [currentVersion, setCurrentVersion] = useState(version)
   const [scrolled, setScrolled] = useState(false)
   const [menu, setMenu] = useState(false)
-  const [account, setAccount] = useState(false)
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
   /**
    * The logo's target. Canonical `/` by default — signed-out visitors and
@@ -94,7 +94,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
       .catch(() => {})
   }, [version])
 
-  useEffect(() => { setMenu(false); setAccount(false) }, [pathname])
+  useEffect(() => { setMenu(false) }, [pathname])
 
   /* Reveal on scroll for any `.rv` element on the page; content stays visible without JS. */
   useEffect(() => {
@@ -145,25 +145,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
                 <Moon className="moon" size={17} strokeWidth={1.6} aria-hidden="true" />
               </button>
               {signedIn ? (
-                <div className="acct">
-                  <button className="hbtn hbtn-white" type="button" aria-expanded={account} aria-haspopup="menu" onClick={() => setAccount((a) => !a)}>
-                    {session.user?.image
-                      ? <img className="avatar" src={session.user.image} alt="" width={20} height={20} />
-                      : <span className="avatar">{(session.user?.name?.[0] ?? session.user?.email?.[0] ?? 'R').toUpperCase()}</span>}
-                    {session.user?.name?.split(' ')[0] ?? 'Account'}
-                    <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
-                  </button>
-                  {account && (
-                    <div className="acct-menu" role="menu">
-                      <Link role="menuitem" href="/dashboard"><LayoutDashboard size={15} strokeWidth={1.6} aria-hidden="true" />Dashboard</Link>
-                      <Link role="menuitem" href="/dashboard/api-keys"><KeyRound size={15} strokeWidth={1.6} aria-hidden="true" />API keys</Link>
-                      <Link role="menuitem" href="/dashboard/team"><Users size={15} strokeWidth={1.6} aria-hidden="true" />Team</Link>
-                      <Link role="menuitem" href="/dashboard/plan"><CreditCard size={15} strokeWidth={1.6} aria-hidden="true" />Plan and billing</Link>
-                      <a role="menuitem" href="https://studio.rayucode.com"><Globe size={15} strokeWidth={1.6} aria-hidden="true" />Rayu Studio</a>
-                      <button role="menuitem" type="button" onClick={() => void signOutToLanding()}><LogOut size={15} strokeWidth={1.6} aria-hidden="true" />Sign out</button>
-                    </div>
-                  )}
-                </div>
+                <AccountMenu user={session.user!} />
               ) : (
                 <Link className="hbtn hbtn-white" href="/sign-in">Sign in</Link>
               )}

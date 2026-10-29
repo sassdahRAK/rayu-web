@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { CornerDownLeft, FileText, Hash, Search } from 'lucide-react'
-import type { SearchEntry } from './docsNav'
+import { ArrowDown, ArrowUp, ChevronRight, CornerDownLeft, Hash, Search } from 'lucide-react'
+import { docIconName, docRank, type SearchEntry } from './docsNav'
+import { ICONS } from './docIcons'
 import s from './docs.module.css'
 
 /** Scores an entry against the query: title and heading matches rank above body text. */
@@ -44,7 +45,7 @@ export default function DocsSearch({ index }: { index: SearchEntry[] }) {
 
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean)
   const results = useMemo(() => {
-    if (!terms.length) return index.filter((e) => e.heading === null).slice(0, 8)
+    if (!terms.length) return index.filter((e) => e.heading === null).sort((a, b) => docRank(a.slug) - docRank(b.slug))
     return index
       .map((e) => ({ e, n: score(e, terms) }))
       .filter((r) => r.n > 0)
@@ -102,13 +103,13 @@ export default function DocsSearch({ index }: { index: SearchEntry[] }) {
         <div className={s.searchOverlay} onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false) }}>
           <div className={s.searchPanel} role="dialog" aria-modal="true" aria-label="Search documentation">
             <div className={s.searchField}>
-              <Search size={17} strokeWidth={1.75} aria-hidden="true" />
+              <Search size={18} strokeWidth={1.75} aria-hidden="true" />
               <input
                 ref={input}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 onKeyDown={onInputKey}
-                placeholder="Search docs: models, /topup, MCP…"
+                placeholder="Search the docs"
                 aria-label="Search documentation"
                 aria-controls="docs-search-results"
                 aria-activedescendant={results[sel] ? `docs-search-${sel}` : undefined}
@@ -117,31 +118,58 @@ export default function DocsSearch({ index }: { index: SearchEntry[] }) {
                 autoComplete="off"
                 spellCheck={false}
               />
-              <kbd onClick={() => setOpen(false)}>Esc</kbd>
+              <button type="button" className={s.searchEsc} onClick={() => setOpen(false)} aria-label="Close search">Esc</button>
             </div>
             <ul ref={list} id="docs-search-results" className={s.searchResults} role="listbox">
-              {!terms.length && <li className={s.searchHint}>Pages</li>}
-              {results.map((e, i) => (
-                <li key={`${e.slug}#${e.id ?? ''}`} role="option" aria-selected={i === sel} id={`docs-search-${i}`} data-i={i}>
-                  <button type="button" className={s.searchItem} onMouseMove={() => setSel(i)} onClick={() => go(e)}>
-                    {e.heading ? <Hash size={15} strokeWidth={1.75} aria-hidden="true" /> : <FileText size={15} strokeWidth={1.75} aria-hidden="true" />}
-                    <span className={s.searchText}>
-                      <span className={s.searchTitle}>{highlight(e.heading ?? e.title, terms)}</span>
-                      <span className={s.searchMeta}>{e.heading ? `${e.group} · ${e.title}` : e.group}</span>
-                      {terms.length > 0 && e.text && <span className={s.searchSnippet}>{highlight(e.text, terms)}</span>}
-                    </span>
-                    {i === sel && <CornerDownLeft size={14} strokeWidth={1.75} className={s.searchEnter} aria-hidden="true" />}
-                  </button>
-                </li>
-              ))}
+              {results.map((e, i) => {
+                const Icon = ICONS[docIconName(e.slug)]
+                const newGroup = !terms.length && (i === 0 || results[i - 1].group !== e.group)
+                return (
+                  <li key={`${e.slug}#${e.id ?? ''}`} role="presentation">
+                    {newGroup && <div className={s.searchGroup} role="presentation">{e.group}</div>}
+                    {terms.length > 0 && i === 0 && <div className={s.searchGroup} role="presentation">{results.length} {results.length === 1 ? 'result' : 'results'}</div>}
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={i === sel}
+                      id={`docs-search-${i}`}
+                      data-i={i}
+                      className={s.searchItem}
+                      onMouseMove={() => setSel(i)}
+                      onClick={() => go(e)}
+                    >
+                      <span className={s.searchIcon}>
+                        <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
+                        {e.heading && <span className={s.searchHash}><Hash size={9} strokeWidth={2.4} aria-hidden="true" /></span>}
+                      </span>
+                      <span className={s.searchText}>
+                        {e.heading ? (
+                          <>
+                            <span className={s.searchCrumb}>{e.title}<ChevronRight size={12} strokeWidth={1.75} aria-hidden="true" /></span>
+                            <span className={s.searchTitle}>{highlight(e.heading, terms)}</span>
+                          </>
+                        ) : (
+                          <span className={s.searchTitle}>{highlight(e.title, terms)}</span>
+                        )}
+                        {terms.length > 0 && e.text && <span className={s.searchSnippet}>{highlight(e.text, terms)}</span>}
+                      </span>
+                      <CornerDownLeft size={14} strokeWidth={1.75} className={s.searchEnter} aria-hidden="true" />
+                    </button>
+                  </li>
+                )
+              })}
               {terms.length > 0 && results.length === 0 && (
-                <li className={s.searchEmpty}>No results for “{q}”. Try a command like <code>/model</code> or a word like “credits”.</li>
+                <li className={s.searchEmpty}>
+                  <Search size={20} strokeWidth={1.5} aria-hidden="true" />
+                  <b>No results for “{q}”</b>
+                  <span>Try a command like <code>/model</code> or a word like “credits”.</span>
+                </li>
               )}
             </ul>
             <div className={s.searchFoot}>
-              <span><kbd>↑</kbd><kbd>↓</kbd> to move</span>
-              <span><kbd>↵</kbd> to open</span>
-              <span><kbd>Esc</kbd> to close</span>
+              <span><kbd><ArrowUp size={11} strokeWidth={2} aria-label="Up" /></kbd><kbd><ArrowDown size={11} strokeWidth={2} aria-label="Down" /></kbd>Move</span>
+              <span><kbd><CornerDownLeft size={11} strokeWidth={2} aria-label="Enter" /></kbd>Open</span>
+              <span className={s.searchBrand}>Rayu Code docs</span>
             </div>
           </div>
         </div>,
