@@ -7,6 +7,7 @@ import { Suspense, useEffect, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { persistRayuSession, type RayuSession, type TransientExchangeFields } from '@/lib/useRayuToken'
 import { stashReferralClaimable } from '@/lib/referralClaimFlag'
+import AuthShell, { AuthLoading, Icon, authStyles as s } from '../_auth/AuthShell'
 
 const REFERRAL_CODE_KEY = 'rayu_referral_code'
 
@@ -92,44 +93,48 @@ function SignInInner() {
   }, [status, session, router, refReady, referral, search])
 
   return (
-    <main className="relative z-[2] mx-auto max-w-[420px] px-10 py-16 mt-16">
-      <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
-        <h1 className="mb-6">Sign in to Rayu</h1>
-
-        {referral && (
-          <div className="mb-6 px-[0.9rem] py-[0.7rem] border border-[var(--border-bright)] rounded-md bg-[var(--green-glow)] text-[0.88rem]">
+    <AuthShell
+      title="Sign in to Rayu Code"
+      intro="Use your Google account. The same account works in the CLI, VS Code and Rayu Studio."
+    >
+      {referral && (
+        <div className={s.note}>
+          <Icon name="gift" />
+          <div>
             {referral.name ? (
               <>
-                Invited by <strong>{referral.name}</strong> — create an account to get your free
+                Invited by <strong>{referral.name}</strong>. Create an account to get your free
                 credits.
               </>
             ) : (
               'Referral code applied'
             )}
           </div>
-        )}
+        </div>
+      )}
 
-        <button
-          className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-5 py-2.5 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center w-full mb-6 shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
-          onClick={() => void signIn('google', { callbackUrl: '/dashboard' })}
-          disabled={loading}
-        >
-          Sign in with Google
-        </button>
+      <button
+        type="button"
+        className={`hbtn hbtn-primary ${s.primary}`}
+        onClick={() => void signIn('google', { callbackUrl: '/dashboard' })}
+        disabled={loading}
+        aria-busy={loading}
+      >
+        {loading ? 'Signing you in…' : 'Continue with Google'}
+      </button>
 
-        {error && <p className="text-[var(--red)] text-[0.9rem] mb-3">{error}</p>}
+      {error && <p className={s.errorLine} role="alert">{error}</p>}
 
-        <p className="mt-4 text-[0.9rem] opacity-70">
-          Don&apos;t have an account? <Link href="/sign-up">Sign up</Link>.
-        </p>
-      </div>
-    </main>
+      <p className={s.alt}>
+        Don&apos;t have an account? <Link href="/sign-up">Create one</Link>
+      </p>
+    </AuthShell>
   )
 }
 
 export default function SignInPage() {
   return (
-    <Suspense fallback={<main className="container">Loading…</main>}>
+    <Suspense fallback={<AuthLoading title="Sign in to Rayu Code" />}>
       <SignInInner />
     </Suspense>
   )

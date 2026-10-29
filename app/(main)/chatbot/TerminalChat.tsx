@@ -7,6 +7,8 @@ import React, {
   useCallback,
   type KeyboardEvent,
 } from 'react'
+import Glyph from '../_home/Glyph'
+import s from './chatbot.module.css'
 
 /* ─── types ─────────────────────────────────────────────── */
 
@@ -25,32 +27,6 @@ interface Msg {
   text: string
   toolCalls?: ToolCall[]
   streaming?: boolean
-}
-
-/* ─── colour palette (mirrors RAYU CLI) ─────────────────── */
-const C = {
-  bg: '#030507',
-  panel: '#0a0c10',
-  border: '#1a1f2e',
-  text: '#e6e9ef',
-  muted: '#6b7280',
-  accent: '#00FF88',
-  green: '#00FF88',
-  yellow: '#e5c07b',
-  red: '#ff5f57',
-  cyan: '#56b6c2',
-  purple: '#c678dd',
-  blue: '#61afef',
-}
-
-const TOOL_COLOR: Record<ToolKind, string> = {
-  bash: C.yellow,
-  read: C.blue,
-  write: C.green,
-  edit: C.red,
-  glob: C.purple,
-  grep: C.cyan,
-  agent: '#6d7cff',
 }
 
 /* ─── mock AI responses ──────────────────────────────────── */
@@ -182,34 +158,27 @@ function pickResponse(input: string): {
 
 /* ─── sub-components ─────────────────────────────────────── */
 
-function lineColor(line: string): string {
-  if (line.startsWith('+')) return C.green
-  if (line.startsWith('-')) return C.red
-  if (line.startsWith('$')) return C.yellow
-  if (line.startsWith('✓')) return C.green
-  if (line.startsWith('✗')) return C.red
-  return C.muted
+function lineClass(line: string): string | undefined {
+  if (line.startsWith('+')) return s.ok
+  if (line.startsWith('-')) return s.bad
+  if (line.startsWith('$')) return s.cmd
+  if (line.startsWith('✓')) return s.ok
+  if (line.startsWith('✗')) return s.bad
+  return undefined
 }
 
 function ToolBlock({ tc }: { tc: ToolCall }) {
-  const color = TOOL_COLOR[tc.kind]
   return (
-    <div className="my-[0.4rem] ml-[1.2rem]">
-      <div className="flex items-center gap-[0.35rem] mb-[0.25rem]">
-        <span className="text-[0.8rem]" style={{ color }}>⏺</span>
-        <span className="text-[0.82rem] font-mono" style={{ color }}>
-          {tc.label}
-        </span>
-        {!tc.done && (
-          <span className="text-[#6b7280] text-[0.75rem] animate-[pulse_1s_infinite]">
-            running…
-          </span>
-        )}
+    <div className={s.tool}>
+      <div className={s.toolHead}>
+        <span className={`${s.dot}${tc.done ? '' : ` ${s.run}`}`} aria-hidden="true" />
+        <span className={s.toolName}>{tc.label}</span>
+        {!tc.done && <span className={s.running}>running…</span>}
       </div>
       {tc.body.length > 0 && (
-        <div className="ml-4 border-l-2 border-[#1a1f2e] pl-3">
+        <div className={s.toolBody}>
           {tc.body.map((line, i) => (
-            <div key={i} className="font-mono text-[0.8rem] whitespace-pre" style={{ color: lineColor(line) }}>
+            <div key={i} className={lineClass(line)}>
               {line}
             </div>
           ))}
@@ -221,33 +190,25 @@ function ToolBlock({ tc }: { tc: ToolCall }) {
 
 function UserBubble({ msg }: { msg: Msg }) {
   return (
-    <div className="flex gap-[0.6rem] mt-4 mb-1">
-      <span className="text-[#00FF88] font-mono font-bold text-base leading-[1.6] select-none">
-        &gt;
-      </span>
-      <span className="text-[#e6e9ef] font-mono text-[0.92rem] leading-[1.6] whitespace-pre-wrap break-words">
-        {msg.text}
-      </span>
+    <div className={s.user}>
+      <span className={s.p} aria-hidden="true">&gt;</span>
+      <span className={s.t}>{msg.text}</span>
     </div>
   )
 }
 
 function AssistantBubble({ msg }: { msg: Msg }) {
   return (
-    <div className="mt-2 mb-4">
+    <div className={s.reply}>
       {/* tool calls first */}
       {msg.toolCalls?.map((tc, i) => <ToolBlock key={i} tc={tc} />)}
       {/* text */}
       {(msg.text || msg.streaming) && (
-        <div className="flex gap-[0.6rem] mt-[0.3rem]">
-          <span className="text-[#00FF88] font-mono text-[0.85rem] leading-[1.6] select-none mt-[0.05rem]">
-            ✦
-          </span>
-          <span className="text-[#e6e9ef] font-mono text-[0.88rem] leading-[1.65] whitespace-pre-wrap break-words">
+        <div className={s.say}>
+          <span className={s.p} aria-hidden="true">✦</span>
+          <span className={s.t}>
             {msg.text}
-            {msg.streaming && (
-              <span className="inline-block w-[0.5em] h-[1em] bg-[#e6e9ef] ml-px align-text-bottom animate-[blink_1s_step-end_infinite]" />
-            )}
+            {msg.streaming && <span className={s.caret} aria-hidden="true" />}
           </span>
         </div>
       )}
@@ -277,7 +238,9 @@ export default function TerminalChat() {
 
   /* auto-scroll to bottom */
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    /* scroll the log itself, not the window: the chat now sits inside the page */
+    const el = containerRef.current
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
   }, [messages])
 
   /* focus input on click anywhere */
@@ -417,107 +380,90 @@ export default function TerminalChat() {
     : '$0.0000'
 
   return (
-    <>
-      <style>{`
-        @keyframes blink {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0; }
-        }
-        @keyframes pulse {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.4; }
-        }
-      `}</style>
+    <div className={`c ${s.page}`}>
+      <div className={s.head}>
+        <span className="label"><Glyph />Terminal demo</span>
+        <h1 className="d-lg">Chat with <em className="s">Rayu</em></h1>
+      </div>
 
-      <div
-        className="flex flex-col h-[calc(100vh-56px)] bg-[#030507] font-['SF_Mono','Fira_Code','Fira_Mono','Cascadia_Code',Consolas,monospace]"
-        onClick={focusInput}
-      >
+      <div className={s.win}>
         {/* ── window chrome ── */}
-        <div className="flex items-center gap-[0.6rem] px-4 py-2 bg-[#0a0c10] border-b border-[#1a1f2e] select-none">
-          {/* traffic lights */}
-          <span className="w-3 h-3 rounded-full bg-[#ff5f57] inline-block" />
-          <span className="w-3 h-3 rounded-full bg-[#ffbd2e] inline-block" />
-          <span className="w-3 h-3 rounded-full bg-[#28ca42] inline-block" />
+        <div className={s.bar}>
+          <i aria-hidden="true" />
+          <i aria-hidden="true" />
+          <i aria-hidden="true" />
+          <span className={s.ttl}>rayu<span>~/project</span></span>
+          <span className="tag g">claude-sonnet-4-6</span>
+        </div>
 
-          <div className="flex-1 text-center">
-            <span className="text-[#6b7280] text-[0.78rem]">
-              rayu — ~/project
-            </span>
+        <div className={s.term} onClick={focusInput}>
+          {/* ── messages area ── */}
+          <div
+            ref={containerRef}
+            className={s.log}
+            role="log"
+            aria-live="polite"
+            aria-busy={busy}
+          >
+            {messages.map((msg) =>
+              msg.role === 'user' ? (
+                <UserBubble key={msg.id} msg={msg} />
+              ) : (
+                <AssistantBubble key={msg.id} msg={msg} />
+              ),
+            )}
+
+            {/* spinner when processing but no assistant msg yet */}
+            {busy && messages[messages.length - 1]?.role === 'user' && (
+              <div className={s.thinking}>
+                <span className={`${s.dot} ${s.run}`} aria-hidden="true" />
+                <span>thinking…</span>
+              </div>
+            )}
+
+            <div ref={bottomRef} />
           </div>
 
-          <span className="text-[0.73rem] text-[#00FF88] bg-[rgba(0,255,136,0.08)] border border-[rgba(0,255,136,0.2)] rounded px-[0.45rem] py-[0.1rem]">
-            claude-sonnet-4-6
-          </span>
-        </div>
+          {/* ── status bar ── */}
+          <div className={s.status}>
+            <span className={`${s.g} ${s.wide}`} aria-hidden="true">✦</span>
+            <span className={s.wide}>claude-sonnet-4-6</span>
+            <span className={`${s.sep} ${s.wide}`} aria-hidden="true">│</span>
+            <span>tokens: {tokenCount.toLocaleString()}</span>
+            <span className={s.sep} aria-hidden="true">│</span>
+            <span>cost: {costStr}</span>
+            <span className={s.fill} />
+            <span className={s.hint}>↑↓ history</span>
+            <span className={`${s.sep} ${s.hint}`} aria-hidden="true">│</span>
+            <span className={s.hint}>Enter to send</span>
+          </div>
 
-        {/* ── messages area ── */}
-        <div
-          ref={containerRef}
-          className="flex-1 overflow-y-auto px-6 py-3 flex flex-col [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[#232838] [&::-webkit-scrollbar-thumb]:rounded-[3px] [&::-webkit-scrollbar-thumb:hover]:bg-[#3a4060]"
-        >
-          {messages.map((msg) =>
-            msg.role === 'user' ? (
-              <UserBubble key={msg.id} msg={msg} />
-            ) : (
-              <AssistantBubble key={msg.id} msg={msg} />
-            ),
-          )}
-
-          {/* spinner when processing but no assistant msg yet */}
-          {busy && messages[messages.length - 1]?.role === 'user' && (
-            <div className="flex gap-2 items-center my-[0.4rem] text-[#6b7280] text-[0.82rem]">
-              <span className="animate-[pulse_0.8s_infinite]">⏺</span>
-              <span>thinking…</span>
-            </div>
-          )}
-
-          <div ref={bottomRef} />
-        </div>
-
-        {/* ── status bar ── */}
-        <div className="flex items-center gap-4 px-6 py-[0.3rem] bg-[#0a0c10] border-t border-[#1a1f2e] text-[0.72rem] text-[#6b7280] select-none">
-          <span className="text-[#00FF88]">✦</span>
-          <span>claude-sonnet-4-6</span>
-          <span className="text-[#1a1f2e]">│</span>
-          <span>tokens: {tokenCount.toLocaleString()}</span>
-          <span className="text-[#1a1f2e]">│</span>
-          <span>cost: {costStr}</span>
-          <span className="flex-1" />
-          <span>↑↓ history</span>
-          <span className="text-[#1a1f2e]">│</span>
-          <span>Enter to send</span>
-        </div>
-
-        {/* ── prompt input ── */}
-        <div
-          className="flex items-center gap-[0.6rem] pt-[0.6rem] pb-3 px-6 bg-[#030507] border-t border-[#1a1f2e]"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <span
-            className="font-bold text-base select-none transition-colors duration-200"
-            style={{ color: busy ? C.muted : C.green }}
+          {/* ── prompt input ── */}
+          <div
+            className={`${s.prompt}${busy ? ` ${s.busy}` : ''}`}
+            onClick={(e) => e.stopPropagation()}
           >
-            &gt;
-          </span>
-          <input
-            ref={inputRef}
-            autoFocus
-            disabled={busy}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={busy ? '' : 'Message Rayu… (/help /model /connect /clear)'}
-            className="flex-1 bg-transparent border-none font-[inherit] text-[0.92rem] p-0 outline-none caret-[#00FF88]"
-            style={{ color: busy ? C.muted : C.text }}
-          />
-          {busy && (
-            <span className="text-[#6b7280] text-[0.78rem] animate-[pulse_0.8s_infinite]">
-              working…
-            </span>
-          )}
+            <span className={s.p} aria-hidden="true">&gt;</span>
+            <input
+              ref={inputRef}
+              autoFocus
+              disabled={busy}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={busy ? '' : 'Message Rayu… (/help /model /connect /clear)'}
+              aria-label="Message Rayu"
+              className={s.input}
+            />
+            {busy && (
+              <span className={s.working}>
+                <span className={s.spin} aria-hidden="true" />
+                working…
+              </span>
+            )}
+          </div>
         </div>
       </div>
-    </>
+    </div>
   )
 }

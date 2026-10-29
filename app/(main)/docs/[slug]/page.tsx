@@ -1,9 +1,11 @@
 import React from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import DocsLayout from '../DocsLayout'
+import DocsLayout, { extractHeadings } from '../DocsLayout'
 import DocsRenderer from '../DocsRenderer'
-import { getDocs, getDocContent } from '../getDocs'
+import { getDocs, getDocContent, getSearchIndex } from '../getDocs'
+import { docGroup, docTitle } from '../docsNav'
+import { getLatestChangelogVersion } from '@/lib/version'
 
 interface PageProps {
   params: Promise<{
@@ -21,7 +23,8 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params
-  const doc = getDocs().find((item) => item.slug === slug)
+  const found = getDocs().find((item) => item.slug === slug)
+  const doc = found && { ...found, title: docTitle(found.slug, found.title) }
 
   if (!doc) {
     return {
@@ -53,9 +56,13 @@ export default async function DocSlugPage({ params }: PageProps) {
     notFound()
   }
 
+  const content = getDocContent(slug)
+  const index = getSearchIndex(docs, docTitle, docGroup, extractHeadings)
+
   return (
-    <DocsLayout docs={docs} activeSlug={slug}>
-      <DocsRenderer content={getDocContent(slug)} />
+    <DocsLayout docs={docs} activeSlug={slug} content={content} index={index} version={getLatestChangelogVersion()}>
+      {/* The page header shows the title, so the markdown's own H1 is hidden. */}
+      <DocsRenderer content={content} hideTitle />
     </DocsLayout>
   )
 }

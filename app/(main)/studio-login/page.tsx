@@ -4,6 +4,8 @@ export const dynamic = 'force-dynamic'
 import { signIn, useSession } from 'next-auth/react'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import AuthShell, { AuthLoading, ClientCard, Status, Steps, authStyles as s, type StepState } from '../_auth/AuthShell'
+import { AppWindow } from 'lucide-react'
 
 type Phase = 'loading' | 'invalid' | 'signin' | 'authorizing' | 'done' | 'error'
 
@@ -54,33 +56,59 @@ function StudioLoginInner() {
     })()
   }, [status, valid, state, redirectUri])
 
+  // Presentation only: map the existing phase to the progress list.
+  const steps = (p: Phase): { label: string; state: StepState }[] => {
+    const at = p === 'signin' ? 0 : p === 'authorizing' ? 1 : p === 'done' ? 2 : -1
+    return [
+      { label: 'Sign in with Google', state: at > 0 ? 'done' : at === 0 ? 'current' : 'todo' },
+      { label: 'Authorize Rayu Studio', state: at > 1 ? 'done' : at === 1 ? 'current' : 'todo' },
+      { label: 'Return to Rayu Studio', state: at === 2 ? 'current' : 'todo' },
+    ]
+  }
+
   return (
-    <main className="container">
-      <h1>Connect Rayu Studio</h1>
-      <div className="card mt-6">
-        {phase === 'loading' && <p>Checking your Rayu account…</p>}
-        {phase === 'invalid' && <p className="text-[var(--muted)]">This sign-in link is invalid or expired. Start again from Rayu Studio.</p>}
-        {phase === 'signin' && (
-          <>
-            <p>Sign in to RayuCode to continue to Studio. Your Google credentials stay on rayucode.com.</p>
-            <button className="btn mt-4" onClick={() => void signIn('google', { callbackUrl: window.location.href })}>
-              Sign in with Google
-            </button>
-          </>
-        )}
-        {phase === 'authorizing' && <p>Authorizing Rayu Studio…</p>}
-        {phase === 'done' && (
-          <>
-            <p>Returning to Rayu Studio…</p>
-            {redirectUrl && <a className="btn mt-4" href={redirectUrl}>Open Rayu Studio</a>}
-          </>
-        )}
-        {phase === 'error' && <p className="text-[#ff6b6b]">Sign-in failed: {error}</p>}
-      </div>
-    </main>
+    <AuthShell
+      eyebrow="Studio sign-in"
+      title="Connect Rayu Studio"
+      intro="Sign in to RayuCode to continue to Studio. Your Google credentials stay on rayucode.com."
+    >
+      <ClientCard icon={STUDIO_ICON} name="Rayu Studio" meta="studio.rayucode.com" />
+
+      {phase !== 'invalid' && phase !== 'error' && <Steps items={steps(phase)} />}
+
+      {phase === 'loading' && <Status tone="loading" title="Checking your Rayu account…" />}
+      {phase === 'invalid' && (
+        <Status tone="error" title="This sign-in link is invalid or expired">
+          Start again from Rayu Studio.
+        </Status>
+      )}
+      {phase === 'signin' && (
+        <button
+          type="button"
+          className={`hbtn hbtn-primary ${s.primary}`}
+          onClick={() => void signIn('google', { callbackUrl: window.location.href })}
+        >
+          Sign in with Google
+        </button>
+      )}
+      {phase === 'authorizing' && <Status tone="loading" title="Authorizing Rayu Studio…" />}
+      {phase === 'done' && (
+        <>
+          <Status tone="ok" title="Returning to Rayu Studio…" />
+          {redirectUrl && <a className={`hbtn hbtn-primary ${s.primary}`} href={redirectUrl}>Open Rayu Studio</a>}
+        </>
+      )}
+      {phase === 'error' && (
+        <Status tone="error" title="Sign-in failed" detail={error}>
+          Start again from Rayu Studio.
+        </Status>
+      )}
+    </AuthShell>
   )
 }
 
+const STUDIO_ICON = <AppWindow size={20} strokeWidth={1.6} aria-hidden="true" />
+
 export default function StudioLoginPage() {
-  return <Suspense fallback={<main className="container">Loading…</main>}><StudioLoginInner /></Suspense>
+  return <Suspense fallback={<AuthLoading title="Connect Rayu Studio" />}><StudioLoginInner /></Suspense>
 }

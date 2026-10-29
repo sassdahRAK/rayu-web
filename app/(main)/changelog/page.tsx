@@ -1,7 +1,9 @@
 import React from 'react'
 import fs from 'fs'
 import path from 'path'
+import Glyph from '../_home/Glyph'
 import DocsRenderer from '../docs/DocsRenderer'
+import s from '../docs/docs.module.css'
 
 export default function ChangelogPage() {
   let content = ''
@@ -21,10 +23,13 @@ export default function ChangelogPage() {
   }
 
   return (
-    <div className="relative z-[2] mx-auto max-w-[960px] px-10 py-16">
-      <div className="relative z-10">
-        <DocsRenderer content={content} />
-      </div>
-    </div>
+    <main className={s.single}>
+      <header className={s.pageHead}>
+        <span className="label"><Glyph kind="dots" />Changelog</span>
+        <h1 className="d-lg">What&rsquo;s <em className="s">new</em> in Rayu Code</h1>
+        <p className="lead">User-facing changes to the CLI and the VS Code extension, newest first.</p>
+      </header>
+      <DocsRenderer content={content} variant="changelog" />
+    </main>
   )
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Space_Grotesk, Inter, JetBrains_Mono } from 'next/font/google'
+import { Space_Grotesk, Inter, JetBrains_Mono, Instrument_Serif } from 'next/font/google'
 import './globals.css'
 
 /**
@@ -32,6 +32,19 @@ const mono = JetBrains_Mono({
   display: 'swap',
 })
 
+// Home page only: the one italic word in each headline (see DESIGN.md).
+const serif = Instrument_Serif({
+  subsets: ['latin'],
+  weight: '400',
+  style: 'italic',
+  variable: '--font-serif',
+  display: 'swap',
+})
+
+// Runs before first paint so the home page never flashes the wrong theme:
+// saved choice first, then the OS setting. Only the home page reads it today.
+const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("rayu-theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}})()`
+
 export const metadata: Metadata = {
   metadataBase: new URL('https://rayucode.com'),
   title: {
@@ -51,12 +64,14 @@ export default function WebLayout({
 }: {
   children: React.ReactNode
 }) {
-  // DESIGN.md specifies a dark-only canvas; there is no [data-theme] selector
-  // in globals.css and no light mode, so the former pre-hydration theme
-  // bootstrap script was dead code and has been removed.
+  // The home page has light and dark themes keyed on <html data-theme>; the
+  // rest of the site is still dark-only and ignores the attribute.
   return (
-    <html lang="en">
-      <body className={`${display.variable} ${sans.variable} ${mono.variable}`}>{children}</body>
+    <html lang="en" data-theme="light" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
+      <body className={`${display.variable} ${sans.variable} ${mono.variable} ${serif.variable}`}>{children}</body>
     </html>
   )
 }

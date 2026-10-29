@@ -8,6 +8,7 @@ import { apiUrl } from '@/lib/config'
 import { persistRayuSession, type RayuSession, type TransientExchangeFields } from '@/lib/useRayuToken'
 import { stashReferralClaimable } from '@/lib/referralClaimFlag'
 import { useReferralPreview } from '@/lib/useReferralPreview'
+import AuthShell, { AuthLoading, Icon, authStyles as s } from '../_auth/AuthShell'
 
 // Persists the ?ref= invite code across navigation and the Google OAuth
 // round-trip (the code must survive leaving the site and coming back).
@@ -92,68 +93,81 @@ function SignUpInner() {
   }, [status, session, router, refReady])
 
   return (
-    <main className="relative z-[2] mx-auto max-w-[1200px] px-10 py-16 !max-w-[420px] mt-16">
-      <div className="relative overflow-hidden bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-6 [transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1),border-color_0.3s_ease,box-shadow_0.3s_ease] hover:-translate-y-[3px] hover:border-[var(--border-bright)] hover:shadow-[0_10px_30px_rgba(0,255,136,0.05)] before:content-[''] before:absolute before:top-0 before:left-0 before:right-0 before:h-0.5 before:bg-[var(--green)] before:origin-center before:[transform:scaleX(0)] before:[transition:transform_0.3s_cubic-bezier(0.16,1,0.3,1)] hover:before:[transform:scaleX(1)]">
-        <h1 className="mb-6">Create your Rayu account</h1>
-
-        {refStatus === 'valid' && (
-          <div className="mb-6 px-[0.9rem] py-[0.7rem] border border-[var(--border-bright)] rounded-md bg-[var(--green-glow)] text-[0.88rem]">
+    <AuthShell
+      title="Create your Rayu Code account"
+      intro="Sign up with Google. Free credits are added to your balance, and the account works in the CLI, VS Code and Rayu Studio."
+    >
+      {refStatus === 'valid' && (
+        <div className={s.note}>
+          <Icon name="gift" />
+          <div>
             {referrerName ? (
               <>
-                Invited by <strong>{referrerName}</strong> — you&apos;ll get free credits when you
+                Invited by <strong>{referrerName}</strong>. You&apos;ll get free credits when you
                 sign up.
               </>
             ) : (
               'Referral code applied'
             )}
           </div>
-        )}
+        </div>
+      )}
 
-        <button
-          className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-5 py-2.5 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center w-full mb-6 shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out]"
-          onClick={() => void signIn('google', { callbackUrl: '/dashboard' })}
-          disabled={loading}
-        >
-          Sign up with Google
-        </button>
-
+      <div className={s.field}>
+        <label className={s.fieldLabel} htmlFor="referral-code">
+          Referral code <span>(optional)</span>
+        </label>
         <input
+          id="referral-code"
           type="text"
-          placeholder="Referral code (optional)"
+          placeholder="Paste an invite code"
           aria-label="Referral code (optional)"
+          aria-describedby="referral-hint"
           value={refInput}
           onChange={(e) => setRefInput(e.target.value.toUpperCase())}
           autoComplete="off"
           spellCheck={false}
-          className="w-full px-[0.9rem] py-[0.7rem] mb-3 bg-[var(--bg3)] text-[var(--text)] border border-[var(--border)] rounded-md outline-none focus:border-[var(--green)]"
+          className={s.input}
         />
-        {refStatus === 'valid' && (
-          <p className="text-[0.85rem] text-[var(--green)] mb-3">
-            {referrerName ? (
-              <>
-                Invited by <strong>{referrerName}</strong>
-              </>
-            ) : (
-              'Referral code applied'
-            )}
-          </p>
-        )}
-        {refStatus === 'invalid' && (
-          <p className="text-[0.85rem] text-[var(--muted)] mb-3">Code not recognized</p>
-        )}
-        {error && <p className="text-[var(--red)] text-[0.9rem] mb-3">{error}</p>}
-
-        <p className="mt-4 text-[0.9rem] opacity-70">
-          Already have an account? <Link href="/sign-in">Sign in</Link>.
+        <p id="referral-hint" className={`${s.hint}${refStatus === 'valid' ? ` ${s.ok}` : ''}`} aria-live="polite">
+          {refStatus === 'valid' && (
+            <>
+              <Icon name="check" size={14} />
+              {referrerName ? (
+                <>
+                  Invited by <strong>{referrerName}</strong>
+                </>
+              ) : (
+                'Referral code applied'
+              )}
+            </>
+          )}
+          {refStatus === 'invalid' && 'Code not recognized'}
         </p>
       </div>
-    </main>
+
+      <button
+        type="button"
+        className={`hbtn hbtn-primary ${s.primary}`}
+        onClick={() => void signIn('google', { callbackUrl: '/dashboard' })}
+        disabled={loading}
+        aria-busy={loading}
+      >
+        {loading ? 'Creating your account…' : 'Sign up with Google'}
+      </button>
+
+      {error && <p className={s.errorLine} role="alert">{error}</p>}
+
+      <p className={s.alt}>
+        Already have an account? <Link href="/sign-in">Sign in</Link>
+      </p>
+    </AuthShell>
   )
 }
 
 export default function SignUpPage() {
   return (
-    <Suspense fallback={<main className="container">Loading…</main>}>
+    <Suspense fallback={<AuthLoading title="Create your Rayu Code account" />}>
       <SignUpInner />
     </Suspense>
   )

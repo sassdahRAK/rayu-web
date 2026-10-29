@@ -1,11 +1,15 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import Link from 'next/link'
+import { useEffect, useState } from 'react'
 import Image from 'next/image'
-import GithubStars from './GithubStars'
-import NavAuth from './NavAuth'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { useSession } from 'next-auth/react'
+import { Moon, Sun } from 'lucide-react'
 import { homeLink, hasStoredSession, HOME_PATH } from '@/lib/homeNavigation'
+import ProductMenu, { PRODUCT_ITEMS } from './ProductMenu'
+import AccountMenu from './AccountMenu'
+import '../_site/site.css'
 
 interface SiteChromeProps {
   children: React.ReactNode
@@ -36,18 +40,32 @@ const SOCIAL_LINKS: { label: string; href: string; d: string }[] = [
   },
 ]
 
-/** Telegram community & support destinations shown in the footer. */
-const TELEGRAM_COMMUNITY_URL = 'https://t.me/rayu_code'
-const TELEGRAM_SUPPORT_HANDLE = '@rayucode'
-const TELEGRAM_SUPPORT_URL = 'https://t.me/rayucode'
+/** Section anchors only exist on the home page; elsewhere they link back to it. */
+const NAV = [
+  { href: '/#models', label: 'Models' },
+  { href: '/plans', label: 'Pricing' },
+  { href: '/docs', label: 'Docs' },
+  { href: '/changelog', label: 'Changelog' },
+]
 
 /**
- * Marketing site header + footer, wrapped around every page.
- * Features a clean, responsive header with dynamic versioning based on CHANGELOG.md.
+ * Public-site chrome: the glass nav and footer around every (main) page, and
+ * the `.rs` root that scopes the shared design tokens in ../_site/site.css.
+ * Sign-in, CLI/VS Code login, Studio login and the docs render their own
+ * full-screen layout, so they get the root and tokens but no nav or footer.
  */
 export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeProps) {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const pathname = usePathname()
+  const isHome = pathname === HOME_PATH
+  // Auth pages and the docs app draw their own full-screen frame: no site nav or footer.
+  const bare = /^\/(sign-in|sign-up|cli-login|vscode-login|studio-login|docs)(\/|$)/.test(pathname ?? '')
+  const { data: session, status } = useSession()
+  const signedIn = status === 'authenticated' && !!session?.user
+
   const [currentVersion, setCurrentVersion] = useState(version)
+  const [scrolled, setScrolled] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [theme, setTheme] = useState<'light' | 'dark'>('light')
   /**
    * The logo's target. Canonical `/` by default — signed-out visitors and
    * crawlers must see the plain homepage link — and only switched to the
@@ -61,379 +79,139 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
     // Client-only read: on the server there is no localStorage, so the first
     // paint and the SSR HTML both carry the canonical link.
     if (hasStoredSession()) setLogoHref(homeLink())
+    setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
+    const onScroll = () => setScrolled(window.scrollY > 8)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
   useEffect(() => {
-    if (version) {
-      setCurrentVersion(version)
-    }
+    if (version) setCurrentVersion(version)
     fetch('/api/version')
-      .then(res => res.json())
-      .then(data => {
-        if (data?.version) setCurrentVersion(data.version)
-      })
+      .then((res) => res.json())
+      .then((data) => { if (data?.version) setCurrentVersion(data.version) })
       .catch(() => {})
   }, [version])
 
+  useEffect(() => { setMenu(false) }, [pathname])
+
+  /* Reveal on scroll for any `.rv` element on the page; content stays visible without JS. */
+  useEffect(() => {
+    const root = document.querySelector('.rs')
+    if (!root) return
+    root.classList.add('rv-on')
+    const io = new IntersectionObserver(
+      (es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }),
+      { threshold: 0.15 },
+    )
+    root.querySelectorAll('.rv:not(.in)').forEach((n) => io.observe(n))
+    return () => io.disconnect()
+  }, [pathname])
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    document.documentElement.dataset.theme = next
+    try { localStorage.setItem('rayu-theme', next) } catch { /* storage unavailable */ }
+    setTheme(next)
+  }
+
+  const isActive = (href: string) => !href.startsWith('/#') && (pathname === href || pathname?.startsWith(`${href}/`))
+
   return (
-    <div className="site min-h-screen flex flex-col bg-[var(--canvas)] text-[var(--ink)]">
-      {/* Main Sticky Navbar */}
-      <header className="sticky top-0 z-50 w-full bg-[rgba(16,16,16,0.95)] backdrop-blur-xl border-b border-[#262626] shadow-[0_4px_30px_rgba(0,0,0,0.6)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          {/* Left: Brand + Dynamic Version */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-            {/* Canonical "/" for everyone; the ?stay=1 opt-out is applied only
-                once a stored session is known (see logoHref) so a crawler or a
-                signed-out visitor never gets a query-string homepage link. */}
-            <Link href={logoHref} className="flex items-center gap-2.5 group">
-              <div className="relative w-8 h-8 rounded-[6px] overflow-hidden border border-[var(--hairline)] bg-[var(--canvas-3)] p-0.5 group-hover:border-[rgba(0,217,146,0.6)] group-hover:shadow-[0_0_12px_rgba(0,217,146,0.25)] transition-all">
-                <Image
-                  src="/rayucode-logo.png"
-                  alt="RAYU"
-                  width={28}
-                  height={28}
-                  className="w-full h-full object-cover rounded-[4px]"
-                  priority
-                />
-              </div>
-              <span className="font-mono font-bold text-lg tracking-[0.06em] text-white group-hover:text-[var(--primary)] transition-colors">
-                RAYU
-              </span>
-            </Link>
-
-            {/* Dynamic Version Badge linking to Changelog — hidden below 420px
-                so the brand row never overflows the smallest phones (the
-                version still appears in the mobile menu's Changelog link). */}
-            <Link
-              href="/changelog"
-              className="hidden min-[420px]:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[var(--canvas-3)] hover:bg-[#202020] border border-[var(--hairline)] hover:border-[rgba(0,217,146,0.5)] transition-all text-xs font-mono text-[var(--mute)] hover:text-[var(--primary)] group/ver"
-              title={`Rayu ${currentVersion} — Click to view Changelog`}
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--primary)] shadow-[0_0_6px_var(--primary)] animate-pulse" />
-              <span className="font-medium text-[11px] text-[var(--body)] group-hover/ver:text-[var(--primary)] transition-colors">
-                {currentVersion}
-              </span>
-            </Link>
-          </div>
-
-          {/* Center: Desktop Navigation Links (Only Models, Install, Pricing, Docs, Changelog) —
-              lg+ only: at md the row (brand + nav + GitHub stars + auth) exceeds the
-              viewport and pushes page-level horizontal scroll, so md–lg uses the
-              hamburger menu instead. */}
-          <nav className="hidden lg:flex items-center gap-1">
-            <Link
-              href="/#models"
-              className="px-3.5 py-1.5 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-white/[0.04] transition-colors"
-            >
-              Models
-            </Link>
-            <Link
-              href="/download"
-              className="px-3.5 py-1.5 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-white/[0.04] transition-colors"
-            >
-              Install
-            </Link>
-            <Link
-              href="/plans"
-              className="px-3.5 py-1.5 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-white/[0.04] transition-colors"
-            >
-              Pricing
-            </Link>
-            <Link
-              href="/docs"
-              className="px-3.5 py-1.5 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-white/[0.04] transition-colors"
-            >
-              Docs
-            </Link>
-            <Link
-              href="/changelog"
-              className="px-3.5 py-1.5 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-white/[0.04] transition-colors"
-            >
-              Changelog
-            </Link>
-          </nav>
-
-          {/* Right: Actions */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="hidden sm:flex items-center">
-              <GithubStars />
+    <div className="rs">
+      {!bare && (
+        <div className={`hnav-shell${scrolled ? ' scrolled' : ''}${menu ? ' open' : ''}`}>
+          <nav className="hnav" aria-label="Main">
+            <div className="brand">
+              {/* Canonical "/" for everyone; the ?stay=1 opt-out is applied only
+                  once a stored session is known (see logoHref). */}
+              <Link className="mark" href={logoHref} aria-label="Rayu Code home">
+                <Image className="logo" src="/rayu-fox.png" width={28} height={28} alt="" priority />Rayu Code
+              </Link>
+              <Link className="ver" href="/changelog" title="Latest release notes">{currentVersion}</Link>
             </div>
-            <div className="hidden sm:block h-4 w-px bg-[var(--hairline)]" />
-            <NavAuth />
-
-            {/* Mobile Hamburger Button */}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="h-9 w-9 flex items-center justify-center rounded-[6px] text-[var(--body)] hover:text-white hover:bg-[var(--canvas-3)] transition-colors lg:hidden border border-[var(--hairline)] cursor-pointer"
-              aria-label="Toggle navigation menu"
-            >
-              {mobileMenuOpen ? (
-                <svg className="w-4 h-4 text-[var(--primary)]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
+            <ul>
+              <li><ProductMenu pathname={pathname} /></li>
+              {NAV.map((n) => (
+                <li key={n.label}>
+                  <Link href={n.href} aria-current={isActive(n.href) ? 'page' : undefined}>{n.label}</Link>
+                </li>
+              ))}
+            </ul>
+            <div className="r">
+              <button className="icon-btn theme-btn" type="button" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
+                <Sun className="sun" size={17} strokeWidth={1.6} aria-hidden="true" />
+                <Moon className="moon" size={17} strokeWidth={1.6} aria-hidden="true" />
+              </button>
+              {signedIn ? (
+                <AccountMenu user={session.user!} />
               ) : (
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
+                <Link className="hbtn hbtn-white" href="/sign-in">Sign in</Link>
               )}
-            </button>
+              <Link className="hbtn hbtn-primary" href="/download">Install</Link>
+              <button className="icon-btn menu-btn" type="button" aria-label="Open menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><span /></button>
+            </div>
+          </nav>
+          <div className="drawer">
+            <div className="drawer-group">Product</div>
+            {PRODUCT_ITEMS.map((item) => {
+              const Icon = item.icon
+              return (
+                <Link key={item.title} href={item.href} className="drawer-item">
+                  <Icon size={17} strokeWidth={1.6} aria-hidden="true" />
+                  <span><b>{item.title}</b><small>{item.line}</small></span>
+                </Link>
+              )
+            })}
+            <div className="drawer-group">Rayu Code</div>
+            {NAV.map((n) => <Link key={n.label} href={n.href}>{n.label === 'Changelog' ? `Changelog ${currentVersion}` : n.label}</Link>)}
+            <Link href={signedIn ? '/dashboard' : '/sign-in'}>{signedIn ? 'Dashboard' : 'Sign in'}</Link>
           </div>
         </div>
+      )}
 
-        {/* Mobile Dropdown Panel */}
-        {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-[#262626] bg-[rgba(16,16,16,0.98)] backdrop-blur-2xl shadow-2xl px-4 py-4 space-y-4 animate-in fade-in slide-in-from-top-2 duration-150">
-            <div className="flex flex-col space-y-1">
-              <Link
-                href="/#models"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3.5 py-2 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-[var(--canvas-3)] transition-colors"
-              >
-                Models
-              </Link>
-              <Link
-                href="/download"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3.5 py-2 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-[var(--canvas-3)] transition-colors"
-              >
-                Install
-              </Link>
-              <Link
-                href="/plans"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3.5 py-2 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-[var(--canvas-3)] transition-colors"
-              >
-                Pricing
-              </Link>
-              <Link
-                href="/docs"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3.5 py-2 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-[var(--canvas-3)] transition-colors"
-              >
-                Docs
-              </Link>
-              <Link
-                href="/changelog"
-                onClick={() => setMobileMenuOpen(false)}
-                className="px-3.5 py-2 rounded-[6px] text-sm font-medium text-[var(--body)] hover:text-white hover:bg-[var(--canvas-3)] transition-colors flex items-center justify-between"
-              >
-                <span>Changelog</span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[var(--canvas-3)] text-[var(--primary)] border border-[var(--hairline)]">
-                  {currentVersion}
-                </span>
-              </Link>
-            </div>
+      <div className={`rs-main${isHome || bare ? ' flush' : ''}`}>{children}</div>
 
-            <div className="pt-3 border-t border-[#262626] flex items-center justify-between gap-3 sm:hidden">
-              <div className="w-full flex justify-center">
-                <GithubStars />
-              </div>
-            </div>
-
-            {/* Social + Telegram (mirrors the footer) */}
-            <div className="pt-3 border-t border-[#262626] space-y-3">
-              <div className="flex items-center gap-2.5">
-                {SOCIAL_LINKS.map((s) => (
-                  <a
-                    key={s.label}
-                    href={s.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={`Rayu on ${s.label}`}
-                    title={s.label}
-                    className="w-9 h-9 flex items-center justify-center rounded-[6px] border border-[var(--hairline)] bg-[var(--canvas-3)] text-[var(--body)] hover:text-[var(--primary)] hover:border-[rgba(0,217,146,0.5)] transition-all"
-                  >
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
-                      <path d={s.d} />
-                    </svg>
-                  </a>
-                ))}
-              </div>
-              <ul className="space-y-1.5 text-sm text-[var(--body)]">
-                <li>
-                  Join the community:{' '}
-                  <a
-                    href={TELEGRAM_COMMUNITY_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[var(--primary)] hover:underline font-medium"
-                    onClick={() => setMobileMenuOpen(false)}
-                  >
-                    @rayu_code
-                  </a>
-                </li>
-                <li>
-                  Support:{' '}
-                  <a
-                    href={TELEGRAM_SUPPORT_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[var(--primary)] hover:underline font-medium"
-                    onClick={() => setMobileMenuOpen(false)}
-                  >
-                    {TELEGRAM_SUPPORT_HANDLE}
-                  </a>
-                </li>
-              </ul>
-            </div>
-          </div>
-        )}
-      </header>
-
-      {/* Main Page Content */}
-      <div className="flex-1">
-        {children}
-      </div>
-
-      {/* Engineering Footer */}
-      <footer className="w-full border-t border-[var(--hairline)] bg-[var(--canvas)] pt-16 pb-12 mt-24 text-[var(--mute)]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-[var(--hairline)]">
-            {/* Brand & Mission */}
-            <div className="lg:col-span-2 space-y-4">
-              <div className="flex items-center gap-3">
-                <Image
-                  src="/rayucode-logo.png"
-                  alt="RAYU Code"
-                  width={32}
-                  height={32}
-                  className="rounded-lg border border-[var(--hairline)]"
-                />
-                <span className="font-mono font-bold text-lg tracking-wider text-white">
-                  RAYU CODE
-                </span>
-              </div>
-              <p className="text-sm text-[var(--body)] max-w-sm leading-relaxed">
-                The autonomous multi-provider AI coding agent built for software engineering teams.
-                Orchestrate 20+ LLMs, 600+ MCP tools, and deterministic shell workflows with zero telemetry retention.
-              </p>
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[6px] bg-[var(--canvas-soft)] border border-[var(--hairline)] text-xs font-mono text-[var(--primary)]">
-                <span className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse" />
-                All Systems Operational &middot; 99.9% Uptime
-              </div>
-
-              {/* Follow us on social media */}
-              <div className="space-y-3 pt-3">
-                <h4 className="font-mono text-xs uppercase tracking-[2px] text-white font-semibold">
-                  Follow Us
-                </h4>
-                <div className="flex items-center gap-2.5">
+      {!bare && (
+        <footer>
+          <div className="c">
+            <div className="fgrid">
+              <div>
+                <Link className="mark" href={logoHref}><Image className="logo" src="/rayu-fox.png" width={28} height={28} alt="" />Rayu Code</Link>
+                <p>An AI coding agent for the terminal and VS Code. Assign a model to each job, on one credit balance or your own keys.</p>
+                <div className="socials">
                   {SOCIAL_LINKS.map((s) => (
-                    <a
-                      key={s.label}
-                      href={s.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label={`Rayu on ${s.label}`}
-                      title={s.label}
-                      className="w-9 h-9 flex items-center justify-center rounded-[6px] border border-[var(--hairline)] bg-[var(--canvas-3)] text-[var(--body)] hover:text-[var(--primary)] hover:border-[rgba(0,217,146,0.5)] hover:shadow-[0_0_12px_rgba(0,217,146,0.25)] transition-all"
-                    >
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
-                        <path d={s.d} />
-                      </svg>
+                    <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={`Rayu on ${s.label}`} title={s.label}>
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d={s.d} /></svg>
                     </a>
                   ))}
                 </div>
-
-                {/* Telegram — community group + support handle */}
-                <ul className="space-y-1.5 pt-1 text-sm text-[var(--body)]">
-                  <li>
-                    Join the community:{' '}
-                    <a
-                      href={TELEGRAM_COMMUNITY_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[var(--primary)] hover:underline font-medium"
-                    >
-                      @rayu_code
-                    </a>
-                  </li>
-                  <li>
-                    Support:{' '}
-                    <a
-                      href={TELEGRAM_SUPPORT_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[var(--primary)] hover:underline font-medium"
-                    >
-                      {TELEGRAM_SUPPORT_HANDLE}
-                    </a>
-                  </li>
-                </ul>
+              </div>
+              <div><div className="fh">Product</div>
+                <Link className="l" href="/download">Install</Link>
+                <a className="l" href="https://marketplace.visualstudio.com/items?itemName=RayuCode.rayucode">VS Code extension</a>
+                <a className="l" href="https://studio.rayucode.com">Rayu Studio</a>
+                <a className="l" href="https://github.com/Choeng-Rayu/rayu-cli">GitHub</a>
+              </div>
+              <div><div className="fh">Pricing</div>
+                <Link className="l" href="/plans">Plans</Link>
+                <Link className="l" href="/models">Models and rates</Link>
+                <Link className="l" href="/docs/19-credits-and-limits">Credits and limits</Link>
+              </div>
+              <div><div className="fh">Resources</div>
+                <Link className="l" href="/docs">Docs</Link>
+                <Link className="l" href="/changelog">Changelog</Link>
+                <a className="l" href="https://t.me/rayu_code">Telegram community</a>
+                <a className="l" href="https://t.me/rayucode">Support @rayucode</a>
+                <Link className="l" href="/terms">Terms</Link>
               </div>
             </div>
-
-            {/* Product Column */}
-            <div className="space-y-3">
-              <h4 className="font-mono text-xs uppercase tracking-[2px] text-white font-semibold">Product</h4>
-              <ul className="space-y-2 text-sm text-[var(--body)]">
-                <li><Link href="/download" className="hover:text-white transition-colors">Install CLI &amp; VS Code Extension</Link></li>
-                <li><Link href="/#features" className="hover:text-white transition-colors">Features</Link></li>
-                <li><Link href="/#architecture" className="hover:text-white transition-colors">Architecture</Link></li>
-                <li><Link href="/#models" className="hover:text-white transition-colors">Supported Models</Link></li>
-                <li><Link href="/#benchmarks" className="hover:text-white transition-colors">Benchmarks</Link></li>
-                <li><Link href="/plans" className="hover:text-white transition-colors">Pricing &amp; Plans</Link></li>
-              </ul>
-            </div>
-
-            {/* Resources Column */}
-            <div className="space-y-3">
-              <h4 className="font-mono text-xs uppercase tracking-[2px] text-white font-semibold">Developers</h4>
-              <ul className="space-y-2 text-sm text-[var(--body)]">
-                <li><Link href="/docs" className="hover:text-white transition-colors">Documentation</Link></li>
-                <li><Link href="/docs/15-api-keys" className="hover:text-white transition-colors">API Keys &amp; SDK</Link></li>
-                <li><Link href="/changelog" className="hover:text-white transition-colors">Release Notes</Link></li>
-                <li>
-                  <a
-                    href="https://marketplace.visualstudio.com/items?itemName=RayuCode.rayucode"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-white transition-colors"
-                  >
-                    VS Code Marketplace
-                  </a>
-                </li>
-                <li><a href="https://modelcontextprotocol.io" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">MCP Protocol</a></li>
-                <li><a href="https://github.com/Choeng-Rayu/rayu-cli" target="_blank" rel="noopener noreferrer" className="hover:text-white transition-colors">GitHub Repository</a></li>
-              </ul>
-            </div>
-
-            {/* Legal & Trust Column */}
-            <div className="space-y-3">
-              <h4 className="font-mono text-xs uppercase tracking-[2px] text-white font-semibold">Trust &amp; Legal</h4>
-              <ul className="space-y-2 text-sm text-[var(--body)]">
-                <li><span className="text-[var(--mute)]">Zero Code Retention</span></li>
-                <li><span className="text-[var(--mute)]">Air-Gapped Local Mode</span></li>
-                <li><a href="#" className="hover:text-white transition-colors">Privacy Policy</a></li>
-                <li><a href="/terms" className="hover:text-white transition-colors">Local Payment Terms</a></li>
-                <li><span className="text-[var(--primary)] font-mono text-xs">MIT Licensed Core</span></li>
-              </ul>
-            </div>
+            <div className="giant" aria-hidden="true">rayu<span>.</span></div>
+            <div className="legal"><span>© {new Date().getFullYear()} Rayu Code</span><span>Made in Cambodia</span></div>
           </div>
-
-          {/* Bottom Bar */}
-          <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs font-mono text-[var(--mute)]">
-            <div>
-              &copy; {new Date().getFullYear()} RAYU Inc. Built by software engineers for software engineers.
-            </div>
-            <div className="flex items-center gap-6">
-              <span>Open Source under MIT</span>
-              <a
-                href="https://github.com/Choeng-Rayu/rayu-cli"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[var(--body)] hover:text-[var(--primary)] transition-colors flex items-center gap-1.5"
-              >
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-                  <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
-                </svg>
-                GitHub
-              </a>
-            </div>
-          </div>
-        </div>
-      </footer>
+        </footer>
+      )}
     </div>
   )
 }

@@ -1,0 +1,485 @@
+/*
+ * Auth frame for /sign-in, /sign-up, /cli-login, /vscode-login and
+ * /studio-login. SiteChrome renders the .rs root (tokens) with no nav or
+ * footer on these routes, so this module draws the whole page: logo, card,
+ * footer line. Tokens only; see DESIGN.md and app/(main)/_site/site.css.
+ */
+
+.page {
+  position: relative;
+  flex: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px 20px 28px;
+  isolation: isolate;
+}
+
+/* Faint dot field, same pattern as the home stage areas, fading out at the edges. */
+.page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(var(--dot) 1px, transparent 1.2px) 0 0 / 10px 10px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 42%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 42%, #000 30%, transparent 100%);
+  pointer-events: none;
+}
+
+.top {
+  display: flex;
+  justify-content: center;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 17px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  transition: background-color 0.15s;
+}
+
+.brand:hover {
+  background: var(--hover);
+}
+
+.logo {
+  display: block;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.center {
+  flex: 1;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 0;
+}
+
+.card {
+  width: 100%;
+  max-width: 420px;
+  padding: 32px;
+  border-radius: 18px;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 1px 2px rgba(var(--sh), 0.05), 0 24px 48px -32px rgba(var(--sh), var(--sh-a));
+}
+
+.eyebrow {
+  margin-bottom: 14px;
+}
+
+.title {
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.intro {
+  margin-top: 10px;
+  color: var(--body);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.body {
+  margin-top: 24px;
+  display: grid;
+  gap: 16px;
+}
+
+/* .page > .foot outranks site.css's `.rs footer` (border, padding, margin). */
+.page > .foot {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+}
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 16px;
+  color: var(--muted);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+.foot a {
+  color: var(--body);
+  border-radius: 4px;
+  text-decoration: underline;
+  text-decoration-color: var(--hairline-strong);
+  text-underline-offset: 3px;
+}
+
+.foot a:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+
+/* ---------- Actions ---------- */
+
+.primary {
+  width: 100%;
+  height: 44px;
+  font-size: 15px;
+}
+
+.primary:disabled,
+.primary[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+  transform: none;
+}
+
+.alt {
+  margin-top: 4px;
+  padding-top: 18px;
+  border-top: 1px solid var(--hairline-soft);
+  color: var(--body);
+  font-size: 14px;
+}
+
+.alt a,
+.inlineLink {
+  color: var(--primary-text);
+  font-weight: 500;
+  border-radius: 4px;
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s;
+}
+
+.alt a:hover,
+.inlineLink:hover {
+  text-decoration-color: currentColor;
+}
+
+/* ---------- Form field ---------- */
+
+.field {
+  display: grid;
+  gap: 8px;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  letter-spacing: 0;
+}
+
+.fieldLabel span {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.input {
+  width: 100%;
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--canvas-soft);
+  color: var(--ink);
+  font: 400 14px/1 var(--mono);
+  letter-spacing: 0.04em;
+  outline: none;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.input::placeholder {
+  color: var(--muted);
+  letter-spacing: 0;
+  font-family: var(--sans);
+}
+
+.input:hover {
+  border-color: var(--muted);
+}
+
+.input:focus-visible {
+  border-color: var(--primary);
+  background: var(--card);
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 18px;
+  font-size: 13px;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+
+.hint.ok {
+  color: var(--primary-text);
+}
+
+/* ---------- Referral note ---------- */
+
+.note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--primary-tint);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--primary-text);
+}
+
+.note strong {
+  font-weight: 600;
+}
+
+/* ---------- Client being paired ---------- */
+
+.client {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: var(--canvas-soft);
+}
+
+.clientIcon {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  color: var(--ink);
+}
+
+.clientName {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.clientMeta {
+  margin-top: 3px;
+  font: 400 12px/1.3 var(--mono);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+/* ---------- Steps ---------- */
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 14px;
+  color: var(--muted);
+  letter-spacing: 0;
+}
+
+.stepDot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--hairline-strong);
+  font: 500 11px/1 var(--mono);
+  color: var(--muted);
+  background: var(--card);
+}
+
+.step[data-state="current"] {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.step[data-state="current"] .stepDot {
+  border-color: var(--primary);
+  color: var(--primary-text);
+  background: var(--primary-tint);
+}
+
+.step[data-state="done"] {
+  color: var(--body);
+}
+
+.step[data-state="done"] .stepDot {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* ---------- Status block ---------- */
+
+.status {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--hairline);
+  background: var(--canvas-soft);
+}
+
+.statusIcon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--body);
+  background: var(--card);
+  border: 1px solid var(--hairline);
+}
+
+.statusTitle {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.statusText {
+  margin-top: 4px;
+  color: var(--body);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.statusText code {
+  font-size: 12.5px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--card);
+  border: 1px solid var(--hairline-soft);
+  color: var(--ink);
+}
+
+.statusDetail {
+  margin-top: 8px;
+  font: 400 12px/1.45 var(--mono);
+  letter-spacing: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.status[data-tone="ok"] {
+  border-color: var(--primary-line);
+  background: var(--primary-tint);
+}
+
+.status[data-tone="ok"] .statusIcon {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+/* Error: #cf2d56 is the system's only error colour. On the dark card it falls
+   below 4.5:1, so dark mode mixes it toward --ink for text (about 5.8:1). */
+.status[data-tone="error"] {
+  --err: #cf2d56;
+  border-color: var(--err);
+  background: var(--card);
+}
+
+:global([data-theme="dark"]) .status[data-tone="error"] {
+  --err: color-mix(in srgb, #cf2d56 60%, var(--ink));
+}
+
+.status[data-tone="error"] .statusTitle {
+  color: var(--err);
+}
+
+.status[data-tone="error"] .statusIcon {
+  color: var(--err);
+  border-color: var(--err);
+}
+
+.errorLine {
+  color: #cf2d56;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+:global([data-theme="dark"]) .errorLine {
+  color: color-mix(in srgb, #cf2d56 60%, var(--ink));
+}
+
+.spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--hairline-strong);
+  border-top-color: var(--primary);
+  animation: auth-spin 0.8s linear infinite;
+}
+
+@keyframes auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 480px) {
+  .page {
+    padding: 24px 16px 20px;
+  }
+
+  .center {
+    padding: 28px 0;
+  }
+
+  .card {
+    padding: 24px 20px;
+    border-radius: 16px;
+  }
+
+  .title {
+    font-size: 23px;
+  }
+}
