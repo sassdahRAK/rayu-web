@@ -92,6 +92,102 @@ const PLAN_FEATURES: Record<string, PricingFeature[]> = {
   ],
 }
 
+/**
+ * Comparison table rows, from public/docs/18-subscription-plans.md ("Plan
+ * comparison" and "Feature access by plan"). Values are the seeded defaults;
+ * credits come from the live plan limits when the API provides them.
+ */
+type Cell = boolean | string
+interface CompareRow { label: string; cells: Record<string, Cell> }
+const COMPARE: { group: string; rows: CompareRow[] }[] = [
+  {
+    group: 'Usage',
+    rows: [
+      { label: 'Hosted credits a month', cells: { free: false, basic: '15,000', pro: '50,000', pro_plus: '115,000', max: '300,000' } },
+      { label: 'Weekly budget', cells: { free: false, basic: '3,750', pro: '12,500', pro_plus: '28,750', max: '75,000' } },
+      { label: 'Daily turns', cells: { free: '50 a day', basic: 'No cap', pro: 'No cap', pro_plus: 'No cap', max: 'No cap' } },
+      { label: 'Top-up credits', cells: { free: false, basic: true, pro: true, pro_plus: true, max: true } },
+      { label: 'Your own API keys (BYOK)', cells: { free: true, basic: true, pro: true, pro_plus: true, max: true } },
+    ],
+  },
+  {
+    group: 'Agent features',
+    rows: [
+      { label: 'Rayu-hosted models', cells: { free: false, basic: true, pro: true, pro_plus: true, max: true } },
+      { label: 'Orchestrator mode', cells: { free: false, basic: true, pro: true, pro_plus: true, max: true } },
+      { label: 'Model per subagent', cells: { free: false, basic: true, pro: true, pro_plus: true, max: true } },
+      { label: 'Image and video generation', cells: { free: 'Pay as you go', basic: true, pro: true, pro_plus: true, max: true } },
+      { label: 'Telegram bot', cells: { free: false, basic: true, pro: true, pro_plus: true, max: true } },
+      { label: 'Multiple keys with failover', cells: { free: false, basic: true, pro: true, pro_plus: true, max: true } },
+    ],
+  },
+  {
+    group: 'Developer',
+    rows: [
+      { label: 'API access (OpenAI- and Anthropic-compatible)', cells: { free: false, basic: false, pro: true, pro_plus: true, max: true } },
+      { label: 'OCR and audio endpoints', cells: { free: false, basic: true, pro: true, pro_plus: true, max: true } },
+    ],
+  },
+]
+
+function CompareCell({ value }: { value: Cell | undefined }) {
+  if (value === true) return <><Glyph kind="check" size={13} className={styles.yes} /><span className="sr-only">Included</span></>
+  if (value === false || value === undefined) return <><span className={styles.no} aria-hidden="true">—</span><span className="sr-only">Not included</span></>
+  return <span>{value}</span>
+}
+
+function CompareTable({ plans, featuredCode }: { plans: Plan[]; featuredCode: string }) {
+  const credits = (p: Plan) => {
+    const n = p.limits && typeof p.limits.creditsPerPeriod === 'number' ? p.limits.creditsPerPeriod : null
+    return n && n > 0 ? n.toLocaleString('en-US') : null
+  }
+  return (
+    <section className={styles.group} aria-labelledby="compare-heading">
+      <div className="sec-head rv">
+        <span className="label"><Glyph kind="dots" />Compare</span>
+        <h2 id="compare-heading" className="d-lg">Every plan, <em className="s">side</em> by side.</h2>
+      </div>
+      <div className={`${styles.compareWrap} rv`}>
+        <table className={styles.compare}>
+          <thead>
+            <tr>
+              <th scope="col" className={styles.rowHead}><span className="sr-only">Feature</span></th>
+              {plans.map((p) => (
+                <th key={p.code} scope="col" className={p.code === featuredCode ? styles.featCol : undefined}>
+                  <span className={styles.colName}>{p.name}</span>
+                  <span className={styles.colPrice}>{p.priceCents === 0 ? '$0' : `${formatPrice(planPromo(p)?.priceCents ?? p.priceCents)}/mo`}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {COMPARE.map((g) => (
+            <tbody key={g.group}>
+              <tr className={styles.groupRow}><th scope="rowgroup" colSpan={plans.length + 1}>{g.group}</th></tr>
+              {g.rows.map((r) => (
+                <tr key={r.label}>
+                  <th scope="row" className={styles.rowHead}>{r.label}</th>
+                  {plans.map((p) => {
+                    const live = r.label === 'Hosted credits a month' ? credits(p) : null
+                    return (
+                      <td key={p.code} className={p.code === featuredCode ? styles.featCol : undefined}>
+                        <CompareCell value={live ?? r.cells[p.code]} />
+                      </td>
+                    )
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      <p className={styles.compareNote}>
+        Default limits from the docs; your account always shows what applies today. Paid plans also pace spending with a
+        5-hour window. <a href="/docs/19-credits-and-limits">How limits work</a>
+      </p>
+    </section>
+  )
+}
+
 /** The card the page features (inverted surface, green button). Matches home. */
 const FEATURED_CODE = 'pro'
 
@@ -213,9 +309,10 @@ function PricingCard({
       </div>
       <p className="desc">{desc}</p>
 
-      <FeatureList features={features} />
-
       <PlanCta plan={plan} primary={!!featured} onCheckout={onCheckout} currentPlanCode={currentPlanCode} />
+
+      {/* Key points only; the full list lives in the comparison table below. */}
+      <FeatureList features={features.filter((f) => f.included).slice(0, 3)} />
     </div>
   )
 }
@@ -420,6 +517,8 @@ export default function PlansPage() {
         </div>
         {enterprisePlan && <EnterpriseRow plan={enterprisePlan} currentPlanCode={currentPlanCode} />}
       </section>
+
+      {gridPlans.length > 1 && <CompareTable plans={gridPlans} featuredCode={featuredCode} />}
 
       {/* Pay As You Go — hidden entirely when disabled or the endpoint is down. */}
       {payg?.enabled && (

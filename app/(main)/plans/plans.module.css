@@ -137,3 +137,28 @@
 :global([data-theme="dark"]) .overlay .failTitle{color:#f27a96}
 .overlay .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}
 .overlay .actions :global(.hbtn){margin-top:0}
+
+/* ---------- Comparison table ---------- */
+.compareWrap { margin-top: 40px; overflow-x: auto; border-radius: 16px; border: 1px solid var(--hairline); background: var(--card); }
+.compare { width: 100%; min-width: 760px; border-collapse: collapse; border: 0; margin: 0; background: none; font-size: 14px; }
+.compare th, .compare td { border: 0; padding: 13px 16px; text-align: center; vertical-align: middle; color: var(--body); background: none; }
+.compare thead th { position: sticky; top: 0; background: var(--card); border-bottom: 1px solid var(--hairline); padding-top: 18px; padding-bottom: 16px; }
+.colName { display: block; font-size: 15px; font-weight: 600; color: var(--ink); }
+.colPrice { display: block; margin-top: 4px; font: 400 12.5px/1 var(--mono); color: var(--muted); }
+.compare .rowHead { text-align: left; font-weight: 400; color: var(--ink); width: 30%; }
+.compare tbody tr + tr th, .compare tbody tr + tr td { border-top: 1px solid var(--hairline-soft); }
+.groupRow th { text-align: left !important; padding-top: 22px !important; font-size: 12.5px; font-weight: 500; color: var(--muted) !important; background: var(--canvas-soft) !important; border-top: 1px solid var(--hairline) !important; }
+.compare tbody:first-of-type .groupRow th { border-top: 0 !important; }
+.featCol { background: var(--primary-tint) !important; }
+.compare thead .featCol .colName { color: var(--primary-text); }
+.yes { color: var(--primary-text); vertical-align: middle; }
+.no { color: var(--faint); }
+.compareNote { margin-top: 14px; font-size: 13px; color: var(--muted); }
+.compareNote a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+/* globals.css styles every bare th as uppercase mono; undo that here. */
+.compare th { font-family: var(--sans); text-transform: none; letter-spacing: -0.005em; font-weight: 400; font-size: 14px; }
+.compare thead th { font-weight: 600; }
+.compare .groupRow th { font-size: 12.5px; font-weight: 500; letter-spacing: 0; }
+.compare td > *, .compare td { vertical-align: middle; }
+.compare td { width: 14%; }
+.compare .yes { display: inline-block; }
