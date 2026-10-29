@@ -848,14 +848,57 @@ export const CHART_PALETTE = ['#00FF88', '#00cc6e', '#36c5ff', '#ffbd2e', '#FF33
 // The wire format an upstream speaks. The gateway translates its canonical
 // Anthropic Messages request into this format, so a provider of ANY of these can
 // be added from the dashboard with no client release.
+//
+// The list is exhaustive over the backend's ALL_PROVIDER_FORMATS
+// (rayu-backend src/common/enums.ts): the five chat formats first (unchanged),
+// then the OCR, audio, image and video formats. `PROVIDER_FORMATS_BY_KIND`
+// scopes which of these a provider of a given kind may use — an `image`
+// provider cannot speak `openai_chat`, and the backend refuses the mismatch on
+// write, so the dashboard must not offer it either.
 export const PROVIDER_FORMATS = [
   'anthropic_messages',
   'openai_chat',
   'openai_responses',
   'genai',
   'bedrock_anthropic',
+  'ocr_openai_chat',
+  'ocr_anthropic_messages',
+  'stt_openai_multipart',
+  'tts_openai_speech',
+  'realtime_openai_ws',
+  'openai_images',
+  'dashscope_multimodal',
+  'dashscope_video',
 ] as const
 export type ProviderFormat = (typeof PROVIDER_FORMATS)[number]
+
+/** Which modality a provider serves. `llm` is the DB default for old rows. */
+export const PROVIDER_KINDS = ['llm', 'ocr', 'audio', 'image', 'video'] as const
+export type ProviderKind = (typeof PROVIDER_KINDS)[number]
+
+export const PROVIDER_KIND_LABELS: Record<ProviderKind, string> = {
+  llm: 'Chat (LLM)',
+  ocr: 'OCR (document text)',
+  audio: 'Audio (speech)',
+  image: 'Image generation',
+  video: 'Video generation',
+}
+
+/**
+ * Formats legal for a provider kind — mirrors the backend's FORMATS_BY_KIND.
+ * Exhaustive over ProviderKind so a new kind cannot be added without deciding
+ * which formats it admits.
+ */
+export const PROVIDER_FORMATS_BY_KIND: Record<
+  ProviderKind,
+  readonly ProviderFormat[]
+> = {
+  llm: ['anthropic_messages', 'openai_chat', 'openai_responses', 'genai', 'bedrock_anthropic'],
+  ocr: ['ocr_openai_chat', 'ocr_anthropic_messages'],
+  audio: ['stt_openai_multipart', 'tts_openai_speech', 'realtime_openai_ws'],
+  image: ['openai_images', 'dashscope_multimodal'],
+  video: ['dashscope_video'],
+}
 
 export const PROVIDER_AUTH_SCHEMES = ['bearer', 'x_api_key', 'x_goog_api_key'] as const
 export type ProviderAuthScheme = (typeof PROVIDER_AUTH_SCHEMES)[number]
@@ -867,6 +910,14 @@ export const PROVIDER_FORMAT_LABELS: Record<ProviderFormat, string> = {
   openai_responses: 'OpenAI Responses',
   genai: 'Google GenAI (Gemini)',
   bedrock_anthropic: 'AWS Bedrock (Anthropic on bedrock-runtime)',
+  ocr_openai_chat: 'OCR — OpenAI compatible (chat/completions)',
+  ocr_anthropic_messages: 'OCR — Anthropic Messages',
+  stt_openai_multipart: 'Speech-to-text (OpenAI /v1/audio/transcriptions)',
+  tts_openai_speech: 'Text-to-speech (OpenAI /v1/audio/speech)',
+  realtime_openai_ws: 'Realtime audio (OpenAI WebSocket)',
+  openai_images: 'OpenAI compatible (images/generations)',
+  dashscope_multimodal: 'DashScope multimodal generation (Qwen Token Plan — generate & edit)',
+  dashscope_video: 'DashScope video synthesis (Qwen Token Plan — async task)',
 }
 
 /**
@@ -878,6 +929,13 @@ export interface Provider {
   id: number
   name: string
   label: string
+  /**
+   * Which modality this provider serves. Optional in the type because it is the
+   * newest column: older API responses (and locally-built fixtures) may omit
+   * it, and the backend treats an omitted kind on write as `'llm'` — the column
+   * default. Read sites should coalesce with `provider.kind ?? 'llm'`.
+   */
+  kind?: ProviderKind
   format: ProviderFormat
   baseUrl: string
   endpointPath: string | null
@@ -1009,6 +1067,104 @@ export interface HostedModel {
   /** Display order in the CLI model picker (lower = first). Set by PUT /admin/models/reorder. */
   sortOrder?: number
 }
+
+// --- Hosted media catalogs (image / video) ------------------------------------
+// The backend serves these at GET|POST /admin/image-models and
+// /admin/video-models (PATCH|DELETE /:code). Rows mirror the gateway's hosted
+// generation catalogs: billed PER IMAGE and PER SECOND respectively, routed
+// only through providers whose `kind` (and format) match the modality.
+//
+// UNIT WARNING — `costPer*MicroCents` is MICRO-CENTS (1e-6 cent = 1e-8 USD), a
+// Postgres INTEGER. A $0.14/s buy price is 14,000,000. The admin UI must show a
+// dollars-per-unit input and convert (usd * 1e8), never make an operator type
+// millions. The stored ceiling is INT4: 2,147,483,647 (~$21.47/unit).
+// `creditsPer*` is the CUSTOMER-facing credit price and carries no such scale.
+
+/** Ceiling of the micro-cents column (Postgres INTEGER), mirrors MAX_COST_MICRO_CENTS. */
+export const MAX_COST_MICRO_CENTS = 2_147_483_647
+/** Largest sane per-unit credit price; mirrors the backend DTO @Max(10_000). */
+export const MAX_MEDIA_CREDITS_PER_UNIT = 10_000
+/** sortOrder bounds, mirrors the backend DTO @Min(0) @Max(100_000). */
+export const MAX_MEDIA_SORT_ORDER = 100_000
+
+/** Video resolution tiers — one catalog row per tier. */
+export const VIDEO_RESOLUTIONS = ['480P', '720P', '1080P'] as const
+export type VideoResolution = (typeof VIDEO_RESOLUTIONS)[number]
+
+/** Input modes a hosted video model advertises to the gateway catalog and CLI. */
+export const VIDEO_MODEL_CAPABILITIES = ['text2video', 'image2video'] as const
+export type VideoModelCapability = (typeof VIDEO_MODEL_CAPABILITIES)[number]
+
+/** Clip length bounds in whole seconds (DashScope ceiling is 30). */
+export const MIN_DURATION_SECONDS = 1
+export const MAX_DURATION_SECONDS = 30
+/** The OpenAI Images ceiling for `n`; no upstream accepts more. */
+export const MAX_IMAGES_PER_REQUEST = 10
+
+/** A hosted image model (GET /admin/image-models; billed per generated image). */
+export interface ImageModel {
+  id: number
+  /** Unique across image, video AND media catalogs. Immutable after create. */
+  code: string
+  label: string
+  /** Must reference an enabled `image`-kind provider; joined as `provider`. */
+  providerId: number
+  provider?: Provider | null
+  /** Sent upstream verbatim — never the Rayu code. */
+  upstreamModelId: string
+  /** CUSTOMER price per generated image. Float, > 0 (zero is refused). */
+  creditsPerImage: number
+  /** Rayu's buy price per image, MICRO-CENTS (see UNIT WARNING above). */
+  costPerImageMicroCents: number
+  /** Hard cap for the request's `n`, 1..10. */
+  maxImagesPerRequest: number
+  /** `WxH` like "1024x1024"; null = let the upstream choose. */
+  defaultSize: string | null
+  /** Upstream parameters sent when the caller omits them. Free-form JSON. */
+  defaultParams: Record<string, unknown> | null
+  /** EMPTY/null = every plan (image use is gated by the feature flag). */
+  allowedPlanCodes: string[] | null
+  /** Bumped automatically on any price change (audit revision). */
+  pricingVersion?: number
+  sortOrder: number
+  enabled: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+/** A hosted video model (GET /admin/video-models; billed per generated second). */
+export interface VideoModel {
+  id: number
+  /** Unique across image, video AND media catalogs. Immutable after create. */
+  code: string
+  label: string
+  /** Must reference a `video`-kind provider; joined as `provider`. */
+  providerId: number
+  provider?: Provider | null
+  upstreamModelId: string
+  /** CUSTOMER price per SECOND of generated video. Float, > 0 (zero is refused). */
+  creditsPerSecond: number
+  /** Rayu's buy price per second, MICRO-CENTS (see UNIT WARNING above). */
+  costPerSecondMicroCents: number
+  /** DashScope prices each tier separately: one row per tier. */
+  defaultResolution: VideoResolution
+  defaultDurationSeconds: number
+  /** Must be >= defaultDurationSeconds (cross-checked server-side). */
+  maxDurationSeconds: number
+  defaultParams: Record<string, unknown> | null
+  /** Non-empty subset of VIDEO_MODEL_CAPABILITIES. An empty set is invisible to users. */
+  capabilities: VideoModelCapability[] | null
+  /** EMPTY/null = every plan. */
+  allowedPlanCodes: string[] | null
+  pricingVersion?: number
+  sortOrder: number
+  enabled: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+/** The plan codes `allowedPlanCodes` may name (mirrors backend PLAN_CODES). */
+export const ADMIN_PLAN_CODES = ['free', 'basic', 'pro', 'pro_plus', 'max', 'enterprise'] as const
 
 export interface AppSettings {
   id: number
