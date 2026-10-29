@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { HOME_PATH, hasStoredSession, homeLink } from '@/lib/homeNavigation'
 import s from './auth.module.css'
+import { Check, CircleAlert, Gift, Link2, UserRound } from 'lucide-react'
 
 /**
  * Presentational frame shared by /sign-in, /sign-up, /cli-login, /vscode-login
@@ -63,20 +64,11 @@ export { s as authStyles }
 
 /* ---------- Small presentational pieces used inside the card ---------- */
 
-const ICONS = {
-  check: <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />,
-  alert: <><path d="M8 4.5v4.2" /><path d="M8 11.2v.3" /></>,
-  link: <><path d="M6.5 9.5 9.5 6.5" /><path d="M7 4.5 8.2 3.3a2.8 2.8 0 0 1 4 4L11 8.5" /><path d="M9 11.5 7.8 12.7a2.8 2.8 0 0 1-4-4L5 7.5" /></>,
-  user: <><circle cx="8" cy="5.5" r="2.5" /><path d="M3 13.5c.8-2.4 2.7-3.5 5-3.5s4.2 1.1 5 3.5" /></>,
-  gift: <><rect x="2.5" y="6" width="11" height="7.5" rx="1.5" /><path d="M2.5 8.5h11M8 6v7.5M8 6S6.8 2.8 5 3.4C3.6 3.9 4.6 6 8 6Zm0 0s1.2-3.2 3-2.6C12.4 3.9 11.4 6 8 6Z" /></>,
-} as const
+const ICONS = { check: Check, alert: CircleAlert, link: Link2, user: UserRound, gift: Gift } as const
 
 export function Icon({ name, size = 16 }: { name: keyof typeof ICONS; size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {ICONS[name]}
-    </svg>
-  )
+  const C = ICONS[name]
+  return <C size={size} strokeWidth={1.6} aria-hidden="true" />
 }
 
 /** The client being paired (terminal, VS Code, Studio). */

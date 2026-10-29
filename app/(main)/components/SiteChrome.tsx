@@ -5,7 +5,9 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
+import { ChevronDown, LayoutDashboard, KeyRound, LogOut, Moon, Sun, Users, CreditCard, Globe } from 'lucide-react'
 import { homeLink, hasStoredSession, HOME_PATH, signOutToLanding } from '@/lib/homeNavigation'
+import ProductMenu, { PRODUCT_ITEMS } from './ProductMenu'
 import '../_site/site.css'
 
 interface SiteChromeProps {
@@ -40,7 +42,6 @@ const SOCIAL_LINKS: { label: string; href: string; d: string }[] = [
 /** Section anchors only exist on the home page; elsewhere they link back to it. */
 const NAV = [
   { href: '/#models', label: 'Models' },
-  { href: '/download', label: 'Install' },
   { href: '/plans', label: 'Pricing' },
   { href: '/docs', label: 'Docs' },
   { href: '/changelog', label: 'Changelog' },
@@ -131,6 +132,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
               <Link className="ver" href="/changelog" title="Latest release notes">{currentVersion}</Link>
             </div>
             <ul>
+              <li><ProductMenu pathname={pathname} /></li>
               {NAV.map((n) => (
                 <li key={n.label}>
                   <Link href={n.href} aria-current={isActive(n.href) ? 'page' : undefined}>{n.label}</Link>
@@ -139,8 +141,8 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
             </ul>
             <div className="r">
               <button className="icon-btn theme-btn" type="button" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
-                <svg className="sun" width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.3" /><path d="M9 1.5v1.8M9 14.7v1.8M1.5 9h1.8M14.7 9h1.8M3.7 3.7l1.3 1.3M13 13l1.3 1.3M3.7 14.3 5 13M13 5l1.3-1.3" /></svg>
-                <svg className="moon" width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true"><path d="M15.2 11.2A6.6 6.6 0 0 1 6.8 2.8a6.6 6.6 0 1 0 8.4 8.4Z" /></svg>
+                <Sun className="sun" size={17} strokeWidth={1.6} aria-hidden="true" />
+                <Moon className="moon" size={17} strokeWidth={1.6} aria-hidden="true" />
               </button>
               {signedIn ? (
                 <div className="acct">
@@ -149,15 +151,16 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
                       ? <img className="avatar" src={session.user.image} alt="" width={20} height={20} />
                       : <span className="avatar">{(session.user?.name?.[0] ?? session.user?.email?.[0] ?? 'R').toUpperCase()}</span>}
                     {session.user?.name?.split(' ')[0] ?? 'Account'}
+                    <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
                   </button>
                   {account && (
                     <div className="acct-menu" role="menu">
-                      <Link role="menuitem" href="/dashboard">Dashboard</Link>
-                      <Link role="menuitem" href="/dashboard/api-keys">API keys</Link>
-                      <Link role="menuitem" href="/dashboard/team">Team</Link>
-                      <Link role="menuitem" href="/dashboard/plan">Plan and billing</Link>
-                      <a role="menuitem" href="https://studio.rayucode.com">Rayu Studio</a>
-                      <button role="menuitem" type="button" onClick={() => void signOutToLanding()}>Sign out</button>
+                      <Link role="menuitem" href="/dashboard"><LayoutDashboard size={15} strokeWidth={1.6} aria-hidden="true" />Dashboard</Link>
+                      <Link role="menuitem" href="/dashboard/api-keys"><KeyRound size={15} strokeWidth={1.6} aria-hidden="true" />API keys</Link>
+                      <Link role="menuitem" href="/dashboard/team"><Users size={15} strokeWidth={1.6} aria-hidden="true" />Team</Link>
+                      <Link role="menuitem" href="/dashboard/plan"><CreditCard size={15} strokeWidth={1.6} aria-hidden="true" />Plan and billing</Link>
+                      <a role="menuitem" href="https://studio.rayucode.com"><Globe size={15} strokeWidth={1.6} aria-hidden="true" />Rayu Studio</a>
+                      <button role="menuitem" type="button" onClick={() => void signOutToLanding()}><LogOut size={15} strokeWidth={1.6} aria-hidden="true" />Sign out</button>
                     </div>
                   )}
                 </div>
@@ -169,6 +172,17 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
             </div>
           </nav>
           <div className="drawer">
+            <div className="drawer-group">Product</div>
+            {PRODUCT_ITEMS.map((item) => {
+              const Icon = item.icon
+              return (
+                <Link key={item.title} href={item.href} className="drawer-item">
+                  <Icon size={17} strokeWidth={1.6} aria-hidden="true" />
+                  <span><b>{item.title}</b><small>{item.line}</small></span>
+                </Link>
+              )
+            })}
+            <div className="drawer-group">Rayu Code</div>
             {NAV.map((n) => <Link key={n.label} href={n.href}>{n.label === 'Changelog' ? `Changelog ${currentVersion}` : n.label}</Link>)}
             <Link href={signedIn ? '/dashboard' : '/sign-in'}>{signedIn ? 'Dashboard' : 'Sign in'}</Link>
           </div>

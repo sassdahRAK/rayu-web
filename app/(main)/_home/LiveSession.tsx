@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Glyph from './Glyph'
 import { cost, fmt, pickRoles, type HomeModel } from './data'
+import { ArrowUp, ChartColumn, ChevronUp, Cpu, MessagesSquare, Plus, RotateCcw } from 'lucide-react'
 
 /**
  * The hero's scripted session. One model plans, the chosen subagent model does
@@ -111,7 +112,7 @@ export default function LiveSession({ models }: { models: HomeModel[] }) {
       <div className="app-top">
         <i /><i /><i /><span className="ttl">Rayu Code · shop-api</span>
         <button className="replay" type="button" onClick={() => void play(editId)}>
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M2 6a4 4 0 1 0 1.2-2.85M2 1.8v2.4h2.4" /></svg>
+          <RotateCcw size={13} strokeWidth={1.75} aria-hidden="true" />
           Replay
         </button>
       </div>
@@ -123,12 +124,12 @@ export default function LiveSession({ models }: { models: HomeModel[] }) {
           </div>
           <div className="search">Search <kbd>⌘K</kbd></div>
           <div className="srow new">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M7 2v10M2 7h10" /></svg>
+            <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
             New session
           </div>
-          <div className="srow on"><Glyph kind="dots" size={14} />Sessions</div>
-          <div className="srow"><Glyph kind="ring" size={14} />Models</div>
-          <div className="srow"><Glyph kind="cross" size={14} />Usage</div>
+          <div className="srow on"><MessagesSquare size={14} strokeWidth={1.6} aria-hidden="true" />Sessions</div>
+          <div className="srow"><Cpu size={14} strokeWidth={1.6} aria-hidden="true" />Models</div>
+          <div className="srow"><ChartColumn size={14} strokeWidth={1.6} aria-hidden="true" />Usage</div>
           <div className="side-lbl">Recent</div>
           <div className="srow">Add rate limiting</div>
           <div className="srow">Fix token refresh</div>
@@ -152,11 +153,11 @@ export default function LiveSession({ models }: { models: HomeModel[] }) {
               <button ref={chipRef} className="chip-model" type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
                 <span className={`mdot${isPremium(chip) ? ' premium' : ''}`} />
                 <span>{chip.name}</span>
-                <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M2 6.5 5 3.5l3 3" /></svg>
+                <ChevronUp size={13} strokeWidth={1.75} aria-hidden="true" />
               </button>
               <span className="est">session <b>{fmt(spent)}</b> cr</span>
               <span className="send" aria-hidden="true">
-                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M6 10V2M2.5 5.5 6 2l3.5 3.5" /></svg>
+                <ArrowUp size={14} strokeWidth={1.9} />
               </span>
             </div>
             <div ref={pickerRef} className="picker" role="listbox" aria-label="Subagent model" hidden={!open}>

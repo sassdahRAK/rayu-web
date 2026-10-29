@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import Glyph from '../_home/Glyph'
 import s from './download.module.css'
+import { CodeXml, SquareTerminal } from 'lucide-react'
 
 /**
  * /download — the installation page.
@@ -75,9 +76,7 @@ export default function DownloadPage() {
           <div className={s.blockHead}>
             <div className={s.blockTitle}>
               <span className={s.icon} aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 17l6-5-6-5M12 19h8" />
-                </svg>
+                <SquareTerminal size={20} strokeWidth={1.6} />
               </span>
               <div>
                 <h2 className="t-md" id="dl-cli">Rayu CLI</h2>
@@ -122,9 +121,7 @@ export default function DownloadPage() {
           <div className={s.blockHead}>
             <div className={s.blockTitle}>
               <span className={s.icon} aria-hidden="true">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M8.5 6.5L3 9v6l5.5 2.5M15.5 5L21 8v8l-5.5 3-5.5-2.5V7.5L15.5 5zM3 9l12.5-4M3 15l12.5 4" />
-                </svg>
+                <CodeXml size={20} strokeWidth={1.6} />
               </span>
               <div>
                 <h2 className="t-md" id="dl-vscode">VS Code extension</h2>

@@ -10,6 +10,7 @@ import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
 import KhqrCard from '@/components/KhqrCard'
 import Glyph from '../_home/Glyph'
 import styles from './plans.module.css'
+import { Send, X } from 'lucide-react'
 
 /** Statuses in which a paid plan still applies, so renewing now forfeits its time. */
 const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period']
@@ -262,7 +263,7 @@ export default function PlanCheckoutModal({
             </span>
           </div>
           <button type="button" onClick={closeModal} aria-label="Close" className={styles.close}>
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><path d="M1 1l10 10M11 1 1 11" /></svg>
+            <X size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 
@@ -442,9 +443,7 @@ export default function PlanCheckoutModal({
               className={`hbtn hbtn-white ${styles.wide}`}
               style={{ marginTop: 12 }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M21.9 4.6c.2-1.1-.8-2-1.9-1.6L2.7 9.7c-1.2.5-1.1 2.2.1 2.6l4.6 1.4 1.7 5.4c.3 1 1.6 1.3 2.3.5l2.4-2.5 4.7 3.5c.9.7 2.2.2 2.4-.9l3-14.9zM8.8 12.7l9.3-5.8-7.5 6.9-.2 3.1-1.6-4.2z" />
-              </svg>
+              <Send size={15} strokeWidth={1.6} aria-hidden="true" />
               Already paid but still seeing this? Contact us on Telegram
             </a>
           </div>

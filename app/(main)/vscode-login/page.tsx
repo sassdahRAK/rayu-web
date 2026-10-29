@@ -7,6 +7,7 @@ import { useSearchParams } from 'next/navigation'
 import { apiUrl } from '@/lib/config'
 import { buildVscodeRedirect, parseVscodeLoginParams } from '@/lib/vscodeLogin'
 import AuthShell, { AuthLoading, ClientCard, Status, Steps, authStyles as s, type StepState } from '../_auth/AuthShell'
+import { CodeXml } from 'lucide-react'
 
 /**
  * The VS Code login bridge — sibling of /cli-login.
@@ -142,9 +143,7 @@ function VscodeLoginInner() {
   )
 }
 
-const VSCODE_ICON = (
-  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M14 2.8 17 4.3v11.4L14 17.2 6.2 10 14 2.8Z" /><path d="M14 2.8v14.4" /><path d="M6.2 10 3 7.4 3 12.6 6.2 10" /></svg>
-)
+const VSCODE_ICON = <CodeXml size={20} strokeWidth={1.6} aria-hidden="true" />
 
 export default function VscodeLoginPage() {
   return (

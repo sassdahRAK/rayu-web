@@ -5,6 +5,7 @@ import { signIn, useSession } from 'next-auth/react'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import AuthShell, { AuthLoading, ClientCard, Status, Steps, authStyles as s, type StepState } from '../_auth/AuthShell'
+import { AppWindow } from 'lucide-react'
 
 type Phase = 'loading' | 'invalid' | 'signin' | 'authorizing' | 'done' | 'error'
 
@@ -106,9 +107,7 @@ function StudioLoginInner() {
   )
 }
 
-const STUDIO_ICON = (
-  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" /><path d="M2.5 7h15" /><path d="M8 7v9.5" /></svg>
-)
+const STUDIO_ICON = <AppWindow size={20} strokeWidth={1.6} aria-hidden="true" />
 
 export default function StudioLoginPage() {
   return <Suspense fallback={<AuthLoading title="Connect Rayu Studio" />}><StudioLoginInner /></Suspense>

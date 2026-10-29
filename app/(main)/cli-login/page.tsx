@@ -7,6 +7,7 @@ import { useSearchParams } from 'next/navigation'
 import { apiUrl } from '@/lib/config'
 import { buildLoopbackRedirect, parseCliLoginParams } from '@/lib/cliLogin'
 import AuthShell, { AuthLoading, ClientCard, Status, Steps, authStyles as s, type StepState } from '../_auth/AuthShell'
+import { SquareTerminal } from 'lucide-react'
 
 type Phase = 'loading' | 'invalid' | 'signin' | 'exchanging' | 'done' | 'error'
 
@@ -118,9 +119,7 @@ function CliLoginInner() {
   )
 }
 
-const TERM_ICON = (
-  <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2.5" /><path d="m6 8 2.5 2L6 12" /><path d="M10.5 12.5h3.5" /></svg>
-)
+const TERM_ICON = <SquareTerminal size={20} strokeWidth={1.6} aria-hidden="true" />
 
 export default function CliLoginPage() {
   return (
