@@ -3,21 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { useSession } from 'next-auth/react'
 import Glyph from './Glyph'
 import LiveSession from './LiveSession'
 import { cost, ctxLabel, fmt, pickRoles, priceLabel, spread, type HomeData, type HomeModel } from './data'
 import './home.css'
 
 const INSTALL_CMD = 'curl -fsSL https://rayucode.com/install | bash'
-
-const NAV = [
-  { href: '#models', label: 'Models' },
-  { href: '/download', label: 'Install' },
-  { href: '#pricing', label: 'Pricing' },
-  { href: '/docs', label: 'Docs' },
-  { href: '/changelog', label: 'Changelog' },
-]
 
 const SIZES = [
   { label: 'Small fix', i: 40_000, o: 4_000 },
@@ -45,42 +36,10 @@ function boardRows(models: HomeModel[]): Task[][] {
 
 export default function HomePage({ data }: { data: HomeData }) {
   const { models, plans, version, usingDefaults } = data
-  const { status } = useSession()
-  const signedIn = status === 'authenticated'
   const root = useRef<HTMLDivElement>(null)
 
-  /* nav */
-  const [scrolled, setScrolled] = useState(false)
-  const [menu, setMenu] = useState(false)
-  const [theme, setTheme] = useState<'light' | 'dark'>('light')
-  useEffect(() => {
-    setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
-    const onScroll = () => setScrolled(window.scrollY > 8)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
-  }, [])
-  const toggleTheme = () => {
-    const next = theme === 'dark' ? 'light' : 'dark'
-    document.documentElement.dataset.theme = next
-    try { localStorage.setItem('rayu-theme', next) } catch { /* storage unavailable */ }
-    setTheme(next)
-  }
-
-  /* reveal on scroll; content stays visible if JS never runs */
-  useEffect(() => {
-    const el = root.current
-    if (!el) return
-    el.classList.add('rv-on')
-    const io = new IntersectionObserver(
-      (es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }),
-      { threshold: 0.15 },
-    )
-    el.querySelectorAll('.rv').forEach((n) => io.observe(n))
-    return () => io.disconnect()
-  }, [])
-
   /* circuit steps: spine fills with scroll */
+
   const stepsRef = useRef<HTMLDivElement>(null)
   const [fill, setFill] = useState(0)
   const [lit, setLit] = useState<boolean[]>([false, false, false, false])
@@ -157,34 +116,6 @@ export default function HomePage({ data }: { data: HomeData }) {
 
   return (
     <div className="rh" ref={root}>
-      {/* glass nav */}
-      <div className={`hnav-shell${scrolled ? ' scrolled' : ''}${menu ? ' open' : ''}`}>
-        <nav className="hnav" aria-label="Main">
-          <div className="brand">
-            <Link className="mark" href="/?stay=1" aria-label="Rayu Code home">
-              <Image className="logo" src="/rayu-fox.png" width={28} height={28} alt="" />Rayu Code
-            </Link>
-            <Link className="ver" href="/changelog" title="Latest release notes">{version}</Link>
-          </div>
-          <ul>{NAV.map((n) => <li key={n.label}><Link href={n.href}>{n.label}</Link></li>)}</ul>
-          <div className="r">
-            <button className="icon-btn theme-btn" type="button" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
-              <svg className="sun" width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true"><circle cx="9" cy="9" r="3.3" /><path d="M9 1.5v1.8M9 14.7v1.8M1.5 9h1.8M14.7 9h1.8M3.7 3.7l1.3 1.3M13 13l1.3 1.3M3.7 14.3 5 13M13 5l1.3-1.3" /></svg>
-              <svg className="moon" width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true"><path d="M15.2 11.2A6.6 6.6 0 0 1 6.8 2.8a6.6 6.6 0 1 0 8.4 8.4Z" /></svg>
-            </button>
-            {signedIn
-              ? <Link className="hbtn hbtn-white" href="/dashboard">Dashboard</Link>
-              : <Link className="hbtn hbtn-white" href="/sign-in">Sign in</Link>}
-            <Link className="hbtn hbtn-primary" href="/download">Install</Link>
-            <button className="icon-btn menu-btn" type="button" aria-label="Open menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><span /></button>
-          </div>
-        </nav>
-        <div className="drawer">
-          {NAV.map((n) => <Link key={n.label} href={n.href} onClick={() => setMenu(false)}>{n.label === 'Changelog' ? `Changelog ${version}` : n.label}</Link>)}
-          <Link href={signedIn ? '/dashboard' : '/sign-in'} onClick={() => setMenu(false)}>{signedIn ? 'Dashboard' : 'Sign in'}</Link>
-        </div>
-      </div>
-
       {/* hero */}
       <header className="hero">
         <div className="c">
@@ -461,35 +392,6 @@ export default function HomePage({ data }: { data: HomeData }) {
         </div>
       </section>
 
-      <footer>
-        <div className="c">
-          <div className="fgrid">
-            <div>
-              <Link className="mark" href="/?stay=1"><Image className="logo" src="/rayu-fox.png" width={28} height={28} alt="" />Rayu Code</Link>
-              <p>An AI coding agent for the terminal and VS Code. Assign a model to each job, on one credit balance or your own keys.</p>
-            </div>
-            <div><div className="fh">Product</div>
-              <Link className="l" href="/download">Install</Link>
-              <a className="l" href="https://marketplace.visualstudio.com/items?itemName=RayuCode.rayucode">VS Code extension</a>
-              <a className="l" href="https://studio.rayucode.com">Rayu Studio</a>
-              <a className="l" href="https://github.com/Choeng-Rayu/rayu-cli">GitHub</a>
-            </div>
-            <div><div className="fh">Pricing</div>
-              <Link className="l" href="/plans">Plans</Link>
-              <Link className="l" href="/models">Models and rates</Link>
-              <Link className="l" href="/docs/19-credits-and-limits">Credits and limits</Link>
-            </div>
-            <div><div className="fh">Resources</div>
-              <Link className="l" href="/docs">Docs</Link>
-              <Link className="l" href="/changelog">Changelog</Link>
-              <a className="l" href="https://t.me/rayu_code">Telegram community</a>
-              <Link className="l" href="/terms">Terms</Link>
-            </div>
-          </div>
-          <div className="giant" aria-hidden="true">rayu<span>.</span></div>
-          <div className="legal"><span>© {new Date().getFullYear()} Rayu Code</span><span>Made in Cambodia</span></div>
-        </div>
-      </footer>
     </div>
   )
 }
