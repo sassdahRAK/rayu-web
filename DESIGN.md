@@ -1,521 +1,217 @@
 ---
-version: alpha
-name: Voltagent-Inspired-design-analysis
-description: An inspired interpretation of Voltagent's design language — a developer-focused AI agent engineering platform whose surface is an unrelenting near-black canvas broken only by a single electric-green brand accent, code-editor mockups inside the hero, and a precise grid of dark feature cards that read like a documentation site dressed as marketing.
-
+# gstack: design-md-format=spec
+name: Rayu Code
+description: A calm, editor-like developer site in warm paper and graphite, with one green accent that marks price, savings and the next action, and live product UI doing the selling.
 colors:
-  primary: "#00d992"
-  primary-soft: "#2fd6a1"
-  primary-deep: "#10b981"
-  on-primary: "#101010"
-  ink: "#f2f2f2"
-  ink-strong: "#ffffff"
-  body: "#bdbdbd"
-  mute: "#8b949e"
-  hairline: "#3d3a39"
-  hairline-soft: "#b8b3b0"
-  canvas: "#101010"
-  canvas-soft: "#1a1a1a"
-  canvas-text-soft: "#f5f6f7"
-
+  primary: "#0f7b4f"
+  primary-hover: "#0b6e45"
+  primary-text: "#0d7449"
+  on-primary: "#ffffff"
+  ink: "#26251e"
+  body: "#5a5852"
+  muted: "#6f6c62"
+  faint: "#77736a"
+  canvas: "#f7f7f4"
+  canvas-soft: "#fafaf7"
+  surface: "#ffffff"
+  surface-strong: "#e6e5e0"
+  hairline: "#e6e5e0"
+  hairline-soft: "#efeee8"
+  hairline-strong: "#cfcdc4"
+  dark-primary: "#3dbd84"
+  dark-primary-hover: "#52c993"
+  dark-primary-text: "#5fd19c"
+  dark-on-primary: "#06140c"
+  dark-ink: "#eceae3"
+  dark-body: "#b4b0a5"
+  dark-muted: "#8f8b80"
+  dark-canvas: "#11110e"
+  dark-canvas-soft: "#161613"
+  dark-surface: "#1b1b17"
+  dark-surface-strong: "#2a2924"
+  dark-hairline: "#2a2924"
+  dark-hairline-strong: "#3a3832"
+  step-thinking: "#f1d9cd"
+  step-grepping: "#d6e9d7"
+  step-reading: "#d6e2f2"
+  step-editing: "#e4d9f0"
+  step-done: "#ecd7b6"
+  error: "#cf2d56"
 typography:
-  display-xl:
-    fontFamily: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif
-    fontSize: 60px
+  display:
+    fontFamily: Inter
     fontWeight: 400
-    lineHeight: 60px
-    letterSpacing: -0.65px
-  display-lg:
-    fontFamily: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif
-    fontSize: 36px
+    fontSize: clamp(38px, 4.6vw, 60px)
+    lineHeight: 1.06
+    letterSpacing: -0.032em
+  section:
+    fontFamily: Inter
     fontWeight: 400
-    lineHeight: 40px
-    letterSpacing: -0.9px
-  display-md:
-    fontFamily: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif
-    fontSize: 24px
-    fontWeight: 700
-    lineHeight: 32px
-    letterSpacing: -0.6px
-  display-sm:
-    fontFamily: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif
-    fontSize: 20px
-    fontWeight: 600
-    lineHeight: 28px
-  eyebrow-mono:
-    fontFamily: Inter, system-ui, -apple-system, sans-serif
-    fontSize: 14px
-    fontWeight: 600
-    lineHeight: 20px
-    letterSpacing: 2.52px
-  eyebrow-uppercase:
-    fontFamily: Inter, system-ui, -apple-system, sans-serif
-    fontSize: 18px
-    fontWeight: 600
-    lineHeight: 28px
-    letterSpacing: 0.45px
-  body-lg:
-    fontFamily: Inter, system-ui, -apple-system, sans-serif
-    fontSize: 18px
+    fontSize: clamp(30px, 3.6vw, 44px)
+    lineHeight: 1.12
+    letterSpacing: -0.025em
+  accent-word:
+    fontFamily: Instrument Serif
     fontWeight: 400
-    lineHeight: 28px
-  body-md:
-    fontFamily: Inter, system-ui, -apple-system, sans-serif
+    fontStyle: italic
+  title:
+    fontFamily: Inter
+    fontWeight: 600
+    fontSize: 17px
+    lineHeight: 1.35
+  body:
+    fontFamily: Inter
+    fontWeight: 400
     fontSize: 16px
+    lineHeight: 1.5
+  lead:
+    fontFamily: Inter
     fontWeight: 400
-    lineHeight: 26px
-  body-md-strong:
-    fontFamily: Inter, system-ui, -apple-system, sans-serif
-    fontSize: 16px
-    fontWeight: 600
-    lineHeight: 24px
-  body-sm:
-    fontFamily: Inter, system-ui, -apple-system, sans-serif
-    fontSize: 14px
-    fontWeight: 400
-    lineHeight: 20px
-  body-sm-strong:
-    fontFamily: Inter, system-ui, -apple-system, sans-serif
-    fontSize: 14px
-    fontWeight: 600
-    lineHeight: 23px
-  caption:
-    fontFamily: Inter, system-ui, -apple-system, sans-serif
-    fontSize: 12px
-    fontWeight: 400
-    lineHeight: 16px
-  caption-strong:
-    fontFamily: Inter, system-ui, -apple-system, sans-serif
-    fontSize: 12px
+    fontSize: 17px
+    lineHeight: 1.55
+  label:
+    fontFamily: JetBrains Mono
     fontWeight: 500
-    lineHeight: 16px
-  code:
-    fontFamily: SFMono-Regular, Menlo, Monaco, Consolas, Liberation Mono, monospace
-    fontSize: 13px
-    fontWeight: 400
-    lineHeight: 18px
-  code-strong:
-    fontFamily: SFMono-Regular, Menlo, Monaco, Consolas, monospace
-    fontSize: 13px
-    fontWeight: 550
-    lineHeight: 16px
-  button-md:
-    fontFamily: Inter, system-ui, -apple-system, sans-serif
-    fontSize: 16px
+    fontSize: 12px
+    letterSpacing: 0.06em
+    textTransform: uppercase
+  pill:
+    fontFamily: Inter
     fontWeight: 600
-    lineHeight: 24px
-
+    fontSize: 11px
+    letterSpacing: 0.07em
+    textTransform: uppercase
+  mono:
+    fontFamily: JetBrains Mono
+    fontSize: 13px
+    fontFeature: tnum
 rounded:
-  none: 0px
   xs: 4px
-  sm: 6px
-  md: 8px
-  pill: 9999px
+  sm: 7px
+  md: 10px
+  lg: 12px
+  xl: 16px
+  2xl: 18px
   full: 9999px
-
 spacing:
-  xxs: 2px
   xs: 4px
   sm: 8px
-  md: 12px
-  lg: 16px
-  xl: 20px
-  2xl: 24px
-  3xl: 32px
-  4xl: 40px
-  5xl: 48px
-  6xl: 64px
-
+  md: 16px
+  lg: 24px
+  xl: 32px
+  2xl: 56px
+  section: 140px
 components:
-  nav-bar:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    typography: "{typography.body-sm}"
-    padding: "{spacing.md} {spacing.3xl}"
-  nav-link:
-    textColor: "{colors.body}"
-    typography: "{typography.body-sm}"
+  glass-nav:
+    backgroundColor: "rgba(255,255,255,.55)"
+    rounded: "{rounded.xl}"
+    height: 56px
   button-primary:
     backgroundColor: "{colors.primary}"
     textColor: "{colors.on-primary}"
-    typography: "{typography.button-md}"
-    rounded: "{rounded.sm}"
-    padding: "{spacing.md} {spacing.lg}"
-  button-outline-on-dark:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.hairline}"
-    typography: "{typography.button-md}"
-    rounded: "{rounded.sm}"
-    padding: "{spacing.md} {spacing.lg}"
-  button-ghost-green:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.primary-soft}"
-    typography: "{typography.button-md}"
-    rounded: "{rounded.sm}"
-    padding: "{spacing.md} {spacing.lg}"
-  button-pill-tag:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.hairline}"
-    typography: "{typography.body-sm}"
-    rounded: "{rounded.pill}"
-    padding: "{spacing.xs} {spacing.md}"
-  text-input:
-    backgroundColor: "{colors.canvas-soft}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.hairline}"
-    typography: "{typography.body-sm}"
-    rounded: "{rounded.sm}"
-    padding: "{spacing.md} {spacing.lg}"
-  card-feature:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.hairline}"
-    typography: "{typography.body-md}"
     rounded: "{rounded.md}"
-    padding: "{spacing.2xl}"
-  card-feature-emphasized:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.hairline}"
-    typography: "{typography.body-md}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.xl}"
-  code-mockup:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.hairline}"
-    typography: "{typography.code}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.xl}"
-  code-inline-chip:
-    backgroundColor: "{colors.canvas-soft}"
-    textColor: "{colors.canvas-text-soft}"
-    typography: "{typography.code}"
-    rounded: "{rounded.sm}"
-    padding: "{spacing.xxs} {spacing.sm}"
-  hero-band:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    typography: "{typography.display-xl}"
-    padding: "{spacing.5xl} {spacing.3xl}"
-  content-band:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.ink}"
-    typography: "{typography.display-lg}"
-    padding: "{spacing.5xl} {spacing.3xl}"
-  green-divider-band:
-    backgroundColor: "{colors.canvas}"
-    borderColor: "{colors.primary}"
-  footer:
-    backgroundColor: "{colors.canvas}"
-    textColor: "{colors.body}"
-    typography: "{typography.body-sm}"
-    padding: "{spacing.4xl} {spacing.3xl}"
-
-  # ─── Examples (illustrative) — auto-derived; resolve any TO_FILL markers below ───
-  ex-pricing-tier:
-    description: "Default Pricing tier card. Re-uses feature-card chrome with brand canvas-soft surface."
-    backgroundColor: "{colors.canvas-soft}"
-    textColor: "{colors.ink}"
-    borderColor: "{colors.hairline}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.2xl}"
-  ex-pricing-tier-featured:
-    description: "Featured/highlighted tier — polarity-flipped surface (dark fill + light text in light mode, light fill + dark text in dark mode)."
+    height: 40px
+  button-primary-hover:
+    backgroundColor: "{colors.primary-hover}"
+  button-ink:
     backgroundColor: "{colors.ink}"
-    textColor: "{colors.on-primary}"
+    textColor: "{colors.canvas}"
     rounded: "{rounded.md}"
-    padding: "{spacing.2xl}"
-  ex-product-selector:
-    description: "What's Included summary card — re-purposed for SaaS / B2B verticals (NOT a literal product gallery)."
-    backgroundColor: "{colors.canvas-soft}"
+    height: 44px
+  button-secondary:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    borderColor: "{colors.hairline}"
     rounded: "{rounded.md}"
-    padding: "{spacing.2xl}"
-  ex-cart-drawer:
-    description: "Subscription summary — re-purposed for SaaS / B2B (line items per add-on, not literal cart)."
-    backgroundColor: "{colors.canvas}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.2xl}"
-    item-divider: "{colors.hairline}"
-  ex-app-shell-row:
-    description: "Sidebar nav row inside the App Shell example. Active state uses brand primary as the indicator."
-    backgroundColor: "{colors.canvas}"
-    activeIndicator: "{colors.primary}"
-    rounded: "{rounded.sm}"
-    padding: "{spacing.md} {spacing.lg}"
-  ex-data-table-cell:
-    description: "Default data-table th + td chrome. Header uses mono-caps eyebrow typography; body uses body-sm."
-    headerBackground: "{colors.canvas-soft}"
-    headerTypography: "{typography.caption}"
-    bodyTypography: "{typography.body-sm}"
-    cellPadding: "{spacing.md} {spacing.lg}"
-    rowBorder: "{colors.hairline}"
-  ex-auth-form-card:
-    description: "Sign-in / sign-up card. Re-uses feature-card chrome with text-input primitives inside."
-    backgroundColor: "{colors.canvas-soft}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.2xl}"
-  ex-modal-card:
-    description: "Modal dialog surface — same chrome as feature-card with elevated shadow."
-    backgroundColor: "{colors.canvas}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.2xl}"
-  ex-empty-state-card:
-    description: "Empty-state illustration frame."
-    backgroundColor: "{colors.canvas-soft}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.3xl}"
-    captionTypography: "{typography.body-md}"
-  ex-toast:
-    description: "Toast notification surface — feature-card shape + medium shadow."
-    backgroundColor: "{colors.canvas}"
-    rounded: "{rounded.md}"
-    padding: "{spacing.md} {spacing.lg}"
-    typography: "{typography.body-sm}"
-
+  card:
+    backgroundColor: "{colors.surface}"
+    borderColor: "{colors.hairline}"
+    rounded: "{rounded.2xl}"
+  step-pill:
+    textColor: "{colors.ink}"
+    rounded: "{rounded.full}"
+  nav-link:
+    textColor: "{colors.body}"
 ---
 
+# Rayu Code
 
 ## Overview
 
-Voltagent is an AI agent engineering platform built for developers, and the brand wears that audience proudly: a near-black `{colors.canvas}` (`#101010`) page background that runs edge-to-edge with no light-mode counterpart, a single electric-green accent (`{colors.primary}` `#00d992`) reserved for CTAs, status pills, and the brand lightning glyph, and a typography system that pairs sentence-case Inter with SF Mono for inline code and command snippets. The whole page reads like polished documentation that decided to also sell something.
-
-The decorative system is restrained. There is no gradient mesh, no atmospheric backdrop, no illustration suite. Instead, the brand uses small typographic moments — a green code chip (`npx voltagent ...`), a 3-px outlined feature card sitting against the same near-black canvas, a green hairline divider between section bands — to mark its identity. The result is a page that feels engineered: every card has a hairline border, every snippet has a copy-to-clipboard button, every metric is rendered in a numeric monospace.
-
-Type stays calm. Hero display sits at 60 px in regular weight with `-0.65 px` tracking — not a billboard headline, more like a documentation H1. Section headings step down to 36 px / 24 px in similar weights. Body copy is 16 px Inter at line-height 1.65 for the kind of legibility long-form devs expect. Uppercase eyebrows are common — `EVERYTHING YOU NEED` style mono-cap labels above section headlines — and they use Inter at weight 600 with wide positive tracking (`2.52 px` at 14 px).
-
-**Key Characteristics:**
-- A single electric-green accent `{colors.primary}` (`#00d992`) carries every CTA, every status pill, and the brand's lightning logo. No second accent.
-- Dark canvas (`{colors.canvas}` `#101010`) is the only page surface — there is no light-mode rhythm; the entire site reads as one continuous dark surface broken by feature-card boundaries.
-- Hairline-bordered feature cards (`{colors.hairline}` `#3d3a39`, 1 px solid) are the brand's primary chrome — no shadows, no fills, just precise hairline rectangles.
-- A signature dashed-border accent (`1px dashed rgba(79, 93, 117, 0.4)`) appears between sections as a quiet rhythm cue — the brand's only ornamental line.
-- Inter + SF Mono pair carries every typographic role. SF Mono is reserved for code blocks, inline command snippets, and metric counters.
-- Buttons are tight 6 px rounded rectangles (not pills); only inline status tags use the 9999 px full pill.
+**Creative North Star:** A product page that reads like the product: calm editor chrome, real sessions and real prices, with green reserved for the moment money is saved.
+**Product context:** Rayu Code is an AI coding agent for the terminal and VS Code, sold on a hosted credit balance (Free, Basic $3, Pro $10, Plus $20, Max $50) or used with your own keys. Visitors are developers deciding whether to trust a new name. The one thing they should remember: you can assign a model to each job, and the cheap ones are cheap.
+**Mode per surface:** Home and pricing persuade. Dashboard and admin are operate surfaces (still on the old dark system, see Decisions). Docs and changelog are read surfaces.
+**Reference sites:** Base system from awesome-design-md `cursor/DESIGN.md` (cursor.com). Component patterns from hoplite.sh: floating glass nav, app window bleeding off the edge, tilted task board, numbered steps joined by circuit lines, tab-driven demo stage, FAQ cards, orbiting closing line.
+**Key characteristics:**
+- Warm paper (light) or warm graphite (dark), never pure white or pure black.
+- The hero is a working session that plays itself and ends with a cost receipt.
+- Every model name, rate and plan price on the page comes from the live API, with documented defaults as a fallback.
+- Green appears on the main action, the cheapest option, savings, and progress. Nowhere else.
 
 ## Colors
 
-### Brand & Accent
-- **Electric Green** (`{colors.primary}` — `#00d992`): The single brand accent. Every primary CTA, every status pill, every "live" indicator, the brand's lightning glyph itself. Reserved.
-- **Primary Soft** (`{colors.primary-soft}` — `#2fd6a1`): A slightly more muted green used inside button-ghost variants and tooltip / focus indicators.
-- **Primary Deep** (`{colors.primary-deep}` — `#10b981`): The darker green used for inline link colour in body copy.
+**Strategy:** Restrained. One accent plus warm neutrals.
+**Light or dark:** Light is the server default. The page follows the visitor's OS setting on first visit and remembers the sun/moon toggle (`localStorage["rayu-theme"]`), applied before first paint by the inline script in `app/layout.tsx`.
 
-### Surface
-- **Canvas** (`{colors.canvas}` — `#101010`): The default near-black page background. The only surface mode in the brand's marketing system.
-- **Canvas Soft** (`{colors.canvas-soft}` — `#1a1a1a`): A slightly lighter dark fill used inside code blocks and form inputs to mark them visually distinct against the canvas.
-- **Hairline** (`{colors.hairline}` — `#3d3a39`): 1 px solid borders — feature cards, buttons, dividers between rows. The brand's universal "edge" colour.
-- **Hairline Soft** (`{colors.hairline-soft}` — `#b8b3b0`): A lighter divider tint used in rare on-light secondary contexts.
+`primary` fills the main button and marks the best price and savings. `primary-text` is the same hue darkened for text on tints (4.9:1 on the green tint). Dark mode is its own palette, not an inversion: the green lifts to `dark-primary` with near-black text on it (7.9:1), surfaces step up from `dark-canvas` to `dark-surface` to `dark-surface-strong`, and the featured pricing card flips to light so it still stands out. The step pills (Thinking, Grepping, Reading, Editing, Done) use pastel fills in light and 15% tints with coloured text in dark. They appear only inside product UI, never as actions.
 
-### Text
-- **Ink** (`{colors.ink}` — `#f2f2f2`): Default text colour on the dark canvas — slightly off-white to reduce contrast strain.
-- **Ink Strong** (`{colors.ink-strong}` — `#ffffff`): Pure-white text for hero headlines and high-emphasis copy.
-- **Body** (`{colors.body}` — `#bdbdbd`): Secondary text — supporting copy, body paragraphs in long-form sections.
-- **Mute** (`{colors.mute}` — `#8b949e`): Lowest-priority on-dark text — captions, fine print, footer secondary lines.
-- **Canvas Text Soft** (`{colors.canvas-text-soft}` — `#f5f6f7`): Used inside code mockups to keep code colour just slightly cooler than the surrounding body text.
+The fox logo is purple and blue and stays as drawn. It sits next to the green without competing because it is small and the green is used sparingly.
 
-### Semantic
-The brand doesn't surface a separate error / warning palette in its public marketing pages — the underlying Docusaurus default semantic palette exists in the design system but is reserved for in-product / docs contexts. Validation cues on the marketing surface use the primary green for success and a muted body grey for missing states.
+All text pairs pass WCAG AA in both themes. `muted` is the lowest colour allowed for readable text; nothing smaller uses `muted-soft`.
 
 ## Typography
 
-### Font Family
-Two faces carry the system:
-1. **Inter** for every display, body, button, and link role. Weights 400 / 500 / 600 / 700 are the working set. Used with OpenType features `"calt"` and `"rlig"` enabled across the page so the geometric Inter ligatures and contextual alternates render correctly.
-2. **SF Mono** (`SFMono-Regular` with Menlo / Monaco / Consolas / Liberation Mono fallbacks) for inline code, command snippets, terminal mockups, and the brand's numeric counters. Weights 400 / 549 / 550 / 700 are present — the unusual 549 / 550 sub-bold weight gives the mono a "slightly heavier than regular" voice for emphasis.
+Inter carries everything at weight 400 for display, which keeps the voice calm (Cursor's CursorGothic is licensed; Inter is its documented stand-in). Each headline may set one word in Instrument Serif italic, a hoplite cue; that is the only serif on the site. JetBrains Mono is used for code, commands, credit numbers and small uppercase labels. Fonts load through `next/font` as `--font-sans`, `--font-mono` and `--font-serif`.
 
-### Hierarchy
-
-| Token | Size | Weight | Line Height | Letter Spacing | Use |
-|---|---|---|---|---|---|
-| `{typography.display-xl}` | 60px | 400 | 60px | -0.65px | Hero headline ("AI Agent Engineering Platform"). |
-| `{typography.display-lg}` | 36px | 400 | 40px | -0.9px | Section headlines. |
-| `{typography.display-md}` | 24px | 700 | 32px | -0.6px | Sub-section / card-title displays. |
-| `{typography.display-sm}` | 20px | 600 | 28px | 0 | Card titles in dense grids. |
-| `{typography.eyebrow-mono}` | 14px | 600 | 20px | 2.52px | UPPERCASE eyebrow tags ("EVERYTHING YOU NEED"). |
-| `{typography.eyebrow-uppercase}` | 18px | 600 | 28px | 0.45px | Larger uppercase eyebrows above hero subsections. |
-| `{typography.body-lg}` | 18px | 400 | 28px | 0 | Lead paragraphs. |
-| `{typography.body-md}` | 16px | 400 | 26px | 0 | Default body paragraph. |
-| `{typography.body-md-strong}` | 16px | 600 | 24px | 0 | Bolded inline body. |
-| `{typography.body-sm}` | 14px | 400 | 20px | 0 | Secondary body. |
-| `{typography.body-sm-strong}` | 14px | 600 | 23px | 0 | Bold caption / pill-tag labels. |
-| `{typography.caption}` | 12px | 400 | 16px | 0 | Fine print. |
-| `{typography.caption-strong}` | 12px | 500 | 16px | 0 | Bold caption. |
-| `{typography.code}` | 13px | 400 | 18px | 0 | Code blocks, inline command snippets. |
-| `{typography.code-strong}` | 13px | 550 | 16px | 0 | Emphasised inline code (the SF Mono "almost-bold" weight). |
-| `{typography.button-md}` | 16px | 600 | 24px | 0 | Button labels. |
-
-### Principles
-- **Inter regular at 60 px display** is the brand's calming counter to AI marketing's tendency to shout. The light tracking and modest weight read like documentation.
-- **Two-face contrast carries the technical voice.** Inter for narrative; SF Mono for anything that could be typed at a terminal.
-- **Uppercase eyebrow with tracking is the brand's signature label style.** `2.52 px` at 14 px is the documented value.
-
-### Note on Font Substitutes
-- **Sans** — *Inter* is the brand's actual face; substitute is the brand itself when self-hosting is not available.
-- **Mono** — *SF Mono* is Apple-system; *JetBrains Mono* or *Geist Mono* are the best free substitutes.
+The hero hook runs at up to 60px because it is a full sentence; section heads at up to 44px. No functional text is set below 11px.
 
 ## Layout
 
-### Spacing System
-- **Base unit**: 4 px; small 5 / 6.4 px values appear inside code-mockup line-height compensation.
-- **Tokens**: `{spacing.xxs}` 2 px · `{spacing.xs}` 4 px · `{spacing.sm}` 8 px · `{spacing.md}` 12 px · `{spacing.lg}` 16 px · `{spacing.xl}` 20 px · `{spacing.2xl}` 24 px · `{spacing.3xl}` 32 px · `{spacing.4xl}` 40 px · `{spacing.5xl}` 48 px · `{spacing.6xl}` 64 px.
-- **Section padding**: hero + content bands use `{spacing.5xl}` 48 px top/bottom.
-- **Card interior padding**: feature cards sit at `{spacing.2xl}` 24 px.
-
-### Grid & Container
-- Marketing container centres at roughly 1200 – 1400 px; content stays edge-to-edge in colour with horizontal gutters of `{spacing.3xl}` on desktop.
-- Feature-card grids: 2-up to 3-up at desktop, 1-up at mobile.
-
-### Responsive Strategy
-
-#### Breakpoints
-
-| Name | Width | Key Changes |
-|---|---|---|
-| Mobile | < 768px | Hero 60→32 px; cards 1-up; nav hamburger. |
-| Tablet | 768–1023px | Cards 2-up; nav stays horizontal. |
-| Desktop | ≥ 1024px | Full 3-up card grids. |
-
-#### Touch Targets
-Buttons render at ~44 px tall (12 px vertical padding + 24 px line-height). Meet WCAG AAA at all breakpoints.
-
-#### Collapsing Strategy
-Nav collapses to hamburger at mobile; the menu overlay keeps the same green CTA pinned at the bottom. Feature-card grids drop to 1-up; hero typography scales fluidly.
-
-#### Image Behavior
-Code-editor mockups render as image-like cards with copy-to-clipboard affordances. No photography in the brand's marketing surface.
+Content caps at 1200px with 32px gutters (20px on phones). Sections are 140px apart (100px on phones). The hero's app window starts mid-page and runs off the right edge on desktop; below 1100px it drops under the copy at full width. Steps alternate left and right of a centre spine on desktop and stack on a left spine below 900px. Pricing shows one column per active plan on desktop, three across below 1100px, two below 900px, one on phones.
 
 ## Elevation & Depth
 
-| Level | Treatment | Use |
-|---|---|---|
-| Level 0 — Flat | No shadow, no border. | Full-bleed bands. |
-| Level 1 — Hairline | 1 px solid `{colors.hairline}` border on `{colors.canvas}`. | Default for every feature card and button. |
-| Level 2 — Inset Glow | `0 0 15px rgba(92, 88, 85, 0.2)` subtle outer glow. | Hovering / featured cards. |
-| Level 3 — Modal Stack | `0 20px 60px rgba(0,0,0,0.7), 0 0 0 1px rgba(148,163,184,0.1) inset` heavy drop + inset ring. | Modal / dialog surfaces in-product. |
-
-### Decorative Depth
-- Hairline cards on dark canvas — the brand's only true elevation mode.
-- A 2 px solid `{colors.primary}` green border occasionally marks "featured" or "active" status on a card.
-- A 1 px dashed `rgba(79, 93, 117, 0.4)` divider sits between section bands as a quiet rhythm cue.
+Depth comes from hairlines and offset soft shadows, never a zero-offset glow. The glass nav is the only translucent layer (`backdrop-filter: blur(18px)`), with a solid fallback when blur is unsupported or the visitor asks for reduced transparency.
 
 ## Shapes
 
-### Border Radius Scale
-
-| Token | Value | Use |
-|---|---|---|
-| `{rounded.none}` | 0px | Full-bleed bands. |
-| `{rounded.xs}` | 4px | Smallest inline pills, code inline chips. |
-| `{rounded.sm}` | 6px | Default button and input radius. |
-| `{rounded.md}` | 8px | Card chrome, code-block chrome. |
-| `{rounded.pill}` | 9999px | Inline status tags ("Live", "Beta"). |
-| `{rounded.full}` | 9999px | Circular icon containers. |
+Buttons and inputs 10px, product windows 12px, cards and stages 16 to 18px, pills full round. Nested radius equals outer radius minus the gap.
 
 ## Components
 
-### Buttons
+- **Glass nav:** fox mark, wordmark and version tag on one centre line with links and buttons. Shows Dashboard instead of Sign in when signed in. Collapses to a menu button below 900px.
+- **Live session:** scripted Orchestrator run. The most expensive catalog model plans, the cheapest does the edits, and the receipt compares the mix with running everything on the planner. The model chip opens a picker; choosing a model replays with new costs.
+- **Price race:** three job sizes; bars show credits per model from the live rates; the cheapest bar is green.
+- **Roadmap:** three stops on one line: current version (CLI and VS Code), 3.0 in the browser, 4.0 on desktop.
+- **Pricing tiers:** one card per active plan from `/plans`; Pro is featured.
+- **FAQ:** native `<details>` cards.
 
-**`button-primary`** — the electric-green CTA.
-- Background `{colors.primary}`, text `{colors.on-primary}` (near-black), label `{typography.button-md}`, padding `{spacing.md} {spacing.lg}`, shape `{rounded.sm}` 6 px.
-
-**`button-outline-on-dark`** — the hairline-on-dark secondary button.
-- Background `{colors.canvas}`, text `{colors.ink}`, 1 px solid `{colors.hairline}` border, same typography / padding / shape.
-
-**`button-ghost-green`** — text-only with green label, for tertiary actions.
-- Background `{colors.canvas}`, text `{colors.primary-soft}`, no border.
-
-**`button-pill-tag`** — the inline pill for category tags / status labels.
-- Background `{colors.canvas}`, text `{colors.ink}`, hairline border, body in `{typography.body-sm}`, padding `{spacing.xs} {spacing.md}`, shape `{rounded.pill}` 9999 px.
-
-### Cards & Containers
-
-**`card-feature`** — the default feature card.
-- Background `{colors.canvas}`, text `{colors.ink}`, 1 px solid `{colors.hairline}` border, padding `{spacing.2xl}`, shape `{rounded.md}` 8 px. The brand's most-repeated card chrome.
-
-**`card-feature-emphasized`** — the same card with a 3 px hairline border for emphasis.
-- Same chrome as `card-feature` with 3 px solid `{colors.hairline}`.
-
-**`code-mockup`** — the dark code-editor card with copy-to-clipboard affordance.
-- Background `{colors.canvas}`, text `{colors.ink}`, 1 px solid `{colors.hairline}`, body in `{typography.code}` (SF Mono 13 px), padding `{spacing.xl}`, shape `{rounded.md}`.
-
-**`code-inline-chip`** — the inline command snippet pill.
-- Background `{colors.canvas-soft}`, text `{colors.canvas-text-soft}`, body in `{typography.code}`, padding `{spacing.xxs} {spacing.sm}`, shape `{rounded.sm}`.
-
-### Inputs & Forms
-
-**`text-input`** — the standard text input on dark.
-- Background `{colors.canvas-soft}`, text `{colors.ink}`, 1 px solid `{colors.hairline}`, body in `{typography.body-sm}`, padding `{spacing.md} {spacing.lg}`, shape `{rounded.sm}` 6 px.
-
-### Navigation
-
-**`nav-bar`** — the sticky top nav on dark.
-- Background `{colors.canvas}`, text `{colors.ink}`, padding `{spacing.md} {spacing.3xl}`.
-
-**`nav-link`** — link items in nav.
-- Text `{colors.body}`, set in `{typography.body-sm}`.
-
-**`footer`** — the dark footer band.
-- Background `{colors.canvas}`, text `{colors.body}`, padding `{spacing.4xl} {spacing.3xl}`. Body in `{typography.body-sm}`.
-
-### Signature Components
-
-**`hero-band`** — the dark hero band with the 60-px Inter headline.
-- Background `{colors.canvas}`, text `{colors.ink}` (with the headline at `{colors.ink-strong}` white), padding `{spacing.5xl} {spacing.3xl}`. Headline in `{typography.display-xl}` (60 px / weight 400 / `-0.65 px` tracking). Eyebrow above headline in `{typography.eyebrow-mono}` (uppercase, tracked).
-
-**`content-band`** — the standard content band hosting feature grids.
-- Background `{colors.canvas}`, text `{colors.ink}`, padding `{spacing.5xl} {spacing.3xl}`. Section headline in `{typography.display-lg}`.
-
-**`green-divider-band`** — a thin green-glow band that occasionally separates major sections.
-- Background `{colors.canvas}`, 2 px solid `{colors.primary}` top/bottom border. The brand's only chromatic divider.
-
-### Examples (illustrative)
-
-> Auto-derived kit-mirror demonstration surfaces (`scripts/derive-examples-block.mjs`). Each `ex-*` entry references brand-native primitives so downstream consumers (`/preview-design`, `/generate-kit`) re-skin the same 10 surfaces consistently. `TO_FILL` markers indicate missing primitives — resolve in the LLM judgment pass.
-
-**`ex-pricing-tier`** — Default Pricing tier card. Re-uses feature-card chrome with brand canvas-soft surface.
-- Properties: `backgroundColor`, `textColor`, `borderColor`, `rounded`, `padding`
-
-**`ex-pricing-tier-featured`** — Featured/highlighted tier — polarity-flipped surface (dark fill + light text in light mode, light fill + dark text in dark mode).
-- Properties: `backgroundColor`, `textColor`, `rounded`, `padding`
-
-**`ex-product-selector`** — What's Included summary card — re-purposed for SaaS / B2B verticals (NOT a literal product gallery).
-- Properties: `backgroundColor`, `rounded`, `padding`
-
-**`ex-cart-drawer`** — Subscription summary — re-purposed for SaaS / B2B (line items per add-on, not literal cart).
-- Properties: `backgroundColor`, `rounded`, `padding`, `item-divider`
-
-**`ex-app-shell-row`** — Sidebar nav row inside the App Shell example. Active state uses brand primary as the indicator.
-- Properties: `backgroundColor`, `activeIndicator`, `rounded`, `padding`
-
-**`ex-data-table-cell`** — Default data-table th + td chrome. Header uses mono-caps eyebrow typography; body uses body-sm.
-- Properties: `headerBackground`, `headerTypography`, `bodyTypography`, `cellPadding`, `rowBorder`
-
-**`ex-auth-form-card`** — Sign-in / sign-up card. Re-uses feature-card chrome with text-input primitives inside.
-- Properties: `backgroundColor`, `rounded`, `padding`
-
-**`ex-modal-card`** — Modal dialog surface — same chrome as feature-card with elevated shadow.
-- Properties: `backgroundColor`, `rounded`, `padding`
-
-**`ex-empty-state-card`** — Empty-state illustration frame.
-- Properties: `backgroundColor`, `rounded`, `padding`, `captionTypography`
-
-**`ex-toast`** — Toast notification surface — feature-card shape + medium shadow.
-- Properties: `backgroundColor`, `rounded`, `padding`, `typography`
-
+States: every interactive element has hover, `:focus-visible` (2px primary outline) and pressed states. Content is visible without JavaScript; scroll reveal is added only once the script runs.
 
 ## Do's and Don'ts
 
-### Do
-- Reserve `{colors.primary}` (`#00d992`) for every primary CTA, the lightning logo glyph, and live-status indicators. The green is the brand's centre of gravity.
-- Use the dark `{colors.canvas}` (`#101010`) as the only page surface. There is no light-mode rhythm.
-- Build cards with 1 px `{colors.hairline}` borders, not shadows. Hairlines on dark IS the brand's elevation system.
-- Pair Inter (sentence-case) with SF Mono (inline code, command snippets). Every uppercase moment uses Inter at weight 600 with `2.52 px` tracking — not a separate mono.
-- Use `{rounded.sm}` 6 px for buttons, `{rounded.md}` 8 px for cards, `{rounded.pill}` 9999 px only for inline status tags.
+- Do read model names, rates and plan prices from the API; fall back to the defaults in `app/(main)/_home/data.ts` and say so on the page.
+- Do keep green for the main action, the cheapest option and savings.
+- Do scope home styles under `.rh` (`app/(main)/_home/home.css`), because Next keeps stylesheets loaded across navigations.
+- Don't invent testimonials, customer logos, benchmark numbers or uptime claims.
+- Don't name models as hosted that are not in the catalog; Claude, GPT and Gemini are bring-your-own-key providers.
+- Don't add glows, gradient text or a second accent colour.
 
-### Don't
-- Don't introduce a light-mode counterpart. The brand is dark-canvas only.
-- Don't use the primary green as a body-text fill. It's CTA-only.
-- Don't drop a soft drop-shadow on cards. The brand uses hairlines + occasional glow, never material shadows.
-- Don't render the hero headline in heavy weight (700+). The brand's display is intentionally calm at weight 400.
-- Don't replace Inter or SF Mono with a different family — both faces are part of the brand's voice and pairing.
+## Motion
+
+- **Approach:** intentional.
+- **Easing:** `cubic-bezier(.2,.7,.2,1)` for entrances and state changes.
+- **Duration:** micro 150ms, short 200 to 250ms, reveal 700ms.
+- **The authored moment:** the hero session typing, handing off to a cheaper model, and landing on the receipt.
+- Everything stops under `prefers-reduced-motion`; the session jumps straight to its final state.
+
+## Decisions Log
+
+| Date | Decision | Rationale |
+|------|----------|-----------|
+| 2026-10-29 | Replaced the Voltagent-derived dark neon system (backup: `DESIGN.voltagent.bak.md`) | User asked for a Cursor-based system with hoplite components; started fresh via /design-consultation |
+| 2026-10-29 | Green `#0f7b4f` replaces Cursor's orange | User asked for a little green; passes AA with white text where the orange did not |
+| 2026-10-29 | Light and dark themes on the home page | User asked for a dark theme; light stays the default for first paint |
+| 2026-10-29 | Hook: "Assign a model to each job your coding agent does." | Chosen by the user |
+| 2026-10-29 | Roadmap: 3.0 browser, 4.0 desktop | Stated by the user |
+| 2026-10-29 | Only the home page uses this system so far | Plans, docs, dashboard and admin still use the old dark styles in `app/globals.css` until they are rebuilt |

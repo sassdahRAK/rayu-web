@@ -6,6 +6,8 @@ import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { apiUrl } from '@/lib/config'
 import { buildVscodeRedirect, parseVscodeLoginParams } from '@/lib/vscodeLogin'
+import AuthShell, { AuthLoading, ClientCard, Status, Steps, authStyles as s, type StepState } from '../_auth/AuthShell'
+import { CodeXml } from 'lucide-react'
 
 /**
  * The VS Code login bridge — sibling of /cli-login.
@@ -78,54 +80,74 @@ function VscodeLoginInner() {
     })()
   }, [status, session, params])
 
+  // Presentation only: map the existing phase to the progress list.
+  const steps = (p: Phase): { label: string; state: StepState }[] => {
+    const at = p === 'signin' ? 0 : p === 'exchanging' ? 1 : p === 'done' ? 2 : -1
+    return [
+      { label: 'Sign in with Google', state: at > 0 ? 'done' : at === 0 ? 'current' : 'todo' },
+      { label: 'Authorize VS Code', state: at > 1 ? 'done' : at === 1 ? 'current' : 'todo' },
+      { label: 'Open VS Code', state: at === 2 ? 'current' : 'todo' },
+    ]
+  }
+
   return (
-    <main className="container">
-      <h1>Connect Rayucode for VS Code</h1>
-      <div className="card mt-6">
-        {phase === 'loading' && <p>Loading…</p>}
-        {phase === 'invalid' && (
-          <p className="text-[var(--muted)]">
-            This page must be opened by the Rayucode extension. Missing or
-            invalid login parameters.
-          </p>
-        )}
-        {phase === 'signin' && (
-          <>
-            <p>Sign in to connect VS Code:</p>
-            <button
-              className="btn"
-              onClick={() => void signIn('google', { callbackUrl: window.location.href })}
-            >
-              Sign in to continue
-            </button>
-          </>
-        )}
-        {phase === 'exchanging' && <p>Authorizing VS Code…</p>}
-        {phase === 'done' && (
-          <>
-            <p>
-              Success! VS Code should come to the front. If it doesn&apos;t, use
-              the button below — some browsers need a click before opening an
-              application link.
-            </p>
-            {redirect !== '' && (
-              <a className="btn mt-4" href={redirect}>
-                Open VS Code
-              </a>
-            )}
-          </>
-        )}
-        {phase === 'error' && (
-          <p className="text-[#ff6b6b]">Login failed: {message}</p>
-        )}
-      </div>
-    </main>
+    <AuthShell
+      eyebrow="Device sign-in"
+      title="Connect Rayucode for VS Code"
+      intro="The Rayucode extension opened this page to sign in. Approving gives the extension access to your account."
+    >
+      <ClientCard icon={VSCODE_ICON} name="Rayucode for VS Code" meta="VS Code extension · rayucode.rayucode" />
+
+      {phase !== 'invalid' && phase !== 'error' && <Steps items={steps(phase)} />}
+
+      {phase === 'loading' && <Status tone="loading" title="Loading…" />}
+      {phase === 'invalid' && (
+        <Status tone="error" title="This link can't be used">
+          This page must be opened by the Rayucode extension. Missing or
+          invalid login parameters. Start sign-in again from VS Code.
+        </Status>
+      )}
+      {phase === 'signin' && (
+        <>
+          <p className={s.intro}>Sign in to connect VS Code:</p>
+          <button
+            type="button"
+            className={`hbtn hbtn-primary ${s.primary}`}
+            onClick={() => void signIn('google', { callbackUrl: window.location.href })}
+          >
+            Sign in to continue
+          </button>
+        </>
+      )}
+      {phase === 'exchanging' && <Status tone="loading" title="Authorizing VS Code…" />}
+      {phase === 'done' && (
+        <>
+          <Status tone="ok" title="Success! VS Code should come to the front.">
+            If it doesn&apos;t, use the button below. Some browsers need a click
+            before opening an application link.
+          </Status>
+          {redirect !== '' && (
+            <a className={`hbtn hbtn-primary ${s.primary}`} href={redirect}>
+              Open VS Code
+            </a>
+          )}
+        </>
+      )}
+      {phase === 'error' && (
+        <Status tone="error" title="Login failed" detail={message}>
+          The sign-in request may have expired or already been used. Start
+          sign-in again from VS Code.
+        </Status>
+      )}
+    </AuthShell>
   )
 }
 
+const VSCODE_ICON = <CodeXml size={20} strokeWidth={1.6} aria-hidden="true" />
+
 export default function VscodeLoginPage() {
   return (
-    <Suspense fallback={<main className="container">Loading…</main>}>
+    <Suspense fallback={<AuthLoading title="Connect Rayucode for VS Code" />}>
       <VscodeLoginInner />
     </Suspense>
   )

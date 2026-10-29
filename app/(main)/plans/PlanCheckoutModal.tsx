@@ -8,6 +8,9 @@ import { usePromoPreview } from '@/lib/usePromoPreview'
 import { billingApi, type BillingOverview } from '@/lib/billingApi'
 import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
 import KhqrCard from '@/components/KhqrCard'
+import Glyph from '../_home/Glyph'
+import styles from './plans.module.css'
+import { Send, X } from 'lucide-react'
 
 /** Statuses in which a paid plan still applies, so renewing now forfeits its time. */
 const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period']
@@ -240,65 +243,47 @@ export default function PlanCheckoutModal({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 backdrop-blur-sm px-4 py-8 overflow-y-auto"
+      className={styles.overlay}
       onClick={closeModal}
       role="dialog"
       aria-modal="true"
       aria-label={`Checkout — ${plan.name} plan`}
     >
-      <div
-        className="relative w-full max-w-[460px] bg-[var(--bg2)] border border-[var(--border-bright)] rounded-xl shadow-[0_20px_60px_rgba(0,0,0,0.7)] p-7 my-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className={styles.panel} onClick={(e) => e.stopPropagation()}>
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 mb-5">
+        <div className={styles.mHead}>
           <div>
-            <span className="font-[Times_New_Roman,monospace] text-[var(--green)] text-[0.85rem] uppercase tracking-[2px]">
-              {'//_CHECKOUT'}
+            <span className="label"><Glyph />Checkout</span>
+            <h2 className="d-sm">{plan.name}</h2>
+            <span className={styles.mPrice}>
+              {planSale && (
+                <s><span className="sr-only">Was </span>{formatPrice(planSale.anchorCents)}</s>
+              )}
+              {formatPrice(plan.priceCents)} / month
             </span>
-            <h3 className="text-[1.5rem] font-bold mt-1">
-              {plan.name}{' '}
-              <span className="text-[var(--muted)] font-normal text-[1rem]">
-                {planSale && (
-                  <span className="plan-price-was mr-1.5">
-                    {formatPrice(planSale.anchorCents)}
-                  </span>
-                )}
-                {formatPrice(plan.priceCents)}/mo
-              </span>
-            </h3>
           </div>
-          <button
-            onClick={closeModal}
-            aria-label="Close"
-            className="shrink-0 w-9 h-9 flex items-center justify-center rounded-md border border-[var(--border)] text-[var(--muted)] hover:text-white hover:border-[rgba(255,255,255,0.3)] transition-colors cursor-pointer"
-          >
-            ✕
+          <button type="button" onClick={closeModal} aria-label="Close" className={styles.close}>
+            <X size={15} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 
         {/* ── Stage: checking session ── */}
         {!authReady && (
-          <p className="text-center text-[var(--green)] py-8">Checking sign-in…</p>
+          <p className={`${styles.center} ${styles.muted}`} role="status">Checking sign-in…</p>
         )}
 
         {/* ── Stage: not signed in ── */}
         {authReady && !token && (
-          <div className="text-center py-4">
-            <p className="text-[1.05rem] mb-2">You need to sign in first.</p>
-            <p className="opacity-60 text-[0.9rem] mb-6">
-              Sign in to continue upgrading to the <strong>{plan.name}</strong> plan — your
+          <div className={styles.center}>
+            <p className="t-md">You need to sign in first.</p>
+            <p className={styles.bodyText}>
+              Sign in to continue upgrading to the <strong>{plan.name}</strong> plan. Your
               selection will still be here.
             </p>
-            <a
-              href="/sign-in"
-              className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)]"
-            >
-              Sign in →
-            </a>
+            <a href="/sign-in" className="hbtn hbtn-primary">Sign in</a>
             {status === 'unauthenticated' && (
-              <p className="mt-4 text-[0.8rem] opacity-50">
-                New to Rayu? <a href="/sign-up" className="text-[var(--green)]">Create an account</a>
+              <p className={styles.muted} style={{ marginTop: 16 }}>
+                New to Rayu? <a href="/sign-up" className={styles.linkInk}>Create an account</a>
               </p>
             )}
           </div>
@@ -308,24 +293,23 @@ export default function PlanCheckoutModal({
         {token && stage === 'checkout' && (
           <div>
             {showRenewEarlyWarning && (
-              <div className="mb-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-[0.85rem] leading-relaxed">
-                <p className="font-semibold text-amber-400 mb-1">Renewing early</p>
-                <p className="opacity-80">
-                  Your current plan&rsquo;s remaining days will be removed when the new plan
-                  activates, but your unused plan credits (
-                  {remainingPlanCredits.toLocaleString()}) will be added to your new
-                  plan&rsquo;s credits.
-                  {liveSub?.periodEnd
-                    ? ` Your current period ends ${new Date(liveSub.periodEnd).toLocaleDateString()}.`
-                    : ''}{' '}
-                  If the payment does not complete, your current plan stays active and nothing
-                  changes.
-                </p>
+              <div className={styles.callout}>
+                <strong>Renewing early</strong>
+                Your current plan&rsquo;s remaining days will be removed when the new plan
+                activates, but your unused plan credits (
+                {remainingPlanCredits.toLocaleString()}) will be added to your new
+                plan&rsquo;s credits.
+                {liveSub?.periodEnd
+                  ? ` Your current period ends ${new Date(liveSub.periodEnd).toLocaleDateString()}.`
+                  : ''}{' '}
+                If the payment does not complete, your current plan stays active and nothing
+                changes.
               </div>
             )}
-            <p className="m-0 mb-2 opacity-50 text-[0.8rem] uppercase">Promo code (optional)</p>
-            <div className="flex gap-2 flex-wrap mb-2">
+            <label htmlFor="checkout-promo" className={`label ${styles.fieldLabel}`}>Promo code (optional)</label>
+            <div className={styles.promoRow}>
               <input
+                id="checkout-promo"
                 value={promoInput}
                 aria-busy={promoChecking}
                 onChange={(e) => {
@@ -339,41 +323,38 @@ export default function PlanCheckoutModal({
                   }
                 }}
                 placeholder="e.g. rayu-cli"
-                className="flex-1 min-w-[160px] px-[0.8rem] py-[0.6rem] bg-[var(--surface)] border border-[var(--border)] rounded-md text-inherit text-[0.95rem]"
+                className={styles.input}
               />
               <button
+                type="button"
                 disabled={!promoInput.trim() || promoChecking}
                 onClick={revalidatePromo}
-                className="bg-transparent border border-[rgba(255,255,255,0.12)] text-[var(--text)] text-[1rem] font-medium rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center px-[1.4rem] py-0 hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white disabled:opacity-40 disabled:cursor-not-allowed"
+                className="hbtn hbtn-white"
               >
                 {promoChecking ? 'Checking…' : 'Apply'}
               </button>
             </div>
             {(promoError || claimError) && (
-              <p className="text-[var(--red)] text-[0.85rem] mb-2">{promoError || claimError}</p>
+              <p className={styles.err} role="alert">{promoError || claimError}</p>
             )}
             {promo && (
-              <div className="mt-2 mb-3 text-[0.9rem]">
-                <div className="flex justify-between">
-                  <span className="opacity-60">Original</span>
-                  <span className="font-['DM_Mono',monospace]">
-                    ${(promo.originalCents / 100).toFixed(2)}
-                  </span>
+              <div className={styles.summary}>
+                <div>
+                  <span>Original</span>
+                  <span className={styles.num}>${(promo.originalCents / 100).toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-[var(--green)]">
+                <div className={styles.save}>
                   <span>Discount ({promo.code})</span>
-                  <span className="font-['DM_Mono',monospace]">
-                    −${(promo.discountCents / 100).toFixed(2)}
-                  </span>
+                  <span className={styles.num}>−${(promo.discountCents / 100).toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between font-bold border-t border-[var(--border)] mt-1.5 pt-1.5">
+                <div className={styles.total}>
                   <span>You pay</span>
-                  <span className="font-['DM_Mono',monospace]">
+                  <span className={styles.num}>
                     {promo.isFree ? 'FREE' : `$${(promo.finalCents / 100).toFixed(2)}`}
                   </span>
                 </div>
                 {promo.rewardCredits > 0 && (
-                  <p className="mt-1 text-[0.82rem] opacity-60">
+                  <p>
                     You&apos;ll receive {promo.rewardCredits.toLocaleString()} credits after this
                     paid purchase.
                   </p>
@@ -381,20 +362,16 @@ export default function PlanCheckoutModal({
               </div>
             )}
 
-            {error && <p className="text-[var(--red)] text-[0.9rem] mb-3">{error}</p>}
+            {error && <p className={styles.err} role="alert">{error}</p>}
 
             {/* Required acceptance for every local payment action below. */}
-            <div className="mt-4 mb-3 rounded-md border border-[var(--border)] bg-[rgba(255,255,255,0.02)] p-3">
-              <label
-                htmlFor="accept-local-terms"
-                className="flex items-start gap-2.5 text-[0.85rem] leading-relaxed cursor-pointer"
-              >
+            <div className={styles.terms}>
+              <label htmlFor="accept-local-terms">
                 <input
                   id="accept-local-terms"
                   type="checkbox"
                   checked={acceptedTerms}
                   onChange={(e) => setAcceptedTerms(e.target.checked)}
-                  className="mt-[0.2rem] h-4 w-4 shrink-0 accent-[var(--green)] cursor-pointer"
                 />
                 <span>
                   I accept the{' '}
@@ -402,13 +379,13 @@ export default function PlanCheckoutModal({
                     href={LOCAL_PAYMENT_TERMS_PATH}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[var(--green)] underline decoration-dashed underline-offset-2 hover:opacity-80"
+                    className={styles.linkInk}
                   >
                     Local Payment Terms
                   </a>
                 </span>
               </label>
-              <p className="mt-2 pl-[1.6rem] text-[0.78rem] leading-relaxed opacity-50">
+              <p>
                 Your subscription does not renew automatically. Renew manually when you
                 wish to continue.
               </p>
@@ -417,24 +394,26 @@ export default function PlanCheckoutModal({
             {/* Action: claim for $0 or confirm → generate QR */}
             {promo?.isFree ? (
               <button
+                type="button"
                 disabled={claimBusy || !acceptedTerms}
                 onClick={() => void claimFree()}
-                className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center w-full shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                className={`hbtn hbtn-primary ${styles.wide}`}
               >
-                {claimBusy ? 'Claiming…' : 'Claim for $0 & activate →'}
+                {claimBusy ? 'Claiming…' : 'Claim for $0 and activate'}
               </button>
             ) : (
               <button
+                type="button"
                 disabled={loading || !acceptedTerms}
                 onClick={() => void initiatePayment()}
-                className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center w-full shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)] before:content-[''] before:absolute before:top-0 before:left-[-100%] before:w-1/2 before:h-full before:bg-[linear-gradient(90deg,transparent,rgba(255,255,255,0.4),transparent)] before:[transform:skewX(-25deg)] hover:before:left-[150%] hover:before:[transition:left_0.6s_ease-in-out] disabled:opacity-60"
+                className={`hbtn hbtn-primary ${styles.wide}`}
               >
                 {loading
                   ? 'Generating QR…'
                   : `Confirm & Pay $${payAmount} with ABA KHQR`}
               </button>
             )}
-            <p className="mt-3 text-[0.8rem] opacity-50 text-center">
+            <p className={styles.fine}>
               Secure KHQR payment via ABA Bank. A fresh 30-day period starts on activation.
             </p>
           </div>
@@ -451,8 +430,8 @@ export default function PlanCheckoutModal({
               onCancel={cancelQr}
               status="pending"
             />
-            <p className="mt-3 text-[0.8rem] opacity-60 text-center">
-              Already scanned and paid? Keep this open — we confirm automatically within a few
+            <p className={styles.fine} role="status">
+              Already scanned and paid? Keep this open. We confirm automatically within a few
               seconds.
             </p>
             {/* Already-paid escape hatch: users who paid but the QR is still
@@ -461,11 +440,10 @@ export default function PlanCheckoutModal({
               href={TELEGRAM_SUPPORT_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-3 w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-md border border-[rgba(255,255,255,0.12)] text-[0.95rem] text-[var(--text)] hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white transition-all"
+              className={`hbtn hbtn-white ${styles.wide}`}
+              style={{ marginTop: 12 }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M21.9 4.6c.2-1.1-.8-2-1.9-1.6L2.7 9.7c-1.2.5-1.1 2.2.1 2.6l4.6 1.4 1.7 5.4c.3 1 1.6 1.3 2.3.5l2.4-2.5 4.7 3.5c.9.7 2.2.2 2.4-.9l3-14.9zM8.8 12.7l9.3-5.8-7.5 6.9-.2 3.1-1.6-4.2z" />
-              </svg>
+              <Send size={15} strokeWidth={1.6} aria-hidden="true" />
               Already paid but still seeing this? Contact us on Telegram
             </a>
           </div>
@@ -473,40 +451,32 @@ export default function PlanCheckoutModal({
 
         {/* ── Stage: paid ── */}
         {token && stage === 'paid' && (
-          <div className="text-center py-6">
-            <div className="text-[2.2rem] mb-2">✓</div>
-            <p className="text-[1.2rem] font-bold text-[var(--green)] mb-2">Payment Confirmed</p>
-            <p className="opacity-70 mb-6">
+          <div className={styles.center} role="status">
+            <div className={styles.done}><Glyph kind="check" size={18} /></div>
+            <p className="t-md">Payment confirmed</p>
+            <p className={styles.bodyText}>
               Your <strong>{plan.name}</strong> plan has been activated.
             </p>
-            <a
-              href="/dashboard"
-              className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-7 py-3 text-[1.08rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)] hover:shadow-[0_0_18px_rgba(0,255,136,0.5)]"
-            >
-              Go to Dashboard →
-            </a>
+            <a href="/dashboard" className="hbtn hbtn-primary">Go to dashboard</a>
           </div>
         )}
 
         {/* ── Stage: failed / expired ── */}
         {token && stage === 'failed' && (
-          <div className="text-center py-6">
-            <p className="text-[var(--red)] font-semibold mb-2">Payment failed or expired.</p>
-            <p className="opacity-60 text-[0.9rem] mb-6">
+          <div className={styles.center} role="alert">
+            <p className={styles.failTitle}>Payment failed or expired.</p>
+            <p className={styles.bodyText}>
               No money was moved for this attempt. You can try again.
             </p>
-            <div className="flex gap-3 justify-center flex-wrap">
-              <button
-                onClick={cancelQr}
-                className="relative overflow-hidden bg-[var(--green)] text-[#030507] border-none px-6 py-2.5 text-[1rem] font-semibold rounded-md cursor-pointer [transition:all_0.2s_ease] inline-flex items-center justify-center shadow-[0_0_12px_var(--green-glow-btn)] hover:-translate-y-px hover:bg-[var(--green-dim)]"
-              >
-                Try Again
+            <div className={styles.actions}>
+              <button type="button" onClick={cancelQr} className="hbtn hbtn-primary">
+                Try again
               </button>
               <a
                 href={TELEGRAM_SUPPORT_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center px-6 py-2.5 rounded-md border border-[rgba(255,255,255,0.12)] text-[0.95rem] text-[var(--text)] hover:border-[rgba(255,255,255,0.3)] hover:bg-[rgba(255,255,255,0.05)] hover:text-white transition-all"
+                className="hbtn hbtn-white"
               >
                 Contact support
               </a>
