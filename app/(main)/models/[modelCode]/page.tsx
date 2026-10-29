@@ -2,9 +2,15 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { fetchPublicModelCatalogCached, type PublicHostedModel } from '@/lib/publicModels'
+import Glyph from '../../_home/Glyph'
+import s from '../models.module.css'
 
 export const revalidate = 300
 export const dynamicParams = true
+
+const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 })
+/** Credits keep sub-credit precision (docs/20), so small requests show decimals. */
+const fmtCr = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: n < 10 ? 3 : 2 })
 
 type Props = { params: Promise<{ modelCode: string }> }
 
@@ -48,21 +54,88 @@ export default async function ModelPage({ params }: Props) {
     { '@type': 'ListItem', position: 3, name: model.name, item: url },
   ] }
   const safeJsonLd = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c')
+  const r = model.creditChargePer1M
+  const EX_IN = 8_000
+  const EX_OUT = 2_000
+  const exIn = (EX_IN * r.input) / 1e6
+  const exOut = (EX_OUT * r.output) / 1e6
+  const RATES: [string, number, string][] = [
+    ['Input', r.input, 'Fresh prompt tokens'],
+    ['Output', r.output, 'Tokens the model generates'],
+    ['Cache read', r.cacheRead, 'Prompt tokens served from cache'],
+    ['Cache write', r.cacheWrite, 'Prompt tokens written to cache'],
+  ]
   return (
-    <main className="mx-auto min-h-screen max-w-5xl px-6 py-20">
+    <main className={s.page}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(schema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(breadcrumb) }} />
-      <nav aria-label="Breadcrumb" className="text-sm text-[#8b949e]"><Link href="/">Rayu</Link> / <Link href="/models">Models</Link> / {model.name}</nav>
-      <p className="mt-10 font-mono text-xs uppercase tracking-[0.2em] text-[#00d992]">Hosted by Rayu</p>
-      <h1 className="mt-3 text-4xl font-bold text-white sm:text-6xl">{model.name} API</h1>
-      <p className="mt-3 font-mono text-sm text-[#8b949e]">Rayu model ID: <code className="text-white">{model.id}</code></p>
-      <p className="mt-7 max-w-3xl text-lg leading-8 text-[#bdbdbd]">{model.description ?? `Build with ${model.name} through Rayu's OpenAI-compatible hosted API.`}</p>
-      <section className="mt-12 grid gap-4 sm:grid-cols-2">
-        <div className="rounded-lg border border-[#3d3a39] bg-[#101010] p-6"><h2 className="text-lg font-semibold text-white">Capabilities</h2><p className="mt-3 text-[#bdbdbd]">{capabilities.join(' · ') || 'Text generation'} · {model.contextWindow?.toLocaleString() ?? 'Unspecified'} token context</p></div>
-        <div className="rounded-lg border border-[#3d3a39] bg-[#101010] p-6"><h2 className="text-lg font-semibold text-white">Rayu credit charge per 1M tokens</h2><p className="mt-3 text-[#bdbdbd]">Input {model.creditChargePer1M.input.toLocaleString()} · Output {model.creditChargePer1M.output.toLocaleString()} · Cache read {model.creditChargePer1M.cacheRead.toLocaleString()}</p></div>
-      </section>
-      <section className="mt-12"><h2 className="text-2xl font-semibold text-white">Call {model.name} with the Rayu API</h2><pre className="mt-5 overflow-x-auto rounded-lg border border-[#3d3a39] bg-black p-5 text-sm text-[#d1f7ea]"><code>{`curl https://api.rayucode.com/v1/chat/completions \\\n  -H "Authorization: Bearer $RAYU_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${model.id}","messages":[{"role":"user","content":"Hello"}]}'`}</code></pre></section>
-      <div className="mt-12 flex gap-4"><Link className="btn-primary" href="/plans">View plans</Link><Link className="btn-ghost" href="/docs">Read API docs</Link></div>
+      <div className="c">
+        <nav aria-label="Breadcrumb" className={s.crumb}><Link href="/">Rayu</Link><span aria-hidden="true">/</span><Link href="/models">Models</Link><span aria-hidden="true">/</span><span aria-current="page">{model.name}</span></nav>
+        <header className={s.detailHead}>
+          <span className="label"><Glyph />Hosted by Rayu</span>
+          <h1 className="d-lg">{model.name} API</h1>
+          <p className={s.idLine}>Rayu model ID <code>{model.id}</code></p>
+          <p className="lead">{model.description ?? `Build with ${model.name} through Rayu's OpenAI-compatible hosted API.`}</p>
+        </header>
+
+        <div className={s.grid}>
+          <section className={s.panel} aria-labelledby="m-rates">
+            <h2 id="m-rates">Rayu credit charge per 1M tokens</h2>
+            <p className="small">Each bucket is priced on its own and charged from actual usage.</p>
+            <dl className={s.rates}>
+              {RATES.map(([label, v, hint]) => (
+                <div className={s.rate} key={label}>
+                  <dt>{label}</dt>
+                  <dd>{fmt(v)}<small>{hint}</small></dd>
+                </div>
+              ))}
+            </dl>
+
+            <h2 style={{ marginTop: 28 }}>Worked example</h2>
+            <p className="small">A request with {fmt(EX_IN)} input and {fmt(EX_OUT)} output tokens, before cache discounts.</p>
+            <div className={s.receipt}>
+              <div className={s.rl}><span>{fmt(EX_IN)} input × {fmt(r.input)} / 1M</span><span>{fmtCr(exIn)} cr</span></div>
+              <div className={s.rl}><span>{fmt(EX_OUT)} output × {fmt(r.output)} / 1M</span><span>{fmtCr(exOut)} cr</span></div>
+              <div className={`${s.rl} ${s.tot}`}><span>Total</span><span>{fmtCr(exIn + exOut)} credits</span></div>
+            </div>
+            <p className="small" style={{ marginTop: 10 }}>
+              Prompt tokens served from cache are billed at the cache-read rate instead. <Link href="/docs/20-how-token-credit-charge" style={{ textDecoration: 'underline' }}>How tokens are charged</Link>
+            </p>
+          </section>
+
+          <div style={{ display: 'grid', gap: 16 }}>
+            <section className={s.panel} aria-labelledby="m-caps">
+              <h2 id="m-caps">Capabilities</h2>
+              <div className={s.facts}>
+                <div className={s.fact}><span>Context window</span><b>{model.contextWindow ? `${model.contextWindow.toLocaleString()} tokens` : 'Unspecified'}</b></div>
+                <div className={s.fact}>
+                  <span>Supports</span>
+                  <span className={s.capList}>{capabilities.length ? capabilities.map((c) => <span className="tag" key={c as string}>{c}</span>) : <span className="tag">Text generation</span>}</span>
+                </div>
+              </div>
+            </section>
+
+            <section className={s.panel} aria-labelledby="m-use">
+              <h2 id="m-use">Use it in Rayu Code</h2>
+              <p className="small">Signed in on a paid plan, select it in the CLI or VS Code with:</p>
+              <div className={s.sel}>
+                <span className="cmd"><span><span className="p">›</span> <code>/model {model.id}</code></span></span>
+              </div>
+              <p className="small" style={{ marginTop: 12 }}>Or run <code>/model</code> and type to filter the picker.</p>
+            </section>
+          </div>
+        </div>
+
+        <section className="sec" style={{ paddingTop: 80 }} aria-labelledby="m-api">
+          <h2 className="d-sm" id="m-api">Call {model.name} with the Rayu API</h2>
+          <pre className={s.code}><code>{`curl https://api.rayucode.com/v1/chat/completions \\\n  -H "Authorization: Bearer $RAYU_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${model.id}","messages":[{"role":"user","content":"Hello"}]}'`}</code></pre>
+          <div className={s.ctas}>
+            <Link className="hbtn hbtn-primary" href="/plans">View plans</Link>
+            <Link className="hbtn hbtn-white" href="/docs">Read API docs</Link>
+            <Link className="hbtn hbtn-text" href="/models">All models →</Link>
+          </div>
+        </section>
+      </div>
     </main>
   )
 }
