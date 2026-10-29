@@ -1,4 +1,4 @@
-# 13. Building binaries (all platforms)
+# 14. Building binaries (all platforms)
 
 Rayu-CLI ships as **standalone single-file executables** that embed the Bun
 runtime + bundled code, so end users need neither Bun nor Node installed.
@@ -34,8 +34,7 @@ package `@rayu-dev/rayu-cli` is updated separately via `npm i -g`.
 
 To cut a release:
 
-1. Bump `version` in `package.json` (and `scripts/macroValues.ts` `VERSION` if
-   you keep it separate).
+1. Bump `version` in `package.json`.
 2. Add a `## <version> - <YYYY-MM-DD>` section to `rayu/CHANGELOG.md` describing
    the user-facing changes. This is the source for the in-TUI "What's new" panel
    and the "Update available" notice (fetched from the raw `CHANGELOG.md`).
@@ -57,7 +56,6 @@ first `v*` tag is pushed, every install falls back to the npm tarball + a Node
 runtime — which works everywhere, but is a ~24 MB bundle plus a Node dependency
 instead of one self-contained executable. Pushing a release is what upgrades all
 new installs to the zero-dependency path; nothing on the website needs changing.
-
 
 ## Build all platforms
 
@@ -87,7 +85,8 @@ automatically (see [Installing](#installing-so-rayu-is-on-path) below).
 bun run scripts/build-binaries.ts linux-x64 windows-x64
 ```
 
-Valid names: `linux-x64`, `linux-arm64`, `windows-x64`, `darwin-x64`, `darwin-arm64`.
+Valid names: `linux-x64`, `linux-arm64`, `linux-x64-musl`, `linux-arm64-musl`,
+`windows-x64`, `darwin-x64`, `darwin-arm64`.
 
 ## Linux packages (.deb / .rpm)
 
@@ -108,7 +107,8 @@ bun run build:binaries linux-x64 linux-arm64
 bun run build:packages
 ```
 
-Output in `dist/pkg/` (standard distro naming):
+`build:packages` runs `scripts/build-packages.ts`. Output in `dist/pkg/`
+(standard distro naming):
 
 | File | For |
 |---|---|
@@ -185,3 +185,5 @@ no separate installer step required.
   `xattr -dr com.apple.quarantine ./rayu-darwin-arm64` (or right-click →
   Open) on first launch; on Windows, SmartScreen may warn for an unsigned exe.
 - Binaries are large (~90–120 MB) because they embed the Bun runtime.
+
+Next: [API Keys →](./15-api-keys.md)

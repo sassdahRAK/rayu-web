@@ -1,5 +1,9 @@
 # 1. Installation
 
+Rayu ships as one product with two surfaces: the **terminal CLI** (`rayu`) and
+the **RayuCode VS Code extension**. Start with the CLI below; extension
+installation is covered in [VS Code Extension](./17-vscode-extension.md).
+
 ## One command, any machine
 
 **macOS / Linux**
@@ -76,7 +80,7 @@ Pass flags through the pipe with `-s --`:
 
 ```bash
 # a specific version
-curl -fsSL https://rayucode.com/install | bash -s -- --version 1.6.13
+curl -fsSL https://rayucode.com/install | bash -s -- --version 2.2.19
 
 # somewhere else, and leave my shell profiles alone
 curl -fsSL https://rayucode.com/install | bash -s -- --dir ~/bin --no-modify-path
@@ -107,7 +111,7 @@ cannot forward arguments, download the script first:
 
 ```powershell
 irm https://rayucode.com/install.ps1 -OutFile install.ps1
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Version 1.6.13
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Version 2.2.19
 ```
 
 This applies the execution policy only to that installer process. It also works
@@ -121,7 +125,14 @@ rayu update
 
 For an installer-managed install this re-runs the installer, which swaps
 `lib/current` to the new version. Re-running the original one-liner does exactly
-the same thing.
+the same thing. Prefer `rayu update` over `npm install -g @rayu-dev/rayu-cli@latest`:
+it resolves the latest version once, installs that **exact** version, and
+verifies what actually landed on disk.
+
+Auto-updates are **off by default** — Rayu tells you when an update exists but
+never installs it behind your back. To turn them on, set
+`"autoUpdates": true` in `~/.rayu/config.json`; to silence update notices
+entirely, set `DISABLE_AUTOUPDATER=1`.
 
 ## Uninstalling
 
@@ -135,28 +146,43 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.rayu\
 
 This removes the launcher, the versioned bundles, the private Node runtime and
 the `PATH` entry. Your settings and credentials in `~/.rayu` are kept — delete
-them with `rm -rf ~/.rayu` if you want a clean slate.
+them with `rm -rf ~/.rayu` if you want a clean slate. A plain `rayu uninstall`
+does the same from inside the CLI.
 
 ## Alternatives
 
-### npm
+### npm (needs Node >= 18)
 
 ```bash
 npm install -g @rayu-dev/rayu-cli
 ```
 
-Use Node 22 or newer and a writable global npm prefix. If you hit `EACCES`, point
-npm at a directory you own instead of using `sudo`:
+Use a writable global npm prefix. If you hit `EACCES`, point npm at a directory
+you own instead of using `sudo`:
 
 ```bash
 npm config set prefix ~/.npm-global
 export PATH="$HOME/.npm-global/bin:$PATH"
 ```
 
+Run it once without installing anything:
+
+```bash
+npx @rayu-dev/rayu-cli
+```
+
+### Bun / pnpm / yarn
+
+```bash
+bun install -g @rayu-dev/rayu-cli
+pnpm add -g @rayu-dev/rayu-cli
+yarn global add @rayu-dev/rayu-cli
+```
+
 ### Linux packages
 
 `.deb` and `.rpm` packages install the binary to `/usr/bin/rayu` system-wide —
-see [Building binaries](./13-binaries.md).
+see [Building binaries](./14-binaries.md).
 
 ### From source
 
@@ -169,8 +195,16 @@ bun run build            # -> dist/rayu.js
 node dist/rayu.js --version
 ```
 
-`bun run package` compiles standalone executables for every platform into
-`dist/bin/`. See [Building binaries](./13-binaries.md).
+`bun run build:binaries` compiles standalone executables for every platform into
+`dist/bin/`, and `bun run build:vscode` produces the Rayucode extension `.vsix`.
+See [Building binaries](./14-binaries.md).
+
+### VS Code extension
+
+The RayuCode extension is installed into VS Code itself — from the Marketplace
+(`code --install-extension RayuCode.rayucode`) or from
+<https://rayucode.com/download>. See
+[VS Code Extension](./17-vscode-extension.md).
 
 ## Troubleshooting
 
@@ -191,6 +225,10 @@ npm uninstall -g @rayu-dev/rayu-cli
 **Alpine / musl.** Handled automatically: the installer detects musl and uses a
 musl Node build. If no prebuilt runtime exists for your platform, install Node
 yourself (`apk add nodejs`) and re-run.
+
+**Windows: "this installer needs tar.exe".** The JS-build fallback path uses
+`tar.exe`, which ships with Windows 10 1803 and later. On older builds install
+Node >= 22 and use `npm install -g @rayu-dev/rayu-cli` instead.
 
 **Corporate proxy or air-gapped network.** Export `HTTPS_PROXY` before running,
 or set `RAYU_NPM_REGISTRY` to an internal mirror.

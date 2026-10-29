@@ -382,7 +382,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
               <h4 className="font-mono text-xs uppercase tracking-[2px] text-white font-semibold">Developers</h4>
               <ul className="space-y-2 text-sm text-[var(--body)]">
                 <li><Link href="/docs" className="hover:text-white transition-colors">Documentation</Link></li>
-                <li><Link href="/docs/14-api-keys" className="hover:text-white transition-colors">API Keys &amp; SDK</Link></li>
+                <li><Link href="/docs/15-api-keys" className="hover:text-white transition-colors">API Keys &amp; SDK</Link></li>
                 <li><Link href="/changelog" className="hover:text-white transition-colors">Release Notes</Link></li>
                 <li>
                   <a
