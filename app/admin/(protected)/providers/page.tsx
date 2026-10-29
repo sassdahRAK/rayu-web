@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   CardSkeleton,
@@ -11,22 +12,30 @@ import {
 import { gatewayUrl } from '@/lib/config'
 import { notifyGatewayConfigChanged, type ConfigChangeReason } from '@/lib/gatewayNotify'
 import { formatContextWindow, parseContextWindow } from '../../contextWindow'
-import { gatewayErrorText } from '../../gatewayError'
 import { nameLeaksProvider } from '../../providerName'
 import { useAdmin } from '../../AdminProvider'
 import {
   HostedModel,
   PROVIDER_AUTH_SCHEMES,
   PROVIDER_FORMAT_LABELS,
-  PROVIDER_FORMATS,
+  PROVIDER_FORMATS_BY_KIND,
+  PROVIDER_KIND_LABELS,
+  PROVIDER_KINDS,
   Provider,
   ProviderAuthScheme,
   ProviderFormat,
   ProviderHealth,
   ProviderKeyView,
-  ProviderTestChecks,
+  ProviderKind,
   ProviderTestResult,
 } from '../../types'
+import {
+  ProviderTestResultDialog,
+  StageChecks,
+  TestSubject,
+  failedTestResult,
+  requestProviderTest,
+} from '../../providerTest'
 import {
   Server,
   KeyRound,
@@ -62,6 +71,7 @@ type ProviderDraft = Omit<Provider, 'id' | 'modelCount'>
 const BLANK_PROVIDER: ProviderDraft = {
   name: '',
   label: '',
+  kind: 'llm',
   format: 'openai_chat',
   baseUrl: '',
   endpointPath: null,
@@ -69,6 +79,11 @@ const BLANK_PROVIDER: ProviderDraft = {
   supportsReasoning: false,
   supportsImage: false,
   enabled: true,
+}
+
+/** The kind a row carries once the backend has one, defaulting for pre-kind data. */
+function providerKind(p: Pick<Provider, 'kind'>): ProviderKind {
+  return p.kind ?? 'llm'
 }
 
 // Mirrors the backend's FORMAT_DEFAULTS so the form previews what the server will
@@ -82,6 +97,22 @@ const FORMAT_DEFAULTS: Record<
   openai_responses: { endpointPath: '/v1/responses', authScheme: 'bearer' },
   genai: { endpointPath: null, authScheme: 'x_goog_api_key' },
   bedrock_anthropic: { endpointPath: '/model/{model}/invoke', authScheme: 'bearer' },
+  // Both OCR formats reuse their provider's CHAT endpoint — the OCR-ness is in
+  // the request body, not the URL.
+  ocr_openai_chat: { endpointPath: '/v1/chat/completions', authScheme: 'bearer' },
+  ocr_anthropic_messages: { endpointPath: '/v1/messages', authScheme: 'x_api_key' },
+  stt_openai_multipart: { endpointPath: '/v1/audio/transcriptions', authScheme: 'bearer' },
+  tts_openai_speech: { endpointPath: '/v1/audio/speech', authScheme: 'bearer' },
+  realtime_openai_ws: { endpointPath: '/v1/realtime', authScheme: 'bearer' },
+  openai_images: { endpointPath: '/v1/images/generations', authScheme: 'bearer' },
+  dashscope_multimodal: {
+    endpointPath: '/api/v1/services/aigc/multimodal-generation/generation',
+    authScheme: 'bearer',
+  },
+  dashscope_video: {
+    endpointPath: '/api/v1/services/aigc/video-generation/video-synthesis',
+    authScheme: 'bearer',
+  },
 }
 
 interface ModelDraft {
@@ -98,12 +129,6 @@ interface ModelDraft {
   supportsReasoning: boolean
   supportsImage: boolean
   supportsTools: boolean
-}
-
-interface TestSubject {
-  providerId: number
-  modelCode?: string
-  apiKeyId?: number
 }
 
 function draftCode(d: ModelDraft): string {
@@ -156,6 +181,33 @@ const FORMAT_REQUIREMENTS: Record<ProviderFormat, string> = {
     'AWS Bedrock runtime invoke endpoint. The path must contain {model}, which the adapter ' +
     'replaces with the model id (e.g. /model/{model}/invoke). Note: Bedrock requires an ARN or ' +
     'foundation model identifier; bare foundation id may be refused if throughput isn\'t configured.',
+  ocr_openai_chat:
+    'Any host speaking /v1/chat/completions with an image_url content part (DeepSeek-OCR, ' +
+    'GLM-4.6V, Qwen-VL, Grok vision, vLLM, Ollama...). The extraction lives in the request ' +
+    'body — the endpoint is the ordinary chat one.',
+  ocr_anthropic_messages:
+    'Any host speaking Anthropic Messages with an image content block. Same chat-shaped body, ' +
+    'served at the /v1/messages endpoint with x-api-key auth.',
+  stt_openai_multipart:
+    'OpenAI-compatible POST /v1/audio/transcriptions (multipart upload). Covers OpenAI, xAI and ' +
+    'Groq transcription and any compatible host. stream=true yields SSE transcript deltas.',
+  tts_openai_speech:
+    'OpenAI-compatible POST /v1/audio/speech returning raw audio bytes. Covers OpenAI TTS and ' +
+    'xAI grok-tts.',
+  realtime_openai_ws:
+    'The OpenAI Realtime WebSocket surface (/v1/realtime). Live bidirectional audio; the ' +
+    'gateway upgrades the connection itself.',
+  openai_images:
+    'OpenAI-compatible POST /v1/images/generations — synchronous JSON in/out with the result in ' +
+    'data[].url or data[].b64_json. Covers OpenAI, Together, Qwen Cloud compatible-mode, and any ' +
+    'host implementing that surface. Generate-only.',
+  dashscope_multimodal:
+    'Alibaba DashScope multimodal-generation surface: synchronous POST with the image result at ' +
+    'output.choices[0].message.content. Supports BOTH generation and editing (reference images ' + 'in the message content). Used by the Qwen Token Plan image models.',
+  dashscope_video:
+    'Alibaba DashScope AIGC video-synthesis task API: POST creates a task (X-DashScope-Async: ' +
+    'enable), then GET /api/v1/tasks/{task_id} is polled until SUCCEEDED. Used by the Qwen ' +
+    'Token Plan video models.',
 }
 
 export default function ProvidersPage() {
@@ -256,34 +308,20 @@ export default function ProvidersPage() {
     if (!token) return null
     working(subject, true)
     try {
-      const res = await fetch(gatewayUrl('/v1/_provider-test'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify(body),
-      })
-      if (!res.ok) {
-        const detail = await gatewayErrorText(res)
-        say(subject, `Test failed: ${detail}`)
-        setTestModal({
-          ok: false,
-          classification: 'upstream_error',
-          message: `The gateway did not run the test: ${detail}`,
-          checks: { reachable: null, keyAccepted: null, modelAccepted: null },
-          latencyMs: 0,
-          providerName: '',
-          format: '',
-          endpoint: '',
-        })
+      const outcome = await requestProviderTest(token, body)
+      if (outcome.status === 'http-error') {
+        say(subject, `Test failed: ${outcome.detail}`)
+        setTestModal(failedTestResult(outcome.detail))
         return null
       }
-      const result = (await res.json()) as ProviderTestResult
-      setTests((t) => ({ ...t, [subject]: result }))
-      setTestModal(result)
+      if (outcome.status === 'unreachable') {
+        say(subject, 'Gateway unreachable — cannot test from here.')
+        return null
+      }
+      setTests((t) => ({ ...t, [subject]: outcome.result }))
+      setTestModal(outcome.result)
       say(subject, '')
-      return result
-    } catch {
-      say(subject, 'Gateway unreachable — cannot test from here.')
-      return null
+      return outcome.result
     } finally {
       working(subject, false)
     }
@@ -295,6 +333,10 @@ export default function ProvidersPage() {
       method: 'PATCH',
       body: JSON.stringify({
         label: p.label,
+        // The backend re-validates the (kind, format) pair on write and refuses
+        // a mismatch with a 400; the form keeps them consistent so that can
+        // never fire from here.
+        kind: providerKind(p),
         format: p.format,
         baseUrl: p.baseUrl,
         endpointPath: p.endpointPath === '' ? null : p.endpointPath,
@@ -532,6 +574,9 @@ export default function ProvidersPage() {
                       <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-300">
                         {p.name}
                       </span>
+                      <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-300 border border-purple-500/25">
+                        {PROVIDER_KIND_LABELS[providerKind(p)]}
+                      </span>
                       <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-400 border border-sky-500/25">
                         {PROVIDER_FORMAT_LABELS[p.format]}
                       </span>
@@ -539,8 +584,12 @@ export default function ProvidersPage() {
                     </div>
                     <div className="flex items-center gap-3 mt-1 text-xs text-slate-400 font-mono">
                       <span>{pKeys.length} {pKeys.length === 1 ? 'key' : 'keys'}</span>
-                      <span>·</span>
-                      <span>{pModels.length} {pModels.length === 1 ? 'model' : 'models'}</span>
+                      {providerKind(p) === 'llm' ? (
+                        <>
+                          <span>·</span>
+                          <span>{pModels.length} {pModels.length === 1 ? 'model' : 'models'}</span>
+                        </>
+                      ) : null}
                       {h?.keyCount ? (
                         <>
                           <span>·</span>
@@ -646,6 +695,30 @@ export default function ProvidersPage() {
                       />
                     </Field>
 
+                    <Field label="Provider Kind">
+                      <select
+                        className="admin-select w-full"
+                        value={providerKind(p)}
+                        onChange={(e) => {
+                          const kind = e.target.value as ProviderKind
+                          // Keep the (kind, format) pair consistent: the format
+                          // the old kind offered may be illegal for the new one,
+                          // so jump to the first format the new kind admits.
+                          const format = PROVIDER_FORMATS_BY_KIND[kind][0]
+                          patchProvider(p.name, {
+                            kind,
+                            format,
+                            endpointPath: FORMAT_DEFAULTS[format].endpointPath,
+                            authScheme: FORMAT_DEFAULTS[format].authScheme,
+                          })
+                        }}
+                      >
+                        {PROVIDER_KINDS.map((k) => (
+                          <option key={k} value={k}>{PROVIDER_KIND_LABELS[k]}</option>
+                        ))}
+                      </select>
+                    </Field>
+
                     <Field label="Provider Format">
                       <select
                         className="admin-select w-full"
@@ -659,7 +732,7 @@ export default function ProvidersPage() {
                           })
                         }}
                       >
-                        {PROVIDER_FORMATS.map((f) => (
+                        {PROVIDER_FORMATS_BY_KIND[providerKind(p)].map((f) => (
                           <option key={f} value={f}>{PROVIDER_FORMAT_LABELS[f]}</option>
                         ))}
                       </select>
@@ -881,6 +954,27 @@ export default function ProvidersPage() {
 
               {/* HOSTED MODELS SECTION */}
               <div className="mt-8 pt-6 border-t border-white/[0.08]">
+                {providerKind(p) !== 'llm' ? (
+                  /* OCR/AUDIO/IMAGE/VIDEO providers are not priced per token:
+                     their models live in separate catalogs (with per-page,
+                     per-second or per-image prices) that the chat model table
+                     here cannot represent. Point at the right page instead of
+                     offering an "Add model" row that would POST a chat model
+                     onto a media provider — a pairing the backend refuses. */
+                  <div className="p-4 rounded-xl border border-dashed border-white/10 bg-white/[0.02] text-xs font-mono text-slate-300 flex items-center gap-2 flex-wrap">
+                    <Info className="w-4 h-4 text-sky-400 flex-shrink-0" />
+                    <span>
+                      This is a {PROVIDER_KIND_LABELS[providerKind(p)].toLowerCase()} provider — its models
+                      are managed in their own catalogs, not here.{' '}
+                      {(providerKind(p) === 'image' || providerKind(p) === 'video') && (
+                        <Link href="/admin/media" className="text-[var(--green)] underline underline-offset-2">
+                          Open Media Catalogs
+                        </Link>
+                      )}
+                    </span>
+                  </div>
+                ) : (
+                  <>
                 <div className="flex items-center justify-between gap-3 mb-2">
                   <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200">
                     <Layers className="w-4 h-4 text-emerald-400" />
@@ -1059,6 +1153,8 @@ export default function ProvidersPage() {
                   onPatch={(patch) => patchDraft(p, patch)}
                   onSubmit={() => addModel(p)}
                 />
+                  </>
+                )}
               </div>
             </div>
           )
@@ -1077,7 +1173,7 @@ export default function ProvidersPage() {
       </div>
 
       {/* MODAL DIALOGS */}
-      <TestResultDialog result={testModal} onClose={() => setTestModal(null)} />
+      <ProviderTestResultDialog result={testModal} onClose={() => setTestModal(null)} />
 
       <ConfirmDialog
         open={!!delProvider}
@@ -1170,6 +1266,33 @@ function AddProviderWizard({
     setKeyID(k.id)
     setSecret('')
     setStep(3)
+  }
+
+  /**
+   * Media/OCR/audio kinds have no chat model to register, so the wizard ends
+   * by enabling the provider — the same admin-confirmed enable the provider
+   * card's toggle + Save offers — and pointing at the right catalog page.
+   */
+  async function finishMediaWizard() {
+    if (!created) return
+    setWorking(true)
+    setNote('')
+    const res = await apiFetch(`/admin/providers/${created.name}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled: true }),
+    })
+    setWorking(false)
+    if (!res.ok) {
+      setNote(await errorText(res))
+      return
+    }
+    setNote('Provider enabled. Add its models in the matching catalog page.')
+    await onCreated(created)
+    setStep(1)
+    setDraft(BLANK_PROVIDER)
+    setCreated(null)
+    setKeyID(undefined)
+    setModel(blankModel())
   }
 
   async function addFirstModel() {
@@ -1269,6 +1392,29 @@ function AddProviderWizard({
                 onChange={(e) => setDraft({ ...draft, label: e.target.value })}
               />
             </Field>
+            <Field label="Provider Kind">
+              <select
+                className="admin-select w-full text-sm"
+                value={providerKind(draft)}
+                onChange={(e) => {
+                  const kind = e.target.value as ProviderKind
+                  // The kind scopes the format list; move the format to one the
+                  // new kind admits so the create body always validates.
+                  const format = PROVIDER_FORMATS_BY_KIND[kind][0]
+                  setDraft({
+                    ...draft,
+                    kind,
+                    format,
+                    endpointPath: FORMAT_DEFAULTS[format].endpointPath,
+                    authScheme: FORMAT_DEFAULTS[format].authScheme,
+                  })
+                }}
+              >
+                {PROVIDER_KINDS.map((k) => (
+                  <option key={k} value={k}>{PROVIDER_KIND_LABELS[k]}</option>
+                ))}
+              </select>
+            </Field>
             <Field label="Provider Format">
               <select
                 className="admin-select w-full text-sm"
@@ -1283,7 +1429,7 @@ function AddProviderWizard({
                   })
                 }}
               >
-                {PROVIDER_FORMATS.map((f) => (
+                {PROVIDER_FORMATS_BY_KIND[providerKind(draft)].map((f) => (
                   <option key={f} value={f}>{PROVIDER_FORMAT_LABELS[f]}</option>
                 ))}
               </select>
@@ -1361,7 +1507,36 @@ function AddProviderWizard({
         </div>
       )}
 
-      {step === 3 && created && (
+      {step === 3 && created && providerKind(created) !== 'llm' && (
+        <div className="space-y-4">
+          <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 text-xs text-slate-300">
+            <strong className="text-white">{created.label}</strong> is a{' '}
+            {PROVIDER_KIND_LABELS[providerKind(created)].toLowerCase()} provider — its models are
+            priced per image / second / page in a separate catalog and are managed there, not here.
+            {(providerKind(created) === 'image' || providerKind(created) === 'video') && (
+              <>
+                {' '}
+                <Link href="/admin/media" className="text-[var(--green)] underline underline-offset-2">
+                  Open Media Catalogs
+                </Link>{' '}
+                to add one.
+              </>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <button
+              className="btn-primary inline-flex items-center gap-2 text-xs py-2 px-4"
+              disabled={working}
+              onClick={finishMediaWizard}
+            >
+              <span>{working ? 'Finishing…' : 'Enable Provider & Finish'}</span>
+            </button>
+            <Msg text={note} />
+          </div>
+        </div>
+      )}
+
+      {step === 3 && created && providerKind(created) === 'llm' && (
         <div className="space-y-4">
           <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 text-xs text-slate-300">
             Register the first hosted model for <strong className="text-white">{created.label}</strong>.
@@ -1858,113 +2033,6 @@ function TestLine({
           {result.suggestion}
         </div>
       )}
-    </div>
-  )
-}
-
-function StageChecks({ checks }: { checks?: ProviderTestChecks }) {
-  if (!checks) return null
-  const stages: Array<[string, boolean | null]> = [
-    ['endpoint reachable', checks.reachable],
-    ['key accepted', checks.keyAccepted],
-    ['model id accepted', checks.modelAccepted],
-  ]
-
-  return (
-    <div className="flex items-center gap-3 flex-wrap mt-1.5">
-      {stages.map(([label, state]) => (
-        <span
-          key={label}
-          className={`inline-flex items-center gap-1 text-[11px] font-mono ${
-            state === true
-              ? 'text-emerald-400'
-              : state === false
-                ? 'text-rose-400'
-                : 'text-slate-400'
-          }`}
-        >
-          {state === true ? <Check className="w-3 h-3" /> : state === false ? <X className="w-3 h-3" /> : '—'}
-          <span>{label}</span>
-        </span>
-      ))}
-    </div>
-  )
-}
-
-function TestResultDialog({
-  result,
-  onClose,
-}: {
-  result: ProviderTestResult | null
-  onClose: () => void
-}) {
-  if (!result) return null
-  const tone = result.ok ? 'var(--green)' : 'var(--red)'
-  const rows: Array<[string, string]> = [
-    ['Provider', result.providerName || '—'],
-    ['Wire format', result.format || '—'],
-    ['URL called', result.endpoint || '—'],
-    ['Model (Rayu code)', result.modelCode || '—'],
-    ['Model id sent upstream', result.upstreamModelId || '—'],
-    ['API key', result.maskedKey ? `${result.maskedKey} (#${result.keyId})` : '—'],
-    ['HTTP status', result.httpStatus ? String(result.httpStatus) : '—'],
-    ['Latency', `${result.latencyMs} ms`],
-  ]
-  return (
-    <div className="dialog-overlay" onClick={onClose}>
-      <div className="dialog" style={{ maxWidth: 720 }} onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ marginTop: 0, color: tone }}>
-          {result.ok ? 'Test passed' : `Test failed — ${result.classification.replace(/_/g, ' ')}`}
-        </h3>
-
-        <div style={{ margin: '0.5rem 0 0.9rem' }}>
-          <StageChecks checks={result.checks} />
-        </div>
-
-        {result.message && (
-          <p style={{ fontSize: '0.86rem', lineHeight: 1.6, margin: '0 0 0.6rem' }}>{result.message}</p>
-        )}
-        {result.suggestion && (
-          <p
-            style={{
-              fontSize: '0.85rem',
-              lineHeight: 1.6,
-              margin: '0 0 0.9rem',
-              padding: '0.5rem 0.65rem',
-              borderRadius: 6,
-              border: '1px solid rgba(255,189,46,0.35)',
-              background: 'rgba(255,189,46,0.06)',
-            }}
-          >
-            {result.suggestion}
-          </p>
-        )}
-
-        <div style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.06em', opacity: 0.75, marginBottom: '0.35rem' }}>
-          Configuration used
-        </div>
-        <table style={{ marginTop: 0, fontSize: '0.8rem' }}>
-          <tbody>
-            {rows.map(([k, v]) => (
-              <tr key={k}>
-                <td style={{ opacity: 0.75, whiteSpace: 'nowrap' }}>{k}</td>
-                <td style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace', wordBreak: 'break-all' }}>{v}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        <p style={{ fontSize: '0.75rem', opacity: 0.7, marginTop: '0.8rem', marginBottom: 0 }}>
-          The test sent one 1-token request through the same adapter and key rotation as production. It charged
-          no credits and used no daily turn.
-        </p>
-
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
-          <button className="btn-primary" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
     </div>
   )
 }
