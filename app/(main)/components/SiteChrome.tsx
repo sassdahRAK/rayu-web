@@ -49,13 +49,14 @@ const NAV = [
 /**
  * Public-site chrome: the glass nav and footer around every (main) page, and
  * the `.rs` root that scopes the shared design tokens in ../_site/site.css.
- * Sign-in, CLI/VS Code login and Studio login pages render their own focused
- * layout, so they get the root and tokens but no nav or footer.
+ * Sign-in, CLI/VS Code login, Studio login and the docs render their own
+ * full-screen layout, so they get the root and tokens but no nav or footer.
  */
 export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeProps) {
   const pathname = usePathname()
   const isHome = pathname === HOME_PATH
-  const bare = /^\/(sign-in|sign-up|cli-login|vscode-login|studio-login)(\/|$)/.test(pathname ?? '')
+  // Auth pages and the docs app draw their own full-screen frame: no site nav or footer.
+  const bare = /^\/(sign-in|sign-up|cli-login|vscode-login|studio-login|docs)(\/|$)/.test(pathname ?? '')
   const { data: session, status } = useSession()
   const signedIn = status === 'authenticated' && !!session?.user
 

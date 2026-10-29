@@ -67,3 +67,41 @@ export function getDocContent(slug: string): string {
 
   return '# Document Not Found\nThe requested documentation could not be loaded.'
 }
+
+/**
+ * Search index for the docs: one entry per page and per h2/h3 section, with a
+ * short plain-text snippet. Built at render time from the markdown files, so
+ * search works without any backend. Heading ids match DocsRenderer's anchors.
+ */
+export function getSearchIndex(
+  docs: DocItem[],
+  titleOf: (slug: string, fallback: string) => string,
+  groupOf: (slug: string) => string,
+  extract: (md: string) => { id: string; text: string; depth: number; line: number }[],
+) {
+  const plain = (s: string) =>
+    s
+      .replace(/```[\s\S]*?```/g, ' ')
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/[`*_>#|~-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+  const out: { slug: string; title: string; group: string; heading: string | null; id: string | null; text: string }[] = []
+  for (const doc of docs) {
+    const md = getDocContent(doc.slug)
+    const lines = md.split('\n')
+    const title = titleOf(doc.slug, doc.title)
+    const group = groupOf(doc.slug)
+    const heads = extract(md)
+    const firstHead = heads.find((h) => h.depth >= 2)
+    const intro = plain(lines.slice(1, firstHead ? firstHead.line - 1 : 20).join(' ')).slice(0, 160)
+    out.push({ slug: doc.slug, title, group, heading: null, id: null, text: intro })
+    heads.forEach((h, k) => {
+      if (h.depth !== 2 && h.depth !== 3) return
+      const end = heads[k + 1]?.line ?? lines.length + 1
+      const body = plain(lines.slice(h.line, end - 1).join(' ')).slice(0, 140)
+      out.push({ slug: doc.slug, title, group, heading: h.text, id: h.id, text: body })
+    })
+  }
+  return out
+}

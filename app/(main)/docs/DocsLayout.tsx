@@ -1,6 +1,14 @@
 import React from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
-import Glyph from '../_home/Glyph'
+import {
+  BookOpen, Binary, Calculator, ChevronDown, CodeXml, CreditCard, Cpu, Download, Gauge, Image as ImageIcon,
+  KeyRound, LifeBuoy, Network, PlugZap, Rocket, Send, Server, Settings2, ShieldCheck, SquareSlash,
+  SquareTerminal, Workflow, type LucideIcon,
+} from 'lucide-react'
+import DocsSearch from './DocsSearch'
+import CopyPage from './CopyPage'
+import { buildNav, docGroup, docTitle, readingOrder, type DocIcon, type NavGroup, type SearchEntry } from './docsNav'
 import s from './docs.module.css'
 
 export interface DocItem {
@@ -73,105 +81,156 @@ export function extractHeadings(markdown: string): Heading[] {
   return out
 }
 
-function NavList({ docs, activeSlug }: { docs: DocItem[]; activeSlug: string }) {
+const ICONS: Record<DocIcon, LucideIcon> = {
+  book: BookOpen, download: Download, rocket: Rocket, plug: PlugZap, cpu: Cpu, settings: Settings2,
+  terminal: SquareTerminal, slash: SquareSlash, network: Network, workflow: Workflow, image: ImageIcon,
+  code: CodeXml, send: Send, key: KeyRound, credit: CreditCard, gauge: Gauge, calculator: Calculator,
+  shield: ShieldCheck, life: LifeBuoy, binary: Binary, server: Server,
+}
+
+function NavGroups({ nav, activeSlug }: { nav: NavGroup[]; activeSlug: string }) {
   return (
-    <ul className={s.navList}>
-      {docs.map((doc) => {
-        const num = /^(\d+)-/.exec(doc.slug)?.[1]
-        return (
-          <li key={doc.slug}>
-            <Link
-              href={`/docs/${doc.slug}`}
-              className={s.navLink}
-              aria-current={doc.slug === activeSlug ? 'page' : undefined}
-            >
-              <span className={s.num} aria-hidden="true">{num ?? ''}</span>
-              <span>{doc.title}</span>
-            </Link>
-          </li>
-        )
-      })}
-    </ul>
+    <>
+      <Link href="/docs" className={s.navLink} aria-current={activeSlug === '' ? 'page' : undefined}>
+        <BookOpen size={16} strokeWidth={1.6} aria-hidden="true" />
+        <span>Documentation</span>
+      </Link>
+      {nav.map((g) => (
+        <div key={g.label} className={s.navGroup}>
+          <div className={s.groupLabel}>{g.label}</div>
+          <ul className={s.navList}>
+            {g.items.map((item) => {
+              const Icon = ICONS[item.icon]
+              return (
+                <li key={item.slug}>
+                  <Link href={`/docs/${item.slug}`} className={s.navLink} aria-current={item.slug === activeSlug ? 'page' : undefined}>
+                    <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
+                    <span>{item.title}</span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      ))}
+    </>
   )
 }
 
+/**
+ * Full-screen docs shell (SiteChrome renders no site nav or footer under /docs):
+ * a fixed sidebar with brand, search and grouped pages, the article column,
+ * and an "On this page" rail with a copy-page action.
+ */
 export default function DocsLayout({
   children,
   docs,
   activeSlug,
   content = '',
+  index,
+  version,
 }: {
   children: React.ReactNode
   docs: DocItem[]
+  /** '' for the docs home. */
   activeSlug: string
-  /** Raw markdown of the current doc; used for the "On this page" list. */
+  /** Raw markdown of the current doc; used for the "On this page" list and copy page. */
   content?: string
+  index: SearchEntry[]
+  version: string
 }) {
-  const index = docs.findIndex((d) => d.slug === activeSlug)
-  const active = docs[index]
-  const prev = index > 0 ? docs[index - 1] : undefined
-  const next = index >= 0 && index < docs.length - 1 ? docs[index + 1] : undefined
+  const nav = buildNav(docs)
+  const order = readingOrder(nav)
+  const at = order.indexOf(activeSlug)
+  const prev = at > 0 ? order[at - 1] : undefined
+  const next = at >= 0 && at < order.length - 1 ? order[at + 1] : activeSlug === '' ? order[0] : undefined
+  const titleOf = (slug: string) => docTitle(slug, docs.find((d) => d.slug === slug)?.title ?? slug)
   const toc = extractHeadings(content).filter((h) => h.depth === 2 || h.depth === 3)
+  const label = activeSlug ? docGroup(activeSlug) : 'Start here'
+  const title = activeSlug ? titleOf(activeSlug) : 'Rayu Code documentation'
 
   return (
-    <div className={s.shell}>
+    <div className={s.app}>
       <aside className={s.sidebar} aria-label="Documentation">
-        <div className={s.sideHead}>
-          <span className="label"><Glyph kind="dots" />Documentation</span>
+        <div className={s.sideTop}>
+          <Link href="/?stay=1" className={s.brand} aria-label="Rayu Code home">
+            <Image src="/rayu-fox.png" width={28} height={28} alt="" priority />
+            <span className={s.brandText}>Rayu Code<small>Docs · {version}</small></span>
+          </Link>
+          <DocsSearch index={index} />
         </div>
-        <nav aria-label="Docs pages">
-          <NavList docs={docs} activeSlug={activeSlug} />
+        <nav className={s.sideNav} aria-label="Docs pages">
+          <NavGroups nav={nav} activeSlug={activeSlug} />
         </nav>
+        <div className={s.sideFoot}>
+          <div className={s.sideLinks}>
+            <Link href="/?stay=1">Home</Link><Link href="/plans">Pricing</Link><Link href="/changelog">Changelog</Link>
+          </div>
+          <Link href="/download" className={`hbtn hbtn-primary ${s.sideCta}`}>Install Rayu</Link>
+        </div>
       </aside>
 
-      <main className={s.article}>
-        <details className={s.mobileNav} key={activeSlug}>
-          <summary>
-            <span>{active?.title ?? 'Documentation'}</span>
-            <span className="small">All docs</span>
-            <svg className={s.chev} width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true">
-              <path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </summary>
-          <nav aria-label="Docs pages">
-            <NavList docs={docs} activeSlug={activeSlug} />
-          </nav>
-        </details>
+      <div className={s.body}>
+        <header className={s.topbar}>
+          <details className={s.mobileNav} key={activeSlug}>
+            <summary>
+              <span className={s.mobileTitle}>{title}</span>
+              <ChevronDown size={16} strokeWidth={1.75} className={s.chev} aria-hidden="true" />
+            </summary>
+            <nav className={s.mobileSheet} aria-label="Docs pages">
+              <NavGroups nav={nav} activeSlug={activeSlug} />
+            </nav>
+          </details>
+          <div className={s.topSearch}><DocsSearch index={index} /></div>
+        </header>
 
-        <article>{children}</article>
+        <div className={s.columns}>
+          <main className={s.article}>
+            <div className={s.pageHead}>
+              <div className={s.pageLabel}>{label}</div>
+              <div className={s.titleRow}>
+                <h1 className={s.pageTitle}>{title}</h1>
+                {content && <CopyPage markdown={content} />}
+              </div>
+            </div>
 
-        {(prev || next) && (
-          <nav className={s.pager} aria-label="Previous and next">
-            {prev && (
-              <Link href={`/docs/${prev.slug}`} className={s.pagerLink} rel="prev">
-                <span className={s.pagerDir}>Previous</span>
-                <span className={s.pagerTitle}>{prev.title}</span>
-              </Link>
+            <article>{children}</article>
+
+            {(prev || next) && (
+              <nav className={s.pager} aria-label="Previous and next">
+                {prev && (
+                  <Link href={`/docs/${prev}`} className={s.pagerLink} rel="prev">
+                    <span className={s.pagerDir}>Previous</span>
+                    <span className={s.pagerTitle}>{titleOf(prev)}</span>
+                  </Link>
+                )}
+                {next && (
+                  <Link href={`/docs/${next}`} className={`${s.pagerLink} ${s.pagerNext}`} rel="next">
+                    <span className={s.pagerDir}>Next</span>
+                    <span className={s.pagerTitle}>{titleOf(next)}</span>
+                  </Link>
+                )}
+              </nav>
             )}
-            {next && (
-              <Link href={`/docs/${next.slug}`} className={`${s.pagerLink} ${s.pagerNext}`} rel="next">
-                <span className={s.pagerDir}>Next</span>
-                <span className={s.pagerTitle}>{next.title}</span>
-              </Link>
-            )}
-          </nav>
-        )}
-      </main>
+          </main>
 
-      <aside className={s.toc} aria-label="On this page">
-        {toc.length > 1 && (
-          <>
-            <span className="label">On this page</span>
-            <ul className={s.tocList}>
-              {toc.map((h) => (
-                <li key={h.id}>
-                  <a href={`#${h.id}`} className={`${s.tocLink}${h.depth === 3 ? ` ${s.tocSub}` : ''}`}>{h.text}</a>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </aside>
+          <aside className={s.toc} aria-label="On this page">
+            {toc.length > 1 && (
+              <>
+                <div className={s.tocHead}>On this page</div>
+                <ul className={s.tocList}>
+                  {toc.map((h) => (
+                    <li key={h.id}>
+                      <a href={`#${h.id}`} className={`${s.tocLink}${h.depth === 3 ? ` ${s.tocSub}` : ''}`}>{h.text}</a>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {content && <div className={s.tocCopy}><CopyPage markdown={content} compact /></div>}
+          </aside>
+        </div>
+      </div>
     </div>
   )
 }

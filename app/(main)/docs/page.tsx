@@ -1,17 +1,41 @@
 import React from 'react'
-import DocsLayout from './DocsLayout'
-import DocsRenderer from './DocsRenderer'
-import { getDocs, getDocContent } from './getDocs'
+import Link from 'next/link'
+import DocsLayout, { extractHeadings } from './DocsLayout'
+import { getDocs, getSearchIndex } from './getDocs'
+import { buildNav, docGroup, docTitle } from './docsNav'
+import { getLatestChangelogVersion } from '@/lib/version'
+import s from './docs.module.css'
 
+/** Docs home: what Rayu is, then one card per sidebar group linking to its pages. */
 export default function DocsPage() {
   const docs = getDocs()
-  const defaultDoc = docs[0]
-  const content = defaultDoc ? getDocContent(defaultDoc.slug) : '# No Docs Found'
-  const activeSlug = defaultDoc ? defaultDoc.slug : ''
+  const nav = buildNav(docs)
+  const index = getSearchIndex(docs, docTitle, docGroup, extractHeadings)
+  const intro = (slug: string) => index.find((e) => e.slug === slug && e.heading === null)?.text ?? ''
 
   return (
-    <DocsLayout docs={docs} activeSlug={activeSlug} content={content}>
-      <DocsRenderer content={content} />
+    <DocsLayout docs={docs} activeSlug="" index={index} version={getLatestChangelogVersion()}>
+      <p className={s.lede}>
+        Rayu Code is an AI coding agent for your terminal and VS Code. Sign in once to use hosted models on one credit
+        balance, or bring your own keys for 30+ providers. Assign a model to each job, from planning to bulk edits.
+      </p>
+      <div className={s.startRow}>
+        <Link href="/docs/01-installation" className="hbtn hbtn-primary">Install Rayu</Link>
+        <Link href="/docs/02-quickstart" className="hbtn hbtn-white">Quickstart</Link>
+      </div>
+      {nav.map((g) => (
+        <section key={g.label} className={s.homeGroup}>
+          <h2 className={s.homeGroupTitle}>{g.label}</h2>
+          <div className={s.homeGrid}>
+            {g.items.map((item) => (
+              <Link key={item.slug} href={`/docs/${item.slug}`} className={s.homeCard}>
+                <span className={s.homeCardTitle}>{item.title}</span>
+                <span className={s.homeCardText}>{intro(item.slug)}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      ))}
     </DocsLayout>
   )
 }

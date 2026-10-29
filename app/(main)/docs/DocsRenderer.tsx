@@ -123,10 +123,10 @@ function buildComponents(variant: 'docs' | 'changelog', content: string): Compon
   }
 }
 
-export default function DocsRenderer({ content, variant = 'docs' }: { content: string; variant?: 'docs' | 'changelog' }) {
+export default function DocsRenderer({ content, variant = 'docs', hideTitle = false }: { content: string; variant?: 'docs' | 'changelog'; hideTitle?: boolean }) {
   const components = useMemo(() => buildComponents(variant, content), [variant, content])
   return (
-    <div className={`${s.md}${variant === 'changelog' ? ` ${s.changelog}` : ''}`}>
+    <div className={`${s.md}${variant === 'changelog' ? ` ${s.changelog}` : ''}${hideTitle ? ` ${s.noTitle}` : ''}`}>
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {content}
       </ReactMarkdown>
