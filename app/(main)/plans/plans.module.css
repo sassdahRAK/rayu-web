@@ -1,0 +1,139 @@
+/*
+ * /plans page styles. Builds on the shared .rs primitives in
+ * app/(main)/_site/site.css (tiers, tags, buttons, type scale); only what is
+ * specific to this page lives here. Selectors are nested under a root class
+ * (.page or .overlay) so they outrank the `.rs button` / `.rs a` resets.
+ */
+
+/* ── Page header ───────────────────────────────────────────── */
+.page .head{padding-top:48px}
+.page .head h1{margin-top:16px}
+.page .promo{display:inline-flex;align-items:center;gap:10px;margin-top:28px;padding:6px 14px 6px 6px;border-radius:999px;background:var(--card);border:1px solid var(--hairline);font-size:14px;color:var(--body);letter-spacing:0}
+.page .promo strong{color:var(--ink);font-weight:600}
+
+/* ── Plan groups ───────────────────────────────────────────── */
+.page .group{padding-top:96px}
+.page .group.first{padding-top:64px}
+.page .group .lead{margin-top:10px;font-size:16px;max-width:620px}
+.page .group h2{margin-top:14px}
+.page :global(.tiers.tiers){margin-top:32px}
+
+/* ── Tier card details ─────────────────────────────────────── */
+.page .tierTop{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.page .tierTop h3{margin-right:auto}
+
+.page .was{display:flex;align-items:center;gap:8px;margin-top:20px;font-size:14px;color:var(--muted);letter-spacing:0}
+.page .was s{text-decoration-thickness:1px}
+.page :global(.tier) .was + :global(.hprice){margin-top:8px}
+.page :global(.tier.feat) .was{color:var(--invert-muted)}
+/* On the inverted featured card the green tint has too little contrast, so the
+   savings tag uses the solid primary fill there instead. */
+.page :global(.tier.feat) .saveTag:global(.tag){background:var(--primary);color:var(--on-primary)}
+
+.page :global(.tier) ul li{align-items:flex-start;line-height:1.45}
+.page :global(.tier) ul li svg{flex:none;margin-top:4px}
+.page .off{color:var(--muted)}
+.page :global(.tier) li.off svg{color:var(--faint)}
+.page :global(.tier.feat) .off{color:var(--invert-muted)}
+.page :global(.tier.feat) li.off svg{color:var(--invert-muted)}
+
+.page :global(.hbtn).ctaDisabled{opacity:.55;cursor:not-allowed}
+
+/* ── Enterprise row (sales-led, so it sits under the grid) ──── */
+.page .ent{margin-top:12px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.6fr) auto;gap:32px;align-items:center;padding:24px;border-radius:18px;background:var(--card);border:1px solid var(--hairline)}
+.page .entDesc{margin-top:8px;color:var(--body);font-size:15px}
+.page .entList{list-style:none;display:flex;flex-wrap:wrap;gap:10px 24px;font-size:14.5px;color:var(--body)}
+.page .entList li{display:flex;align-items:center;gap:10px}
+.page .entList li svg{flex:none}
+.page .ent :global(.hbtn){height:44px}
+@media (max-width:900px){
+  .page .ent{grid-template-columns:1fr;gap:20px}
+  .page .ent :global(.hbtn){width:100%}
+}
+
+/* ── Pay as you go ─────────────────────────────────────────── */
+.page .payg{margin-top:32px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:center;padding:28px;border-radius:18px;background:var(--card);border:1px solid var(--hairline)}
+.page .payg p{margin-top:8px;color:var(--body);font-size:15px;max-width:520px}
+.page .paygRate{display:flex;flex-direction:column;align-items:flex-end;gap:8px;text-align:right}
+.page .paygRate .big{font-size:38px;font-weight:400;letter-spacing:-.03em;line-height:1;color:var(--ink)}
+.page .paygRate .big small{font:400 14px/1 var(--mono);letter-spacing:0;color:var(--muted);margin-left:8px}
+.page .paygRate .min{font-size:13px;color:var(--muted);letter-spacing:0}
+.page .paygRate .min strong{color:var(--ink);font-weight:600}
+
+/* ── Footer note, loading, error ───────────────────────────── */
+.page .note{text-align:center;margin:56px auto 0;max-width:640px;line-height:1.6}
+.page .note a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.page .note a:hover{color:var(--primary-text)}
+.page .state{max-width:520px;margin:72px auto 0;padding:32px;border-radius:18px;background:var(--card);border:1px solid var(--hairline);text-align:center}
+.page .state p{margin-top:10px;color:var(--body);font-size:15px}
+.page .state :global(.hbtn){margin-top:20px}
+.page .loading{margin-top:72px;text-align:center}
+
+@media (max-width:640px){
+  .page .head{padding-top:24px}
+  .page .group{padding-top:72px}
+  .page .group.first{padding-top:48px}
+  .page .payg{grid-template-columns:1fr;gap:20px;padding:24px}
+  .page .paygRate{align-items:flex-start;text-align:left}
+  .page .promo{flex-wrap:wrap;border-radius:14px}
+}
+
+/* ── Checkout modal ────────────────────────────────────────── */
+.overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:32px 16px;overflow-y:auto;background:rgba(var(--sh),.45);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+@media (prefers-reduced-transparency:reduce){
+  .overlay{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(var(--sh),.6)}
+}
+.overlay .panel{position:relative;width:100%;max-width:460px;margin:auto;padding:24px;border-radius:18px;background:var(--card);border:1px solid var(--hairline);box-shadow:0 32px 64px -28px rgba(var(--sh),var(--sh-a));color:var(--ink)}
+.overlay .mHead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:20px}
+.overlay .mHead h2{margin-top:12px}
+.overlay .mPrice{display:block;margin-top:4px;font-size:15px;color:var(--body);letter-spacing:0}
+.overlay .mPrice s{color:var(--muted);margin-right:6px;text-decoration-thickness:1px}
+.overlay .close{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--hairline);color:var(--body);transition:color .15s,border-color .15s}
+.overlay .close:hover{color:var(--ink);border-color:var(--hairline-strong)}
+
+.overlay .center{text-align:center;padding:12px 0}
+.overlay .muted{color:var(--muted);font-size:14px;letter-spacing:0}
+.overlay .bodyText{color:var(--body);font-size:15px}
+.overlay .center .bodyText{margin-top:6px}
+.overlay .center :global(.hbtn){margin-top:20px}
+.overlay .linkInk{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.overlay .linkInk:hover{color:var(--primary-text)}
+
+.overlay .callout{margin-bottom:16px;padding:12px 14px;border-radius:12px;background:var(--canvas-soft);border:1px solid var(--hairline-strong);font-size:14px;line-height:1.55;color:var(--body);letter-spacing:0}
+.overlay .callout strong{display:block;margin-bottom:4px;color:var(--ink);font-weight:600}
+
+.overlay .fieldLabel{display:block;margin-bottom:8px}
+.overlay .promoRow{display:flex;flex-wrap:wrap;gap:8px}
+.overlay .input{flex:1;min-width:160px;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--hairline-strong);background:var(--canvas-soft);color:var(--ink);font:400 15px/1 var(--sans);letter-spacing:0;transition:border-color .15s}
+.overlay .input::placeholder{color:var(--muted)}
+.overlay .input:hover{border-color:var(--faint)}
+.overlay .input:focus{outline:none;border-color:var(--primary)}
+.overlay .input:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+.overlay .promoRow :global(.hbtn):disabled{opacity:.55;cursor:not-allowed}
+
+.overlay .err{margin-top:8px;color:#cf2d56;font-size:14px;letter-spacing:0}
+:global([data-theme="dark"]) .overlay .err{color:#f27a96}
+
+.overlay .summary{margin-top:14px;display:grid;gap:6px;font-size:14px;color:var(--body);letter-spacing:0}
+.overlay .summary > div{display:flex;justify-content:space-between;gap:12px}
+.overlay .summary .num{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--ink)}
+.overlay .summary .save,.overlay .summary .save .num{color:var(--primary-text)}
+.overlay .summary .total{margin-top:4px;padding-top:8px;border-top:1px solid var(--hairline);color:var(--ink);font-weight:600}
+.overlay .summary p{color:var(--muted);font-size:13px}
+
+.overlay .terms{margin:18px 0 14px;padding:12px 14px;border-radius:12px;background:var(--canvas-soft);border:1px solid var(--hairline)}
+.overlay .terms label{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.5;color:var(--ink);cursor:pointer;letter-spacing:0}
+.overlay .terms input{margin-top:3px;width:16px;height:16px;flex:none;accent-color:var(--primary);cursor:pointer}
+.overlay .terms p{margin-top:6px;padding-left:26px;font-size:13px;line-height:1.5;color:var(--muted);letter-spacing:0}
+
+/* Full-width buttons whose label may wrap on narrow phones. */
+.overlay .panel .wide{width:100%;height:auto;min-height:44px;padding:10px 16px;white-space:normal;text-align:center;line-height:1.35}
+.overlay .panel .wide:disabled{opacity:.55;cursor:not-allowed}
+.overlay .panel .wide + .wide{margin-top:10px}
+.overlay .fine{margin-top:12px;text-align:center;font-size:13px;color:var(--muted);letter-spacing:0}
+
+.overlay .done{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 14px;border-radius:50%;background:var(--primary-tint);color:var(--primary-text)}
+.overlay .failTitle{color:#cf2d56;font-weight:600}
+:global([data-theme="dark"]) .overlay .failTitle{color:#f27a96}
+.overlay .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:20px}
+.overlay .actions :global(.hbtn){margin-top:0}

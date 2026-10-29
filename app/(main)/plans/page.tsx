@@ -5,7 +5,9 @@ import { apiUrl } from '@/lib/config'
 import { Plan, sortPlans, planPromo, formatPrice, PROMO_DISCOUNT_PERCENT } from '@/lib/plans'
 import { billingApi } from '@/lib/billingApi'
 import { useRayuToken } from '@/lib/useRayuToken'
+import Glyph from '../_home/Glyph'
 import PlanCheckoutModal from './PlanCheckoutModal'
+import styles from './plans.module.css'
 
 interface PricingFeature {
   text: string
@@ -21,7 +23,7 @@ interface PaygInfo {
 }
 
 /** Shown when the admin has not set a PAYG blurb. */
-const PAYG_DEFAULT_DESC = 'Top up credits anytime — pay only for what you use.'
+const PAYG_DEFAULT_DESC = 'Top up credits any time and pay only for what you use.'
 
 /**
  * Where a promo code shared as `/plans?promo=CODE` is remembered, so it still
@@ -31,96 +33,74 @@ const PAYG_DEFAULT_DESC = 'Top up credits anytime — pay only for what you use.
 const PROMO_STORAGE_KEY = 'rayu_promo_code'
 
 const PLAN_DESCRIPTIONS: Record<string, string> = {
-  free:       'For individuals and side projects.',
-  basic:      'Power up your CLI workflow. BYOK with full features.',
-  pro:        'Hosted models. Ideal for keyless developer sessions.',
-  pro_plus:   'Best value for active developer swarms.',
-  max:        'Designed for heavy power users requiring max throughput.',
-  enterprise: 'For organizations at scale.',
+  free:       'Bring your own keys. The full agent, at no cost.',
+  basic:      'Hosted models at the lowest price, plus every BYOK feature.',
+  pro:        'Hosted models with no keys to manage, and API access.',
+  pro_plus:   'More monthly credits for daily, heavier use.',
+  max:        'The largest allowance, for running agents all day.',
+  enterprise: 'Negotiated credits and limits for teams.',
 }
 
+// Fallback bullets, shown only when the API returns no benefits for a plan.
+// Kept in line with public/docs/18-subscription-plans.md.
 const PLAN_FEATURES: Record<string, PricingFeature[]> = {
   free: [
-    { text: 'Bring Your Own API Keys (BYOK)',        included: true },
-    { text: 'Unlimited daily turn usage limit',      included: true },
-    { text: 'Complete CLI filesystem & shell tools', included: true },
-    { text: 'Collaborator swarms & subagent models', included: false },
-    { text: 'Native Image & Video generation tools', included: false },
+    { text: 'Your own API keys for 30+ providers',   included: true },
+    { text: 'Full agent: files, shell, MCP, skills', included: true },
+    { text: 'Rayu-hosted models',                    included: false },
+    { text: 'Orchestrator and subagent models',      included: false },
+    { text: 'Image and video generation',            included: false },
     { text: 'Telegram bot remote control',           included: false },
-    { text: 'P2P Direct Connect',                    included: false },
-    { text: 'Absolute Privacy: No Training Data',    included: false },
   ],
   basic: [
-    { text: 'Bring Your Own API Keys (BYOK)',        included: true },
-    { text: 'Unlimited daily turns (no turn cap)',   included: true },
-    { text: 'Complete CLI filesystem & shell tools', included: true },
-    { text: 'Collaborator swarms & subagent models', included: true },
-    { text: 'Native Image & Video generation tools', included: true },
+    { text: '15,000 hosted credits a month',         included: true },
+    { text: 'No daily turn cap',                     included: true },
+    { text: 'Your own API keys for 30+ providers',   included: true },
+    { text: 'Orchestrator and subagent models',      included: true },
+    { text: 'Image and video generation',            included: true },
     { text: 'Telegram bot remote control',           included: true },
-    { text: 'P2P Direct Connect',                    included: true },
-    { text: 'Absolute Privacy: No Training Data',    included: true },
+    { text: 'API access',                            included: false },
   ],
   pro: [
-    { text: 'Rayu Hosted Proxy (No keys needed)',    included: true },
-    { text: '50,000 credits monthly allowance',      included: true },
-    { text: 'Unlimited daily turns & features',      included: true },
-    { text: 'Collaborator swarms & subagent models', included: true },
-    { text: 'Native Image & Video generation tools', included: true },
+    { text: '50,000 hosted credits a month',         included: true },
+    { text: 'No daily turn cap',                     included: true },
+    { text: 'API access for hosted models',          included: true },
+    { text: 'Orchestrator and subagent models',      included: true },
+    { text: 'Image and video generation',            included: true },
     { text: 'Telegram bot remote control',           included: true },
   ],
   pro_plus: [
-    { text: 'Rayu Hosted Proxy (No keys needed)',    included: true },
-    { text: '115,000 credits monthly allowance',     included: true },
-    { text: 'Unlimited daily turns & features',      included: true },
-    { text: 'Collaborator swarms & subagent models', included: true },
-    { text: 'Native Image & Video generation tools', included: true },
+    { text: '115,000 hosted credits a month',        included: true },
+    { text: 'No daily turn cap',                     included: true },
+    { text: 'API access for hosted models',          included: true },
+    { text: 'Orchestrator and subagent models',      included: true },
+    { text: 'Image and video generation',            included: true },
     { text: 'Telegram bot remote control',           included: true },
   ],
   max: [
-    { text: 'Rayu Hosted Proxy (No keys needed)',    included: true },
-    { text: '300,000 credits monthly allowance',     included: true },
-    { text: 'Unlimited daily turns & features',      included: true },
-    { text: 'Collaborator swarms & subagent models', included: true },
-    { text: 'Native Image & Video generation tools', included: true },
+    { text: '300,000 hosted credits a month',        included: true },
+    { text: 'No daily turn cap',                     included: true },
+    { text: 'API access for hosted models',          included: true },
+    { text: 'Orchestrator and subagent models',      included: true },
+    { text: 'Image and video generation',            included: true },
     { text: 'Telegram bot remote control',           included: true },
   ],
   enterprise: [
-    { text: 'Custom credit allowance for teams',     included: true },
-    { text: 'Dedicated self-hosted / custom VPC',    included: true },
-    { text: 'Single Sign-On (SSO) & SAML',          included: true },
-    { text: 'Custom SLA & 24/7 dedicated support',   included: true },
+    { text: 'Negotiated credit allowance',           included: true },
+    { text: 'Negotiated limits',                     included: true },
+    { text: 'Every gated feature enabled',           included: true },
   ],
 }
 
-type CardPosition = 'first' | 'middle' | 'last'
+/** The card the page features (inverted surface, green button). Matches home. */
+const FEATURED_CODE = 'pro'
 
-const CARD_POSITION_CLASSES: Record<CardPosition, string> = {
-  first:  'rounded-xl border border-[color:var(--border)] md:rounded-r-none md:rounded-l-xl md:border-r-0',
-  middle: 'rounded-xl border border-[color:var(--border)] shadow-[0_0_40px_rgba(0,255,136,0.06)] z-[2] md:rounded-xl md:border-[color:var(--border-bright)] md:border-r-0 md:-my-4 md:py-12',
-  last:   'rounded-xl border border-[color:var(--border)] md:rounded-l-none md:rounded-r-xl md:border-l-0',
-}
-
-function PricingCard({
-  plan,
-  isPopular,
-  position,
-  onCheckout,
-  currentPlanCode,
-}: {
-  plan: Plan
-  isPopular?: boolean
-  position: CardPosition
-  /** Paid plans open the checkout modal in place instead of redirecting to /billing. */
-  onCheckout?: (plan: Plan) => void
-  /** The plan the signed-in visitor already holds, if any. */
-  currentPlanCode?: string | null
-}) {
+/** CTA state shared by the grid cards and the Enterprise row. */
+function planCta(plan: Plan, currentPlanCode?: string | null) {
   const isFree = plan.code === 'free'
   const isEnterprise = plan.code === 'enterprise'
   const isAvailable = plan.availability === 'active'
   const isCurrent = !!currentPlanCode && plan.code === currentPlanCode
-  const priceLabel = isEnterprise ? 'Custom' : formatPrice(plan.priceCents)
-  const promo = planPromo(plan)
 
   let ctaLabel = 'Coming soon'
   let ctaHref: string | null = null
@@ -137,125 +117,128 @@ function PricingCard({
   // (a new 30-day period), so say so instead of offering a "new" purchase.
   if (isCurrent && openCheckout) ctaLabel = 'Renew early'
 
-  // API-first with hardcoded fallback: an empty/missing DB value must never
-  // blank the page mid-migration. Filter out malformed items (e.g. a benefit
-  // with a blank/absent text) so they neither render a stray marker nor
-  // suppress the fallback.
+  return { ctaLabel, ctaHref, openCheckout, isCurrent }
+}
+
+/**
+ * API-first with hardcoded fallback: an empty/missing DB value must never
+ * blank the page mid-migration. Filter out malformed items (e.g. a benefit
+ * with a blank/absent text) so they neither render a stray marker nor
+ * suppress the fallback.
+ */
+function planCopy(plan: Plan) {
   const apiFeatures = (plan.benefits ?? []).filter(
     f => f && typeof f.text === 'string' && f.text.trim(),
   )
   const features = apiFeatures.length ? apiFeatures : (PLAN_FEATURES[plan.code] ?? [])
   const desc = plan.description?.trim() ? plan.description : (PLAN_DESCRIPTIONS[plan.code] ?? '')
+  return { features, desc }
+}
+
+function FeatureList({ features }: { features: PricingFeature[] }) {
+  return (
+    <ul>
+      {features.map((f, i) => (
+        <li key={i} className={f.included ? undefined : styles.off}>
+          <Glyph kind={f.included ? 'check' : 'cross'} className="glyph" />
+          {f.included ? (
+            <span>{f.text}</span>
+          ) : (
+            <span>{f.text}<span className="sr-only"> (not included)</span></span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function PlanCta({
+  plan,
+  primary,
+  onCheckout,
+  currentPlanCode,
+}: {
+  plan: Plan
+  primary: boolean
+  onCheckout?: (plan: Plan) => void
+  currentPlanCode?: string | null
+}) {
+  const { ctaLabel, ctaHref, openCheckout } = planCta(plan, currentPlanCode)
+  const cls = `hbtn ${primary ? 'hbtn-primary' : 'hbtn-white'}`
+  if (openCheckout && onCheckout) {
+    return <button type="button" onClick={() => onCheckout(plan)} className={cls}>{ctaLabel}</button>
+  }
+  if (ctaHref) return <a href={ctaHref} className={cls}>{ctaLabel}</a>
+  return <button type="button" className={`hbtn hbtn-white ${styles.ctaDisabled}`} disabled>{ctaLabel}</button>
+}
+
+function PricingCard({
+  plan,
+  featured,
+  onCheckout,
+  currentPlanCode,
+}: {
+  plan: Plan
+  featured?: boolean
+  /** Paid plans open the checkout modal in place instead of redirecting to /billing. */
+  onCheckout?: (plan: Plan) => void
+  /** The plan the signed-in visitor already holds, if any. */
+  currentPlanCode?: string | null
+}) {
+  const isFree = plan.code === 'free'
+  const isEnterprise = plan.code === 'enterprise'
+  const promo = planPromo(plan)
+  const { isCurrent } = planCta(plan, currentPlanCode)
+  const { features, desc } = planCopy(plan)
+  const priceLabel = isEnterprise ? 'Custom' : isFree ? '$0' : formatPrice(promo ? promo.priceCents : plan.priceCents)
 
   return (
-    <div
-      className={`pricing-card relative flex flex-col px-7 py-8 ${
-        isPopular ? 'bg-[color:var(--bg3)]' : 'bg-[color:var(--bg2)]'
-      } ${CARD_POSITION_CLASSES[position]}`}
-    >
+    <div className={`tier${featured ? ' feat' : ''} rv`}>
+      <div className={styles.tierTop}>
+        <h3 className="t-md">{plan.name}</h3>
+        {isCurrent && <span className="tag">Current plan</span>}
+      </div>
+
       {promo && (
-        <span className="plan-discount-tag" aria-label={`${promo.percent}% off`}>
-          −{promo.percent}%
-        </span>
+        <div className={styles.was}>
+          <span className="sr-only">Was </span>
+          <s>{formatPrice(promo.anchorCents)}</s>
+          <span className={`tag g ${styles.saveTag}`}>Save {promo.percent}%</span>
+        </div>
       )}
-
-      {isPopular && (
-        <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[color:var(--green)] px-3.5 py-1 text-[0.7rem] font-extrabold uppercase tracking-[0.12em] text-[#030507]">
-          ★ Most Popular
-        </span>
-      )}
-
-      <div className="mb-[0.4rem] flex flex-wrap items-center gap-2">
-        <h3 className="m-0 text-[1.3rem] font-bold">{plan.name}</h3>
-        {isCurrent && (
-          <span className="rounded border border-[color:var(--green)] px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.08em] text-[color:var(--green)]">
-            Current plan
-          </span>
-        )}
+      <div className="hprice">
+        {promo && <span className="sr-only">Now </span>}
+        {priceLabel}{' '}
+        <small>{isFree ? 'forever' : isEnterprise ? '' : '/ month'}</small>
       </div>
-      <p className="mb-5 min-h-[2.5rem] text-[0.9rem] text-[color:var(--muted)]">{desc}</p>
+      <p className="desc">{desc}</p>
 
-      <div className="mb-6">
-        {promo ? (
-          <div className="flex flex-col gap-[0.35rem]">
-            <div className="flex items-center gap-[0.5rem]">
-              <span className="plan-price-was text-[1.05rem] font-semibold text-[color:var(--muted)]">
-                {formatPrice(promo.anchorCents)}
-              </span>
-              <span className="plan-save-pill">Save {promo.percent}%</span>
-            </div>
-            <div>
-              <span className="plan-price-now text-[2.5rem] font-black text-[color:var(--green)]">
-                {formatPrice(promo.priceCents)}
-              </span>
-              <span className="ml-1 text-[0.9rem] text-[color:var(--muted)]">/mo</span>
-            </div>
-          </div>
-        ) : (
-          <div>
-            <span className="text-[2.5rem] font-black text-white">{priceLabel}</span>
-            {!isFree && !isEnterprise && (
-              <span className="ml-1 text-[0.9rem] text-[color:var(--muted)]">/mo</span>
-            )}
-          </div>
-        )}
-      </div>
+      <FeatureList features={features} />
 
-      <div className="mb-6">
-        {openCheckout && onCheckout ? (
-          <button
-            onClick={() => onCheckout(plan)}
-            className={`w-full py-[0.7rem] px-4 text-center ${isPopular ? 'btn-primary' : 'btn-ghost'}`}
-          >
-            {ctaLabel} →
-          </button>
-        ) : ctaHref ? (
-          <a
-            href={ctaHref}
-            className={`w-full py-[0.7rem] px-4 text-center ${isPopular ? 'btn-primary' : 'btn-ghost'}`}
-          >
-            {ctaLabel} →
-          </a>
-        ) : (
-          <button className="btn-ghost w-full opacity-40" disabled>
-            {ctaLabel}
-          </button>
-        )}
-      </div>
-
-      <div className="mb-5 h-px bg-[color:var(--border)]" />
-
-      <ul className="m-0 flex flex-1 list-none flex-col gap-[0.6rem] p-0">
-        {features.map((f, i) => (
-          <li
-            key={i}
-            className={`flex items-start gap-[0.6rem] text-[0.95rem] leading-[1.4] ${
-              f.included ? '' : 'opacity-[0.35] line-through'
-            }`}
-          >
-            <span
-              className={`mt-0.5 shrink-0 ${
-                f.included ? 'text-[color:var(--green)]' : 'text-[color:var(--muted)] opacity-40'
-              }`}
-            >
-              {f.included ? '✓' : '✗'}
-            </span>
-            <span>{f.text}</span>
-          </li>
-        ))}
-      </ul>
+      <PlanCta plan={plan} primary={!!featured} onCheckout={onCheckout} currentPlanCode={currentPlanCode} />
     </div>
   )
 }
 
-function SectionLabel({ children }: { children: React.ReactNode }) {
+function EnterpriseRow({ plan, currentPlanCode }: { plan: Plan; currentPlanCode?: string | null }) {
+  const { features, desc } = planCopy(plan)
+  const { isCurrent } = planCta(plan, currentPlanCode)
   return (
-    <div className="mb-8 flex items-center justify-center gap-4">
-      <div className="h-px max-w-[80px] flex-1 bg-[color:var(--border)]" />
-      <span className="section-eyebrow !mb-0">
-        {children}
-      </span>
-      <div className="h-px max-w-[80px] flex-1 bg-[color:var(--border)]" />
+    <div className={`${styles.ent} rv`}>
+      <div>
+        <div className={styles.tierTop}>
+          <h3 className="t-md">{plan.name}</h3>
+          {isCurrent && <span className="tag">Current plan</span>}
+          {plan.availability !== 'active' && <span className="tag">Coming soon</span>}
+        </div>
+        <p className={styles.entDesc}>{desc}</p>
+      </div>
+      <ul className={styles.entList}>
+        {features.filter(f => f.included).map((f, i) => (
+          <li key={i}><Glyph kind="check" className="glyph" />{f.text}</li>
+        ))}
+      </ul>
+      <PlanCta plan={plan} primary={false} currentPlanCode={currentPlanCode} />
     </div>
   )
 }
@@ -362,114 +345,102 @@ export default function PlansPage() {
     return () => { cancelled = true }
   }, [retryCount])
 
-  const byokPlans = useMemo(() => ([
+  // Self-serve plans share one grid; Enterprise (sales-led) gets its own row.
+  const gridPlans = useMemo(() => ([
     plans.find(p => p.code === 'free'),
     plans.find(p => p.code === 'basic'),
-    plans.find(p => p.code === 'enterprise'),
-  ].filter(Boolean) as Plan[]), [plans])
-
-  const hostedPlans = useMemo(() => ([
     plans.find(p => p.code === 'pro'),
     plans.find(p => p.code === 'pro_plus'),
     plans.find(p => p.code === 'max'),
   ].filter(Boolean) as Plan[]), [plans])
 
+  const enterprisePlan = useMemo(() => plans.find(p => p.code === 'enterprise') ?? null, [plans])
+
+  // Feature Pro when it is listed; otherwise the second (or only) paid card.
+  const featuredCode = useMemo(() => {
+    const paid = gridPlans.filter(p => p.code !== 'free')
+    return paid.find(p => p.code === FEATURED_CODE)?.code ?? paid[1]?.code ?? paid[0]?.code ?? null
+  }, [gridPlans])
+
+  const header = (
+    <header className={`sec-head center ${styles.head} rv`}>
+      <span className="label"><Glyph />Pricing</span>
+      <h1 className="d-lg">Hosted credits, <em className="s">or</em> your own keys.</h1>
+      <p className="lead">
+        Plan credits pay for Rayu-hosted models and renew each billing period. Your own
+        API keys work on every plan, including Free, and use no Rayu credits.
+      </p>
+      {PROMO_DISCOUNT_PERCENT > 0 && (
+        <p className={styles.promo}>
+          <span className="tag">Limited time</span>
+          <span><strong>{PROMO_DISCOUNT_PERCENT}% off</strong> every paid plan</span>
+        </p>
+      )}
+    </header>
+  )
+
   if (loading) {
     return (
-      <div className="container pt-24 text-center">
-        <p className="text-base text-[color:var(--green)]">Loading plans...</p>
-      </div>
+      <main className={`c ${styles.page}`}>
+        {header}
+        <p className={`small ${styles.loading}`} role="status">Loading plans…</p>
+      </main>
     )
   }
 
   if (error) {
     return (
-      <div className="container pt-24 text-center">
-        <h2 className="mb-4">Could not load pricing</h2>
-        <p className="mb-6 text-[color:var(--muted)]">
-          Our pricing information is unavailable right now. Please try again shortly.
-        </p>
-        <button onClick={() => setRetry(c => c + 1)} className="btn-ghost">Retry</button>
-      </div>
+      <main className={`c ${styles.page}`}>
+        {header}
+        <div className={styles.state} role="alert">
+          <h2 className="d-sm">Pricing could not load</h2>
+          <p>Live plan information is unavailable right now. Please try again shortly.</p>
+          <button type="button" onClick={() => setRetry(c => c + 1)} className="hbtn hbtn-white">Retry</button>
+        </div>
+      </main>
     )
   }
 
   return (
-    <main className="container !max-w-[1100px]">
-      {/* Header */}
-      <div className="pricing-header reveal mb-16 text-center">
-        <span className="section-eyebrow">Pricing</span>
-        <h1 className="mb-4 mt-2">Simple, transparent pricing</h1>
-        <p className="mx-auto max-w-[480px] text-[1.1rem] text-[color:var(--muted)]">
-          No hidden fees. No surprises. Cancel anytime.
-        </p>
-        {PROMO_DISCOUNT_PERCENT > 0 && (
-          <div className="mt-7 flex justify-center">
-            <div className="promo-banner">
-              <span className="promo-banner__tag">Limited time</span>
-              <span className="promo-banner__text">
-                <strong>{PROMO_DISCOUNT_PERCENT}% off</strong> every paid plan
-              </span>
-            </div>
-          </div>
-        )}
-      </div>
+    <main className={`c ${styles.page}`}>
+      {header}
 
-      {/* BYOK Tiers */}
-      <section className="reveal mb-20">
-        <SectionLabel>Bring Your Own Key (BYOK)</SectionLabel>
-        <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3 md:gap-0">
-          {byokPlans.map((plan, i) => (
+      {/* Self-serve plans */}
+      <section className={`${styles.group} ${styles.first}`} aria-label="Plans">
+        <div className="tiers" style={{ ['--n' as string]: gridPlans.length }}>
+          {gridPlans.map((plan) => (
             <PricingCard
               key={plan.code}
               plan={plan}
-              isPopular={plan.code === 'basic'}
-              position={i === 0 ? 'first' : i === byokPlans.length - 1 ? 'last' : 'middle'}
+              featured={plan.code === featuredCode}
               onCheckout={setCheckoutPlan}
               currentPlanCode={currentPlanCode}
             />
           ))}
         </div>
-      </section>
-
-      {/* Hosted Tiers */}
-      <section className="reveal mb-16">
-        <SectionLabel>Rayu Hosted — No API Key Required</SectionLabel>
-        <div className="grid grid-cols-1 items-stretch gap-4 md:grid-cols-3 md:gap-0">
-          {hostedPlans.map((plan, i) => (
-            <PricingCard
-              key={plan.code}
-              plan={plan}
-              isPopular={plan.code === 'pro_plus'}
-              position={i === 0 ? 'first' : i === hostedPlans.length - 1 ? 'last' : 'middle'}
-              onCheckout={setCheckoutPlan}
-              currentPlanCode={currentPlanCode}
-            />
-          ))}
-        </div>
+        {enterprisePlan && <EnterpriseRow plan={enterprisePlan} currentPlanCode={currentPlanCode} />}
       </section>
 
       {/* Pay As You Go — hidden entirely when disabled or the endpoint is down. */}
       {payg?.enabled && (
-        <section className="reveal mb-16">
-          <SectionLabel>Pay As You Go</SectionLabel>
-          <div className="mx-auto max-w-[720px] rounded-xl border border-[color:var(--border)] bg-[color:var(--bg2)] px-7 py-8">
-            <h3 className="mb-[0.4rem] text-[1.3rem] font-bold">Top up on demand</h3>
-            <p className="mb-6 text-[0.9rem] text-[color:var(--muted)]">
-              {payg.description?.trim() || PAYG_DEFAULT_DESC}
-            </p>
-            <div className="flex flex-wrap items-baseline gap-x-10 gap-y-3">
-              <div>
-                <span className="text-[2rem] font-black text-white">$1</span>
-                <span className="ml-2 text-[0.95rem] text-[color:var(--muted)]">
-                  = {payg.creditsPerDollar.toLocaleString()} credits
-                </span>
-              </div>
+        <section className={styles.group}>
+          <div className="sec-head rv">
+            <span className="label"><Glyph kind="ring" />Pay as you go</span>
+            <h2 className="d-lg">Top up <em className="s">on</em> demand.</h2>
+          </div>
+          <div className={`${styles.payg} rv`}>
+            <div>
+              <h3 className="t-md">Top-up credits</h3>
+              <p>{payg.description?.trim() || PAYG_DEFAULT_DESC}</p>
+            </div>
+            <div className={styles.paygRate}>
+              <span className={styles.big}>
+                $1<small>= {payg.creditsPerDollar.toLocaleString()} credits</small>
+              </span>
               {payg.minTopupCents > 0 && (
-                <div className="text-[0.9rem] text-[color:var(--muted)]">
-                  Minimum purchase{' '}
-                  <span className="font-bold text-white">{formatPrice(payg.minTopupCents)}</span>
-                </div>
+                <span className={styles.min}>
+                  Minimum purchase <strong>{formatPrice(payg.minTopupCents)}</strong>
+                </span>
               )}
             </div>
           </div>
@@ -487,10 +458,12 @@ export default function PlansPage() {
       )}
 
       {/* Footer note */}
-      <p className="reveal mt-12 text-center text-[0.9rem] text-[color:var(--muted)]">
-        All plans include access to the Rayu CLI. Credits are consumed when using Rayu-hosted models.{' '}
-        <a href="/models" className="text-[color:var(--green)] underline">Browse models</a>{' · '}
-        <a href="/docs" className="text-[color:var(--green)] underline">Read the docs</a>
+      <p className={`small ${styles.note}`}>
+        All plans include the Rayu CLI and VS Code extension. Credits are used only by
+        Rayu-hosted models; paid plans also pace spending with a weekly budget and a
+        5-hour window.{' '}
+        <a href="/models">Browse models</a>{' · '}
+        <a href="/docs">Read the docs</a>
       </p>
     </main>
   )

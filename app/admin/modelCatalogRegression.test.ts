@@ -5,10 +5,16 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), 'utf8')
 
 describe('dynamic customer model catalog', () => {
   test('the landing page renders the live catalog instead of the static provider directory', () => {
+    // The home page fetches the live catalog on the server and passes it to
+    // the client page; the static defaults are only a fallback when it fails.
     const page = read('app/(main)/page.tsx')
-    expect(page).toContain('<PublicModelCatalog />')
-    expect(page).not.toContain('filteredProviders.map')
-    expect(page).not.toContain('All Providers')
+    expect(page).toContain('fetchPublicModelCatalogCached()')
+    expect(page).toContain('models ?? DEFAULT_MODELS')
+    const home = read('app/(main)/_home/HomePage.tsx')
+    for (const src of [page, home]) {
+      expect(src).not.toContain('filteredProviders.map')
+      expect(src).not.toContain('All Providers')
+    }
   })
 
   test('the landing catalog has copy, pricing, loading, empty, and retry states', () => {
