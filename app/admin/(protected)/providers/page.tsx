@@ -97,6 +97,9 @@ const FORMAT_DEFAULTS: Record<
   openai_responses: { endpointPath: '/v1/responses', authScheme: 'bearer' },
   genai: { endpointPath: null, authScheme: 'x_goog_api_key' },
   bedrock_anthropic: { endpointPath: '/model/{model}/invoke', authScheme: 'bearer' },
+  // Kiro / AWS CodeWhisperer: the base URL carries the region and the path is
+  // the account root. The gateway adapter owns the wire protocol and headers.
+  'kiro-provider': { endpointPath: '/', authScheme: 'bearer' },
   // Both OCR formats reuse their provider's CHAT endpoint — the OCR-ness is in
   // the request body, not the URL.
   ocr_openai_chat: { endpointPath: '/v1/chat/completions', authScheme: 'bearer' },
@@ -181,6 +184,11 @@ const FORMAT_REQUIREMENTS: Record<ProviderFormat, string> = {
     'AWS Bedrock runtime invoke endpoint. The path must contain {model}, which the adapter ' +
     'replaces with the model id (e.g. /model/{model}/invoke). Note: Bedrock requires an ARN or ' +
     'foundation model identifier; bare foundation id may be refused if throughput isn\'t configured.',
+  'kiro-provider':
+    'Kiro (AWS CodeWhisperer) hosted endpoint. The Base URL carries the AWS region ' +
+    '(https://q.<region>.amazonaws.com) and the endpoint path is fixed to /. Only a ksk_… API ' +
+    'key is required — enter it in the API-key step. The gateway adapter builds the request path ' +
+    'and all headers; there is no OAuth or browser sign-in.',
   ocr_openai_chat:
     'Any host speaking /v1/chat/completions with an image_url content part (DeepSeek-OCR, ' +
     'GLM-4.6V, Qwen-VL, Grok vision, vLLM, Ollama...). The extraction lives in the request ' +
@@ -747,14 +755,23 @@ export default function ProvidersPage() {
                       />
                     </Field>
 
-                    <Field label="Endpoint Path (blank = default)">
-                      <input
-                        className="admin-input w-full font-mono text-sm"
-                        placeholder={FORMAT_DEFAULTS[p.format].endpointPath ?? 'handled by adapter'}
-                        value={p.endpointPath ?? ''}
-                        onChange={(e) => patchProvider(p.name, { endpointPath: e.target.value || null })}
-                      />
-                    </Field>
+                    {p.format === 'kiro-provider' ? (
+                      <div className="flex items-center text-xs text-slate-400 font-mono px-1 pb-2">
+                        <span>
+                          Endpoint path is fixed to <code className="text-slate-300">/</code> — the
+                          base URL supplies the AWS region ({'https://q.<region>.amazonaws.com'}).
+                        </span>
+                      </div>
+                    ) : (
+                      <Field label="Endpoint Path (blank = default)">
+                        <input
+                          className="admin-input w-full font-mono text-sm"
+                          placeholder={FORMAT_DEFAULTS[p.format].endpointPath ?? 'handled by adapter'}
+                          value={p.endpointPath ?? ''}
+                          onChange={(e) => patchProvider(p.name, { endpointPath: e.target.value || null })}
+                        />
+                      </Field>
+                    )}
 
                     <Field label="Auth Scheme">
                       <select
@@ -1442,14 +1459,23 @@ function AddProviderWizard({
                 onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })}
               />
             </Field>
-            <Field label="Endpoint Path (blank = default)">
-              <input
-                className="admin-input w-full font-mono text-sm"
-                placeholder={FORMAT_DEFAULTS[draft.format].endpointPath ?? 'built by adapter'}
-                value={draft.endpointPath ?? ''}
-                onChange={(e) => setDraft({ ...draft, endpointPath: e.target.value || null })}
-              />
-            </Field>
+            {draft.format === 'kiro-provider' ? (
+              <div className="flex items-center text-xs text-slate-400 font-mono px-1 pb-2">
+                <span>
+                  Endpoint path is fixed to <code className="text-slate-300">/</code> — the base URL
+                  supplies the AWS region ({'https://q.<region>.amazonaws.com'}).
+                </span>
+              </div>
+            ) : (
+              <Field label="Endpoint Path (blank = default)">
+                <input
+                  className="admin-input w-full font-mono text-sm"
+                  placeholder={FORMAT_DEFAULTS[draft.format].endpointPath ?? 'built by adapter'}
+                  value={draft.endpointPath ?? ''}
+                  onChange={(e) => setDraft({ ...draft, endpointPath: e.target.value || null })}
+                />
+              </Field>
+            )}
             <Field label="Auth Scheme">
               <select
                 className="admin-select w-full text-sm"
@@ -1484,14 +1510,29 @@ function AddProviderWizard({
       {step === 2 && created && (
         <div className="space-y-4">
           <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 text-xs text-slate-300">
-            Paste an API key for <strong className="text-white">{created.label}</strong>.
-            Credentials are encrypted on submission and never exposed in cleartext.
+            {draft.format === 'kiro-provider' ? (
+              <>
+                Paste your Kiro API key for <strong className="text-white">{created.label}</strong>.
+                Create one at <code className="text-slate-200">app.kiro.dev → API Keys</code>; it
+                starts with <code className="text-slate-200">ksk_</code>. Credentials are encrypted
+                on submission and never exposed in cleartext.
+              </>
+            ) : (
+              <>
+                Paste an API key for <strong className="text-white">{created.label}</strong>.
+                Credentials are encrypted on submission and never exposed in cleartext.
+              </>
+            )}
           </div>
           <div className="flex items-center gap-3 flex-wrap">
             <input
               type="password"
               className="admin-input flex-1 min-w-[280px] font-mono text-xs"
-              placeholder="Paste provider secret key (e.g. sk-...)"
+              placeholder={
+                draft.format === 'kiro-provider'
+                  ? 'Paste Kiro API key (ksk_...)'
+                  : 'Paste provider secret key (e.g. sk-...)'
+              }
               value={secret}
               onChange={(e) => setSecret(e.target.value)}
             />
