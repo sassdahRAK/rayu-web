@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, type ReactNode } from 'react'
 import { apiUrl } from '@/lib/config'
 import { Plan, sortPlans, planPromo, formatPrice, PROMO_DISCOUNT_PERCENT } from '@/lib/plans'
 import { billingApi } from '@/lib/billingApi'
@@ -24,6 +24,9 @@ interface PaygInfo {
 
 /** Shown when the admin has not set a PAYG blurb. */
 const PAYG_DEFAULT_DESC = 'Top up credits any time and pay only for what you use.'
+
+/** Hosted models each plan may use, from GET /plans/models. */
+type PlanModels = Record<string, { id: string; name: string }[]>
 
 /**
  * Where a promo code shared as `/plans?promo=CODE` is remembered, so it still
@@ -92,40 +95,104 @@ const PLAN_FEATURES: Record<string, PricingFeature[]> = {
   ],
 }
 
+/** Typed view of the backend's free-form `limits` object. */
+interface PlanLimits {
+  creditsPerPeriod?: number | null
+  creditsPerWeek?: number | null
+  maxDailyTurns?: number | null
+  topUpEnabled?: boolean
+  bringYourOwnKey?: boolean
+  features?: Record<string, { enabled?: boolean } | undefined> | null
+}
+function limitsOf(p: Plan): PlanLimits {
+  return (p.limits ?? {}) as PlanLimits
+}
+function featureOn(p: Plan, key: string) {
+  return !!limitsOf(p).features?.[key]?.enabled
+}
+function creditsLabel(n: number | null | undefined) {
+  return typeof n === 'number' && n > 0 ? n.toLocaleString('en-US') : null
+}
+
 /**
- * Comparison table rows, from public/docs/18-subscription-plans.md ("Plan
- * comparison" and "Feature access by plan"). Values are the seeded defaults;
- * credits come from the live plan limits when the API provides them.
+ * Comparison table rows. Every cell is read from the live plan `limits`
+ * returned by GET /plans, so admin edits show up without a deploy. The
+ * 'Hosted models' row is the exception: it reads GET /plans/models and is
+ * hidden entirely when that endpoint is unavailable.
  */
-type Cell = boolean | string
-interface CompareRow { label: string; cells: Record<string, Cell> }
+type Cell = boolean | string | ReactNode
+interface CompareCtx { planModels: PlanModels | null }
+interface CompareRow {
+  label: string
+  /** Row label links here when set. */
+  href?: string
+  /** Hide the row entirely until this data is loaded (undefined = always show). */
+  requires?: keyof CompareCtx
+  /** Extra class on the row, for rows that need their own spacing. */
+  rowClass?: string
+  cell: (p: Plan, ctx: CompareCtx) => Cell
+}
 const COMPARE: { group: string; rows: CompareRow[] }[] = [
   {
     group: 'Usage',
     rows: [
-      { label: 'Hosted credits a month', cells: { free: false, basic: '15,000', pro: '50,000', pro_plus: '115,000', max: '300,000' } },
-      { label: 'Weekly budget', cells: { free: false, basic: '3,750', pro: '12,500', pro_plus: '28,750', max: '75,000' } },
-      { label: 'Daily turns', cells: { free: '50 a day', basic: 'No cap', pro: 'No cap', pro_plus: 'No cap', max: 'No cap' } },
-      { label: 'Top-up credits', cells: { free: false, basic: true, pro: true, pro_plus: true, max: true } },
-      { label: 'Your own API keys (BYOK)', cells: { free: true, basic: true, pro: true, pro_plus: true, max: true } },
+      { label: 'Hosted credits a month', cell: (p) => creditsLabel(limitsOf(p).creditsPerPeriod) ?? false },
+      { label: 'Weekly budget', cell: (p) => creditsLabel(limitsOf(p).creditsPerWeek) ?? false },
+      {
+        label: 'Daily turns',
+        cell: (p) => {
+          const n = limitsOf(p).maxDailyTurns
+          return n == null || n <= 0 ? 'No cap' : `${n.toLocaleString('en-US')} a day`
+        },
+      },
+      { label: 'Top-up credits', cell: (p) => limitsOf(p).topUpEnabled === true },
+      // Absent means the plan did not turn BYOK off (see public/docs/18-subscription-plans.md):
+      // only an explicit false excludes it.
+      { label: 'Your own API keys (BYOK)', cell: (p) => limitsOf(p).bringYourOwnKey !== false },
     ],
   },
   {
     group: 'Agent features',
     rows: [
-      { label: 'Rayu-hosted models', cells: { free: false, basic: true, pro: true, pro_plus: true, max: true } },
-      { label: 'Orchestrator mode', cells: { free: false, basic: true, pro: true, pro_plus: true, max: true } },
-      { label: 'Model per subagent', cells: { free: false, basic: true, pro: true, pro_plus: true, max: true } },
-      { label: 'Image and video generation', cells: { free: 'Pay as you go', basic: true, pro: true, pro_plus: true, max: true } },
-      { label: 'Telegram bot', cells: { free: false, basic: true, pro: true, pro_plus: true, max: true } },
-      { label: 'Multiple keys with failover', cells: { free: false, basic: true, pro: true, pro_plus: true, max: true } },
+      {
+        label: 'Rayu-hosted models',
+        // The allowed-model list is the source of truth once loaded; a credit
+        // allowance is only a proxy, and a plan can hold credits without being
+        // allowed any model. Falls back to credits when the catalog is missing,
+        // because the row below (which carries the counts) is hidden then.
+        cell: (p, { planModels }) => planModels
+          ? (planModels[p.code]?.length ?? 0) > 0
+          : creditsLabel(limitsOf(p).creditsPerPeriod) !== null,
+      },
+      {
+        label: 'Hosted models',
+        href: '/models',
+        requires: 'planModels',
+        rowClass: styles.modelsRow,
+        // Names, not a count: which models a plan may use is the question this
+        // row answers. Plans allowed no models get the em dash.
+        cell: (p, { planModels }) => {
+          const list = planModels?.[p.code] ?? []
+          if (!list.length) return false
+          return (
+            <ul className={styles.modelList}>
+              {list.map((m) => <li key={m.id}>{m.name}</li>)}
+            </ul>
+          )
+        },
+      },
+      { label: 'Orchestrator mode', cell: (p) => featureOn(p, 'collaborator_swarm') },
+      { label: 'Model per subagent', cell: (p) => featureOn(p, 'subagent_model') },
+      { label: 'Image and video generation', cell: (p) => featureOn(p, 'image_generation') && featureOn(p, 'video_generation') },
+      { label: 'Telegram bot', cell: (p) => featureOn(p, 'telegram') },
+      { label: 'Multiple keys with failover', cell: (p) => featureOn(p, 'multi_api_keys') },
     ],
   },
   {
     group: 'Developer',
     rows: [
-      { label: 'API access (OpenAI- and Anthropic-compatible)', cells: { free: false, basic: false, pro: true, pro_plus: true, max: true } },
-      { label: 'OCR and audio endpoints', cells: { free: false, basic: true, pro: true, pro_plus: true, max: true } },
+      { label: 'API access (OpenAI- and Anthropic-compatible)', cell: (p) => featureOn(p, 'api_access') },
+      { label: 'OCR and audio endpoints', cell: (p) => featureOn(p, 'ocr_access') && featureOn(p, 'audio_access') },
     ],
   },
 ]
@@ -133,14 +200,13 @@ const COMPARE: { group: string; rows: CompareRow[] }[] = [
 function CompareCell({ value }: { value: Cell | undefined }) {
   if (value === true) return <><Glyph kind="check" size={13} className={styles.yes} /><span className="sr-only">Included</span></>
   if (value === false || value === undefined) return <><span className={styles.no} aria-hidden="true">—</span><span className="sr-only">Not included</span></>
+  // A rendered node (e.g. the model list) carries its own markup.
+  if (typeof value !== 'string') return <>{value}</>
   return <span>{value}</span>
 }
 
-function CompareTable({ plans, featuredCode }: { plans: Plan[]; featuredCode: string }) {
-  const credits = (p: Plan) => {
-    const n = p.limits && typeof p.limits.creditsPerPeriod === 'number' ? p.limits.creditsPerPeriod : null
-    return n && n > 0 ? n.toLocaleString('en-US') : null
-  }
+function CompareTable({ plans, featuredCode, planModels }: { plans: Plan[]; featuredCode: string; planModels: PlanModels | null }) {
+  const ctx: CompareCtx = { planModels }
   return (
     <section className={styles.group} aria-labelledby="compare-heading">
       <div className="sec-head rv">
@@ -160,29 +226,32 @@ function CompareTable({ plans, featuredCode }: { plans: Plan[]; featuredCode: st
               ))}
             </tr>
           </thead>
-          {COMPARE.map((g) => (
-            <tbody key={g.group}>
-              <tr className={styles.groupRow}><th scope="rowgroup" colSpan={plans.length + 1}>{g.group}</th></tr>
-              {g.rows.map((r) => (
-                <tr key={r.label}>
-                  <th scope="row" className={styles.rowHead}>{r.label}</th>
-                  {plans.map((p) => {
-                    const live = r.label === 'Hosted credits a month' ? credits(p) : null
-                    return (
+          {COMPARE.map((g) => {
+            // Rows whose data is still missing (e.g. the model catalog) are hidden entirely.
+            const rows = g.rows.filter((r) => !r.requires || ctx[r.requires])
+            return (
+              <tbody key={g.group}>
+                <tr className={styles.groupRow}><th scope="rowgroup" colSpan={plans.length + 1}>{g.group}</th></tr>
+                {rows.map((r) => (
+                  <tr key={r.label} className={r.rowClass}>
+                    <th scope="row" className={styles.rowHead}>
+                      {r.href ? <a href={r.href}>{r.label}</a> : r.label}
+                    </th>
+                    {plans.map((p) => (
                       <td key={p.code} className={p.code === featuredCode ? styles.featCol : undefined}>
-                        <CompareCell value={live ?? r.cells[p.code]} />
+                        <CompareCell value={r.cell(p, ctx)} />
                       </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          ))}
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            )
+          })}
         </table>
       </div>
       <p className={styles.compareNote}>
-        Default limits from the docs; your account always shows what applies today. Paid plans also pace spending with a
-        5-hour window. <a href="/docs/19-credits-and-limits">How limits work</a>
+        Live from the current plan catalog; changes apply as soon as they are published. Paid plans also pace spending
+        with a 5-hour window. <a href="/docs/19-credits-and-limits">How limits work</a>
       </p>
     </section>
   )
@@ -359,6 +428,33 @@ async function fetchPaygInfo(): Promise<PaygInfo | null> {
   }
 }
 
+/**
+ * Fetch the per-plan hosted-model catalog from GET /plans/models. Fault-
+ * isolated like fetchPaygInfo: any failure resolves to null and the row that
+ * depends on it is hidden. Keep only non-empty `{ id, name }` entries, and
+ * treat a body with no usable plan arrays as unavailable.
+ */
+async function fetchPlanModels(): Promise<PlanModels | null> {
+  try {
+    const res = await fetch(apiUrl('/plans/models'), { cache: 'no-store' })
+    if (!res.ok) return null
+    const body: unknown = await res.json()
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+    const out: PlanModels = {}
+    for (const [code, list] of Object.entries(body as Record<string, unknown>)) {
+      if (!Array.isArray(list)) continue
+      out[code] = list.filter(
+        (m): m is { id: string; name: string } =>
+          !!m && typeof m.id === 'string' && m.id.trim() !== ''
+            && typeof m.name === 'string' && m.name.trim() !== '',
+      )
+    }
+    return Object.values(out).some((list) => list.length > 0) ? out : null
+  } catch {
+    return null
+  }
+}
+
 export default function PlansPage() {
   const { token } = useRayuToken()
   const [plans, setPlans] = useState<Plan[]>([])
@@ -367,6 +463,8 @@ export default function PlansPage() {
   const [retryCount, setRetry] = useState(0)
   // PAYG config; null = not loaded / endpoint unavailable → section hidden.
   const [payg, setPayg] = useState<PaygInfo | null>(null)
+  // Hosted-model catalog; null = endpoint unavailable → comparison row hidden.
+  const [planModels, setPlanModels] = useState<PlanModels | null>(null)
   // The plan whose checkout modal is open (null = closed).
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null)
   // Promo code prefilled into checkout: captured from `?promo=` on a share link,
@@ -418,20 +516,24 @@ export default function PlansPage() {
     setError(false)
     setPlans([])
     setPayg(null)
+    setPlanModels(null)
 
     async function load() {
       try {
-        // PAYG is fetched alongside plans; a failure there only hides the
-        // section — it must never error the whole pricing page.
-        const [plansRes, paygInfo] = await Promise.all([
-          fetch(apiUrl('/plans'), { cache: 'no-store' }),
-          fetchPaygInfo(),
-        ])
+        // Only the plans fetch gates the render: the page renders as soon as
+        // plans arrive. PAYG and the model catalog are loaded best-effort
+        // afterwards — a failure or hang in either only hides its section/row
+        // and must never block or error the whole pricing page.
+        const plansRes = await fetch(apiUrl('/plans'), { cache: 'no-store' })
         if (!plansRes.ok) { if (!cancelled) setError(true); return }
         const data = (await plansRes.json()) as Plan[]
         if (!data.length) { if (!cancelled) setError(true); return }
         if (!cancelled) setPlans(sortPlans(data))
-        if (!cancelled) setPayg(paygInfo)
+        void Promise.all([fetchPaygInfo(), fetchPlanModels()]).then(([info, models]) => {
+          if (cancelled) return
+          setPayg(info)
+          setPlanModels(models)
+        })
       } catch {
         if (!cancelled) setError(true)
       } finally {
@@ -518,7 +620,7 @@ export default function PlansPage() {
         {enterprisePlan && <EnterpriseRow plan={enterprisePlan} currentPlanCode={currentPlanCode} />}
       </section>
 
-      {gridPlans.length > 1 && <CompareTable plans={gridPlans} featuredCode={featuredCode} />}
+      {gridPlans.length > 1 && <CompareTable plans={gridPlans} featuredCode={featuredCode} planModels={planModels} />}
 
       {/* Pay As You Go — hidden entirely when disabled or the endpoint is down. */}
       {payg?.enabled && (
