@@ -2,6 +2,18 @@
 
 All notable user-facing changes to Rayu-CLI are documented here, newest first.
 
+## 2.4.1 - 2026-10-30 (Beta)
+- **Rayucode settings, account and credits, right in the editor** — a new Settings tab (sidebar gear, Command Palette, or the chat's overflow menu) covers General, Account, Integrations and About. Account shows your profile, plan and renewal date, credits, usage limits and registered devices, and a credits item in the status bar warns when your remaining allowance or daily turns drop below 10%. General settings write Rayu's real settings files, so the terminal and the editor always agree
+- **Integrations moved into Settings** — connect Telegram by scanning the shared bot's QR code or pasting your own bot token, turn on Studio Remote or pair it with a QR code, and install Rayu's GitHub Actions workflows without leaving VS Code. The Telegram connect panel no longer lives in the chat
+- **Rayu-hosted image and video generation** — generate images and clips on your Rayu plan with no provider key, billed in credits through the gateway; bringing your own fal.ai key still works for video
+- **Per-turn credit reporting** — a "Credits: …" line after each turn, in the terminal and in VS Code, totals everything the gateway charged for that turn, including side queries and media generation
+- **Platform VSIX packages** — platform builds ship a compiled engine and bundled ripgrep (the universal VSIX keeps the plain engine bundle), plus a memory watchdog that replaces an engine at its memory limit and continues the same conversation instead of starting over
+- **A stricter orchestrator** — in orchestrator mode the main agent can no longer edit files or run non-read-only shell itself and must delegate to workers; changing mode warns when it would break running workers, and SendMessage is worker-only when agent teams are off
+- **Shift+Tab is always bound** — cycling permission modes now works with the standard key on Windows (Meta+M remains an alias)
+- **Signing out of Rayucode matches `/logout`** — the same caches are cleared, and a configured API key is kept
+- **Fixed remote-gateway safety** — a plaintext (non-HTTPS) remote gateway is now refused for Rayu credentials, and gateway redirects are rejected instead of followed
+- **Breaking: NVIDIA image/video backends removed** — `/generate-image` and `/image-video` now use Rayu-hosted, Vertex or fal.ai; NVIDIA text models are unaffected. In VS Code the engine now starts in the permission mode chosen in the extension, so a `permissions.defaultMode` written for the terminal no longer overrides it
+
 ## 2.2.17 - 2026-10-17 (Beta)
 - **Sessions now open as editor tabs** — every RayuCode conversation opens in its own editor tab, so you can run several side by side and switch between them without interrupting a turn that is already in flight
 - **The sidebar is now the agent's management hub** — it shows your session list, background tasks, MCP servers, provider setup and sign-in instead of a second copy of the chat. The conversation itself — transcript and composer — lives in the session's editor tab, so it appears in exactly one place
