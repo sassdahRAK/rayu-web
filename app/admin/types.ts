@@ -855,12 +855,17 @@ export const CHART_PALETTE = ['#00FF88', '#00cc6e', '#36c5ff', '#ffbd2e', '#FF33
 // scopes which of these a provider of a given kind may use — an `image`
 // provider cannot speak `openai_chat`, and the backend refuses the mismatch on
 // write, so the dashboard must not offer it either.
+//
+// `kiro-provider` is deliberately kebab-case (not snake_case like the rest): it
+// is a one-off vendor surface for Kiro / AWS CodeWhisperer and is API-key-only —
+// the gateway adapter owns the wire protocol and builds every request header.
 export const PROVIDER_FORMATS = [
   'anthropic_messages',
   'openai_chat',
   'openai_responses',
   'genai',
   'bedrock_anthropic',
+  'kiro-provider',
   'ocr_openai_chat',
   'ocr_anthropic_messages',
   'stt_openai_multipart',
@@ -893,7 +898,7 @@ export const PROVIDER_FORMATS_BY_KIND: Record<
   ProviderKind,
   readonly ProviderFormat[]
 > = {
-  llm: ['anthropic_messages', 'openai_chat', 'openai_responses', 'genai', 'bedrock_anthropic'],
+  llm: ['anthropic_messages', 'openai_chat', 'openai_responses', 'genai', 'bedrock_anthropic', 'kiro-provider'],
   ocr: ['ocr_openai_chat', 'ocr_anthropic_messages'],
   audio: ['stt_openai_multipart', 'tts_openai_speech', 'realtime_openai_ws'],
   image: ['openai_images', 'dashscope_multimodal'],
@@ -910,6 +915,7 @@ export const PROVIDER_FORMAT_LABELS: Record<ProviderFormat, string> = {
   openai_responses: 'OpenAI Responses',
   genai: 'Google GenAI (Gemini)',
   bedrock_anthropic: 'AWS Bedrock (Anthropic on bedrock-runtime)',
+  'kiro-provider': 'Kiro (AWS CodeWhisperer — API key)',
   ocr_openai_chat: 'OCR — OpenAI compatible (chat/completions)',
   ocr_anthropic_messages: 'OCR — Anthropic Messages',
   stt_openai_multipart: 'Speech-to-text (OpenAI /v1/audio/transcriptions)',

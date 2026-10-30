@@ -38,6 +38,16 @@ describe('dynamic customer model catalog', () => {
     expect(providers).toContain('description: d.description.trim() || null')
   })
 
+  test('the provider form documents kiro-provider and hides its fixed endpoint path', () => {
+    // Kiro is API-key-only and path-fixed: the requirement copy must name the
+    // region-scoped base URL, and both the connection drawer and wizard step 1
+    // gate the Endpoint Path input behind a `kiro-provider` branch.
+    const providers = read('app/admin/(protected)/providers/page.tsx')
+    expect(providers).toContain('q.<region>.amazonaws.com')
+    expect(providers).toContain('ksk_')
+    expect(providers).toContain("format === 'kiro-provider'")
+  })
+
   test('signed-in model cards show customer metadata without provider identity', () => {
     // Packet C moved the model grid from the tabbed dashboard to its own route.
     const models = read('app/(app)/dashboard/models/page.tsx')
