@@ -7,48 +7,22 @@
 
 /* ── Page header ───────────────────────────────────────────── */
 .page .head{padding-top:48px}
-.page .head h1{margin-top:16px}
-.page .promo{display:inline-flex;align-items:center;gap:10px;margin-top:28px;padding:6px 14px 6px 6px;border-radius:999px;background:var(--card);border:1px solid var(--hairline);font-size:14px;color:var(--body);letter-spacing:0}
-.page .promo strong{color:var(--ink);font-weight:600}
 
 /* ── Plan groups ───────────────────────────────────────────── */
 .page .group{padding-top:96px}
 .page .group.first{padding-top:64px}
-.page .group .lead{margin-top:10px;font-size:16px;max-width:620px}
 .page .group h2{margin-top:14px}
-.page :global(.tiers.tiers){margin-top:32px}
 
-/* ── Tier card details ─────────────────────────────────────── */
-.page .tierTop{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.page .tierTop h3{margin-right:auto}
-
-.page .was{display:flex;align-items:center;gap:8px;margin-top:20px;font-size:14px;color:var(--muted);letter-spacing:0}
-.page .was s{text-decoration-thickness:1px}
-.page :global(.tier) .was + :global(.hprice){margin-top:8px}
-.page :global(.tier.feat) .was{color:var(--invert-muted)}
-/* On the inverted featured card the green tint has too little contrast, so the
-   savings tag uses the solid primary fill there instead. */
-.page :global(.tier.feat) .saveTag:global(.tag){background:var(--primary);color:var(--on-primary)}
-
-.page :global(.tier) ul li{align-items:flex-start;line-height:1.45}
-.page :global(.tier) ul li svg{flex:none;margin-top:4px}
-.page .off{color:var(--muted)}
-.page :global(.tier) li.off svg{color:var(--faint)}
-.page :global(.tier.feat) .off{color:var(--invert-muted)}
-.page :global(.tier.feat) li.off svg{color:var(--invert-muted)}
-
-.page :global(.hbtn).ctaDisabled{opacity:.55;cursor:not-allowed}
-
-/* ── Enterprise row (sales-led, so it sits under the grid) ──── */
-.page .ent{margin-top:12px;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.6fr) auto;gap:32px;align-items:center;padding:24px;border-radius:18px;background:var(--card);border:1px solid var(--hairline)}
-.page .entDesc{margin-top:8px;color:var(--body);font-size:15px}
-.page .entList{list-style:none;display:flex;flex-wrap:wrap;gap:10px 24px;font-size:14.5px;color:var(--body)}
-.page .entList li{display:flex;align-items:center;gap:10px}
-.page .entList li svg{flex:none}
-.page .ent :global(.hbtn){height:44px}
-@media (max-width:900px){
-  .page .ent{grid-template-columns:1fr;gap:20px}
-  .page .ent :global(.hbtn){width:100%}
+/* ── Featured card ──────────────────────────────────────────
+   The recommended plan breathes: its drop shadow slowly gains a faint green
+   halo. Shadow (not a positioned layer) so it never paints over the
+   neighbouring cards. site.css switches the animation off under
+   prefers-reduced-motion, leaving the plain shadow. */
+.glowCard{--halo:rgba(15,123,79,.30);animation:plans-breath 7s ease-in-out infinite}
+:global([data-theme="dark"]) .glowCard{--halo:rgba(61,189,132,.30)}
+@keyframes plans-breath{
+  0%,100%{box-shadow:0 24px 60px -32px rgba(var(--sh),.75),0 0 22px -8px var(--halo)}
+  50%{box-shadow:0 28px 64px -30px rgba(var(--sh),.8),0 0 40px -4px var(--halo)}
 }
 
 /* ── Pay as you go ─────────────────────────────────────────── */
@@ -75,7 +49,6 @@
   .page .group.first{padding-top:48px}
   .page .payg{grid-template-columns:1fr;gap:20px;padding:24px}
   .page .paygRate{align-items:flex-start;text-align:left}
-  .page .promo{flex-wrap:wrap;border-radius:14px}
 }
 
 /* ── Checkout modal ────────────────────────────────────────── */
