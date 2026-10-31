@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "design-system-font",
+        "value": "jetbrains mono",
+        "createdAt": "2026-10-29T13:55:10.348Z",
+        "reason": "agent: user asked to rebuild strictly from awesome-design-md cursor/DESIGN.md, which names JetBrains Mono for every code surface"
+      }
+    ]
+  }
+}

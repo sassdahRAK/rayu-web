@@ -81,10 +81,10 @@ function WindowBar({
           {Math.max(0, cap - used).toLocaleString()} of {cap.toLocaleString()} left
         </span>
       </div>
-      <div className="h-1.5 w-full rounded-full bg-[var(--bg3)] overflow-hidden">
+      <div className="h-1.5 w-full rounded-full bg-[var(--canvas-3)] overflow-hidden">
         <div
           className={`h-full rounded-full transition-all ${
-            exhausted ? 'bg-[#ff5f56]' : 'bg-[var(--green)]'
+            exhausted ? 'bg-[var(--danger)]' : 'bg-[var(--primary)]'
           }`}
           style={{ width: `${pct}%` }}
         />
@@ -185,16 +185,16 @@ export default function PacingSwitch({
   }
 
   return (
-    <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg2)] p-6 shadow-sm">
+    <div className="rc-card-shadow rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6">
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             {gated ? (
-              <Gauge size={16} className="text-[var(--green)]" />
+              <Gauge size={16} className="text-[var(--primary)]" />
             ) : (
-              <Zap size={16} className="text-[#ffbd2e]" />
+              <Zap size={16} className="text-[var(--warn)]" />
             )}
-            <h3 className="text-base font-bold font-sans text-white m-0">
+            <h3 className="m-0 font-sans text-base font-semibold text-[var(--ink-strong)]">
               Credit pacing
             </h3>
           </div>
@@ -227,32 +227,30 @@ export default function PacingSwitch({
           // Locked disables the control in BOTH positions: the mode cannot change
           // until the weekly reset, so leaving it live would only produce a 400.
           disabled={saving || !token || locked}
-          className={`group flex shrink-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[rgba(255,189,46,0.6)] disabled:cursor-not-allowed disabled:opacity-50 ${
-            locked ? '' : 'cursor-pointer'
-          } ${
+          className={`group flex shrink-0 items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--warn-line)] disabled:cursor-not-allowed disabled:opacity-50 ${
             gated
-              ? 'border-[var(--border)] bg-[var(--bg3)] hover:border-white/25'
-              : 'border-[rgba(255,189,46,0.45)] bg-[rgba(255,189,46,0.08)] hover:border-[#ffbd2e]'
+              ? 'border-[var(--hairline)] bg-[var(--canvas-3)] hover:border-[var(--hairline-soft)]'
+              : 'border-[var(--warn-line)] bg-[var(--warn-tint)] hover:border-[var(--warn)]'
           }`}
         >
           <span
             className={`relative inline-flex h-7 w-[52px] shrink-0 items-center rounded-full border transition-colors duration-200 ${
               gated
-                ? 'border-[var(--border)] bg-[var(--bg2)]'
-                : 'border-[#ffbd2e] bg-[#ffbd2e] shadow-[0_0_12px_rgba(255,189,46,0.35)]'
+                ? 'border-[var(--hairline)] bg-[var(--canvas)]'
+                : 'border-[var(--warn)] bg-[var(--warn)]'
             }`}
           >
             <span
               className={`absolute left-[3px] h-5 w-5 rounded-full transition-transform duration-200 ${
                 gated
-                  ? 'translate-x-0 bg-slate-400 group-hover:bg-slate-200'
-                  : 'translate-x-[26px] bg-[#030507]'
+                  ? 'translate-x-0 bg-[var(--mute)]'
+                  : 'translate-x-[26px] bg-[var(--canvas)]'
               }`}
             />
           </span>
 
           <span className="min-w-0">
-            <span className="flex items-center gap-1.5 text-xs font-mono font-semibold text-white">
+            <span className="flex items-center gap-1.5 text-xs font-mono font-semibold text-[var(--ink-strong)]">
               {saving ? 'Saving…' : 'Use all credits'}
               {saving && <Loader2 size={12} className="animate-spin text-[var(--muted)]" />}
             </span>
@@ -279,34 +277,34 @@ export default function PacingSwitch({
           role="dialog"
           aria-modal="true"
           aria-labelledby="pacing-confirm-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay)] p-4"
         >
-          <div className="w-full max-w-md rounded-2xl border border-[var(--border)] bg-[var(--bg2)] p-6 shadow-xl">
+          <div className="w-full max-w-md rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 shadow-xl">
             <div className="flex items-center gap-2">
-              <Zap size={16} className="text-[#ffbd2e]" />
+              <Zap size={16} className="text-[var(--warn)]" />
               <h3
                 id="pacing-confirm-title"
-                className="text-base font-bold font-sans text-white m-0"
+                className="m-0 font-sans text-base font-semibold text-[var(--ink-strong)]"
               >
                 Use all credits at once?
               </h3>
             </div>
-            <p className="text-xs text-[var(--muted)] font-sans mt-2">
+            <p className="mt-2 text-xs text-[var(--mute)]">
               Your session and weekly limits stop applying, so you can spend your whole
               allowance without waiting. Your total credits do not change.
             </p>
-            <p className="text-xs font-sans mt-3 text-[#ffbd2e]">
+            <p className="mt-3 text-xs text-[var(--warn)]">
               This cannot be undone until the next weekly reset
               {lockDate ? ` (${lockDate})` : ''}. Buying a new plan lifts it
               immediately.
             </p>
             {error && (
-              <p className="text-[11px] font-mono text-[#ff5f56] mt-3">{error}</p>
+              <p className="mt-3 font-mono text-[11px] text-[var(--danger)]">{error}</p>
             )}
-            <div className="flex justify-end gap-2 mt-5">
+            <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
-                className="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-mono text-slate-200 disabled:opacity-50"
+                className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 font-mono text-xs text-[var(--body)] transition-colors hover:border-[var(--hairline-soft)] disabled:opacity-50"
                 disabled={saving}
                 onClick={() => setConfirming(false)}
               >
@@ -314,7 +312,7 @@ export default function PacingSwitch({
               </button>
               <button
                 type="button"
-                className="px-3 py-1.5 rounded-lg bg-[#ffbd2e] text-black text-xs font-mono font-bold disabled:opacity-50"
+                className="rounded-lg bg-[var(--primary)] px-3 py-1.5 font-mono text-xs font-semibold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:opacity-50"
                 disabled={saving}
                 onClick={() => void apply(false)}
               >
@@ -326,9 +324,9 @@ export default function PacingSwitch({
       )}
 
       {error && (
-        <div className="mt-4 flex items-start gap-2 rounded-lg border border-[rgba(255,95,86,0.35)] bg-[rgba(255,95,86,0.08)] px-3 py-2">
-          <AlertCircle size={13} className="text-[#ff5f56] mt-0.5 shrink-0" />
-          <p className="text-[11px] font-mono text-[#ff5f56] m-0">{error}</p>
+        <div className="mt-4 flex items-start gap-2 rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] px-3 py-2">
+          <AlertCircle size={13} className="mt-0.5 shrink-0 text-[var(--danger)]" />
+          <p className="m-0 font-mono text-[11px] text-[var(--danger)]">{error}</p>
         </div>
       )}
 

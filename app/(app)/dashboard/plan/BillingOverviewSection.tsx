@@ -188,8 +188,8 @@ export default function BillingOverviewSection({
 
       <CreditsPanel credits={overview.credits} />
 
-      <section className="rounded-lg border border-white/10 p-5">
-        <div className="flex flex-wrap gap-2 border-b border-white/10 pb-3 text-sm">
+      <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5">
+        <div className="flex flex-wrap gap-1 border-b border-[var(--hairline)] pb-3 text-sm">
           {(
             [
               ['ledger', 'Credit activity'],
@@ -200,9 +200,12 @@ export default function BillingOverviewSection({
             <button
               key={id}
               type="button"
+              aria-pressed={tab === id}
               onClick={() => setTab(id)}
-              className={`rounded px-3 py-1 ${
-                tab === id ? 'bg-white/10 font-medium' : 'opacity-60 hover:opacity-100'
+              className={`rounded px-3 py-1 transition-colors ${
+                tab === id
+                  ? 'bg-[var(--canvas-3)] font-medium text-[var(--ink-strong)]'
+                  : 'text-[var(--mute)] hover:text-[var(--ink)]'
               }`}
             >
               {label}

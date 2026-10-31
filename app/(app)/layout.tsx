@@ -2,6 +2,8 @@ import type { Metadata } from 'next'
 import { Providers } from '../providers'
 import CustomerProvider from '@/components/app/CustomerProvider'
 import CustomerShell from '@/components/app/CustomerShell'
+// DESIGN.md theme layer for the console — see this file for the token story.
+import './console.css'
 
 /**
  * Layout for the AUTHENTICATED app route group (/dashboard and friends).

@@ -146,7 +146,7 @@ export function ParityPanel({ token }: { token: string | null }) {
   const canPromote = report ? report.readyToCutOver || force : false
 
   return (
-    <section className="mt-6 rounded-lg border border-white/10 p-5">
+    <section className="mt-6 rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-base font-semibold">Engine parity &amp; cutover</h2>
         <button
@@ -177,7 +177,7 @@ export function ParityPanel({ token }: { token: string | null }) {
       )}
 
       {/* --- Current authority ---------------------------------------------- */}
-      <div className="mt-4 rounded border border-white/10 bg-white/[0.02] p-4">
+      <div className="mt-4 rounded-md border border-[var(--hairline)] bg-[var(--canvas-3)] p-4">
         <p className="text-sm">
           <span className="opacity-60">Authoritative engine:</span>{' '}
           <span className="font-medium">{AUTHORITY_COPY[current].label}</span>
@@ -236,7 +236,7 @@ export function ParityPanel({ token }: { token: string | null }) {
               <h3 className="text-sm font-medium">Users with legacy credit but no new account</h3>
               <p className="mt-1 text-sm opacity-60">
                 These would lose their balance at cutover. Run{' '}
-                <code className="rounded bg-white/10 px-1">
+                <code className="rounded bg-[var(--canvas-3)] px-1">
                   npx ts-node scripts/backfill-billing-v2.ts --apply
                 </code>{' '}
                 and re-compare.
@@ -267,7 +267,7 @@ export function ParityPanel({ token }: { token: string | null }) {
                 </thead>
                 <tbody>
                   {report.subscriptionParity.planMismatches.map((m) => (
-                    <tr key={m.userId} className="border-t border-white/5">
+                    <tr key={m.userId} className="border-t border-[var(--hairline)]">
                       <td className="py-1.5 pr-3 tabular-nums">{m.userId}</td>
                       <td className="py-1.5 pr-3">{m.v1PlanCode}</td>
                       <td className="py-1.5">{m.v2PlanCode}</td>
@@ -300,14 +300,14 @@ export function ParityPanel({ token }: { token: string | null }) {
           )}
 
           {/* --- The controls ----------------------------------------------- */}
-          <div className="mt-6 border-t border-white/10 pt-4">
+          <div className="mt-6 border-t border-[var(--hairline)] pt-4">
             <h3 className="text-sm font-medium">Move the authority</h3>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <button
                 type="button"
                 onClick={() => void setAuthority('legacy')}
                 disabled={busy || current === 'legacy'}
-                className="rounded border border-white/20 px-3 py-1.5 text-sm disabled:opacity-40"
+                className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 text-sm disabled:opacity-40"
               >
                 Legacy
               </button>
@@ -315,7 +315,7 @@ export function ParityPanel({ token }: { token: string | null }) {
                 type="button"
                 onClick={() => void setAuthority('shadow')}
                 disabled={busy || current === 'shadow'}
-                className="rounded border border-white/20 px-3 py-1.5 text-sm disabled:opacity-40"
+                className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 text-sm disabled:opacity-40"
               >
                 Shadow
               </button>
@@ -328,7 +328,7 @@ export function ParityPanel({ token }: { token: string | null }) {
                     ? 'Make the new engine authoritative'
                     : 'Blocked while differences are unexplained'
                 }
-                className="rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40"
+                className="rounded-md bg-[var(--primary)] px-3 py-1.5 text-sm font-semibold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:opacity-40"
               >
                 {busy ? 'Working…' : 'Promote the new engine'}
               </button>
@@ -374,7 +374,7 @@ function Stat({
   const color =
     tone === 'good' ? '#16a34a' : tone === 'warn' ? '#d97706' : tone === 'bad' ? '#dc2626' : undefined
   return (
-    <div className="rounded border border-white/10 p-3">
+    <div className="rounded-md border border-[var(--hairline)] p-3">
       <p className="text-xs opacity-60">{label}</p>
       <p className="mt-1 text-lg font-semibold tabular-nums" style={color ? { color } : undefined}>
         {value}
@@ -397,7 +397,7 @@ function ParityTable({ rows }: { rows: ParityRow[] }) {
       </thead>
       <tbody>
         {rows.slice(0, 100).map((r) => (
-          <tr key={r.userId} className="border-t border-white/5">
+          <tr key={r.userId} className="border-t border-[var(--hairline)]">
             <td className="py-1.5 pr-3 tabular-nums">{r.userId}</td>
             <td className="py-1.5 pr-3 text-right tabular-nums">{fmt(r.v1PaygCredits)}</td>
             <td className="py-1.5 pr-3 text-right tabular-nums">{fmt(r.v2PaygCredits)}</td>

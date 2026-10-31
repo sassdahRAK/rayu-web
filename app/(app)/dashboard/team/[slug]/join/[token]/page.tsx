@@ -127,7 +127,7 @@ export default function RequestToJoinPage() {
       )}
 
       {error && (
-        <div className="rounded-lg border border-[rgba(255,77,94,0.35)] bg-[rgba(255,77,94,0.1)] p-4">
+        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4">
           <p className="m-0 mb-4 text-sm text-[var(--danger)]">{error}</p>
           <Link href="/dashboard/team" className={ghostBtnClass}>
             Back to teams
@@ -136,7 +136,7 @@ export default function RequestToJoinPage() {
       )}
 
       {notice && !error && (
-        <div className="rounded-lg border border-[rgba(0,217,146,0.35)] bg-[rgba(0,217,146,0.08)] p-4 text-sm text-[var(--primary)]">
+        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-sm text-[var(--primary-text)]">
           {notice}
         </div>
       )}
@@ -186,7 +186,7 @@ export default function RequestToJoinPage() {
                 member — and cannot spend the team&apos;s credits — until they do.
               </p>
               {preview.request?.status === 'rejected' && (
-                <p className="mt-3 text-sm text-[#ffbd2e]">
+                <p className="mt-3 text-sm text-[var(--warn)]">
                   A previous request of yours was declined. You can ask again, and the admin will
                   see that this is a second ask.
                 </p>

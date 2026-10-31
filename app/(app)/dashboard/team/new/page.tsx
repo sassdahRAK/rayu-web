@@ -96,7 +96,7 @@ export default function NewTeamPage() {
       />
 
       {error && (
-        <div className="rounded-lg border border-[rgba(255,77,94,0.35)] bg-[rgba(255,77,94,0.1)] p-4 text-sm text-[var(--danger)]">
+        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-sm text-[var(--danger)]">
           {error}
         </div>
       )}

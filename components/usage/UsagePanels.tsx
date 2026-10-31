@@ -45,13 +45,13 @@ export function UsageTotals({ summary }: { summary: UsageSummaryV2 }) {
       {cards.map((c) => (
         <div
           key={c.label}
-          className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-4 shadow-sm transition-all duration-200 hover:border-[var(--border-bright)]"
+          className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 "
         >
-          <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--muted)] m-0">{c.label}</p>
-          <p className={`mt-1.5 text-2xl font-bold font-mono tabular-nums m-0 ${c.accent ? 'text-[var(--green)]' : 'text-white'}`}>
+          <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--mute)] m-0">{c.label}</p>
+          <p className={`mt-1.5 text-2xl font-bold font-mono tabular-nums m-0 ${c.accent ? 'text-[var(--primary-text)]' : 'text-[var(--ink-strong)]'}`}>
             {c.value}
           </p>
-          {c.hint && <p className="mt-1 text-xs text-slate-400 font-sans m-0">{c.hint}</p>}
+          {c.hint && <p className="mt-1 text-xs text-[var(--mute)] font-sans m-0">{c.hint}</p>}
         </div>
       ))}
     </div>
@@ -62,13 +62,13 @@ export function UsageTotals({ summary }: { summary: UsageSummaryV2 }) {
 export function DailyCreditsChart({ series }: { series: DailyPointV2[] }) {
   const data = series.map((p) => ({ label: p.day.slice(5), value: p.credits }))
   return (
-    <section className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-5 shadow-sm transition-all duration-200 hover:border-[var(--border-bright)]">
-      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--border)]">
-        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-white m-0">Credits per day</h3>
-        <span className="text-[11px] font-mono text-[var(--muted)]">Compute consumed</span>
+    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 ">
+      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--hairline)]">
+        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ink-strong)] m-0">Credits per day</h3>
+        <span className="text-[11px] font-mono text-[var(--mute)]">Compute consumed</span>
       </div>
       <div>
-        <BarChart data={data} valueFormat={fmt} color="#00FF88" />
+        <BarChart data={data} valueFormat={fmt} color="var(--primary)" />
       </div>
     </section>
   )
@@ -78,13 +78,13 @@ export function DailyCreditsChart({ series }: { series: DailyPointV2[] }) {
 export function DailyRequestsChart({ series }: { series: DailyPointV2[] }) {
   const data = series.map((p) => ({ label: p.day.slice(5), value: p.requests }))
   return (
-    <section className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-5 shadow-sm transition-all duration-200 hover:border-[var(--border-bright)]">
-      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--border)]">
-        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-white m-0">Requests per day</h3>
-        <span className="text-[11px] font-mono text-[var(--muted)]">Inference volume</span>
+    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 ">
+      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--hairline)]">
+        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ink-strong)] m-0">Requests per day</h3>
+        <span className="text-[11px] font-mono text-[var(--mute)]">Inference volume</span>
       </div>
       <div>
-        <LineChart data={data} color="#36c5ff" />
+        <LineChart data={data} color="var(--primary-text)" />
       </div>
     </section>
   )
@@ -95,8 +95,8 @@ export function DailyRequestsChart({ series }: { series: DailyPointV2[] }) {
  */
 export function SubscriptionVsPaygChart({ summary }: { summary: UsageSummaryV2 }) {
   const slices: Slice[] = [
-    { label: 'Plan credits', value: summary.subscriptionCredits, color: '#00FF88' },
-    { label: 'Pay-as-you-go', value: summary.paygCredits, color: '#ffbd2e' },
+    { label: 'Plan credits', value: summary.subscriptionCredits, color: 'var(--primary)' },
+    { label: 'Pay-as-you-go', value: summary.paygCredits, color: 'var(--warn)' },
     ...(summary.teamPoolCredits > 0
       ? [{ label: 'Team pool', value: summary.teamPoolCredits, color: '#9b8cff' }]
       : []),
@@ -104,13 +104,13 @@ export function SubscriptionVsPaygChart({ summary }: { summary: UsageSummaryV2 }
   const total = slices.reduce((s, d) => s + d.value, 0)
 
   return (
-    <section className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-5 shadow-sm transition-all duration-200 hover:border-[var(--border-bright)]">
-      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--border)]">
-        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-white m-0">Credit Source Split</h3>
-        <span className="text-[11px] font-mono text-[var(--muted)]">Plan vs Top-Up</span>
+    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 ">
+      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--hairline)]">
+        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ink-strong)] m-0">Credit Source Split</h3>
+        <span className="text-[11px] font-mono text-[var(--mute)]">Plan vs Top-Up</span>
       </div>
       {total === 0 ? (
-        <p className="mt-3 text-sm text-[var(--muted)] font-mono">No usage recorded in this period yet.</p>
+        <p className="mt-3 text-sm text-[var(--mute)] font-mono">No usage recorded in this period yet.</p>
       ) : (
         <div className="mt-3 flex flex-wrap items-center gap-6">
           <Donut data={slices} size={150} />
@@ -122,9 +122,9 @@ export function SubscriptionVsPaygChart({ summary }: { summary: UsageSummaryV2 }
                   className="inline-block h-2.5 w-2.5 rounded-sm"
                   style={{ background: s.color }}
                 />
-                <span className="text-slate-300 font-sans">{s.label}:</span>
-                <span className="font-mono text-white font-semibold">{fmt(s.value)} cr</span>
-                <span className="text-[var(--muted)] font-mono text-xs">
+                <span className="text-[var(--body)] font-sans">{s.label}:</span>
+                <span className="font-mono text-[var(--ink-strong)] font-semibold">{fmt(s.value)} cr</span>
+                <span className="text-[var(--mute)] font-mono text-xs">
                   ({((s.value / total) * 100).toFixed(0)}%)
                 </span>
               </li>
@@ -147,16 +147,16 @@ export function BreakdownPanel({
 }) {
   const data = rows.slice(0, 10).map((r) => ({ label: r.key, value: r.credits }))
   return (
-    <section className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-5 shadow-sm transition-all duration-200 hover:border-[var(--border-bright)]">
-      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--border)]">
-        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-white m-0">{title}</h3>
-        <span className="text-[11px] font-mono text-[var(--muted)]">Top consumption</span>
+    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 ">
+      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--hairline)]">
+        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ink-strong)] m-0">{title}</h3>
+        <span className="text-[11px] font-mono text-[var(--mute)]">Top consumption</span>
       </div>
       <div className="mt-2">
         {data.length === 0 ? (
-          <p className="text-sm text-[var(--muted)] font-mono">{emptyLabel}</p>
+          <p className="text-sm text-[var(--mute)] font-mono">{emptyLabel}</p>
         ) : (
-          <HBar data={data} valueFormat={fmt} color="#36c5ff" />
+          <HBar data={data} valueFormat={fmt} color="var(--primary-text)" />
         )}
       </div>
     </section>
@@ -165,42 +165,42 @@ export function BreakdownPanel({
 
 export function ApiKeyUsagePanel({ rows }: { rows: ApiKeyUsageRow[] }) {
   return (
-    <section className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-5 shadow-sm transition-all duration-200 hover:border-[var(--border-bright)]">
-      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--border)]">
-        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-white m-0">Usage by API Key</h3>
-        <span className="text-[11px] font-mono text-[var(--muted)]">Active secrets</span>
+    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 ">
+      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--hairline)]">
+        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ink-strong)] m-0">Usage by API Key</h3>
+        <span className="text-[11px] font-mono text-[var(--mute)]">Active secrets</span>
       </div>
       {rows.length === 0 ? (
-        <p className="mt-3 text-sm text-[var(--muted)] font-mono">
+        <p className="mt-3 text-sm text-[var(--mute)] font-mono">
           No API key traffic yet. Keys you create appear here once invoked.
         </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="mt-2 w-full text-left text-sm border-collapse">
             <thead>
-              <tr className="border-b border-[var(--border)] bg-white/[0.02]">
-                <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">Key</th>
-                <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">Requests</th>
-                <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">Credits</th>
-                <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">Status</th>
+              <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
+                <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">Key</th>
+                <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">Requests</th>
+                <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">Credits</th>
+                <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border)]">
+            <tbody className="divide-y divide-[var(--hairline)]">
               {rows.map((r) => {
                 const isActive = r.status === 'active'
                 const isDeleted = r.status === 'deleted'
                 return (
-                  <tr key={r.apiKeyId} className="hover:bg-white/[0.03] transition-colors">
-                    <td className="py-2.5 px-3 font-mono text-white text-xs">{r.name}</td>
-                    <td className="py-2.5 px-3 text-right font-mono text-slate-200 tabular-nums text-xs">{int(r.requests)}</td>
-                    <td className="py-2.5 px-3 text-right font-mono text-[var(--green)] tabular-nums text-xs font-semibold">{fmt(r.credits)}</td>
+                  <tr key={r.apiKeyId} className="hover:bg-[var(--canvas-3)] transition-colors">
+                    <td className="py-2.5 px-3 font-mono text-xs text-[var(--ink)]">{r.name}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-[var(--ink)] tabular-nums text-xs">{int(r.requests)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-[var(--primary-text)] tabular-nums text-xs font-semibold">{fmt(r.credits)}</td>
                     <td className="py-2.5 px-3">
                       <span
                         className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono font-medium border ${
                           isActive
-                            ? 'bg-[rgba(0,255,136,0.1)] text-[var(--green)] border-[rgba(0,255,136,0.25)]'
+                            ? 'bg-[rgba(0,255,136,0.1)] text-[var(--primary-text)] border-[rgba(0,255,136,0.25)]'
                             : isDeleted
-                            ? 'bg-white/5 text-[var(--muted)] border-white/10'
+                            ? 'bg-[var(--canvas-3)] text-[var(--mute)] border-[var(--hairline)]'
                             : 'bg-[rgba(255,189,46,0.1)] text-[#ffbd2e] border-[rgba(255,189,46,0.25)]'
                         }`}
                       >
@@ -225,28 +225,28 @@ export function ProductUsagePanel({ summary }: { summary: GatewayProductSummary 
     value: row.requests,
   }))
   return (
-    <section className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-5 shadow-sm">
-      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--border)]">
-        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-white m-0">Usage by Rayu Product</h3>
-        <span className="text-[11px] font-mono text-[var(--muted)]">
+    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 ">
+      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--hairline)]">
+        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ink-strong)] m-0">Usage by Rayu Product</h3>
+        <span className="text-[11px] font-mono text-[var(--mute)]">
           {summary.mostUsedProduct
             ? `Most used: ${productLabel(summary.mostUsedProduct.product)}`
             : 'No gateway requests'}
         </span>
       </div>
       {requestData.length === 0 ? (
-        <p className="text-sm text-[var(--muted)] font-mono">No product-attributed requests in this period.</p>
+        <p className="text-sm text-[var(--mute)] font-mono">No product-attributed requests in this period.</p>
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">
-          <HBar data={requestData} valueFormat={int} color="#00FF88" />
+          <HBar data={requestData} valueFormat={int} color="var(--primary)" />
           <div className="space-y-2">
             {summary.combinations.map((row) => (
-              <div key={`${row.product}:${row.authMethod}:${row.routeMode}`} className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-white/[0.02] px-3 py-2">
-                <span className="text-xs font-mono text-slate-300">
+              <div key={`${row.product}:${row.authMethod}:${row.routeMode}`} className="flex items-center justify-between gap-3 rounded-lg border border-[var(--hairline)] bg-[var(--canvas-3)] px-3 py-2">
+                <span className="text-xs font-mono text-[var(--body)]">
                   {productLabel(row.product)} · {authMethodLabel(row.authMethod)}
                   {row.routeMode === 'byo' ? ' · BYO' : ''}
                 </span>
-                <span className="text-xs font-mono font-semibold text-white tabular-nums">{int(row.requests)}</span>
+                <span className="text-xs font-mono font-semibold text-[var(--ink-strong)] tabular-nums">{int(row.requests)}</span>
               </div>
             ))}
           </div>
@@ -258,66 +258,66 @@ export function ProductUsagePanel({ summary }: { summary: GatewayProductSummary 
 
 /** The per-request detail table. */
 export function UsageRecordsTable({ rows }: { rows: UsageRecordRow[] }) {
-  if (rows.length === 0) return <p className="text-sm text-[var(--muted)] font-mono">No requests recorded yet.</p>
+  if (rows.length === 0) return <p className="text-sm text-[var(--mute)] font-mono">No requests recorded yet.</p>
   return (
-    <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[rgba(3,5,7,0.4)]">
+    <div className="overflow-x-auto rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)]">
       <table className="w-full text-left text-sm border-collapse">
         <thead>
-          <tr className="border-b border-[var(--border)] bg-white/[0.03]">
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">When</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">Model</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">Product</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">Authentication</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">In</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">Out</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">Cached</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">Credits</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">Latency</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">Result</th>
+          <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
+            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">When</th>
+            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">Model</th>
+            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">Product</th>
+            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">Authentication</th>
+            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">In</th>
+            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">Out</th>
+            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">Cached</th>
+            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">Credits</th>
+            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">Latency</th>
+            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">Result</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-[var(--border)]">
+        <tbody className="divide-y divide-[var(--hairline)]">
           {rows.map((r) => (
-            <tr key={r.requestId} className="hover:bg-white/[0.03] transition-colors">
-              <td className="py-2.5 px-3 whitespace-nowrap text-xs font-mono text-[var(--muted)]">
+            <tr key={r.requestId} className="hover:bg-[var(--canvas-3)] transition-colors">
+              <td className="py-2.5 px-3 whitespace-nowrap text-xs font-mono text-[var(--mute)]">
                 {new Date(r.createdAt).toLocaleString()}
               </td>
               <td className="py-2.5 px-3 text-xs">
-                <span className="font-mono text-white font-medium">{r.modelCode}</span>
-                <span className="ml-1.5 px-1.5 py-0.2 rounded text-[10px] font-mono bg-white/5 text-[var(--muted)] border border-white/5">
+                <span className="font-mono text-[var(--ink-strong)] font-medium">{r.modelCode}</span>
+                <span className="ml-1.5 px-1.5 py-0.2 rounded text-[10px] font-mono bg-[var(--canvas-3)] text-[var(--mute)] border border-[var(--hairline)]">
                   {r.providerCode === 'byo' ? 'BYO' : 'Rayu'}
                 </span>
               </td>
-              <td className="py-2.5 px-3 text-xs font-mono text-slate-300 whitespace-nowrap">
+              <td className="py-2.5 px-3 text-xs font-mono text-[var(--body)] whitespace-nowrap">
                 {productLabel(r.product)}
               </td>
-              <td className="py-2.5 px-3 text-xs font-mono text-[var(--muted)] whitespace-nowrap">
+              <td className="py-2.5 px-3 text-xs font-mono text-[var(--mute)] whitespace-nowrap">
                 {authMethodLabel(r.authMethod)}{r.routeMode === 'byo' ? ' · BYO' : ''}
               </td>
-              <td className="py-2.5 px-3 text-right font-mono text-xs text-slate-300 tabular-nums">{compact(r.inputTokens)}</td>
-              <td className="py-2.5 px-3 text-right font-mono text-xs text-slate-300 tabular-nums">{compact(r.outputTokens)}</td>
-              <td className="py-2.5 px-3 text-right font-mono text-xs text-[var(--muted)] tabular-nums">
+              <td className="py-2.5 px-3 text-right font-mono text-xs text-[var(--body)] tabular-nums">{compact(r.inputTokens)}</td>
+              <td className="py-2.5 px-3 text-right font-mono text-xs text-[var(--body)] tabular-nums">{compact(r.outputTokens)}</td>
+              <td className="py-2.5 px-3 text-right font-mono text-xs text-[var(--mute)] tabular-nums">
                 {compact(r.cachedReadTokens)}
               </td>
-              <td className="py-2.5 px-3 text-right font-mono text-xs text-[var(--green)] font-semibold tabular-nums">
+              <td className="py-2.5 px-3 text-right font-mono text-xs text-[var(--primary-text)] font-semibold tabular-nums">
                 {fmt(r.credits)}
                 {r.subscriptionCredits > 0 && r.paygCredits > 0 && (
-                  <span className="ml-1 text-[10px] text-[var(--muted)] font-normal block">
+                  <span className="ml-1 text-[10px] text-[var(--mute)] font-normal block">
                     ({fmt(r.subscriptionCredits)} plan + {fmt(r.paygCredits)} payg)
                   </span>
                 )}
               </td>
-              <td className="py-2.5 px-3 text-right font-mono text-xs text-[var(--muted)] tabular-nums">
+              <td className="py-2.5 px-3 text-right font-mono text-xs text-[var(--mute)] tabular-nums">
                 {r.latencyMs != null ? `${int(r.latencyMs)}ms` : '—'}
               </td>
               <td className="py-2.5 px-3">
                 {r.success ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-mono text-[var(--green)]">
+                  <span className="inline-flex items-center gap-1 text-xs font-mono text-[var(--primary-text)]">
                     <CheckCircle2 size={12} />
                     <span>ok</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-xs font-mono text-[var(--red)]" title={r.errorCode ?? undefined}>
+                  <span className="inline-flex items-center gap-1 text-xs font-mono text-[var(--danger)]" title={r.errorCode ?? undefined}>
                     <XCircle size={12} />
                     <span>{r.errorCode ?? 'failed'}</span>
                   </span>
