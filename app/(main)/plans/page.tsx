@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useState, useMemo, type ReactNode } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { cn } from '@/lib/utils'
 import { apiUrl } from '@/lib/config'
 import { Plan, sortPlans, planPromo, formatPrice, PROMO_DISCOUNT_PERCENT } from '@/lib/plans'
 import { billingApi } from '@/lib/billingApi'
@@ -260,6 +262,16 @@ function CompareTable({ plans, featuredCode, planModels }: { plans: Plan[]; feat
 /** The card the page features (inverted surface, green button). Matches home. */
 const FEATURED_CODE = 'pro'
 
+/**
+ * Card entrance: rise, fade and settle. Shared by every card and the
+ * Enterprise row so the whole section arrives as one stagger, left to right.
+ * Framer's `initial={false}` (reduced motion) skips it entirely.
+ */
+const ENTER = {
+  hidden: { opacity: 0, y: 26, scale: 0.98 },
+  show: { opacity: 1, y: 0, scale: 1 },
+}
+
 /** CTA state shared by the grid cards and the Enterprise row. */
 function planCta(plan: Plan, currentPlanCode?: string | null) {
   const isFree = plan.code === 'free'
@@ -300,44 +312,53 @@ function planCopy(plan: Plan) {
   return { features, desc }
 }
 
-function FeatureList({ features }: { features: PricingFeature[] }) {
+/**
+ * Key inclusions shown on the card (the full list lives in the comparison
+ * table below). Styled after the reference card: a rule, a small "Included"
+ * label, then one circular check chip per line.
+ */
+function IncludedList({
+  features,
+  featured,
+}: {
+  features: PricingFeature[]
+  featured?: boolean
+}) {
+  const items = features.filter((f) => f.included).slice(0, 3)
+  if (!items.length) return null
   return (
-    <ul>
-      {features.map((f, i) => (
-        <li key={i} className={f.included ? undefined : styles.off}>
-          <Glyph kind={f.included ? 'check' : 'cross'} className="glyph" />
-          {f.included ? (
-            <span>{f.text}</span>
-          ) : (
-            <span>{f.text}<span className="sr-only"> (not included)</span></span>
-          )}
-        </li>
-      ))}
-    </ul>
+    <div className="mt-5 border-t border-[var(--hairline)] pt-4">
+      <h4
+        className={cn(
+          'mb-3 font-mono text-[10.5px] font-medium uppercase tracking-[0.09em]',
+          featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
+        )}
+      >
+        Included
+      </h4>
+      <ul className="space-y-2.5">
+        {items.map((f, i) => (
+          <li key={i} className="flex items-start gap-2.5 text-sm leading-snug">
+            <span
+              className={cn(
+                'mt-px inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border',
+                featured
+                  ? 'border-[var(--hairline)] text-[var(--invert-check)]'
+                  : 'border-[var(--hairline-strong)] text-[var(--primary-text)]',
+              )}
+            >
+              <Glyph kind="check" size={11} />
+            </span>
+            <span className={featured ? 'text-[var(--invert-fg)]' : 'text-[var(--body)]'}>{f.text}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 }
 
+/** Full-width card button: light on the featured card, ink on the rest. */
 function PlanCta({
-  plan,
-  primary,
-  onCheckout,
-  currentPlanCode,
-}: {
-  plan: Plan
-  primary: boolean
-  onCheckout?: (plan: Plan) => void
-  currentPlanCode?: string | null
-}) {
-  const { ctaLabel, ctaHref, openCheckout } = planCta(plan, currentPlanCode)
-  const cls = `hbtn ${primary ? 'hbtn-primary' : 'hbtn-white'}`
-  if (openCheckout && onCheckout) {
-    return <button type="button" onClick={() => onCheckout(plan)} className={cls}>{ctaLabel}</button>
-  }
-  if (ctaHref) return <a href={ctaHref} className={cls}>{ctaLabel}</a>
-  return <button type="button" className={`hbtn hbtn-white ${styles.ctaDisabled}`} disabled>{ctaLabel}</button>
-}
-
-function PricingCard({
   plan,
   featured,
   onCheckout,
@@ -345,67 +366,202 @@ function PricingCard({
 }: {
   plan: Plan
   featured?: boolean
+  onCheckout?: (plan: Plan) => void
+  currentPlanCode?: string | null
+}) {
+  const { ctaLabel, ctaHref, openCheckout } = planCta(plan, currentPlanCode)
+  // `!` because site.css's `.rs a` / `.rs button` resets outrank plain utilities.
+  const cls = cn(
+    'inline-flex min-h-[46px] w-full items-center justify-center rounded-xl px-4 py-3',
+    '!text-base !font-semibold',
+    'transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-px',
+    'hover:shadow-[0_16px_30px_-14px_rgba(var(--sh),.65)] active:translate-y-0 active:scale-[.99]',
+    'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none',
+    featured
+      ? '!bg-[var(--invert-fg)] !text-[var(--invert-bg)] shadow-lg'
+      : '!bg-[var(--ink)] !text-[var(--canvas)] shadow-lg',
+  )
+  if (openCheckout && onCheckout) {
+    return <button type="button" onClick={() => onCheckout(plan)} className={cls}>{ctaLabel}</button>
+  }
+  if (ctaHref) return <a href={ctaHref} className={cls}>{ctaLabel}</a>
+  return <button type="button" className={cls} disabled>{ctaLabel}</button>
+}
+
+function PricingCard({
+  plan,
+  featured,
+  index = 0,
+  onCheckout,
+  currentPlanCode,
+}: {
+  plan: Plan
+  featured?: boolean
+  /** Position in the grid, used to stagger the entrance. */
+  index?: number
   /** Paid plans open the checkout modal in place instead of redirecting to /billing. */
   onCheckout?: (plan: Plan) => void
   /** The plan the signed-in visitor already holds, if any. */
   currentPlanCode?: string | null
 }) {
+  const reduce = useReducedMotion()
   const isFree = plan.code === 'free'
   const isEnterprise = plan.code === 'enterprise'
   const promo = planPromo(plan)
   const { isCurrent } = planCta(plan, currentPlanCode)
   const { features, desc } = planCopy(plan)
-  const priceLabel = isEnterprise ? 'Custom' : isFree ? '$0' : formatPrice(promo ? promo.priceCents : plan.priceCents)
+  const priceLabel = isEnterprise ? 'Custom' : formatPrice(promo ? promo.priceCents : plan.priceCents)
+  const period = isEnterprise ? null : isFree ? 'forever' : '/ month'
 
   return (
-    <div className={`tier${featured ? ' feat' : ''} rv`}>
-      <div className={styles.tierTop}>
-        <h3 className="t-md">{plan.name}</h3>
-        {isCurrent && <span className="tag">Current plan</span>}
-      </div>
+    <motion.div
+      className="relative w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)] xl:w-[calc(20%-0.8rem)]"
+      variants={ENTER}
+      initial={reduce ? false : 'hidden'}
+      whileInView="show"
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: 0.55, ease: 'easeOut', delay: reduce ? 0 : index * 0.07 }}
+    >
+      <article
+        className={cn(
+          'relative flex h-full flex-col rounded-2xl p-6',
+          'transition-[transform,box-shadow,border-color] duration-300 ease-out',
+          featured
+            ? cn('z-10 bg-[var(--invert-bg)] text-[var(--invert-fg)] ring-2 ring-[var(--ink)] shadow-2xl lg:scale-[1.04] lg:hover:scale-[1.055]', styles.glowCard)
+            : 'border border-[var(--hairline)] bg-[var(--card)] text-[var(--ink)] hover:-translate-y-1 hover:border-[var(--hairline-strong)] hover:shadow-[0_22px_44px_-26px_rgba(var(--sh),.55)]',
+        )}
+      >
+        {featured && (
+          <motion.span
+            className="absolute -top-3 left-6 rounded-full bg-[var(--invert-fg)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--invert-bg)]"
+            initial={reduce ? false : { opacity: 0, scale: 0.8 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true }}
+            transition={{ type: 'spring', stiffness: 380, damping: 24, delay: reduce ? 0 : index * 0.07 + 0.35 }}
+          >
+            Most popular
+          </motion.span>
+        )}
 
-      {promo && (
-        <div className={styles.was}>
-          <span className="sr-only">Was </span>
-          <s>{formatPrice(promo.anchorCents)}</s>
-          <span className={`tag g ${styles.saveTag}`}>Save {promo.percent}%</span>
+        <div className="flex items-baseline gap-1">
+          <span className="text-4xl font-semibold tracking-[-0.03em] xl:text-[2rem]">{priceLabel}</span>
+          {period && (
+            <span
+              className={cn(
+                'ml-1 whitespace-nowrap text-sm',
+                featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
+              )}
+            >
+              {period}
+            </span>
+          )}
         </div>
-      )}
-      <div className="hprice">
-        {promo && <span className="sr-only">Now </span>}
-        {priceLabel}{' '}
-        <small>{isFree ? 'forever' : isEnterprise ? '' : '/ month'}</small>
-      </div>
-      <p className="desc">{desc}</p>
 
-      <PlanCta plan={plan} primary={!!featured} onCheckout={onCheckout} currentPlanCode={currentPlanCode} />
+        {promo && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+            <s className={featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]'}>
+              <span className="sr-only">Was </span>
+              {formatPrice(promo.anchorCents)}
+            </s>
+            <span
+              className={cn(
+                'rounded-full px-2 py-0.5 font-semibold',
+                featured
+                  ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                  : 'bg-[var(--primary-tint)] text-[var(--primary-text)]',
+              )}
+            >
+              Save {promo.percent}%
+            </span>
+          </div>
+        )}
 
-      {/* Key points only; the full list lives in the comparison table below. */}
-      <FeatureList features={features.filter((f) => f.included).slice(0, 3)} />
-    </div>
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <h3 className="text-2xl font-semibold tracking-[-0.02em]">{plan.name}</h3>
+          {isCurrent && (
+            <span
+              className={cn(
+                'rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.07em]',
+                featured
+                  ? 'bg-[var(--invert-fg)] text-[var(--invert-bg)]'
+                  : 'bg-[var(--strong)] text-[var(--ink)]',
+              )}
+            >
+              Current plan
+            </span>
+          )}
+          {plan.availability !== 'active' && !isCurrent && (
+            <span className="rounded-full bg-[var(--strong)] px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--ink)]">
+              Coming soon
+            </span>
+          )}
+        </div>
+
+        <p
+          className={cn(
+            'mt-1.5 text-sm leading-relaxed',
+            featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
+          )}
+        >
+          {desc}
+        </p>
+
+        <IncludedList features={features} featured={featured} />
+
+        <div className="mt-auto pt-6">
+          <PlanCta
+            plan={plan}
+            featured={featured}
+            onCheckout={onCheckout}
+            currentPlanCode={currentPlanCode}
+          />
+        </div>
+      </article>
+    </motion.div>
   )
 }
 
 function EnterpriseRow({ plan, currentPlanCode }: { plan: Plan; currentPlanCode?: string | null }) {
+  const reduce = useReducedMotion()
   const { features, desc } = planCopy(plan)
   const { isCurrent } = planCta(plan, currentPlanCode)
   return (
-    <div className={`${styles.ent} rv`}>
+    <motion.div
+      className="mt-4 [display:grid] gap-6 rounded-2xl border border-[var(--hairline)] bg-[var(--card)] p-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_auto] md:items-center"
+      variants={ENTER}
+      initial={reduce ? false : 'hidden'}
+      whileInView="show"
+      viewport={{ once: true, amount: 0.2 }}
+      transition={{ duration: 0.55, ease: 'easeOut', delay: reduce ? 0 : 0.1 }}
+    >
       <div>
-        <div className={styles.tierTop}>
-          <h3 className="t-md">{plan.name}</h3>
-          {isCurrent && <span className="tag">Current plan</span>}
-          {plan.availability !== 'active' && <span className="tag">Coming soon</span>}
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="text-xl font-semibold tracking-[-0.02em]">{plan.name}</h3>
+          {isCurrent && (
+            <span className="rounded-full bg-[var(--strong)] px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--ink)]">
+              Current plan
+            </span>
+          )}
+          {plan.availability !== 'active' && !isCurrent && (
+            <span className="rounded-full bg-[var(--strong)] px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--ink)]">
+              Coming soon
+            </span>
+          )}
         </div>
-        <p className={styles.entDesc}>{desc}</p>
+        <p className="mt-2 text-sm leading-relaxed text-[var(--body)]">{desc}</p>
       </div>
-      <ul className={styles.entList}>
+      <ul className="flex flex-wrap gap-x-6 gap-y-2.5 text-sm text-[var(--body)]">
         {features.filter(f => f.included).map((f, i) => (
-          <li key={i}><Glyph kind="check" className="glyph" />{f.text}</li>
+          <li key={i} className="flex items-center gap-2">
+            <Glyph kind="check" size={11} className="text-[var(--primary-text)]" />
+            {f.text}
+          </li>
         ))}
       </ul>
-      <PlanCta plan={plan} primary={false} currentPlanCode={currentPlanCode} />
-    </div>
+      <div className="md:w-44 md:justify-self-end">
+        <PlanCta plan={plan} currentPlanCode={currentPlanCode} />
+      </div>
+    </motion.div>
   )
 }
 
@@ -562,19 +718,27 @@ export default function PlansPage() {
   }, [gridPlans])
 
   const header = (
-    <header className={`sec-head center ${styles.head} rv`}>
-      <span className="label"><Glyph />Pricing</span>
-      <h1 className="d-lg">Hosted credits, <em className="s">or</em> your own keys.</h1>
-      <p className="lead">
-        Plan credits pay for Rayu-hosted models and renew each billing period. Your own
-        API keys work on every plan, including Free, and use no Rayu credits.
-      </p>
-      {PROMO_DISCOUNT_PERCENT > 0 && (
-        <p className={styles.promo}>
-          <span className="tag">Limited time</span>
-          <span><strong>{PROMO_DISCOUNT_PERCENT}% off</strong> every paid plan</span>
-        </p>
-      )}
+    <header className={`${styles.head} rv`}>
+      <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-[640px]">
+          <span className="label"><Glyph />Pricing</span>
+          <h1 className="d-lg mt-4">Hosted credits, <em className="s">or</em> your own keys.</h1>
+          <p className="lead mt-4">
+            Plan credits pay for Rayu-hosted models and renew each billing period. Your own
+            API keys work on every plan, including Free, and use no Rayu credits.
+          </p>
+        </div>
+        {PROMO_DISCOUNT_PERCENT > 0 && (
+          <div className="flex shrink-0 items-center gap-3 self-start rounded-full border border-[var(--hairline)] bg-[var(--card)] py-1.5 pl-1.5 pr-4">
+            <span className="rounded-full bg-[var(--primary)] px-3 py-1 text-xs font-semibold text-[var(--on-primary)]">
+              Limited time
+            </span>
+            <span className="text-sm text-[var(--body)]">
+              <strong className="font-semibold text-[var(--ink)]">{PROMO_DISCOUNT_PERCENT}% off</strong> every paid plan
+            </span>
+          </div>
+        )}
+      </div>
     </header>
   )
 
@@ -604,18 +768,21 @@ export default function PlansPage() {
     <main className={`c ${styles.page}`}>
       {header}
 
-      {/* Self-serve plans */}
+      {/* Self-serve plans: one soft tray with the featured card lifted into it. */}
       <section className={`${styles.group} ${styles.first}`} aria-label="Plans">
-        <div className="tiers" style={{ ['--n' as string]: gridPlans.length }}>
-          {gridPlans.map((plan) => (
-            <PricingCard
-              key={plan.code}
-              plan={plan}
-              featured={plan.code === featuredCode}
-              onCheckout={setCheckoutPlan}
-              currentPlanCode={currentPlanCode}
-            />
-          ))}
+        <div className="rounded-2xl border border-[var(--hairline)] bg-gradient-to-b from-[var(--canvas-soft)] to-[var(--strong)] p-3 sm:p-4">
+          <div className="flex flex-wrap justify-center gap-4">
+            {gridPlans.map((plan, index) => (
+              <PricingCard
+                key={plan.code}
+                plan={plan}
+                index={index}
+                featured={plan.code === featuredCode}
+                onCheckout={setCheckoutPlan}
+                currentPlanCode={currentPlanCode}
+              />
+            ))}
+          </div>
         </div>
         {enterprisePlan && <EnterpriseRow plan={enterprisePlan} currentPlanCode={currentPlanCode} />}
       </section>
