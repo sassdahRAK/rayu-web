@@ -7,6 +7,7 @@ const nextConfig = {
   },
   outputFileTracingIncludes: {
     '/install': ['./public/install.sh', './public/install.ps1'],
+    '/api/support-chat': ['./public/docs/**/*.md'],
   },
   async redirects() {
     return [

@@ -319,12 +319,12 @@ export default function CreditsPage() {
           </p>
 
           {paid && (
-            <div className="mt-4 rounded-md border border-[rgba(0,217,146,0.35)] bg-[rgba(0,217,146,0.08)] p-3 text-sm text-[var(--primary)]">
+            <div className="mt-4 rounded-md border border-[var(--primary-line)] bg-[var(--primary-tint)] p-3 text-sm text-[var(--primary-text)]">
               Payment confirmed — your credits have been added.
             </div>
           )}
           {error && (
-            <div className="mt-4 rounded-md border border-[rgba(255,77,94,0.35)] bg-[rgba(255,77,94,0.1)] p-3 text-sm text-[var(--danger)]">
+            <div className="mt-4 rounded-md border border-[var(--danger-line)] bg-[var(--danger-tint)] p-3 text-sm text-[var(--danger)]">
               {error}
             </div>
           )}
@@ -339,7 +339,7 @@ export default function CreditsPage() {
                 className={
                   'rounded-md border px-4 py-2 text-center font-mono text-sm transition-colors ' +
                   (dollars === v
-                    ? 'border-[var(--primary)] bg-[rgba(0,217,146,0.1)] text-[var(--ink-strong)]'
+                    ? 'border-[var(--primary)] bg-[var(--primary-tint)] text-[var(--ink-strong)]'
                     : 'border-[var(--hairline)] bg-[var(--canvas)] text-[var(--body)] hover:border-[var(--hairline-soft)]')
                 }
               >

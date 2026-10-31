@@ -9,6 +9,7 @@ import { Moon, Sun } from 'lucide-react'
 import { homeLink, hasStoredSession, HOME_PATH } from '@/lib/homeNavigation'
 import ProductMenu, { PRODUCT_ITEMS } from './ProductMenu'
 import AccountMenu from './AccountMenu'
+import SupportChatWidget from './SupportChatWidget'
 import '../_site/site.css'
 
 interface SiteChromeProps {
@@ -218,6 +219,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
           </div>
         </footer>
       )}
+      <SupportChatWidget />
     </div>
   )
 }

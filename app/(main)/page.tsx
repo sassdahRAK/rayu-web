@@ -1,10 +1,11 @@
 import HomeRedirectGate from '@/components/app/HomeRedirectGate'
 import { apiUrl } from '@/lib/config'
 import { fetchPublicModelCatalogCached } from '@/lib/publicModels'
+import { fetchTestimonialsCached } from '@/lib/testimonials'
 import { sortPlans, type Plan } from '@/lib/plans'
 import { getLatestChangelogVersion } from '@/lib/version'
 import HomePage from './_home/HomePage'
-import { DEFAULT_MODELS, DEFAULT_PLANS, defaultFeatures, type HomeData, type HomeModel, type HomePlan } from './_home/data'
+import { DEFAULT_MODELS, DEFAULT_PLANS, defaultFeatures, type HomeData, type HomeModel, type HomePlan, type HomeTestimonial } from './_home/data'
 
 /** Same bound the model pages use: a stalled backend must not hold the render open. */
 const FETCH_TIMEOUT_MS = 5_000
@@ -63,11 +64,21 @@ async function loadPlans(): Promise<HomePlan[] | null> {
   }
 }
 
+/** Testimonials are optional: any failure hides the section, never the page. */
+async function loadTestimonials(): Promise<HomeTestimonial[]> {
+  try {
+    return await fetchTestimonialsCached()
+  } catch {
+    return []
+  }
+}
+
 export default async function Page() {
-  const [models, plans] = await Promise.all([loadModels(), loadPlans()])
+  const [models, plans, testimonials] = await Promise.all([loadModels(), loadPlans(), loadTestimonials()])
   const data: HomeData = {
     models: models ?? DEFAULT_MODELS,
     plans: plans ?? DEFAULT_PLANS,
+    testimonials,
     version: getLatestChangelogVersion(),
     usingDefaults: !models || !plans,
   }

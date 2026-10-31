@@ -83,7 +83,7 @@ export default function KhqrCard({
       >
         <span
           style={{
-            fontFamily: 'Orbitron, sans-serif',
+            fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
             fontWeight: 700,
             fontSize: '0.95rem',
             color: '#ffffff',

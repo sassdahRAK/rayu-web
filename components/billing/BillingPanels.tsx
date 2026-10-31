@@ -120,7 +120,7 @@ export function SubscriptionPanel({
   const isPaid = s.priceCents > 0 || overview.credits.subscriptionAllocated > 0
 
   return (
-    <section className="rounded-lg border border-white/10 p-5">
+    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold">{s.planName}</h2>
         <span style={{ color: toneColor[copy.tone] }} className="text-sm font-medium">
@@ -202,7 +202,7 @@ export function SubscriptionPanel({
             type="button"
             onClick={onRenew}
             disabled={busy}
-            className="rounded bg-[var(--green)] px-4 py-1.5 font-semibold text-[#030507] hover:bg-[var(--green-dim)] disabled:opacity-50"
+            className="rounded-md bg-[var(--primary)] px-4 py-1.5 font-semibold text-[var(--on-primary)] hover:bg-[var(--primary-soft)] disabled:opacity-50"
           >
             Renew plan
           </button>
@@ -219,7 +219,7 @@ export function SubscriptionPanel({
               type="button"
               onClick={onReactivate}
               disabled={busy}
-              className="rounded border border-white/20 px-3 py-1.5 disabled:opacity-50"
+              className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 disabled:opacity-50"
             >
               Reactivate
             </button>
@@ -228,7 +228,7 @@ export function SubscriptionPanel({
               type="button"
               onClick={onCancel}
               disabled={busy}
-              className="rounded border border-white/20 px-3 py-1.5 disabled:opacity-50"
+              className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 disabled:opacity-50"
             >
               Cancel at period end
             </button>
@@ -246,7 +246,7 @@ export function CreditsPanel({ credits }: { credits: BillingOverview['credits'] 
       : 0
 
   return (
-    <section className="rounded-lg border border-white/10 p-5">
+    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5">
       <h2 className="text-lg font-semibold">Credits</h2>
 
       <div className="mt-4 grid gap-5 sm:grid-cols-2">
@@ -257,7 +257,7 @@ export function CreditsPanel({ credits }: { credits: BillingOverview['credits'] 
           <p className="text-xs opacity-60">
             of {fmt(credits.subscriptionAllocated)} this period
           </p>
-          <div className="mt-2 h-1.5 w-full rounded bg-white/10">
+          <div className="mt-2 h-1.5 w-full rounded bg-[var(--canvas-3)]">
             <div
               className="h-1.5 rounded"
               style={{ width: `${pct}%`, background: pct > 90 ? '#dc2626' : '#3b82f6' }}
@@ -289,7 +289,7 @@ export function CreditsPanel({ credits }: { credits: BillingOverview['credits'] 
         </div>
       </div>
 
-      <p className="mt-4 border-t border-white/10 pt-3 text-sm">
+      <p className="mt-4 border-t border-[var(--hairline)] pt-3 text-sm">
         <span className="opacity-60">Total available: </span>
         <strong>{fmt(credits.totalAvailable)}</strong>
       </p>
@@ -333,7 +333,7 @@ export function LedgerTable({ rows }: { rows: LedgerRowV2[] }) {
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id} className="border-t border-white/5">
+            <tr key={r.id} className="border-t border-[var(--hairline)]">
               <td className="py-2 pr-4 whitespace-nowrap opacity-70">{dateTime(r.createdAt)}</td>
               <td className="py-2 pr-4">{TXN_LABELS[r.txnType] ?? r.txnType}</td>
               <td className="py-2 pr-4 opacity-60">
@@ -374,7 +374,7 @@ export function PaygHistoryTable({ rows }: { rows: PaygHistoryRow[] }) {
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.id} className="border-t border-white/5">
+            <tr key={r.id} className="border-t border-[var(--hairline)]">
               <td className="py-2 pr-4 whitespace-nowrap opacity-70">{dateTime(r.createdAt)}</td>
               <td className="py-2 pr-4 tabular-nums">
                 {r.credits > 0 ? '+' : ''}
@@ -426,13 +426,13 @@ export function InvoicesTable({
         </thead>
         <tbody>
           {rows.map((i) => (
-            <tr key={i.id} className="border-t border-white/5">
+            <tr key={i.id} className="border-t border-[var(--hairline)]">
               <td className="py-2 pr-4 font-mono text-xs">
                 {/* The document itself is a page now; the download button beside
                     it stays optional for people who want the PDF immediately. */}
                 <Link
                   href={`/dashboard/invoices/${i.id}`}
-                  className="underline decoration-white/20 underline-offset-2 hover:text-[var(--green)] hover:decoration-[var(--green)]"
+                  className="underline decoration-[var(--hairline-soft)] underline-offset-2 hover:text-[var(--primary-text)] hover:decoration-[var(--primary-text)]"
                 >
                   {i.number}
                 </Link>
@@ -479,7 +479,7 @@ export function InvoicesTable({
                   <button
                     type="button"
                     onClick={() => onDownload(i)}
-                    className="rounded border border-white/20 px-2 py-0.5 text-xs hover:bg-white/10"
+                    className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-2 py-0.5 text-xs text-[var(--ink)] hover:border-[var(--hairline-soft)]"
                   >
                     Download
                   </button>

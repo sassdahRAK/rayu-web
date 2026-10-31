@@ -198,8 +198,8 @@ export default function ApiKeysManager({
   // not mean signed out here — a present token always does the managing.
   if (!token) {
     return (
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-6 text-center">
-        <p className="text-sm font-mono text-[var(--muted)] m-0">Please sign in to manage API keys.</p>
+      <div className="rounded-xl border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 text-center">
+        <p className="text-sm font-mono text-[var(--mute)] m-0">Please sign in to manage API keys.</p>
       </div>
     )
   }
@@ -207,8 +207,8 @@ export default function ApiKeysManager({
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="h-10 rounded-xl bg-white/5 animate-pulse" />
-        <div className="h-32 rounded-xl bg-white/5 animate-pulse" />
+        <div className="h-10 rounded-xl bg-[var(--canvas-3)] animate-pulse" />
+        <div className="h-32 rounded-xl bg-[var(--canvas-3)] animate-pulse" />
       </div>
     )
   }
@@ -270,16 +270,16 @@ for await (const chunk of stream) {
   return (
     <div className="space-y-6">
       {/* 1. Header Toolbar */}
-      <div className="flex items-center justify-between gap-4 flex-wrap pb-2 border-b border-[var(--border)]">
+      <div className="flex items-center justify-between gap-4 flex-wrap pb-2 border-b border-[var(--hairline)]">
         <div>
           <div className="flex items-center gap-2">
-            <Key size={18} className="text-[var(--green)]" />
-            <h3 className="text-base font-bold font-sans text-white m-0">Secret API Keys</h3>
-            <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-white/5 text-[var(--muted)] border border-white/10">
+            <Key size={18} className="text-[var(--primary-text)]" />
+            <h3 className="text-base font-bold font-sans text-[var(--ink-strong)] m-0">Secret API Keys</h3>
+            <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[var(--canvas-3)] text-[var(--mute)] border border-[var(--hairline)]">
               {keys.length} {keys.length === 1 ? 'key' : 'keys'}
             </span>
           </div>
-          <p className="text-xs text-[var(--muted)] font-sans m-0 mt-0.5">
+          <p className="text-xs text-[var(--mute)] font-sans m-0 mt-0.5">
             Authenticate programmatic requests to Rayu-hosted foundation models
           </p>
         </div>
@@ -289,17 +289,17 @@ for await (const chunk of stream) {
             href="/docs/15-api-keys"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-medium text-slate-300 bg-white/5 hover:bg-white/10 border border-[var(--border)] hover:border-white/20 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-medium text-[var(--body)] bg-[var(--canvas-3)] hover:border-[var(--hairline-soft)] border border-[var(--hairline)] hover:border-[var(--hairline-soft)] transition-colors"
           >
-            <BookOpen size={13} className="text-[#36c5ff]" />
+            <BookOpen size={13} className="text-[var(--primary-text)]" />
             <span>Documentation</span>
-            <ExternalLink size={11} className="text-[var(--muted)]" />
+            <ExternalLink size={11} className="text-[var(--mute)]" />
           </Link>
 
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-[var(--green)] text-[#030507] hover:bg-[var(--green-dim)] shadow-[0_0_12px_var(--green-glow-btn)] transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)]  transition-all cursor-pointer"
           >
             <Plus size={14} />
             <span>Generate API Key</span>
@@ -309,15 +309,15 @@ for await (const chunk of stream) {
 
       {/* Error Alert */}
       {error && (
-        <div className="rounded-xl border border-[rgba(255,51,102,0.3)] bg-[rgba(255,51,102,0.08)] p-4 flex items-center justify-between gap-3 text-sm">
-          <div className="flex items-center gap-2 text-[var(--red)] font-mono text-xs">
+        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 flex items-center justify-between gap-3 text-sm">
+          <div className="flex items-center gap-2 text-[var(--danger)] font-mono text-xs">
             <AlertCircle size={15} className="shrink-0" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={() => setError(null)}
-            className="text-xs font-mono text-slate-400 hover:text-white cursor-pointer"
+            className="text-xs font-mono text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
           >
             Dismiss
           </button>
@@ -326,20 +326,20 @@ for await (const chunk of stream) {
 
       {/* 2. SUCCESS CARD: Key Plaintext (Shown Once!) */}
       {newKeyPlaintext && (
-        <div className="rounded-2xl border border-[rgba(0,255,136,0.35)] bg-gradient-to-b from-[rgba(0,255,136,0.08)] to-[var(--bg2)] p-6 shadow-[0_0_30px_rgba(0,255,136,0.12)] space-y-5 animate-in fade-in duration-300">
+        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-6  space-y-5 animate-in fade-in duration-300">
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-[rgba(0,255,136,0.15)] border border-[rgba(0,255,136,0.3)] flex items-center justify-center text-[var(--green)] shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-[var(--primary-tint)] border border-[var(--primary-line)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
                 <ShieldCheck size={20} />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h4 className="text-base font-bold font-sans text-white m-0">API Key Generated Successfully</h4>
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[rgba(255,189,46,0.15)] text-[#ffbd2e] border border-[rgba(255,189,46,0.3)] uppercase tracking-wide">
+                  <h4 className="text-base font-bold font-sans text-[var(--ink-strong)] m-0">API Key Generated Successfully</h4>
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[var(--warn-tint)] text-[var(--warn)] border border-[var(--warn-line)] uppercase tracking-wide">
                     Shown Only Once
                   </span>
                 </div>
-                <p className="text-xs text-[var(--muted)] font-sans m-0 mt-0.5">
+                <p className="text-xs text-[var(--mute)] font-sans m-0 mt-0.5">
                   Copy and store this secret key securely in your environment variables or vault.
                 </p>
               </div>
@@ -348,16 +348,16 @@ for await (const chunk of stream) {
 
           {/* Secret Key Copy Box */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs font-mono text-[var(--muted)]">
+            <div className="flex items-center justify-between text-xs font-mono text-[var(--mute)]">
               <span>Secret API Key Token:</span>
-              <span className="text-[var(--green)]">Click copy below</span>
+              <span className="text-[var(--primary-text)]">Click copy below</span>
             </div>
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-black/60 border border-[rgba(0,255,136,0.25)] font-mono text-xs text-[var(--green)] overflow-hidden">
+            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[var(--canvas)] border border-[var(--primary-line)] font-mono text-xs text-[var(--primary-text)] overflow-hidden">
               <code className="flex-1 truncate select-all px-1">{newKeyPlaintext}</code>
               <button
                 type="button"
                 onClick={() => copyToClipboard(newKeyPlaintext)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-xs font-semibold bg-[var(--green)] text-[#030507] hover:bg-[var(--green-dim)] transition-all cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-xs font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer shrink-0"
               >
                 {copied ? <Check size={13} /> : <Copy size={13} />}
                 <span>{copied ? 'Copied to Clipboard!' : 'Copy Key'}</span>
@@ -368,14 +368,14 @@ for await (const chunk of stream) {
           {/* DOCUMENTATION LINK BANNER (Core User Request!) */}
           <div className="p-4 rounded-xl bg-[rgba(54,197,255,0.06)] border border-[rgba(54,197,255,0.25)] flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-[rgba(54,197,255,0.12)] border border-[rgba(54,197,255,0.3)] text-[#36c5ff] flex items-center justify-center shrink-0">
+              <div className="w-9 h-9 rounded-lg bg-[rgba(54,197,255,0.12)] border border-[rgba(54,197,255,0.3)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
                 <BookOpen size={18} />
               </div>
               <div>
-                <div className="text-xs font-mono font-bold text-white">
+                <div className="text-xs font-mono font-bold text-[var(--ink-strong)]">
                   Learn How to Implement with This API Key
                 </div>
-                <div className="text-[11px] text-[var(--muted)] font-sans">
+                <div className="text-[11px] text-[var(--mute)] font-sans">
                   Complete documentation covering OpenAI & Anthropic SDK compatibility, endpoints, and token counts.
                 </div>
               </div>
@@ -384,7 +384,7 @@ for await (const chunk of stream) {
               href="/docs/15-api-keys"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-[#36c5ff] text-[#030507] hover:bg-[#36c5ff]/90 transition-all shrink-0 shadow-sm"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] transition-all shrink-0 shadow-sm"
             >
               <span>View API Implementation Docs</span>
               <ExternalLink size={12} />
@@ -392,11 +392,11 @@ for await (const chunk of stream) {
           </div>
 
           {/* Quick Implementation Code Preview */}
-          <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--bg3)] p-4">
-            <div className="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-[var(--border)]">
+          <div className="space-y-3 rounded-xl border border-[var(--hairline)] bg-[var(--canvas-3)] p-4">
+            <div className="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-[var(--hairline)]">
               <div className="flex items-center gap-2">
-                <Code2 size={15} className="text-[var(--green)]" />
-                <span className="text-xs font-mono font-semibold text-white">Instant Implementation Snippets</span>
+                <Code2 size={15} className="text-[var(--primary-text)]" />
+                <span className="text-xs font-mono font-semibold text-[var(--ink-strong)]">Instant Implementation Snippets</span>
               </div>
               <div className="flex items-center gap-1">
                 {(['python', 'typescript', 'curl'] as CodeExampleTab[]).map((tab) => (
@@ -406,8 +406,8 @@ for await (const chunk of stream) {
                     onClick={() => setCodeTab(tab)}
                     className={`px-2.5 py-1 text-[11px] font-mono rounded transition-all cursor-pointer ${
                       codeTab === tab
-                        ? 'bg-[var(--green)] text-[#030507] font-bold shadow-sm'
-                        : 'text-[var(--muted)] hover:text-white hover:bg-white/5'
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-sm'
+                        : 'text-[var(--mute)] hover:text-[var(--ink)] hover:bg-[var(--canvas-3)]'
                     }`}
                   >
                     {tab.toUpperCase()}
@@ -417,15 +417,15 @@ for await (const chunk of stream) {
             </div>
 
             <div className="relative">
-              <pre className="m-0 p-3 rounded-lg bg-black/50 border border-white/5 font-mono text-xs text-slate-200 overflow-x-auto leading-relaxed">
+              <pre className="m-0 p-3 rounded-lg bg-[var(--canvas)] border border-[var(--hairline)] font-mono text-xs text-[var(--ink)] overflow-x-auto leading-relaxed">
                 {snippets[codeTab].code}
               </pre>
               <button
                 type="button"
                 onClick={() => copySnippet(snippets[codeTab].code)}
-                className="absolute top-2 right-2 inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-white font-mono text-[11px] border border-white/10 transition-colors cursor-pointer"
+                className="absolute top-2 right-2 inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[var(--canvas-3)] hover:border-[var(--hairline-soft)] text-[var(--ink-strong)] font-mono text-[11px] border border-[var(--hairline)] transition-colors cursor-pointer"
               >
-                {copiedSnippet ? <Check size={11} className="text-[var(--green)]" /> : <Copy size={11} />}
+                {copiedSnippet ? <Check size={11} className="text-[var(--primary-text)]" /> : <Copy size={11} />}
                 <span>{copiedSnippet ? 'Copied!' : 'Copy Code'}</span>
               </button>
             </div>
@@ -435,9 +435,9 @@ for await (const chunk of stream) {
             <button
               type="button"
               onClick={() => setNewKeyPlaintext(null)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/10 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--canvas-3)] hover:border-[var(--hairline-soft)] text-[var(--ink-strong)] border border-[var(--hairline)] transition-colors cursor-pointer"
             >
-              <CheckCircle2 size={13} className="text-[var(--green)]" />
+              <CheckCircle2 size={13} className="text-[var(--primary-text)]" />
               <span>I Have Saved My Secret Key</span>
             </button>
           </div>
@@ -446,18 +446,18 @@ for await (const chunk of stream) {
 
       {/* 3. GENERATE KEY FORM MODAL / CARD */}
       {showCreate && (
-        <div className="rounded-2xl border border-[var(--border-bright)] bg-[var(--bg3)] p-6 shadow-xl space-y-4 animate-in fade-in duration-200">
-          <div className="flex items-center gap-2 pb-2 border-b border-[var(--border)]">
-            <Key size={16} className="text-[var(--green)]" />
-            <h4 className="text-sm font-bold font-sans text-white m-0">Generate a New API Key</h4>
+        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--canvas-3)] p-6 shadow-xl space-y-4 animate-in fade-in duration-200">
+          <div className="flex items-center gap-2 pb-2 border-b border-[var(--hairline)]">
+            <Key size={16} className="text-[var(--primary-text)]" />
+            <h4 className="text-sm font-bold font-sans text-[var(--ink-strong)] m-0">Generate a New API Key</h4>
           </div>
 
-          <p className="text-xs text-[var(--muted)] font-sans m-0">
+          <p className="text-xs text-[var(--mute)] font-sans m-0">
             Specify a descriptive identifier for your key to track consumption across different applications or environments.
           </p>
 
           <div className="space-y-2">
-            <label className="text-xs font-mono uppercase tracking-wider text-[var(--muted)] block">
+            <label className="text-xs font-mono uppercase tracking-wider text-[var(--mute)] block">
               Key Identifier / Name
             </label>
             <input
@@ -468,11 +468,11 @@ for await (const chunk of stream) {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') void handleCreate()
               }}
-              className="w-full px-3.5 py-2 text-sm font-mono bg-black/40 border border-[var(--border)] rounded-xl text-white outline-none focus:border-[var(--green)] transition-all"
+              className="w-full px-3.5 py-2 text-sm font-mono bg-[var(--canvas)] border border-[var(--hairline)] rounded-md text-[var(--ink)] outline-none focus:border-[var(--primary)] transition-all"
               maxLength={64}
               autoFocus
             />
-            <span className="text-[11px] font-mono text-[var(--muted)]">
+            <span className="text-[11px] font-mono text-[var(--mute)]">
               Secret keys inherit your subscription limits and consume from your credit pool.
             </span>
           </div>
@@ -481,7 +481,7 @@ for await (const chunk of stream) {
             <button
               type="button"
               onClick={() => setShowCreate(false)}
-              className="px-3.5 py-2 rounded-lg font-mono text-xs text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-lg font-mono text-xs text-[var(--mute)] hover:text-[var(--ink)] hover:bg-[var(--canvas-3)] transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -489,7 +489,7 @@ for await (const chunk of stream) {
               type="button"
               onClick={() => void handleCreate()}
               disabled={creating || !name.trim()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--green)] text-[#030507] hover:bg-[var(--green-dim)] transition-all cursor-pointer disabled:opacity-50 shadow-[0_0_10px_var(--green-glow)]"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer disabled:opacity-50 "
             >
               {creating ? <RotateCw size={13} className="animate-spin" /> : <Plus size={13} />}
               <span>{creating ? 'Generating Secret Key…' : 'Create Key'}</span>
@@ -500,31 +500,31 @@ for await (const chunk of stream) {
 
       {/* 4. KEY ROTATION CARD */}
       {rotatingId != null && (
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg2)] p-6 shadow-xl space-y-4 animate-in fade-in duration-200">
+        <div className="rounded-2xl border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 shadow-xl space-y-4 animate-in fade-in duration-200">
           {rotatedKey ? (
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-[var(--green)]">
+              <div className="flex items-center gap-2 text-[var(--primary-text)]">
                 <CheckCircle2 size={18} />
-                <h4 className="text-base font-bold font-sans text-white m-0">New Secret Key Issued</h4>
+                <h4 className="text-base font-bold font-sans text-[var(--ink-strong)] m-0">New Secret Key Issued</h4>
               </div>
 
-              <p className="text-xs text-[var(--muted)] font-sans m-0">
+              <p className="text-xs text-[var(--mute)] font-sans m-0">
                 Copy it now — this is the only time it will be shown.
               </p>
 
-              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-black/60 border border-[rgba(0,255,136,0.3)] font-mono text-xs text-[var(--green)]">
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[var(--canvas)] border border-[var(--primary-line)] font-mono text-xs text-[var(--primary-text)]">
                 <code className="flex-1 truncate px-1">{rotatedKey}</code>
                 <button
                   type="button"
                   onClick={() => copyToClipboard(rotatedKey)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-mono text-xs font-semibold bg-[var(--green)] text-[#030507] hover:bg-[var(--green-dim)] transition-all cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-mono text-xs font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer"
                 >
                   {copied ? <Check size={12} /> : <Copy size={12} />}
                   <span>{copied ? 'Copied!' : 'Copy'}</span>
                 </button>
               </div>
 
-              <div className="text-xs font-mono text-[var(--muted)]">
+              <div className="text-xs font-mono text-[var(--mute)]">
                 {graceMinutes > 0
                   ? `The previous key remains active for ${graceMinutes} more minute(s) before automatic expiration.`
                   : 'The previous key was revoked immediately.'}
@@ -537,7 +537,7 @@ for await (const chunk of stream) {
                     setRotatingId(null)
                     setRotatedKey(null)
                   }}
-                  className="px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-white/10 hover:bg-white/15 text-white border border-white/10 transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--canvas-3)] hover:border-[var(--hairline-soft)] text-[var(--ink-strong)] border border-[var(--hairline)] transition-colors cursor-pointer"
                 >
                   Done
                 </button>
@@ -546,22 +546,22 @@ for await (const chunk of stream) {
           ) : (
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <RotateCw size={16} className="text-[#36c5ff]" />
-                <h4 className="text-base font-bold font-sans text-white m-0">Rotate Secret API Key</h4>
+                <RotateCw size={16} className="text-[var(--primary-text)]" />
+                <h4 className="text-base font-bold font-sans text-[var(--ink-strong)] m-0">Rotate Secret API Key</h4>
               </div>
 
-              <p className="text-xs text-[var(--muted)] font-sans m-0">
+              <p className="text-xs text-[var(--mute)] font-sans m-0">
                 A new key will be generated while maintaining existing attribution and quotas. Setting a grace period prevents downtime on active callers.
               </p>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-mono text-[var(--muted)] block">
+                <label className="text-xs font-mono text-[var(--mute)] block">
                   Keep Previous Key Active For:
                 </label>
                 <select
                   value={graceMinutes}
                   onChange={(e) => setGraceMinutes(Number(e.target.value))}
-                  className="px-3 py-2 text-xs font-mono bg-[var(--bg3)] border border-[var(--border)] rounded-lg text-white outline-none focus:border-[var(--green)] cursor-pointer"
+                  className="px-3 py-2 text-xs font-mono bg-[var(--canvas-3)] border border-[var(--hairline)] rounded-lg text-[var(--ink-strong)] outline-none focus:border-[var(--primary)] cursor-pointer"
                 >
                   <option value={0}>No overlap (Revoke immediately)</option>
                   <option value={15}>15 minutes grace window</option>
@@ -575,7 +575,7 @@ for await (const chunk of stream) {
                 <button
                   type="button"
                   onClick={() => setRotatingId(null)}
-                  className="px-3.5 py-2 rounded-lg font-mono text-xs text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                  className="px-3.5 py-2 rounded-lg font-mono text-xs text-[var(--mute)] hover:text-[var(--ink)] hover:bg-[var(--canvas-3)] transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -583,7 +583,7 @@ for await (const chunk of stream) {
                   type="button"
                   disabled={rotating}
                   onClick={() => void handleRotate(rotatingId)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[#36c5ff] text-[#030507] hover:bg-[#36c5ff]/90 transition-all cursor-pointer disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer disabled:opacity-50"
                 >
                   {rotating ? <RotateCw size={13} className="animate-spin" /> : <RotateCw size={13} />}
                   <span>{rotating ? 'Rotating Key…' : 'Confirm Rotation'}</span>
@@ -596,19 +596,19 @@ for await (const chunk of stream) {
 
       {/* Revocation Confirmation Dialog */}
       {revokingId != null && (
-        <div className="rounded-2xl border border-[rgba(255,51,102,0.35)] bg-[var(--bg2)] p-6 shadow-xl space-y-4">
-          <div className="flex items-center gap-2 text-[var(--red)]">
+        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--canvas-soft)] p-6 shadow-xl space-y-4">
+          <div className="flex items-center gap-2 text-[var(--danger)]">
             <Trash2 size={16} />
-            <h4 className="text-base font-bold font-sans text-white m-0">Revoke API Key</h4>
+            <h4 className="text-base font-bold font-sans text-[var(--ink-strong)] m-0">Revoke API Key</h4>
           </div>
-          <p className="text-xs text-[var(--muted)] font-sans m-0">
+          <p className="text-xs text-[var(--mute)] font-sans m-0">
             Are you sure you want to revoke this API key? Any applications, agents, or CI pipelines using this token will immediately be rejected with HTTP 401 Unauthorized.
           </p>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setRevokingId(null)}
-              className="px-3.5 py-2 rounded-lg font-mono text-xs text-slate-400 hover:text-white transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-lg font-mono text-xs text-[var(--mute)] hover:text-[var(--ink)] transition-colors cursor-pointer"
             >
               Cancel
             </button>
@@ -616,7 +616,7 @@ for await (const chunk of stream) {
               type="button"
               disabled={revoking}
               onClick={() => void handleRevoke(revokingId)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--red)] text-white hover:bg-[var(--red)]/90 transition-all cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--danger)] text-[var(--on-primary)] hover:bg-[var(--danger)] transition-all cursor-pointer disabled:opacity-50"
             >
               {revoking ? <RotateCw size={13} className="animate-spin" /> : <Trash2 size={13} />}
               <span>{revoking ? 'Revoking…' : 'Revoke Immediately'}</span>
@@ -627,81 +627,81 @@ for await (const chunk of stream) {
 
       {/* 5. API KEYS TABLE */}
       {keys.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg2)] p-12 text-center shadow-sm space-y-4">
-          <div className="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-[var(--muted)] mx-auto">
+        <div className="rounded-2xl border border-[var(--hairline)] bg-[var(--canvas-soft)] p-12 text-center shadow-sm space-y-4">
+          <div className="w-12 h-12 rounded-xl bg-[var(--canvas-3)] border border-[var(--hairline)] flex items-center justify-center text-[var(--mute)] mx-auto">
             <Key size={22} />
           </div>
           <div className="space-y-1">
-            <h4 className="text-base font-bold font-sans text-white m-0">No API Keys Generated Yet</h4>
-            <p className="text-xs text-[var(--muted)] font-sans max-w-sm mx-auto">
+            <h4 className="text-base font-bold font-sans text-[var(--ink-strong)] m-0">No API Keys Generated Yet</h4>
+            <p className="text-xs text-[var(--mute)] font-sans max-w-sm mx-auto">
               Generate a secret token to call Rayu-hosted foundation models from your custom code or autonomous agents.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--green)] text-[#030507] hover:bg-[var(--green-dim)] transition-all cursor-pointer shadow-[0_0_12px_var(--green-glow-btn)]"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer "
           >
             <Plus size={14} />
             <span>Generate First API Key</span>
           </button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[rgba(3,5,7,0.4)]">
-          <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
-            <span className="text-xs font-mono text-[var(--muted)]">Rayu API usage by key</span>
-            <select value={usageDays} onChange={(e) => setUsageDays(Number(e.target.value) as 7 | 30 | 90)} className="rounded bg-black/40 px-2 py-1 text-xs text-white border border-[var(--border)]">
+        <div className="overflow-x-auto rounded-xl border border-[var(--hairline)] bg-[rgba(3,5,7,0.4)]">
+          <div className="flex items-center justify-between border-b border-[var(--hairline)] px-4 py-3">
+            <span className="text-xs font-mono text-[var(--mute)]">Rayu API usage by key</span>
+            <select value={usageDays} onChange={(e) => setUsageDays(Number(e.target.value) as 7 | 30 | 90)} className="rounded bg-[var(--canvas)] px-2 py-1 text-xs text-[var(--ink-strong)] border border-[var(--hairline)]">
               <option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option>
             </select>
           </div>
           <table className="w-full text-left text-sm border-collapse">
             <thead>
-              <tr className="border-b border-[var(--border)] bg-white/[0.03]">
-                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+              <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
+                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">
                   Key Name
                 </th>
-                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">
                   Token Identifier
                 </th>
-                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">
                   Status
                 </th>
-                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">
                   Last Invoked
                 </th>
-                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
+                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">
                   Usage / Top model
                 </th>
-                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">
+                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">
                   Actions
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border)]">
+            <tbody className="divide-y divide-[var(--hairline)]">
               {keys.map((k) => {
                 const st = keyStatus(k)
                 const isActive = st === 'active'
                 const isExpired = st === 'expired'
 
                 return (
-                  <tr key={k.id} className="hover:bg-white/[0.03] transition-colors group">
+                  <tr key={k.id} className="hover:bg-[var(--canvas-3)] transition-colors group">
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-slate-300">
+                        <div className="w-7 h-7 rounded-lg bg-[var(--canvas-3)] border border-[var(--hairline)] flex items-center justify-center text-[var(--body)]">
                           <Key size={13} />
                         </div>
                         <div>
-                          <span className="font-mono text-xs font-bold text-white block">{k.name}</span>
+                          <span className="font-mono text-xs font-bold text-[var(--ink-strong)] block">{k.name}</span>
                           {k.rotatedFromId != null && (
-                            <span className="text-[10px] font-mono text-[var(--muted)] block">
+                            <span className="text-[10px] font-mono text-[var(--mute)] block">
                               Rolled from #{k.rotatedFromId}
                             </span>
                           )}
                         </div>
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-slate-300">
-                      <code className="bg-black/30 px-2 py-1 rounded border border-white/5">
+                    <td className="py-3.5 px-4 font-mono text-xs text-[var(--body)]">
+                      <code className="bg-[var(--canvas-3)] px-2 py-1 rounded border border-[var(--hairline)]">
                         {k.maskedKey}
                       </code>
                     </td>
@@ -709,22 +709,22 @@ for await (const chunk of stream) {
                       <span
                         className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium border ${
                           isActive
-                            ? 'bg-[rgba(0,255,136,0.1)] text-[var(--green)] border-[rgba(0,255,136,0.25)]'
+                            ? 'bg-[var(--primary-tint)] text-[var(--primary-text)] border-[var(--primary-line)]'
                             : isExpired
-                            ? 'bg-[rgba(255,189,46,0.1)] text-[#ffbd2e] border-[rgba(255,189,46,0.25)]'
-                            : 'bg-[rgba(255,51,102,0.1)] text-[var(--red)] border-[rgba(255,51,102,0.25)]'
+                            ? 'bg-[var(--warn-tint)] text-[var(--warn)] border-[var(--warn-line)]'
+                            : 'bg-[var(--danger-tint)] text-[var(--danger)] border-[var(--danger-line)]'
                         }`}
                       >
                         <span className="w-1.5 h-1.5 rounded-full bg-current" />
                         {st.toUpperCase()}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-[var(--muted)]">
+                    <td className="py-3.5 px-4 font-mono text-xs text-[var(--mute)]">
                       {formatLastUsed(k.lastUsedAt)}
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-[var(--muted)]">
+                    <td className="py-3.5 px-4 font-mono text-xs text-[var(--mute)]">
                       {keyUsage[k.id]
-                        ? <><span className="text-white">{keyUsage[k.id].requests.toLocaleString()} requests · {keyUsage[k.id].credits.toLocaleString()} credits</span><br/><span>{keyUsage[k.id].topModel ?? 'No model yet'} · {(keyUsage[k.id].successRate * 100).toFixed(1)}% success</span></>
+                        ? <><span className="text-[var(--ink-strong)]">{keyUsage[k.id].requests.toLocaleString()} requests · {keyUsage[k.id].credits.toLocaleString()} credits</span><br/><span>{keyUsage[k.id].topModel ?? 'No model yet'} · {(keyUsage[k.id].successRate * 100).toFixed(1)}% success</span></>
                         : 'No usage in this window'}
                     </td>
                     <td className="py-3.5 px-4 text-right">
@@ -736,7 +736,7 @@ for await (const chunk of stream) {
                               setRotatingId(k.id)
                               setRotatedKey(null)
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/5 hover:bg-white/10 text-xs font-mono text-[#36c5ff] hover:text-white border border-white/5 hover:border-[#36c5ff]/30 transition-all cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--canvas-3)] hover:border-[var(--hairline-soft)] text-xs font-mono text-[var(--primary-text)] hover:text-[var(--ink)] border border-[var(--hairline)] hover:border-[var(--primary-line)] transition-all cursor-pointer"
                             title="Zero-downtime rotation"
                           >
                             <RotateCw size={12} />
@@ -745,7 +745,7 @@ for await (const chunk of stream) {
                           <button
                             type="button"
                             onClick={() => setRevokingId(k.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white/5 hover:bg-[rgba(255,51,102,0.15)] text-xs font-mono text-slate-400 hover:text-[var(--red)] border border-white/5 hover:border-[rgba(255,51,102,0.3)] transition-all cursor-pointer"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--canvas-3)] hover:bg-[var(--danger-tint)] text-xs font-mono text-[var(--mute)] hover:text-[var(--danger)] border border-[var(--hairline)] hover:border-[var(--danger-line)] transition-all cursor-pointer"
                             title="Revoke key"
                           >
                             <Trash2 size={12} />
@@ -763,17 +763,17 @@ for await (const chunk of stream) {
       )}
 
       {/* 6. Integration Reference Card (Always Accessible) */}
-      <div className="rounded-2xl border border-[var(--border)] bg-[var(--bg2)] p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between gap-4 flex-wrap pb-3 border-b border-[var(--border)]">
+      <div className="rounded-2xl border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 shadow-sm space-y-4">
+        <div className="flex items-center justify-between gap-4 flex-wrap pb-3 border-b border-[var(--hairline)]">
           <div className="flex items-center gap-2">
-            <Terminal size={16} className="text-[#36c5ff]" />
-            <h4 className="text-sm font-bold font-sans text-white m-0">Connecting to Rayu Gateway</h4>
+            <Terminal size={16} className="text-[var(--primary-text)]" />
+            <h4 className="text-sm font-bold font-sans text-[var(--ink-strong)] m-0">Connecting to Rayu Gateway</h4>
           </div>
           <Link
             href="/docs/15-api-keys"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs font-mono text-[var(--green)] hover:underline inline-flex items-center gap-1"
+            className="text-xs font-mono text-[var(--primary-text)] hover:underline inline-flex items-center gap-1"
           >
             <span>Read full API reference</span>
             <ExternalLink size={12} />
@@ -781,36 +781,36 @@ for await (const chunk of stream) {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
-          <div className="p-3.5 rounded-xl bg-[var(--bg3)] border border-[var(--border)] space-y-1.5">
-            <div className="text-[var(--muted)] uppercase tracking-wider text-[10px]">Gateway Base URL</div>
-            <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-black/40 border border-white/5 text-white">
+          <div className="p-3.5 rounded-xl bg-[var(--canvas-3)] border border-[var(--hairline)] space-y-1.5">
+            <div className="text-[var(--mute)] uppercase tracking-wider text-[10px]">Gateway Base URL</div>
+            <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[var(--canvas)] border border-[var(--hairline)] text-[var(--ink-strong)]">
               <code>https://gateway.rayucode.com/v1</code>
               <button
                 type="button"
                 onClick={copyBaseUrl}
-                className="text-slate-400 hover:text-white cursor-pointer"
+                className="text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
                 title="Copy base URL"
               >
-                {copiedBaseUrl ? <Check size={12} className="text-[var(--green)]" /> : <Copy size={12} />}
+                {copiedBaseUrl ? <Check size={12} className="text-[var(--primary-text)]" /> : <Copy size={12} />}
               </button>
             </div>
-            <div className="text-[11px] text-[var(--muted)]">Supports /chat/completions and /messages</div>
+            <div className="text-[11px] text-[var(--mute)]">Supports /chat/completions and /messages</div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-[var(--bg3)] border border-[var(--border)] space-y-1.5">
-            <div className="text-[var(--muted)] uppercase tracking-wider text-[10px]">Header Authentication</div>
-            <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-black/40 border border-white/5 text-white">
+          <div className="p-3.5 rounded-xl bg-[var(--canvas-3)] border border-[var(--hairline)] space-y-1.5">
+            <div className="text-[var(--mute)] uppercase tracking-wider text-[10px]">Header Authentication</div>
+            <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[var(--canvas)] border border-[var(--hairline)] text-[var(--ink-strong)]">
               <code>Authorization: Bearer rayu_sk_live_...</code>
               <button
                 type="button"
                 onClick={copyHeader}
-                className="text-slate-400 hover:text-white cursor-pointer"
+                className="text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
                 title="Copy header"
               >
-                {copiedHeader ? <Check size={12} className="text-[var(--green)]" /> : <Copy size={12} />}
+                {copiedHeader ? <Check size={12} className="text-[var(--primary-text)]" /> : <Copy size={12} />}
               </button>
             </div>
-            <div className="text-[11px] text-[var(--muted)]">Also accepts x-api-key: rayu_sk_live_...</div>
+            <div className="text-[11px] text-[var(--mute)]">Also accepts x-api-key: rayu_sk_live_...</div>
           </div>
         </div>
       </div>

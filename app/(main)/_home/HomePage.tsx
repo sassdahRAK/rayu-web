@@ -36,7 +36,7 @@ function boardRows(models: HomeModel[]): Task[][] {
 }
 
 export default function HomePage({ data }: { data: HomeData }) {
-  const { models, plans, version, usingDefaults } = data
+  const { models, plans, testimonials, version, usingDefaults } = data
   const root = useRef<HTMLDivElement>(null)
 
   /* circuit steps: spine fills with scroll */
@@ -328,6 +328,31 @@ export default function HomePage({ data }: { data: HomeData }) {
         </div>
       </section>
 
+      {/* testimonials — admin-published only; hidden when none are live */}
+      {testimonials.length > 0 ? (
+        <section className="sec" id="testimonials">
+          <div className="c">
+            <div className="sec-head rv">
+              <span className="label"><Glyph kind="ring" />Testimonials</span>
+              <h2 className="d-lg">People who ship with <em className="s">Rayu</em>.</h2>
+              <p className="lead">Notes from engineers and founders using Rayu Code every day.</p>
+            </div>
+            <div className="quotes">
+              {testimonials.map((t) => (
+                <article className="qcard rv" key={t.id}>
+                  {t.rating ? <Stars n={t.rating} /> : null}
+                  <blockquote>{t.quote}</blockquote>
+                  <footer>
+                    <b>{t.authorName}</b>
+                    {t.authorRole ? <span>{t.authorRole}</span> : null}
+                  </footer>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
+
       {/* pricing */}
       <section className="sec" id="pricing">
         <div className="c">
@@ -406,6 +431,18 @@ const WAYS = [
   { title: 'Read the whole repo', glyph: 'cross' as const, body: <>Point a long-context model at the entire codebase when you need an answer that spans hundreds of files, then hand the fix to whichever model fits.</> },
   { title: 'Drive it from the browser', glyph: 'ring' as const, body: <>Run <code>/web-bridge</code> in a terminal or VS Code session and control it from Rayu Studio in any browser. Approve tool calls from wherever you are.</> },
 ]
+
+function Stars({ n }: { n: number }) {
+  return (
+    <span className="qstars" role="img" aria-label={`${n} out of 5`}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <svg key={i} viewBox="0 0 20 20" width="14" height="14" aria-hidden="true" className={i < n ? 'on' : undefined}>
+          <path d="M10 1.6l2.6 5.3 5.8.85-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.85z" />
+        </svg>
+      ))}
+    </span>
+  )
+}
 
 function STEPS(models: HomeModel[], cheapest: HomeModel, planner: HomeModel) {
   const picks = [planner, ...models.filter((m) => m.id !== planner.id && m.id !== cheapest.id).slice(0, 2), cheapest]

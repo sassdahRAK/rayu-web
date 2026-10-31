@@ -16,9 +16,11 @@
  */
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import {
   Activity,
+  ArrowRight,
   BookOpen,
   CreditCard,
   Cpu,
@@ -27,7 +29,10 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Monitor,
+  Moon,
   Settings,
+  Sun,
   Users,
   Wallet,
   X,
@@ -119,8 +124,8 @@ function NavList({
                     aria-current={active ? 'page' : undefined}
                     className={
                       active
-                        ? 'flex items-center gap-2.5 rounded-md border-l-2 border-[var(--primary)] bg-[rgba(0,217,146,0.08)] px-3 py-2 text-sm font-medium text-[var(--ink-strong)]'
-                        : 'flex items-center gap-2.5 rounded-md border-l-2 border-transparent px-3 py-2 text-sm text-[var(--mute)] transition-colors hover:bg-[var(--canvas-3)] hover:text-[var(--body)]'
+                        ? 'flex items-center gap-2.5 rounded-md bg-[var(--primary-tint)] px-3 py-2 text-sm font-medium text-[var(--primary-text)]'
+                        : 'flex items-center gap-2.5 rounded-md px-3 py-2 text-sm text-[var(--mute)] transition-colors hover:bg-[var(--canvas-3)] hover:text-[var(--body)]'
                     }
                   >
                     <Icon size={16} aria-hidden />
@@ -171,20 +176,98 @@ function SidebarFooter({
         <LogOut size={14} aria-hidden />
         Sign out
       </button>
+      <div className="mt-3">
+        <ThemeSwitch />
+      </div>
     </div>
   )
 }
 
 function BrandMark() {
   return (
-    <Link href={homeLink()} aria-label="Rayu home" className="block px-5 pb-2 pt-6">
-      <div className="font-display text-lg font-bold tracking-[0.35em] text-[var(--ink-strong)]">
-        RAYU
-      </div>
+    <Link href={homeLink()} aria-label="Rayu home" className="px-5 pb-2 pt-6">
+      <span className="flex items-center gap-2.5 text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink-strong)]">
+        <Image className="block h-7 w-7 flex-none object-contain" src="/rayu-fox.png" width={28} height={28} alt="" />
+        Rayu Code
+      </span>
       <div className="mt-1 font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--mute)]">
         Console
       </div>
     </Link>
+  )
+}
+
+/* -------------------------------------------------- theme switch (footer) */
+
+type ThemeMode = 'light' | 'dark' | 'system'
+
+const THEME_MODES: { mode: ThemeMode; label: string; icon: ComponentType<{ size?: number | string; 'aria-hidden'?: boolean }> }[] = [
+  { mode: 'light', label: 'Light', icon: Sun },
+  { mode: 'dark', label: 'Dark', icon: Moon },
+  { mode: 'system', label: 'System', icon: Monitor },
+]
+
+const THEME_KEY = 'rayu-theme'
+const themeMedia = () => window.matchMedia('(prefers-color-scheme: dark)')
+
+/** Applies a mode to <html data-theme>; "system" resolves to the OS setting. */
+function applyTheme(mode: ThemeMode) {
+  document.documentElement.dataset.theme =
+    mode === 'system' ? (themeMedia().matches ? 'dark' : 'light') : mode
+}
+
+/**
+ * Light / Dark / System switch pinned to the sidebar footer. Shares the
+ * site-wide `rayu-theme` key with the docs/docs-home toggle; no stored value
+ * means System, which also follows the OS while the console is open.
+ */
+function ThemeSwitch() {
+  const [mode, setMode] = useState<ThemeMode>('system')
+
+  useEffect(() => {
+    let stored: string | null = null
+    try { stored = localStorage.getItem(THEME_KEY) } catch { /* storage unavailable */ }
+    setMode(stored === 'light' || stored === 'dark' ? stored : 'system')
+  }, [])
+
+  useEffect(() => {
+    if (mode !== 'system') return
+    const mq = themeMedia()
+    const onChange = () => applyTheme('system')
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [mode])
+
+  const choose = (next: ThemeMode) => {
+    setMode(next)
+    applyTheme(next)
+    try {
+      if (next === 'system') localStorage.removeItem(THEME_KEY)
+      else localStorage.setItem(THEME_KEY, next)
+    } catch { /* storage unavailable */ }
+  }
+
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--mute)]">
+        Theme
+      </span>
+      <span className="tseg" role="radiogroup" aria-label="Theme">
+        {THEME_MODES.map(({ mode: m, label, icon: Icon }) => (
+          <button
+            key={m}
+            type="button"
+            role="radio"
+            aria-checked={mode === m}
+            aria-label={label}
+            title={label}
+            onClick={() => choose(m)}
+          >
+            <Icon size={13} aria-hidden />
+          </button>
+        ))}
+      </span>
+    </div>
   )
 }
 
@@ -216,9 +299,6 @@ function ShellSkeleton() {
   )
 }
 
-const linkButtonClass =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--canvas)] transition-colors hover:bg-[var(--primary-soft)]'
-
 function Gate({
   title,
   body,
@@ -229,19 +309,142 @@ function Gate({
   detail?: string
 }) {
   return (
-    <div className="flex min-h-screen items-center justify-center p-6">
-      <Surface className="w-full max-w-md text-center" padded>
-        <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[var(--mute)]">
-          {detail ?? 'Rayu Console'}
-        </div>
-        <h1 className="mt-2 font-display text-xl font-semibold text-[var(--ink-strong)]">{title}</h1>
-        <p className="mt-2 text-sm leading-6 text-[var(--body)]">{body}</p>
-        <div className="mt-6">
-          <Link href="/sign-in" className={linkButtonClass}>
+    <div className="gate relative min-h-screen">
+      <div className="relative z-10 mx-auto flex min-h-screen max-w-[880px] flex-col items-center justify-center px-6 py-24 text-center">
+        <Link href={homeLink()} aria-label="Rayu Code home" className="flex items-center gap-2.5">
+          <Image className="block h-9 w-9" src="/rayu-fox.png" width={36} height={36} alt="" />
+          <span className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--ink-strong)]">Rayu Code</span>
+        </Link>
+
+        <h1 className="mt-12 max-w-[22ch] font-sans text-[clamp(38px,6.2vw,64px)] font-normal leading-[1.04] tracking-[-0.035em] text-[var(--ink-strong)]">
+          Your console is <em className="font-serif italic">ready</em> when you are.
+        </h1>
+        <p className="mt-5 max-w-[52ch] text-[16px] leading-[1.6] text-[var(--body)]">
+          {body}
+        </p>
+        <div className="mt-8">
+          <Link
+            href="/sign-in"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--on-primary)] shadow-[0_1px_0_rgba(255,255,255,0.22)_inset,0_10px_24px_-12px_rgba(var(--sh),0.5)] transition-colors hover:bg-[var(--primary-soft)]"
+          >
             Sign in to continue
+            <ArrowRight size={15} aria-hidden />
           </Link>
         </div>
-      </Surface>
+        <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--mute)]">
+          {detail ?? 'Your session continues where it left off'}
+        </p>
+
+        {/* The console, shown rather than pitched: a real Overview window with
+            the sidebar, the credit meter, and the step pills, static so nothing
+            on a gate pretends to be live. */}
+        <SessionPreview />
+      </div>
+    </div>
+  )
+}
+
+function SessionPreview() {
+  // The console's real sections, rendered with the same active/hover/muted
+  // treatment the sidebar carries, so the gate reads as the product's own
+  // interface instead of an illustration of one.
+  const nav: { label: string; active?: boolean }[] = [
+    { label: 'Overview', active: true },
+    { label: 'Usage' },
+    { label: 'Credits' },
+    { label: 'Plan' },
+    { label: 'API Keys' },
+  ]
+  const steps = [
+    { label: 'Thinking', tint: 'var(--pk-think)', ink: 'var(--pf-think)' },
+    { label: 'Grepping', tint: 'var(--pk-grep)', ink: 'var(--pf-grep)' },
+    { label: 'Reading', tint: 'var(--pk-read)', ink: 'var(--pf-read)' },
+    { label: 'Editing', tint: 'var(--pk-edit)', ink: 'var(--pf-edit)' },
+    { label: 'Done', tint: 'var(--pk-done)', ink: 'var(--pf-done)' },
+  ] as const
+  return (
+    <div className="mt-16 w-full max-w-[640px] rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] text-left shadow-[0_1px_2px_rgba(var(--sh),0.05),0_28px_56px_-28px_rgba(var(--sh),0.3)]">
+      {/* Browser chrome */}
+      <div className="flex items-center gap-2 border-b border-[var(--hairline)] px-4 py-2.5">
+        <span className="h-2 w-2 rounded-full bg-[var(--hairline-strong)]" />
+        <span className="h-2 w-2 rounded-full bg-[var(--hairline-strong)]" />
+        <span className="h-2 w-2 rounded-full bg-[var(--hairline-strong)]" />
+        <span className="ml-2 font-mono text-[11px] text-[var(--mute)]">dashboard.rayucode.com</span>
+      </div>
+
+      <div className="flex min-h-[300px]">
+        {/* Sidebar — same grouped rail the console renders for real */}
+        <div className="flex w-[168px] shrink-0 flex-col border-r border-[var(--hairline)] p-3">
+          <div className="flex items-center gap-2 px-1.5 pb-2">
+            {/* eslint-disable-next-line @next/next/no-img-element -- 18px static mark */}
+            <img src="/rayu-fox.png" alt="" width={18} height={18} className="block" />
+            <span className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+              Rayu Code
+            </span>
+          </div>
+          <div className="px-1.5 pb-2 pt-1 font-mono text-[9px] font-semibold uppercase tracking-[0.2em] text-[var(--mute)]">
+            Workspace
+          </div>
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+            {nav.map((item) => (
+              <li
+                key={item.label}
+                aria-current={item.active ? 'page' : undefined}
+                className={
+                  item.active
+                    ? 'rounded-md bg-[var(--primary-tint)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--primary-text)]'
+                    : 'rounded-md px-2.5 py-1.5 text-[12px] text-[var(--mute)]'
+                }
+              >
+                {item.label}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-auto flex items-center justify-between gap-2 px-1.5 pt-2">
+            <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-[var(--mute)]">Theme</span>
+            <span className="flex gap-0.5 rounded-full border border-[var(--hairline)] bg-[var(--canvas)] p-0.5">
+              <Sun size={9} className="text-[var(--mute)]" />
+              <Moon size={9} className="text-[var(--mute)]" />
+            </span>
+          </div>
+        </div>
+
+        {/* Content: the KPI band every Overview loads into, with the credit
+            meter that reads at a glance. */}
+        <div className="grow p-4">
+          <div className="flex items-baseline justify-between">
+            <span className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--ink-strong)]">
+              Pro plan
+            </span>
+            <span className="rounded-full border border-[var(--hairline)] bg-[var(--canvas)] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-[var(--mute)]">
+              30,988 / 50,000 cr
+            </span>
+          </div>
+          <div
+            className="mt-3 h-2 overflow-hidden rounded-full bg-[var(--canvas-3)]"
+            role="img"
+            aria-label="Credit usage: thirty thousand nine hundred eighty-eight of fifty thousand"
+          >
+            <div className="h-full w-[62%] rounded-full bg-[var(--primary)]" />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {steps.map((s) => (
+              <span
+                key={s.label}
+                title={s.label}
+                className="rounded-full px-2 py-0.5 font-mono text-[10px]"
+                style={{ background: s.tint, color: s.ink }}
+              >
+                {s.label}
+              </span>
+            ))}
+          </div>
+          <div className="mt-3 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2 font-mono text-[11px] leading-[1.7] text-[var(--mute)]">
+            <span className="text-[var(--primary-text)]">$ rayu</span> — plan, credits, usage, keys,
+            and team start here.
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
@@ -282,31 +485,41 @@ export default function CustomerShell({ children }: { children: ReactNode }) {
     return () => document.removeEventListener('keydown', onKey)
   }, [drawerOpen, menuOpen])
 
-  if (!ready) return <ShellSkeleton />
+  if (!ready) {
+    return (
+      <div className="rc">
+        <ShellSkeleton />
+      </div>
+    )
+  }
 
   if (authError) {
     return (
-      <Gate
-        title="Sign-in problem"
-        body={authError}
-        detail="Authentication error"
-      />
+      <div className="rc">
+        <Gate
+          title="Sign-in problem"
+          body={authError}
+          detail="Authentication error"
+        />
+      </div>
     )
   }
 
   if (!token) {
     return (
-      <Gate
-        title="Sign in to continue"
-        body="The console shows your usage, credits, plan, API keys, and team. Nothing here loads until you have a Rayu session."
-      />
+      <div className="rc">
+        <Gate
+          title="Sign in to continue"
+          body="The console shows your usage, credits, plan, API keys, and team. Nothing here loads until you have a Rayu session."
+        />
+      </div>
     )
   }
 
   const section = activeLabel(pathname)
 
   return (
-    <div className="relative z-[1] min-h-screen">
+    <div className="rc">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[248px] flex-col overflow-y-auto border-r border-[var(--hairline)] bg-[var(--canvas-soft)] lg:flex">
         <BrandMark />
@@ -320,8 +533,8 @@ export default function CustomerShell({ children }: { children: ReactNode }) {
         onClick={() => setDrawerOpen(false)}
         className={
           drawerOpen
-            ? 'fixed inset-0 z-40 bg-[rgba(0,0,0,0.6)] lg:hidden'
-            : 'pointer-events-none fixed inset-0 z-40 bg-[rgba(0,0,0,0.6)] opacity-0 transition-opacity lg:hidden'
+            ? 'fixed inset-0 z-40 bg-[var(--overlay)] lg:hidden'
+            : 'pointer-events-none fixed inset-0 z-40 bg-[var(--overlay)] opacity-0 transition-opacity lg:hidden'
         }
       />
       <aside
@@ -349,7 +562,7 @@ export default function CustomerShell({ children }: { children: ReactNode }) {
 
       {/* Main column */}
       <div className="flex min-h-screen flex-col lg:pl-[248px]">
-        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between border-b border-[var(--hairline)] bg-[rgba(16,16,16,0.85)] px-4 backdrop-blur-md sm:px-6">
+        <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between border-b border-[var(--hairline)] bg-[var(--glass-top)] px-4 backdrop-blur-md sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"

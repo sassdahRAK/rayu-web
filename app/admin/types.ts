@@ -253,6 +253,25 @@ export interface FeedbackItem {
   userName: string | null
 }
 
+/**
+ * A public landing-page testimonial (mirrors the backend LandingTestimonial row).
+ *
+ * `active` rows render between Roadmap and Pricing on the public site, ordered by
+ * `sortOrder` ASC then `createdAt` ASC. The public endpoint only exposes the five
+ * display fields; the admin surface sees the full row.
+ */
+export interface LandingTestimonial {
+  id: number
+  quote: string
+  authorName: string
+  authorRole: string | null
+  rating: number | null
+  sortOrder: number
+  active: boolean
+  createdAt: string
+  updatedAt: string
+}
+
 // --- Admin audit trail -------------------------------------------------------
 
 /**
@@ -325,6 +344,7 @@ export const AUDIT_ACTION_GROUPS = [
   { value: 'media_model', label: 'Media models' },
   { value: 'provider', label: 'Providers & keys' },
   { value: 'promo_code', label: 'Promo codes' },
+  { value: 'testimonial', label: 'Testimonials' },
   { value: 'settings', label: 'Settings' },
   { value: 'referral_settings', label: 'Referral settings' },
 ] as const

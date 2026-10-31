@@ -95,7 +95,7 @@ export default function TeamPage() {
       />
 
       {(error || authError) && (
-        <div className="rounded-lg border border-[rgba(255,77,94,0.35)] bg-[rgba(255,77,94,0.1)] p-4 text-sm text-[var(--danger)]">
+        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-sm text-[var(--danger)]">
           {error || authError}
         </div>
       )}
@@ -164,7 +164,7 @@ export default function TeamPage() {
                       style={{
                         width: `${pct}%`,
                         background:
-                          pct >= 90 ? 'var(--danger)' : pct >= 75 ? '#ffbd2e' : 'var(--primary)',
+                          pct >= 90 ? 'var(--danger)' : pct >= 75 ? 'var(--warn)' : 'var(--primary)',
                       }}
                     />
                   </div>
