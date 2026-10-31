@@ -288,7 +288,7 @@ export default function DashboardOverviewPage() {
 
   const premium = isPremiumPlan(creditsPerPeriod, planCode)
   const usedPct = creditsPerPeriod && creditsPerPeriod > 0 ? Math.min(100, (usedCredits / creditsPerPeriod) * 100) : 0
-  const meterColor = usedPct >= 90 ? 'var(--danger)' : usedPct >= 75 ? '#ffbd2e' : 'var(--primary)'
+  const meterColor = usedPct >= 90 ? 'var(--danger)' : usedPct >= 75 ? 'var(--warn)' : 'var(--primary)'
   const usedTokens = usedCredits * tokensPerCredit
 
   // The gateway's live reset ETA (the TTL of the period counter) is authoritative,

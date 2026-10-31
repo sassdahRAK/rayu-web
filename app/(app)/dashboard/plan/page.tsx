@@ -609,7 +609,7 @@ export default function PlanPage() {
       )}
 
       {error && (
-        <div className="rounded-lg border border-[rgba(255,77,94,0.35)] bg-[rgba(255,77,94,0.1)] p-4 text-sm font-medium text-[var(--danger)]">
+        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-sm font-medium text-[var(--danger)]">
           {error}
         </div>
       )}
@@ -658,7 +658,7 @@ export default function PlanPage() {
 
       {/* Failed state */}
       {pollStatus && !['pending', 'paid'].includes(pollStatus.status) && (
-        <div className="rounded-lg border border-[rgba(255,77,94,0.35)] bg-[rgba(255,77,94,0.1)] p-6 text-center">
+        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-6 text-center">
           <p className="text-sm font-semibold text-[var(--danger)]">Payment failed or expired.</p>
           <Button className="mt-4" onClick={retry}>
             Try Again
@@ -695,8 +695,8 @@ export default function PlanPage() {
           buy (or arrived pre-selected via ?plan=), never on page load with a
           merely-active subscription. Hidden during QR/Stripe checkout as before. */}
       {!khqr && !pollStatus && !!selectedPlan && showRenewEarlyWarning && (
-        <div className="rounded-lg border border-[rgba(255,189,46,0.3)] bg-[rgba(255,189,46,0.1)] p-5 text-sm">
-          <p className="font-semibold text-[#ffbd2e]">Renewing early</p>
+        <div className="rounded-lg border border-[var(--warn-line)] bg-[var(--warn-tint)] p-5 text-sm">
+          <p className="font-semibold text-[var(--warn)]">Renewing early</p>
           <p className="mt-1 leading-6 text-[var(--body)]">
             Your current plan&rsquo;s remaining days will be removed when the new plan
             activates, but your unused plan credits ({remainingPlanCredits.toLocaleString()})
@@ -730,7 +730,7 @@ export default function PlanPage() {
                 className={
                   'flex flex-col items-start gap-1 rounded-md p-4 text-left transition-colors ' +
                   (selectedPlan === p.code
-                    ? 'border border-[var(--primary)] bg-[rgba(0,217,146,0.1)] text-[var(--ink-strong)]'
+                    ? 'border border-[var(--primary)] bg-[var(--primary-tint)] text-[var(--ink-strong)]'
                     : 'border border-[var(--hairline)] bg-[var(--canvas)] text-[var(--ink)] hover:border-[var(--hairline-soft)]')
                 }
               >

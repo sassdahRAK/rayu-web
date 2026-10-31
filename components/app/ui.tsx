@@ -50,7 +50,7 @@ export function Surface({
   return (
     <section
       className={cn(
-        'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)]',
+        'rc-card-shadow rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)]',
         padded && 'p-6',
         className,
       )}
@@ -66,8 +66,8 @@ type Tone = 'default' | 'positive' | 'warning' | 'danger'
 
 const STAT_TONE_TEXT: Record<Tone, string> = {
   default: 'text-[var(--ink-strong)]',
-  positive: 'text-[var(--primary)]',
-  warning: 'text-[#ffbd2e]',
+  positive: 'text-[var(--primary-text)]',
+  warning: 'text-[var(--warn)]',
   danger: 'text-[var(--danger)]',
 }
 
@@ -111,15 +111,15 @@ const PILL_STYLES: Record<PillTone, { wrap: string; dot: string }> = {
     dot: 'bg-[var(--mute)]',
   },
   positive: {
-    wrap: 'border-[rgba(0,217,146,0.35)] bg-[rgba(0,217,146,0.08)] text-[var(--primary)]',
+    wrap: 'border-[var(--primary-line)] bg-[var(--primary-tint)] text-[var(--primary-text)]',
     dot: 'bg-[var(--primary)]',
   },
   warning: {
-    wrap: 'border-[rgba(255,189,46,0.3)] bg-[rgba(255,189,46,0.1)] text-[#ffbd2e]',
-    dot: 'bg-[#ffbd2e]',
+    wrap: 'border-[var(--warn-line)] bg-[var(--warn-tint)] text-[var(--warn)]',
+    dot: 'bg-[var(--warn)]',
   },
   danger: {
-    wrap: 'border-[rgba(255,77,94,0.35)] bg-[rgba(255,77,94,0.1)] text-[var(--danger)]',
+    wrap: 'border-[var(--danger-line)] bg-[var(--danger-tint)] text-[var(--danger)]',
     dot: 'bg-[var(--danger)]',
   },
   info: {
@@ -219,6 +219,8 @@ export function Skeleton({
 }) {
   return (
     <div
+      role="status"
+      aria-label="Loading"
       className={cn('animate-pulse rounded-md bg-[var(--canvas-3)]', className)}
       style={{ height: typeof h === 'number' ? `${h}px` : h, width: typeof w === 'number' ? `${w}px` : w }}
     />
@@ -231,17 +233,17 @@ export type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'danger'
 export type ButtonSize = 'sm' | 'md'
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  // DESIGN.md button-primary: brand green fill, near-black label.
+  // DESIGN.md button-primary: brand green fill, contrasting label.
   primary:
-    'bg-[var(--primary)] text-[var(--canvas)] hover:bg-[var(--primary-soft)] disabled:hover:bg-[var(--primary)]',
-  // DESIGN.md button-outline-on-dark: hairline border on the canvas.
+    'bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] disabled:hover:bg-[var(--primary)]',
+  // DESIGN.md button-outline: hairline border on the canvas.
   outline:
     'border border-[var(--hairline)] bg-[var(--canvas)] text-[var(--ink)] hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]',
   // DESIGN.md button-ghost-green: borderless green label.
-  ghost: 'bg-transparent text-[var(--primary-soft)] hover:bg-[rgba(0,217,146,0.08)]',
+  ghost: 'bg-transparent text-[var(--primary-text)] hover:bg-[var(--primary-tint)]',
   // Destructive action, kept in the hairline language (tinted, not glowing).
   danger:
-    'border border-[rgba(255,77,94,0.4)] bg-[rgba(255,77,94,0.08)] text-[var(--danger)] hover:bg-[rgba(255,77,94,0.16)]',
+    'border border-[var(--danger-line)] bg-[var(--danger-tint)] text-[var(--danger)]',
 }
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
@@ -319,7 +321,7 @@ export function Dialog({
   if (!open) return null
   return (
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-[rgba(0,0,0,0.65)] p-4"
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--overlay)] p-4"
       onClick={onClose}
     >
       <div

@@ -102,8 +102,8 @@ export default function UsageDashboardSection({ token }: { token: string | null 
       <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-base sm:text-lg font-bold font-sans text-white m-0">AI Inference Telemetry</h2>
-            <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[rgba(0,255,136,0.1)] text-[var(--green)] border border-[rgba(0,255,136,0.25)]">
+            <h2 className="m-0 font-sans text-base font-semibold text-[var(--ink-strong)] sm:text-lg">AI Inference Telemetry</h2>
+            <span className="rounded-full border border-[var(--primary-line)] bg-[var(--primary-tint)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--primary-text)]">
               ROLLUP V2
             </span>
           </div>
@@ -123,8 +123,8 @@ export default function UsageDashboardSection({ token }: { token: string | null 
                 aria-pressed={days === w}
                 className={`px-2.5 py-1 text-xs font-mono font-medium rounded-md transition-all cursor-pointer ${
                   days === w
-                    ? 'bg-[var(--green)] text-[#030507] shadow-sm font-bold'
-                    : 'text-[var(--muted)] hover:text-white hover:bg-white/5'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                    : 'text-[var(--mute)] hover:text-[var(--ink)] hover:bg-[var(--canvas-3)]'
                 }`}
               >
                 {w}d
@@ -136,24 +136,24 @@ export default function UsageDashboardSection({ token }: { token: string | null 
             type="button"
             onClick={() => void load()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-medium text-[var(--text)] bg-white/5 hover:bg-white/10 border border-[var(--border)] transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 font-mono text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] disabled:opacity-50"
           >
-            <RefreshCw size={13} className={loading ? 'animate-spin text-[var(--green)]' : 'text-[var(--muted)]'} />
+            <RefreshCw size={13} className={loading ? 'animate-spin text-[var(--primary)]' : 'text-[var(--mute)]'} />
             <span>Refresh</span>
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-[rgba(255,51,102,0.3)] bg-[rgba(255,51,102,0.08)] p-4 flex items-center justify-between gap-3 text-sm">
-          <div className="flex items-center gap-2 text-[var(--red)] font-mono text-xs">
+        <div className="rounded-xl border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 flex items-center justify-between gap-3 text-sm">
+          <div className="flex items-center gap-2 text-[var(--danger)] font-mono text-xs">
             <AlertCircle size={15} />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={() => void load()}
-            className="text-xs font-mono text-white underline hover:text-[var(--green)] cursor-pointer"
+            className="font-mono text-xs text-[var(--ink)] underline hover:text-[var(--primary-text)]"
           >
             Retry
           </button>
@@ -184,17 +184,17 @@ export default function UsageDashboardSection({ token }: { token: string | null 
         <button
           type="button"
           onClick={() => setShowRecords((v) => !v)}
-          className="w-full flex items-center justify-between text-xs font-mono font-semibold text-white uppercase tracking-wider cursor-pointer bg-transparent border-0 p-0"
+          className="flex w-full items-center justify-between border-0 bg-transparent p-0 font-mono text-xs font-semibold uppercase tracking-wider text-[var(--ink-strong)]"
           aria-expanded={showRecords}
         >
           <div className="flex items-center gap-2">
-            <Activity size={15} className="text-[var(--green)]" />
+            <Activity size={15} className="text-[var(--primary)]" />
             <span>Individual Inference Requests Log</span>
-            <span className="text-[11px] font-normal normal-case text-[var(--muted)]">
+            <span className="text-[11px] font-normal normal-case text-[var(--mute)]">
               ({showRecords ? 'Hide request stream' : 'Inspect recent 50 executions'})
             </span>
           </div>
-          <div className="flex items-center gap-1.5 text-slate-300">
+          <div className="flex items-center gap-1.5 text-[var(--mute)]">
             <span className="text-xs">{showRecords ? 'Collapse' : 'Expand'}</span>
             <ChevronDown size={14} className={`transform transition-transform duration-200 ${showRecords ? 'rotate-180' : ''}`} />
           </div>
