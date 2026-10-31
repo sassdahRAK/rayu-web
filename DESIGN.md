@@ -183,6 +183,7 @@ Buttons and inputs 10px, product windows 12px, cards and stages 16 to 18px, pill
 - **Live session:** scripted Orchestrator run. The most expensive catalog model plans, the cheapest does the edits, and the receipt compares the mix with running everything on the planner. The model chip opens a picker; choosing a model replays with new costs.
 - **Price race:** three job sizes; bars show credits per model from the live rates; the cheapest bar is green.
 - **Roadmap:** three stops on one line: current version (CLI and VS Code), 3.0 in the browser, 4.0 on desktop.
+- **Testimonials:** admin-published quotes between Roadmap and Pricing; one card per published row with an optional 1–5 star row, quote, name and role. Stars are ink, never green; the whole section is hidden when nothing is published.
 - **Pricing tiers:** one card per active plan from `/plans`; Pro is featured.
 - **FAQ:** native `<details>` cards.
 
@@ -193,7 +194,7 @@ States: every interactive element has hover, `:focus-visible` (2px primary outli
 - Do read model names, rates and plan prices from the API; fall back to the defaults in `app/(main)/_home/data.ts` and say so on the page.
 - Do keep green for the main action, the cheapest option and savings.
 - Do scope home styles under `.rh` (`app/(main)/_home/home.css`), because Next keeps stylesheets loaded across navigations.
-- Don't invent testimonials, customer logos, benchmark numbers or uptime claims.
+- Don't invent testimonials, customer logos, benchmark numbers or uptime claims. Real testimonials published by an admin through the dashboard are allowed; never seed placeholder or example quotes.
 - Don't name models as hosted that are not in the catalog; Claude, GPT and Gemini are bring-your-own-key providers.
 - Don't add glows, gradient text or a second accent colour.
 
@@ -215,3 +216,4 @@ States: every interactive element has hover, `:focus-visible` (2px primary outli
 | 2026-10-29 | Hook: "Assign a model to each job your coding agent does." | Chosen by the user |
 | 2026-10-29 | Roadmap: 3.0 browser, 4.0 desktop | Stated by the user |
 | 2026-10-29 | Only the home page uses this system so far | Plans, docs, dashboard and admin still use the old dark styles in `app/globals.css` until they are rebuilt |
+| 2026-10-31 | Admin-managed testimonials between Roadmap and Pricing; hidden when none are published | Real social proof without seeded fake quotes; the section only appears once an admin publishes rows |

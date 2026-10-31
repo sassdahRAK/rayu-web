@@ -23,9 +23,19 @@ export interface HomePlan {
   features: string[]
 }
 
+export interface HomeTestimonial {
+  id: number
+  quote: string
+  authorName: string
+  authorRole: string | null
+  rating: number | null
+}
+
 export interface HomeData {
   models: HomeModel[]
   plans: HomePlan[]
+  /** Admin-published testimonials; empty hides the section entirely. */
+  testimonials: HomeTestimonial[]
   version: string
   /** True when either list came from the seeded defaults instead of the API. */
   usingDefaults: boolean
