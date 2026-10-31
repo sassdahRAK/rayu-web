@@ -87,13 +87,13 @@ export default function AcceptInvitePage() {
       )}
 
       {state === 'joined' && (
-        <div className="rounded-lg border border-[rgba(0,217,146,0.35)] bg-[rgba(0,217,146,0.08)] p-4 text-sm text-[var(--primary)]">
+        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-sm text-[var(--primary-text)]">
           You&apos;re in. Taking you to the team…
         </div>
       )}
 
       {state === 'failed' && (
-        <div className="rounded-lg border border-[rgba(255,77,94,0.35)] bg-[rgba(255,77,94,0.1)] p-4">
+        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4">
           <p className="m-0 text-sm text-[var(--danger)]">{error}</p>
           <p className="mt-2 mb-4 text-xs leading-5 text-[var(--body)]">
             Invites expire after 7 days and only work for the address they were sent to. Ask the

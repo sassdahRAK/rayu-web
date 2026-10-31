@@ -107,7 +107,7 @@ export default function InvoiceDetailPage() {
 
       {ready && token && validId && !loading && (error || !detail) && (
         <Surface>
-          <div className="rounded-md border border-[rgba(255,77,94,0.35)] bg-[rgba(255,77,94,0.1)] p-4 text-sm text-[var(--body)]">
+          <div className="rounded-md border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-sm text-[var(--body)]">
             <p>
               {/not\s*found|404/i.test(error)
                 ? 'Invoice not found, or it does not belong to this account.'

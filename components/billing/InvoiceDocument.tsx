@@ -32,7 +32,7 @@ import {
 } from '@/lib/billingApi'
 import { LOCAL_PAYMENT_TERMS_VERSION } from '@/lib/terms'
 
-const BRAND_GREEN = '#00d992'
+const BRAND_GREEN = 'var(--primary)'
 /** Same red as `RECEIPT_CREDIT_NOTE_COLOR` in rayu-backend's receipt branding. */
 const CREDIT_NOTE_RED = '#d32f2f'
 /** A refund is money coming back, not a charge — amber, never the green accent. */
@@ -188,7 +188,7 @@ export default function InvoiceDocument({
   return (
     <article className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-5 tabular-nums sm:p-8">
       {/* ---------------------------------------------------------------- header */}
-      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 pb-5">
+      <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--hairline)] pb-5">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[2px] text-[var(--green)]">
             RayuCode
@@ -205,8 +205,8 @@ export default function InvoiceDocument({
               className="rounded border px-2.5 py-1 text-xs font-semibold uppercase tracking-[1px]"
               style={{
                 color: BRAND_GREEN,
-                borderColor: 'rgba(0,217,146,0.45)',
-                background: 'rgba(0,217,146,0.10)',
+                borderColor: 'var(--primary-line)',
+                background: 'var(--primary-tint)',
               }}
             >
               Paid
@@ -217,7 +217,7 @@ export default function InvoiceDocument({
               type="button"
               onClick={onDownload}
               disabled={downloadBusy}
-              className="rounded border border-white/20 px-3 py-1.5 text-xs hover:bg-white/10 disabled:opacity-50"
+              className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 text-xs text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] disabled:opacity-50"
             >
               {downloadBusy ? 'Preparing…' : 'Download PDF'}
             </button>
@@ -226,7 +226,7 @@ export default function InvoiceDocument({
       </header>
 
       {/* ----------------------------------------------------------------- dates */}
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-b border-white/10 py-4 text-sm sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 border-b border-[var(--hairline)] py-4 text-sm sm:grid-cols-4">
         <div>
           <dt className="opacity-50">Issued</dt>
           <dd>{formatInvoiceDate(detail.issuedAt)}</dd>
@@ -246,7 +246,7 @@ export default function InvoiceDocument({
       </dl>
 
       {/* ------------------------------------------------------- billed to / from */}
-      <div className="grid gap-6 border-b border-white/10 py-5 sm:grid-cols-2">
+      <div className="grid gap-6 border-b border-[var(--hairline)] py-5 sm:grid-cols-2">
         <section>
           <h3 className="text-xs font-semibold uppercase tracking-[1px] opacity-50">
             Billed to
@@ -295,7 +295,7 @@ export default function InvoiceDocument({
             </thead>
             <tbody>
               {items.map((item, index) => (
-                <tr key={`${item.description}-${index}`} className="border-t border-white/5">
+                <tr key={`${item.description}-${index}`} className="border-t border-[var(--hairline)]">
                   <td className="py-2.5 pr-3">{item.description}</td>
                   <td className="py-2.5 pr-3 text-right tabular-nums">
                     {quantityLabel(item.quantity)}
@@ -321,7 +321,7 @@ export default function InvoiceDocument({
       </section>
 
       {/* ----------------------------------------------------------------- totals */}
-      <div className="flex justify-end border-t border-white/10 pt-4">
+      <div className="flex justify-end border-t border-[var(--hairline)] pt-4">
         <div className="w-full max-w-[340px]">
           <dl className="space-y-1.5 text-sm">
             <Row label="Subtotal" value={formatInvoiceMoney(detail.subtotalCents, detail.currency)} />
@@ -337,7 +337,7 @@ export default function InvoiceDocument({
             {detail.taxCents > 0 && (
               <Row label="Tax" value={formatInvoiceMoney(detail.taxCents, detail.currency)} />
             )}
-            <div className="!mt-2 border-t border-white/10 pt-2">
+            <div className="!mt-2 border-t border-[var(--hairline)] pt-2">
               <Row
                 label={invoiceTotalLabel(detail.kind, detail.status)}
                 value={totalValue}
@@ -445,7 +445,7 @@ export default function InvoiceDocument({
       )}
 
       {/* ----------------------------------------------------------------- footer */}
-      <footer className="mt-6 border-t border-white/10 pt-4 text-xs opacity-60">
+      <footer className="mt-6 border-t border-[var(--hairline)] pt-4 text-xs opacity-60">
         {footerNote && <p>{footerNote}</p>}
         {sellerContacts && <p className={footerNote ? 'mt-1' : ''}>{sellerContacts}</p>}
         <p className={footerNote || sellerContacts ? 'mt-2' : ''}>

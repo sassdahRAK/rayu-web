@@ -53,14 +53,14 @@ export function TeamCreditPanel({ overview }: { overview: TeamOverview }) {
       : 0
 
   return (
-    <section className="rounded-lg border border-white/10 p-5">
+    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5">
       <h3 className="text-sm font-semibold">Team credits</h3>
       <div className="mt-4 grid gap-5 sm:grid-cols-2">
         <div>
           <p className="text-xs opacity-60">Monthly pool</p>
           <p className="text-2xl font-semibold">{fmt(overview.pool.remaining)}</p>
           <p className="text-xs opacity-60">of {fmt(overview.pool.allocated)} remaining</p>
-          <div className="mt-2 h-1.5 w-full rounded bg-white/10">
+          <div className="mt-2 h-1.5 w-full rounded bg-[var(--canvas-3)]">
             <div
               className="h-1.5 rounded"
               style={{ width: `${pct}%`, background: pct > 90 ? '#dc2626' : '#3b82f6' }}
@@ -79,7 +79,7 @@ export function TeamCreditPanel({ overview }: { overview: TeamOverview }) {
           </p>
         </div>
       </div>
-      <p className="mt-4 border-t border-white/10 pt-3 text-sm">
+      <p className="mt-4 border-t border-[var(--hairline)] pt-3 text-sm">
         <span className="opacity-60">Total available: </span>
         <strong>{fmt(overview.totalAvailable)}</strong>
         {overview.periodEnd && (
@@ -111,7 +111,7 @@ export function MemberAllocationsPanel({
     members.reduce((s, m) => s + (m.allocation ?? 0), 0)
 
   return (
-    <section className="rounded-lg border border-white/10 p-5">
+    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5">
       <h3 className="text-sm font-semibold">Member allocations</h3>
       <p className="mt-1 text-xs opacity-50">
         An allocation is a soft ceiling on what one member may spend. The pool is the
@@ -132,7 +132,7 @@ export function MemberAllocationsPanel({
         </thead>
         <tbody>
           {members.map((m) => (
-            <tr key={m.memberUserId} className="border-t border-white/5">
+            <tr key={m.memberUserId} className="border-t border-[var(--hairline)]">
               <td className="py-2 pr-3">{memberNames[m.memberUserId] ?? `User ${m.memberUserId}`}</td>
               <td className="py-2 pr-3">
                 {m.mode === 'shared' ? (
@@ -156,7 +156,7 @@ export function MemberAllocationsPanel({
                     onChange={(e) =>
                       setDrafts((d) => ({ ...d, [m.memberUserId]: e.target.value }))
                     }
-                    className="w-24 rounded border border-white/20 bg-transparent px-2 py-1 text-sm"
+                    className="w-24 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] bg-transparent px-2 py-1 text-sm"
                   />
                   <button
                     type="button"
@@ -168,7 +168,7 @@ export function MemberAllocationsPanel({
                         Number.parseInt(drafts[m.memberUserId] ?? '0', 10) || 0,
                       )
                     }
-                    className="rounded border border-white/20 px-2 py-1 text-xs disabled:opacity-40"
+                    className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-2 py-1 text-xs disabled:opacity-40"
                   >
                     Set
                   </button>
@@ -176,7 +176,7 @@ export function MemberAllocationsPanel({
                     type="button"
                     disabled={busy}
                     onClick={() => onSetAllocation(m.memberUserId, 'shared', 0)}
-                    className="rounded border border-white/20 px-2 py-1 text-xs disabled:opacity-40"
+                    className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-2 py-1 text-xs disabled:opacity-40"
                     title="Remove the personal cap; this member draws on the pool"
                   >
                     Shared
@@ -217,7 +217,7 @@ export function AllocationHistoryPanel({
   onClose: () => void
 }) {
   return (
-    <section className="rounded-lg border border-white/10 p-5">
+    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5">
       <div className="flex items-baseline justify-between">
         <h3 className="text-sm font-semibold">Allocation history — {memberName}</h3>
         <button type="button" onClick={onClose} className="text-xs underline opacity-60">
@@ -239,7 +239,7 @@ export function AllocationHistoryPanel({
         </thead>
         <tbody>
           {versions.map((v) => (
-            <tr key={v.id} className="border-t border-white/5">
+            <tr key={v.id} className="border-t border-[var(--hairline)]">
               <td className="py-1.5 pr-3 whitespace-nowrap opacity-70">{dt(v.effectiveFrom)}</td>
               <td className="py-1.5 pr-3 whitespace-nowrap opacity-70">
                 {v.effectiveTo ? dt(v.effectiveTo) : <span style={{ color: '#16a34a' }}>current</span>}
@@ -270,7 +270,7 @@ export function TeamMemberUsagePanel({
     value: r.credits,
   }))
   return (
-    <section className="rounded-lg border border-white/10 p-5">
+    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5">
       <h3 className="text-sm font-semibold">Credits by member</h3>
       <div className="mt-3">
         {data.length === 0 ? (
@@ -340,7 +340,7 @@ export function RotateKeyDialog({
         <button
           type="button"
           onClick={onCancel}
-          className="mt-3 rounded border border-white/20 px-3 py-1.5 text-sm"
+          className="mt-3 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 text-sm"
         >
           Done
         </button>
@@ -360,7 +360,7 @@ export function RotateKeyDialog({
         <select
           value={grace}
           onChange={(e) => setGrace(Number(e.target.value))}
-          className="ml-2 rounded border border-white/20 bg-transparent px-2 py-1"
+          className="ml-2 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] bg-transparent px-2 py-1"
         >
           <option value={0}>no overlap (revoke now)</option>
           <option value={15}>15 minutes</option>
@@ -374,7 +374,7 @@ export function RotateKeyDialog({
           type="button"
           disabled={busy}
           onClick={() => onRotate(grace)}
-          className="rounded border border-white/20 px-3 py-1.5 text-sm disabled:opacity-50"
+          className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 text-sm disabled:opacity-50"
         >
           Rotate
         </button>

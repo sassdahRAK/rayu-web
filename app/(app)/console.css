@@ -1,0 +1,282 @@
+/*
+ * Console theme layer for the authenticated app shell (app/(app)).
+ *
+ * Same DESIGN.md world as the public site (.rs in app/(main)/_site/site.css):
+ * warm paper in light, warm graphite in dark, one green accent. The console
+ * re-declares THE EXISTING console variable names with the new values, so
+ * every dashboard page and billing component rethemes without markup edits.
+ * Light is the default; [data-theme="dark"] on <html> switches palettes (set
+ * before paint by the inline script in app/layout.tsx; toggled by the
+ * sidebar-footer theme switch in CustomerShell).
+ *
+ * New tokens compared to the old dark-only set:
+ *   --primary-text/-tint/-line  green for text on tints, tint fills, tint borders
+ *   --on-primary                text on the primary fill
+ *   --warn/-tint/-line          pacing/caution state (was hardcoded #ffbd2e)
+ *   --danger-tint/-line         error fills/borders (was hardcoded rgba(255,77,94,*))
+ *   --glass-top                 translucent topbar fill
+ *   --overlay                   dialog/drawer scrim
+ *   --sh                        rgb triplet for soft shadows
+ *   --font-display              re-aimed at Inter (DESIGN.md: one family in product UI)
+ * Source of truth: DESIGN.md.
+ */
+
+.rc {
+  color-scheme: light;
+  --font-display: var(--font-sans);
+
+  --primary: #0f7b4f;
+  --primary-soft: #0b6e45;
+  --primary-text: #0d7449;
+  --on-primary: #ffffff;
+  --primary-tint: rgba(15, 123, 79, 0.09);
+  --primary-line: rgba(15, 123, 79, 0.5);
+
+  --canvas: #f7f7f4;
+  --canvas-soft: #ffffff;
+  --canvas-3: #f0efe9;
+
+  --hairline: #e6e5e0;
+  --hairline-soft: #cfcdc4;
+
+  --ink: #26251e;
+  --ink-strong: #1c1b14;
+  --body: #5a5852;
+  --mute: #6f6c62;
+
+  --danger: #cf2d56;
+  --danger-tint: rgba(207, 45, 86, 0.07);
+  --danger-line: rgba(207, 45, 86, 0.4);
+  --warn: #8a6a02;
+  --warn-tint: rgba(154, 114, 0, 0.1);
+  --warn-line: rgba(154, 114, 0, 0.45);
+
+  --glass-top: rgba(247, 247, 244, 0.78);
+  --overlay: rgba(38, 37, 30, 0.45);
+  --sh: 38, 37, 30;
+  --rc-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* The orchestrator step pills (Thinking / Grepping / Reading / Editing /
+     Done) — only ever used inside product UI, never as actions. */
+  --pk-think: #f1d9cd;
+  --pk-grep: #d6e9d7;
+  --pk-read: #d6e2f2;
+  --pk-edit: #e4d9f0;
+  --pk-done: #ecd7b6;
+  --pf-think: #26251e;
+  --pf-grep: #26251e;
+  --pf-read: #26251e;
+  --pf-edit: #26251e;
+  --pf-done: #26251e;
+
+  /* Legacy aliases re-resolved inside the console scope: some shared billing
+     components still read --border/--text/--muted etc. Custom properties
+     resolve var() at declaration time on THIS element, so redeclaring them
+     here hands children the new light/dark values. */
+  --green: var(--primary);
+  --green-dim: var(--primary-soft);
+  --green-glow: var(--primary-tint);
+  --green-glow-btn: var(--primary-tint);
+  --bg: var(--canvas);
+  --bg2: var(--canvas-soft);
+  --bg3: var(--canvas-3);
+  --border: var(--hairline);
+  --border-bright: var(--primary-line);
+  --text: var(--ink);
+  --muted: var(--mute);
+  --red: var(--danger);
+}
+
+[data-theme='dark'] .rc {
+  color-scheme: dark;
+  --primary: #3dbd84;
+  --primary-soft: #52c993;
+  --primary-text: #5fd19c;
+  --on-primary: #06140c;
+  --primary-tint: rgba(61, 189, 132, 0.12);
+  --primary-line: rgba(61, 189, 132, 0.5);
+
+  --canvas: #11110e;
+  --canvas-soft: #1b1b17;
+  --canvas-3: #23221d;
+
+  --hairline: #2a2924;
+  --hairline-soft: #3a3832;
+
+  --ink: #eceae3;
+  --ink-strong: #f4f3ec;
+  --body: #b4b0a5;
+  --mute: #8f8b80;
+
+  --danger: #f47b97;
+  --danger-tint: rgba(244, 123, 151, 0.13);
+  --danger-line: rgba(244, 123, 151, 0.45);
+  --warn: #f0b64e;
+  --warn-tint: rgba(240, 182, 78, 0.13);
+  --warn-line: rgba(240, 182, 78, 0.45);
+
+  --glass-top: rgba(17, 17, 14, 0.72);
+  --overlay: rgba(0, 0, 0, 0.62);
+  --sh: 0, 0, 0;
+
+  /* Step pills in dark: stronger tints so they read on warm graphite, with
+     the same hues the light palette uses. */
+  --pk-think: rgba(223, 168, 143, 0.24);
+  --pk-grep: rgba(159, 201, 162, 0.22);
+  --pk-read: rgba(159, 187, 224, 0.22);
+  --pk-edit: rgba(192, 168, 221, 0.24);
+  --pk-done: rgba(192, 133, 50, 0.26);
+  --pf-think: #e9b9a2;
+  --pf-grep: #a9d6ad;
+  --pf-read: #a9c4ea;
+  --pf-edit: #c9b3e6;
+  --pf-done: #dcae66;
+}
+
+/* ---------------------------------------------------------------------------
+   Root plumbing: the console paints over the marketing body's neon grid/noise
+   (same trick as .rs) and sets the warm canvas behind the fixed shell.
+--------------------------------------------------------------------------- */
+
+.rc {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.35s var(--rc-ease), color 0.35s var(--rc-ease);
+}
+
+html:has(.rc) body {
+  background: #f7f7f4;
+}
+html[data-theme='dark']:has(.rc) body {
+  background: #11110e;
+}
+html:has(.rc) body::before,
+html:has(.rc) body::after {
+  display: none;
+}
+
+/* ----------------------------------------------------------------------------
+   The console gate (signed-out moment) is a designed surface, not a dead end.
+   One quiet ambient wash plus a faint architectural grid — both resolved from
+   the same tokens the shell uses — so even the gate carries the brand.
+------------------------------------------------------------------------------*/
+
+.rc .gate {
+  position: relative;
+  isolation: isolate;
+}
+.rc .gate::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(60% 42% at 50% 0%, var(--primary-tint), transparent 72%),
+    var(--canvas);
+  transition: opacity 0.6s var(--rc-ease);
+}
+
+/* globals.css rules that must not leak into the console:
+   - h1..h6 force Space Grotesk + pure white text (dark-only)
+   - p forces var(--text), which resolves to the old dark ink   */
+.rc h1,
+.rc h2,
+.rc h3,
+.rc h4,
+.rc h5,
+.rc h6 {
+  font-family: inherit;
+  font-weight: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+.rc p {
+  color: inherit;
+}
+
+/* ---------------------------------------------------------------------------
+   Browser surfaces (craft floor): focus ring, selection, scrollbar carry the
+   palette instead of the global neon defaults.
+--------------------------------------------------------------------------- */
+
+.rc :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.rc ::selection {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+html:has(.rc) ::-webkit-scrollbar-thumb {
+  background: rgba(120, 117, 105, 0.45);
+}
+html:has(.rc) ::-webkit-scrollbar-thumb:hover {
+  background: rgba(120, 117, 105, 0.65);
+}
+
+/* ---------------------------------------------------------------------------
+   DESIGN.md geometry, scoped: buttons/inputs 10px, cards 12px. The console
+   pages already express these two intents with the stock rounded-md/lg
+   utilities, so the two utilities are re-pointed only inside the console.
+--------------------------------------------------------------------------- */
+
+.rc .rounded-md {
+  border-radius: 10px;
+}
+.rc .rounded-lg {
+  border-radius: 12px;
+}
+
+.rc .rc-card-shadow {
+  box-shadow: 0 1px 2px rgba(var(--sh), 0.05), 0 10px 28px -18px rgba(var(--sh), 0.18);
+}
+
+/* ---------------------------------------------------------------------------
+   Theme switch (sidebar footer): light / dark / system segmented control,
+   sharing the site-wide `rayu-theme` key. Markup lives in CustomerShell.
+--------------------------------------------------------------------------- */
+
+.rc .tseg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--canvas);
+}
+.rc .tseg button {
+  width: 32px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s, box-shadow 0.15s;
+}
+.rc .tseg button:hover {
+  color: var(--ink);
+}
+.rc .tseg button[aria-checked='true'] {
+  background: var(--canvas-soft);
+  color: var(--primary-text);
+  box-shadow: 0 1px 2px rgba(var(--sh), 0.14), 0 0 0 1px var(--hairline-soft) inset;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rc,
+  .rc *::before,
+  .rc *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
