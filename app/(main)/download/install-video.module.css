@@ -1,0 +1,604 @@
+/* 
+ * Video animation player styles for /download.
+ * Provides a simulated interactive video player with terminal chrome,
+ * scrub bar, play/pause controls, chapter markers, and OS-specific styling.
+ */
+
+.videoCard {
+  margin-top: 24px;
+  border-radius: 14px;
+  background: var(--term-bg, #0c0c0a);
+  border: 1px solid var(--hairline-strong, #2a2924);
+  box-shadow: 0 20px 40px -20px rgba(var(--sh, 0, 0, 0), 0.5), 0 0 0 1px rgba(255, 255, 255, 0.04);
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Top Header / Chrome ── */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--term-d, #8f8b7e);
+  flex-wrap: wrap;
+}
+
+.windowControls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* macOS traffic lights */
+.dotsMac {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dotRed {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff5f56;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.dotYellow {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ffbd2e;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.dotGreen {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #27c93f;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+/* Windows window controls */
+.winControls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: monospace;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--term-fg, #dedbd0);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.recBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(207, 45, 86, 0.15);
+  border: 1px solid rgba(207, 45, 86, 0.35);
+  color: #ff6b8b;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.recDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff4757;
+  animation: pulseRec 1.6s ease-in-out infinite;
+}
+
+@keyframes pulseRec {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.85); }
+}
+
+.osSwitch {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.osBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--term-d, #8f8b7e);
+  transition: all 0.15s ease;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.osBtn:hover {
+  color: var(--term-fg, #dedbd0);
+}
+
+.osBtn[data-active="true"] {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+/* ── Terminal Video Screen / Canvas ── */
+.screen {
+  position: relative;
+  min-height: 380px;
+  max-height: 480px;
+  padding: 20px;
+  overflow-y: auto;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--term-fg, #dedbd0);
+  background: radial-gradient(circle at 10% 10%, rgba(255, 255, 255, 0.02), transparent 40%),
+              var(--term-bg, #0c0c0a);
+  cursor: pointer;
+  user-select: text;
+}
+
+/* Scrollbar styling inside terminal */
+.screen::-webkit-scrollbar {
+  width: 6px;
+}
+.screen::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+
+.line {
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-bottom: 2px;
+}
+
+.prompt {
+  color: #7fd1a8;
+  font-weight: 600;
+}
+
+.promptWin {
+  color: #60a5fa;
+  font-weight: 600;
+}
+
+.cmdText {
+  color: #fff;
+  font-weight: 500;
+}
+
+.cursor {
+  display: inline-block;
+  width: 8px;
+  height: 15px;
+  vertical-align: -2px;
+  margin-left: 2px;
+  background: var(--primary, #3dbd84);
+  animation: blinkCursor 1s steps(1) infinite;
+}
+
+@keyframes blinkCursor {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+.infoLog {
+  color: var(--term-d, #8f8b7e);
+}
+
+.progressWrap {
+  margin: 6px 0;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 12px;
+}
+
+.progressHeader {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 5px;
+  color: var(--term-fg, #dedbd0);
+}
+
+.progressBarBg {
+  width: 100%;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.progressBarFill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, var(--primary, #3dbd84), #6ee7b7);
+  transition: width 0.1s linear;
+}
+
+.successLog {
+  color: #5fd19c;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agentBanner {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(61, 189, 132, 0.08), rgba(61, 189, 132, 0.02));
+  border: 1px solid rgba(61, 189, 132, 0.3);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.agentBannerHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #5fd19c;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.agentBannerItem {
+  color: #dedbd0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.agentBannerItem svg {
+  color: #5fd19c;
+  flex: none;
+}
+
+.readyPrompt {
+  margin-top: 10px;
+  color: #5fd19c;
+  font-weight: 600;
+}
+
+/* ── Screen Click Play/Pause Overlay ── */
+.screenOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(12, 12, 10, 0.55);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+  z-index: 5;
+}
+
+.bigPlayCircle {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(61, 189, 132, 0.95);
+  color: #06140c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+  transition: transform 0.2s ease;
+}
+
+.screen:hover .bigPlayCircle {
+  transform: scale(1.08);
+}
+
+.pausedHint {
+  margin-top: 12px;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.6);
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+/* ── Subtitle / Narration Caption Bar ── */
+.captionBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-family: var(--sans);
+  font-size: 13px;
+  color: #eceae3;
+  line-height: 1.4;
+}
+
+.captionBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--primary-text, #5fd19c);
+  background: var(--primary-tint, rgba(61, 189, 132, 0.12));
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+  flex: none;
+}
+
+.captionText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Video Player Controls & Scrubber ── */
+.controlsPanel {
+  padding: 10px 14px 14px;
+  background: rgba(18, 18, 15, 0.95);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Scrubber / Progress Bar */
+.scrubberContainer {
+  position: relative;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.scrubberTrack {
+  position: relative;
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.15);
+  transition: height 0.15s ease;
+}
+
+.scrubberContainer:hover .scrubberTrack {
+  height: 7px;
+}
+
+.scrubberProgress {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--primary, #3dbd84);
+  position: relative;
+}
+
+.scrubberThumb {
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.scrubberContainer:hover .scrubberThumb {
+  opacity: 1;
+}
+
+/* Chapter marker ticks on scrub bar */
+.chapterTick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: rgba(0, 0, 0, 0.6);
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* Bottom Controls Row */
+.controlsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.leftControls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.playBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--card, #1b1b17);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #fff;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.playBtn:hover {
+  background: var(--primary, #3dbd84);
+  color: #06140c;
+  border-color: var(--primary, #3dbd84);
+}
+
+.timeDisplay {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--term-d, #8f8b7e);
+  letter-spacing: 0;
+}
+
+.timeNow {
+  color: #fff;
+  font-weight: 500;
+}
+
+/* Center: Chapter Jump Buttons */
+.chapterButtons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chapterBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-family: var(--sans);
+  font-size: 11.5px;
+  color: var(--term-d, #8f8b7e);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.chapterBtn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.chapterBtn[data-active="true"] {
+  background: rgba(61, 189, 132, 0.12);
+  border-color: rgba(61, 189, 132, 0.3);
+  color: #5fd19c;
+  font-weight: 500;
+}
+
+/* Right: Speed & Copy */
+.rightControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.speedBtn {
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--term-fg, #dedbd0);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.speedBtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.copyCommandBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--card, #1b1b17);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #dedbd0;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.copyCommandBtn:hover {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.copyCommandBtn[data-copied="true"] {
+  background: var(--primary-tint, rgba(61, 189, 132, 0.15));
+  border-color: var(--primary-line, rgba(61, 189, 132, 0.5));
+  color: var(--primary-text, #5fd19c);
+}
+
+/* ── Mobile adjustments ── */
+@media (max-width: 800px) {
+  .chapterButtons {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .screen {
+    min-height: 320px;
+    padding: 14px;
+    font-size: 12px;
+  }
+  .controlsRow {
+    gap: 8px;
+  }
+  .captionBar {
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+  .osBtn {
+    padding: 3px 6px;
+    font-size: 11px;
+  }
+}
+
