@@ -76,6 +76,18 @@ export default function InstallVideoAnimation({
   // Feedback state for the copy command button
   const [copied, setCopied] = useState<boolean>(false);
 
+  // Respect prefers-reduced-motion: start paused for readers who asked for
+  // less motion. Done after mount so the server and client markup match.
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (query.matches) setIsPlaying(false);
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setIsPlaying(false);
+    };
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
   // DOM ref to auto-scroll the terminal output as new lines are printed
   const screenRef = useRef<HTMLDivElement>(null);
 

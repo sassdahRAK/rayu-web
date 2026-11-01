@@ -780,3 +780,15 @@
   }
 }
 
+
+/* Respect readers who asked for less motion: no looping decoration. */
+@media (prefers-reduced-motion: reduce) {
+  .recDot,
+  .recDot * {
+    animation: none;
+  }
+
+  .videoCard * {
+    transition: none;
+  }
+}

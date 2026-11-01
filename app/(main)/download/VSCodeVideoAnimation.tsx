@@ -60,6 +60,18 @@ export default function VSCodeVideoAnimation() {
   // Speed multiplier: 1x, 1.5x, 2x
   const [speed, setSpeed] = useState<number>(1);
 
+  // Respect prefers-reduced-motion: start paused for readers who asked for
+  // less motion. Done after mount so the server and client markup match.
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (query.matches) setIsPlaying(false);
+    const onChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setIsPlaying(false);
+    };
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
   // Demonstration mode: 'gui' (Marketplace UI) or 'cli' (integrated terminal command)
   const [mode, setMode] = useState<"gui" | "cli">("gui");
 
