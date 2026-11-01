@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ChevronDown, Globe, Send, SquareTerminal, Workflow, CodeXml, type LucideIcon } from 'lucide-react'
+import { ChevronDown, Globe, SquareTerminal, CodeXml, type LucideIcon } from 'lucide-react'
 
 export interface ProductItem {
   href: string
@@ -16,9 +16,7 @@ export interface ProductItem {
 export const PRODUCT_ITEMS: ProductItem[] = [
   { href: '/download', title: 'Rayu CLI', line: 'The coding agent in any terminal', icon: SquareTerminal },
   { href: '/docs/17-vscode-extension', title: 'VS Code extension', line: 'The same engine inside your editor', icon: CodeXml },
-  { href: '/docs/12-orchestrator', title: 'Orchestrator', line: 'Plan with one model, edit with cheaper ones', icon: Workflow },
   { href: '/docs/17-vscode-extension#remote-features-from-the-extension', title: 'Web Bridge', line: 'Drive a CLI session from Rayu Studio', icon: Globe },
-  { href: '/docs/16-telegram-bot', title: 'Telegram bot', line: 'Steer a session from your phone', icon: Send },
 ]
 
 /**

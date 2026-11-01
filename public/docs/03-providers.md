@@ -15,16 +15,16 @@ Both can be configured side by side, and you switch freely with `/model`.
 
 ## Rayu hosted
 
-The **Rayu (hosted)** provider (`rayu-hosted`) is not connected with `/connect`
-— it registers itself when you sign in:
+The **Rayu (hosted)** provider is not connected with `/connect` — it registers
+itself when you sign in:
 
-- `/login` stores your account session in `~/.rayu/rayu-auth.json` (owner-only).
+- `/login` stores your account session securely on your machine.
 - If your plan includes hosted models, the provider is activated automatically
   and hosted models appear pinned at the top of `/model`. Requests are
-  authenticated with your account and served through Rayu's gateway, which
-  holds the upstream provider keys.
+  authenticated with your account and served by Rayu using its own provider
+  accounts.
 - The model list, display names and context windows come live from Rayu's
-  catalog — a model an admin adds shows up with no CLI update. Pricing follows
+  catalog — a newly added model shows up with no CLI update. Pricing follows
   your plan; see [Subscription plans](./18-subscription-plans.md) and
   [Credits and limits](./19-credits-and-limits.md).
 - On the Free plan the hosted provider is visible but its models are gated —
@@ -32,28 +32,23 @@ The **Rayu (hosted)** provider (`rayu-hosted`) is not connected with `/connect`
 
 ### Using Rayu with an API key instead of a login
 
-For headless or CI use you can skip the browser sign-in and paste a
-**`rayu_sk_live_…` API key** (created at `rayucode.com/dashboard/api-keys`):
+For headless or CI use you can skip the browser sign-in and paste a Rayu **API
+key** (created at `rayucode.com/dashboard/api-keys`):
 
 - First run: choose **"Use a Rayu API key"**.
 - Later: `/connect` → **"Rayu — hosted models (rayucode.com API key)"**.
-- Or set `RAYU_API_KEY=rayu_sk_live_…` — Rayu imports it at startup.
+- Or set `RAYU_API_KEY` in your environment — Rayu imports it at startup.
 
 The key reaches the same hosted catalog (native thinking included) with no
 account session. A Rayu login and a Rayu API key are either-or credentials:
 signing in with `/login` removes a previously stored key, so exactly one
 Rayu credential is in use.
 
-> In the published CLI, account login is on by default (`USE_RAYU_OAUTH=true`)
-> and sending a prompt requires a Rayu credential — a login or a `rayu_sk_live_…`
-> key — even when your messages go to your own BYOK provider. Run fully without
-> a Rayu account by setting `USE_RAYU_OAUTH=false`.
-
 ## Connecting a provider with `/connect`
 
 In an interactive session:
 
-```
+```text
 /connect
 ```
 
@@ -66,8 +61,7 @@ In an interactive session:
 3. Rayu **fetches the provider's model catalog** and opens the model picker so
    you can choose immediately.
 
-The provider (id, key, base URL, default model, fetched model list) is saved to
-`~/.rayu/providers.json` and becomes the active provider.
+Rayu remembers the provider for future sessions and makes it the active one.
 
 ## Built-in providers
 
@@ -76,7 +70,7 @@ The provider (id, key, base URL, default model, fetched model list) is saved to
 | Id | What it is | Credential |
 |----|-----------|------------|
 | `anthropic` | First-party Claude API (console.anthropic.com key). Native thinking and the full context window, sent directly to api.anthropic.com. | `ANTHROPIC_API_KEY` |
-| `claude-subscription` | **Login with Claude** — sign in with your paid claude.ai Pro / Max plan (OAuth in the browser). Anthropic bills the subscription directly; these requests bypass Rayu's gateway. The token is kept in secure storage, not in `providers.json`. | browser sign-in |
+| `claude-subscription` | **Login with Claude** — sign in with your paid claude.ai Pro / Max plan (OAuth in the browser). Anthropic bills the subscription directly. The token is kept in secure storage. | browser sign-in |
 
 ### OpenAI-compatible endpoints
 
@@ -118,15 +112,14 @@ prompt caching map 1:1:
 
 **Multiple keys, one provider:** `nvidia`, `openrouter` and `ollama-cloud` let
 you store several API keys and rotate to the next one automatically when a
-rate-limit error hits (paid plans; extendable to any API-key provider with the
-`RAYU_MULTI_KEY_PROVIDERS` env var).
+rate-limit error hits (paid plans).
 
 ### Google — three ways
 
 | Id | Auth | Best for |
 |----|------|----------|
 | `gemini` | Gemini API key (OpenAI-compatible surface, table above) | simplicity |
-| `gemini-vertex` | Google OAuth / Application Default Credentials, scoped to your GCP **project + region** | heavy use — quota lives on your project, and the same OAuth/ADC credential also powers Imagen/Veo media generation |
+| `gemini-vertex` | Google OAuth / Application Default Credentials, scoped to your GCP **project + region** | heavy use — quota lives on your project |
 | `gemini-login` | Browser sign-in with a Google account (Code Assist backend, like the Gemini CLI) | free/consumer quota with zero setup |
 
 For `gemini-vertex`, `/connect` detects ADC (e.g. from `gcloud auth
@@ -151,21 +144,12 @@ surfaces exactly that when the API returns `403 PERMISSION_DENIED`.
 | `openrouter` | OpenRouter — one key, hundreds of models; multi-key rotation supported | `OPENROUTER_API_KEY` |
 | `custom` | Your own provider: give it a name, **pick the API format** its endpoint speaks (OpenAI Chat, OpenAI Responses, or Anthropic Messages), enter base URL, key and model ids, and declare thinking/image support so Rayu never sends parameters the endpoint would reject | — |
 
-## How Rayu talks to providers
-
-Internally every request uses one message format (Anthropic Messages), and each
-provider is a transport that translates it outward. Wire format is chosen
-**per model**, not per provider — that is why a single `bedrock`, `azure` or
-`gemini-vertex` entry can serve models that speak different protocols. Which
-exact endpoint and auth style a provider uses is configured on Rayu's side for
-hosted models, and taken from your `/connect` entries for BYOK.
-
-## Provider configuration from environment (headless / CI)
+## Provider keys from the environment (headless / CI)
 
 **Auto-import.** On startup Rayu reads the environment and a project-local
-`.env` file and imports any known provider key into `providers.json` — so
-providers you already have keys for are ready without running `/connect`. The
-first imported provider becomes active if none is set yet. Example `.env`:
+`.env` file and imports any known provider key, so providers you already have
+keys for are ready without running `/connect`. The first imported provider
+becomes active if none is set yet. Example `.env`:
 
 ```env
 ANTHROPIC_API_KEY=sk-ant-xxxxx
@@ -174,28 +158,9 @@ NVIDIA_API_KEY=nvapi-xxxxx
 AWS_BEARER_TOKEN_BEDROCK=aws-xxxxx
 ```
 
-(The per-provider env names are in the tables above.)
-
-**Rayu service variables** (usually only needed against a self-hosted stack):
-
-| Variable | Meaning |
-|----------|---------|
-| `RAYU_API_KEY` | `rayu_sk_live_…` key for the Rayu hosted catalog |
-| `USE_RAYU_OAUTH` | `false` disables the Rayu account requirement |
-| `RAYU_API_URL` / `RAYU_GATEWAY_URL` / `RAYU_WEB_URL` | Override the backend, gateway and website origins |
-
-**Generic OpenAI-compatible escape hatch** — run with no saved config at all:
-
-```bash
-RAYU_OPENAI_COMPATIBLE=1 \
-RAYU_OPENAI_BASE_URL=https://integrate.api.nvidia.com/v1 \
-RAYU_OPENAI_API_KEY=nvapi-xxxxx \
-rayu -p --model meta/llama-3.3-70b-instruct "summarize this repo"
-```
-
-These three variables override the active provider's endpoint and key
-(`RAYU_OPENAI_API_KEY` always wins, single-key). Full env reference:
-[API Keys](./15-api-keys.md).
+The per-provider env names are in the tables above — this section is the
+reference for them. For the Rayu hosted catalog, use `RAYU_API_KEY`. See
+[Configuration](./05-configuration.md) for the rest of Rayu's settings.
 
 ## Switching providers and models
 
@@ -206,11 +171,9 @@ These three variables override the active provider's endpoint and key
 
 ## Security
 
-- API keys live only in `~/.rayu/providers.json`, written with file mode `0600`
-  (owner-only). Rayu warns if the file becomes group/world-readable.
-- A provider's credential is only ever sent to that provider's configured
-  host; keys are never logged or echoed.
+- API keys are stored securely on your machine. A provider's credential is only
+  ever sent to that provider's configured host; keys are never logged or echoed.
 - OAuth tokens (Claude subscription, Gemini, Copilot) are refreshed
-  automatically and stored outside `providers.json`.
+  automatically and stored securely.
 
 Next: [Models →](./04-models.md)

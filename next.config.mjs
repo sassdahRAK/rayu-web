@@ -13,13 +13,23 @@ const nextConfig = {
     return [
       // Docs were renumbered/renamed; keep the old URLs alive.
       // permanent: true → 308 (per next.config redirects docs).
-      { source: '/docs/12-specialist-swarm', destination: '/docs/12-orchestrator', permanent: true },
-      { source: '/docs/12-image-generation', destination: '/docs/13-image-generation', permanent: true },
-      { source: '/docs/13-binaries', destination: '/docs/14-binaries', permanent: true },
       { source: '/docs/14-api-keys', destination: '/docs/15-api-keys', permanent: true },
-      { source: '/docs/15-telegram-bot', destination: '/docs/16-telegram-bot', permanent: true },
       { source: '/docs/credits-and-limits', destination: '/docs/19-credits-and-limits', permanent: true },
       { source: '/docs/how-token-credit-charge', destination: '/docs/20-how-token-credit-charge', permanent: true },
+      // Stale aliases for pages that no longer exist; send readers to the docs index.
+      { source: '/docs/12-specialist-swarm', destination: '/docs', permanent: true },
+      { source: '/docs/12-image-generation', destination: '/docs', permanent: true },
+      { source: '/docs/13-binaries', destination: '/docs', permanent: true },
+      { source: '/docs/15-telegram-bot', destination: '/docs', permanent: true },
+      // Removed developer docs: preserve inbound links instead of returning 404.
+      { source: '/docs/08-mcp', destination: '/docs', permanent: true },
+      { source: '/docs/09-diagnostics-privacy', destination: '/docs', permanent: true },
+      { source: '/docs/11-knowledge-graph', destination: '/docs', permanent: true },
+      { source: '/docs/12-orchestrator', destination: '/docs', permanent: true },
+      { source: '/docs/13-image-generation', destination: '/docs', permanent: true },
+      { source: '/docs/14-binaries', destination: '/docs', permanent: true },
+      { source: '/docs/16-telegram-bot', destination: '/docs', permanent: true },
+      { source: '/docs/deploy-coolify', destination: '/docs', permanent: true },
     ];
   },
   async headers() {
