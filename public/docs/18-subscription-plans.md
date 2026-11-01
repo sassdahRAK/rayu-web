@@ -1,11 +1,10 @@
 # Subscription plans & what they include
 
 This page explains how Rayu bills you, what each plan unlocks, and where to see
-your live numbers. Everything here is written from the plan catalog that ships
-with the Rayu backend — but plans, prices, and rates are **admin-editable on
-the live server**, so treat the tables as the seeded defaults and check your
-account (see [Checking your plan](#checking-your-plan--balance)) for what
-applies to you today.
+your live numbers. Plans, prices, and rates can change over time, so treat the
+tables here as a guide and check your account (see
+[Checking your plan & balance](#checking-your-plan--balance)) for what applies
+to you today.
 
 ## Two ways to use Rayu
 
@@ -14,17 +13,15 @@ You can run Rayu in two modes, in either the [CLI](./02-quickstart.md) or the
 
 | | **Rayu account (hosted)** | **Bring your own key (BYOK)** |
 |---|---|---|
-| What it is | Sign in with a Rayu account (`/login`). Model requests go through the Rayu gateway to admin-curated hosted models. | You connect your own provider API keys (`/connect`). Requests go straight from your machine to the provider. |
+| What it is | Sign in with a Rayu account (`/login`). Model requests go to a curated set of models hosted by Rayu. | You connect your own provider API keys (`/connect`). Requests go straight from your machine to the provider. |
 | Billing | In **credits**, drawn from your plan's monthly allowance (plus an optional pay-as-you-go wallet). BYOK traffic is not metered by Rayu — you pay your provider. | Nothing to Rayu. |
 | Works on | Any plan; hosted models start at **Basic**. | **Every plan, including Free** — Free is BYOK-first. |
-| Extras | Daily-turn caps don't apply on paid plans; features like Telegram, Orchestrator, and image/video generation unlock with the plan. | The full tool set of the agent itself (files, shell, MCP, skills) is yours on every plan. |
+| Extras | Daily-turn caps don't apply on paid plans; features like Telegram, Orchestrator mode, and image/video generation unlock with the plan. | The full tool set of the agent itself (files, shell, MCP, skills) is yours on every plan. |
 
 You can switch between the two at any time with `/model` — nothing about your
 account prevents you from using your own keys.
 
 ## Plan comparison
-
-Seeded catalog (all values admin-editable on the live server):
 
 | Plan | Price | Credits per month | Daily turns | Pacing: weekly budget | Pacing: per 5-hour window | Top-ups |
 |---|---|---|---|---|---|---|
@@ -33,56 +30,56 @@ Seeded catalog (all values admin-editable on the live server):
 | **Pro** | $10/mo | 50,000 | unlimited | 12,500 | 5% of the weekly budget | yes |
 | **Plus** | $20/mo | 115,000 | unlimited | 28,750 | 5% of the weekly budget | yes |
 | **Max** | $50/mo | 300,000 | unlimited | 75,000 | 5% of the weekly budget | yes |
-| **Enterprise** | coming soon — contact sales | negotiated | negotiated | negotiated | negotiated | per contract |
+| **Enterprise** | coming soon — contact sales | negotiated | none | per contract | per contract | per contract |
 
 How to read the pacing columns:
 
-- Your monthly allowance is not usable all at once. The gateway also enforces a
+- Your monthly allowance is not usable all at once. Rayu also applies a
   **rolling weekly budget** and a **per-5-hour-session cap** (5% of the weekly
   budget — e.g. Pro releases at most ~625 credits per 5-hour window from a
   12,500 weekly budget). When a window is exhausted, requests wait until it
   frees; your credits are not lost.
-- Free's limit is different in kind: a **50-turn-per-day cap** the gateway
-  enforces on hosted-path turns (your BYOK requests never count toward it),
-  and no hosted models at all.
+- Free's limit is different in kind: a **50-turn-per-day cap** that applies to
+  hosted turns (your BYOK requests never count toward it), and no hosted models
+  at all.
 - Concurrency (how many requests stream at once) and the session-window length
-  (default 300 minutes) are server settings, not per-plan numbers.
+  (default 300 minutes) are service-wide settings, not per-plan numbers.
 
 ## Feature access by plan
 
-Rayu gates a list of features behind your plan. Seeded defaults:
+Rayu unlocks a number of features with your plan. Current defaults:
 
 | Gated feature | What it is | Free | Basic | Pro | Plus | Max |
 |---|---|---|---|---|---|---|
-| Telegram bot (`/telegram-bot`) | Drive sessions from Telegram | off | on | on | on | on |
-| Orchestrator mode | Multi-agent delegation (entitlement key `collaborator_swarm`) | off | on | on | on | on |
-| Swarm model override | Model choice for delegated swarm workers (entitlement key `collaborator_model`) | off | on | on | on | on |
-| Model per subagent (`/subagent_models`) | Route subagents to a different model/provider | off | on | on | on | on |
-| Image generation (`GenerateImage`) | Native image tool / `/generate-image` | off* | on | on | on | on |
-| Video generation (`GenerateVideo`) | Native video tool | off* | on | on | on | on |
+| Telegram bot | Drive sessions from Telegram | off | on | on | on | on |
+| Orchestrator mode | Multi-agent delegation | off | on | on | on | on |
+| Delegated-worker model override | Model choice for delegated background workers | off | on | on | on | on |
+| Model per subagent | Route subagents to a different model/provider | off | on | on | on | on |
+| Image generation | Native image tool | off* | on | on | on | on |
+| Video generation | Native video tool | off* | on | on | on | on |
 | Multiple API keys | Several keys per provider with failover | off | on | on | on | on |
 | API access | Programmatic keys for hosted models (OpenAI- and Anthropic-compatible) | off | **off** | on | on | on |
-| OCR (document scanning) | `POST /v1/ocr` through the gateway | off | on | on | on | on |
-| Audio (STT / TTS) | `POST /v1/audio/*` through the gateway | off | on | on | on | on |
+| OCR (document scanning) | Scan documents with a hosted model | off | on | on | on | on |
+| Audio (STT / TTS) | Speech-to-text and text-to-speech with a hosted model | off | on | on | on | on |
 
 Notes:
 
-- \* Image and video are the two features the gateway will also serve **from a
-  funded pay-as-you-go balance** even when your plan does not grant them — so
-  you can pay per use without subscribing, where the server has top-ups
-  enabled. Every other gated feature needs the plan grant.
-- Basic deliberately keeps **API access off** (the seeded catalog enables every
-  other feature on Basic).
-- Enterprise (coming soon) seeds all features on with negotiated limits.
+- \* Image and video can also be paid for **from a funded pay-as-you-go
+  balance** even when your plan does not grant them — so you can pay per use
+  without subscribing, where top-ups are available. Every other gated feature
+  needs the plan.
+- Basic deliberately keeps **API access off** (every other feature is on with
+  Basic).
+- Enterprise (coming soon) turns all features on with negotiated limits.
 - Gating is soft in the UI (a locked feature shows you an "upgrade required"
-  note instead of disappearing) but enforced by the server for anything that
-  flows through the Rayu gateway.
+  note instead of disappearing) but enforced for anything that runs on Rayu's
+  hosted models.
 
 ## Hosted models and example credit rates
 
 With a Rayu account on **Basic, Pro, Plus, or Max**, you get the hosted model
-catalog — the models the gateway proxies for you, billed in credits. The Free
-plan has no hosted models (BYOK only).
+catalog — the models Rayu hosts for you, billed in credits. The Free plan has no
+hosted models (BYOK only).
 
 Credit cost is computed per token bucket:
 `credits = (input·rIn + output·rOut + cacheRead·rRead + cacheWrite·rWrite) / 1,000,000`
@@ -90,7 +87,8 @@ where each `r` is that model's credits-per-1M rate. See
 [How token credits are charged](./20-how-token-credit-charge.md) for the full
 mechanics.
 
-Seeded catalog (every row is `allowedPlanCodes: basic, pro, pro_plus, max`):
+Every model below is available on **Basic and above**. Rates are in credits per
+1M tokens:
 
 | Model (code) | Input | Output | Cache read | Cache write | Context |
 |---|---|---|---|---|---|
@@ -105,38 +103,36 @@ Seeded catalog (every row is `allowedPlanCodes: basic, pro, pro_plus, max`):
 | Qwen3.5 397B (Ollama Cloud) (`qwen3.5-397b`) | 750 | 750 | 75 | 750 | 256K |
 | Qwen3.5 122B (Ollama Cloud) (`qwen3.5-122b`) | 750 | 750 | 75 | 750 | 256K |
 
-All figures are **credits per 1M tokens**. A worked example: one Pro-plan turn
-on `deepseek-v4-pro` using 8,000 input + 2,000 output tokens with no caching
-costs `(8,000·1,000 + 2,000·1,000) / 1M = 10 credits`. Cache hits are the big
-saver in long sessions — on DeepSeek V4 Pro a cached input token costs a tenth
-of an uncached one, and agentic loops hit cache for most of the prompt.
+A worked example: one Pro-plan turn on `deepseek-v4-pro` using 8,000 input +
+2,000 output tokens with no caching costs
+`(8,000·1,000 + 2,000·1,000) / 1M = 10 credits`. Cache hits are the big saver in
+long sessions — on DeepSeek V4 Pro a cached input token costs a tenth of an
+uncached one, and agentic loops hit cache for most of the prompt.
 
-> **Disclaimer:** these are the seeded defaults. Admins can change plans,
-> prices, model availability, and every rate at any time. For live values check
-> `/billing` or `/usage` in the CLI/extension, or
-> [rayucode.com/plans](https://rayucode.com/plans).
+> **Note:** these are current default rates. Plans, prices, model availability,
+> and every rate can change. For live values check `/billing` or `/usage` in the
+> CLI/extension, or [rayucode.com/plans](https://rayucode.com/plans).
 
 ## Which providers exist per path
 
 | Path | Providers |
 |---|---|
-| Hosted (Rayu account) | The admin-managed catalog above — curated models proxied through the Rayu gateway. The exact set follows what the server publishes. |
+| Hosted (Rayu account) | The curated catalog above — models hosted by Rayu. The exact set follows what Rayu offers at the time. |
 | BYOK (`/connect`) | Any of the ~30 provider presets regardless of plan — Anthropic, OpenAI, NVIDIA, DeepSeek, Kimi, Gemini, Bedrock, Azure, Vertex, Copilot, Kiro, OpenRouter, Fireworks, Together, Cerebras, DeepInfra, HuggingFace, xAI, Groq, MiniMax, LongCat, local OpenAI-compatible servers, and custom endpoints. See [Providers](./03-providers.md). |
 
-A single session can mix them: main agent on a hosted model, a subagent on
-your own provider key (paid plans grant the per-subagent model feature).
+A single session can mix them: main agent on a hosted model, a subagent on your
+own provider key (paid plans include per-subagent model routing).
 
 ## Top-ups and pay-as-you-go
 
 Beyond your plan allowance, you can buy **pay-as-you-go (PAYG) credits**:
 
 - In the terminal or the extension: `/topup [credits]` (alias `/buy-credits`) —
-  shows the live price quote and a payment flow (card or QR, depending on the
-  server).
+  shows the live price quote and a payment flow (card or QR).
 - In the dashboard: [rayucode.com](https://rayucode.com) → billing.
-- Top-up availability and the credit-per-dollar rate are **server settings**;
-  if the admin has switched purchasing off, `/topup` tells you. The minimum
-  top-up defaults to $1. Paid plans (Basic and up) seed top-up spending on.
+- Top-up availability and the credit-per-dollar rate can change; if purchasing
+  is unavailable, `/topup` tells you. The minimum top-up is $1. Paid plans
+  (Basic and up) include top-up spending.
 
 How money is spent, per request:
 
@@ -170,9 +166,9 @@ Two important properties:
 | `/insights` | A generated report analyzing your Rayu sessions. |
 | Dashboard | [rayucode.com](https://rayucode.com) — plan, invoices, credit balance, and plan changes in the browser. |
 
-The billing commands appear when Rayu account login is enabled on your build.
-Upgrades and downgrades (prorated) are handled on the dashboard; the plan
-change takes effect for the CLI and extension automatically — no reinstall.
+Billing commands require a Rayu account sign-in. Upgrades and downgrades
+(prorated) are handled on the dashboard; the plan change takes effect for the
+CLI and extension automatically — no reinstall.
 
 ## See also
 
@@ -182,4 +178,5 @@ change takes effect for the CLI and extension automatically — no reinstall.
   billing formula and precision
 - [VS Code Extension](./17-vscode-extension.md) — the same account on the
   editor side
-- [API Keys & Env Vars](./15-api-keys.md) — programmatic access (`api_access`)
+- [API Keys & Credentials](./15-api-keys.md) — programmatic access for hosted
+  models

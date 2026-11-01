@@ -30,17 +30,6 @@ const GROUPS: NavGroup[] = [
     ],
   },
   {
-    label: 'Using Rayu',
-    items: [
-      { slug: '07-slash-commands', title: 'Slash commands', icon: 'slash' },
-      { slug: '12-orchestrator', title: 'Orchestrator mode', icon: 'workflow' },
-      { slug: '08-mcp', title: 'MCP servers', icon: 'plug' },
-      { slug: '11-knowledge-graph', title: 'Knowledge graph', icon: 'network' },
-      { slug: '13-image-generation', title: 'Image and video', icon: 'image' },
-      { slug: '16-telegram-bot', title: 'Telegram bot', icon: 'send' },
-    ],
-  },
-  {
     label: 'Plans and billing',
     items: [
       { slug: '18-subscription-plans', title: 'Subscription plans', icon: 'credit' },
@@ -52,16 +41,9 @@ const GROUPS: NavGroup[] = [
     label: 'Reference',
     items: [
       { slug: '06-cli-reference', title: 'CLI reference', icon: 'terminal' },
+      { slug: '07-slash-commands', title: 'Slash commands', icon: 'slash' },
       { slug: '05-configuration', title: 'Configuration', icon: 'settings' },
-      { slug: '09-diagnostics-privacy', title: 'Diagnostics and privacy', icon: 'shield' },
       { slug: '10-troubleshooting', title: 'Troubleshooting', icon: 'life' },
-    ],
-  },
-  {
-    label: 'Self-hosting',
-    items: [
-      { slug: '14-binaries', title: 'Building binaries', icon: 'binary' },
-      { slug: 'deploy-coolify', title: 'Deploy on Coolify', icon: 'server' },
     ],
   },
 ]

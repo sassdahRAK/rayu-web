@@ -1,6 +1,6 @@
 # 6. CLI Reference
 
-```
+```text
 rayu [options] [prompt]
 rayu <subcommand> [options]
 ```
@@ -8,11 +8,6 @@ rayu <subcommand> [options]
 - No subcommand and no `--print` → **interactive** session (terminal UI).
 - `-p` / `--print` (or piped stdin) → **non-interactive** one-shot run.
 - A subcommand (`mcp`, `plugin`, `doctor`, …) runs that subcommand.
-
-> **Build note.** A few subcommands (`--bg`/`ps`/`logs`/`attach`/`kill`,
-> `daemon`, `remote-control`) are compiled in only for specific builds. If a
-> flag below reports "unknown command/option", your build simply does not ship
-> that feature. `rayu --help` lists exactly what yours supports.
 
 ---
 
@@ -61,7 +56,7 @@ Bash sandboxing is configured in `settings.json` (see
 | `dontAsk` | Run tools without prompting. |
 | `bypassPermissions` | Run everything without prompting (sandbox/CI only). |
 | `fullManage` | Full tool-management mode. |
-| `orchestrator` | Start in Orchestrator mode (delegation only). See [Orchestrator](./12-orchestrator.md). |
+| `orchestrator` | Start in delegation mode. |
 
 ## Context & directories
 
@@ -109,14 +104,15 @@ Bash sandboxing is configured in `settings.json` (see
 | `-d, --debug [filter]` | Debug logging with optional category filter (`"api,hooks"`, `"!1p,!file"`). |
 | `--debug-file <path>` | Write debug logs to a file (implicitly enables debug). |
 | `--verbose` | Override the verbose-mode setting. |
-| `--bare` | Minimal mode: skip hooks, LSP, plugin sync, auto-memory, keychain reads, and RAYU.md discovery. Sets `RAYU_SIMPLE=1`; supply context explicitly (`--system-prompt`, `--add-dir`, `--mcp-config`, `--settings`, `--agents`, `--plugin-dir`). |
+| `--bare` | Minimal mode: skip hooks, LSP, plugin sync, auto-memory, keychain reads, and RAYU.md discovery. Supply context explicitly (`--system-prompt`, `--add-dir`, `--mcp-config`, `--settings`, `--agents`, `--plugin-dir`). |
 | `-v, --version` | Print version. |
 | `-h, --help` | Show help. |
 
 > **Provider note:** `--model` accepts any model your active provider serves.
-> To choose the *provider* itself, use `/connect` inside a session, edit
-> `~/.rayu/providers.json`, or set provider key env vars (see
-> [API keys](./15-api-keys.md)). See also [Configuration](./05-configuration.md).
+> To choose the *provider* itself, use `/connect` inside a session or set a
+> provider key environment variable (see
+> [Providers](./03-providers.md), "Provider keys from the environment"). See
+> also [Configuration](./05-configuration.md).
 
 ---
 
@@ -170,12 +166,12 @@ rayu -c -p "continue: now add tests"                                            
 
 | Command | Description |
 |---------|-------------|
-| `rayu mcp …` | Manage MCP servers (see below, and [MCP](./08-mcp.md)). |
+| `rayu mcp …` | Manage MCP servers (see below). |
 | `rayu plugin …` (alias `plugins`) | Manage plugins and marketplaces (see below). |
 | `rayu agents` | List configured agents. |
 | `rayu doctor` | Check installation and settings health. |
 | `rayu update` / `rayu upgrade` | Check for updates and install if available. |
-| `rayu install [target]` | Install a Rayu native build (`stable`, `latest`, or a version; `--force` to reinstall). |
+| `rayu install [target]` | Install a Rayu release (`stable`, `latest`, or a version; `--force` to reinstall). |
 | `rayu uninstall` / `rayu remove` | Uninstall the Rayu CLI. |
 | `rayu completion <bash\|zsh\|fish>` | Print (or `--output <file>` write) a shell completion script. |
 
@@ -203,31 +199,6 @@ rayu -c -p "continue: now add tests"                                            
 | `rayu plugin update <plugin>` | Update to the latest version (restart to apply). |
 | `rayu plugin marketplace add <source>` | Add a marketplace from URL, path, or GitHub repo. |
 | `rayu plugin marketplace list` / `remove <name>` / `update [name]` | Manage configured marketplaces. |
-
-### Build-specific subcommands
-
-These appear only in builds that compile the feature in:
-
-| Command | Description |
-|---------|-------------|
-| `rayu ps` / `logs <id>` / `attach <id>` / `kill <id>` | Manage background sessions in the `~/.rayu/sessions/` registry. |
-| `rayu --bg "prompt"` | Start a detached background session (see below). |
-| `rayu daemon` | Long-running local supervisor process. |
-| `rayu remote-control` (aliases `rc`, `remote`, `sync`, `bridge`) | Connect this machine to upstream Remote Control sessions. |
-
----
-
-## Background sessions
-
-In builds with background-session support, `rayu --bg "task"` launches a
-detached session that keeps working without your terminal. Manage it with:
-
-```bash
-rayu ps                 # list background sessions
-rayu logs <id>          # tail a session's output
-rayu attach <id>        # re-attach interactively
-rayu kill <id>          # stop it
-```
 
 ---
 

@@ -146,7 +146,7 @@ export default function DownloadPage() {
           <p className="small" style={{ marginTop: 10 }}>Opens VS Code on your machine with the install prompt ready. Or from a terminal:</p>
           {cmd(VSCODE_CLI_COMMAND, 'vscode-cli', 'Copy VS Code install command')}
           <p className="small" style={{ marginTop: 14 }}>
-            The extension signs in separately from the CLI. See the <Link href="/docs/17-vscode-extension" style={{ textDecoration: 'underline' }}>extension guide</Link>.
+            The extension uses the same Rayu account and provider setup as the CLI. See the <Link href="/docs/17-vscode-extension" style={{ textDecoration: 'underline' }}>extension guide</Link>.
           </p>
         </section>
 

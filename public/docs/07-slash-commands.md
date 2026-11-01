@@ -1,14 +1,10 @@
 # 7. Slash Commands
 
-Slash commands run **inside an interactive session** (terminal or the Rayucode
+Slash commands run **inside an interactive session** (terminal or the RayuCode
 VS Code panel). Type `/` to open the command menu, start typing to filter,
 press Enter to run.
 
-> **The live list is authoritative.** The set of commands you see depends on
-> your build, your provider, and your plan — type `/help` in a session to list
-> exactly what is available right now. This page documents every command the
-> standard Rayu build ships; see [Configuration](./05-configuration.md)
-> for why some commands only appear in specific builds.
+Type `/help` in a session to list exactly what is available to you.
 
 Arguments in `[brackets]` are optional; `<>` means required.
 
@@ -47,20 +43,15 @@ Arguments in `[brackets]` are optional; `<>` means required.
 | `/effort [low\|medium\|high\|max\|auto]` | Set effort level for model usage. |
 | `/subagent_models [AGENT] [default\|show]` (aliases `model_subagent`, `subagent_model`) | Set models for all subagents or one named agent. |
 | `/webfetch_model [default\|show]` | Set the model the WebFetch tool uses. |
-| `/model_image_generation` | Set the image generation/editing model. |
-| `/model_video_generation` | Set the video generation model. |
-| `/advisor [<model>\|off]` | Configure the server-side advisor model (available only when the advisor is enabled for your provider). |
 
 ---
 
-## Modes & orchestration
+## Modes & planning
 
 | Command | Description |
 |---------|-------------|
 | `/plan [open\|description]` | Enable plan mode or view the current session plan. |
-| `/orchestrator [task]` | Enter Orchestrator mode: delegate implementation to parallel background subagents; `/normal` exits. See [Orchestrator](./12-orchestrator.md). |
-| `/normal` | Exit Orchestrator mode (return to normal mode). |
-| `/agent [list\|discover\|start\|adopt\|send\|attach …]` | Orchestrate external agent CLIs (Codex, Claude Code, OpenCode): discover, start, adopt, assign work, attach. |
+| `/agent [list\|discover\|start\|adopt\|send\|attach …]` | Manage external agent CLIs (Codex, Claude Code, OpenCode): discover, start, adopt, assign work, attach. |
 | `/ultraplan [task]` | Deep multi-agent planning: explore in parallel, weigh approaches, produce a step-by-step plan for approval — runs locally on your provider. |
 | `/ultrareview [PR]` | Deep bug-hunt on your branch: parallel review subagents find and verify bugs — runs locally on your provider. |
 | `/review` | Review a pull request. |
@@ -71,26 +62,10 @@ Arguments in `[brackets]` are optional; `<>` means required.
 
 ---
 
-## Media generation
-
-Requires the paid feature flags for image/video generation (see
-[Subscription plans](./18-subscription-plans.md)); the model source is set with
-`/model_image_generation` and `/model_video_generation`.
-
-| Command | Description |
-|---------|-------------|
-| `/generate-image [prompt]` | Generate an image from a text prompt (Rayu-hosted, NVIDIA, or Vertex Imagen). |
-| `/image-editor [prompt]` | Edit an existing image with a text prompt (NVIDIA / Vertex Imagen). |
-| `/image-video [prompt]` | Generate a video from a text prompt (Rayu-hosted, fal.ai, NVIDIA, or Vertex Veo). |
-
-See [Image & video generation](./13-image-generation.md).
-
----
-
 ## Billing & account
 
-These need a signed-in Rayu account (hosted login is on by default in published
-builds — see [API keys & credentials](./15-api-keys.md)).
+These commands need a signed-in Rayu account or a Rayu API key — see
+[API keys & credentials](./15-api-keys.md).
 
 | Command | Description |
 |---------|-------------|
@@ -99,8 +74,8 @@ builds — see [API keys & credentials](./15-api-keys.md)).
 | `/billing` | Show your current Rayu plan and upgrade on the web. |
 | `/topup` (alias `buy-credits`) | Buy additional Rayu credits (pay-as-you-go). |
 | `/usage` | Show your Rayu plan + hosted-model usage (credits & tokens). |
-| `/stats` | Show your RAYU usage statistics and activity. |
-| `/insights` | Generate a report analyzing your RAYU sessions. |
+| `/stats` | Show your Rayu usage statistics and activity. |
+| `/insights` | Generate a report analyzing your Rayu sessions. |
 
 See [Subscription plans](./18-subscription-plans.md) and
 [Credits & limits](./19-credits-and-limits.md).
@@ -111,15 +86,10 @@ See [Subscription plans](./18-subscription-plans.md) and
 
 | Command | Description |
 |---------|-------------|
-| `/telegram-bot` | Link a Telegram bot to drive this CLI remotely. |
-| `/disconnect-telegram` | Unlink the Telegram bot from this CLI session. |
-| `/telegram-remote-uninstall` | Allow or forbid `/uninstall` from Telegram removing RAYU from this machine. |
-| `/web-bridge [pair\|status\|off]` | Connect this session to Rayu Studio (studio.rayucode.com/remote) with your account or a QR code. |
+| `/web-bridge [pair\|status\|off]` | Connect this session to Rayu Studio's remote page with your account or a QR code. |
 | `/session` (alias `remote`) | Show remote session URL and QR code (remote-mode sessions only). |
 | `/ide [open]` | Manage IDE integrations and show status. |
 | `/install-github-app` | Set up Rayu GitHub Actions for a repository. |
-
-See [Telegram bot](./16-telegram-bot.md).
 
 ---
 
@@ -137,7 +107,7 @@ See [Telegram bot](./16-telegram-bot.md).
 | `/mascot` | Select which mascot the startup banner shows. |
 | `/vim` | Toggle between Vim and Normal editing modes. |
 | `/keybindings` | Open or create your keybindings configuration file. |
-| `/statusline` | Set up RAYU's status line UI. |
+| `/statusline` | Set up Rayu's status line UI. |
 | `/terminal-setup` | Install Shift+Enter / Option+Enter key binding for newlines (hidden when your terminal supports it natively). |
 | `/output-style` | Deprecated: use `/config` to change output style. |
 
@@ -161,32 +131,18 @@ See [Telegram bot](./16-telegram-bot.md).
 |---------|-------------|
 | `/skills` | List available skills. |
 | `/install-skill <owner/repo \| url \| path> [--overwrite]` | Install a skill from a GitHub repo, a SKILL.md URL, or a local path. |
-| `/plugin` (aliases `plugins`, `marketplace`) | Manage RAYU plugins. |
+| `/plugin` (aliases `plugins`, `marketplace`) | Manage Rayu plugins. |
 | `/reload-plugins` | Activate pending plugin changes in the current session. |
-| `/mcp` | Manage MCP servers (see [MCP](./08-mcp.md); also a `rayu mcp` CLI subcommand). |
-| `/rayu-plugin [install\|uninstall\|status] [claude-code\|codex\|all]` | Plug RAYU into Claude Code / Codex as an MCP server. |
 
 ---
 
-## Diagnostics & misc
+## Status & feedback
 
 | Command | Description |
 |---------|-------------|
-| `/doctor` | Diagnose and verify your RAYU installation and settings. |
+| `/doctor` | Diagnose and verify your Rayu installation and settings. |
 | `/status` | Show version, model, account, API connectivity, and tool statuses. |
 | `/feedback [report]` (alias `bug`) | Send feedback about RayuCode (bug, idea, or other). |
 | `/contact_me` | Contact the developer. |
-| `/think-back` | Your 2025 RAYU Year in Review (event-gated; may not appear in your build). `/thinkback-play` replays the animation. |
-| `/heapdump` | Dump the JS heap for debugging. |
 
----
-
-## Not commands (anymore)
-
-If you remember these from older docs or builds, they are gone:
-
-- `/collaborator_model` — replaced by `/connect`, `/model`, and `/subagent_models`.
-- `/collaborator_swarm` — renamed to `/orchestrator`.
-- `/cost` — not registered; use `/usage` (hosted) or `/status`.
-
-Next: [MCP →](./08-mcp.md)
+Next: [CLI Reference →](./06-cli-reference.md)

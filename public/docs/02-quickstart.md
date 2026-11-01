@@ -20,21 +20,21 @@ setup screen.
 The setup screen offers two ways to get a credential:
 
 1. **Sign in to Rayu — opens your browser (recommended)**
-2. **Use a Rayu API key — paste a `rayu_sk_live_…` key**
+2. **Use a Rayu API key — paste a key created at `rayucode.com/dashboard/api-keys`**
 
-Choose the first one. Rayu opens your browser at `rayucode.com/cli-login`;
-sign in (Google), approve, and the terminal finishes on its own.
+Choose the first one. Rayu opens your browser to sign in, you approve, and the
+terminal finishes on its own.
 
 You'll see:
 
-```
+```text
 Signed in to Rayu as you@example.com.
 ```
 
 What just happened:
 
-- Your session token is stored in `~/.rayu/rayu-auth.json` (owner-only, `0600`).
-  It refreshes automatically; sign out any time with `/logout`.
+- Your session is stored securely on your machine and refreshes automatically;
+  sign out any time with `/logout`.
 - If the browser doesn't open (SSH, WSL, headless machine), the sign-in link is
   printed in the terminal — copy it into any browser.
 - With a paid plan, the **Rayu hosted provider is activated automatically** —
@@ -56,23 +56,23 @@ continue. (Permission prompts for individual actions still apply — see
 
 ## 4. Pick a model
 
-```
+```text
 /model
 ```
 
 Open the picker and choose a hosted model — e.g. **DeepSeek V4 Pro** or any
 model your plan includes. You'll see the choice in the status line, like:
 
-```
+```text
 deepseek-v4-pro · Rayu
 ```
 
-The hosted catalog is live and admin-managed, so what you see is what is
+The hosted catalog is live and updated regularly, so what you see is what is
 available today — see [Models](./04-models.md).
 
 ## 5. Ask for your first task
 
-```
+```text
 > explain what this project does and list its main modules
 ```
 
@@ -120,15 +120,14 @@ Install it from the Marketplace or <https://rayucode.com/download>; see
 
 Already hold an Anthropic, OpenAI, NVIDIA, DeepSeek (or any other) API key?
 
-```
+```text
 /connect
 ```
 
 Pick the provider, paste your key, choose a model — that's it. Keys are stored
-in `~/.rayu/providers.json` (owner-only, `0600`), requests go **directly to the
-provider**, and you keep full control of billing. The full provider list, the
-`.env` auto-import, and headless environment-variable setup are documented in
-[Providers](./03-providers.md).
+securely on your machine, requests go **directly to the provider**, and you keep
+full control of billing. The full provider list, environment auto-import, and
+headless setup are documented in [Providers](./03-providers.md).
 
 One note: BYOK models use your own provider billing; Rayu plans and credits
 cover the hosted catalog — see [Credits and limits](./19-credits-and-limits.md).

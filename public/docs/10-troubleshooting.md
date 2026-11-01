@@ -1,12 +1,8 @@
 # 10. Troubleshooting
 
 First stop for any runtime problem: run `/doctor` (or `rayu doctor` from the
-shell) and check the diagnostics log.
-
-```bash
-cat ~/.rayu/diagnostics.jsonl | jq .
-RAYU_DIAGNOSTICS=1 rayu --print "hi"     # echo diagnostics to stderr
-```
+shell). It checks your installation, settings, and connectivity and reports
+what it finds.
 
 ## Installation problems
 
@@ -54,14 +50,6 @@ The download was corrupted or tampered with, and **nothing was installed**.
 Retry; if it keeps happening on the same file, report it with the printed
 expected/actual hashes.
 
-### Behind a proxy, or on an internal mirror
-
-```bash
-export HTTPS_PROXY=http://proxy.internal:3128
-export RAYU_NPM_REGISTRY=https://npm.internal/repository/npm-proxy
-curl -fsSL https://rayucode.com/install | bash
-```
-
 ### Alpine / musl, or no prebuilt runtime for my platform
 
 The installer detects musl and uses a musl Node build. If none exists for your
@@ -85,36 +73,34 @@ curl -fsSL https://rayucode.com/install | bash
 ### API Error: 404
 
 **Cause:** the selected model isn't a chat model on that endpoint, or the model
-id is wrong. Base/code/embedding/OCR models (`codegemma`, `*-embedding`,
-`*-ocr`, `starcoder`, `deplot`) return 404 on `/v1/chat/completions`.
+id is wrong. Specialized models (code completion, embedding, vision-only
+variants) can return 404 on a chat endpoint.
 
 **Fix:** switch to an instruction/chat model with `/model` (e.g.
-`meta/llama-3.3-70b-instruct`, `deepseek-chat`). You can also clear a bad saved
-choice:
+`meta/llama-3.3-70b-instruct`, `deepseek-chat`). You can also start with a
+known-good model for one run:
 
 ```bash
-# edit ~/.rayu/settings.json and set "model" to a chat model, or:
 rayu --model meta/llama-3.3-70b-instruct
 ```
 
 ### API Error: 401 / 403 (bring-your-own-key provider)
 
-**Cause:** missing/invalid API key for the active provider.
+**Cause:** missing, invalid, or expired API key for the active provider — or a
+model the provider does not grant your key access to.
 
-**Fix:** re-enter the key with `/connect`, or set the right env var
-(`RAYU_OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `NVIDIA_API_KEY` …). Confirm the
-active provider in `~/.rayu/providers.json` (`activeProvider`).
+**Fix:** re-enter the key with `/connect`, then pick the model again with
+`/model`. `/status` shows which provider is active, so check it when a key you
+set doesn't seem to be reaching the endpoint.
 
 ### 401 on Rayu-hosted models
 
-**Cause:** your sign-in is stale or expired — hosted requests are authenticated
-with the **account JWT** that `/login` stores (`~/.rayu/rayu-auth.json`), not
-with an API key. Revoked keys or plan changes have the same effect.
+**Cause:** your Rayu sign-in is stale or expired, or your plan no longer
+includes the model.
 
-**Fix:** re-run `/login` and complete the browser sign-in again. If you use a
-rayucode.com **API key** instead of an account login (the `RAYU_API_KEY`
-provider, signed up at rayucode.com), regenerate/verify that key in your
-dashboard.
+**Fix:** run `/login` and complete the browser sign-in again. If you use a Rayu
+API key instead of an account sign-in, verify or regenerate that key on the
+dashboard's API-keys page.
 
 ### "Not logged in · Run /login"
 
@@ -123,8 +109,7 @@ and no provider key.
 
 **Fix:** run `/login` (Rayu account, hosted models on a plan), or `/connect`
 to enter a provider API key. `/status` shows which provider and key source are
-actually active — check it when a key you set doesn't seem to be reaching the
-endpoint.
+actually active.
 
 ### API Error: 429
 
@@ -137,26 +122,23 @@ see [Credits & Limits](./19-credits-and-limits.md).
 
 ### "API Error: Connection error."
 
-**Cause:** the base URL is unreachable (wrong URL, offline, DNS failure, or a
-local server isn't running).
+**Cause:** the provider endpoint is unreachable — wrong base URL, no network,
+DNS failure, or a local server that isn't running.
 
-**Fix:** verify the provider's `baseURL` in `providers.json`; for `local`,
-confirm the server is up and the URL ends with the right path (usually `/v1`).
+**Fix:** check your network, then review the provider's base URL under
+**Provider setup** (or re-run `/connect`). For a local OpenAI-compatible server,
+confirm it is running and that the URL ends with the right path (usually `/v1`).
 
 ## Model behaviour
 
-### Wrong context window (e.g. shows 200k for a 1M model)
+### Wrong context window
 
-**Cause:** the model's context isn't in the known table and isn't configured.
+**Cause:** the number shown comes from the model's advertised context window,
+and some entries report a different limit than the model actually supports.
 
-**Fix:** set it — see [Models › Context windows](./04-models.md):
-
-```bash
-RAYU_CONTEXT_TOKENS=1000000 rayu
-```
-
-or add `modelContextWindows` to the provider in `providers.json`. A
-`rayu_context.unknown_model` diagnostic is logged for unknown models.
+**Fix:** choose the matching model entry with `/model`; if the gauge is already
+near the limit, run `/compact` or start a new session so the conversation stays
+inside the real window.
 
 ### `/model` or `/connect` doesn't open
 
@@ -194,32 +176,12 @@ images (pasted or returned by tools).
 `meta/llama-3.2-11b-vision-instruct` (NVIDIA) or
 `Qwen/Qwen3-VL-30B-A3B-Instruct-FP8` (Doubleword).
 
-## Building from source
-
-### Build fails: "Could not resolve '@anthropic-ai/sdk'" (or similar)
-
-**Cause:** incomplete/partial dependency install.
-
-**Fix:**
-
-```bash
-rm -rf node_modules && bun install && bun run build
-```
-
-### `tsc` reports many errors but the build/run works
-
-**Expected.** The forked source has many pre-existing type errors (implicit-any,
-missing `.d.ts` for externalized optional deps). The source of truth is
-`bun run build` + `bun test`, which are green; the Rayu-authored modules are
-type-clean.
-
-## VS Code extension (Rayucode)
+## VS Code extension (RayuCode)
 
 ### The panel stays empty / tells me to trust the workspace
 
-**Cause:** the extension refuses to run in untrusted workspaces
-(`capabilities.untrustedWorkspaces.supported = false`). The engine executes
-commands, so VS Code's workspace trust is a hard gate.
+**Cause:** the extension runs commands and edits files, so VS Code's workspace
+trust is a hard gate; the panel stays disabled in Restricted Mode.
 
 **Fix:** click **Trust Workspace** on the prompt (or run
 *Workspaces: Trust Workspace* from the Command Palette). The panel loads once
@@ -227,46 +189,27 @@ the folder is trusted.
 
 ### Sign-in never completes (the browser opens but nothing happens)
 
-**Cause:** sign-in starts a **local loopback listener**
-(`http://127.0.0.1:<port>`) and hands your browser that URL. When VS Code runs
-remotely (Remote-SSH, WSL, containers) the listener lives on the **remote**
-machine, and the local browser cannot reach it.
+**Cause:** the browser sign-in callback can't reach the machine running the
+extension. This commonly happens when VS Code runs remotely (Remote-SSH, WSL,
+containers).
 
 **Fix:**
-- Remote-SSH: OAuth sign-in is **not supported** there. In the remote terminal
-  run `/connect` and configure an API key instead — Rayucode picks up the
-  shared credentials automatically.
-- WSL/containers on your own machine: VS Code usually forwards the port for
-  you (`asExternalUri`); if the page never completes, confirm the forwarded
-  port under *Ports* in the panel, or open the printed URL from the machine
-  the server runs on.
+- Remote-SSH: account sign-in is **not supported** there. In the remote terminal
+  run `/connect` and configure an API key instead.
+- WSL/containers on your own machine: confirm the forwarded port under *Ports*
+  in the panel. If the page still never completes, switch to `/connect` with an
+  API key.
 
 ### The editor reloads or the panel dies during long sessions
 
-**Cause:** the extension runs the engine as a child process, and a runaway
-heap can take it down. By default each engine child gets a computed RAM cap
-(50% of physical RAM spread over the live sessions, 512 MB–4 GB), so the
-child OOMs alone and the next prompt auto-respawns with `--resume`.
+**Cause:** a very large conversation can exhaust the memory the background
+engine is allowed to use.
 
-**Fix:** if you hit "engine stopped unexpectedly" repeatedly on big sessions,
-raise the child heap: set `RAYU_ENGINE_MAX_OLD_SPACE_MB` (a plain integer of
-megabytes, e.g. `3072`) in your VS Code terminal environment
-(`terminal.integrated.env.*`) or the shell VS Code was launched from.
-
-## Upstream features not wired in this fork
-
-Computer Use, Claude-in-Chrome, claude.ai login (Anthropic **account** OAuth —
-the `/login` that works here signs in to your **Rayu** account), and the
-claude.ai bridge / remote-control / teleport flow are inherited code without a
-functioning backend. For remote access use [Web Bridge](./07-slash-commands.md)
-(`/web-bridge`) or the [Telegram bot](./16-telegram-bot.md) instead; for models
-use `/login` (hosted) or `/connect` (your own keys).
+**Fix:** run `/compact` or start a new session to shrink the context. The
+extension restarts the engine automatically after an unexpected stop, so a
+reload usually recovers the session.
 
 ---
 
-Still stuck? Capture the diagnostics entry and the on-screen error:
-
-```bash
-RAYU_DIAGNOSTICS=1 rayu --print --model <your-model> "hi" 2>&1 | tail -40
-tail -5 ~/.rayu/diagnostics.jsonl
-```
+Still stuck? Run `/doctor` and report the on-screen error, the command you ran,
+and what you expected to happen: `/feedback` sends it to the team.

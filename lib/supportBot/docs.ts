@@ -26,7 +26,7 @@ export interface RetrievedChunk {
 }
 
 const DOCS_DIR = path.join(process.cwd(), 'public', 'docs')
-const EXCLUDED_FILES = new Set(['README.md', 'CHANGELOG.md', 'deploy-coolify.md'])
+const EXCLUDED_FILES = new Set(['README.md', 'CHANGELOG.md'])
 const MAX_SECTION_CHARS = 1800
 const MAX_TOTAL_CHARS = 6000
 const DEFAULT_LIMIT = 5
@@ -34,7 +34,12 @@ const MIN_SCORE = 2
 const SCORE_SCALE = 30
 const MIN_BODY_CHARS = 1000
 const MAX_BODY_OCCURRENCES = 12
-const MAX_DOC_OCCURRENCES = 120
+// Whole-document matches are capped hard so a long page that repeats a term
+// hundreds of times cannot swamp section-level relevance. The cap is low
+// enough to neutralise that (the old value, 120, let `03-providers` outrank
+// `15-api-keys`), but still lets a doc that genuinely covers a topic across
+// many sections edge out a one-line cross-reference.
+const MAX_DOC_OCCURRENCES = 30
 
 /** GitHub-style heading slug, identical to the docs site. */
 function slugify(text: string): string {
@@ -289,7 +294,9 @@ export function retrieveDocs(query: string, limit: number = DEFAULT_LIMIT): Retr
 
   // Whole-document coverage, computed once per slug and added to every section
   // of that doc. This makes the doc that actually covers the topic win over a
-  // short section that merely name-drops it.
+  // short section that merely name-drops it. The boost is capped at
+  // MAX_DOC_OCCURRENCES so page-level repetition cannot dominate section-level
+  // relevance.
   const docHits = new Map<string, number>()
   const docBoost = (slug: string): number => {
     let hits = docHits.get(slug)
