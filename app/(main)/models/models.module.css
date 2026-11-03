@@ -99,3 +99,33 @@
 .table tbody tr :global(.tag){box-shadow:inset 0 0 0 1px var(--hairline-strong)}
 
 .detailTitle{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+
+/* API request example: one snippet, three languages. */
+.ex{margin-top:14px;border-radius:14px;border:1px solid var(--hairline);background:var(--canvas-soft);overflow:hidden}
+.exHead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-bottom:1px solid var(--hairline)}
+.exTabs{display:flex;gap:4px}
+.exTab{height:30px;padding:0 11px;border-radius:8px;border:1px solid transparent;background:transparent;color:var(--muted);font:500 12px/1 var(--mono);cursor:pointer}
+.exTab:hover{color:var(--ink);background:var(--hover)}
+.exTab[aria-selected="true"]{color:var(--ink);background:var(--card);border-color:var(--hairline)}
+.exCopy{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;border:1px solid var(--hairline);background:var(--card);color:var(--body);font:500 12px/1 var(--mono);cursor:pointer}
+.exCopy:hover{color:var(--ink);border-color:var(--hairline-strong)}
+.exPre{margin:0;padding:14px 16px;overflow-x:auto;font:400 12.5px/1.7 var(--mono);color:var(--ink);white-space:pre;tab-size:2}
+.exFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:9px 12px;border-top:1px solid var(--hairline);color:var(--muted);font-size:12px}
+.exFoot code{font:400 12px/1.4 var(--mono);color:var(--body)}
+.exBtn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:8px;border:1px solid var(--hairline);background:var(--card);color:var(--body);font:500 12px/1 var(--mono);cursor:pointer;white-space:nowrap}
+.exBtn:hover{color:var(--ink);border-color:var(--hairline-strong)}
+.exBtn[aria-expanded="true"]{color:var(--primary-text);border-color:var(--primary-line)}
+.exRow td{padding-top:0}
+/* Click-to-copy model id: a button that keeps the look of the text it replaces. */
+.idCopy{display:inline-flex;align-items:center;gap:4px;max-width:100%;font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left;border-radius:4px;word-break:break-all}
+.idCopy:hover{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+.idCopy:focus-visible{outline:2px solid var(--primary-line);outline-offset:2px}
+.exId{font:400 12px/1.4 var(--mono);color:var(--body);background:var(--card);border:1px solid var(--hairline);border-radius:6px;padding:2px 7px;word-break:normal}
+.exId:hover{color:var(--ink);border-color:var(--hairline-strong);text-decoration:none}
+/* Below 760px the table becomes one grid card per model; the expanded example
+   row must break out of that grid and span the full card width. */
+@media (max-width:760px){
+.table tbody tr.exRow{display:block;padding:0 18px 18px;border-bottom:1px solid var(--hairline-soft)}
+.table tbody tr.exRow:last-child{border-bottom:0}
+.exRow td{display:block;grid-column:1 / -1;padding:0}
+}

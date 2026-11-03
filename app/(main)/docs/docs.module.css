@@ -296,9 +296,30 @@
 }
 .md .link code { color: inherit; }
 
+/* Inline code is click-to-copy (model ids, API key placeholder). */
+.md :not(pre) > code.inlineCopy {
+  cursor: pointer;
+  transition: color .15s, background-color .15s, border-color .15s;
+}
+.md :not(pre) > code.inlineCopy:hover {
+  color: var(--ink);
+  background: var(--hover);
+  border-color: var(--hairline-strong);
+}
+.md :not(pre) > code.inlineCopy:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.md :not(pre) > code.inlineCopied {
+  color: var(--primary-text);
+  background: var(--primary-tint);
+  border-color: var(--primary-line);
+}
+
 /* Code blocks */
 .codeBlock { position: relative; margin: 0 0 24px; }
-.codeBlock pre {
+.codeBlock pre,
+.codeTabs .tabPanel pre {
   margin: 0;
   padding: 16px 18px;
   padding-right: 72px;
@@ -310,9 +331,37 @@
   color: var(--ink);
   tab-size: 2;
 }
-.codeBlock pre code { font: inherit; background: none; border: 0; padding: 0; white-space: pre; }
+.codeBlock pre code,
+.codeTabs .tabPanel pre code { font: inherit; background: none; border: 0; padding: 0; white-space: pre; }
 .codeBlock .copyBtn { position: absolute; top: 8px; right: 8px; }
 .lang { position: absolute; top: 15px; right: 80px; font: 500 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); pointer-events: none; }
+
+/* Tabbed code groups: Python | Node.js | cURL for one request example. */
+.codeTabs { margin: 0 0 24px; }
+.codeTabs .tabList {
+  display: flex; align-items: center; gap: 2px; overflow-x: auto;
+  padding: 4px; border: 1px solid var(--hairline); border-bottom: 0;
+  border-radius: 10px 10px 0 0; background: var(--canvas-soft);
+  scrollbar-width: none;
+}
+.codeTabs .tabList::-webkit-scrollbar { display: none; }
+.codeTabs .tab {
+  appearance: none; border: 0; background: none; cursor: pointer; white-space: nowrap;
+  padding: 6px 10px; border-radius: 7px;
+  font: 500 12px/1.2 var(--mono); letter-spacing: .02em; color: var(--muted);
+  transition: color .15s, background-color .15s, box-shadow .15s;
+}
+.codeTabs .tab:hover { color: var(--ink); }
+.codeTabs .tab[aria-selected="true"] {
+  color: var(--ink); background: var(--card);
+  box-shadow: 0 0 0 1px var(--hairline), 0 1px 2px rgba(var(--sh), .06);
+}
+.codeTabs .tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.codeTabs .tabPanel { position: relative; margin: 0; }
+.codeTabs .tabPanel pre {
+  border-top-left-radius: 0; border-top-right-radius: 0;
+}
+.codeTabs .tabPanel .copyBtn { position: absolute; top: 8px; right: 8px; }
 
 /* Tables (globals.css styles bare `table`; reset those here) */
 .tableWrap { overflow-x: auto; margin: 8px 0 28px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--card); }
@@ -396,7 +445,7 @@
   .titleRow { flex-direction: column; }
   .pager { grid-template-columns: 1fr; }
   .pager .pagerNext { grid-column: 1; }
-  .codeBlock pre { font-size: 13px; }
+  .codeBlock pre, .codeTabs .tabPanel pre { font-size: 13px; }
   .searchOverlay { padding-top: 8px; }
   .searchFoot { display: none; }
   .searchPanel { max-height: calc(100vh - 16px); }

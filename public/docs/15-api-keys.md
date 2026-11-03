@@ -34,8 +34,14 @@ billing, key management). Model traffic always goes to
 3. Choose **Generate API Key**, give it a name such as `ci-agent` or
    `production-backend`, and copy the key.
 
-The secret is shown **once**. Rayu stores only a SHA-256 hash, so a lost key
-cannot be recovered — rotate it or create a replacement instead.
+Copy the key once at creation — it is shown **once**, and Rayu stores only a
+SHA-256 hash of it. Export it in your shell:
+
+```bash
+export RAYU_API_KEY="rayu_sk_live_your_key_here"
+```
+
+A lost key cannot be recovered; rotate it or create a replacement instead.
 
 API access is a paid-plan feature. Free and Basic accounts cannot create keys;
 see [Subscription plans](./18-subscription-plans.md).
@@ -88,10 +94,10 @@ if the plan includes it.
 
 ### Example: one key, three models
 
-```bash
-export RAYU_API_KEY="rayu_sk_live_..."
+The same chat request in three languages, each selecting a different model
+with the same key. Only the `model` value changes.
 
-# Fast / inexpensive
+```bash
 curl https://gateway.rayucode.com/v1/chat/completions \
   -H "Authorization: Bearer $RAYU_API_KEY" \
   -H "Content-Type: application/json" \
@@ -99,24 +105,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
     "model": "deepseek-v4.1-flash-cloud",
     "messages": [{"role": "user", "content": "Summarize this error log."}]
   }'
+```
 
-# Long-context model, same key
-curl https://gateway.rayucode.com/v1/chat/completions \
-  -H "Authorization: Bearer $RAYU_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "model": "longcat-2.5",
-    "messages": [{"role": "user", "content": "Summarize this 400-page PDF."}]
-  }'
+```python
+import os
+from openai import OpenAI
 
-# Claude-family model, same key
-curl https://gateway.rayucode.com/v1/chat/completions \
-  -H "Authorization: Bearer $RAYU_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "model": "us.anthropic.claude-sonnet-4-6",
-    "messages": [{"role": "user", "content": "Review this design."}]
-  }'
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="longcat-2.5",
+    messages=[{"role": "user", "content": "Summarize this 400-page PDF."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "us.anthropic.claude-sonnet-4-6",
+  messages: [{ role: "user", content: "Review this design." }],
+});
+
+console.log(response.choices[0].message.content);
 ```
 
 Model ids must match an `id` from `GET /v1/models` exactly. Short aliases such
@@ -176,6 +197,8 @@ shape.
 curl https://gateway.rayucode.com/v1/models \
   -H "Authorization: Bearer $RAYU_API_KEY"
 ```
+
+The response is an OpenAI-style list:
 
 ```json
 {
@@ -260,6 +283,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -d '{"model":"longcat-2.5","messages":[{"role":"user","content":"Summarize this release note."}]}'
 ```
 
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="longcat-2.5",
+    messages=[{"role": "user", "content": "Summarize this release note."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "longcat-2.5",
+  messages: [{ role: "user", content: "Summarize this release note." }],
+});
+
+console.log(response.choices[0].message.content);
+```
+
 #### `deepseek-v4.1-flash-1017-cloud`
 
 ```bash
@@ -267,6 +323,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -H "Authorization: Bearer $RAYU_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"deepseek-v4.1-flash-1017-cloud","messages":[{"role":"user","content":"Hello!"}]}'
+```
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="deepseek-v4.1-flash-1017-cloud",
+    messages=[{"role": "user", "content": "Hello!"}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "deepseek-v4.1-flash-1017-cloud",
+  messages: [{ role: "user", content: "Hello!" }],
+});
+
+console.log(response.choices[0].message.content);
 ```
 
 #### `mistral-large-4-cloud`
@@ -278,6 +367,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -d '{"model":"mistral-large-4-cloud","messages":[{"role":"user","content":"Draft a migration plan for this schema."}]}'
 ```
 
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="mistral-large-4-cloud",
+    messages=[{"role": "user", "content": "Draft a migration plan for this schema."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "mistral-large-4-cloud",
+  messages: [{ role: "user", content: "Draft a migration plan for this schema." }],
+});
+
+console.log(response.choices[0].message.content);
+```
+
 #### `qwen3.8-flash`
 
 ```bash
@@ -285,6 +407,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -H "Authorization: Bearer $RAYU_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"qwen3.8-flash","messages":[{"role":"user","content":"Translate this changelog to English."}]}'
+```
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="qwen3.8-flash",
+    messages=[{"role": "user", "content": "Translate this changelog to English."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "qwen3.8-flash",
+  messages: [{ role: "user", content: "Translate this changelog to English." }],
+});
+
+console.log(response.choices[0].message.content);
 ```
 
 #### `minimax-m3.1-flash-cloud`
@@ -296,6 +451,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -d '{"model":"minimax-m3.1-flash-cloud","messages":[{"role":"user","content":"Extract the action items from this ticket."}]}'
 ```
 
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="minimax-m3.1-flash-cloud",
+    messages=[{"role": "user", "content": "Extract the action items from this ticket."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "minimax-m3.1-flash-cloud",
+  messages: [{ role: "user", content: "Extract the action items from this ticket." }],
+});
+
+console.log(response.choices[0].message.content);
+```
+
 #### `kimi-k3.1-pro`
 
 ```bash
@@ -303,6 +491,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -H "Authorization: Bearer $RAYU_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"kimi-k3.1-pro","messages":[{"role":"user","content":"Refactor this function for readability."}]}'
+```
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="kimi-k3.1-pro",
+    messages=[{"role": "user", "content": "Refactor this function for readability."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "kimi-k3.1-pro",
+  messages: [{ role: "user", content: "Refactor this function for readability." }],
+});
+
+console.log(response.choices[0].message.content);
 ```
 
 #### `kimi-for-coding`
@@ -314,6 +535,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -d '{"model":"kimi-for-coding","messages":[{"role":"user","content":"Find the bug in this stack trace."}]}'
 ```
 
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="kimi-for-coding",
+    messages=[{"role": "user", "content": "Find the bug in this stack trace."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "kimi-for-coding",
+  messages: [{ role: "user", content: "Find the bug in this stack trace." }],
+});
+
+console.log(response.choices[0].message.content);
+```
+
 #### `longcat-2`
 
 ```bash
@@ -321,6 +575,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -H "Authorization: Bearer $RAYU_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"longcat-2","messages":[{"role":"user","content":"Summarize this incident report."}]}'
+```
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="longcat-2",
+    messages=[{"role": "user", "content": "Summarize this incident report."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "longcat-2",
+  messages: [{ role: "user", content: "Summarize this incident report." }],
+});
+
+console.log(response.choices[0].message.content);
 ```
 
 #### `deepseek-v4.1-flash-cloud`
@@ -332,6 +619,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -d '{"model":"deepseek-v4.1-flash-cloud","messages":[{"role":"user","content":"Hello!"}]}'
 ```
 
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="deepseek-v4.1-flash-cloud",
+    messages=[{"role": "user", "content": "Hello!"}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "deepseek-v4.1-flash-cloud",
+  messages: [{ role: "user", content: "Hello!" }],
+});
+
+console.log(response.choices[0].message.content);
+```
+
 #### `glm-5.3-flash-cloud`
 
 ```bash
@@ -339,6 +659,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -H "Authorization: Bearer $RAYU_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"glm-5.3-flash-cloud","messages":[{"role":"user","content":"Explain this SQL query."}]}'
+```
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="glm-5.3-flash-cloud",
+    messages=[{"role": "user", "content": "Explain this SQL query."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "glm-5.3-flash-cloud",
+  messages: [{ role: "user", content: "Explain this SQL query." }],
+});
+
+console.log(response.choices[0].message.content);
 ```
 
 #### `glm-5.3-cloud`
@@ -350,6 +703,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -d '{"model":"glm-5.3-cloud","messages":[{"role":"user","content":"Write unit tests for this function."}]}'
 ```
 
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="glm-5.3-cloud",
+    messages=[{"role": "user", "content": "Write unit tests for this function."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "glm-5.3-cloud",
+  messages: [{ role: "user", content: "Write unit tests for this function." }],
+});
+
+console.log(response.choices[0].message.content);
+```
+
 #### `us.anthropic.claude-sonnet-4-6`
 
 ```bash
@@ -357,6 +743,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -H "Authorization: Bearer $RAYU_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"us.anthropic.claude-sonnet-4-6","messages":[{"role":"user","content":"Review this pull request."}]}'
+```
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="us.anthropic.claude-sonnet-4-6",
+    messages=[{"role": "user", "content": "Review this pull request."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "us.anthropic.claude-sonnet-4-6",
+  messages: [{ role: "user", content: "Review this pull request." }],
+});
+
+console.log(response.choices[0].message.content);
 ```
 
 #### `minimax-m3`
@@ -368,6 +787,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -d '{"model":"minimax-m3","messages":[{"role":"user","content":"Condense this meeting transcript."}]}'
 ```
 
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="minimax-m3",
+    messages=[{"role": "user", "content": "Condense this meeting transcript."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "minimax-m3",
+  messages: [{ role: "user", content: "Condense this meeting transcript." }],
+});
+
+console.log(response.choices[0].message.content);
+```
+
 #### `kimi-k2.7`
 
 ```bash
@@ -375,6 +827,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -H "Authorization: Bearer $RAYU_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"kimi-k2.7","messages":[{"role":"user","content":"Explain this diff."}]}'
+```
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="kimi-k2.7",
+    messages=[{"role": "user", "content": "Explain this diff."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "kimi-k2.7",
+  messages: [{ role: "user", content: "Explain this diff." }],
+});
+
+console.log(response.choices[0].message.content);
 ```
 
 #### `glm-5.2`
@@ -386,6 +871,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -d '{"model":"glm-5.2","messages":[{"role":"user","content":"Summarize this RFC."}]}'
 ```
 
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="glm-5.2",
+    messages=[{"role": "user", "content": "Summarize this RFC."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "glm-5.2",
+  messages: [{ role: "user", content: "Summarize this RFC." }],
+});
+
+console.log(response.choices[0].message.content);
+```
+
 #### `qwen3.8-max`
 
 ```bash
@@ -393,6 +911,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -H "Authorization: Bearer $RAYU_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"qwen3.8-max","messages":[{"role":"user","content":"Analyze this dataset schema."}]}'
+```
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="qwen3.8-max",
+    messages=[{"role": "user", "content": "Analyze this dataset schema."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "qwen3.8-max",
+  messages: [{ role: "user", content: "Analyze this dataset schema." }],
+});
+
+console.log(response.choices[0].message.content);
 ```
 
 #### `us.anthropic.claude-opus-4-6`
@@ -404,6 +955,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -d '{"model":"us.anthropic.claude-opus-4-6","messages":[{"role":"user","content":"Design a caching strategy for this service."}]}'
 ```
 
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="us.anthropic.claude-opus-4-6",
+    messages=[{"role": "user", "content": "Design a caching strategy for this service."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "us.anthropic.claude-opus-4-6",
+  messages: [{ role: "user", content: "Design a caching strategy for this service." }],
+});
+
+console.log(response.choices[0].message.content);
+```
+
 #### `poolside-laguna-s-2.1-free`
 
 ```bash
@@ -411,6 +995,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -H "Authorization: Bearer $RAYU_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"poolside-laguna-s-2.1-free","messages":[{"role":"user","content":"Complete this TypeScript function."}]}'
+```
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="poolside-laguna-s-2.1-free",
+    messages=[{"role": "user", "content": "Complete this TypeScript function."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "poolside-laguna-s-2.1-free",
+  messages: [{ role: "user", content: "Complete this TypeScript function." }],
+});
+
+console.log(response.choices[0].message.content);
 ```
 
 #### `openai-gpt-oss-20b`
@@ -422,6 +1039,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -d '{"model":"openai-gpt-oss-20b","messages":[{"role":"user","content":"Answer this support question."}]}'
 ```
 
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="openai-gpt-oss-20b",
+    messages=[{"role": "user", "content": "Answer this support question."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "openai-gpt-oss-20b",
+  messages: [{ role: "user", content: "Answer this support question." }],
+});
+
+console.log(response.choices[0].message.content);
+```
+
 #### `stepfun-ai-step-3.7-flash`
 
 ```bash
@@ -429,6 +1079,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -H "Authorization: Bearer $RAYU_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"stepfun-ai-step-3.7-flash","messages":[{"role":"user","content":"Rewrite this README section."}]}'
+```
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="stepfun-ai-step-3.7-flash",
+    messages=[{"role": "user", "content": "Rewrite this README section."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "stepfun-ai-step-3.7-flash",
+  messages: [{ role: "user", content: "Rewrite this README section." }],
+});
+
+console.log(response.choices[0].message.content);
 ```
 
 #### `openai-gpt-oss-120b`
@@ -440,6 +1123,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -d '{"model":"openai-gpt-oss-120b","messages":[{"role":"user","content":"Explain this error message."}]}'
 ```
 
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="openai-gpt-oss-120b",
+    messages=[{"role": "user", "content": "Explain this error message."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "openai-gpt-oss-120b",
+  messages: [{ role: "user", content: "Explain this error message." }],
+});
+
+console.log(response.choices[0].message.content);
+```
+
 #### `nvidia-nemotron-3-ultra-550b-a55b`
 
 ```bash
@@ -449,6 +1165,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -d '{"model":"nvidia-nemotron-3-ultra-550b-a55b","messages":[{"role":"user","content":"Summarize this legal contract."}]}'
 ```
 
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="nvidia-nemotron-3-ultra-550b-a55b",
+    messages=[{"role": "user", "content": "Summarize this legal contract."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "nvidia-nemotron-3-ultra-550b-a55b",
+  messages: [{ role: "user", content: "Summarize this legal contract." }],
+});
+
+console.log(response.choices[0].message.content);
+```
+
 #### `nvidia-nemotron-3-super-120b-a12b`
 
 ```bash
@@ -456,6 +1205,39 @@ curl https://gateway.rayucode.com/v1/chat/completions \
   -H "Authorization: Bearer $RAYU_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"model":"nvidia-nemotron-3-super-120b-a12b","messages":[{"role":"user","content":"Classify this customer feedback."}]}'
+```
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["RAYU_API_KEY"],
+    base_url="https://gateway.rayucode.com/v1",
+)
+
+response = client.chat.completions.create(
+    model="nvidia-nemotron-3-super-120b-a12b",
+    messages=[{"role": "user", "content": "Classify this customer feedback."}],
+)
+
+print(response.choices[0].message.content)
+```
+
+```ts
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com/v1",
+});
+
+const response = await client.chat.completions.create({
+  model: "nvidia-nemotron-3-super-120b-a12b",
+  messages: [{ role: "user", content: "Classify this customer feedback." }],
+});
+
+console.log(response.choices[0].message.content);
 ```
 
 Any id returned by `GET /v1/models` is valid for your key. If a row's example
@@ -506,7 +1288,19 @@ These are read-only and free.
 
 ## OpenAI SDK
 
-Point the SDK's `base_url` at the versioned gateway root:
+Point the SDK's `base_url` at the versioned gateway root. The same streaming
+request in three languages:
+
+```bash
+curl https://gateway.rayucode.com/v1/chat/completions \
+  -H "Authorization: Bearer $RAYU_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "deepseek-v4.1-flash-cloud",
+    "messages": [{"role": "user", "content": "Hello!"}],
+    "stream": true
+  }'
+```
 
 ```python
 import os
@@ -556,24 +1350,26 @@ as base64 `data:` URIs; remote `image_url` links are rejected.
 Rejected with `400`: `n` greater than `1`, `logprobs`, `top_logprobs`, `seed`,
 and `logit_bias`.
 
-```bash
-curl https://gateway.rayucode.com/v1/chat/completions \
-  -H "Authorization: Bearer $RAYU_API_KEY" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "model": "deepseek-v4.1-flash-cloud",
-    "messages": [{"role": "user", "content": "Hello!"}],
-    "stream": true
-  }'
-```
-
 Add `"stream_options": {"include_usage": true}` to receive a final usage chunk
 while streaming.
 
 ## Anthropic SDK
 
 Point the Anthropic SDK at the gateway root — the SDK appends `/v1/messages`
-itself. The SDK sends the key as `x-api-key`, which the gateway accepts.
+itself. The SDK sends the key as `x-api-key`, which the gateway accepts. The
+same request in three languages:
+
+```bash
+curl https://gateway.rayucode.com/v1/messages \
+  -H "x-api-key: $RAYU_API_KEY" \
+  -H "anthropic-version: 2023-06-01" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "model": "deepseek-v4.1-flash-cloud",
+    "max_tokens": 1024,
+    "messages": [{"role": "user", "content": "Hello!"}]
+  }'
+```
 
 ```python
 import os
@@ -593,16 +1389,21 @@ message = client.messages.create(
 print(message.content[0].text)
 ```
 
-```bash
-curl https://gateway.rayucode.com/v1/messages \
-  -H "x-api-key: $RAYU_API_KEY" \
-  -H "anthropic-version: 2023-06-01" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "model": "deepseek-v4.1-flash-cloud",
-    "max_tokens": 1024,
-    "messages": [{"role": "user", "content": "Hello!"}]
-  }'
+```ts
+import Anthropic from "@anthropic-ai/sdk";
+
+const client = new Anthropic({
+  apiKey: process.env.RAYU_API_KEY,
+  baseURL: "https://gateway.rayucode.com",
+});
+
+const message = await client.messages.create({
+  model: "deepseek-v4.1-flash-cloud",
+  max_tokens: 1024,
+  messages: [{ role: "user", content: "Hello!" }],
+});
+
+console.log(message.content[0].text);
 ```
 
 `POST /v1/messages/count_tokens` returns `{"input_tokens": N}` and is free.
