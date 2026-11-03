@@ -14,7 +14,7 @@ import {
   fmt,
   MODEL_FILTER_LABELS,
   MODEL_SORT_LABELS,
-  pickRoles,
+  pickAgentRoles,
   priceLabel,
   type HomeData,
   type HomeModel,
@@ -38,14 +38,14 @@ const TASK_STATE = {
 
 /** Board rows name real models from the live catalog, so they follow admin changes. */
 function boardRows(models: HomeModel[]): Task[][] {
-  const { planner, cheapest } = pickRoles(models)
-  const mid = models.find((m) => m.id !== planner.id && m.id !== cheapest.id) ?? cheapest
+  const { main, subagent } = pickAgentRoles(models)
+  const mid = models.find((m) => m.id !== main.id && m.id !== subagent.id) ?? subagent
   const cr = (m: HomeModel, i: number, o: number) => `${m.name} · ${fmt(Math.max(1, cost(m, i, o)))} cr`
   return [
-    [['done', 'Fix token refresh', cr(cheapest, 20_000, 3_000)], ['run', 'Add rate limiter', planner.name], ['rev', 'Refactor billing query', cr(mid, 15_000, 3_000)], ['done', 'Upgrade worker', cr(cheapest, 28_000, 4_000)], ['grep', 'Find dead exports', mid.name]],
-    [['plan', 'Migrate auth to sessions', planner.name], ['done', 'Retry webhooks', cr(cheapest, 20_000, 3_000)], ['rev', 'Tune cache headers', cr(planner, 20_000, 4_000)], ['done', 'Rename user fields', cr(cheapest, 10_000, 2_000)]],
-    [['run', 'Write e2e for checkout', cheapest.name], ['done', 'Split utils module', cr(mid, 14_000, 2_000)], ['grep', 'Trace slow query', mid.name], ['rev', 'Audit log export', cr(planner, 48_000, 8_000)], ['done', 'Bump Next.js', cr(cheapest, 18_000, 3_000)]],
-    [['done', 'Fix KHQR callback', cr(mid, 24_000, 4_000)], ['plan', 'Design plan limits', planner.name], ['done', 'Typecheck admin pages', cr(cheapest, 12_000, 2_000)], ['run', 'Sandbox resume fix', mid.name]],
+    [['done', 'Fix token refresh', cr(subagent, 20_000, 3_000)], ['run', 'Add rate limiter', main.name], ['rev', 'Refactor billing query', cr(mid, 15_000, 3_000)], ['done', 'Upgrade worker', cr(subagent, 28_000, 4_000)], ['grep', 'Find dead exports', mid.name]],
+    [['plan', 'Migrate auth to sessions', main.name], ['done', 'Retry webhooks', cr(subagent, 20_000, 3_000)], ['rev', 'Tune cache headers', cr(main, 20_000, 4_000)], ['done', 'Rename user fields', cr(subagent, 10_000, 2_000)]],
+    [['run', 'Write e2e for checkout', subagent.name], ['done', 'Split utils module', cr(mid, 14_000, 2_000)], ['grep', 'Trace slow query', mid.name], ['rev', 'Audit log export', cr(main, 48_000, 8_000)], ['done', 'Bump Next.js', cr(subagent, 18_000, 3_000)]],
+    [['done', 'Fix KHQR callback', cr(mid, 24_000, 4_000)], ['plan', 'Design plan limits', main.name], ['done', 'Typecheck admin pages', cr(subagent, 12_000, 2_000)], ['run', 'Sandbox resume fix', mid.name]],
   ]
 }
 
@@ -133,7 +133,7 @@ export default function HomePage({ data }: { data: HomeData }) {
     setTimeout(() => setCopied(false), 1200)
   }, [])
 
-  const { planner, cheapest } = pickRoles(models)
+  const { main, subagent } = pickAgentRoles(models)
   const rows = boardRows(models)
   const ringNames = models.slice(0, 9).map((m) => m.name)
   const paid = plans.filter((p) => p.priceCents > 0)
@@ -155,8 +155,9 @@ export default function HomePage({ data }: { data: HomeData }) {
           <div className="hero-copy">
             <h1 className="d-mega hook">Assign a model to <em className="s">each</em> job your coding agent does.</h1>
             <p className="lead">
-              Rayu Code is an AI coding agent for your terminal and VS Code. Plan with {planner.name}, hand the edits to {cheapest.name}, and pay
-              from one credit balance{cheapestPaid ? `, from ${priceLabel(cheapestPaid)} a month` : ''}. Or bring your own keys for 30+ providers.
+              Rayu Code is an AI coding agent for your terminal and VS Code. Put {main.name} in charge with <code>/model</code>, hand the edits to{' '}
+              {subagent.name} with <code>/subagent_model</code>, and pay from one credit balance
+              {cheapestPaid ? `, from ${priceLabel(cheapestPaid)} a month` : ''}. Or bring your own keys for 30+ providers.
             </p>
             <div className="hero-ctas">
               <Link className="hbtn hbtn-ink" href="/download">Install Rayu</Link>
@@ -277,7 +278,7 @@ export default function HomePage({ data }: { data: HomeData }) {
               <g fill="currentColor" stroke="none"><circle cx="100" cy="700" r="3" /><circle cx="120" cy="1100" r="3" /><circle cx="1220" cy="820" r="3" /><circle cx="1240" cy="1300" r="3" /></g>
             </svg>
             <div className="spine"><i style={{ height: `${fill * 100}%` }} /></div>
-            {STEPS(models, cheapest, planner).map((s, k) => (
+            {STEPS(models, subagent, main).map((s, k) => (
               <div className={`step ${k % 2 ? 'l' : 'r'}${lit[k] ? ' on' : ''}`} key={s.title}>
                 <span className="node">0{k + 1}</span>
                 <div className="slot">
@@ -315,7 +316,7 @@ export default function HomePage({ data }: { data: HomeData }) {
             <div className="uc-stage rv">
               <div className={`scene${tab === 0 ? ' on' : ''}`} id="sc0" role="tabpanel">
                 <div className="win" style={{ width: '62%' }}>
-                  <div className="wh"><Image className="logo" src="/rayu-fox.png" width={20} height={20} alt="" />Orchestrator<span className="tag">{planner.name}</span></div>
+                  <div className="wh"><Image className="logo" src="/rayu-fox.png" width={20} height={20} alt="" />Orchestrator<span className="tag">{main.name}</span></div>
                   <div className="wb">
                     <div className="plan-li"><b>1</b>Move rate limits into middleware</div>
                     <div className="plan-li"><b>2</b>Update 3 route files to use it</div>
@@ -323,15 +324,15 @@ export default function HomePage({ data }: { data: HomeData }) {
                   </div>
                 </div>
                 <div className="win" style={{ width: '66%', margin: '22px 0 0 auto' }}>
-                  <div className="wh">Subagents<span className="tag g">{cheapest.name} × 3</span></div>
+                  <div className="wh">Subagents<span className="tag g">{subagent.name} × 3</span></div>
                   <div className="wb">
                     {[['routes/orders.ts', 70_000, 9_000], ['routes/users.ts', 62_000, 8_000]].map(([f, i, o]) => (
-                      <div className="worker" key={f as string}><span className="ok-ic"><Glyph kind="check" size={10} /></span>{f}<span className="m">{fmt(cost(cheapest, i as number, o as number))} cr</span></div>
+                      <div className="worker" key={f as string}><span className="ok-ic"><Glyph kind="check" size={10} /></span>{f}<span className="m">{fmt(cost(subagent, i as number, o as number))} cr</span></div>
                     ))}
                     <div className="worker"><span className="spin" />routes/payments.ts<span className="m">running</span></div>
                     <div className="total">
-                      <span>Plan {fmt(cost(planner, 60_000, 8_000))} cr · Edits {fmt(cost(cheapest, 220_000, 30_000))} cr</span>
-                      <span>{fmt(cost(planner, 60_000, 8_000) + cost(cheapest, 220_000, 30_000))} cr</span>
+                      <span>Plan {fmt(cost(main, 60_000, 8_000))} cr · Edits {fmt(cost(subagent, 220_000, 30_000))} cr</span>
+                      <span>{fmt(cost(main, 60_000, 8_000) + cost(subagent, 220_000, 30_000))} cr</span>
                     </div>
                   </div>
                 </div>
@@ -377,7 +378,7 @@ export default function HomePage({ data }: { data: HomeData }) {
             <div className="stop now rv">
               <span className="pin">{version} · Now</span>
               <div className="rcard">
-                <div className="frame"><div className="fwin"><div className="fh"><i /><i /><i />Terminal</div><div className="fb"><span className="g">$</span> rayu<br />› /model {cheapest.id}<br /><span className="g">✓</span> switched</div></div></div>
+                <div className="frame"><div className="fwin"><div className="fh"><i /><i /><i />Terminal</div><div className="fb"><span className="g">$</span> rayu<br />› /model {main.id}<br />› /subagent_model {subagent.id}<br /><span className="g">✓</span> main {main.name} · subagents {subagent.name}</div></div></div>
                 <h3>CLI and VS Code</h3>
                 <p>Run Rayu in any terminal or inside VS Code. Both use one engine and one account.</p>
                 <div className="tags"><span className="tag g">Available</span></div>
@@ -469,7 +470,7 @@ export default function HomePage({ data }: { data: HomeData }) {
           </div>
           <div className="faq-list rv">
             <details open><summary>Which models can I use?<span className="pm" /></summary><p>Signed in on a paid plan, you get Rayu&rsquo;s hosted catalog: {models.map((m) => m.name).join(', ')}. The list updates live. With your own keys you can also use Anthropic, OpenAI, Gemini, OpenRouter and about 30 other providers.</p></details>
-            <details><summary>How do I give each job its own model?<span className="pm" /></summary><p>Use <code>/model</code> to set the main model, <code>/subagent_models</code> to put subagents on a different one, and <code>/orchestrator</code> to have the main agent plan and delegate the work.</p></details>
+            <details><summary>How do I give each job its own model?<span className="pm" /></summary><p>Use <code>/model</code> to set the main model, <code>/subagent_model</code> to put subagents on a different one, and <code>/orchestrator</code> to have the main agent plan and delegate the work.</p></details>
             <details><summary>How do credits work?<span className="pm" /></summary><p>Each hosted model charges credits per million tokens at its own rate, and cache reads cost about a tenth of fresh input. Plan credits are used first, then any top-up credits. Plan credits renew monthly; top-up credits never expire.</p></details>
             <details><summary>Can I use my own keys or local models?<span className="pm" /></summary><p>Yes, on every plan including Free. Run <code>/connect</code> to add a provider key, or point Rayu at Ollama, LM Studio or vLLM. That traffic goes straight to the provider and uses no Rayu credits.</p></details>
             <details><summary>How do I pay?<span className="pm" /></summary><p>By card, or by QR with Bakong KHQR in Cambodia. Run <code>/topup</code> in the CLI, or open billing on rayucode.com.</p></details>
@@ -504,7 +505,7 @@ function longest(models: HomeModel[]) {
 }
 
 const WAYS = [
-  { title: 'Plan big, edit cheap', glyph: 'dots' as const, body: <>Run <code>/orchestrator</code> and the main agent plans the work, then hands each piece to a subagent. Put those subagents on a cheaper model with <code>/subagent_models</code>.</> },
+  { title: 'Plan big, edit cheap', glyph: 'dots' as const, body: <>Run <code>/orchestrator</code> and the main agent plans the work, then hands each piece to a subagent. Put those subagents on a cheaper model with <code>/subagent_model</code>.</> },
   { title: 'Read the whole repo', glyph: 'cross' as const, body: <>Point a long-context model at the entire codebase when you need an answer that spans hundreds of files, then hand the fix to whichever model fits.</> },
   { title: 'Drive it from the browser', glyph: 'ring' as const, body: <>Run <code>/web-bridge</code> in a terminal or VS Code session and control it from Rayu Studio in any browser. Approve tool calls from wherever you are.</> },
 ]
@@ -521,8 +522,8 @@ function Stars({ n }: { n: number }) {
   )
 }
 
-function STEPS(models: HomeModel[], cheapest: HomeModel, planner: HomeModel) {
-  const picks = [planner, ...models.filter((m) => m.id !== planner.id && m.id !== cheapest.id).slice(0, 2), cheapest]
+function STEPS(models: HomeModel[], subagent: HomeModel, main: HomeModel) {
+  const picks = [main, ...models.filter((m) => m.id !== main.id && m.id !== subagent.id).slice(0, 2), subagent]
   return [
     {
       title: 'Install the CLI',
@@ -536,13 +537,13 @@ function STEPS(models: HomeModel[], cheapest: HomeModel, planner: HomeModel) {
     },
     {
       title: 'Assign a model per job',
-      body: <>Set the main model with <code>/model</code> and the subagents with <code>/subagent_models</code>. Every hosted model draws from the same credits.</>,
-      art: <div className="mini"><div className="mh"><i /><i /><i />/model</div><div style={{ padding: '6px 0' }}>{picks.map((m) => <div className={`mrow${m.id === cheapest.id ? ' on' : ''}`} key={m.id}><span className="rd" />{m.name}<em>{fmt(m.inp)} · {fmt(m.out)}</em></div>)}</div></div>,
+      body: <>Set the main model with <code>/model</code> and the subagents with <code>/subagent_model</code>. Every hosted model draws from the same credits.</>,
+      art: <div className="mini"><div className="mh"><i /><i /><i />/model</div><div style={{ padding: '6px 0' }}>{picks.map((m) => <div className={`mrow${m.id === subagent.id ? ' on' : ''}`} key={m.id}><span className="rd" />{m.name}<em>{fmt(m.inp)} · {fmt(m.out)}</em></div>)}</div></div>,
     },
     {
       title: 'Review and ship',
       body: <>The agent edits, runs your tests and shows the diff before anything lands. Check what it cost with <code>/usage</code>.</>,
-      art: <div className="mini"><div className="mh"><i /><i /><i />src/auth/refresh.ts</div><div className="mb diff"><div className="d">- return now &gt; exp</div><div className="a">+ const drift = 60_000</div><div className="a">+ return now &gt; exp + drift</div><div style={{ marginTop: 6 }}><span className="g">✓</span> 18/18 tests pass · {fmt(Math.max(1, cost(cheapest, 22_000, 4_000)))} credits</div></div></div>,
+      art: <div className="mini"><div className="mh"><i /><i /><i />src/auth/refresh.ts</div><div className="mb diff"><div className="d">- return now &gt; exp</div><div className="a">+ const drift = 60_000</div><div className="a">+ return now &gt; exp + drift</div><div style={{ marginTop: 6 }}><span className="g">✓</span> 18/18 tests pass · {fmt(Math.max(1, cost(subagent, 22_000, 4_000)))} credits</div></div></div>,
     },
   ]
 }

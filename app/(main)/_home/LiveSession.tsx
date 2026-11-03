@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Glyph from './Glyph'
-import { cost, fmt, pickRoles, type HomeModel } from './data'
+import { cost, fmt, pickAgentRoles, type HomeModel } from './data'
 import { ArrowUp, ChartColumn, ChevronUp, Cpu, MessagesSquare, Plus, RotateCcw } from 'lucide-react'
 
 /**
@@ -29,12 +29,12 @@ type Line =
 const PROMPT = '/orchestrator add rate limiting to the API and cover it with tests'
 
 export default function LiveSession({ models }: { models: HomeModel[] }) {
-  const { planner, cheapest } = pickRoles(models)
-  const [editId, setEditId] = useState(cheapest.id)
+  const { main, subagent } = pickAgentRoles(models)
+  const [editId, setEditId] = useState(subagent.id)
   const [lines, setLines] = useState<Line[]>([])
   const [typed, setTyped] = useState('')
   const [spent, setSpent] = useState(0)
-  const [chip, setChip] = useState(planner)
+  const [chip, setChip] = useState(main)
   const [open, setOpen] = useState(false)
   const [bars, setBars] = useState(false)
   const run = useRef(0)
@@ -47,10 +47,10 @@ export default function LiveSession({ models }: { models: HomeModel[] }) {
       const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
       const alive = () => my === run.current
       const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, reduced ? 0 : ms))
-      const editor = models.find((m) => m.id === editorId) ?? cheapest
-      const planCost = cost(planner, PLAN.i, PLAN.o)
+      const editor = models.find((m) => m.id === editorId) ?? subagent
+      const planCost = cost(main, PLAN.i, PLAN.o)
       const editCost = cost(editor, EDIT.i, EDIT.o)
-      const allCost = cost(planner, PLAN.i + EDIT.i, PLAN.o + EDIT.o)
+      const allCost = cost(main, PLAN.i + EDIT.i, PLAN.o + EDIT.o)
       const push = (l: Line) => alive() && setLines((xs) => [...xs, l])
       const tick = async (from: number, to: number, ms: number) => {
         const steps = reduced ? 1 : 18
@@ -61,12 +61,12 @@ export default function LiveSession({ models }: { models: HomeModel[] }) {
         }
       }
 
-      setLines([]); setSpent(0); setBars(false); setChip(planner)
+      setLines([]); setSpent(0); setBars(false); setChip(main)
       if (reduced) setTyped(PROMPT)
       else for (let k = 1; k <= PROMPT.length; k++) { if (!alive()) return; setTyped(PROMPT.slice(0, k)); await sleep(18) }
       if (!alive()) return
       push({ k: 'prompt', text: PROMPT }); setTyped('')
-      await sleep(350); push({ k: 'who', name: planner.name })
+      await sleep(350); push({ k: 'who', name: main.name })
       await sleep(500); push({ k: 'step', pill: 'p-think', label: 'Thinking', body: 'Read 6 files, planned 3 steps' })
       await sleep(450); push({ k: 'plan' })
       await tick(0, planCost, 700); if (!alive()) return
@@ -78,18 +78,18 @@ export default function LiveSession({ models }: { models: HomeModel[] }) {
       await sleep(520); push({ k: 'step', pill: 'p-done', label: 'Done', body: '24/24 tests pass' })
       await tick(planCost + editCost * 0.7, planCost + editCost, 450); if (!alive()) return
       await sleep(380)
-      push({ k: 'receipt', plan: planCost, edit: editCost, all: allCost, planner: planner.name, editor: editor.name })
+      push({ k: 'receipt', plan: planCost, edit: editCost, all: allCost, planner: main.name, editor: editor.name })
       requestAnimationFrame(() => alive() && setBars(true))
     },
-    [models, planner, cheapest],
+    [models, main, subagent],
   )
 
   useEffect(() => {
     const runs = run
-    void play(cheapest.id)
+    void play(subagent.id)
     // Bumping the counter makes any in-flight script stop at its next step.
     return () => { runs.current++ }
-  }, [play, cheapest.id])
+  }, [play, subagent.id])
 
   useEffect(() => {
     if (!open) return
@@ -105,10 +105,17 @@ export default function LiveSession({ models }: { models: HomeModel[] }) {
 
   const choose = (id: string) => { setEditId(id); setOpen(false); void play(id) }
   const balance = START_BALANCE - spent
-  const isPremium = (m: HomeModel) => m.id === planner.id
+  const isPremium = (m: HomeModel) => m.id === main.id
+  // The true cheapest model, which is NOT necessarily the subagent default:
+  // several free models tie at 0 credits, while the recommended subagent is a
+  // small PAID model the demo can actually assign work to.
+  const cheapestModel = models.reduce(
+    (cheapest, m) => (cost(m, 1, 1) < cost(cheapest, 1, 1) ? m : cheapest),
+    models[0],
+  )
 
   return (
-    <div className="app" aria-label={`A Rayu Code session in Orchestrator mode: ${planner.name} plans, cheaper subagents do the edits, and a receipt shows the cost`}>
+    <div className="app" aria-label={`A Rayu Code session in Orchestrator mode: ${main.name} plans, cheaper subagents do the edits, and a receipt shows the cost`}>
       <div className="app-top">
         <i /><i /><i /><span className="ttl">Rayu Code · shop-api</span>
         <button className="replay" type="button" onClick={() => void play(editId)}>
@@ -168,7 +175,8 @@ export default function LiveSession({ models }: { models: HomeModel[] }) {
                   <span className="nm">{m.name}<small>{m.id}</small></span>
                   <span className="pr">
                     {fmt(m.inp)} · {fmt(m.out)}
-                    {m.id === cheapest.id && <span className="tag g">Lowest cost</span>}
+                    {m.id === subagent.id && <span className="tag g">Subagent default</span>}
+                    {m.id === cheapestModel.id && <span className="tag">Lowest cost</span>}
                   </span>
                 </button>
               ))}
@@ -202,7 +210,7 @@ function SessionLine({ line, bars }: { line: Line; bars: boolean }) {
         </ol>
       )
     case 'handoff':
-      return <div className="handoff"><span>/subagent_models {line.id}</span><i /><b>3 subagents</b></div>
+      return <div className="handoff"><span>/subagent_model {line.id}</span><i /><b>3 subagents</b></div>
     case 'receipt': {
       const total = line.plan + line.edit
       const saved = Math.max(0, 1 - total / line.all)

@@ -176,9 +176,56 @@ export function priceLabel(cents: number): string {
   return d % 1 === 0 ? `$${d}` : `$${d.toFixed(2)}`
 }
 
-/** The most expensive model plans; the cheapest does the edits. */
-export function pickRoles(models: HomeModel[]) {
-  const byCost = [...models].sort((a, b) => cost(b, 1, 1) - cost(a, 1, 1))
-  return { planner: byCost[0], cheapest: byCost[byCost.length - 1] }
+/**
+ * The two roles the site demonstrates: a strong model plans (the MAIN agent)
+ * and a small, fast model does the bulk editing (the SUBAGENT).
+ *
+ * The ids are preferences, not requirements. The demo copy names them, so a
+ * retired or renamed id must degrade to "the priciest / the cheapest model in
+ * the catalog" rather than leave the hero referring to a model nobody can pick.
+ * Order matters: the first id present in the live catalog wins.
+ */
+const PREFERRED_MAIN = [
+  'claude-opus-5.5',
+  'us.anthropic.claude-opus-4-6',
+  'claude-opus-4.8',
+  'claude-sonnet-5.5',
+]
+
+const PREFERRED_SUBAGENT = [
+  'deepseek-v4.1-flash-1017-cloud',
+  'deepseek-v4.1-flash-cloud',
+  'qwen3.8-flash',
+  'minimax-m3.1-flash-cloud',
+]
+
+export interface AgentRoles {
+  /** The model that plans and reviews — `/model`. */
+  main: HomeModel
+  /** The model the spawned agents run on — `/subagent_model`. */
+  subagent: HomeModel
+}
+
+/**
+ * Picks the main agent and the subagent.
+ *
+ * Deliberately NOT "most expensive plans, cheapest edits": the cheapest models
+ * are free-tier models that a paying visitor may not have, and a demo that
+ * assigns work to a model the viewer cannot select is misleading. The preferred
+ * ids are the strong/cheap pairing the product actually recommends.
+ */
+export function pickAgentRoles(models: HomeModel[]): AgentRoles {
+  const byId = new Map(models.map((m) => [m.id, m]))
+  const expensiveFirst = [...models].sort((a, b) => cost(b, 1, 1) - cost(a, 1, 1))
+  const cheapestFirst = [...expensiveFirst].reverse()
+
+  const main =
+    PREFERRED_MAIN.map((id) => byId.get(id)).find(Boolean) ?? expensiveFirst[0] ?? models[0]
+  const subagent =
+    PREFERRED_SUBAGENT.map((id) => byId.get(id)).find((m) => !!m && m.id !== main.id) ??
+    cheapestFirst.find((m) => m.id !== main.id) ??
+    main
+
+  return { main, subagent }
 }
 
