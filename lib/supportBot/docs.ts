@@ -270,13 +270,35 @@ function bodyOccurrences(
   return hits
 }
 
+/**
+ * Identifier-like terms in a question: `api_key_rpm_limit`, `deepseek-v4.1`,
+ * `429`. Tokenizing splits these into generic words, which a short section full
+ * of "API key" can then win on — while the one section that actually names the
+ * identifier is the answer. Matching the whole identifier restores that signal.
+ */
+const IDENTIFIER_RE = /[a-z0-9]+(?:[._-][a-z0-9]+)+|\d{3}/g
+
+function identifierBonus(sectionLower: string, phrase: string): number {
+  let bonus = 0
+  for (const term of new Set(phrase.match(IDENTIFIER_RE) ?? [])) {
+    if (term.length >= 4 && sectionLower.includes(term)) bonus += 8
+  }
+  return Math.min(bonus, 16)
+}
+
 function scoreSection(section: Section, queryTokens: string[], phrase: string): number {
   if (!queryTokens.length) return 0
   const heading = distinctMatches(queryTokens, section.headingTokens)
   const title = distinctMatches(queryTokens, section.titleTokens)
   const body = bodyOccurrences(queryTokens, section.bodyTokens)
-  const phraseBonus = phrase.length >= 3 && section.lower.includes(phrase) ? 2 : 0
-  const raw = 3 * heading + 2 * title + body + phraseBonus
+  // An exact phrase hit is a much stronger signal than loose token-prefix overlap:
+  // "deepseek-v4-flash" appearing verbatim in a section means that section is
+  // about that model, while "deepseek"/"v4"/"flash" separately match dozens of
+  // catalog rows. Weighted high enough to put the canonical page (e.g. 04-models
+  // for a model id) ahead of a reference page that merely lists every model id.
+  const phraseBonus = phrase.length >= 3 && section.lower.includes(phrase) ? 10 : 0
+  const raw =
+    3 * heading + 2 * title + body + phraseBonus + identifierBonus(section.lower, phrase)
   if (raw === 0) return 0
   // Normalise by section length so a long page cannot win on sheer volume,
   // while a floor keeps tiny link-stub sections from dominating.

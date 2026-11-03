@@ -6,6 +6,7 @@ import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
   ArrowUp,
+  Braces,
   Code2,
   Cpu,
   CreditCard,
@@ -43,6 +44,8 @@ const GREETING =
  */
 const SUGGESTIONS: { label: string; text: string; icon: typeof KeyRound }[] = [
   { label: 'Create an API key', text: 'How do I create an API key?', icon: KeyRound },
+  { label: 'Call the API', text: 'How do I call the Rayu API from my own code?', icon: Braces },
+  { label: 'One key, many models', text: 'Can one API key use multiple models?', icon: Cpu },
   { label: 'Install the CLI', text: 'How do I install the CLI?', icon: Terminal },
   { label: 'VS Code extension', text: 'How do I install the VS Code extension?', icon: Code2 },
   { label: 'Hosted vs BYOK', text: 'Hosted vs BYOK — what is the difference?', icon: Repeat2 },

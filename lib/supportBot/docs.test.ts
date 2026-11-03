@@ -25,6 +25,30 @@ describe('retrieveDocs', () => {
     expect(chunks[0].slug).toBe('04-models')
   })
 
+  it('finds the programmatic API section when asked to call it from code', () => {
+    const chunks = retrieveDocs('How do I call the Rayu API from my own code?')
+    expect(chunks.length).toBeGreaterThan(0)
+    expect(chunks[0].slug).toBe('15-api-keys')
+    expect(chunks[0].id).toBe('call-rayu-from-your-own-code')
+  })
+
+  it('finds the one-key-many-models section for a multi-model question', () => {
+    const chunks = retrieveDocs('Can one API key use multiple models?')
+    expect(chunks[0].slug).toBe('15-api-keys')
+    expect(chunks[0].id).toBe('one-key-many-models')
+  })
+
+  it('finds the 429 reason table when the question names a reason code', () => {
+    const chunks = retrieveDocs('What does error 429 api_key_rpm_limit mean?')
+    expect(chunks[0].slug).toBe('15-api-keys')
+    expect(chunks[0].id).toBe('429-limit-reasons')
+  })
+
+  it('links a model id to its own runnable example', () => {
+    const chunks = retrieveDocs('deepseek-v4.1-flash-cloud example', 4)
+    expect(chunks.some((c) => c.url === '/docs/15-api-keys#deepseek-v41-flash-cloud')).toBe(true)
+  })
+
   it('returns nothing for unrelated queries', () => {
     expect(retrieveDocs('best pizza in Phnom Penh')).toEqual([])
   })

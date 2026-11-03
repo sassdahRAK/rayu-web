@@ -30,7 +30,11 @@ itself when you sign in:
 - On the Free plan the hosted provider is visible but its models are gated —
   using one shows an upgrade prompt.
 
-### Using Rayu with an API key instead of a login
+### Using a Rayu API key in the CLI (instead of a login)
+
+This section is about signing the **CLI** in. To call Rayu models from your own
+code instead, see [API keys and the Rayu API](./15-api-keys.md) — same key, but
+a different base URL and request shape.
 
 For headless or CI use you can skip the browser sign-in and paste a Rayu **API
 key** (created at `rayucode.com/dashboard/api-keys`):
