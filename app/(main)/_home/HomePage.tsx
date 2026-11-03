@@ -7,7 +7,20 @@ import Glyph from './Glyph'
 import LiveSession from './LiveSession'
 import BrandMark from '../components/BrandMark'
 import ModelApiExample from '../components/ModelApiExample'
-import { cost, ctxLabel, fmt, pickRoles, priceLabel, spread, type HomeData, type HomeModel } from './data'
+import {
+  arrangeModels,
+  cost,
+  ctxLabel,
+  fmt,
+  MODEL_FILTER_LABELS,
+  MODEL_SORT_LABELS,
+  pickRoles,
+  priceLabel,
+  type HomeData,
+  type HomeModel,
+  type ModelFilter,
+  type ModelSort,
+} from './data'
 import './home.css'
 
 const INSTALL_CMD = 'curl -fsSL https://rayucode.com/install | bash'
@@ -60,21 +73,38 @@ export default function HomePage({ data }: { data: HomeData }) {
   }, [])
 
   /* price race */
-  const lanes = spread(models, 6)
   const [size, setSize] = useState(0)
   const [raced, setRaced] = useState(false)
   const raceRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = raceRef.current
     if (!el) return
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setRaced(true); io.disconnect() } }, { threshold: 0.3 })
+    // A low threshold because this element is as tall as the catalog: a
+    // ratio-based threshold can never be met once the list outgrows the
+    // viewport, and the bars would stay at zero width.
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setRaced(true); io.disconnect() } }, { threshold: 0.05 })
     io.observe(el)
     return () => io.disconnect()
   }, [])
   const job = SIZES[size]
+
+  /* filters + sort: default is the API's own order (sortOrder ASC, id ASC) */
+  const [filters, setFilters] = useState<ModelFilter[]>([])
+  const [sort, setSort] = useState<ModelSort>('catalog')
+  const toggleFilter = (filter: ModelFilter) =>
+    setFilters((current) => (current.includes(filter) ? current.filter((f) => f !== filter) : [...current, filter]))
+
+  // EVERY hosted model that passes the capability chips. With no chips and the
+  // default sort this is exactly the API's order, so the section, `/models` and
+  // `GET /api/models` agree; sorting by credits prices the job the visitor has
+  // selected rather than an abstract 1-token request.
+  const lanes = arrangeModels(models, filters, sort, job)
   const vals = lanes.map((m) => cost(m, job.i, job.o))
   const max = Math.max(...vals)
   const min = Math.min(...vals)
+  // One "best" lane, not every free model: several models tie at 0 credits, and
+  // highlighting all of them turns the card into a wall of green.
+  const bestIndex = vals.indexOf(min)
   const [openModel, setOpenModel] = useState<string | null>(null)
 
   /* ways to work: tabs auto-advance, pause on hover */
@@ -169,12 +199,45 @@ export default function HomePage({ data }: { data: HomeData }) {
                   <button key={s.label} type="button" aria-pressed={k === size} onClick={() => setSize(k)}>{s.label}</button>
                 ))}
               </div>
-              <span className="race-meta">{fmt(job.i / 1000)}k tokens in · {fmt(job.o / 1000)}k out</span>
+              <span className="race-meta">{lanes.length} models · {fmt(job.i / 1000)}k tokens in · {fmt(job.o / 1000)}k out</span>
             </div>
+
+            <div className="race-tools">
+              <div className="chips" role="group" aria-label="Filter by capability">
+                {(Object.keys(MODEL_FILTER_LABELS) as ModelFilter[]).map((filter) => (
+                  <button
+                    key={filter}
+                    type="button"
+                    aria-pressed={filters.includes(filter)}
+                    onClick={() => toggleFilter(filter)}
+                  >
+                    {MODEL_FILTER_LABELS[filter]}
+                  </button>
+                ))}
+                {filters.length > 0 && (
+                  <button type="button" className="clear" onClick={() => setFilters([])}>Clear</button>
+                )}
+              </div>
+              <label className="sort">
+                <span>Sort</span>
+                <select value={sort} onChange={(e) => setSort(e.target.value as ModelSort)} aria-label="Sort models">
+                  {(Object.keys(MODEL_SORT_LABELS) as ModelSort[]).map((value) => (
+                    <option key={value} value={value}>{MODEL_SORT_LABELS[value]}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {lanes.length === 0 ? (
+              <p className="race-empty">
+                No hosted model matches {filters.map((f) => MODEL_FILTER_LABELS[f]).join(' + ')}.{' '}
+                <button type="button" className="lane-api" onClick={() => setFilters([])}>Clear filters</button>
+              </p>
+            ) : (
             <div className="lanes">
               {lanes.map((m, k) => (
                 <Fragment key={m.id}>
-                  <div className={`lane${vals[k] === min ? ' best' : ''}`}>
+                  <div className={`lane${k === bestIndex ? ' best' : ''}`}>
                     <span className="nm">
                       <span className="nm-row"><BrandMark of={m.id} />{m.name}</span>
                       <small>{[ctxLabel(m.ctx), `${fmt(m.inp)} · ${fmt(m.out)} per 1M`].filter(Boolean).join(' · ')}</small>
@@ -191,6 +254,7 @@ export default function HomePage({ data }: { data: HomeData }) {
                 </Fragment>
               ))}
             </div>
+            )}
             <div className="race-note">
               <span className="small">{usingDefaults ? 'Default rates shown; the live catalog is unavailable right now.' : 'Live catalog rates.'} Before cache discounts; cache reads cost about a tenth of input.</span>
               <Link className="hbtn hbtn-text" href="/models">All models and rates →</Link>

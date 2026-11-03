@@ -13,6 +13,10 @@ export interface HomeModel {
   read: number
   ctx: number | null
   image: boolean
+  /** Tool / function calling, from the catalog's `capabilities.tools`. */
+  tools: boolean
+  /** Emits hidden reasoning, from the catalog's `capabilities.reasoning`. */
+  reasoning: boolean
 }
 
 export interface HomePlan {
@@ -42,16 +46,16 @@ export interface HomeData {
 }
 
 export const DEFAULT_MODELS: HomeModel[] = [
-  { id: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash', inp: 330, out: 330, read: 33, ctx: 1_000_000, image: false },
-  { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', inp: 1000, out: 1000, read: 100, ctx: 1_000_000, image: false },
-  { id: 'longcat-2', name: 'LongCat 2.0', inp: 500, out: 2000, read: 10, ctx: 1_000_000, image: false },
-  { id: 'glm-5.2', name: 'GLM-5.2', inp: 2500, out: 2500, read: 250, ctx: 1_000_000, image: false },
-  { id: 'kimi-k2.7', name: 'Kimi K2.7 Code', inp: 2500, out: 2500, read: 250, ctx: 256_000, image: false },
-  { id: 'minimax-m3', name: 'MiniMax M3', inp: 2500, out: 2500, read: 250, ctx: 128_000, image: false },
-  { id: 'llama-4', name: 'Llama 4', inp: 1000, out: 1000, read: 100, ctx: 128_000, image: true },
-  { id: 'gpt-oss-120b', name: 'GPT-OSS 120B', inp: 750, out: 750, read: 75, ctx: 128_000, image: false },
-  { id: 'qwen3.5-397b', name: 'Qwen3.5 397B', inp: 750, out: 750, read: 75, ctx: 256_000, image: false },
-  { id: 'qwen3.5-122b', name: 'Qwen3.5 122B', inp: 750, out: 750, read: 75, ctx: 256_000, image: false },
+  { id: 'deepseek-v4-flash', name: 'DeepSeek V4 Flash', inp: 330, out: 330, read: 33, ctx: 1_000_000, image: false, tools: true, reasoning: true },
+  { id: 'deepseek-v4-pro', name: 'DeepSeek V4 Pro', inp: 1000, out: 1000, read: 100, ctx: 1_000_000, image: false, tools: true, reasoning: true },
+  { id: 'longcat-2', name: 'LongCat 2.0', inp: 500, out: 2000, read: 10, ctx: 1_000_000, image: false, tools: true, reasoning: true },
+  { id: 'glm-5.2', name: 'GLM-5.2', inp: 2500, out: 2500, read: 250, ctx: 1_000_000, image: false, tools: true, reasoning: true },
+  { id: 'kimi-k2.7', name: 'Kimi K2.7 Code', inp: 2500, out: 2500, read: 250, ctx: 256_000, image: false, tools: true, reasoning: true },
+  { id: 'minimax-m3', name: 'MiniMax M3', inp: 2500, out: 2500, read: 250, ctx: 128_000, image: false, tools: true, reasoning: true },
+  { id: 'llama-4', name: 'Llama 4', inp: 1000, out: 1000, read: 100, ctx: 128_000, image: true, tools: true, reasoning: false },
+  { id: 'gpt-oss-120b', name: 'GPT-OSS 120B', inp: 750, out: 750, read: 75, ctx: 128_000, image: false, tools: true, reasoning: true },
+  { id: 'qwen3.5-397b', name: 'Qwen3.5 397B', inp: 750, out: 750, read: 75, ctx: 256_000, image: false, tools: true, reasoning: true },
+  { id: 'qwen3.5-122b', name: 'Qwen3.5 122B', inp: 750, out: 750, read: 75, ctx: 256_000, image: false, tools: true, reasoning: true },
 ]
 
 const FEATURES: Record<string, string[]> = {
@@ -83,6 +87,83 @@ export const fmt = (n: number) => Math.round(n).toLocaleString('en-US')
 /** Credits for a job of `i` input and `o` output tokens, before cache discounts. */
 export const cost = (m: HomeModel, i: number, o: number) => (m.inp * i + m.out * o) / 1e6
 
+/** Capabilities a visitor can filter the price race by. */
+export type ModelFilter = 'tools' | 'vision' | 'reasoning'
+
+/**
+ * Sort orders for the price race.
+ *
+ * `catalog` is the DEFAULT and preserves the API's own order (`sortOrder ASC,
+ * id ASC`), which is what an admin curates. The credit orders price a job at
+ * the CURRENTLY SELECTED size, so "cheapest" always means cheapest for what the
+ * visitor is about to run rather than for an abstract 1-token request.
+ */
+export type ModelSort = 'catalog' | 'credits-asc' | 'credits-desc' | 'context'
+
+export const MODEL_SORT_LABELS: Record<ModelSort, string> = {
+  catalog: 'Catalog order',
+  'credits-asc': 'Credits: low to high',
+  'credits-desc': 'Credits: high to low',
+  context: 'Longest context',
+}
+
+export const MODEL_FILTER_LABELS: Record<ModelFilter, string> = {
+  tools: 'Tools',
+  vision: 'Vision',
+  reasoning: 'Reasoning',
+}
+
+/** Whether a model satisfies a capability filter. */
+function matches(model: HomeModel, filter: ModelFilter): boolean {
+  switch (filter) {
+    case 'tools':
+      return model.tools
+    case 'vision':
+      return model.image
+    case 'reasoning':
+      return model.reasoning
+  }
+}
+
+/**
+ * Models matching EVERY active capability filter, in the input order.
+ *
+ * AND rather than OR, because the chips narrow a list: picking "Tools" and
+ * "Vision" should leave models that have both, not the union of either.
+ */
+export function filterModels(models: HomeModel[], filters: readonly ModelFilter[]): HomeModel[] {
+  if (!filters.length) return models
+  return models.filter((model) => filters.every((filter) => matches(model, filter)))
+}
+
+/**
+ * Sorts a filtered list. Never mutates the input, and ties fall back to name so
+ * two models with the same price cannot swap places between renders.
+ */
+export function sortModels(models: HomeModel[], sort: ModelSort, job: { i: number; o: number }): HomeModel[] {
+  if (sort === 'catalog') return models
+  const byName = (a: HomeModel, b: HomeModel) => a.name.localeCompare(b.name)
+  const copy = [...models]
+  switch (sort) {
+    case 'credits-asc':
+      return copy.sort((a, b) => cost(a, job.i, job.o) - cost(b, job.i, job.o) || byName(a, b))
+    case 'credits-desc':
+      return copy.sort((a, b) => cost(b, job.i, job.o) - cost(a, job.i, job.o) || byName(a, b))
+    case 'context':
+      return copy.sort((a, b) => (b.ctx ?? 0) - (a.ctx ?? 0) || byName(a, b))
+  }
+}
+
+/** Filter then sort, the order the price race renders in. */
+export function arrangeModels(
+  models: HomeModel[],
+  filters: readonly ModelFilter[],
+  sort: ModelSort,
+  job: { i: number; o: number },
+): HomeModel[] {
+  return sortModels(filterModels(models, filters), sort, job)
+}
+
 export function ctxLabel(ctx: number | null): string | null {
   if (!ctx) return null
   if (ctx >= 1_000_000) return `${Math.round(ctx / 1_000_000)}M context`
@@ -101,11 +182,3 @@ export function pickRoles(models: HomeModel[]) {
   return { planner: byCost[0], cheapest: byCost[byCost.length - 1] }
 }
 
-/** Up to `n` models spread from most to least expensive, for the price race. */
-export function spread(models: HomeModel[], n: number): HomeModel[] {
-  const byCost = [...models].sort((a, b) => cost(b, 1, 1) - cost(a, 1, 1))
-  // Drop exact price duplicates so every lane shows a different bar.
-  const unique = byCost.filter((m, i) => i === 0 || cost(m, 1, 1) !== cost(byCost[i - 1], 1, 1) || m.out !== byCost[i - 1].out)
-  if (unique.length <= n) return unique
-  return Array.from({ length: n }, (_, k) => unique[Math.round((k * (unique.length - 1)) / (n - 1))])
-}
