@@ -153,7 +153,7 @@ export default function HomePage({ data }: { data: HomeData }) {
       <header className="hero">
         <div className="c">
           <div className="hero-copy">
-            <h1 className="d-mega hook">Assign a model to <em className="s">each</em> job your coding agent does.</h1>
+            <h1 className="d-mega hook">Your smartest model plans. Let the <em className="s">cheaper</em> one edit your code.</h1>
             <p className="lead">
               Rayu Code is an AI coding agent for your terminal and VS Code. Put {main.name} in charge with <code>/model</code>, hand the edits to{' '}
               {subagent.name} with <code>/subagent_model</code>, and pay from one credit balance
