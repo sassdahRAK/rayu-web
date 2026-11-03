@@ -14,7 +14,7 @@
 import { GATEWAY_BASE_URL } from '@/lib/config'
 import { retrieveDocs } from '@/lib/supportBot/docs'
 import { isAllowedOrigin } from '@/lib/supportBot/origin'
-import { buildMessages } from '@/lib/supportBot/prompt'
+import { buildMessages, buildRetrievalQuery } from '@/lib/supportBot/prompt'
 import { consumeGlobal, consumeIp } from '@/lib/supportBot/rateLimit'
 import type { LimitResult } from '@/lib/supportBot/rateLimit'
 import { parseOpenAiSse } from '@/lib/supportBot/stream'
@@ -156,9 +156,12 @@ export async function POST(request: Request): Promise<Response> {
     return errorJson(503, 'not_configured', 'Support chat is not configured.')
   }
 
-  // 6. Retrieve docs and assemble the prompt.
-  const lastUserMessage = messages[messages.length - 1].content
-  const chunks = retrieveDocs(lastUserMessage)
+  // 6. Retrieve docs and assemble the prompt. The query includes the previous
+  //    user turn so a follow-up ("and with Claude?") still searches the topic
+  //    the conversation is about, not just the words in the last line.
+  const retrievalQuery =
+    buildRetrievalQuery(messages) || messages[messages.length - 1].content
+  const chunks = retrieveDocs(retrievalQuery)
   const upstreamMessages = buildMessages({ messages, chunks })
 
   // 7. Call the gateway.
@@ -177,10 +180,14 @@ export async function POST(request: Request): Promise<Response> {
         accept: 'text/event-stream',
       },
       body: JSON.stringify({
-        model: process.env.RAYU_BOT_MODEL?.trim() || 'deepseek-v4-flash',
+        // A real catalog id, not the retired `deepseek-v4-flash` alias: the gateway
+        // answers an unknown model with 403 and the whole chat would go dark.
+        model: process.env.RAYU_BOT_MODEL?.trim() || 'deepseek-v4.1-flash-cloud',
         messages: upstreamMessages,
         temperature: 0.2,
-        max_tokens: 700,
+        // API answers carry a base URL, an auth header and one or two fenced
+        // requests, which overran 700 and got cut mid-link.
+        max_tokens: 900,
         stream: true,
         stream_options: { include_usage: true },
       }),
@@ -204,6 +211,14 @@ export async function POST(request: Request): Promise<Response> {
     discardBody(upstream)
 
     if (upstream.status === 401 || upstream.status === 403) {
+      // 403 also covers "model not available on your plan", which is what a stale
+      // RAYU_BOT_MODEL produces: the id was renamed or retired upstream. Say so,
+      // because the symptom (every answer fails) looks like an auth outage.
+      console.error(
+        '[support-chat] check RAYU_BOT_MODEL and RAYU_BOT_API_KEY: model',
+        process.env.RAYU_BOT_MODEL?.trim() || 'deepseek-v4.1-flash-cloud',
+        'must appear in GET /v1/models for that key',
+      )
       return errorJson(502, 'upstream_auth', 'The support service rejected the request.')
     }
     if (upstream.status === 402) {

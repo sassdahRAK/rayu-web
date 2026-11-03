@@ -1,4 +1,4 @@
-import { buildMessages, SYSTEM_PROMPT } from './prompt'
+import { buildMessages, buildRetrievalQuery, SYSTEM_PROMPT } from './prompt'
 import type { RetrievedChunk } from './docs'
 
 const chunk: RetrievedChunk = {
@@ -41,6 +41,27 @@ describe('buildMessages', () => {
     expect(messages[0].content).not.toContain('<docs source=')
   })
 
+  it('describes the API the way the gateway actually serves it', () => {
+    const system = buildMessages({ messages: [{ role: 'user', content: 'hi' }], chunks: [] })[0]
+      .content
+    // The old text pointed model traffic at the accounts API, which 404s on /v1.
+    expect(system).toContain('https://gateway.rayucode.com')
+    expect(system).not.toMatch(/api\.rayucode\.com\/v1/)
+    // The multi-model contract the docs page now describes.
+    expect(system).toMatch(/ONE KEY, MANY MODELS/i)
+    expect(system).toMatch(/no per-model key/i)
+    // A Rayu API key must not be confused with a provider (BYOK) key.
+    expect(system).toMatch(/is NOT a provider key/i)
+  })
+
+  it('names only model ids that exist in the live catalog', () => {
+    const system = buildMessages({ messages: [{ role: 'user', content: 'hi' }], chunks: [] })[0]
+      .content
+    // `deepseek-v4-flash` is retired; the gateway answers it with 403.
+    expect(system).not.toContain('deepseek-v4-flash')
+    expect(system).toContain('deepseek-v4.1-flash-cloud')
+  })
+
   it('never duplicates a system message, even if one sneaks into the input', () => {
     const messages = buildMessages({
       messages: [
@@ -54,5 +75,46 @@ describe('buildMessages', () => {
     expect(messages.filter((m) => m.role === 'system')).toHaveLength(1)
     expect(messages[0].role).toBe('system')
     expect(messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user'])
+  })
+})
+
+describe('buildRetrievalQuery', () => {
+  it('keeps the previous user turn so a follow-up still finds the topic', () => {
+    expect(
+      buildRetrievalQuery([
+        { role: 'user', content: 'How do I call the Rayu API?' },
+        { role: 'assistant', content: 'Use the gateway.' },
+        { role: 'user', content: 'and with Claude?' },
+      ]),
+    ).toBe('How do I call the Rayu API? and with Claude?')
+  })
+
+  it('ignores assistant turns and blank user turns', () => {
+    expect(
+      buildRetrievalQuery([
+        { role: 'assistant', content: 'noise' },
+        { role: 'user', content: '   ' },
+        { role: 'user', content: 'one key, many models' },
+      ]),
+    ).toBe('one key, many models')
+  })
+
+  it('caps long conversations to the newest user turns and the newest characters', () => {
+    const query = buildRetrievalQuery(
+      [
+        { role: 'user', content: 'first' },
+        { role: 'user', content: 'second' },
+        { role: 'user', content: 'x'.repeat(400) },
+      ],
+      2,
+      100,
+    )
+    expect(query).toHaveLength(100)
+    expect(query.endsWith('x')).toBe(true)
+    expect(query).not.toContain('first')
+  })
+
+  it('returns an empty string when nothing usable was asked', () => {
+    expect(buildRetrievalQuery([{ role: 'assistant', content: 'hello' }])).toBe('')
   })
 })

@@ -26,7 +26,7 @@ const GROUPS: NavGroup[] = [
     items: [
       { slug: '04-models', title: 'Models', icon: 'cpu' },
       { slug: '03-providers', title: 'Providers', icon: 'plug' },
-      { slug: '15-api-keys', title: 'API keys', icon: 'key' },
+      { slug: '15-api-keys', title: 'API keys and the Rayu API', icon: 'key' },
     ],
   },
   {
