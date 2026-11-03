@@ -28,6 +28,8 @@ async function loadModels(): Promise<HomeModel[] | null> {
       read: m.creditChargePer1M.cacheRead,
       ctx: m.contextWindow,
       image: m.capabilities.image,
+      tools: m.capabilities.tools,
+      reasoning: m.capabilities.reasoning,
     }))
     return mapped.length >= 2 ? mapped : null
   } catch {
