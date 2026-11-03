@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm'
 import { createSlugger, extractHeadings } from './DocsLayout'
 import BrandMark from '../components/BrandMark'
 import { brandLogo } from '@/lib/brandLogo'
+import { codeLangLabel, extractCodeGroups, type DocCodeBlock } from '@/lib/docsCodeGroups'
 import s from './docs.module.css'
 
 /**
@@ -13,7 +14,7 @@ import s from './docs.module.css'
  * never inside a word, so `https://api.openai.com/v1` breaks as `https://api.openai.com/` + `v1`.
  */
 function breakable(node: React.ReactNode): React.ReactNode {
-  if (!React.isValidElement<{ children?: React.ReactNode }>(node) || node.type !== 'code') return node
+  if (!React.isValidElement<{ children?: React.ReactNode }>(node) || (node.type !== 'code' && node.type !== InlineCode)) return node
   const text = toText(node.props.children)
   if (text.length < 24 || !/[/.?]/.test(text)) return node
   const pieces = text.split(/(?<=[/.?])/)
@@ -47,6 +48,91 @@ function CopyButton({ text }: { text: string }) {
   )
 }
 
+/**
+ * Inline code (model ids, the API key placeholder) is click-to-copy. Fenced
+ * blocks arrive here too, but the `pre` renderer discards this child and draws
+ * its own `<code>`, so only inline code is interactive.
+ */
+function InlineCode({ children, className }: React.ComponentProps<'code'>) {
+  const [copied, setCopied] = useState(false)
+  const text = toText(children)
+  const fenced = typeof className === 'string' && /(?:^|\s)language-[\w-]+/.test(className)
+  if (fenced) return <code className={className}>{children}</code>
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1200)
+    } catch {
+      /* clipboard unavailable (insecure context or denied) */
+    }
+  }
+
+  return (
+    <code
+      className={`${className ? `${className} ` : ''}${s.inlineCopy}${copied ? ` ${s.inlineCopied}` : ''}`}
+      role="button"
+      tabIndex={0}
+      title={copied ? 'Copied' : 'Click to copy'}
+      aria-label={copied ? 'Copied' : `Copy ${text}`}
+      onClick={copy}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault()
+          void copy()
+        }
+      }}
+    >
+      {children}
+    </code>
+  )
+}
+
+/** One tabbed panel for a run of adjacent distinct-language snippets. */
+function CodeTabs({ blocks }: { blocks: DocCodeBlock[] }) {
+  const [active, setActive] = useState(0)
+  const baseId = React.useId()
+  const current = blocks[Math.min(active, blocks.length - 1)]!
+
+  const onTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+    event.preventDefault()
+    const next = event.key === 'ArrowRight' ? (index + 1) % blocks.length : (index - 1 + blocks.length) % blocks.length
+    setActive(next)
+    const tabs = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+    tabs?.[next]?.focus()
+  }
+
+  return (
+    <div className={s.codeTabs}>
+      <div className={s.tabList} role="tablist" aria-label="Choose code example language">
+        {blocks.map((block, index) => (
+          <button
+            key={block.line}
+            type="button"
+            role="tab"
+            id={`${baseId}-tab-${index}`}
+            aria-selected={index === active}
+            aria-controls={`${baseId}-panel`}
+            className={s.tab}
+            onClick={() => setActive(index)}
+            onKeyDown={(event) => onTabKeyDown(event, index)}
+          >
+            {codeLangLabel(block.lang)}
+          </button>
+        ))}
+      </div>
+      <div className={s.tabPanel} role="tabpanel" id={`${baseId}-panel`} aria-labelledby={`${baseId}-tab-${active}`}>
+        <pre tabIndex={0}>
+          <code className={`language-${current.lang}`}>{current.code}</code>
+        </pre>
+        <CopyButton text={current.code} />
+      </div>
+    </div>
+  )
+}
+
 /** Splits a changelog heading like "2.2.17 - 2026-10-17 (Beta)" into version and the rest. */
 function splitRelease(text: string): [string, string] | null {
   const m = /^\s*v?(\d+\.\d+(?:\.\d+)?\S*)\s+[-–—]\s+(.+)$/.exec(text)
@@ -57,6 +143,9 @@ function buildComponents(variant: 'docs' | 'changelog', content: string): Compon
   // Ids are fixed per source line so server and client renders agree.
   const byLine = new Map(extractHeadings(content).map((h) => [h.line, h.id]))
   const fallback = createSlugger()
+  // Tabbed snippets are grouped by the opening-fence line, like headings.
+  const { groups, suppressed } = extractCodeGroups(content)
+  const groupByStart = new Map(groups.map((group) => [group.start, group]))
 
   const heading = (Tag: 'h1' | 'h2' | 'h3' | 'h4', cls: string) => {
     function MdHeading({ children, node }: { children?: React.ReactNode; node?: { position?: { start: { line: number } } } }) {
@@ -107,7 +196,15 @@ function buildComponents(variant: 'docs' | 'changelog', content: string): Compon
         </a>
       )
     },
-    pre: ({ children }) => {
+    code: InlineCode,
+    pre: ({ children, node }) => {
+      // A run of adjacent, distinct-language blocks renders once, as tabs.
+      const line = node?.position?.start.line
+      if (line !== undefined) {
+        const group = groupByStart.get(line)
+        if (group) return <CodeTabs blocks={group.blocks} />
+        if (suppressed.has(line)) return null
+      }
       // The fenced block's <code> child carries the language class and raw text.
       const child = React.Children.toArray(children)[0]
       const props = React.isValidElement<{ className?: string; children?: React.ReactNode }>(child) ? child.props : {}
@@ -132,7 +229,7 @@ function buildComponents(variant: 'docs' | 'changelog', content: string): Compon
     th: ({ children, style }) => <th className={s.th} style={style}>{children}</th>,
     td: ({ children, style }) => {
       const parts = React.Children.toArray(children).filter((c) => !(typeof c === 'string' && !c.trim()))
-      const only = parts.length === 1 && React.isValidElement<{ children?: React.ReactNode }>(parts[0]) && parts[0].type === 'code' ? toText(parts[0].props.children) : null
+      const only = parts.length === 1 && React.isValidElement<{ children?: React.ReactNode }>(parts[0]) && (parts[0].type === 'code' || parts[0].type === InlineCode) ? toText(parts[0].props.children) : null
       // A cell that is just a provider or model id (`openai`, `deepseek-v4-pro`) gets its logo.
       if (only && /^[a-z0-9][a-z0-9.-]*$/i.test(only) && brandLogo(only)) {
         return (

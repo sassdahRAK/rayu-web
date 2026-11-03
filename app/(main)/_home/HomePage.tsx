@@ -1,11 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import Glyph from './Glyph'
 import LiveSession from './LiveSession'
 import BrandMark from '../components/BrandMark'
+import ModelApiExample from '../components/ModelApiExample'
 import { cost, ctxLabel, fmt, pickRoles, priceLabel, spread, type HomeData, type HomeModel } from './data'
 import './home.css'
 
@@ -74,6 +75,7 @@ export default function HomePage({ data }: { data: HomeData }) {
   const vals = lanes.map((m) => cost(m, job.i, job.o))
   const max = Math.max(...vals)
   const min = Math.min(...vals)
+  const [openModel, setOpenModel] = useState<string | null>(null)
 
   /* ways to work: tabs auto-advance, pause on hover */
   const [tab, setTab] = useState(0)
@@ -171,11 +173,22 @@ export default function HomePage({ data }: { data: HomeData }) {
             </div>
             <div className="lanes">
               {lanes.map((m, k) => (
-                <div className={`lane${vals[k] === min ? ' best' : ''}`} key={m.id}>
-                  <span className="nm"><span className="nm-row"><BrandMark of={m.id} />{m.name}</span><small>{[ctxLabel(m.ctx), `${fmt(m.inp)} · ${fmt(m.out)} per 1M`].filter(Boolean).join(' · ')}</small></span>
-                  <span className="track"><i style={{ width: raced ? `${Math.max(2.5, (vals[k] / max) * 100)}%` : 0 }} /></span>
-                  <span className="cr"><b>{fmt(vals[k])}</b><small>credits</small></span>
-                </div>
+                <Fragment key={m.id}>
+                  <div className={`lane${vals[k] === min ? ' best' : ''}`}>
+                    <span className="nm">
+                      <span className="nm-row"><BrandMark of={m.id} />{m.name}</span>
+                      <small>{[ctxLabel(m.ctx), `${fmt(m.inp)} · ${fmt(m.out)} per 1M`].filter(Boolean).join(' · ')}</small>
+                      <button type="button" className="lane-api" aria-expanded={openModel === m.id} aria-controls={`home-api-${k}`} onClick={() => setOpenModel(openModel === m.id ? null : m.id)}>{openModel === m.id ? 'Hide API example' : 'API example'}</button>
+                    </span>
+                    <span className="track"><i style={{ width: raced ? `${Math.max(2.5, (vals[k] / max) * 100)}%` : 0 }} /></span>
+                    <span className="cr"><b>{fmt(vals[k])}</b><small>credits</small></span>
+                  </div>
+                  {openModel === m.id && (
+                    <div className="lane-ex" id={`home-api-${k}`}>
+                      <ModelApiExample modelId={m.id} />
+                    </div>
+                  )}
+                </Fragment>
               ))}
             </div>
             <div className="race-note">

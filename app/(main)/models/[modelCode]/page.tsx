@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import { fetchPublicModelCatalogCached, type PublicHostedModel } from '@/lib/publicModels'
 import Glyph from '../../_home/Glyph'
 import BrandMark from '../../components/BrandMark'
+import ModelApiExample, { ModelIdCopy } from '../../components/ModelApiExample'
 import s from '../models.module.css'
 
 export const revalidate = 300
@@ -75,7 +76,7 @@ export default async function ModelPage({ params }: Props) {
         <header className={s.detailHead}>
           <span className="label"><Glyph />Hosted by Rayu</span>
           <h1 className={`d-lg ${s.detailTitle}`}><BrandMark of={model.id} size={34} />{model.name} API</h1>
-          <p className={s.idLine}>Rayu model ID <code>{model.id}</code></p>
+          <p className={s.idLine}>Rayu model ID <code><ModelIdCopy id={model.id} /></code></p>
           <p className="lead">{model.description ?? `Build with ${model.name} through Rayu's OpenAI-compatible hosted API.`}</p>
         </header>
 
@@ -129,7 +130,7 @@ export default async function ModelPage({ params }: Props) {
 
         <section className="sec" style={{ paddingTop: 80 }} aria-labelledby="m-api">
           <h2 className="d-sm" id="m-api">Call {model.name} with the Rayu API</h2>
-          <pre className={s.code}><code>{`curl https://api.rayucode.com/v1/chat/completions \\\n  -H "Authorization: Bearer $RAYU_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"${model.id}","messages":[{"role":"user","content":"Hello"}]}'`}</code></pre>
+          <ModelApiExample modelId={model.id} />
           <div className={s.ctas}>
             <Link className="hbtn hbtn-primary" href="/plans">View plans</Link>
             <Link className="hbtn hbtn-white" href="/docs">Read API docs</Link>
