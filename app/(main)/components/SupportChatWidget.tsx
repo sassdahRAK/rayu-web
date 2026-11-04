@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { X } from 'lucide-react'
+import { Maximize2, X } from 'lucide-react'
 import SupportChatThread from './SupportChatThread'
 import s from './supportChat.module.css'
 
@@ -175,6 +176,14 @@ export default function SupportChatWidget(): React.ReactElement | null {
               Online · answers from the docs
             </p>
           </div>
+          <Link
+            href="/chatbot"
+            className={s.iconBtn}
+            aria-label="Open the full chat page"
+            title="Open the full chat page"
+          >
+            <Maximize2 size={16} strokeWidth={1.8} aria-hidden="true" />
+          </Link>
           <button type="button" className={s.iconBtn} onClick={closePanel} aria-label="Close support chat">
             <X size={17} strokeWidth={1.8} aria-hidden="true" />
           </button>

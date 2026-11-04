@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Script from 'next/script'
 import SiteChrome from './components/SiteChrome'
+import { SupportChatProvider } from './components/SupportChatProvider'
 import { Providers } from '../providers'
 import { getOrganizationSchema, getWebsiteSchema } from '@/lib/structured-data'
 import { getLatestChangelogVersion } from '@/lib/version'
@@ -78,7 +79,12 @@ export default function MainLayout({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: websiteJson }}
       />
-      <SiteChrome version={version}>{children}</SiteChrome>
+      {/* The assistant's thread lives above the chrome so the floating widget
+          and the full /chatbot page share one conversation instead of starting
+          over when the visitor expands it. */}
+      <SupportChatProvider>
+        <SiteChrome version={version}>{children}</SiteChrome>
+      </SupportChatProvider>
     </Providers>
   )
 }
