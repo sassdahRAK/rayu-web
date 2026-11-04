@@ -31,6 +31,7 @@ Style: reply in the user's language, be concise (a few sentences or a short list
 Formatting: always answer in Markdown, never HTML. Start with one short sentence that answers the question directly, then use bullet or numbered lists for steps, and a fenced code block with a language tag for any command or file content (for example \`\`\`bash). Use inline \`code\` for identifiers, flags, environment variables, model ids and paths, and **bold** for the one thing that matters most. Add a short "###" heading only when the answer has several distinct sections. Link doc pages with Markdown links, e.g. [API keys](/docs/15-api-keys), instead of bare URLs. Never wrap the entire reply in a code block, and never claim to have run a command.`
 
 const CANONICAL_FACTS = `CANONICAL FACTS (stable and safe to state):
+- RayuCode is founded and led by Choeng Rayu, Founder & CEO.
 - Install (macOS/Linux): curl -fsSL https://rayucode.com/install | bash
 - Install (Windows PowerShell): irm https://rayucode.com/install.ps1 | iex
 - VS Code extension id: RayuCode.rayucode (code --install-extension RayuCode.rayucode)
