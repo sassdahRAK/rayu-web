@@ -1047,6 +1047,18 @@ export interface ProviderTestResult {
   upstreamModelId?: string
   keyId?: number
   maskedKey?: string
+  /**
+   * Proof the MEDIA probe actually produced something: images/videos the adapter
+   * parsed out of the provider's reply. Absent on chat probes, and absent on a media
+   * probe that failed. This is what distinguishes "the provider worked" from "the
+   * provider answered with something unreadable".
+   */
+  imagesReturned?: number
+  videosReturned?: number
+  /** Video probes only: the produced clip's duration in seconds. */
+  seconds?: number
+  /** Video probes only: the produced clip's URL. */
+  videoUrl?: string
 }
 
 /** One API key's live health as the GATEWAY sees it (masked, never the secret). */

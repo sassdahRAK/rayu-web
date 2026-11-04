@@ -150,6 +150,17 @@ export function ProviderTestResultDialog({
     ['HTTP status', result.httpStatus ? String(result.httpStatus) : '—'],
     ['Latency', `${result.latencyMs} ms`],
   ]
+  // Media probes prove success by what they PRODUCED, not by a status code. Without
+  // this row an admin sees a bare "ok" and has no evidence the image/video exists.
+  if (typeof result.imagesReturned === 'number') {
+    rows.push(['Images returned', String(result.imagesReturned)])
+  }
+  if (typeof result.videosReturned === 'number') {
+    rows.push(['Videos returned', String(result.videosReturned)])
+  }
+  if (typeof result.seconds === 'number') {
+    rows.push(['Duration', `${result.seconds}s`])
+  }
   return (
     <div className="dialog-overlay" onClick={onClose}>
       <div className="dialog" style={{ maxWidth: 720 }} onClick={(e) => e.stopPropagation()}>
