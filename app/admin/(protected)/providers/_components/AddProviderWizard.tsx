@@ -1,11 +1,12 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { Check, KeyRound, Plus, Settings } from 'lucide-react'
 import { SectionHeader } from '@/components/admin/ui'
 import { PROVIDER_KIND_LABELS, type Provider, type ProviderKind } from '../../../types'
 import { InlineMsg, type MsgTone } from './fields'
+import { useOverlayDismiss } from './useOverlayDismiss'
 import {
   BLANK_PROVIDER,
   ProviderFields,
@@ -42,6 +43,13 @@ export function AddProviderWizard({
   const [enableNow, setEnableNow] = useState(true)
   const [note, setNote] = useState<{ text: string; tone: MsgTone } | null>(null)
   const [working, setWorking] = useState(false)
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  /** Backdrop/Escape never abandon an in-flight create or enable request. */
+  const dismiss = () => {
+    if (!working) close()
+  }
+  useOverlayDismiss(panelRef, dismiss)
 
   if (!open) return null
 
@@ -121,128 +129,148 @@ export function AddProviderWizard({
   const kind: ProviderKind = created ? providerKind(created) : providerKind(draft)
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md p-6">
-      <div className="flex items-center justify-between gap-3">
-        <SectionHeader
-          title="Connect a new upstream provider"
-          subtitle="Two steps: the connection details, then its first API key."
-        />
-        <button className="btn-ghost text-xs py-2 px-3" onClick={close}>
-          Cancel
-        </button>
-      </div>
-
-      <div className="flex items-center gap-3 my-5">
-        <StepBadge n={1} step={step} label="Connection" icon={<Settings className="w-3.5 h-3.5" />} />
-        <div className={`flex-1 h-0.5 ${step > 1 ? 'bg-emerald-500/50' : 'bg-white/10'}`} />
-        <StepBadge n={2} step={step} label="API key" icon={<KeyRound className="w-3.5 h-3.5" />} />
-      </div>
-
-      {step === 1 && (
-        <div className="space-y-4">
-          <ProviderFields draft={draft} onChange={setDraft} />
-          <div className="flex items-center gap-3 pt-1 flex-wrap">
-            <button
-              className="btn-primary text-xs py-2 px-4"
-              disabled={!draft.name || !draft.baseUrl || working}
-              onClick={createProvider}
-            >
-              {working ? 'Saving…' : 'Save & continue'}
-            </button>
-            <InlineMsg text={note?.text} tone={note?.tone} />
-          </div>
+    <div
+      className="dialog-overlay"
+      onMouseDown={(e) => {
+        // Press-on-backdrop dismisses; the mousedown target check keeps a
+        // drag-select inside a field from closing the wizard.
+        if (e.target === e.currentTarget) dismiss()
+      }}
+    >
+      <div
+        ref={panelRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Connect a new upstream provider"
+        className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 bg-[var(--bg2)] p-6 shadow-2xl outline-none"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <SectionHeader
+            title="Connect a new upstream provider"
+            subtitle="Two steps: the connection details, then its first API key."
+          />
+          <button
+            className="btn-ghost text-xs py-2 px-3 disabled:opacity-50 disabled:pointer-events-none"
+            disabled={working}
+            onClick={dismiss}
+          >
+            Cancel
+          </button>
         </div>
-      )}
 
-      {step === 2 && created && (
-        <div className="space-y-4">
-          <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 text-xs text-slate-300">
-            {draft.format === 'kiro-provider' ? (
-              <>
-                Paste the Kiro API key for <strong className="text-white">{created.label}</strong>.
-                Create one in <code className="text-slate-200">app.kiro.dev → API Keys</code>; it
-                starts with <code className="text-slate-200">ksk_</code>. Credentials are
-                encrypted on submission and never exposed in cleartext.
-              </>
-            ) : (
-              <>
-                Paste an API key for <strong className="text-white">{created.label}</strong>.
-                Credentials are encrypted on submission and never exposed in cleartext.
-              </>
-            )}
-          </div>
+        <div className="flex items-center gap-3 my-5">
+          <StepBadge n={1} step={step} label="Connection" icon={<Settings className="w-3.5 h-3.5" />} />
+          <div className={`flex-1 h-0.5 ${step > 1 ? 'bg-emerald-500/50' : 'bg-white/10'}`} />
+          <StepBadge n={2} step={step} label="API key" icon={<KeyRound className="w-3.5 h-3.5" />} />
+        </div>
 
-          <div className="flex items-end gap-2 flex-wrap">
-            <label className="block flex-1 min-w-[260px]">
-              <span className="admin-field-label block mb-1">
-                {draft.format === 'kiro-provider' ? 'Kiro API key' : 'Provider secret'}
-              </span>
-              <input
-                type="password"
-                className="admin-input w-full font-mono text-xs"
-                placeholder={
-                  draft.format === 'kiro-provider'
-                    ? 'sk-… / ksk_…'
-                    : 'sk-ant-… , gsk_… , or a bearer token'
-                }
-                aria-label="First API key"
-                value={secret}
-                onChange={(e) => setSecret(e.target.value)}
-              />
-            </label>
-            <button
-              className="btn-ghost inline-flex items-center gap-1.5 text-xs py-2 px-3"
-              disabled={!secret.trim() || working}
-              onClick={addFirstKey}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Save key
-            </button>
-          </div>
-
-          {kind === 'llm' ? (
-            <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-200">
-              Add this provider&apos;s first model from its panel next — the model is tested against
-              the gateway before it goes live.
+        {step === 1 && (
+          <div className="space-y-4">
+            <ProviderFields draft={draft} onChange={setDraft} />
+            <div className="flex items-center gap-3 pt-1 flex-wrap">
+              <button
+                className="btn-primary text-xs py-2 px-4"
+                disabled={!draft.name || !draft.baseUrl || working}
+                onClick={createProvider}
+              >
+                {working ? 'Saving…' : 'Save & continue'}
+              </button>
+              <InlineMsg text={note?.text} tone={note?.tone} />
             </div>
-          ) : (
-            <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-200">
-              {PROVIDER_KIND_LABELS[kind]} models are priced per image / second / page in their own
-              catalog.{' '}
-              {(kind === 'image' || kind === 'video') && (
+          </div>
+        )}
+
+        {step === 2 && created && (
+          <div className="space-y-4">
+            <div className="p-3.5 rounded-xl bg-black/40 border border-white/10 text-xs text-slate-300">
+              {draft.format === 'kiro-provider' ? (
                 <>
-                  <Link href="/admin/media" className="text-[var(--green)] underline underline-offset-2">
-                    Open Media Catalogs
-                  </Link>{' '}
-                  to add one.
+                  Paste the Kiro API key for <strong className="text-white">{created.label}</strong>.
+                  Create one in <code className="text-slate-200">app.kiro.dev → API Keys</code>; it
+                  starts with <code className="text-slate-200">ksk_</code>. Credentials are
+                  encrypted on submission and never exposed in cleartext.
+                </>
+              ) : (
+                <>
+                  Paste an API key for <strong className="text-white">{created.label}</strong>.
+                  Credentials are encrypted on submission and never exposed in cleartext.
                 </>
               )}
             </div>
-          )}
 
-          <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
-              checked={enableNow}
-              onChange={(e) => setEnableNow(e.target.checked)}
-            />
-            Enable this provider now
-            {kind === 'llm' && (
-              <span className="text-slate-500">
-                — it starts routing as soon as it has a model
-              </span>
+            <div className="flex items-end gap-2 flex-wrap">
+              <label className="block flex-1 min-w-[260px]">
+                <span className="admin-field-label block mb-1">
+                  {draft.format === 'kiro-provider' ? 'Kiro API key' : 'Provider secret'}
+                </span>
+                <input
+                  type="password"
+                  className="admin-input w-full font-mono text-xs"
+                  placeholder={
+                    draft.format === 'kiro-provider'
+                      ? 'sk-… / ksk_…'
+                      : 'sk-ant-… , gsk_… , or a bearer token'
+                  }
+                  aria-label="First API key"
+                  value={secret}
+                  onChange={(e) => setSecret(e.target.value)}
+                />
+              </label>
+              <button
+                className="btn-ghost inline-flex items-center gap-1.5 text-xs py-2 px-3"
+                disabled={!secret.trim() || working}
+                onClick={addFirstKey}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Save key
+              </button>
+            </div>
+
+            {kind === 'llm' ? (
+              <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-200">
+                Add this provider&apos;s first model from its panel next — the model is tested against
+                the gateway before it goes live.
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-200">
+                {PROVIDER_KIND_LABELS[kind]} models are priced per image / second / page in their own
+                catalog.{' '}
+                {(kind === 'image' || kind === 'video') && (
+                  <>
+                    <Link href="/admin/media" className="text-[var(--green)] underline underline-offset-2">
+                      Open Media Catalogs
+                    </Link>{' '}
+                    to add one.
+                  </>
+                )}
+              </div>
             )}
-          </label>
 
-          <div className="flex items-center gap-3 flex-wrap">
-            <button className="btn-primary text-xs py-2 px-4" disabled={working} onClick={finish}>
-              {working ? 'Finishing…' : 'Finish'}
-            </button>
-            <InlineMsg text={note?.text} tone={note?.tone} />
+            <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                checked={enableNow}
+                onChange={(e) => setEnableNow(e.target.checked)}
+              />
+              Enable this provider now
+              {kind === 'llm' && (
+                <span className="text-slate-500">
+                  — it starts routing as soon as it has a model
+                </span>
+              )}
+            </label>
+
+            <div className="flex items-center gap-3 flex-wrap">
+              <button className="btn-primary text-xs py-2 px-4" disabled={working} onClick={finish}>
+                {working ? 'Finishing…' : 'Finish'}
+              </button>
+              <InlineMsg text={note?.text} tone={note?.tone} />
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

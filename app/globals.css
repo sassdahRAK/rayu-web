@@ -1325,6 +1325,10 @@ input.btn.secondary:focus {
   justify-content: center;
   z-index: 200;
   padding: 1rem;
+  /* Overlays mount inside `space-y-*` page containers, whose sibling rule sets a
+     margin-top that also applies to fixed boxes — shifting the backdrop down and
+     leaving an uncovered strip. A full-screen overlay never carries a margin. */
+  margin: 0 !important;
 }
 
 .dialog {
@@ -1776,6 +1780,8 @@ input.btn.secondary:focus {
   justify-content: center;
   z-index: 200;
   padding: 1rem;
+  /* See the earlier .dialog-overlay block: null the inherited `space-y-*` margin. */
+  margin: 0 !important;
 }
 
 .dialog {
