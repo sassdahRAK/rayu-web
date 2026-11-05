@@ -2,23 +2,26 @@
 export const dynamic = 'force-dynamic'
 
 import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { useParams, useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import KhqrCard from '@/components/KhqrCard'
 import { apiUrl } from '@/lib/config'
 import {
   allocatedCredits,
   allowanceSplit,
+  billingSourceLabel,
   billingStatusLabel,
   bucketUsedPct,
   creditExpiryLabel,
   equalSplit,
+  fundingLabel,
   isOverAllocated,
   isTeamBillable,
   joinLinkLabel,
   poolUsedPct,
   purchaseWarning,
   teamAllowance,
+  type BillingSource,
   type TeamDetail,
   type TeamTopupCheckout,
   type TeamTopupQuote,
@@ -26,7 +29,7 @@ import {
 import { isPacingEnforced } from '@/lib/billingApi'
 import { useCustomer } from '@/lib/useCustomer'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
-import { Button, PageHeader, Skeleton } from '@/components/app/ui'
+import { Button, Dialog, PageHeader, Skeleton } from '@/components/app/ui'
 
 interface PlanRow {
   code: string
@@ -43,6 +46,12 @@ interface TeamKhqr {
   currency: string
   qr: string
   md5: string
+}
+
+/** GET /me/entitlements — only the fields the "personal billing" warning reads. */
+interface PersonalEntitlements {
+  plan: { code: string } | null
+  topupBalance: number
 }
 
 interface BillingTransferPreview {
@@ -85,8 +94,13 @@ const tagBase =
 export default function TeamDetailPage() {
   const routeParams = useParams<{ slug: string }>()
   const slug = routeParams.slug
+  const router = useRouter()
   const { token, authError, status } = useCustomer()
   const [team, setTeam] = useState<TeamDetail | null>(null)
+  // The viewer's OWN plan + PAYG, read only to warn when "personal" is chosen
+  // with nothing behind it. null until fetched (or if the read failed), so the
+  // warning is never shown on a guess.
+  const [personalEntitlements, setPersonalEntitlements] = useState<PersonalEntitlements | null>(null)
   const [plans, setPlans] = useState<PlanRow[]>([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -111,6 +125,9 @@ export default function TeamDetailPage() {
   const [busy, setBusy] = useState(false)
   const [transferPreview, setTransferPreview] = useState<BillingTransferPreview | null>(null)
   const [transferUnavailable, setTransferUnavailable] = useState(false)
+  // Soft-delete team: the typed slug is the confirmation, not a browser confirm().
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const [deleteConfirm, setDeleteConfirm] = useState('')
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const authHeaders = useCallback(
@@ -150,10 +167,33 @@ export default function TeamDetailPage() {
     void load()
   }, [load])
 
+  // Only needed once the viewer is (or switches to) "personal": fetch their own
+  // plan + PAYG so the page can warn about an empty wallet BEFORE a request is
+  // refused. Best-effort — a failed read leaves the warning hidden rather than
+  // claiming there are no credits.
+  useEffect(() => {
+    if (!token || (team?.viewer.billingSource ?? 'team') !== 'personal' || personalEntitlements) return
+    let cancelled = false
+    void fetch(apiUrl('/me/entitlements'), { headers: authHeaders() })
+      .then(async (res) => {
+        if (!res.ok) return
+        const data = (await res.json()) as PersonalEntitlements
+        if (!cancelled) setPersonalEntitlements(data)
+      })
+      .catch(() => {
+        // Nothing to show; the choice itself already saved.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [token, team?.viewer.billingSource, authHeaders, personalEntitlements])
+
   useEffect(() => {
     const activeDestinationPlan = team?.subscription?.status === 'active' &&
       (!team.subscription.currentPeriodEnd || new Date(team.subscription.currentPeriodEnd).getTime() > Date.now())
-    if (!token || !team || team.viewer.role !== 'admin' || activeDestinationPlan || transferUnavailable) return
+    // Owner-funded teams have nothing to transfer: the API already reports the
+    // owner's personal plan, so asking for a transfer preview is a pointless call.
+    if (!token || !team || team.viewer.role !== 'admin' || team.funding === 'owner' || activeDestinationPlan || transferUnavailable) return
     void fetch(apiUrl(`/teams/${slug}/billing-transfer/preview`), { headers: authHeaders() })
       .then(async (res) => {
         if (!res.ok) { setTransferUnavailable(true); return }
@@ -183,6 +223,37 @@ export default function TeamDetailPage() {
       setError(e instanceof Error ? e.message : String(e))
       setTransferUnavailable(false)
     } finally { setBusy(false) }
+  }
+
+  /**
+   * Soft-delete the team. The backend never hard-deletes: it marks the org
+   * `deleted` and returns a team-funded pool to the owner as PAYG. On success the
+   * team is gone for the viewer, so leave the detail page for the list.
+   */
+  async function deleteTeam() {
+    if (!token) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const res = await fetch(apiUrl(`/teams/${slug}`), {
+        method: 'DELETE',
+        headers: authHeaders(),
+      })
+      const body = (await res.json().catch(() => ({}))) as { message?: string | string[] }
+      if (!res.ok) {
+        const msg = body.message
+        setError(
+          (Array.isArray(msg) ? msg.join(', ') : msg) ??
+            `Could not delete the team (${res.status})`,
+        )
+        return
+      }
+      setDeleteOpen(false)
+      router.push('/dashboard/team')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
   }
 
   const stopPolling = useCallback(() => {
@@ -311,6 +382,22 @@ export default function TeamDetailPage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  /**
+   * Choose whose credits pay for THIS member's requests. Self-service: the
+   * backend lets every member set their own and never an admin for someone
+   * else, so this control is shown to everyone.
+   */
+  async function changeBillingSource(source: BillingSource) {
+    if (!token || (team?.viewer.billingSource ?? 'team') === source) return
+    await act(
+      `/organizations/${slug}/billing-source`,
+      { method: 'PUT', body: JSON.stringify({ source }) },
+      source === 'personal'
+        ? 'Your requests are now billed to your own plan and PAYG.'
+        : "Your requests are now billed to the team's credits.",
+    )
   }
 
   /**
@@ -445,6 +532,15 @@ export default function TeamDetailPage() {
   }
 
   const isAdmin = team?.viewer.role === 'admin'
+  const currentBillingSource: BillingSource = team?.viewer.billingSource ?? 'team'
+  const billingCopy = billingSourceLabel(currentBillingSource, team?.funding)
+  // "No personal credits" is only knowable once entitlements loaded; until then
+  // the warning stays hidden rather than guessing.
+  const noPersonalCredits =
+    currentBillingSource === 'personal' &&
+    personalEntitlements != null &&
+    personalEntitlements.plan?.code === 'free' &&
+    personalEntitlements.topupBalance <= 0
   const teamPacingOn = isPacingEnforced(team?.limitMode)
   const pool = team?.creditPool ?? null
   const split = allowanceSplit(pool)
@@ -489,7 +585,10 @@ export default function TeamDetailPage() {
           {/* CREDIT POOL */}
           <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 mb-5">
             <div className="flex justify-between items-baseline flex-wrap gap-2">
-              <span className={sectionTitle}>Shared credit pool</span>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={sectionTitle}>Shared credit pool</span>
+                <span className={`${tagBase} text-[var(--mute)]`}>{fundingLabel(team)}</span>
+              </div>
               <span className="font-mono text-xs text-[var(--mute)]">
                 {team.plan ? `${team.plan.name} · ${usd(team.plan.priceCents)}/mo` : 'no plan yet'}
               </span>
@@ -524,6 +623,12 @@ export default function TeamDetailPage() {
                 {allocatedCredits(team.members).toLocaleString()} allocated across {activeMembers.length}{' '}
                 member{activeMembers.length === 1 ? '' : 's'}
               </div>
+              {team.funding === 'owner' && (
+                <div className="mt-1.5 text-xs leading-5 text-[var(--mute)]">
+                  These credits come from the owner&apos;s personal plan and PAYG and are shared
+                  with the whole team. The plan keeps its own expiry.
+                </div>
+              )}
               {/* Plan allowance expires; purchased PAYG does not. */}
               {(pool?.extraCredits ?? 0) > 0 && (
                 <div className="mt-1.5 text-xs leading-5 text-[var(--body)]">
@@ -604,8 +709,9 @@ export default function TeamDetailPage() {
             </div>
           )}
 
-          {/* CHECKOUT (admin only) */}
-          {isAdmin && transferPreview && !(
+          {/* CHECKOUT (admin only). Owner-funded teams have nothing to transfer:
+              their plan IS the owner's personal plan. */}
+          {isAdmin && team.funding !== 'owner' && transferPreview && !(
             team.subscription?.status === 'active' &&
             (!team.subscription.currentPeriodEnd || new Date(team.subscription.currentPeriodEnd).getTime() > Date.now())
           ) && (
@@ -851,6 +957,48 @@ export default function TeamDetailPage() {
               )}
             </div>
           )}
+
+          {/* WHO PAYS FOR MY REQUESTS — every member's own choice. */}
+          <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 mb-5">
+            <span className={sectionTitle}>Who pays for my requests</span>
+            <p className="mt-1.5 max-w-2xl text-sm leading-6 text-[var(--mute)]">
+              Pick whose credits pay for your own requests. This is yours alone to change, and
+              it never affects your seat on the team.
+            </p>
+            <div
+              className="mt-4 flex flex-wrap gap-2"
+              role="radiogroup"
+              aria-label="Who pays for my requests"
+            >
+              {(['team', 'personal'] as const).map((source) => {
+                const selected = currentBillingSource === source
+                return (
+                  <button
+                    key={source}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className={`${ghostBtnSm} ${
+                      selected
+                        ? 'border-[var(--primary)] bg-[var(--primary-tint)] text-[var(--primary-text)]'
+                        : ''
+                    }`}
+                    disabled={busy}
+                    onClick={() => void changeBillingSource(source)}
+                  >
+                    {billingSourceLabel(source, team.funding).title}
+                  </button>
+                )
+              })}
+            </div>
+            <p className="mt-2 text-xs leading-5 text-[var(--mute)]">{billingCopy.detail}</p>
+            {noPersonalCredits && (
+              <p className="mt-1.5 text-xs leading-5 text-[var(--warn)]">
+                You have no personal plan or PAYG credit — your own requests will be refused
+                until you add some.
+              </p>
+            )}
+          </div>
 
           {/* MEMBERS */}
           <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 mb-5">
@@ -1164,6 +1312,75 @@ export default function TeamDetailPage() {
               )}
             </div>
           )}
+
+          {/* DANGER ZONE (admin + owner only). Soft delete: the backend marks the
+              org deleted and returns any team-funded pool to the owner as PAYG. */}
+          {isAdmin && team.viewer.userId === team.adminId && team.status !== 'deleted' && (
+            <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-6">
+              <span className={`${sectionTitle} text-[var(--danger)]`}>Delete team</span>
+              <p className="mt-1.5 text-sm leading-6 text-[var(--body)]">
+                Delete this team permanently for everyone: every seat is revoked and the team
+                disappears from every member&apos;s dashboard.
+                {team.funding === 'team'
+                  ? ' Any credits left in the team pool return to you as permanent PAYG.'
+                  : ''}
+              </p>
+              <Button
+                variant="danger"
+                className="mt-4"
+                disabled={busy}
+                onClick={() => {
+                  setDeleteConfirm('')
+                  setDeleteOpen(true)
+                }}
+              >
+                Delete team
+              </Button>
+            </div>
+          )}
+
+          <Dialog
+            open={deleteOpen}
+            onClose={() => {
+              if (!busy) setDeleteOpen(false)
+            }}
+            title="Delete team"
+            footer={
+              <>
+                <Button variant="outline" disabled={busy} onClick={() => setDeleteOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="danger"
+                  disabled={busy || deleteConfirm !== slug}
+                  onClick={() => void deleteTeam()}
+                >
+                  {busy ? 'Deleting…' : 'Delete team'}
+                </Button>
+              </>
+            }
+          >
+            <p>
+              <strong>{team.name}</strong> disappears for everyone. Seats are revoked and no
+              member can spend its credits again.
+            </p>
+            {team.funding === 'team' && (
+              <p className="mt-2">
+                The remaining team credits return to you as permanent PAYG.
+              </p>
+            )}
+            <label className="mt-4 block text-xs text-[var(--mute)]">
+              Type <strong className="font-mono text-[var(--ink)]">{slug}</strong> to confirm
+              <input
+                className={`${inputClass} mt-1 block w-full`}
+                value={deleteConfirm}
+                onChange={(e) => setDeleteConfirm(e.target.value)}
+                aria-label={`Type ${slug} to confirm deletion`}
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </label>
+          </Dialog>
         </>
       )}
     </div>

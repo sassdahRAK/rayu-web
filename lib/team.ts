@@ -9,7 +9,31 @@
 import type { LimitMode } from './billingApi'
 
 export type OrgRole = 'admin' | 'member'
-export type OrgStatus = 'active' | 'suspended'
+export type OrgStatus = 'active' | 'suspended' | 'deleted'
+
+/**
+ * Who pays for the team's spend.
+ *
+ * `owner` — the team has no pool of its own; it spends the creator's personal
+ * plan allowance and PAYG. The backend fills `plan`, `subscription` and
+ * `creditPool` from the owner, so this page renders the owner's live balance.
+ * `team` — the legacy behaviour: the team's own `credit_pools` pot.
+ *
+ * Optional because an older payload may not send it; missing is treated as
+ * `team` (the only behaviour those servers could have had).
+ */
+export type TeamFunding = 'owner' | 'team'
+
+/**
+ * Whose credits pay for this member's OWN requests while they hold a seat.
+ *
+ * `team` — the team's funding pays: an owner-funded team spends the owner's
+ * personal balance, a team-funded team spends the shared pool. This is the
+ * default and the only behaviour an older backend knew.
+ * `personal` — the member keeps spending their own plan and PAYG, even though
+ * they are on the team. Self-service: every member chooses their own.
+ */
+export type BillingSource = 'team' | 'personal'
 
 export interface TeamPlan {
   code: string
@@ -70,6 +94,10 @@ export interface Team {
   plan: TeamPlan | null
   subscription: TeamSubscription | null
   creditPool: TeamCreditPool | null
+  /** How the team is funded. Missing on older payloads means `team`. */
+  funding?: TeamFunding
+  /** Set when the team was soft-deleted; null/absent otherwise. */
+  deletedAt?: string | null
   /**
    * The team's credit-pacing switch. Optional because an older backend may not
    * send it; absent is treated as `gated`, matching the column default and the
@@ -148,7 +176,18 @@ export interface TeamCreditPurchase {
 }
 
 export interface TeamDetail extends Team {
-  viewer: { userId: number; role: OrgRole; bucketCredits: number; bucketQuota: number }
+  viewer: {
+    userId: number
+    role: OrgRole
+    bucketCredits: number
+    bucketQuota: number
+    /**
+     * Which credits pay for THIS viewer's requests. Optional because an older
+     * backend may not send it; missing is treated as `team`, the only
+     * behaviour those servers could have had.
+     */
+    billingSource?: BillingSource
+  }
   members: TeamMember[]
   invites: TeamInvite[]
   /** null for a plain member, and for an admin who has not created one yet. */
@@ -381,8 +420,31 @@ export function bucketUsedPct(member: {
  * it: what is wrong and who can fix it.
  */
 export function billingStatusLabel(team: Team): string {
+  if (team.status === 'deleted') return 'Team deleted'
   if (team.status === 'suspended') return 'Team suspended — contact support'
   const paygRemaining = team.creditPool?.extraRemaining ?? team.creditPool?.extraCredits ?? 0
+  if (team.funding === 'owner') {
+    // The API fills `plan`/`subscription`/`creditPool` from the owner, so there is
+    // no "team plan" to transfer here — it is the owner's personal plan that pays.
+    if (!team.subscription || !team.plan) {
+      return paygRemaining > 0
+        ? 'Funded by your personal PAYG'
+        : 'No credits yet — your personal plan and PAYG fund this team'
+    }
+    if (team.subscription.status === 'past_due') {
+      return 'Payment past due — members cannot spend team credits'
+    }
+    if (team.subscription.status === 'canceled') {
+      return 'Personal plan canceled — renew it to restore team access'
+    }
+    const ownerEnd = team.subscription.currentPeriodEnd
+    if (ownerEnd && new Date(ownerEnd).getTime() <= Date.now()) {
+      return paygRemaining > 0
+        ? 'Personal plan ended — PAYG remains active'
+        : 'Personal plan ended — renew it to restore team access'
+    }
+    return 'Funded by your personal plan'
+  }
   if (!team.subscription || !team.plan) {
     return paygRemaining > 0
       ? 'PAYG active — purchased team credits never expire'
@@ -401,8 +463,46 @@ export function billingStatusLabel(team: Team): string {
   return 'Active'
 }
 
+/**
+ * One short label for WHERE the team's credits come from. Used as a pill beside
+ * the shared-pool card so an owner-funded team never looks like it has a pot of
+ * its own. Missing `funding` is the legacy `team` behaviour.
+ */
+export function fundingLabel(team: Pick<Team, 'funding'>): string {
+  return team.funding === 'owner' ? 'Funded by your personal plan' : 'Team credit pool'
+}
+
+/**
+ * The two choices in "Who pays for my requests", described for the person
+ * choosing. Missing `source` is the legacy `team` behaviour; missing `funding`
+ * is the legacy team-funded pot.
+ *
+ * Kept pure and pinned in tests because it tells a member whose money is being
+ * spent — the last place to let a wording drift.
+ */
+export function billingSourceLabel(
+  source?: BillingSource,
+  funding?: TeamFunding,
+): { title: string; detail: string } {
+  if (source === 'personal') {
+    return {
+      title: 'My own credits',
+      detail:
+        'Your requests are billed to your own plan and PAYG, even while you are on this team.',
+    }
+  }
+  return {
+    title: "My team's credits",
+    detail:
+      funding === 'owner'
+        ? "Your requests are billed to the team's shared balance (funded by the team owner's plan and PAYG)."
+        : "Your requests are billed to the team's shared credit pool.",
+  }
+}
+
 /** True when members can currently spend the team's credits. */
 export function isTeamBillable(team: Team): boolean {
+  if (team.status === 'deleted') return false
   if (team.status !== 'active') return false
   const paygRemaining = team.creditPool?.extraRemaining ?? team.creditPool?.extraCredits ?? 0
   if (paygRemaining > 0) return true
