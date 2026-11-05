@@ -92,7 +92,7 @@ export default function NewTeamPage() {
     <div className="mx-auto max-w-[680px] space-y-6">
       <PageHeader
         title="Create a team"
-        description="You become the team admin. Nothing is charged yet. On the next screen you can transfer your active personal plan with its original expiry, buy a team plan, or add permanent team PAYG credit."
+        description="You become the team admin. Creating a team is free: your existing personal plan and PAYG credit become the team's shared credits. You can still buy a team plan later."
       />
 
       {error && (
