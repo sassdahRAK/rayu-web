@@ -22,15 +22,22 @@
  * error-synthesis + modal logic a second time.
  */
 
+import { useState } from 'react'
 import { Check, X } from 'lucide-react'
 import { gatewayUrl } from '@/lib/config'
 import { gatewayErrorText } from './gatewayError'
 import { ProviderTestChecks, ProviderTestResult } from './types'
 
-/** What to test: a provider, optionally narrowed to one model code and/or one key. */
+/** What to test: a provider, optionally narrowed to one model code, route and/or key. */
 export interface TestSubject {
   providerId: number
   modelCode?: string
+  /**
+   * The exact route to probe. Needed because one model may hold two routes on the
+   * SAME provider with different upstream model ids, so (model, provider) alone is
+   * ambiguous. Without it the gateway picks that provider's lowest-priority route.
+   */
+  routeId?: number
   apiKeyId?: number
 }
 
@@ -129,6 +136,44 @@ export function StageChecks({ checks }: { checks?: ProviderTestChecks }) {
  * the Providers page always showed); media pages pass `IMAGE_TEST_COST_NOTE` /
  * `VIDEO_TEST_COST_NOTE` so the billed generation is restated after the result.
  */
+/**
+ * The result as a plain-text block an admin can paste into a chat, a ticket or a
+ * message to whoever runs the provider. Deliberately ONE place: the dialog's Copy
+ * button and any future "copy" affordance must produce the same text.
+ *
+ * Never includes a secret: the key is masked by the gateway, and the suggestion is
+ * already redacted server-side.
+ */
+export function formatTestReport(result: ProviderTestResult): string {
+  const status = (v: boolean | null | undefined) =>
+    v === true ? 'yes' : v === false ? 'NO' : 'unknown'
+  const lines = [
+    `Rayu provider test — ${result.ok ? 'PASSED' : 'FAILED'}`,
+    `Result:        ${result.ok ? 'ok' : result.classification}`,
+    `Provider:      ${result.providerName || '—'}`,
+    `Wire format:   ${result.format || '—'}`,
+    `URL called:    ${result.endpoint || '—'}`,
+    `Rayu model:    ${result.modelCode || '—'}`,
+    `Route probed:  ${
+      result.routeId
+        ? `#${result.routeId} · priority ${result.routePriority ?? '?'}${
+            result.routePriority === 1 ? ' (primary)' : ' (fallback)'
+          }`
+        : '—'
+    }`,
+    `Upstream id:   ${result.upstreamModelId || '—'}`,
+    `API key:       ${result.maskedKey ? `${result.maskedKey} (#${result.keyId})` : '—'}`,
+    `HTTP status:   ${result.httpStatus ?? '—'}`,
+    `Latency:       ${result.latencyMs} ms`,
+    `Endpoint reachable:    ${status(result.checks?.reachable)}`,
+    `Key accepted:          ${status(result.checks?.keyAccepted)}`,
+    `Model id accepted:     ${status(result.checks?.modelAccepted)}`,
+  ]
+  if (result.message) lines.push('', `Message: ${result.message}`)
+  if (result.suggestion) lines.push(`Fix: ${result.suggestion}`)
+  return lines.join('\n')
+}
+
 export function ProviderTestResultDialog({
   result,
   onClose,
@@ -138,6 +183,8 @@ export function ProviderTestResultDialog({
   onClose: () => void
   footnote?: string
 }) {
+  // Hooks must run before the early return, so the copied flag lives above it.
+  const [copied, setCopied] = useState(false)
   if (!result) return null
   const tone = result.ok ? 'var(--green)' : 'var(--red)'
   const rows: Array<[string, string]> = [
@@ -145,6 +192,14 @@ export function ProviderTestResultDialog({
     ['Wire format', result.format || '—'],
     ['URL called', result.endpoint || '—'],
     ['Model (Rayu code)', result.modelCode || '—'],
+    [
+      'Route probed',
+      result.routeId
+        ? `#${result.routeId} · priority ${result.routePriority ?? '?'}${
+            result.routePriority === 1 ? ' (primary)' : ' (fallback)'
+          }`
+        : '—',
+    ],
     ['Model id sent upstream', result.upstreamModelId || '—'],
     ['API key', result.maskedKey ? `${result.maskedKey} (#${result.keyId})` : '—'],
     ['HTTP status', result.httpStatus ? String(result.httpStatus) : '—'],
@@ -209,7 +264,34 @@ export function ProviderTestResultDialog({
           {footnote ?? CHAT_TEST_FOOTNOTE}
         </p>
 
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '1rem' }}>
+          <button
+            className="btn-ghost"
+            onClick={async () => {
+              const text = formatTestReport(result)
+              try {
+                await navigator.clipboard.writeText(text)
+              } catch {
+                // Clipboard API is unavailable on an insecure origin or without
+                // permission; fall back to a hidden textarea + execCommand.
+                const ta = document.createElement('textarea')
+                ta.value = text
+                ta.style.position = 'fixed'
+                ta.style.opacity = '0'
+                document.body.appendChild(ta)
+                ta.select()
+                try {
+                  document.execCommand('copy')
+                } finally {
+                  document.body.removeChild(ta)
+                }
+              }
+              setCopied(true)
+              window.setTimeout(() => setCopied(false), 2000)
+            }}
+          >
+            {copied ? 'Copied' : result.ok ? 'Copy result' : 'Copy issue'}
+          </button>
           <button className="btn-primary" onClick={onClose}>
             Close
           </button>

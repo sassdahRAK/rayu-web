@@ -31,21 +31,33 @@ describe('dynamic customer model catalog', () => {
   })
 
   test('admins can author and clear a bounded plain-text description', () => {
-    const providers = read('app/admin/(protected)/providers/page.tsx')
-    expect(providers).toContain('Model Description / Credit Summary')
-    expect(providers).toContain('maxLength={500}')
-    expect(providers).toContain('description: m.description?.trim() || null')
-    expect(providers).toContain('description: d.description.trim() || null')
+    // The model form moved out of the providers page into the shared ModelEditor
+    // drawer, and both save paths (create + edit) now build their body in
+    // modelApi.ts. The guarantees are unchanged: the field is labelled, bounded at
+    // 500 characters, and an empty description is sent as null so the public
+    // catalog stops publishing it.
+    const editor = read('app/admin/(protected)/providers/_components/ModelEditor.tsx')
+    expect(editor).toContain('Model Description / Credit Summary')
+    expect(editor).toContain('maxLength={500}')
+    expect(editor).toContain('draft.description')
+
+    const api = read('app/admin/modelApi.ts')
+    expect(api).toContain('description: draft.description.trim() || null')
+    // Every model write goes through body(), so create and edit cannot diverge.
+    expect(api.match(/\.\.\.body\(/g)?.length).toBe(1)
+    expect(api).toContain('body({ draft, enabled: false })')
+    expect(api).toContain('body({ draft, enabled })')
   })
 
   test('the provider form documents kiro-provider and hides its fixed endpoint path', () => {
     // Kiro is API-key-only and path-fixed: the requirement copy must name the
-    // region-scoped base URL, and both the connection drawer and wizard step 1
-    // gate the Endpoint Path input behind a `kiro-provider` branch.
-    const providers = read('app/admin/(protected)/providers/page.tsx')
-    expect(providers).toContain('q.<region>.amazonaws.com')
-    expect(providers).toContain('ksk_')
-    expect(providers).toContain("format === 'kiro-provider'")
+    // region-scoped base URL, and the ONE provider form (shared by the wizard and
+    // the edit panel) gates the Endpoint Path input behind a `kiro-provider` branch.
+    const form = read('app/admin/(protected)/providers/_components/ProviderForm.tsx')
+    expect(form).toContain('q.<region>.amazonaws.com')
+    expect(form).toContain('ksk_')
+    expect(form).toContain("format === 'kiro-provider'")
+    expect(form).toContain('Endpoint path')
   })
 
   test('signed-in model cards show customer metadata without provider identity', () => {
