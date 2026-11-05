@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { AlertTriangle, Layers, Trash2, Wallet, X } from 'lucide-react'
 import type { HostedModel, Provider, ProviderTestResult } from '../../../types'
 import { nameLeaksProvider } from '../../../providerName'
 import { ContextInput, InlineMsg, LabeledField, NumInput, type MsgTone } from './fields'
 import { RouteListEditor } from './RouteListEditor'
+import { useOverlayDismiss } from './useOverlayDismiss'
 import {
   draftCode,
   duplicateUpstreamIds,
@@ -61,15 +62,10 @@ export function ModelEditor({
   const panelRef = useRef<HTMLDivElement>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
 
-  // Esc closes; focus moves into the drawer so keyboard users are not left behind.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', onKey)
-    panelRef.current?.focus()
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  // Esc and backdrop close; focus enters the drawer once and stays in the field
+  // the admin is typing in (see useOverlayDismiss for the render-loop bug this
+  // replaced).
+  useOverlayDismiss(panelRef, onClose)
 
   const code = draftCode(draft)
   const primaryProvider = providers.find(
@@ -80,7 +76,15 @@ export function ModelEditor({
     : false
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm !m-0"
+      onMouseDown={(e) => {
+        // Close on a press that STARTED on the backdrop. Checking the mousedown
+        // target (not the click target) means drag-selecting text inside a field
+        // and releasing the mouse outside the drawer does not discard the edit.
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
       <div
         ref={panelRef}
         tabIndex={-1}
