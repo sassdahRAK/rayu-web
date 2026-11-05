@@ -1045,6 +1045,10 @@ export interface ProviderTestResult {
   endpoint: string
   modelCode?: string
   upstreamModelId?: string
+  /** The exact route probed (0/absent for media probes, which have no routes). */
+  routeId?: number
+  /** 1 = primary. Says WHICH route the probe exercised. */
+  routePriority?: number
   keyId?: number
   maskedKey?: string
   /**
@@ -1071,6 +1075,30 @@ export interface ProviderKeyHealth {
   status: 'active' | 'rate_limited' | 'invalid' | 'disabled'
   /** Set while the key is cooling down after a 429. */
   cooldownUntil?: string
+}
+
+/**
+ * One upstream route for a hosted chat model. Routes are ordered by `priority`
+ * (1 = primary); later entries are failover targets. Provider cost fields are
+ * MICRO-cents per 1M tokens — the same unit and JSON-number serialization as the
+ * model-level provider cost fields (`inputPricePer1MCents` is the legacy cents
+ * form). Cache buckets are nullable: unknown resolves to the input cost.
+ */
+export interface HostedModelRoute {
+  id: number
+  providerId: number
+  /** Present when the API returns the route's provider row attached. */
+  providerName?: string
+  providerLabel?: string
+  upstreamModelId: string
+  /** null = unknown (never "free"); the backend keeps it NULL. */
+  inputCostMicroCentsPer1M: number | null
+  outputCostMicroCentsPer1M: number | null
+  cacheReadCostMicroCentsPer1M: number | null
+  cacheWriteCostMicroCentsPer1M: number | null
+  /** 1 = primary, 2 = first fallback, and so on. */
+  priority: number
+  enabled: boolean
 }
 
 export interface HostedModel {
@@ -1102,6 +1130,16 @@ export interface HostedModel {
   /** Whether tool/function calling may be sent to this model. */
   supportsTools: boolean
   enabled: boolean
+  /**
+   * Ordered failover routes. Older backends omit this; an empty/absent list is
+   * synthesized from the legacy providerId/upstreamModelId/cost fields for display.
+   */
+  routes?: HostedModelRoute[]
+  /**
+   * Plain text shown in the CLI and VS Code when every route fails. Null (or
+   * absent) keeps the default message.
+   */
+  errorMessage?: string | null
   /** Display order in the CLI model picker (lower = first). Set by PUT /admin/models/reorder. */
   sortOrder?: number
 }

@@ -7,7 +7,7 @@ import {
   SectionHeader,
 } from '@/components/admin/ui'
 import { useAdmin } from '../../AdminProvider'
-import type { HostedModel, Provider } from '../../types'
+import type { HostedModel, HostedModelRoute, Provider } from '../../types'
 import {
   GripVertical,
   ArrowUp,
@@ -113,6 +113,19 @@ export default function ModelOrderPage() {
     return p?.label || p?.name || '—'
   }
 
+  /** The route with the lowest priority; falls back to the legacy provider id. */
+  function primaryProviderId(m: HostedModel): number {
+    const primary = (m.routes ?? []).reduce<HostedModelRoute | undefined>(
+      (best, r) => (best === undefined || r.priority < best.priority ? r : best),
+      undefined,
+    )
+    return primary?.providerId ?? m.providerId
+  }
+
+  function fallbackCount(m: HostedModel): number {
+    return Math.max(0, (m.routes?.length ?? 0) - 1)
+  }
+
   if (!loaded) return <CardSkeleton rows={8} />
 
   return (
@@ -202,7 +215,15 @@ export default function ModelOrderPage() {
                   {/* Provider Tag */}
                   <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/5 border border-white/10 text-xs font-mono text-slate-300">
                     <Server className="w-3 h-3 text-slate-400" />
-                    <span>{providerLabel(m.providerId)}</span>
+                    <span>{providerLabel(primaryProviderId(m))}</span>
+                    {fallbackCount(m) > 0 && (
+                      <span
+                        className="px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/25 text-[10px]"
+                        title="Failover routes tried after the primary provider"
+                      >
+                        +{fallbackCount(m)} fallback
+                      </span>
+                    )}
                   </div>
 
                   {/* Status Badge */}

@@ -1,0 +1,346 @@
+import {
+  MAX_MODEL_ROUTES,
+  duplicateUpstreamIds,
+  blankRoute,
+  codeFromModelId,
+  microCentsToUsdText,
+  modelRoutes,
+  modelsServedBy,
+  primaryProviderId,
+  routesPayload,
+  routesUsingProvider,
+  usdTextToMicroCents,
+  validateRoutes,
+} from './modelRoutes'
+import type { HostedModel, HostedModelRoute } from './types'
+import { formatTestReport } from './providerTest'
+
+function route(over: Partial<HostedModelRoute> & { providerId: number }): HostedModelRoute {
+  return {
+    id: 0,
+    upstreamModelId: 'up-1',
+    inputCostMicroCentsPer1M: null,
+    outputCostMicroCentsPer1M: null,
+    cacheReadCostMicroCentsPer1M: null,
+    cacheWriteCostMicroCentsPer1M: null,
+    priority: 1,
+    enabled: true,
+    ...over,
+  }
+}
+
+function model(over: Partial<HostedModel> & { code: string }): HostedModel {
+  return {
+    id: 1,
+    label: over.code,
+    description: null,
+    providerId: 1,
+    upstreamModelId: 'up-1',
+    inputPricePer1MCents: 0,
+    outputPricePer1MCents: 0,
+    creditMultiplier: 1,
+    outputCreditMultiplier: 1,
+    cacheReadCreditMultiplier: null,
+    cacheWriteCreditMultiplier: null,
+    allowedPlanCodes: null,
+    contextWindow: null,
+    supportsReasoning: false,
+    supportsImage: false,
+    supportsTools: true,
+    enabled: true,
+    ...over,
+  }
+}
+
+describe('cost conversion', () => {
+  test('dollars text becomes whole micro-cents and back', () => {
+    expect(usdTextToMicroCents('0.7')).toBe(70_000_000)
+    expect(usdTextToMicroCents('0.00000001')).toBe(1)
+    expect(microCentsToUsdText(70_000_000)).toBe('0.7')
+  })
+
+  test('a blank field is "unknown" (null), never zero', () => {
+    // This is load-bearing: 0 would read as "free" in margin reporting.
+    expect(usdTextToMicroCents('')).toBeNull()
+    expect(usdTextToMicroCents('   ')).toBeNull()
+  })
+
+  test('non-numeric text is unknown, not NaN', () => {
+    expect(usdTextToMicroCents('abc')).toBeNull()
+  })
+})
+
+describe('routesPayload', () => {
+  test('preserves null costs and omits priority (array order is the priority)', () => {
+    const payload = routesPayload([
+      route({ providerId: 2, upstreamModelId: ' b ', priority: 2 }),
+      route({ providerId: 1, upstreamModelId: 'a', priority: 1, inputCostMicroCentsPer1M: 7_000_000 }),
+    ])
+    expect(payload).toEqual([
+      {
+        providerId: 1,
+        upstreamModelId: 'a',
+        inputCostMicroCentsPer1M: 7_000_000,
+        outputCostMicroCentsPer1M: null,
+        cacheReadCostMicroCentsPer1M: null,
+        cacheWriteCostMicroCentsPer1M: null,
+        enabled: true,
+      },
+      {
+        providerId: 2,
+        upstreamModelId: 'b',
+        inputCostMicroCentsPer1M: null,
+        outputCostMicroCentsPer1M: null,
+        cacheReadCostMicroCentsPer1M: null,
+        cacheWriteCostMicroCentsPer1M: null,
+        enabled: true,
+      },
+    ])
+    expect(payload[0]).not.toHaveProperty('priority')
+  })
+
+  test('sends the id only for routes that already exist', () => {
+    const [existing] = routesPayload([route({ id: 11, providerId: 1 })])
+    const [fresh] = routesPayload([route({ id: 0, providerId: 1, upstreamModelId: 'x' })])
+    expect(existing).toHaveProperty('id', 11)
+    expect(fresh).not.toHaveProperty('id')
+  })
+
+  test('never sends the legacy provider/upstream/cost fields', () => {
+    const [only] = routesPayload([route({ providerId: 1 })])
+    for (const legacy of [
+      'providerId_',
+      'inputPricePer1MCents',
+      'outputPricePer1MCents',
+      'inputCostMicroCentsPer1M_',
+    ]) {
+      expect(only).not.toHaveProperty(legacy)
+    }
+    // providerId IS part of the route body; this guards the legacy model-level name.
+    expect(Object.keys(only!)).not.toContain('upstreamModelId_')
+  })
+})
+
+describe('validateRoutes', () => {
+  const ok = route({ providerId: 1, upstreamModelId: 'a' })
+
+  test('needs at least one route', () => {
+    expect(validateRoutes([], true)).toMatch(/at least one route/i)
+  })
+
+  test('caps the list at the backend limit', () => {
+    const many = Array.from({ length: MAX_MODEL_ROUTES + 1 }, (_, i) =>
+      route({ providerId: 1, upstreamModelId: `m${i}` }),
+    )
+    expect(validateRoutes(many, true)).toMatch(/at most 8 routes/i)
+  })
+
+  test('rejects a duplicate provider + upstream pair', () => {
+    expect(validateRoutes([ok, { ...ok }], true)).toMatch(/only once/i)
+  })
+
+  test('the same provider twice with different upstream ids is allowed', () => {
+    expect(validateRoutes([ok, { ...ok, upstreamModelId: 'b' }], true)).toBeNull()
+  })
+
+  test('requires a provider and an upstream id on every route', () => {
+    expect(validateRoutes([route({ providerId: 0 })], true)).toMatch(/choose a provider/i)
+    expect(validateRoutes([route({ providerId: 1, upstreamModelId: '  ' })], true)).toMatch(
+      /upstream model id/i,
+    )
+  })
+
+  test('an enabled model needs an enabled route; a disabled one does not', () => {
+    const disabled = route({ providerId: 1, enabled: false })
+    expect(validateRoutes([disabled], true)).toMatch(/at least one enabled route/i)
+    expect(validateRoutes([disabled], false)).toBeNull()
+  })
+})
+
+describe('modelRoutes', () => {
+  test('uses the returned routes, sorted by priority', () => {
+    const m = model({
+      code: 'x',
+      routes: [route({ providerId: 2, upstreamModelId: 'b', priority: 2 }), route({ providerId: 1, priority: 1 })],
+    })
+    expect(modelRoutes(m).map((r) => r.providerId)).toEqual([1, 2])
+  })
+
+  test('synthesizes one route for a pre-routes backend, with cents → micro-cents', () => {
+    const m = model({ code: 'x', inputPricePer1MCents: 7, outputPricePer1MCents: 9 })
+    expect(modelRoutes(m)).toEqual([
+      expect.objectContaining({
+        providerId: 1,
+        upstreamModelId: 'up-1',
+        inputCostMicroCentsPer1M: 7_000_000,
+        outputCostMicroCentsPer1M: 9_000_000,
+      }),
+    ])
+  })
+
+  test('a legacy cents value of 0 means "unknown", not free', () => {
+    const [only] = modelRoutes(model({ code: 'x', inputPricePer1MCents: 0 }))
+    expect(only!.inputCostMicroCentsPer1M).toBeNull()
+  })
+
+  test('parses string costs from the BigInt serializer', () => {
+    const m = model({
+      code: 'x',
+      routes: [route({ providerId: 1, inputCostMicroCentsPer1M: '7000000' as unknown as number })],
+    })
+    expect(modelRoutes(m)[0]!.inputCostMicroCentsPer1M).toBe(7_000_000)
+  })
+})
+
+describe('primaryProviderId', () => {
+  test('is the lowest-priority route provider', () => {
+    const m = model({
+      code: 'x',
+      routes: [route({ providerId: 5, priority: 2 }), route({ providerId: 3, priority: 1 })],
+    })
+    expect(primaryProviderId(m)).toBe(3)
+  })
+
+  test('falls back to the legacy providerId', () => {
+    expect(primaryProviderId(model({ code: 'x', providerId: 9 }))).toBe(9)
+  })
+})
+
+describe('codeFromModelId', () => {
+  test('slugifies an upstream id the way the backend expects', () => {
+    expect(codeFromModelId('  DeepSeek/V4 Pro ')).toBe('deepseek-v4-pro')
+    expect(codeFromModelId('claude-opus-4-6')).toBe('claude-opus-4-6')
+    expect(codeFromModelId('')).toBe('')
+  })
+})
+
+describe('routesUsingProvider', () => {
+  test('counts routes, so a fallback-only provider is not reported as unused', () => {
+    const models = [
+      model({ code: 'a', providerId: 1 }),
+      model({
+        code: 'b',
+        providerId: 1,
+        routes: [route({ providerId: 1, priority: 1 }), route({ providerId: 8, priority: 2 })],
+      }),
+    ]
+    expect(routesUsingProvider(models, 1)).toBe(2)
+    // Provider 8 owns no model, but deleting it would break model b's fallback.
+    expect(routesUsingProvider(models, 8)).toBe(1)
+    expect(routesUsingProvider(models, 99)).toBe(0)
+  })
+})
+
+describe('modelsServedBy', () => {
+  test('lists primary models first, then models where the provider is a fallback', () => {
+    const models = [
+      model({
+        code: 'fallback-only',
+        providerId: 1,
+        routes: [route({ providerId: 1, priority: 1 }), route({ providerId: 8, priority: 2 })],
+      }),
+      model({ code: 'primary', providerId: 8 }),
+    ]
+    expect(modelsServedBy(models, 8).map((m) => m.code)).toEqual(['primary', 'fallback-only'])
+  })
+
+  test('a provider with no traffic at all gets an empty list', () => {
+    expect(modelsServedBy([model({ code: 'a', providerId: 1 })], 42)).toEqual([])
+  })
+})
+
+describe('blankRoute', () => {
+  test('starts with unknown costs and enabled', () => {
+    expect(blankRoute(3)).toEqual({
+      id: 0,
+      providerId: 3,
+      upstreamModelId: '',
+      inputCostMicroCentsPer1M: null,
+      outputCostMicroCentsPer1M: null,
+      cacheReadCostMicroCentsPer1M: null,
+      cacheWriteCostMicroCentsPer1M: null,
+      priority: 1,
+      enabled: true,
+    })
+  })
+})
+
+describe('duplicateUpstreamIds', () => {
+  const provider = (id: number, format: string) =>
+    ({ id, format } as unknown as Parameters<typeof duplicateUpstreamIds>[1][number])
+
+  test('warns when one id appears on two formats — the copy-paste signature', () => {
+    const routes = [
+      route({ id: 1, providerId: 1, upstreamModelId: 'claude-opus-5.5', priority: 1 }),
+      route({ id: 2, providerId: 2, upstreamModelId: 'claude-opus-5.5', priority: 2 }),
+    ]
+    const providers = [provider(1, 'kiro-provider'), provider(2, 'openai_chat')]
+    expect(duplicateUpstreamIds(routes, providers)).toEqual([
+      { upstreamModelId: 'claude-opus-5.5', routeLabels: ['route 1', 'route 2'] },
+    ])
+  })
+
+  test('does NOT warn when both providers speak the same format', () => {
+    // Two OpenAI-compatible hosts legitimately serve the same upstream id.
+    const routes = [
+      route({ id: 1, providerId: 1, upstreamModelId: 'deepseek-v4-pro' }),
+      route({ id: 2, providerId: 2, upstreamModelId: 'deepseek-v4-pro', priority: 2 }),
+    ]
+    const providers = [provider(1, 'openai_chat'), provider(2, 'openai_chat')]
+    expect(duplicateUpstreamIds(routes, providers)).toEqual([])
+  })
+
+  test('ignores disabled routes and distinct ids', () => {
+    const routes = [
+      route({ id: 1, providerId: 1, upstreamModelId: 'a' }),
+      route({ id: 2, providerId: 2, upstreamModelId: 'a', enabled: false, priority: 2 }),
+      route({ id: 3, providerId: 2, upstreamModelId: 'b', priority: 3 }),
+    ]
+    expect(duplicateUpstreamIds(routes, [provider(1, 'kiro-provider'), provider(2, 'openai_chat')])).toEqual([])
+  })
+})
+
+describe('formatTestReport', () => {
+  test('produces a copyable block naming the route, the upstream id and the fix', () => {
+    const text = formatTestReport({
+      ok: false,
+      classification: 'unknown_model',
+      message: 'unknown model id sent',
+      suggestion: 'Check that the id matches THIS provider.',
+      checks: { reachable: true, keyAccepted: true, modelAccepted: false },
+      httpStatus: 400,
+      latencyMs: 412,
+      providerName: 'openrouter',
+      format: 'openai_chat',
+      endpoint: 'https://openrouter.ai/api/v1/chat/completions',
+      modelCode: 'claude-opus-5.5',
+      upstreamModelId: 'anthropic/claude-opus-4.6',
+      routeId: 22,
+      routePriority: 2,
+      keyId: 3,
+      maskedKey: 'sk-or-••••0d88',
+    })
+    expect(text).toContain('FAILED')
+    expect(text).toContain('unknown_model')
+    expect(text).toContain('Route probed:  #22 · priority 2 (fallback)')
+    expect(text).toContain('Upstream id:   anthropic/claude-opus-4.6')
+    expect(text).toContain('Model id accepted:     NO')
+    expect(text).toContain('Fix: Check that the id matches THIS provider.')
+  })
+
+  test('a passing probe says PASSED and reports yes for every stage', () => {
+    const text = formatTestReport({
+      ok: true,
+      classification: 'ok',
+      message: 'Model responded successfully.',
+      checks: { reachable: true, keyAccepted: true, modelAccepted: true },
+      latencyMs: 200,
+      providerName: 'deepseek',
+      format: 'openai_chat',
+      endpoint: 'http://x',
+    })
+    expect(text).toContain('PASSED')
+    expect(text).toContain('Model id accepted:     yes')
+    expect(text).not.toContain('Fix:')
+  })
+})

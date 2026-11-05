@@ -12,6 +12,7 @@ import {
   Tag,
   Gift,
   Cpu,
+  Layers,
   ArrowUpDown,
   CreditCard,
   Video,
@@ -66,6 +67,7 @@ const NAV_GROUPS: NavSection[] = [
     section: 'System',
     items: [
       { href: '/admin/providers', label: 'Providers', icon: Cpu },
+      { href: '/admin/models', label: 'All Models', icon: Layers },
       { href: '/admin/media', label: 'Media Catalogs', icon: Video },
       { href: '/admin/studio', label: 'Studio', icon: Building2 },
       { href: '/admin/model-order', label: 'Model Order', icon: ArrowUpDown },
