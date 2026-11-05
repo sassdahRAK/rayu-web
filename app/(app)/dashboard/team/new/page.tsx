@@ -137,7 +137,8 @@ export default function NewTeamPage() {
             <>
               Anyone who signs in with a <strong>{normalizeDomainInput(domain) || '@company.com'}</strong>{' '}
               Google Workspace account joins this team automatically. Leave empty to invite people
-              by email instead. Consumer domains (gmail.com and similar) cannot be used.
+              with a shareable join link instead. Consumer domains (gmail.com and similar) cannot
+              be used.
             </>
           }
         >

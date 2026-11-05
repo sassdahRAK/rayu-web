@@ -310,19 +310,30 @@ export function allocatedCredits(members: TeamMember[]): number {
     .reduce((sum, m) => sum + m.bucketQuota, 0)
 }
 
-/** True when member quotas add up to more than the pool holds. */
+/**
+ * True when member quotas add up to more than the team's whole allowance.
+ *
+ * Measured against plan + purchased PAYG, not the plan alone: a topped-up team
+ * is not over-allocated just because its quotas exceed the plan's own figure.
+ */
 export function isOverAllocated(
   members: TeamMember[],
   pool: TeamCreditPool | null,
 ): boolean {
-  if (!pool || pool.totalCredits <= 0) return false
-  return allocatedCredits(members) > pool.totalCredits
+  const allowance = teamAllowance(pool)
+  if (allowance <= 0) return false
+  return allocatedCredits(members) > allowance
 }
 
-/** The equal-split quota the backend would default to for N active members. */
+/**
+ * The equal-split quota the backend would default to for N active members:
+ * the team's whole allowance divided evenly. Purchased PAYG counts, which is
+ * what keeps this matching `defaultSeatQuota` server-side.
+ */
 export function equalSplit(pool: TeamCreditPool | null, memberCount: number): number {
-  if (!pool || pool.totalCredits <= 0 || memberCount <= 0) return 0
-  return Math.floor(pool.totalCredits / memberCount)
+  const allowance = teamAllowance(pool)
+  if (allowance <= 0 || memberCount <= 0) return 0
+  return Math.floor(allowance / memberCount)
 }
 
 /**
