@@ -20,6 +20,7 @@ import { apiUrl } from '@/lib/config'
 import {
   billingStatusLabel,
   poolUsedPct,
+  teamAllowance,
   type TeamMembership,
 } from '@/lib/team'
 import { useCustomer } from '@/lib/useCustomer'
@@ -150,14 +151,17 @@ export default function TeamPage() {
                   </div>
                   <div className="text-right">
                     <div className="font-mono text-sm text-[var(--ink)]">
+                      {/* Denominator is the whole allowance (plan + purchased
+                          PAYG): against the plan alone a topped-up team would read
+                          e.g. "12,000 / 10,000". */}
                       {pool
-                        ? `${pool.remainingCredits.toLocaleString()} / ${pool.totalCredits.toLocaleString()}`
+                        ? `${pool.remainingCredits.toLocaleString()} / ${teamAllowance(pool).toLocaleString()}`
                         : '—'}
                     </div>
                     <div className="text-xs text-[var(--mute)]">team credits left</div>
                   </div>
                 </div>
-                {pool && pool.totalCredits > 0 && (
+                {pool && teamAllowance(pool) > 0 && (
                   <div className="mt-3.5 h-1.5 overflow-hidden rounded bg-[var(--canvas-3)]">
                     <div
                       className="h-full"

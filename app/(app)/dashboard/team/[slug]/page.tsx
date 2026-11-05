@@ -90,11 +90,9 @@ export default function TeamDetailPage() {
   const [plans, setPlans] = useState<PlanRow[]>([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [inviteEmail, setInviteEmail] = useState('')
-  const [inviteUrl, setInviteUrl] = useState('')
-  // Which way the admin is inviting right now. Email is first because it is the
-  // stricter of the two (the link produces requests someone has to review).
-  const [inviteMode, setInviteMode] = useState<'email' | 'link'>('email')
+  // Invites go out through the team's ONE shareable join link: the link only
+  // files a request, and the admin approves it, so nobody spends a credit before
+  // a seat exists. Email delivery is not wired yet and is shown as "coming soon".
   const [linkCopied, setLinkCopied] = useState(false)
   const [quotaDraft, setQuotaDraft] = useState<Record<number, string>>({})
   const [khqr, setKhqr] = useState<TeamKhqr | null>(null)
@@ -312,19 +310,6 @@ export default function TeamDetailPage() {
       return null
     } finally {
       setBusy(false)
-    }
-  }
-
-  async function invite() {
-    const data = await act(
-      `/organizations/${slug}/invite`,
-      { method: 'POST', body: JSON.stringify({ email: inviteEmail.trim() }) },
-      `Invite created for ${inviteEmail.trim()}`,
-    )
-    if (data?.acceptUrl) {
-      // No mailer is wired into the backend yet, so the admin copies the link.
-      setInviteUrl(String(data.acceptUrl))
-      setInviteEmail('')
     }
   }
 
@@ -873,7 +858,7 @@ export default function TeamDetailPage() {
               <span className={sectionTitle}>
                 Members ({activeMembers.length})
               </span>
-              {isAdmin && pool && pool.totalCredits > 0 && (
+              {isAdmin && pool && teamAllowance(pool) > 0 && (
                 <span className="font-mono text-xs text-[var(--mute)]">
                   equal split would be {equalSplit(pool, activeMembers.length).toLocaleString()} credits each
                 </span>
@@ -914,15 +899,25 @@ export default function TeamDetailPage() {
                           }
                         />
                       ) : (
-                        m.bucketQuota.toLocaleString()
+                        // 0 quota is not "no credits" — it means no personal
+                        // ceiling, i.e. the member draws on the shared pool.
+                        (m.bucketQuota > 0 ? m.bucketQuota.toLocaleString() : 'Shared pool')
                       )}
                     </td>
                     <td className="font-mono text-xs">
-                      {m.bucketCredits.toLocaleString()}
-                      <span className="text-[var(--mute)]">
-                        {' '}
-                        ({bucketUsedPct(m).toFixed(0)}% used)
-                      </span>
+                      {m.bucketQuota > 0 ? (
+                        <>
+                          {m.bucketCredits.toLocaleString()}
+                          <span className="text-[var(--mute)]">
+                            {' '}
+                            ({bucketUsedPct(m).toFixed(0)}% used)
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-[var(--mute)]">
+                          {pool ? `${pool.remainingCredits.toLocaleString()} in pool` : '—'}
+                        </span>
+                      )}
                     </td>
                     {isAdmin && (
                       <td className="whitespace-nowrap">
@@ -1048,152 +1043,123 @@ export default function TeamDetailPage() {
             </div>
           )}
 
-          {/* INVITES (admin only) */}
+          {/* INVITES (admin only) — ONE way in: the shareable join link.
+              An email invite hands out a seat; a link only files a request the
+              admin still has to approve, so nobody spends the team's credits
+              before a seat exists. Email delivery is not wired yet, so that
+              option is present but disabled rather than hidden. */}
           {isAdmin && (
             <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6">
               <span className={sectionTitle}>Invite people</span>
               <p className="mt-1.5 text-sm leading-6 text-[var(--mute)]">
                 {team.ssoDomain
-                  ? `Anyone signing in with a ${team.ssoDomain} Google Workspace account joins automatically — invites are only needed for people outside that domain.`
-                  : 'Invites are how people join this team.'}
+                  ? `Anyone signing in with a ${team.ssoDomain} Google Workspace account joins automatically. For everyone else, share the join link below.`
+                  : 'Share the join link with the people you want on this team. Only you can approve a request, and nobody spends a credit until you do.'}
               </p>
 
-              {/* Two ways in, with the difference stated up front: an email invite
-                  is a seat waiting for one address; a link is a queue you review. */}
-              <div className="mt-4 flex gap-2">
-                {(
-                  [
-                    ['email', 'By email'],
-                    ['link', 'Shareable link'],
-                  ] as const
-                ).map(([mode, label]) => (
-                  <button
-                    key={mode}
-                    aria-pressed={inviteMode === mode}
-                    className={inviteMode === mode ? ghostBtnSm + ' border-[var(--primary)] text-[var(--primary-text)]' : ghostBtnSm}
-                    onClick={() => setInviteMode(mode)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              {inviteMode === 'email' ? (
+              <p className="mt-3 text-xs leading-5 text-[var(--mute)]">
+                Share this link anywhere — a group chat, a doc, a message. Anyone who opens
+                it can <strong>ask</strong> to join, and you decide: nobody gets a seat, or
+                spends any of the team&apos;s credits, until you approve them.
+              </p>
+              {team.joinLink && team.joinLink.state === 'active' ? (
                 <>
-                  <p className="mt-3 text-xs leading-5 text-[var(--mute)]">
-                    The link is valid for 7 days and only works for the address it was issued
-                    to, so the invitee joins the moment they open it — no approval needed.
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2.5">
-                    <input
-                      className={`${inputClass} min-w-[240px] flex-1`}
-                      type="email"
-                      placeholder="teammate@company.com"
-                      value={inviteEmail}
-                      onChange={(e) => setInviteEmail(e.target.value)}
-                    />
-                    <Button disabled={busy || !inviteEmail.includes('@')} onClick={() => void invite()}>
-                      Send invite
-                    </Button>
+                  <code className="mt-2.5 block rounded-md border border-[var(--hairline)] bg-[var(--canvas-3)] px-2.5 py-2 text-xs [word-break:break-all]">
+                    {team.joinLink.url}
+                  </code>
+                  <div className="mt-1.5 text-xs text-[var(--mute)]">
+                    {joinLinkLabel(team.joinLink)}
                   </div>
-                  {inviteUrl && (
-                    <div className="mt-3 text-xs leading-5">
-                      <div className="mb-1 text-[var(--mute)]">
-                        Email delivery isn&apos;t configured yet — copy this link to your teammate:
-                      </div>
-                      <code className="block rounded-md border border-[var(--hairline)] bg-[var(--canvas-3)] px-2.5 py-2 [word-break:break-all]">
-                        {inviteUrl}
-                      </code>
-                    </div>
-                  )}
-                  {team.invites.length > 0 && (
-                    <table className="mt-4">
-                      <thead>
-                        <tr>
-                          <th>Pending invite</th>
-                          <th>Expires</th>
-                          <th />
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {team.invites.map((i) => (
-                          <tr key={i.id}>
-                            <td>{i.email}</td>
-                            <td className="font-mono text-xs">
-                              {new Date(i.expiresAt).toLocaleDateString()}
-                            </td>
-                            <td>
-                              <button
-                                className={ghostBtnSm}
-                                disabled={busy}
-                                onClick={() =>
-                                  void act(
-                                    `/organizations/${slug}/invite/${i.id}`,
-                                    { method: 'DELETE' },
-                                    `Invite for ${i.email} revoked`,
-                                  )
-                                }
-                              >
-                                Revoke
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button size="sm" onClick={() => void copyJoinLink(team.joinLink!.url)}>
+                      {linkCopied ? 'Copied' : 'Copy link'}
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={busy} onClick={() => void createJoinLink()}>
+                      Regenerate
+                    </Button>
+                    <button
+                      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 text-xs font-medium text-[var(--danger)] transition-colors hover:border-[var(--danger-line)] disabled:cursor-not-allowed disabled:opacity-50"
+                      disabled={busy}
+                      onClick={() =>
+                        void act(
+                          `/organizations/${slug}/join-link`,
+                          { method: 'DELETE' },
+                          'Join link turned off',
+                        )
+                      }
+                    >
+                      Turn off
+                    </button>
+                  </div>
+                  <div className="mt-2 text-xs text-[var(--mute)]">
+                    Regenerating issues a new URL and stops the old one working — that is how
+                    you take back a link that spread too far.
+                  </div>
                 </>
               ) : (
                 <>
-                  <p className="mt-3 text-xs leading-5 text-[var(--mute)]">
-                    Share this link anywhere — a group chat, a doc, a message. Anyone who opens
-                    it can <strong>ask</strong> to join, and you decide: nobody gets a seat, or
-                    spends any of the team&apos;s credits, until you approve them.
+                  <div className="mt-2.5 text-xs text-[var(--mute)]">
+                    {joinLinkLabel(team.joinLink)}
+                  </div>
+                  <Button className="mt-3" disabled={busy} onClick={() => void createJoinLink()}>
+                    Create join link
+                  </Button>
+                </>
+              )}
+
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] pt-4">
+                <div>
+                  <div className="text-sm font-medium text-[var(--body)]">Invite by email</div>
+                  <p className="mt-1 text-xs leading-5 text-[var(--mute)]">
+                    Coming soon — email delivery is not configured yet. Use the join link above.
                   </p>
-                  {team.joinLink && team.joinLink.state === 'active' ? (
-                    <>
-                      <code className="mt-2.5 block rounded-md border border-[var(--hairline)] bg-[var(--canvas-3)] px-2.5 py-2 text-xs [word-break:break-all]">
-                        {team.joinLink.url}
-                      </code>
-                      <div className="mt-1.5 text-xs text-[var(--mute)]">
-                        {joinLinkLabel(team.joinLink)}
-                      </div>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        <Button size="sm" onClick={() => void copyJoinLink(team.joinLink!.url)}>
-                          {linkCopied ? 'Copied' : 'Copy link'}
-                        </Button>
-                        <Button variant="outline" size="sm" disabled={busy} onClick={() => void createJoinLink()}>
-                          Regenerate
-                        </Button>
-                        <button
-                          className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 text-xs font-medium text-[var(--danger)] transition-colors hover:border-[var(--danger-line)] disabled:cursor-not-allowed disabled:opacity-50"
-                          disabled={busy}
-                          onClick={() =>
-                            void act(
-                              `/organizations/${slug}/join-link`,
-                              { method: 'DELETE' },
-                              'Join link turned off',
-                            )
-                          }
-                        >
-                          Turn off
-                        </button>
-                      </div>
-                      <div className="mt-2 text-xs text-[var(--mute)]">
-                        Regenerating issues a new URL and stops the old one working — that is how
-                        you take back a link that spread too far.
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="mt-2.5 text-xs text-[var(--mute)]">
-                        {joinLinkLabel(team.joinLink)}
-                      </div>
-                      <Button className="mt-3" disabled={busy} onClick={() => void createJoinLink()}>
-                        Create join link
-                      </Button>
-                    </>
-                  )}
+                </div>
+                <Button variant="outline" size="sm" disabled>
+                  Coming soon
+                </Button>
+              </div>
+
+              {/* Invites created before the link-only flow are still listed so an
+                  admin can revoke one that is already out in the world. */}
+              {team.invites.length > 0 && (
+                <>
+                  <div className="mt-5 text-xs font-medium text-[var(--mute)]">
+                    Earlier email invites
+                  </div>
+                  <table className="mt-2">
+                    <thead>
+                      <tr>
+                        <th>Pending invite</th>
+                        <th>Expires</th>
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {team.invites.map((i) => (
+                        <tr key={i.id}>
+                          <td>{i.email}</td>
+                          <td className="font-mono text-xs">
+                            {new Date(i.expiresAt).toLocaleDateString()}
+                          </td>
+                          <td>
+                            <button
+                              className={ghostBtnSm}
+                              disabled={busy}
+                              onClick={() =>
+                                void act(
+                                  `/organizations/${slug}/invite/${i.id}`,
+                                  { method: 'DELETE' },
+                                  `Invite for ${i.email} revoked`,
+                                )
+                              }
+                            >
+                              Revoke
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </>
               )}
             </div>
