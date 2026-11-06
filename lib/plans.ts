@@ -19,6 +19,14 @@ export interface Plan {
    */
   description?: string | null
   benefits?: PlanBenefit[] | null
+  /**
+   * TEAM plan: bought by an organization for its shared credit pool, not by a
+   * person. Optional because an older backend may not send it; missing means
+   * individual, which is the only behaviour those servers had.
+   */
+  isTeamPlan?: boolean
+  /** Default per-member quota for a team plan. 0 = split the pool evenly. */
+  seatCredits?: number
 }
 
 export interface PlanView {
@@ -103,18 +111,50 @@ export function planPromo(plan: Plan): PlanPromo | null {
   return { percent: PROMO_DISCOUNT_PERCENT, priceCents: plan.priceCents, anchorCents }
 }
 
+/** Canonical display order for the INDIVIDUAL plans, then the TEAM tiers. */
+const PLAN_ORDER = [
+  'free',
+  'basic',
+  'pro',
+  'pro_plus',
+  'max',
+  'team',
+  'team_plus',
+  'team_max',
+  'enterprise',
+] as const
+
+/**
+ * Rank for display. An unknown code ranks LAST rather than first: `indexOf`
+ * returns -1, and sorting on a raw -1 put any newly-added plan at the top of
+ * every list.
+ */
+function planRank(code: string): number {
+  const i = PLAN_ORDER.indexOf(code as (typeof PLAN_ORDER)[number])
+  return i === -1 ? PLAN_ORDER.length : i
+}
+
 export function sortPlans(plans: Plan[]): Plan[] {
-  const order = ['free', 'basic', 'pro', 'pro_plus', 'max', 'enterprise']
-  return [...plans].sort(
-    (a, b) => order.indexOf(a.code) - order.indexOf(b.code),
+  return [...plans].sort((a, b) => planRank(a.code) - planRank(b.code))
+}
+
+/**
+ * Plans a signed-in USER can buy personally: active, priced, and NOT a team
+ * plan. Team plans fund an organization's shared pool, so offering one in the
+ * personal upgrade picker would sell a pool to one person and grant nothing.
+ */
+export function purchasablePlans(plans: Plan[]): Plan[] {
+  return sortPlans(plans).filter(
+    (p) => p.availability === 'active' && p.priceCents > 0 && !p.isTeamPlan,
   )
 }
 
-// Plans a signed-in user can actually buy: active + a real price (excludes free
-// and any "coming soon" tier). Used by the /billing plan picker. Returned in
-// canonical order.
-export function purchasablePlans(plans: Plan[]): Plan[] {
+/**
+ * The TEAM tiers, for the public "For teams" section and any team surface:
+ * active, priced, team-flagged, in canonical order.
+ */
+export function teamPlans(plans: Plan[]): Plan[] {
   return sortPlans(plans).filter(
-    (p) => p.availability === 'active' && p.priceCents > 0,
+    (p) => p.isTeamPlan === true && p.availability === 'active' && p.priceCents > 0,
   )
 }

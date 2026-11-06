@@ -47,8 +47,10 @@ async function loadPlans(): Promise<HomePlan[] | null> {
     if (!res.ok) return null
     const data = (await res.json()) as Plan[]
     if (!Array.isArray(data)) return null
+    // Individual plans only: team tiers have their own section, and mixing them
+    // into the personal price strip would compare two different products.
     const plans = sortPlans(data)
-      .filter((p) => p.availability === 'active' && p.code !== 'enterprise')
+      .filter((p) => p.availability === 'active' && p.code !== 'enterprise' && !p.isTeamPlan)
       .map((p) => {
         const credits = num(p.limits?.creditsPerPeriod)
         const benefits = (p.benefits ?? []).filter((b) => b.included).map((b) => b.text).slice(0, 3)

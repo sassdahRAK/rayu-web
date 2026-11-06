@@ -109,6 +109,14 @@ export interface PlanAdminView {
   name: string
   priceCents: number
   availability: 'active' | 'coming_soon'
+  /**
+   * TEAM plan: bought by an organization for its shared pool, not by a person.
+   * Editable like every other catalogue field; turning it OFF is refused while
+   * individual subscribers still hold the plan.
+   */
+  isTeamPlan: boolean
+  /** Default per-member quota for a team plan. 0 = split the pool evenly. */
+  seatCredits: number
   maxDailyTurns: number | null
   creditsPerPeriod: number | null
   /**

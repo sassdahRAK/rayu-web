@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { apiUrl } from '@/lib/config'
-import { Plan, sortPlans, planPromo, formatPrice, PROMO_DISCOUNT_PERCENT } from '@/lib/plans'
+import { Plan, sortPlans, teamPlans, planPromo, formatPrice, PROMO_DISCOUNT_PERCENT } from '@/lib/plans'
 import { billingApi } from '@/lib/billingApi'
 import { useRayuToken } from '@/lib/useRayuToken'
 import Glyph from '../_home/Glyph'
@@ -711,6 +711,11 @@ export default function PlansPage() {
 
   const enterprisePlan = useMemo(() => plans.find(p => p.code === 'enterprise') ?? null, [plans])
 
+  // TEAM tiers are a separate product line (shared pool, unlimited members) and
+  // are only rendered in their own section — never in the personal grid or the
+  // comparison table, which compare individual plans against each other.
+  const teamTiers = useMemo(() => teamPlans(plans), [plans])
+
   // Feature Pro when it is listed; otherwise the second (or only) paid card.
   const featuredCode = useMemo(() => {
     const paid = gridPlans.filter(p => p.code !== 'free')
@@ -788,6 +793,65 @@ export default function PlansPage() {
       </section>
 
       {gridPlans.length > 1 && <CompareTable plans={gridPlans} featuredCode={featuredCode} planModels={planModels} />}
+
+      {/* FOR TEAMS — a team buys ONE plan and every member shares its pool.
+          Every number here comes from the API, so an admin edit is what changes
+          this page; nothing is hardcoded. */}
+      {teamTiers.length > 0 && (
+        <section className={styles.group} aria-label="For teams">
+          <div className="sec-head rv">
+            <span className="label"><Glyph kind="ring" />For teams</span>
+            <h2 className="d-lg">One plan, <em className="s">everyone</em> on it.</h2>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--body)]">
+              Bought by the team, not by a person: one shared credit pool, unlimited
+              members, and the pool is the only limit. Quotas split evenly and the team
+              admin can set any member&apos;s share.
+            </p>
+          </div>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {teamTiers.map((plan) => {
+              const credits = typeof plan.limits?.creditsPerPeriod === 'number'
+                ? plan.limits.creditsPerPeriod
+                : null
+              const { desc, features } = planCopy(plan)
+              return (
+                <div
+                  key={plan.code}
+                  className="flex flex-col rounded-2xl border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6"
+                >
+                  <h3 className="font-display text-lg font-semibold text-[var(--ink-strong)]">
+                    {plan.name}
+                  </h3>
+                  <div className="mt-2 font-mono text-2xl text-[var(--ink)]">
+                    {formatPrice(plan.priceCents)}
+                    <span className="ml-1 text-sm text-[var(--muted)]">/ team / month</span>
+                  </div>
+                  <p className="mt-2 text-sm leading-6 text-[var(--body)]">{desc}</p>
+                  {credits != null && credits > 0 && (
+                    <p className="mt-3 font-mono text-xs text-[var(--ink)]">
+                      {credits.toLocaleString()} credits shared by the whole team
+                    </p>
+                  )}
+                  <IncludedList features={features} />
+                  {/* A team plan needs a team. Sending a signed-out visitor to the
+                      authenticated route would land them on "please sign in";
+                      `/sign-up` is the honest destination for them. */}
+                  <a
+                    href={token ? '/dashboard/team/new' : '/sign-up'}
+                    className="mt-auto inline-flex h-10 items-center justify-center rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)]"
+                  >
+                    {token ? 'Create a team' : 'Get started'}
+                  </a>
+                </div>
+              )
+            })}
+          </div>
+          <p className="mt-4 text-xs leading-5 text-[var(--muted)]">
+            Already have a team? Buy or change the plan from the team dashboard. Your own
+            personal plan and credits are not used or moved by a team plan.
+          </p>
+        </section>
+      )}
 
       {/* Pay As You Go — hidden entirely when disabled or the endpoint is down. */}
       {payg?.enabled && (

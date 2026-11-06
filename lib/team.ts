@@ -115,6 +115,12 @@ export interface TeamMember {
   status: string
   bucketQuota: number
   bucketCredits: number
+  /**
+   * Whose credits pay for this member's requests. `personal` means they opted
+   * out of the team's credit, so their team usage legitimately reads as zero.
+   * Optional: an older backend does not send it, and missing means `team`.
+   */
+  billingSource?: BillingSource
   joinedAt: string
 }
 
@@ -454,11 +460,15 @@ export function billingStatusLabel(team: Team): string {
     return 'Payment past due — members cannot spend team credits'
   }
   if (team.subscription.status === 'canceled') return 'Team plan canceled'
+  // The purchased period ended (the backend sweep marks it `expired`): both team
+  // rails are one-shot payments, so nothing renews itself — the admin must pay
+  // again, exactly like a personal plan falling back to Free.
   const end = team.subscription.currentPeriodEnd
-  if (end && new Date(end).getTime() <= Date.now()) {
+  const periodOver = Boolean(end && new Date(end).getTime() <= Date.now())
+  if (team.subscription.status === 'expired' || periodOver) {
     return paygRemaining > 0
-      ? 'Plan ended — permanent team PAYG remains active'
-      : 'Team period ended — renew or add PAYG to restore access'
+      ? 'Team plan ended — permanent team PAYG remains active. Buy a plan to add more.'
+      : 'Team plan ended — buy a plan again to restore access'
   }
   return 'Active'
 }
