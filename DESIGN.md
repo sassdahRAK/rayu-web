@@ -217,3 +217,4 @@ States: every interactive element has hover, `:focus-visible` (2px primary outli
 | 2026-10-29 | Roadmap: 3.0 browser, 4.0 desktop | Stated by the user |
 | 2026-10-29 | Only the home page uses this system so far | Plans, docs, dashboard and admin still use the old dark styles in `app/globals.css` until they are rebuilt |
 | 2026-10-31 | Admin-managed testimonials between Roadmap and Pricing; hidden when none are published | Real social proof without seeded fake quotes; the section only appears once an admin publishes rows |
+| 2026-11-07 | About page hero diagram uses the step-pill hues (reading blue, editing violet, done amber) | User asked for a more colourful hero; the hues are the existing pill palette, scoped to the illustration only — green still marks every action |

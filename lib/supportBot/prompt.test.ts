@@ -62,6 +62,14 @@ describe('buildMessages', () => {
     expect(system).toContain('deepseek-v4.1-flash-cloud')
   })
 
+  it('grounds policy answers and forbids inventing a refund window', () => {
+    const system = buildMessages({ messages: [{ role: 'user', content: 'hi' }], chunks: [] })[0]
+      .content
+    expect(system).toContain('/docs/21-policies')
+    expect(system).toContain('/terms')
+    expect(system).toMatch(/never invent one/i)
+  })
+
   it('never duplicates a system message, even if one sneaks into the input', () => {
     const messages = buildMessages({
       messages: [

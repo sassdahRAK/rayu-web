@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "prebuild": "node scripts/copy-docs.js",
     "predev": "node scripts/copy-docs.js",
-    "test": "jest"
+    "test": "jest",
+    "hooks:install": "git config core.hooksPath .githooks",
+    "bot:check": "node scripts/check-bot-sync.mjs"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",

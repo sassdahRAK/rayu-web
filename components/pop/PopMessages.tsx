@@ -1,22 +1,27 @@
 'use client'
 
 /**
- * Admin-authored announcement popup.
+ * Admin-authored announcement popup — "the note that lands".
  *
  * Fetches `/pop-messages/active` once per load, keeps only messages whose id is
  * not already in the per-browser-session `rayu_pop_seen` cookie, marks the whole
- * unseen batch seen, and shows them as ONE queued modal (`Message i of N`).
- * Every failure path is silent: a broken announcement endpoint must never
- * disturb the page.
+ * unseen batch seen, and shows them as ONE queued card. Every failure path is
+ * silent: a broken announcement endpoint must never disturb the page.
  *
  * Identity: `token === undefined` means "resolve from storage" (public site);
  * a string uses that token; `null` is anonymous.
+ *
+ * Presentation is deliberately its own shell rather than the shared `Dialog`:
+ * this surface needs an entrance/exit animation, a focus trap, scroll locking
+ * and a per-tone accent, and none of that belongs in a primitive every admin
+ * screen also uses.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { Button, Dialog } from '@/components/app/ui'
+import { Gift, X } from 'lucide-react'
+import { Button } from '@/components/app/ui'
 import { apiUrl } from '@/lib/config'
 import { isSafePopMessageUrl } from '@/lib/popMessageUrl'
 import { markSeen, readSeenCookie } from '@/lib/popMessageSession'
@@ -40,12 +45,39 @@ const SKIP_ROUTES = ['/sign-in', '/sign-up', '/cli-login', '/vscode-login', '/st
 
 const TONES: PopTone[] = ['info', 'success', 'warning', 'danger']
 
-const TONE_ACCENT: Record<PopTone, string> = {
-  info: 'var(--primary)',
-  success: 'var(--primary)',
-  warning: '#f5a524',
-  danger: 'var(--danger)',
+/**
+ * The accent is the only colour the message carries. `info` and `success` share
+ * the brand green on purpose — an announcement is not a status field, and two
+ * near-identical greens would imply a difference that does not exist.
+ */
+const TONE_THEME: Record<
+  PopTone,
+  { accent: string; soft: string; glow: string }
+> = {
+  info: {
+    accent: '#00d992',
+    soft: 'rgba(0, 217, 146, 0.12)',
+    glow: 'rgba(0, 217, 146, 0.30)',
+  },
+  success: {
+    accent: '#00d992',
+    soft: 'rgba(0, 217, 146, 0.12)',
+    glow: 'rgba(0, 217, 146, 0.30)',
+  },
+  warning: {
+    accent: '#f5a524',
+    soft: 'rgba(245, 165, 36, 0.12)',
+    glow: 'rgba(245, 165, 36, 0.32)',
+  },
+  danger: {
+    accent: '#ff4d5e',
+    soft: 'rgba(255, 77, 94, 0.12)',
+    glow: 'rgba(255, 77, 94, 0.32)',
+  },
 }
+
+/** How long the exit animation runs before the card unmounts. */
+const EXIT_MS = 170
 
 function parseItem(raw: unknown): PopMessageItem | null {
   if (!raw || typeof raw !== 'object') return null
@@ -89,8 +121,10 @@ function isSkipped(pathname: string | null): boolean {
   return SKIP_ROUTES.some((route) => pathname === route || pathname.startsWith(`${route}/`))
 }
 
-const CTA_CLASS =
-  'inline-flex h-10 items-center justify-center whitespace-nowrap rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]'
+function prefersReducedMotion(): boolean {
+  if (typeof window === 'undefined' || !window.matchMedia) return false
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
 
 /** Inline markdown is untrusted: no raw HTML (no rehype-raw) and no remote images. */
 const MARKDOWN_COMPONENTS: Components = {
@@ -106,16 +140,28 @@ const MARKDOWN_COMPONENTS: Components = {
   img: () => null,
 }
 
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
 export function PopMessages({ token }: { token?: string | null }) {
   const pathname = usePathname()
   const skipped = isSkipped(pathname)
   const [queue, setQueue] = useState<PopMessageItem[]>([])
   const [index, setIndex] = useState(0)
   const [open, setOpen] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const cardRef = useRef<HTMLDivElement>(null)
+  const exitTimer = useRef<number | null>(null)
+  // Unique per mount: the marketing shell and the dashboard gate never coexist
+  // in practice, but duplicate ARIA ids would be invalid if they ever did.
+  const uid = useId()
+  const titleId = `pop-message-title-${uid}`
+  const bodyId = `pop-message-body-${uid}`
 
   useEffect(() => {
     if (skipped) {
       setOpen(false)
+      setClosing(false)
       return
     }
     let cancelled = false
@@ -146,6 +192,7 @@ export function PopMessages({ token }: { token?: string | null }) {
       markSeen(unseen.map((item) => item.id))
       setQueue(unseen)
       setIndex(0)
+      setClosing(false)
       setOpen(true)
     }
 
@@ -155,23 +202,80 @@ export function PopMessages({ token }: { token?: string | null }) {
     }
   }, [token, skipped])
 
-  const close = useCallback(() => setOpen(false), [])
+  /** Play the exit animation, then unmount. Reduced motion closes instantly. */
+  const requestClose = useCallback(() => {
+    if (prefersReducedMotion()) {
+      setOpen(false)
+      setClosing(false)
+      return
+    }
+    setClosing(true)
+    if (exitTimer.current) window.clearTimeout(exitTimer.current)
+    exitTimer.current = window.setTimeout(() => {
+      setOpen(false)
+      setClosing(false)
+    }, EXIT_MS)
+  }, [])
 
-  // Dialog handles backdrop + close button; Escape is ours.
+  useEffect(
+    () => () => {
+      if (exitTimer.current) window.clearTimeout(exitTimer.current)
+    },
+    [],
+  )
+
+  // Focus management, Escape, and scroll lock while the card is up.
   useEffect(() => {
     if (!open) return
+    const previouslyFocused = document.activeElement as HTMLElement | null
+    const card = cardRef.current
+    card?.focus({ preventScroll: true })
+
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') close()
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        requestClose()
+        return
+      }
+      if (event.key !== 'Tab' || !card) return
+      const items = Array.from(card.querySelectorAll<HTMLElement>(FOCUSABLE))
+      if (items.length === 0) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      const active = document.activeElement
+      if (!card.contains(active)) {
+        event.preventDefault()
+        first.focus()
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault()
+        first.focus()
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault()
+        last.focus()
+      }
     }
+
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, close])
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousOverflow
+      previouslyFocused?.focus?.({ preventScroll: true })
+    }
+  }, [open, requestClose])
+
+  // Advancing the queue replaces the focused button, so keep focus on the card.
+  useEffect(() => {
+    if (open) cardRef.current?.focus({ preventScroll: true })
+  }, [index, open])
 
   if (!open || queue.length === 0) return null
 
   const message = queue[index] ?? queue[0]
   const total = queue.length
-  const accent = TONE_ACCENT[message.tone]
+  const theme = TONE_THEME[message.tone] ?? TONE_THEME.info
   const title = message.title?.trim() || 'Announcement'
   const ctaLabel = message.ctaLabel?.trim() ?? ''
   const cta =
@@ -179,61 +283,120 @@ export function PopMessages({ token }: { token?: string | null }) {
       ? { label: ctaLabel, url: message.ctaUrl }
       : null
   const external = cta ? /^https:\/\//i.test(cta.url) : false
+  const last = index >= total - 1
 
-  const footer = (
-    <>
-      {cta ? (
-        <a
-          href={cta.url}
-          className={CTA_CLASS}
-          onClick={close}
-          {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-        >
-          {cta.label}
-        </a>
-      ) : null}
-      {total > 1 ? (
-        <>
-          <Button variant="outline" onClick={() => setIndex((i) => Math.max(0, i - 1))} disabled={index === 0}>
-            Back
-          </Button>
-          {index < total - 1 ? (
+  const style = {
+    '--pm-accent': theme.accent,
+    '--pm-accent-soft': theme.soft,
+    '--pm-accent-glow': theme.glow,
+  } as React.CSSProperties
+
+  return (
+    <div
+      className={`${s.backdrop}${closing ? ` ${s.backdropClosing}` : ''}`}
+      style={style}
+      onClick={requestClose}
+    >
+      <div className={s.bloom} aria-hidden="true" />
+
+      <div
+        ref={cardRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={bodyId}
+        tabIndex={-1}
+        className={`${s.card}${closing ? ` ${s.cardClosing}` : ''}`}
+        onClick={(event) => event.stopPropagation()}
+      >
+        {/* Signature element: the ribbon draws itself in and carries queue position. */}
+        <div className={s.ribbon} aria-hidden="true">
+          {Array.from({ length: total }, (_, i) => (
+            <span
+              key={i}
+              className={`${s.seg}${i <= index ? ` ${s.segOn}` : ''}`}
+              style={{ '--seg': i } as React.CSSProperties}
+            />
+          ))}
+          <span className={s.glint} />
+        </div>
+
+        <div className={s.head}>
+          <div className={s.badge} aria-hidden="true">
+            <Gift size={20} strokeWidth={1.8} />
+          </div>
+          <div className={s.headText}>
+            {total > 1 ? (
+              <p className={s.eyebrow}>{`Message ${index + 1} of ${total}`}</p>
+            ) : null}
+            <h2 id={titleId} className={s.title}>
+              {title}
+            </h2>
+          </div>
+          <button
+            type="button"
+            className={s.close}
+            onClick={requestClose}
+            aria-label="Dismiss announcement"
+          >
+            <X size={18} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className={s.scroll} id={bodyId}>
+          {message.imageUrl && isSafePopMessageUrl(message.imageUrl) ? (
+            // Arbitrary remote host: next/image would reject an unconfigured domain.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              className={s.media}
+              src={message.imageUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+            />
+          ) : null}
+          <div className={s.markdown}>
+            <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+              {message.body}
+            </ReactMarkdown>
+          </div>
+        </div>
+
+        <div className={s.footer}>
+          {cta ? (
+            <a
+              href={cta.url}
+              className={s.cta}
+              onClick={requestClose}
+              {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+            >
+              {cta.label}
+            </a>
+          ) : null}
+          {total > 1 ? (
+            <Button
+              variant="outline"
+              onClick={() => setIndex((i) => Math.max(0, i - 1))}
+              disabled={index === 0}
+            >
+              Back
+            </Button>
+          ) : null}
+          {last ? (
+            <Button variant="primary" onClick={requestClose}>
+              Got it
+            </Button>
+          ) : (
             <Button variant="primary" onClick={() => setIndex((i) => Math.min(total - 1, i + 1))}>
               Next
             </Button>
-          ) : (
-            <Button variant="primary" onClick={close}>
-              Got it
-            </Button>
           )}
-        </>
-      ) : (
-        <Button variant="primary" onClick={close}>
-          Got it
-        </Button>
-      )}
-    </>
-  )
+        </div>
 
-  return (
-    <Dialog open={open} onClose={close} title={title} footer={footer}>
-      <div className={s.rule} style={{ background: accent }} aria-hidden="true" />
-      {total > 1 ? <p className={s.counter}>{`Message ${index + 1} of ${total}`}</p> : null}
-      {message.imageUrl && isSafePopMessageUrl(message.imageUrl) ? (
-        // Arbitrary remote host: next/image would reject an unconfigured domain.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          className={s.image}
-          src={message.imageUrl}
-          alt=""
-          referrerPolicy="no-referrer"
-        />
-      ) : null}
-      <div className={s.markdown}>
-        <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
-          {message.body}
-        </ReactMarkdown>
+        {/* Queue position for screen readers, since the ribbon is decorative. */}
+        <p className={s.srOnly} aria-live="polite">
+          {total > 1 ? `Message ${index + 1} of ${total}. ${title}` : title}
+        </p>
       </div>
-    </Dialog>
+    </div>
   )
 }

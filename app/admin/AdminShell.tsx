@@ -56,6 +56,7 @@ const NAV_GROUPS: NavSection[] = [
     section: 'Monetization',
     items: [
       { href: '/admin/plans', label: 'Plans & Credits', icon: Sliders },
+      { href: '/admin/team-plans', label: 'Team Plans', icon: Users },
       { href: '/admin/invoice-settings', label: 'Invoice Settings', icon: Receipt },
       { href: '/admin/invoices', label: 'Invoices', icon: Receipt },
       { href: '/admin/promo-codes', label: 'Promo Codes', icon: Tag },

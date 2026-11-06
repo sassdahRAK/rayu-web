@@ -1,0 +1,95 @@
+name: CI
+
+# Quality gate for every change that can reach main (and therefore Coolify).
+# main itself is protected and only accepts PRs; push runs are limited to dev.
+on:
+  pull_request:
+    branches: [main, dev]
+    # labeled/unlabeled are required so adding the `bot:skip` label re-runs
+    # the bot-sync job without a new push.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+
+  test:
+    name: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --ci
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    # Deterministic, offline build: never bake production catalog/pricing data
+    # into CI artifacts. Callers of the catalog fetch already .catch().
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_RAYU_API_URL: http://127.0.0.1:9/api
+      NEXT_PUBLIC_RAYU_GATEWAY_URL: http://127.0.0.1:9
+      NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION: ""
+      NEXTAUTH_SECRET: ci-not-a-real-secret
+      NEXTAUTH_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+
+  bot-sync:
+    name: bot-sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Ensure the PR base is available
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --force origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+      - name: Check bot knowledge sync
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: origin/${{ github.base_ref }}
+          PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
+        run: node scripts/check-bot-sync.mjs

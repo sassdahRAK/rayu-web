@@ -159,8 +159,6 @@ export default function PlansAndCreditsPage() {
           creditsPerWeek: plan.creditsPerWeek,
           creditsPer5hPercent: plan.creditsPer5hPercent,
           topUpEnabled: plan.topUpEnabled,
-          isTeamPlan: plan.isTeamPlan,
-          seatCredits: plan.seatCredits,
           features: plan.features,
           description: plan.description ?? undefined,
           benefits: plan.benefits ?? undefined,
@@ -338,47 +336,6 @@ export default function PlansAndCreditsPage() {
                 </select>
               </Field>
 
-              <Field label="Team plan">
-                <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 cursor-pointer accent-[var(--primary)]"
-                    checked={plan.isTeamPlan}
-                    onChange={(e) =>
-                      patchPlan(plan.code, { isTeamPlan: e.target.checked })
-                    }
-                  />
-                  <span className="text-[var(--body)]">
-                    Bought by an organization — funds the team&apos;s shared pool
-                  </span>
-                </label>
-                <div className="mt-1.5 text-[11px] font-mono text-slate-400 leading-snug">
-                  Team plans never appear in the personal picker, and a person cannot buy
-                  one. Un-checking is refused while individual subscribers still hold it.
-                </div>
-              </Field>
-
-              {plan.isTeamPlan && (
-                <Field label="Seat credits (0 = split evenly)">
-                  <input
-                    type="number"
-                    min={0}
-                    placeholder="0"
-                    className="admin-input w-full font-mono text-sm"
-                    value={plan.seatCredits}
-                    onChange={(e) =>
-                      patchPlan(plan.code, {
-                        seatCredits: Math.max(0, Math.round(Number(e.target.value) || 0)),
-                      })
-                    }
-                  />
-                  <div className="mt-1.5 text-[11px] font-mono text-slate-400 leading-snug">
-                    Default quota per member. 0 splits the pool evenly across active
-                    members, which adapts as people join. The team admin can override any
-                    member&apos;s quota.
-                  </div>
-                </Field>
-              )}
 
               <Field label="Max Daily Turns">
                 <input

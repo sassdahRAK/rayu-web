@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Fast local gate: lint + related tests for the staged TypeScript files.
+# Full test/typecheck runs in .githooks/pre-push; CI is the enforceable gate.
+set -euo pipefail
+
+files=()
+while IFS= read -r -d '' file; do
+  case "$file" in
+    app/* | components/* | lib/*)
+      case "$file" in
+        *.ts | *.tsx) files+=("$file") ;;
+      esac
+      ;;
+  esac
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+if [ ${#files[@]} -eq 0 ]; then
+  exit 0
+fi
+
+echo "pre-commit: eslint ${#files[@]} staged file(s)"
+npx eslint "${files[@]}"
+
+echo "pre-commit: jest --findRelatedTests"
+npx jest --findRelatedTests "${files[@]}" --passWithNoTests --silent

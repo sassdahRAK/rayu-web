@@ -1,23 +1,11 @@
 import {
   LOCAL_PAYMENT_TERMS_EFFECTIVE_DATE,
+  LOCAL_PAYMENT_TERMS_SECTIONS,
   LOCAL_PAYMENT_TERMS_TITLE,
   LOCAL_PAYMENT_TERMS_VERSION,
 } from '@/lib/terms'
 import Glyph from '../_home/Glyph'
 import s from './terms.module.css'
-
-/** Section titles for the table of contents; must match the headings below. */
-const SECTIONS = [
-  'Payment and Activation',
-  'Subscription Renewal — No Automatic Renewal',
-  'Promotional Codes and Discounts',
-  'Credits and Usage',
-  'Payment Verification and Failed Payments',
-  'Refunds and Payment Disputes',
-  'Receipts and Transaction Records',
-  'Changes to Plans and Pricing',
-  'Contact and Support',
-]
 
 export default function TermsPage() {
   return (
@@ -39,7 +27,7 @@ export default function TermsPage() {
         <nav className={s.toc} aria-label="On this page">
           <p className={s.tocTitle}>On this page</p>
           <ol>
-            {SECTIONS.map((t, i) => (
+            {LOCAL_PAYMENT_TERMS_SECTIONS.map((t, i) => (
               <li key={t}>
                 <a href={`#section-${i + 1}`}><span>{i + 1}.</span>{t}</a>
               </li>
@@ -284,10 +272,10 @@ export default function TermsPage() {
             <li>
               Email:{' '}
               <a
-                href="mailto:support@rayucode.com"
+                href="mailto:rayucode@gmail.com"
                 className={s.link}
               >
-                support@rayucode.com
+                rayucode@gmail.com
               </a>
             </li>
             <li>

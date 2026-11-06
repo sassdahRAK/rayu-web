@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Full local gate before pushing. Mirrors the CI test + typecheck jobs.
+set -euo pipefail
+
+echo "pre-push: full test suite"
+npm test -- --ci
+
+echo "pre-push: typecheck"
+npm run typecheck

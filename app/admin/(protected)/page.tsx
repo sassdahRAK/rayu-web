@@ -16,28 +16,7 @@ import {
 } from '@/components/admin/ui'
 import { useAdmin } from '../AdminProvider'
 import { AdminAnalytics, AdminUser, UserList } from '../types'
-import {
-  Users,
-  Activity,
-  Sparkles,
-  CreditCard,
-  ArrowRight,
-  RefreshCw,
-  TrendingUp,
-  LayoutDashboard,
-  Shield,
-  Cpu,
-  Sliders,
-  Tag,
-  Building2,
-  Scale,
-  FileText,
-  BarChart3,
-  Calendar,
-  Layers,
-  Zap,
-  CheckCircle2,
-} from 'lucide-react'
+import { Activity, ArrowRight, BarChart3, Building2, Calendar, CheckCircle2, Cpu, CreditCard, FileText, Layers, LayoutDashboard, RefreshCw, Scale, Shield, Sliders, Sparkles, Tag, TrendingUp, Users, Zap } from 'lucide-react'
 
 type ChartTab = 'signups' | 'active' | 'revenue'
 
@@ -292,6 +271,14 @@ export default function OverviewPage() {
             icon: Sliders,
             color: 'text-[#36c5ff]',
             borderHover: 'hover:border-[rgba(54,197,255,0.4)]',
+          },
+          {
+            href: '/admin/team-plans',
+            label: 'Team Plans',
+            desc: 'Shared Pool Tiers',
+            icon: Users,
+            color: 'text-[#7cc4ff]',
+            borderHover: 'hover:border-[rgba(124,196,255,0.4)]',
           },
           {
             href: '/admin/promo-codes',

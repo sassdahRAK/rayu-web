@@ -13,6 +13,25 @@ export const LOCAL_PAYMENT_TERMS_VERSION = '2026-10-20'
 
 export const LOCAL_PAYMENT_TERMS_EFFECTIVE_DATE = '20 October 2026'
 
+/**
+ * Section titles, in order, for the /terms table of contents.
+ *
+ * Also the drift anchor for the support bot: `public/docs/21-policies.md` must
+ * contain every title here (enforced by lib/supportBot/policy.test.ts), so a new
+ * or renamed policy section cannot silently drop out of the bot's knowledge.
+ */
+export const LOCAL_PAYMENT_TERMS_SECTIONS = [
+  'Payment and Activation',
+  'Subscription Renewal — No Automatic Renewal',
+  'Promotional Codes and Discounts',
+  'Credits and Usage',
+  'Payment Verification and Failed Payments',
+  'Refunds and Payment Disputes',
+  'Receipts and Transaction Records',
+  'Changes to Plans and Pricing',
+  'Contact and Support',
+]
+
 /** Canonical path for the terms page. */
 export const LOCAL_PAYMENT_TERMS_PATH = '/terms'
 

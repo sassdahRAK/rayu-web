@@ -77,6 +77,8 @@ export interface PaymentItem {
   md5?: string | null
   promoCodeId?: number | null
   discountCents?: number
+  /** True when this payment bought a TEAM tier (`team_plans`), not a personal one. */
+  isTeamPlan?: boolean
   /** Set when this payment bought an ORG subscription; null for personal. */
   organizationId?: number | null
   organizationName?: string | null
@@ -109,14 +111,6 @@ export interface PlanAdminView {
   name: string
   priceCents: number
   availability: 'active' | 'coming_soon'
-  /**
-   * TEAM plan: bought by an organization for its shared pool, not by a person.
-   * Editable like every other catalogue field; turning it OFF is refused while
-   * individual subscribers still hold the plan.
-   */
-  isTeamPlan: boolean
-  /** Default per-member quota for a team plan. 0 = split the pool evenly. */
-  seatCredits: number
   maxDailyTurns: number | null
   creditsPerPeriod: number | null
   /**
