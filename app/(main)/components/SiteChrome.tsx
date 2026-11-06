@@ -46,6 +46,7 @@ const NAV = [
   { href: '/#models', label: 'Models' },
   { href: '/plans', label: 'Pricing' },
   { href: '/docs', label: 'Docs' },
+  { href: '/about', label: 'About' },
   { href: '/changelog', label: 'Changelog' },
 ]
 
@@ -209,6 +210,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
               <div><div className="fh">Resources</div>
                 <Link className="l" href="/docs">Docs</Link>
                 <Link className="l" href="/changelog">Changelog</Link>
+                <Link className="l" href="/about">About RayuCode</Link>
                 <a className="l" href="https://t.me/rayu_code">Telegram community</a>
                 <a className="l" href="https://t.me/rayucode">Support @rayucode</a>
                 <Link className="l" href="/terms">Terms</Link>
