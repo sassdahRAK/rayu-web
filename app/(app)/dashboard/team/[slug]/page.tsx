@@ -31,13 +31,18 @@ import { useCustomer } from '@/lib/useCustomer'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
 import { Button, Dialog, PageHeader, Skeleton } from '@/components/app/ui'
 
+/**
+ * A row from `GET /plans/team`. The team catalog is its own shape (credits are a
+ * top-level column, not a `limits` JSON), so this type is deliberately separate
+ * from the personal `Plan`.
+ */
 interface PlanRow {
   code: string
   name: string
   priceCents: number
   availability: string
-  isTeamPlan?: boolean
-  limits: { creditsPerPeriod?: number | null } | null
+  creditsPerPeriod: number
+  seatCredits: number
 }
 
 interface TeamKhqr {
@@ -143,7 +148,7 @@ export default function TeamDetailPage() {
     try {
       const [teamRes, plansRes] = await Promise.all([
         fetch(apiUrl(`/organizations/${slug}`), { headers: authHeaders() }),
-        fetch(apiUrl('/plans')),
+        fetch(apiUrl('/plans/team')),
       ])
       if (!teamRes.ok) {
         setError(
@@ -157,6 +162,8 @@ export default function TeamDetailPage() {
       }
       setError('')
       setTeam((await teamRes.json()) as TeamDetail)
+      // TEAM tiers come from their own catalog endpoint; the personal `/plans`
+      // deliberately does not contain them.
       if (plansRes.ok) setPlans((await plansRes.json()) as PlanRow[])
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -545,9 +552,9 @@ export default function TeamDetailPage() {
   const pool = team?.creditPool ?? null
   const split = allowanceSplit(pool)
   const activeMembers = (team?.members ?? []).filter((m) => m.status === 'active')
-  const teamPlans = plans.filter(
-    (p) => p.isTeamPlan && p.availability === 'active' && p.priceCents > 0,
-  )
+  const teamPlans = plans
+    .filter((p) => p.availability === 'active' && p.priceCents > 0)
+    .sort((a, b) => a.priceCents - b.priceCents)
   const pct = poolUsedPct(pool)
 
   return (
@@ -770,8 +777,8 @@ export default function TeamDetailPage() {
                       <div>
                         <div className="font-semibold text-[var(--ink-strong)]">{p.name}</div>
                         <div className="mt-0.5 text-xs text-[var(--mute)]">
-                          {(p.limits?.creditsPerPeriod ?? 0).toLocaleString()} credits per period,
-                          shared by every member · unlimited seats
+                          {p.creditsPerPeriod.toLocaleString()} credits per period, shared by
+                          every member · unlimited seats
                         </div>
                       </div>
                       <div className="flex items-center gap-2">

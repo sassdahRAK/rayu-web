@@ -3,6 +3,7 @@ import Script from 'next/script'
 import SiteChrome from './components/SiteChrome'
 import { SupportChatProvider } from './components/SupportChatProvider'
 import { Providers } from '../providers'
+import { PopMessages } from '@/components/pop/PopMessages'
 import { getOrganizationSchema, getWebsiteSchema } from '@/lib/structured-data'
 import { getLatestChangelogVersion } from '@/lib/version'
 
@@ -84,6 +85,8 @@ export default function MainLayout({
           over when the visitor expands it. */}
       <SupportChatProvider>
         <SiteChrome version={version}>{children}</SiteChrome>
+        {/* Admin-authored announcements; resolves its own identity from storage. */}
+        <PopMessages />
       </SupportChatProvider>
     </Providers>
   )

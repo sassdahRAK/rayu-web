@@ -43,8 +43,11 @@ export RAYU_API_KEY="rayu_sk_live_your_key_here"
 
 A lost key cannot be recovered; rotate it or create a replacement instead.
 
-API access is a paid-plan feature. Free and Basic accounts cannot create keys;
-see [Subscription plans](./18-subscription-plans.md).
+API access is a paid-plan feature. Free and Basic accounts cannot create keys
+**on their own plan** — but a **team seat does grant it**: if you belong to a team
+whose plan includes API access, you can create keys even on a Free personal plan,
+and those keys bill the **team's** credit pool. See
+[Subscription plans](./18-subscription-plans.md#team-plans).
 
 ### Key controls
 

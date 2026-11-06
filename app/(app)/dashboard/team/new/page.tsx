@@ -2,27 +2,63 @@
 export const dynamic = 'force-dynamic'
 
 /**
- * Create-a-team form. The slug is derived from the name but stays editable, and
- * both the slug and the SSO domain are validated with the SAME rules the backend
- * enforces (lib/team) so a mistake is caught before a round trip.
+ * Create-a-team form.
  *
- * Packet C: only the chrome moved to the console's hairline primitives — every
- * validation rule, the POST /organizations call, and the redirect are unchanged.
+ * Two ways in, both ending at the same place:
+ *
+ *  1. **From a team plan on the pricing page** (`?plan=<code>`): the plan is
+ *     shown, and the team is only created AFTER it is paid. The payment is made
+ *     from here through the pay-first rail (`POST /payments/team-plan`), which
+ *     records a paid-but-unclaimed purchase; creating the team then claims it and
+ *     seeds the shared pool in one step. Nothing is charged until the buyer
+ *     confirms, and nothing is created until the money lands.
+ *  2. **Straight to a free, owner-funded team**: no plan, no charge. The team
+ *     spends its creator's own plan + PAYG and can buy a team plan later.
+ *
+ * The slug is derived from the name but stays editable, and both the slug and the
+ * SSO domain are validated with the SAME rules the backend enforces (lib/team) so
+ * a mistake is caught before a round trip.
  */
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import KhqrCard from '@/components/KhqrCard'
 import { apiUrl } from '@/lib/config'
 import { isValidSlug, normalizeDomainInput, slugify } from '@/lib/team'
+import type { TeamPlan } from '@/lib/teamPlans'
+import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
 import { useCustomer } from '@/lib/useCustomer'
 import { Button, Field, PageHeader, Skeleton, Surface } from '@/components/app/ui'
 
 const inputClass =
   'w-full rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2 text-sm text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]'
 
+/**
+ * Where the half-filled form is kept across a CARD payment.
+ *
+ * A Stripe checkout is a full browser redirect, so React state is gone when the
+ * buyer comes back: without this the page would return blank and the team would
+ * never be created even though the money had been taken.
+ */
+const DRAFT_KEY = 'rayu_team_draft'
+
+interface TeamPlanCheckout {
+  paymentId: number
+  amountCents: number
+  currency: string
+  qr?: string
+  md5?: string
+  checkoutUrl?: string
+}
+
+function usd(cents: number): string {
+  return `$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`
+}
+
 export default function NewTeamPage() {
   const router = useRouter()
   const { token, status } = useCustomer()
+
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
   const [slugEdited, setSlugEdited] = useState(false)
@@ -30,11 +66,100 @@ export default function NewTeamPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  // The tier chosen on the pricing page (`?plan=<code>`), read from the URL the
+  // same way the pricing page reads `?promo=`: `useSearchParams()` would force
+  // this whole page into a Suspense boundary.
+  const [requestedPlan, setRequestedPlan] = useState('')
+  const [teamPlan, setTeamPlan] = useState<TeamPlan | null>(null)
+  const [checkout, setCheckout] = useState<TeamPlanCheckout | null>(null)
+  // The tier is PAID and only the team is missing. Tracked separately from the
+  // payment row so the pay buttons can never be shown again: a second payment
+  // would charge the buyer twice for one team.
+  const [planPaid, setPlanPaid] = useState(false)
+  const stripeEnabled = useStripeEnabled(token)
+  // A card payment redirects away and comes back, so the return has to be
+  // detected here or the team would never be created. Same helper the personal
+  // checkout uses.
+  const stripeReturn = useStripeReturnPoll(token)
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
   const effectiveSlug = slugEdited ? slug : slugify(name)
   const slugOk = effectiveSlug === '' || isValidSlug(effectiveSlug)
-  const canSubmit = !!token && name.trim().length > 0 && isValidSlug(effectiveSlug) && !busy
+  // The name+slug must be valid before a card buyer is sent to Stripe, and again
+  // when they return, because the team is created on the way back.
+  const canCreate = !!token && name.trim().length > 0 && isValidSlug(effectiveSlug)
+  const canSubmit = canCreate && !busy
 
-  async function submit() {
+  useEffect(() => {
+    setRequestedPlan(new URLSearchParams(window.location.search).get('plan')?.trim() ?? '')
+  }, [])
+
+  // Restore the draft a card payment interrupted, so the team can still be
+  // created on the way back. Only read once, and only if a draft exists.
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(DRAFT_KEY)
+      if (!raw) return
+      const d = JSON.parse(raw) as {
+        name?: string
+        slug?: string
+        domain?: string
+        plan?: string
+      }
+      if (d.name) setName(d.name)
+      if (d.slug) {
+        setSlug(d.slug)
+        setSlugEdited(true)
+      }
+      if (d.domain) setDomain(d.domain)
+      if (d.plan) setRequestedPlan(d.plan)
+    } catch {
+      // Storage unavailable or a malformed draft: the form just starts empty.
+    }
+  }, [])
+
+  // Load the chosen tier (best-effort: an unknown code just behaves like "no plan").
+  useEffect(() => {
+    if (!requestedPlan) return
+    let cancelled = false
+    void fetch(apiUrl('/plans/team'))
+      .then(async (res) => (res.ok ? ((await res.json()) as TeamPlan[]) : []))
+      .then((list) => {
+        if (!cancelled) setTeamPlan(list.find((p) => p.code === requestedPlan) ?? null)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [requestedPlan])
+
+  // Card checkout returned paid: the purchase is paid-but-unclaimed, so creating
+  // the team is what claims it. Guarded on `requestedPlan` so a personal card
+  // payment made earlier in the session can never silently create a team.
+  useEffect(() => {
+    if (stripeReturn.status !== 'paid' || !requestedPlan) return
+    setPlanPaid(true)
+  }, [stripeReturn.status, requestedPlan])
+
+  // Once the plan is paid, create the team as soon as the form is valid.
+  const autoCreatedRef = useRef(false)
+  useEffect(() => {
+    if (!planPaid || autoCreatedRef.current || !canCreate) return
+    autoCreatedRef.current = true
+    void createTeam()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planPaid, canCreate])
+
+  const stopPolling = useCallback(() => {
+    if (pollRef.current) {
+      clearInterval(pollRef.current)
+      pollRef.current = null
+    }
+  }, [])
+  useEffect(() => () => stopPolling(), [stopPolling])
+
+  /** POST /organizations — the claim happens server-side when a plan was paid. */
+  async function createTeam(): Promise<void> {
     if (!token) return
     setBusy(true)
     setError('')
@@ -54,8 +179,12 @@ export default function NewTeamPage() {
         return
       }
       const team = (await res.json()) as { slug: string }
-      // Straight to the team page, where an eligible personal plan can be
-      // transferred or a new team plan/PAYG balance can be purchased.
+      stopPolling()
+      try {
+        sessionStorage.removeItem(DRAFT_KEY)
+      } catch {
+        // Non-fatal: a stale draft would only prefill a future form.
+      }
       router.push(`/dashboard/team/${team.slug}`)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
@@ -64,10 +193,72 @@ export default function NewTeamPage() {
     }
   }
 
-  // Auth here is a valid `rayu_session` in localStorage (see lib/useRayuToken):
-  // an email/password user has one but no NextAuth cookie, so NextAuth's
-  // `unauthenticated` status must NOT gate this page. Wait for the session
-  // lookup to resolve, then only gate on the actual Rayu token.
+  /** Start (or resume) the pay-first checkout for the chosen tier. */
+  async function payForPlan(method?: 'stripe'): Promise<void> {
+    if (!token || !teamPlan) return
+    setError('')
+    setBusy(true)
+    try {
+      if (method === 'stripe') {
+        // Persist FIRST: Stripe redirects the whole page, so this is the only way
+        // the name/slug survive the round trip and the team can be created after
+        // the charge lands.
+        try {
+          sessionStorage.setItem(
+            DRAFT_KEY,
+            JSON.stringify({
+              name: name.trim(),
+              slug: effectiveSlug,
+              domain,
+              plan: teamPlan.code,
+            }),
+          )
+        } catch {
+          // Storage unavailable: the buyer still pays, and can create the team
+          // from the dashboard afterwards (the purchase stays claimed-pending).
+        }
+        await payWithCard('/payments/team-plan', { teamPlanCode: teamPlan.code, method: 'stripe' }, token)
+        return
+      }
+      const res = await fetch(apiUrl('/payments/team-plan'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ teamPlanCode: teamPlan.code }),
+      })
+      const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
+      if (!res.ok) {
+        const m = data.message
+        setError((Array.isArray(m) ? m.join(', ') : (m as string)) ?? `Checkout failed (${res.status})`)
+        return
+      }
+      const c = data as unknown as TeamPlanCheckout
+      setCheckout(c)
+      pollRef.current = setInterval(() => {
+        void (async () => {
+          const sres = await fetch(apiUrl(`/payments/${c.paymentId}/status`), {
+            headers: { Authorization: `Bearer ${token}` },
+          })
+          if (!sres.ok) return
+          const s = (await sres.json()) as { status: string }
+          if (s.status === 'paid') {
+            stopPolling()
+            setCheckout(null)
+            // Paid: creating the team is what claims this purchase.
+            setPlanPaid(true)
+          } else if (s.status === 'expired' || s.status === 'canceled') {
+            stopPolling()
+            setCheckout(null)
+            setError('That QR expired before it was paid. Start again.')
+          }
+        })()
+      }, 3000)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   if (status === 'loading' && !token) {
     return (
       <div className="space-y-6">
@@ -88,17 +279,89 @@ export default function NewTeamPage() {
     )
   }
 
+  const planSelected = Boolean(teamPlan)
+
   return (
     <div className="mx-auto max-w-[680px] space-y-6">
       <PageHeader
         title="Create a team"
-        description="You become the team admin. Creating a team is free: your existing personal plan and PAYG credit become the team's shared credits. You can still buy a team plan later."
+        description={
+          planSelected
+            ? `Pay for ${teamPlan!.name}, then create the team. The plan's credits go into the team's shared pool the moment it exists.`
+            : 'You become the team admin. Creating a team is free: your existing personal plan and PAYG credit become the team\'s shared credits. You can buy a team plan later.'
+        }
       />
 
       {error && (
         <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-sm text-[var(--danger)]">
           {error}
         </div>
+      )}
+
+      {planSelected && (
+        <Surface className="space-y-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <div>
+              <div className="font-display text-base font-semibold text-[var(--ink-strong)]">
+                {teamPlan!.name}
+              </div>
+              <div className="mt-0.5 text-xs text-[var(--mute)]">
+                {teamPlan!.creditsPerPeriod.toLocaleString()} credits per period, shared by every
+                member · unlimited seats
+              </div>
+            </div>
+            <div className="font-mono text-lg text-[var(--ink)]">{usd(teamPlan!.priceCents)}</div>
+          </div>
+
+          {planPaid ? (
+            // Already paid, team missing. NEVER offer to pay again — that would
+            // charge the buyer twice for one team. This is also the retry path if
+            // the automatic creation failed (e.g. the address was taken).
+            <div className="space-y-3">
+              <p className="m-0 text-sm leading-6 text-[var(--body)]">
+                Payment received. Your team plan is held until the team exists — create it
+                below and its credits are added immediately.
+              </p>
+              <Button disabled={busy || !canCreate} onClick={() => void createTeam()}>
+                {busy ? 'Creating…' : 'Create team and claim plan'}
+              </Button>
+            </div>
+          ) : checkout?.qr ? (
+            <div>
+              <KhqrCard
+                merchant="CHOENG RAYU"
+                amount={(checkout.amountCents / 100).toFixed(2)}
+                currency={checkout.currency}
+                qrValue={checkout.qr}
+                status="pending"
+                onCancel={() => {
+                  stopPolling()
+                  setCheckout(null)
+                }}
+              />
+              <p className="mt-3 text-center text-xs text-[var(--mute)]">
+                Waiting for payment… the team is created automatically once it lands.
+              </p>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={busy || !canSubmit} onClick={() => void payForPlan()}>
+                {busy ? 'Starting…' : `Pay ${usd(teamPlan!.priceCents)} · KHQR`}
+              </Button>
+              {stripeEnabled && (
+                <Button variant="outline" disabled={busy || !canSubmit} onClick={() => void payForPlan('stripe')}>
+                  Pay with card
+                </Button>
+              )}
+            </div>
+          )}
+          {!canSubmit && !checkout && !planPaid && (
+            <p className="text-xs leading-5 text-[var(--mute)]">
+              Fill in the team name and address below first — the team is created the moment the
+              payment lands.
+            </p>
+          )}
+        </Surface>
       )}
 
       <Surface className="space-y-5">
@@ -151,9 +414,18 @@ export default function NewTeamPage() {
         </Field>
 
         <div className="flex items-center gap-3 pt-1">
-          <Button onClick={() => void submit()} disabled={!canSubmit}>
-            {busy ? 'Creating…' : 'Create team'}
-          </Button>
+          {/* Without a chosen plan this is the whole action. With one, the buyer
+              must pay first — `payForPlan` creates the team after the payment. */}
+          {!planSelected && (
+            <Button onClick={() => void createTeam()} disabled={!canSubmit}>
+              {busy ? 'Creating…' : 'Create team'}
+            </Button>
+          )}
+          {planSelected && !planPaid && canSubmit && !checkout && (
+            <span className="text-xs text-[var(--mute)]">
+              Pay above to create the team and fund its pool.
+            </span>
+          )}
           <Link
             href="/dashboard/team"
             className="inline-flex h-10 items-center gap-2 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"

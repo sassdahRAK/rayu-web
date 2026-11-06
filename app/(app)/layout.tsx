@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Providers } from '../providers'
 import CustomerProvider from '@/components/app/CustomerProvider'
 import CustomerShell from '@/components/app/CustomerShell'
+import { PopMessagesGate } from '@/components/pop/PopMessagesGate'
 // DESIGN.md theme layer for the console — see this file for the token story.
 import './console.css'
 
@@ -36,6 +37,8 @@ export default function AppLayout({
     <Providers>
       <CustomerProvider>
         <CustomerShell>{children}</CustomerShell>
+        {/* Reuses the single app-shell session token for targeting. */}
+        <PopMessagesGate />
       </CustomerProvider>
     </Providers>
   )

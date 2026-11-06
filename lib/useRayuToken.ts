@@ -102,6 +102,65 @@ async function refreshSession(s: RayuSession): Promise<RayuSession | null> {
 }
 
 /**
+ * Refreshes currently in flight, keyed by the refresh token being exchanged.
+ * The backend invalidates the presented refresh token, so two callers that
+ * rotate the same one concurrently would sign the other out; sharing the
+ * promise makes the second caller observe the same result instead.
+ */
+const refreshInFlight = new Map<string, Promise<RayuSession | null>>()
+
+function dedupedRefreshSession(s: RayuSession): Promise<RayuSession | null> {
+  const key = s.refreshToken
+  const existing = refreshInFlight.get(key)
+  if (existing) return existing
+  const pending = refreshSession(s).finally(() => {
+    if (refreshInFlight.get(key) === pending) refreshInFlight.delete(key)
+  })
+  refreshInFlight.set(key, pending)
+  return pending
+}
+
+/**
+ * Return `s` unchanged while it stays valid for at least REFRESH_SKEW_MS;
+ * otherwise exchange its refresh token for a new session.
+ *
+ * `clearOnFailure` decides what a dead refresh token means. Inside the app shell
+ * (the hook) the answer is "sign the user out", which has always been the
+ * behaviour. On the PUBLIC site the only reason we read the session is to target
+ * a pop message, and a decorative announcement must never wipe a session as a
+ * side effect — so that path leaves storage alone and simply reports "no
+ * identity for this page load".
+ */
+async function ensureFreshSession(
+  s: RayuSession,
+  clearOnFailure: boolean,
+): Promise<RayuSession | null> {
+  if (s.expiresAt - REFRESH_SKEW_MS > Date.now()) return s
+  const refreshed = await dedupedRefreshSession(s)
+  if (!refreshed) {
+    if (clearOnFailure) clearStoredSession()
+    return null
+  }
+  writeStoredSession(refreshed)
+  return refreshed
+}
+
+/**
+ * Read the stored Rayu session and refresh it if it is near expiry, without
+ * mounting the hook. Deliberately performs no referral/OAuth side effects: the
+ * public site needs the visitor's identity for pop-message targeting, not a
+ * second Google exchange.
+ *
+ * Deliberately does NOT delete a session whose refresh fails: visiting a
+ * marketing page must not sign anybody out.
+ */
+export async function getFreshStoredSession(): Promise<RayuSession | null> {
+  const stored = readStoredSession()
+  if (!stored) return null
+  return ensureFreshSession(stored, false)
+}
+
+/**
  * Returns the active Rayu session, sourcing it from:
  * 1. A previously stored session in localStorage (Google OAuth exchange)
  * 2. A Google OAuth session exchanged via POST /auth/oauth/google
@@ -126,16 +185,12 @@ export function useRayuToken() {
    * the session unchanged. Otherwise try to refresh using the stored refresh
    * token; on failure, drop the session (the caller can re-exchange via OAuth).
    */
-  const ensureFresh = useCallback(async (s: RayuSession): Promise<RayuSession | null> => {
-    if (s.expiresAt - REFRESH_SKEW_MS > Date.now()) return s
-    const refreshed = await refreshSession(s)
-    if (!refreshed) {
-      clearStoredSession()
-      return null
-    }
-    writeStoredSession(refreshed)
-    return refreshed
-  }, [])
+  // The app shell keeps the long-standing "dead refresh token signs you out"
+  // behaviour; only the public-site reader opts out (see getFreshStoredSession).
+  const ensureFresh = useCallback(
+    (s: RayuSession): Promise<RayuSession | null> => ensureFreshSession(s, true),
+    [],
+  )
 
   useEffect(() => {
     // A claim flag stashed by /sign-in or /sign-up before redirecting here.
@@ -200,7 +255,9 @@ export function useRayuToken() {
     if (msUntilRefresh <= 0) return
     const id = setTimeout(() => {
       void (async () => {
-        const refreshed = await refreshSession(rayuSession)
+        // Deduped so the background refresh and getFreshStoredSession() cannot
+        // rotate the same refresh token at once.
+        const refreshed = await dedupedRefreshSession(rayuSession)
         if (!refreshed) {
           clearStoredSession()
           setToken(null)
