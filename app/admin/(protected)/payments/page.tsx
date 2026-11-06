@@ -261,6 +261,9 @@ export default function PaymentsPage() {
                       {p.planCode ? (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono bg-white/5 border border-white/10 text-white">
                           {p.planCode.toUpperCase()}
+                          {p.isTeamPlan && (
+                            <span className="text-[10px] text-[#36c5ff]">TEAM</span>
+                          )}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono bg-[rgba(54,197,255,0.08)] border border-[rgba(54,197,255,0.2)] text-[#36c5ff]">
@@ -295,7 +298,7 @@ export default function PaymentsPage() {
                             <span>{receiptBusyId === p.id ? 'Preparing…' : 'Receipt'}</span>
                           </button>
                         )}
-                        {p.status === 'paid' && p.planCode == null ? (
+                        {p.status === 'paid' && p.planCode == null && !p.isTeamPlan ? (
                           <button
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono text-[var(--red)] bg-[rgba(255,51,102,0.08)] hover:bg-[rgba(255,51,102,0.18)] border border-[rgba(255,51,102,0.25)] transition-colors cursor-pointer"
                             onClick={() =>

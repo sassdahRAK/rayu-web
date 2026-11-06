@@ -284,10 +284,10 @@ export default function TermsPage() {
             <li>
               Email:{' '}
               <a
-                href="mailto:support@rayucode.com"
+                href="mailto:rayucode@gmail.com"
                 className={s.link}
               >
-                support@rayucode.com
+                rayucode@gmail.com
               </a>
             </li>
             <li>

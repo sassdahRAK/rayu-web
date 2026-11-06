@@ -156,7 +156,7 @@ export default function AboutPage() {
             <div className={s.originItem}>
               <dt><Mail size={13} strokeWidth={1.6} aria-hidden="true" />Contact</dt>
               <dd>
-                <a href="mailto:support@rayucode.com">support@rayucode.com</a>
+                <a href="mailto:rayucode@gmail.com">rayucode@gmail.com</a>
                 <br />
                 <a href="https://t.me/rayucode" target="_blank" rel="noopener noreferrer">t.me/rayucode</a>
                 <br />

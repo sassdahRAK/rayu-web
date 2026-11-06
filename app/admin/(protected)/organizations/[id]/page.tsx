@@ -7,6 +7,7 @@ import {
   Badge,
   ConfirmDialog,
   EmptyState,
+  Field,
   Panel,
   SectionHeader,
   Skeleton,
@@ -70,6 +71,8 @@ export default function AdminOrganizationDetailPage() {
   const [notice, setNotice] = useState('')
   const [pending, setPending] = useState<PendingAction>(null)
   const [busy, setBusy] = useState(false)
+  /** The buyable team tiers, for the admin plan override. */
+  const [tiers, setTiers] = useState<Array<{ code: string; name: string }>>([])
 
   const load = useCallback(async () => {
     const res = await apiFetch(`/admin/organizations/${id}`)
@@ -84,6 +87,37 @@ export default function AdminOrganizationDetailPage() {
   useEffect(() => {
     if (token) void load()
   }, [token, load])
+
+  useEffect(() => {
+    if (!token) return
+    void apiFetch('/admin/team-plans')
+      .then(async (res) =>
+        res.ok ? ((await res.json()) as Array<{ code: string; name: string }>) : [],
+      )
+      .then(setTiers)
+      .catch(() => {})
+  }, [apiFetch, token])
+
+  async function changePlan(planCode: string) {
+    if (!planCode) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const res = await apiFetch(`/admin/organizations/${id}/plan`, {
+        method: 'PATCH',
+        body: JSON.stringify({ planCode }),
+      })
+      if (!res.ok) {
+        setError(`Plan change failed (${res.status})`)
+        return
+      }
+      setNotice(`Plan changed to ${planCode} — a fresh period was seeded.`)
+      await load()
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function run(action: Exclude<PendingAction, null>) {
     setBusy(true)
@@ -213,6 +247,29 @@ export default function AdminOrganizationDetailPage() {
             <h3 className="text-xs font-mono font-bold tracking-wider uppercase text-slate-200 m-0 pb-3 border-b border-white/10">
               Team Overview &amp; SSO Binding
             </h3>
+
+            {/* The team equivalent of the personal plan override on the user page. */}
+            <Field label="Subscription plan (starting a new period)">
+              <select
+                className="admin-select w-full text-sm max-w-sm"
+                value={org.plan?.code ?? ''}
+                disabled={busy || tiers.length === 0}
+                onChange={(e) => void changePlan(e.target.value)}
+              >
+                {org.plan?.code && !tiers.some((t) => t.code === org.plan?.code) && (
+                  <option value={org.plan.code}>{org.plan.code}</option>
+                )}
+                {tiers.map((t) => (
+                  <option key={t.code} value={t.code}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+              <div className="mt-1.5 text-[11px] font-mono text-slate-400 leading-snug">
+                Changes the tier and reseeds the pool with that tier&apos;s allowance. Unused
+                plan credit carries; purchased credit keeps what is left.
+              </div>
+            </Field>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs font-mono">
               <div className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
