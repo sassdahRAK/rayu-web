@@ -1,42 +1,26 @@
 const fs = require('fs');
 const path = require('path');
 
-const possibleDocDirs = [
-  path.join(__dirname, '../documentations'),
-  path.join(__dirname, '../../documentations'),
-  path.join(__dirname, '../public/docs'),
-];
+// `public/docs` is the authoritative docs corpus in this repo and the source of
+// the support bot's retrieval knowledge. The old sibling copies
+// (`../documentations`, `../../documentations`, `../rayu/documentations`) are
+// stale and use a different numbering, so copying them back would silently
+// overwrite the live docs. Never do that again.
 
-const srcDocsDir = possibleDocDirs.find(d => fs.existsSync(d));
-const srcChangelog = [
-  path.join(__dirname, '../CHANGELOG.md'),
-  path.join(__dirname, '../../rayu/CHANGELOG.md'),
-].find(f => fs.existsSync(f));
+const docsDir = path.join(__dirname, '../public/docs');
 
-const destDocsDir = path.join(__dirname, '../public/docs');
-
-if (!fs.existsSync(destDocsDir)) {
-  fs.mkdirSync(destDocsDir, { recursive: true });
+if (!fs.existsSync(docsDir)) {
+  fs.mkdirSync(docsDir, { recursive: true });
 }
 
-if (srcDocsDir && srcDocsDir !== destDocsDir) {
-  const files = fs.readdirSync(srcDocsDir);
-  let count = 0;
-  files.forEach(file => {
-    if (file.endsWith('.md')) {
-      const srcFile = path.join(srcDocsDir, file);
-      const destFile = path.join(destDocsDir, file);
-      fs.copyFileSync(srcFile, destFile);
-      count++;
-    }
-  });
-  console.log(`Copied ${count} markdown files to public/docs`);
-}
-
-if (srcChangelog) {
-  const destChangelog = path.join(destDocsDir, 'CHANGELOG.md');
-  fs.copyFileSync(srcChangelog, destChangelog);
-  console.log('Copied CHANGELOG.md to public/docs');
+// Optional local convenience only. CI updates the committed changelog through
+// .github/workflows/changelog-sync.yml, which commits directly to main.
+const cliChangelog = path.join(__dirname, '../../rayu-cli/rayu/CHANGELOG.md');
+if (process.env.SYNC_CHANGELOG === '1' && fs.existsSync(cliChangelog)) {
+  fs.copyFileSync(cliChangelog, path.join(docsDir, 'CHANGELOG.md'));
+  console.log('Refreshed public/docs/CHANGELOG.md from rayu-cli.');
+} else {
+  console.log('public/docs is authoritative; nothing copied.');
 }
 
 console.log('Docs copy task complete.');
