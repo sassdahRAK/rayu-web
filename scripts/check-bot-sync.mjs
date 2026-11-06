@@ -4,10 +4,11 @@
  * from.
  *
  * The bot's knowledge is the docs corpus in `public/docs` plus the prompt and
- * canonical facts in `lib/supportBot`. When a PR changes docs, policies, or the
- * canonical pricing/model wiring, it usually needs a matching bot change
- * (prompt fact, retrieval test, policy doc). This script fails the PR when that
- * companion change is missing.
+ * canonical facts in `lib/supportBot`. When a PR changes the terms page, terms
+ * constants, or the canonical pricing/model/config wiring, it usually needs a
+ * matching bot change (prompt fact, retrieval test, or the policy doc). This
+ * script fails the PR when that companion change is missing. Edits under
+ * `public/docs` are exempt because they ARE the corpus.
  *
  * Escape hatch: add the `bot:skip` label when the change genuinely needs no bot
  * edit. The label is read from the PR event, so a label change must re-run CI
@@ -24,19 +25,27 @@ import fs from 'node:fs'
 const BASE_REF = process.env.BASE_REF
 const SKIP_LABEL = 'bot:skip'
 
-/** Paths whose change can invalidate the bot's answers. */
+/**
+ * Paths whose change can invalidate the bot's answers.
+ *
+ * `public/docs/**` is deliberately NOT here: those files are the retrieval
+ * corpus itself, so editing them already updates the bot. The gate exists for
+ * the sources that feed the corpus/prompt indirectly (terms, pricing/model
+ * wiring, public config).
+ */
 const BOT_RELEVANT = [
-  { re: /^public\/docs\/(?!README\.md$|CHANGELOG\.md$).*\.md$/, why: 'docs corpus' },
   { re: /^app\/\(main\)\/terms\//, why: 'terms page' },
   { re: /^lib\/terms\.ts$/, why: 'terms constants' },
   { re: /^lib\/plans\.ts$/, why: 'plan mapping/copy' },
   { re: /^lib\/publicModels\.ts$/, why: 'model catalog wiring' },
   { re: /^lib\/config\.ts$/, why: 'public URLs/config' },
-  { re: /^app\/\(main\)\/docs\/docsNav\.ts$/, why: 'docs navigation/titles' },
 ]
 
-/** A change here counts as the companion bot update. */
-const COMPANION_RE = /^lib\/supportBot\//
+/**
+ * A change here counts as the companion bot update: either the prompt/facts/
+ * tests, or the policy page that lives in the corpus.
+ */
+const COMPANION_RE = /^(lib\/supportBot\/|public\/docs\/21-policies\.md$)/
 
 function fail(message) {
   console.error(`::error::${message}`)
