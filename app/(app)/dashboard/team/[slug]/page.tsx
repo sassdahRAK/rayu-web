@@ -735,6 +735,10 @@ export default function TeamDetailPage() {
               <span className={sectionTitle}>
                 {team.subscription ? 'Renew or change the team plan' : 'Buy a team plan'}
               </span>
+              <p className="mt-1.5 text-xs leading-5 text-[var(--mute)]">
+                A team plan funds this team&apos;s shared pool, never your personal balance —
+                buying one leaves your own plan and PAYG exactly as they are.
+              </p>
               {khqr ? (
                 <div className="mt-4">
                   <KhqrCard
@@ -766,8 +770,8 @@ export default function TeamDetailPage() {
                       <div>
                         <div className="font-semibold text-[var(--ink-strong)]">{p.name}</div>
                         <div className="mt-0.5 text-xs text-[var(--mute)]">
-                          {(p.limits?.creditsPerPeriod ?? 0).toLocaleString()} credits per month, shared by
-                          every member
+                          {(p.limits?.creditsPerPeriod ?? 0).toLocaleString()} credits per period,
+                          shared by every member · unlimited seats
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
@@ -1033,6 +1037,13 @@ export default function TeamDetailPage() {
                       <span className={`${tagBase} text-[var(--body)]`}>
                         {m.role}
                       </span>
+                      {/* Says whose credits pay, so an admin can explain a member
+                          whose team usage is zero. */}
+                      {m.billingSource === 'personal' && (
+                        <span className={`${tagBase} ml-1.5 text-[var(--mute)]`}>
+                          own credits
+                        </span>
+                      )}
                     </td>
                     <td className="font-mono text-xs">
                       {isAdmin ? (
