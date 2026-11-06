@@ -56,7 +56,8 @@ jobs:
 
       - name: Compare and sync
         env:
-          DRY_RUN: ${{ inputs.dry_run }}
+          # github.event.inputs works for schedule (undefined) and dispatch.
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
           GH_TOKEN: ${{ secrets.CHANGELOG_SYNC_PAT }}
         run: |
           set -euo pipefail
