@@ -16,13 +16,14 @@
  *
  * Inputs (env):
  *   BASE_REF   e.g. origin/main - the PR base, fetched with full history
+ *              (defaults to origin/main for local `npm run bot:check`)
  *   PR_LABELS  JSON array of label names, e.g. ["bot:skip"]
  */
 
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 
-const BASE_REF = process.env.BASE_REF
+const BASE_REF = process.env.BASE_REF || 'origin/main'
 const SKIP_LABEL = 'bot:skip'
 
 /**
@@ -56,7 +57,6 @@ function fail(message) {
 }
 
 function changedFiles() {
-  if (!BASE_REF) fail('BASE_REF is not set (expected e.g. origin/main).')
   try {
     const out = execFileSync('git', ['diff', '--name-only', `${BASE_REF}...HEAD`], {
       encoding: 'utf8',
