@@ -32,6 +32,7 @@
   --mute:           #8b949e;
   /* semantic */
   --danger:         #ff4d5e;
+  --overlay:        rgba(0, 0, 0, 0.62);
 
   /* legacy aliases — retained for existing pages/components */
   --green:          var(--primary);

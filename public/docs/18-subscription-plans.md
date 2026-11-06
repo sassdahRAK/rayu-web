@@ -101,6 +101,24 @@ A team has one of two funding modes, and the difference matters:
 - The team page always shows which mode is in force and what the team can spend
   right now.
 
+### Features a team grants its members
+
+A member's features are their **personal plan OR their team's plan** — whichever
+grants more. Joining a team can only ever add a feature, never remove one.
+
+Team tiers ship with **everything enabled**, the same set a Pro subscriber gets:
+Telegram, Orchestrator mode, subagent model routing, image and video generation,
+multiple API keys, OCR, audio, and **API access**.
+
+- A **Free user on a team can create API keys**, even though Free alone cannot.
+  The plan editor can turn any of these off per team tier, exactly like a
+  personal plan.
+- A key created this way bills the **team's credits**, and stops working if the
+  seat ends (it falls back to the member's own plan — for a Free user, no hosted
+  models). The key itself is not revoked, so rejoining restores it.
+- A key can carry its own **per-key credit limit**; that limit applies to
+  team-billed traffic too, so you can hand an integration a capped key.
+
 ### Who pays for a member's requests
 
 Each member has their own setting, **"Who pays for my requests"**:

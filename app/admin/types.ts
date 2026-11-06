@@ -280,6 +280,55 @@ export interface LandingTestimonial {
   updatedAt: string
 }
 
+// --- Pop messages (admin-authored site announcements) -----------------------
+
+/** Who a pop message is shown to. */
+export type PopMessageAudience = 'anonymous' | 'authenticated' | 'selected'
+
+/** Visual accent of the popup. */
+export type PopMessageTone = 'info' | 'success' | 'warning' | 'danger'
+
+/**
+ * A pop message as the admin list returns it. Timestamps are ISO strings (the API
+ * serializes Dates over JSON); `recipientCount` is the number of explicitly
+ * targeted users and is only populated by the list endpoint.
+ */
+export interface PopMessageRow {
+  id: number
+  title: string | null
+  body: string
+  tone: PopMessageTone
+  audience: PopMessageAudience
+  ctaLabel: string | null
+  ctaUrl: string | null
+  imageUrl: string | null
+  priority: number
+  active: boolean
+  startsAt: string | null
+  endsAt: string | null
+  createdAt: string
+  updatedAt: string
+  recipientCount: number
+}
+
+/** One explicitly targeted user (audience = 'selected'). */
+export interface PopMessageRecipient {
+  userId: number
+  email: string | null
+  displayName: string | null
+}
+
+/** GET /admin/pop-messages/:id — the row plus its recipient set. */
+export type PopMessageDetail = PopMessageRow & { recipients: PopMessageRecipient[] }
+
+/** Response of GET /admin/pop-messages. */
+export interface PopMessageList {
+  items: PopMessageRow[]
+  total: number
+  page: number
+  pageSize: number
+}
+
 // --- Admin audit trail -------------------------------------------------------
 
 /**
@@ -353,6 +402,7 @@ export const AUDIT_ACTION_GROUPS = [
   { value: 'provider', label: 'Providers & keys' },
   { value: 'promo_code', label: 'Promo codes' },
   { value: 'testimonial', label: 'Testimonials' },
+  { value: 'pop_message', label: 'Pop messages' },
   { value: 'settings', label: 'Settings' },
   { value: 'referral_settings', label: 'Referral settings' },
 ] as const

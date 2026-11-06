@@ -4,7 +4,8 @@ import { useEffect, useState, useMemo, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { apiUrl } from '@/lib/config'
-import { Plan, sortPlans, teamPlans, planPromo, formatPrice, PROMO_DISCOUNT_PERCENT } from '@/lib/plans'
+import { Plan, sortPlans, planPromo, formatPrice, PROMO_DISCOUNT_PERCENT } from '@/lib/plans'
+import { purchasableTeamPlans, teamPlanCtaHref, type TeamPlan } from '@/lib/teamPlans'
 import { billingApi } from '@/lib/billingApi'
 import { useRayuToken } from '@/lib/useRayuToken'
 import Glyph from '../_home/Glyph'
@@ -571,6 +572,21 @@ function EnterpriseRow({ plan, currentPlanCode }: { plan: Plan; currentPlanCode?
  * payload missing the fields we render — resolves to null, so the PAYG
  * section is simply hidden and the plans fetch is never affected.
  */
+/**
+ * The TEAM catalogue. Best-effort like PAYG and the model map: a failure only
+ * hides the "For teams" section, never errors the pricing page.
+ */
+async function fetchTeamPlans(): Promise<TeamPlan[]> {
+  try {
+    const res = await fetch(apiUrl('/plans/team'), { cache: 'no-store' })
+    if (!res.ok) return []
+    const data = (await res.json()) as TeamPlan[]
+    return Array.isArray(data) ? data : []
+  } catch {
+    return []
+  }
+}
+
 async function fetchPaygInfo(): Promise<PaygInfo | null> {
   try {
     const res = await fetch(apiUrl('/plans/payg'), { cache: 'no-store' })
@@ -614,6 +630,9 @@ async function fetchPlanModels(): Promise<PlanModels | null> {
 export default function PlansPage() {
   const { token } = useRayuToken()
   const [plans, setPlans] = useState<Plan[]>([])
+  // TEAM tiers live in their own catalog and endpoint; empty is a normal state
+  // (the section simply does not render), never an error.
+  const [teamPlans, setTeamPlans] = useState<TeamPlan[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [retryCount, setRetry] = useState(0)
@@ -685,11 +704,14 @@ export default function PlansPage() {
         const data = (await plansRes.json()) as Plan[]
         if (!data.length) { if (!cancelled) setError(true); return }
         if (!cancelled) setPlans(sortPlans(data))
-        void Promise.all([fetchPaygInfo(), fetchPlanModels()]).then(([info, models]) => {
-          if (cancelled) return
-          setPayg(info)
-          setPlanModels(models)
-        })
+        void Promise.all([fetchPaygInfo(), fetchPlanModels(), fetchTeamPlans()]).then(
+          ([info, models, teams]) => {
+            if (cancelled) return
+            setPayg(info)
+            setPlanModels(models)
+            setTeamPlans(teams)
+          },
+        )
       } catch {
         if (!cancelled) setError(true)
       } finally {
@@ -711,10 +733,9 @@ export default function PlansPage() {
 
   const enterprisePlan = useMemo(() => plans.find(p => p.code === 'enterprise') ?? null, [plans])
 
-  // TEAM tiers are a separate product line (shared pool, unlimited members) and
-  // are only rendered in their own section — never in the personal grid or the
-  // comparison table, which compare individual plans against each other.
-  const teamTiers = useMemo(() => teamPlans(plans), [plans])
+  // TEAM tiers come from their OWN endpoint (`GET /plans/team`), not from the
+  // personal catalog, which deliberately does not contain them.
+  const teamTiers = useMemo(() => purchasableTeamPlans(teamPlans), [teamPlans])
 
   // Feature Pro when it is listed; otherwise the second (or only) paid card.
   const featuredCode = useMemo(() => {
@@ -810,10 +831,11 @@ export default function PlansPage() {
           </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {teamTiers.map((plan) => {
-              const credits = typeof plan.limits?.creditsPerPeriod === 'number'
-                ? plan.limits.creditsPerPeriod
-                : null
-              const { desc, features } = planCopy(plan)
+              const credits = plan.creditsPerPeriod > 0 ? plan.creditsPerPeriod : null
+              const desc = plan.description?.trim() || ''
+              const features: PricingFeature[] = (plan.benefits ?? []).filter(
+                (b) => b && typeof b.text === 'string' && b.text.trim(),
+              )
               return (
                 <div
                   key={plan.code}
@@ -837,7 +859,7 @@ export default function PlansPage() {
                       authenticated route would land them on "please sign in";
                       `/sign-up` is the honest destination for them. */}
                   <a
-                    href={token ? '/dashboard/team/new' : '/sign-up'}
+                    href={teamPlanCtaHref(plan.code, Boolean(token))}
                     className="mt-auto inline-flex h-10 items-center justify-center rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)]"
                   >
                     {token ? 'Create a team' : 'Get started'}

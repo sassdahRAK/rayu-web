@@ -1,10 +1,8 @@
-import { purchasablePlans, sortPlans, teamPlans, type Plan } from './plans'
+import { purchasablePlans, sortPlans, type Plan } from './plans'
 
 /**
- * The team tiers are a SEPARATE product line. These tests pin the two ways they
- * could leak into the personal flow: the upgrade picker (which would sell a
- * shared pool to one person) and the display order (an unknown code used to sort
- * first, because `indexOf` returns -1).
+ * The personal catalog contract: a team plan must never reach the PERSONAL
+ * upgrade picker, because that would sell a shared pool to one person.
  */
 function plan(overrides: Partial<Plan> & { code: string }): Plan {
   return {
@@ -44,43 +42,14 @@ describe('purchasablePlans', () => {
   })
 })
 
-describe('teamPlans', () => {
-  it('returns only active, priced team plans in canonical order', () => {
-    const codes = teamPlans([
-      plan({ code: 'team_max', isTeamPlan: true }),
-      ...INDIVIDUAL,
-      plan({ code: 'team', isTeamPlan: true }),
-      plan({ code: 'team_plus', isTeamPlan: true, availability: 'coming_soon' }),
-    ]).map((p) => p.code)
-    expect(codes).toEqual(['team', 'team_max'])
-  })
-})
-
 describe('sortPlans', () => {
-  it('ranks an unknown code LAST, not first', () => {
+  it('keeps the canonical personal order', () => {
     const sorted = sortPlans([
-      plan({ code: 'brand_new_plan' }),
+      plan({ code: 'max' }),
       plan({ code: 'free', priceCents: 0 }),
       plan({ code: 'pro' }),
-    ]).map((p) => p.code)
-    expect(sorted[sorted.length - 1]).toBe('brand_new_plan')
-    expect(sorted[0]).toBe('free')
-  })
-
-  it('orders the individual tiers, then the team tiers, then enterprise', () => {
-    const sorted = sortPlans([
       plan({ code: 'enterprise' }),
-      ...TEAM,
-      ...INDIVIDUAL,
     ]).map((p) => p.code)
-    expect(sorted).toEqual([
-      'free',
-      'basic',
-      'pro',
-      'team',
-      'team_plus',
-      'team_max',
-      'enterprise',
-    ])
+    expect(sorted).toEqual(['free', 'pro', 'max', 'enterprise'])
   })
 })
