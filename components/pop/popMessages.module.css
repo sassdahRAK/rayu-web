@@ -1,42 +1,232 @@
 /*
- * Markdown + framing styles for the announcement popup. Tokens come from the
- * :root block in app/globals.css; every var() keeps a fallback so the modal
- * still renders if it is ever mounted outside that scope.
+ * Announcement popup — "the note that lands".
+ *
+ * The card is an object that settles onto the page: it arrives with a short
+ * spring, an accent ribbon draws itself across the top edge and carries the
+ * queue position as segments, and one light sweep crosses it once — the only
+ * "surprise" gesture. Everything else stays quiet on purpose.
+ *
+ * All colours resolve from the site tokens in app/globals.css; the tone accent
+ * arrives from the component as --pm-accent / --pm-accent-soft / --pm-accent-glow.
  */
 
-/* Tone accent rule at the top of the body. */
-.rule {
-  height: 3px;
-  margin-bottom: 14px;
-  border-radius: 999px;
+/* ---------------------------------------------------------------- backdrop */
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: var(--overlay, rgba(0, 0, 0, 0.62));
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: pmBackdropIn 200ms ease-out both;
 }
 
-/* "Message i of N" counter. */
-.counter {
-  margin: 0 0 10px;
+.backdropClosing {
+  animation: pmBackdropOut 170ms ease-in both;
+}
+
+/* The "surprise": a tone-tinted bloom that expands once behind the card. */
+.bloom {
+  position: absolute;
+  width: min(760px, 96vw);
+  height: min(520px, 80vh);
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    var(--pm-accent-glow, rgba(0, 217, 146, 0.3)),
+    transparent 72%
+  );
+  opacity: 0.55;
+  filter: blur(28px);
+  pointer-events: none;
+  animation: pmBloom 620ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+/* -------------------------------------------------------------------- card */
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: min(86dvh, 800px);
+  overflow: hidden;
+  border: 1px solid var(--hairline, #3d3a39);
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 42%),
+    var(--canvas-soft, #1a1a1a);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 30px 70px -18px rgba(0, 0, 0, 0.78),
+    0 0 0 1px rgba(0, 0, 0, 0.35);
+  transform-origin: 50% 88%;
+  animation: pmCardIn 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.cardClosing {
+  animation: pmCardOut 170ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+.card:focus {
+  outline: none;
+}
+
+/* ------------------------------------------------------------------ ribbon */
+
+.ribbon {
+  position: relative;
+  display: flex;
+  gap: 3px;
+  height: 4px;
+  flex: none;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.seg {
+  flex: 1;
+  height: 100%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  transform-origin: left center;
+  animation: pmSegIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(90ms + var(--seg, 0) * 70ms);
+}
+
+.segOn {
+  background: var(--pm-accent, var(--primary, #00d992));
+  box-shadow: 0 0 14px var(--pm-accent-glow, rgba(0, 217, 146, 0.3));
+}
+
+/* One light sweep across the ribbon on entry — the foil-edge "gift" moment. */
+.glint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.9),
+    transparent
+  );
+  pointer-events: none;
+  animation: pmGlint 900ms cubic-bezier(0.3, 0, 0.4, 1) 420ms both;
+}
+
+/* ------------------------------------------------------------------ header */
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 26px 30px 0;
+  flex: none;
+}
+
+.badge {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border: 1px solid var(--pm-accent-soft, rgba(0, 217, 146, 0.16));
+  border-radius: 14px;
+  background: var(--pm-accent-soft, rgba(0, 217, 146, 0.12));
+  color: var(--pm-accent, var(--primary, #00d992));
+  animation: pmRise 340ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.headText {
+  min-width: 0;
+  flex: 1;
+  padding-top: 1px;
+  animation: pmRise 340ms cubic-bezier(0.16, 1, 0.3, 1) 160ms both;
+}
+
+.eyebrow {
+  margin: 0 0 6px;
   font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--mute, #8b949e);
 }
 
-/* Dedicated image field; decorative, never a markdown image. */
-.image {
-  display: block;
-  width: 100%;
-  max-height: 220px;
-  margin: 0 0 14px;
-  object-fit: cover;
-  border: 1px solid var(--hairline, #3d3a39);
-  border-radius: 8px;
+.title {
+  margin: 0;
+  font-family: var(--font-display, inherit);
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.24;
+  letter-spacing: -0.012em;
+  color: var(--ink-strong, #ffffff);
+  text-wrap: balance;
 }
 
+.close {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  margin: -4px -6px 0 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--mute, #8b949e);
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.close:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ink, #f2f2f2);
+}
+
+.close:focus-visible,
+.cta:focus-visible,
+.footer button:focus-visible {
+  outline: 2px solid var(--pm-accent, var(--primary, #00d992));
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------- scrollable middle */
+
+.scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 30px 22px;
+  animation: pmRise 340ms cubic-bezier(0.16, 1, 0.3, 1) 210ms both;
+}
+
+.media {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  margin: 0 0 18px;
+  border: 1px solid var(--hairline, #3d3a39);
+  border-radius: 12px;
+  object-fit: cover;
+  aspect-ratio: 16 / 9;
+  background: var(--canvas-3, #141414);
+}
+
+/* -------------------------------------------------------------------- body */
+
 .markdown {
+  max-width: 62ch;
   color: var(--body, #bdbdbd);
-  font-size: 14px;
-  line-height: 1.65;
+  font-size: 15px;
+  line-height: 1.62;
   overflow-wrap: anywhere;
 }
 
@@ -49,14 +239,14 @@
 }
 
 .markdown p {
-  margin: 0 0 10px;
+  margin: 0 0 11px;
 }
 
 .markdown h1,
 .markdown h2,
 .markdown h3,
 .markdown h4 {
-  margin: 18px 0 8px;
+  margin: 20px 0 8px;
   font-family: var(--font-display, inherit);
   font-weight: 600;
   line-height: 1.3;
@@ -78,12 +268,16 @@
 
 .markdown ul,
 .markdown ol {
-  margin: 0 0 10px;
+  margin: 0 0 11px;
   padding-left: 20px;
 }
 
 .markdown li {
   margin: 3px 0;
+}
+
+.markdown li::marker {
+  color: var(--pm-accent, var(--primary, #00d992));
 }
 
 .markdown a {
@@ -102,7 +296,7 @@
 }
 
 .markdown pre {
-  margin: 0 0 10px;
+  margin: 0 0 11px;
   padding: 12px;
   overflow-x: auto;
   border: 1px solid var(--hairline, #3d3a39);
@@ -117,21 +311,21 @@
 }
 
 .markdown blockquote {
-  margin: 0 0 10px;
+  margin: 0 0 11px;
   padding: 2px 0 2px 12px;
   border-left: 2px solid var(--hairline-soft, #b8b3b0);
   color: var(--mute, #8b949e);
 }
 
 .markdown hr {
-  margin: 16px 0;
+  margin: 18px 0;
   border: 0;
   border-top: 1px solid var(--hairline, #3d3a39);
 }
 
 .markdown table {
   width: 100%;
-  margin: 0 0 10px;
+  margin: 0 0 11px;
   border-collapse: collapse;
   font-size: 13px;
 }
@@ -150,4 +344,250 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--mute, #8b949e);
+}
+
+/* ------------------------------------------------------------------ footer */
+
+.footer {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 18px 30px 22px;
+  border-top: 1px solid var(--hairline, #3d3a39);
+  background: rgba(0, 0, 0, 0.16);
+  animation: pmRise 340ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both;
+}
+
+.footer button {
+  min-height: 44px;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--hairline, #3d3a39);
+  border-radius: 8px;
+  background: var(--canvas, #101010);
+  color: var(--ink, #f2f2f2);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: border-color 160ms ease, color 160ms ease, background 160ms ease;
+}
+
+.cta:hover {
+  border-color: var(--hairline-soft, #b8b3b0);
+  color: var(--ink-strong, #ffffff);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* Screen-reader-only queue announcement. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --------------------------------------------------------------- keyframes */
+
+@keyframes pmBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pmBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pmBloom {
+  from {
+    opacity: 0;
+    transform: scale(0.82);
+  }
+  to {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+}
+
+@keyframes pmCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.962);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pmCardOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+@keyframes pmSegIn {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes pmGlint {
+  from {
+    transform: translateX(-140%);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  to {
+    transform: translateX(360%);
+    opacity: 0;
+  }
+}
+
+@keyframes pmRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ------------------------------------------------------------- small screens */
+
+@media (max-width: 640px) {
+  .backdrop {
+    padding: 12px;
+    align-items: center;
+  }
+
+  .card {
+    width: 100%;
+    max-height: 90dvh;
+    border-radius: 16px;
+  }
+
+  .head {
+    padding: 20px 20px 0;
+    gap: 12px;
+  }
+
+  .badge {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+
+  .title {
+    font-size: 20px;
+  }
+
+  .close {
+    width: 44px;
+    height: 44px;
+    margin: -6px -8px 0 0;
+  }
+
+  .scroll {
+    padding: 16px 20px 18px;
+  }
+
+  .media {
+    max-height: 180px;
+    margin-bottom: 16px;
+  }
+
+  .markdown {
+    font-size: 14.5px;
+  }
+
+  /* Progression first, CTA last: thumb-reachable and no cramped triple row. */
+  .footer {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    padding: 14px 20px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .footer > * {
+    width: 100%;
+  }
+}
+
+/* Very short viewports (landscape phones): let the card fill the height. */
+@media (max-height: 560px) {
+  .card {
+    max-height: calc(100dvh - 24px);
+  }
+
+  .head {
+    padding-top: 16px;
+  }
+
+  .media {
+    max-height: 140px;
+  }
+}
+
+/* ------------------------------------------------------------ reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .backdropClosing,
+  .bloom,
+  .card,
+  .cardClosing,
+  .seg,
+  .badge,
+  .headText,
+  .scroll,
+  .footer {
+    animation: none !important;
+  }
+
+  /* The sweep is purely decorative; without motion it has no meaning. */
+  .glint {
+    display: none;
+  }
+
+  .bloom {
+    opacity: 0.4;
+  }
 }
