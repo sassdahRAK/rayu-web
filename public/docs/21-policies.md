@@ -50,7 +50,7 @@ RayuCode subscriptions bought through local payment methods **do not renew autom
 
 - Refund requests are reviewed according to RayuCode's published refund policy and applicable law.
 - Duplicate payments, incorrectly processed transactions, and verified payment errors may be investigated.
-- No fixed refund window is published here: refunds are reviewed case by case. Never assume a 7-day, 14-day, or 30-day window.
+- No fixed refund window is published here: refunds are reviewed case by case. Do not assume any fixed number of days.
 - To report a payment issue, contact support and provide the receipt number and payment reference.
 - Nothing in the terms removes rights or remedies that cannot legally be excluded under applicable law.
 
