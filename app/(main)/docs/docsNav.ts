@@ -35,6 +35,7 @@ const GROUPS: NavGroup[] = [
       { slug: '18-subscription-plans', title: 'Subscription plans', icon: 'credit' },
       { slug: '19-credits-and-limits', title: 'Credits and limits', icon: 'gauge' },
       { slug: '20-how-token-credit-charge', title: 'How tokens are charged', icon: 'calculator' },
+      { slug: '21-policies', title: 'Policies', icon: 'shield' },
     ],
   },
   {
