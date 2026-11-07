@@ -21,7 +21,20 @@ import {
 } from '@/components/admin/ui'
 import { useAdmin } from '../../AdminProvider'
 import type { FeatureCatalogItem, PlansResponse } from '../../types'
-import { Coins, Save, Users } from 'lucide-react'
+import {
+  ChevronDown,
+  ChevronUp,
+  Coins,
+  Plus,
+  Save,
+  Trash2,
+  Users,
+} from 'lucide-react'
+
+interface TeamPlanBenefit {
+  text: string
+  included: boolean
+}
 
 interface TeamPlanView {
   id: number
@@ -35,6 +48,8 @@ interface TeamPlanView {
   topUpEnabled: boolean
   seatCredits: number
   description: string | null
+  /** Marketing bullets shown on the public team-pricing card. */
+  benefits: TeamPlanBenefit[] | null
   features: Record<string, { enabled: boolean; limit?: number | null }> | null
   sortOrder: number
 }
@@ -81,6 +96,54 @@ export default function TeamPlansPage() {
     })
   }
 
+  function patchBenefit(code: string, index: number, patch: Partial<TeamPlanBenefit>) {
+    setPlans((list) =>
+      list.map((p) =>
+        p.code === code
+          ? {
+              ...p,
+              benefits: (p.benefits ?? []).map((b, i) =>
+                i === index ? { ...b, ...patch } : b,
+              ),
+            }
+          : p,
+      ),
+    )
+  }
+
+  function addBenefit(code: string) {
+    setPlans((list) =>
+      list.map((p) =>
+        p.code === code
+          ? { ...p, benefits: [...(p.benefits ?? []), { text: '', included: true }] }
+          : p,
+      ),
+    )
+  }
+
+  function removeBenefit(code: string, index: number) {
+    setPlans((list) =>
+      list.map((p) =>
+        p.code === code
+          ? { ...p, benefits: (p.benefits ?? []).filter((_, i) => i !== index) }
+          : p,
+      ),
+    )
+  }
+
+  function moveBenefit(code: string, index: number, dir: -1 | 1) {
+    setPlans((list) =>
+      list.map((p) => {
+        if (p.code !== code) return p
+        const items = [...(p.benefits ?? [])]
+        const target = index + dir
+        if (target < 0 || target >= items.length) return p
+        ;[items[index], items[target]] = [items[target], items[index]]
+        return { ...p, benefits: items }
+      }),
+    )
+  }
+
   async function save(plan: TeamPlanView) {
     setSaving(plan.code)
     setMsg((m) => ({ ...m, [plan.code]: '' }))
@@ -97,6 +160,7 @@ export default function TeamPlansPage() {
           topUpEnabled: plan.topUpEnabled,
           seatCredits: plan.seatCredits,
           description: plan.description ?? undefined,
+          benefits: plan.benefits ?? undefined,
           features: plan.features ?? undefined,
         }),
       })
@@ -282,10 +346,90 @@ export default function TeamPlansPage() {
             <textarea
               className="admin-input w-full text-sm"
               rows={2}
+              maxLength={500}
               value={plan.description ?? ''}
               onChange={(e) => patch(plan.code, { description: e.target.value })}
             />
           </Field>
+
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="admin-field-label m-0">Benefits</span>
+              <button
+                type="button"
+                className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors"
+                onClick={() => addBenefit(plan.code)}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add benefit</span>
+              </button>
+            </div>
+            <p className="text-[11px] font-mono text-slate-400 leading-snug mb-3">
+              Bullet points shown on the public team-pricing card, under the
+              description.
+            </p>
+
+            {(plan.benefits ?? []).length === 0 ? (
+              <div className="text-[11px] font-mono text-slate-500">
+                No benefits yet — the public card shows only the description.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {(plan.benefits ?? []).map((b, i, arr) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <label
+                      className="flex items-center gap-2 cursor-pointer flex-shrink-0"
+                      title={b.included ? 'Shown as included' : 'Shown as excluded'}
+                    >
+                      <input
+                        type="checkbox"
+                        className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                        checked={b.included}
+                        onChange={(e) =>
+                          patchBenefit(plan.code, i, { included: e.target.checked })
+                        }
+                      />
+                    </label>
+                    <input
+                      className="admin-input font-sans text-sm flex-1 min-w-0"
+                      placeholder="Benefit text"
+                      maxLength={191}
+                      value={b.text}
+                      onChange={(e) =>
+                        patchBenefit(plan.code, i, { text: e.target.value })
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                      disabled={i === 0}
+                      onClick={() => moveBenefit(plan.code, i, -1)}
+                      title="Move up"
+                    >
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                      disabled={i === arr.length - 1}
+                      onClick={() => moveBenefit(plan.code, i, 1)}
+                      title="Move down"
+                    >
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
+                      onClick={() => removeBenefit(plan.code, i)}
+                      title="Remove benefit"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           <div>
             <div className="flex items-center gap-2 mb-3">

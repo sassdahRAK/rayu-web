@@ -28,6 +28,7 @@ import {
 } from '@/lib/team'
 import { isPacingEnforced } from '@/lib/billingApi'
 import { useCustomer } from '@/lib/useCustomer'
+import { usePromoPreview } from '@/lib/usePromoPreview'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
 import { Button, Dialog, PageHeader, Skeleton } from '@/components/app/ui'
 
@@ -87,6 +88,113 @@ const ghostBtnSm =
   'inline-flex items-center justify-center gap-1.5 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-2.5 py-1.5 text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] disabled:cursor-not-allowed disabled:opacity-50'
 const tagBase =
   'inline-flex items-center rounded border border-[var(--hairline)] bg-[var(--canvas-3)] px-2 py-0.5 font-mono text-xs font-medium'
+
+/**
+ * One purchasable team tier, with its OWN promo input.
+ *
+ * The discount is per selected tier, and `usePromoPreview` is keyed by
+ * (plan, code) — so a code validated for Team cannot leak into a Team Plus
+ * checkout. Each row owning its state is what makes that true without a shared
+ * "selected plan" step.
+ */
+function TeamPlanPurchaseRow({
+  plan,
+  token,
+  busy,
+  stripeEnabled,
+  onBuy,
+  onBuyCard,
+}: {
+  plan: PlanRow
+  token: string | null
+  busy: boolean
+  stripeEnabled: boolean | null
+  onBuy: (code: string, promoCode?: string) => void
+  onBuyCard: (code: string, promoCode?: string) => void
+}) {
+  const [promoInput, setPromoInput] = useState('')
+  const {
+    preview: promo,
+    error: promoError,
+    checking,
+    revalidate,
+  } = usePromoPreview({ token, planCode: plan.code, code: promoInput })
+
+  const payCents = promo?.finalCents ?? plan.priceCents
+  const isFree = promo?.isFree === true
+
+  return (
+    <div className="border-b border-[var(--hairline)] pb-3 pt-1 last:border-b-0 last:pb-0">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="font-semibold text-[var(--ink-strong)]">{plan.name}</div>
+          <div className="mt-0.5 text-xs text-[var(--mute)]">
+            {plan.creditsPerPeriod.toLocaleString()} credits per period, shared by
+            every member · unlimited seats
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          {promo && (
+            <span className="font-mono text-xs text-[var(--mute)] line-through">
+              {usd(plan.priceCents)}
+            </span>
+          )}
+          <Button
+            size="sm"
+            disabled={busy || isFree}
+            onClick={() => onBuy(plan.code, promo?.code)}
+          >
+            {usd(payCents)}/mo · KHQR
+          </Button>
+          {stripeEnabled && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy || isFree}
+              onClick={() => onBuyCard(plan.code, promo?.code)}
+            >
+              {usd(payCents)}/mo · card
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <input
+          className={`${inputClass} h-8 flex-1 min-w-[180px] text-xs`}
+          placeholder="Promo code (optional)"
+          aria-label={`Promo code for ${plan.name}`}
+          value={promoInput}
+          onChange={(e) => setPromoInput(e.target.value)}
+          aria-busy={checking}
+        />
+        <button
+          type="button"
+          className={ghostBtnSm}
+          disabled={!promoInput.trim() || checking}
+          onClick={revalidate}
+        >
+          {checking ? 'Checking…' : 'Apply'}
+        </button>
+        {promo && !isFree && (
+          <span className="text-xs text-[var(--body)]">
+            {promo.code}: saves {usd(promo.discountCents)}
+          </span>
+        )}
+        {promoError && (
+          <span className="text-xs text-[var(--danger)]" role="alert">
+            {promoError}
+          </span>
+        )}
+        {isFree && (
+          <span className="text-xs text-[var(--danger)]" role="alert">
+            Team plans need a paid checkout — this code makes it free.
+          </span>
+        )}
+      </div>
+    </div>
+  )
+}
 
 /**
  * Team detail: roster, invites, per-member quotas, the shared credit pool, and
@@ -435,7 +543,7 @@ export default function TeamDetailPage() {
     }
   }
 
-  async function buyTeamPlan(planCode: string) {
+  async function buyTeamPlan(planCode: string, promoCode?: string) {
     if (!token) return
     setError('')
     setNotice('')
@@ -444,7 +552,7 @@ export default function TeamDetailPage() {
       const res = await fetch(apiUrl('/payments/team-khqr'), {
         method: 'POST',
         headers: authHeaders(true),
-        body: JSON.stringify({ slug, planCode }),
+        body: JSON.stringify({ slug, planCode, ...(promoCode ? { promoCode } : {}) }),
       })
       const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
       if (!res.ok) {
@@ -498,11 +606,15 @@ export default function TeamDetailPage() {
 
   // Card rail for team plan checkout: POST /payments/team-khqr with
   // method:'stripe' and redirect to the hosted Checkout page.
-  async function buyTeamPlanCard(planCode: string) {
+  async function buyTeamPlanCard(planCode: string, promoCode?: string) {
     if (!token) return
     setError(''); setNotice(''); stopPolling()
     try {
-      await payWithCard('/payments/team-khqr', { slug, planCode }, token)
+      await payWithCard(
+        '/payments/team-khqr',
+        { slug, planCode, ...(promoCode ? { promoCode } : {}) },
+        token,
+      )
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
@@ -770,28 +882,15 @@ export default function TeamDetailPage() {
               ) : (
                 <div className="mt-4 grid gap-2.5">
                   {teamPlans.map((p) => (
-                    <div
+                    <TeamPlanPurchaseRow
                       key={p.code}
-                      className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] pb-3 pt-1 last:border-b-0 last:pb-0"
-                    >
-                      <div>
-                        <div className="font-semibold text-[var(--ink-strong)]">{p.name}</div>
-                        <div className="mt-0.5 text-xs text-[var(--mute)]">
-                          {p.creditsPerPeriod.toLocaleString()} credits per period, shared by
-                          every member · unlimited seats
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Button size="sm" disabled={busy} onClick={() => void buyTeamPlan(p.code)}>
-                          {usd(p.priceCents)}/mo · KHQR
-                        </Button>
-                        {stripeEnabled && (
-                          <Button variant="outline" size="sm" disabled={busy} onClick={() => void buyTeamPlanCard(p.code)}>
-                            {usd(p.priceCents)}/mo · card
-                          </Button>
-                        )}
-                      </div>
-                    </div>
+                      plan={p}
+                      token={token}
+                      busy={busy}
+                      stripeEnabled={stripeEnabled}
+                      onBuy={(code, promoCode) => void buyTeamPlan(code, promoCode)}
+                      onBuyCard={(code, promoCode) => void buyTeamPlanCard(code, promoCode)}
+                    />
                   ))}
                 </div>
               )}

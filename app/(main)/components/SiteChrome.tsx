@@ -5,9 +5,8 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { Moon, Sun } from 'lucide-react'
+import { Moon, SquareTerminal, Sun } from 'lucide-react'
 import { homeLink, hasStoredSession, HOME_PATH } from '@/lib/homeNavigation'
-import ProductMenu, { PRODUCT_ITEMS } from './ProductMenu'
 import AccountMenu from './AccountMenu'
 import SupportChatWidget from './SupportChatWidget'
 import '../_site/site.css'
@@ -41,13 +40,16 @@ const SOCIAL_LINKS: { label: string; href: string; d: string }[] = [
   },
 ]
 
-/** Section anchors only exist on the home page; elsewhere they link back to it. */
+/**
+ * Section anchors only exist on the home page; elsewhere they link back to it.
+ * The Changelog lives in the footer and in the version chip next to the logo,
+ * so it does not take a slot in the main nav.
+ */
 const NAV = [
   { href: '/#models', label: 'Models' },
   { href: '/plans', label: 'Pricing' },
   { href: '/docs', label: 'Docs' },
   { href: '/about', label: 'About' },
-  { href: '/changelog', label: 'Changelog' },
 ]
 
 /**
@@ -140,7 +142,6 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
               <Link className="ver" href="/changelog" title="Latest release notes">{currentVersion}</Link>
             </div>
             <ul>
-              <li><ProductMenu pathname={pathname} /></li>
               {NAV.map((n) => (
                 <li key={n.label}>
                   <Link href={n.href} aria-current={isActive(n.href) ? 'page' : undefined}>{n.label}</Link>
@@ -163,17 +164,12 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
           </nav>
           <div className="drawer">
             <div className="drawer-group">Product</div>
-            {PRODUCT_ITEMS.map((item) => {
-              const Icon = item.icon
-              return (
-                <Link key={item.title} href={item.href} className="drawer-item">
-                  <Icon size={17} strokeWidth={1.6} aria-hidden="true" />
-                  <span><b>{item.title}</b><small>{item.line}</small></span>
-                </Link>
-              )
-            })}
+            <Link href="/download" className="drawer-item">
+              <SquareTerminal size={17} strokeWidth={1.6} aria-hidden="true" />
+              <span><b>Install</b><small>CLI, VS Code extension and Web Bridge</small></span>
+            </Link>
             <div className="drawer-group">Rayu Code</div>
-            {NAV.map((n) => <Link key={n.label} href={n.href}>{n.label === 'Changelog' ? `Changelog ${currentVersion}` : n.label}</Link>)}
+            {NAV.map((n) => <Link key={n.label} href={n.href}>{n.label}</Link>)}
             <Link href={signedIn ? '/dashboard' : '/sign-in'}>{signedIn ? 'Dashboard' : 'Sign in'}</Link>
           </div>
         </div>
