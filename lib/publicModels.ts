@@ -1,6 +1,7 @@
 import { apiUrl } from './config'
+import { isModelAvailable, type ModelAvailabilityFields } from './modelAvailability'
 
-export interface PublicHostedModel {
+export interface PublicHostedModel extends ModelAvailabilityFields {
   id: string
   name: string
   description: string | null
@@ -47,7 +48,15 @@ function parseModel(value: unknown): PublicHostedModel | null {
   return value as unknown as PublicHostedModel
 }
 
-/** Validate the public boundary while preserving the backend's canonical order. */
+/**
+ * Validate the public boundary while preserving the backend's canonical order.
+ *
+ * Models the payload marks as disabled/unavailable are dropped HERE rather than
+ * in each page: every consumer (the catalog table, the model detail pages, the
+ * home grid, the sitemap) reads this one parse, so a disabled model cannot leak
+ * onto any of them. A malformed entry still throws — only a well-formed model
+ * that is explicitly off is filtered out.
+ */
 export function parsePublicModelCatalog(value: unknown): PublicModelCatalog {
   if (!isRecord(value) || !Array.isArray(value.models)) {
     throw new Error('Invalid model catalog response')
@@ -56,7 +65,9 @@ export function parsePublicModelCatalog(value: unknown): PublicModelCatalog {
   if (models.some((model) => model === null)) {
     throw new Error('Invalid model catalog entry')
   }
-  return { models: models as PublicHostedModel[] }
+  return {
+    models: (models as PublicHostedModel[]).filter((model) => isModelAvailable(model)),
+  }
 }
 
 export async function fetchPublicModelCatalog(signal?: AbortSignal): Promise<PublicModelCatalog> {
