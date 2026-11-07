@@ -567,6 +567,133 @@ function EnterpriseRow({ plan, currentPlanCode }: { plan: Plan; currentPlanCode?
 }
 
 /**
+ * Team-plan card: identical visual shape as PricingCard, with a
+ * "/ team / month" period and a link CTA (team plans never open a modal).
+ */
+function TeamPricingCard({
+  plan,
+  featured,
+  index = 0,
+  token,
+}: {
+  plan: TeamPlan
+  featured?: boolean
+  index?: number
+  token?: string | null
+}) {
+  const reduce = useReducedMotion()
+  const features: PricingFeature[] = (plan.benefits ?? []).filter(
+    (b) => b && typeof b.text === 'string' && b.text.trim(),
+  )
+  const desc = plan.description?.trim() ?? ''
+  const credits = plan.creditsPerPeriod > 0
+    ? plan.creditsPerPeriod.toLocaleString('en-US')
+    : null
+
+  return (
+    <motion.div
+      className="relative w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)] xl:w-[calc(20%-0.8rem)]"
+      variants={ENTER}
+      initial={reduce ? false : 'hidden'}
+      whileInView="show"
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: 0.55, ease: 'easeOut', delay: reduce ? 0 : index * 0.07 }}
+    >
+      <article
+        className={cn(
+          'relative flex h-full flex-col rounded-2xl p-6',
+          'transition-[transform,box-shadow,border-color] duration-300 ease-out',
+          featured
+            ? cn('z-10 bg-[var(--invert-bg)] text-[var(--invert-fg)] ring-2 ring-[var(--ink)] shadow-2xl lg:scale-[1.04] lg:hover:scale-[1.055]', styles.glowCard)
+            : 'border border-[var(--hairline)] bg-[var(--card)] text-[var(--ink)] hover:-translate-y-1 hover:border-[var(--hairline-strong)] hover:shadow-[0_22px_44px_-26px_rgba(var(--sh),.55)]',
+        )}
+      >
+        {featured && (
+          <motion.span
+            className="absolute -top-3 left-6 rounded-full bg-[var(--invert-fg)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--invert-bg)]"
+            initial={reduce ? false : { opacity: 0, scale: 0.8 }}
+            whileInView={{ opacity: 1, scale: 1 }}
+            viewport={{ once: true }}
+            transition={{ type: 'spring', stiffness: 380, damping: 24, delay: reduce ? 0 : index * 0.07 + 0.35 }}
+          >
+            Most popular
+          </motion.span>
+        )}
+
+        <div className="flex items-baseline gap-1">
+          <span className="text-4xl font-semibold tracking-[-0.03em] xl:text-[2rem]">
+            {formatPrice(plan.priceCents)}
+          </span>
+          <span
+            className={cn(
+              'ml-1 whitespace-nowrap text-sm',
+              featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
+            )}
+          >
+            / team / month
+          </span>
+        </div>
+
+        <div className="mt-5 flex flex-wrap items-center gap-2">
+          <h3 className="text-2xl font-semibold tracking-[-0.02em]">{plan.name}</h3>
+          {plan.availability !== 'active' && (
+            <span
+              className={cn(
+                'rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.07em]',
+                featured
+                  ? 'bg-[var(--invert-fg)] text-[var(--invert-bg)]'
+                  : 'bg-[var(--strong)] text-[var(--ink)]',
+              )}
+            >
+              Coming soon
+            </span>
+          )}
+        </div>
+
+        {credits && (
+          <p
+            className={cn(
+              'mt-1 font-mono text-xs',
+              featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
+            )}
+          >
+            {credits} shared credits / month
+          </p>
+        )}
+
+        <p
+          className={cn(
+            'mt-1.5 text-sm leading-relaxed',
+            featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
+          )}
+        >
+          {desc}
+        </p>
+
+        <IncludedList features={features} featured={featured} />
+
+        <div className="mt-auto pt-6">
+          <a
+            href={teamPlanCtaHref(plan.code, Boolean(token))}
+            className={cn(
+              'inline-flex min-h-[46px] w-full items-center justify-center rounded-xl px-4 py-3',
+              '!text-base !font-semibold',
+              'transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-px',
+              'hover:shadow-[0_16px_30px_-14px_rgba(var(--sh),.65)] active:translate-y-0 active:scale-[.99]',
+              featured
+                ? '!bg-[var(--invert-fg)] !text-[var(--invert-bg)] shadow-lg'
+                : '!bg-[var(--ink)] !text-[var(--canvas)] shadow-lg',
+            )}
+          >
+            {token ? 'Create a team' : 'Get started'}
+          </a>
+        </div>
+      </article>
+    </motion.div>
+  )
+}
+
+/**
  * Fetch the public PAYG config. This is fully fault-isolated: ANY failure —
  * network error, non-ok status, non-JSON body (proxy/captive portal), or a
  * payload missing the fields we render — resolves to null, so the PAYG
@@ -648,6 +775,8 @@ export default function PlansPage() {
   // The plan this visitor already holds, so its card offers "Renew early".
   // Best-effort: the cards still work as new-plan purchases if this fails.
   const [currentPlanCode, setCurrentPlanCode] = useState<string | null>(null)
+  // Toggle between personal and team views.
+  const [showTeams, setShowTeams] = useState(false)
 
   useEffect(() => {
     if (!token) {
@@ -737,6 +866,12 @@ export default function PlansPage() {
   // personal catalog, which deliberately does not contain them.
   const teamTiers = useMemo(() => purchasableTeamPlans(teamPlans), [teamPlans])
 
+  // Feature the middle tier when there are 3+, otherwise the first.
+  const teamFeaturedCode = useMemo(() => {
+    if (teamTiers.length === 0) return null
+    return teamTiers.length >= 3 ? teamTiers[1].code : teamTiers[0].code
+  }, [teamTiers])
+
   // Feature Pro when it is listed; otherwise the second (or only) paid card.
   const featuredCode = useMemo(() => {
     const paid = gridPlans.filter(p => p.code !== 'free')
@@ -794,86 +929,74 @@ export default function PlansPage() {
     <main className={`c ${styles.page}`}>
       {header}
 
-      {/* Self-serve plans: one soft tray with the featured card lifted into it. */}
+      {/* Plans grid — Personal or Teams, switched by the pill toggle. */}
       <section className={`${styles.group} ${styles.first}`} aria-label="Plans">
+        {/* Toggle pill: only shown when team tiers have loaded. */}
+        {teamTiers.length > 0 && (
+          <div className="mb-6 flex justify-center">
+            <div className="inline-flex rounded-full border border-[var(--hairline)] bg-[var(--strong)] p-1 gap-0.5">
+              <button
+                type="button"
+                onClick={() => setShowTeams(false)}
+                className={cn(
+                  'rounded-full px-5 py-1.5 text-sm font-medium transition-colors',
+                  !showTeams
+                    ? 'bg-[var(--ink)] text-[var(--canvas)] shadow-sm'
+                    : 'text-[var(--muted)] hover:text-[var(--body)]',
+                )}
+              >
+                Personal
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowTeams(true)}
+                className={cn(
+                  'rounded-full px-5 py-1.5 text-sm font-medium transition-colors',
+                  showTeams
+                    ? 'bg-[var(--ink)] text-[var(--canvas)] shadow-sm'
+                    : 'text-[var(--muted)] hover:text-[var(--body)]',
+                )}
+              >
+                Teams
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="rounded-2xl border border-[var(--hairline)] bg-gradient-to-b from-[var(--canvas-soft)] to-[var(--strong)] p-3 sm:p-4">
           <div className="flex flex-wrap justify-center gap-4">
-            {gridPlans.map((plan, index) => (
-              <PricingCard
-                key={plan.code}
-                plan={plan}
-                index={index}
-                featured={plan.code === featuredCode}
-                onCheckout={setCheckoutPlan}
-                currentPlanCode={currentPlanCode}
-              />
-            ))}
+            {!showTeams
+              ? gridPlans.map((plan, index) => (
+                  <PricingCard
+                    key={plan.code}
+                    plan={plan}
+                    index={index}
+                    featured={plan.code === featuredCode}
+                    onCheckout={setCheckoutPlan}
+                    currentPlanCode={currentPlanCode}
+                  />
+                ))
+              : teamTiers.map((plan, index) => (
+                  <TeamPricingCard
+                    key={plan.code}
+                    plan={plan}
+                    index={index}
+                    featured={plan.code === teamFeaturedCode}
+                    token={token}
+                  />
+                ))}
           </div>
         </div>
-        {enterprisePlan && <EnterpriseRow plan={enterprisePlan} currentPlanCode={currentPlanCode} />}
+        {!showTeams && enterprisePlan && <EnterpriseRow plan={enterprisePlan} currentPlanCode={currentPlanCode} />}
+        {showTeams && (
+          <p className="mt-3 text-center text-xs leading-5 text-[var(--muted)]">
+            One shared credit pool per team. Members keep their personal plan too.{' '}
+            Already have a team? Buy or change the plan from the team dashboard.
+          </p>
+        )}
       </section>
 
-      {gridPlans.length > 1 && <CompareTable plans={gridPlans} featuredCode={featuredCode} planModels={planModels} />}
-
-      {/* FOR TEAMS — a team buys ONE plan and every member shares its pool.
-          Every number here comes from the API, so an admin edit is what changes
-          this page; nothing is hardcoded. */}
-      {teamTiers.length > 0 && (
-        <section className={styles.group} aria-label="For teams">
-          <div className="sec-head rv">
-            <span className="label"><Glyph kind="ring" />For teams</span>
-            <h2 className="d-lg">One plan, <em className="s">everyone</em> on it.</h2>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--body)]">
-              Bought by the team, not by a person: one shared credit pool, unlimited
-              members, and the pool is the only limit. Quotas split evenly and the team
-              admin can set any member&apos;s share.
-            </p>
-          </div>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {teamTiers.map((plan) => {
-              const credits = plan.creditsPerPeriod > 0 ? plan.creditsPerPeriod : null
-              const desc = plan.description?.trim() || ''
-              const features: PricingFeature[] = (plan.benefits ?? []).filter(
-                (b) => b && typeof b.text === 'string' && b.text.trim(),
-              )
-              return (
-                <div
-                  key={plan.code}
-                  className="flex flex-col rounded-2xl border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6"
-                >
-                  <h3 className="font-display text-lg font-semibold text-[var(--ink-strong)]">
-                    {plan.name}
-                  </h3>
-                  <div className="mt-2 font-mono text-2xl text-[var(--ink)]">
-                    {formatPrice(plan.priceCents)}
-                    <span className="ml-1 text-sm text-[var(--muted)]">/ team / month</span>
-                  </div>
-                  <p className="mt-2 text-sm leading-6 text-[var(--body)]">{desc}</p>
-                  {credits != null && credits > 0 && (
-                    <p className="mt-3 font-mono text-xs text-[var(--ink)]">
-                      {credits.toLocaleString()} credits shared by the whole team
-                    </p>
-                  )}
-                  <IncludedList features={features} />
-                  {/* A team plan needs a team. Sending a signed-out visitor to the
-                      authenticated route would land them on "please sign in";
-                      `/sign-up` is the honest destination for them. */}
-                  <a
-                    href={teamPlanCtaHref(plan.code, Boolean(token))}
-                    className="mt-auto inline-flex h-10 items-center justify-center rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)]"
-                  >
-                    {token ? 'Create a team' : 'Get started'}
-                  </a>
-                </div>
-              )
-            })}
-          </div>
-          <p className="mt-4 text-xs leading-5 text-[var(--muted)]">
-            Already have a team? Buy or change the plan from the team dashboard. Your own
-            personal plan and credits are not used or moved by a team plan.
-          </p>
-        </section>
-      )}
+      {!showTeams && gridPlans.length > 1 && <CompareTable plans={gridPlans} featuredCode={featuredCode} planModels={planModels} />}
 
       {/* Pay As You Go — hidden entirely when disabled or the endpoint is down. */}
       {payg?.enabled && (
