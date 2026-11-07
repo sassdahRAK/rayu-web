@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils'
 import { apiUrl } from '@/lib/config'
 import { Plan, sortPlans, planPromo, formatPrice, PROMO_DISCOUNT_PERCENT } from '@/lib/plans'
 import { purchasableTeamPlans, teamPlanCtaHref, type TeamPlan } from '@/lib/teamPlans'
+import type { TeamMembership } from '@/lib/team'
+import { isModelAvailable, type ModelAvailabilityFields } from '@/lib/modelAvailability'
 import { billingApi } from '@/lib/billingApi'
 import { useRayuToken } from '@/lib/useRayuToken'
 import Glyph from '../_home/Glyph'
@@ -28,8 +30,13 @@ interface PaygInfo {
 /** Shown when the admin has not set a PAYG blurb. */
 const PAYG_DEFAULT_DESC = 'Top up credits any time and pay only for what you use.'
 
-/** Hosted models each plan may use, from GET /plans/models. */
-type PlanModels = Record<string, { id: string; name: string }[]>
+/**
+ * Hosted models each plan may use, from GET /plans/models. The availability
+ * fields are optional: when the backend sends them, a disabled model is dropped
+ * from this comparison table too (see `lib/modelAvailability`).
+ */
+type PlanModelRow = { id: string; name: string } & ModelAvailabilityFields
+type PlanModels = Record<string, PlanModelRow[]>
 
 /**
  * Where a promo code shared as `/plans?promo=CODE` is remembered, so it still
@@ -569,17 +576,23 @@ function EnterpriseRow({ plan, currentPlanCode }: { plan: Plan; currentPlanCode?
 /**
  * Team-plan card: identical visual shape as PricingCard, with a
  * "/ team / month" period and a link CTA (team plans never open a modal).
+ *
+ * `team` is the viewer's existing membership, if any. A buyer who already has a
+ * team is routed to that team's checkout instead of the create form — a team
+ * plan can only be paid from a team that exists.
  */
 function TeamPricingCard({
   plan,
   featured,
   index = 0,
   token,
+  team,
 }: {
   plan: TeamPlan
   featured?: boolean
   index?: number
   token?: string | null
+  team?: { slug: string; role: 'admin' | 'member' } | null
 }) {
   const reduce = useReducedMotion()
   const features: PricingFeature[] = (plan.benefits ?? []).filter(
@@ -674,7 +687,7 @@ function TeamPricingCard({
 
         <div className="mt-auto pt-6">
           <a
-            href={teamPlanCtaHref(plan.code, Boolean(token))}
+            href={teamPlanCtaHref(plan.code, { signedIn: Boolean(token), teamSlug: team?.slug })}
             className={cn(
               'inline-flex min-h-[46px] w-full items-center justify-center rounded-xl px-4 py-3',
               '!text-base !font-semibold',
@@ -685,7 +698,13 @@ function TeamPricingCard({
                 : '!bg-[var(--ink)] !text-[var(--canvas)] shadow-lg',
             )}
           >
-            {token ? 'Create a team' : 'Get started'}
+            {!token
+              ? 'Get started'
+              : team
+                ? team.role === 'admin'
+                  ? 'Buy for your team'
+                  : 'View your team'
+                : 'Create a team'}
           </a>
         </div>
       </article>
@@ -742,11 +761,15 @@ async function fetchPlanModels(): Promise<PlanModels | null> {
     const out: PlanModels = {}
     for (const [code, list] of Object.entries(body as Record<string, unknown>)) {
       if (!Array.isArray(list)) continue
-      out[code] = list.filter(
-        (m): m is { id: string; name: string } =>
-          !!m && typeof m.id === 'string' && m.id.trim() !== ''
-            && typeof m.name === 'string' && m.name.trim() !== '',
-      )
+      out[code] = list
+        .filter(
+          (m): m is PlanModelRow =>
+            !!m && typeof m.id === 'string' && m.id.trim() !== ''
+              && typeof m.name === 'string' && m.name.trim() !== '',
+        )
+        // A plan may still list a model the admin has disabled. That cell would
+        // advertise something nobody can call, so drop it like the /models page.
+        .filter((m) => isModelAvailable(m))
     }
     return Object.values(out).some((list) => list.length > 0) ? out : null
   } catch {
@@ -775,20 +798,43 @@ export default function PlansPage() {
   // The plan this visitor already holds, so its card offers "Renew early".
   // Best-effort: the cards still work as new-plan purchases if this fails.
   const [currentPlanCode, setCurrentPlanCode] = useState<string | null>(null)
+  // The team this visitor already belongs to, if any. It decides whether a team
+  // plan CTA pays through that team or creates one first — a viewer who is
+  // merely a member is routed to the team page, where only an admin can pay.
+  const [myTeam, setMyTeam] = useState<{ slug: string; role: 'admin' | 'member' } | null>(null)
   // Toggle between personal and team views.
   const [showTeams, setShowTeams] = useState(false)
 
   useEffect(() => {
     if (!token) {
       setCurrentPlanCode(null)
+      setMyTeam(null)
       return
     }
     const ac = new AbortController()
+    // Clear the previous account's team before the new read lands, so a token
+    // change can never point this account at somebody else's checkout.
+    setMyTeam(null)
     billingApi
       .overview(token, ac.signal)
       .then((o) => setCurrentPlanCode(o.subscription.planCode))
       .catch(() => {
         /* best-effort: no badge/label rather than a broken pricing page */
+      })
+    // Whether a team already exists decides where a team plan CTA goes. Same
+    // best-effort rule: a failed read just leaves the card offering the create
+    // flow, which the create page then re-checks itself.
+    fetch(apiUrl('/organizations/mine'), {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: ac.signal,
+    })
+      .then(async (res) => (res.ok ? ((await res.json()) as TeamMembership[]) : []))
+      .then((list) => {
+        const m = list[0]
+        setMyTeam(m ? { slug: m.organization.slug, role: m.role } : null)
+      })
+      .catch(() => {
+        /* Abort or network failure: keep the CTA on the create flow. */
       })
     return () => ac.abort()
   }, [token])
@@ -983,6 +1029,7 @@ export default function PlansPage() {
                     index={index}
                     featured={plan.code === teamFeaturedCode}
                     token={token}
+                    team={myTeam}
                   />
                 ))}
           </div>

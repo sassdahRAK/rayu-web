@@ -242,6 +242,11 @@ export default function TeamDetailPage() {
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState('')
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  // `?plan=<code>` set by a pricing-page team card — the buyer already has this
+  // team, so the plan is bought HERE rather than by creating another team.
+  const [requestedPlan, setRequestedPlan] = useState('')
+  const planSectionRef = useRef<HTMLDivElement | null>(null)
+  const scrolledToPlanRef = useRef(false)
 
   const authHeaders = useCallback(
     (json = false): HeadersInit => ({
@@ -281,6 +286,22 @@ export default function TeamDetailPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  // Read `?plan=` the same way the pricing page reads `?promo=` (no
+  // `useSearchParams()`, which would force a Suspense boundary): a team card
+  // clicked by someone who already has a team lands here with the tier to buy.
+  useEffect(() => {
+    setRequestedPlan(new URLSearchParams(window.location.search).get('plan')?.trim() ?? '')
+  }, [])
+
+  // Bring an admin straight to the plan checkout. Once only — `load()` re-creates
+  // the team object after every action, and re-scrolling on each of those would
+  // fight the user.
+  useEffect(() => {
+    if (!requestedPlan || !team || team.viewer.role !== 'admin' || scrolledToPlanRef.current) return
+    scrolledToPlanRef.current = true
+    planSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [requestedPlan, team])
 
   // Only needed once the viewer is (or switches to) "personal": fetch their own
   // plan + PAYG so the page can warn about an empty wallet BEFORE a request is
@@ -668,6 +689,8 @@ export default function TeamDetailPage() {
     .filter((p) => p.availability === 'active' && p.priceCents > 0)
     .sort((a, b) => a.priceCents - b.priceCents)
   const pct = poolUsedPct(pool)
+  const requestedPlanName =
+    teamPlans.find((p) => p.code === requestedPlan)?.name ?? null
 
   return (
     <div className="space-y-5">
@@ -695,6 +718,22 @@ export default function TeamDetailPage() {
         <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-sm text-[var(--primary-text)]">
           {notice}
         </div>
+      )}
+      {/* A team card clicked on the pricing page lands here. Say what the click
+          meant, and who can act on it — only an admin can pay. */}
+      {requestedPlan && team && (
+        isAdmin ? (
+          <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-sm text-[var(--primary-text)]">
+            {requestedPlanName
+              ? `${requestedPlanName} selected on the pricing page — complete the purchase in “Buy a team plan” below.`
+              : 'Complete the team plan purchase below.'}
+          </div>
+        ) : (
+          <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 text-sm text-[var(--body)]">
+            Only a team admin can buy or change the team plan. Ask your team admin to
+            complete this purchase.
+          </div>
+        )
       )}
 
       {!team ? (
@@ -850,7 +889,10 @@ export default function TeamDetailPage() {
           )}
 
           {isAdmin && (
-            <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 mb-5">
+            <div
+              ref={planSectionRef}
+              className="scroll-mt-24 rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 mb-5"
+            >
               <span className={sectionTitle}>
                 {team.subscription ? 'Renew or change the team plan' : 'Buy a team plan'}
               </span>

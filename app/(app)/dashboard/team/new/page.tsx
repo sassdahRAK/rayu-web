@@ -24,7 +24,12 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import KhqrCard from '@/components/KhqrCard'
 import { apiUrl } from '@/lib/config'
-import { isValidSlug, normalizeDomainInput, slugify } from '@/lib/team'
+import {
+  isValidSlug,
+  normalizeDomainInput,
+  slugify,
+  type TeamMembership,
+} from '@/lib/team'
 import type { TeamPlan } from '@/lib/teamPlans'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
 import { useCustomer } from '@/lib/useCustomer'
@@ -71,6 +76,13 @@ export default function NewTeamPage() {
   // same way the pricing page reads `?promo=`: `useSearchParams()` would force
   // this whole page into a Suspense boundary.
   const [requestedPlan, setRequestedPlan] = useState('')
+  // Whether this account already belongs to a team. A team plan can only be paid
+  // from a team that exists, so a buyer who already has one is handed off to
+  // their team's checkout before the pay buttons can appear — otherwise they
+  // would pay and then be refused the second team creation.
+  const [membershipCheck, setMembershipCheck] = useState<
+    'idle' | 'checking' | 'none' | 'has_team'
+  >('idle')
   const [teamPlan, setTeamPlan] = useState<TeamPlan | null>(null)
   const [checkout, setCheckout] = useState<TeamPlanCheckout | null>(null)
   // The tier is PAID and only the team is missing. Tracked separately from the
@@ -112,6 +124,45 @@ export default function NewTeamPage() {
       // Storage unavailable: the field simply starts empty.
     }
   }, [])
+
+  // A chosen team plan needs a team, and an account can only hold one. So before
+  // any pay button is shown: if a team already exists, hand the buyer over to
+  // that team's page, where the plan is bought for the team that is really
+  // there. Creating a new team first would charge for a purchase that then
+  // cannot be claimed.
+  useEffect(() => {
+    if (!token || !requestedPlan) {
+      setMembershipCheck('idle')
+      return
+    }
+    let cancelled = false
+    setMembershipCheck('checking')
+    void fetch(apiUrl('/organizations/mine'), {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then(async (res) => (res.ok ? ((await res.json()) as TeamMembership[]) : []))
+      .then((list) => {
+        if (cancelled) return
+        const existing = list[0]
+        if (existing) {
+          setMembershipCheck('has_team')
+          router.replace(
+            `/dashboard/team/${existing.organization.slug}?plan=${encodeURIComponent(requestedPlan)}`,
+          )
+          return
+        }
+        setMembershipCheck('none')
+      })
+      .catch(() => {
+        // Read failed (offline, aborted): fall back to the create flow. The
+        // backend still refuses a second team, so the buyer cannot end up
+        // charged for a team that cannot exist.
+        if (!cancelled) setMembershipCheck('none')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [token, requestedPlan, router])
 
   // Restore the draft a card payment interrupted, so the team can still be
   // created on the way back. Only read once, and only if a draft exists.
@@ -305,6 +356,25 @@ export default function NewTeamPage() {
         <Surface>
           <p className="text-sm text-[var(--body)]">Please sign in first.</p>
         </Surface>
+      </div>
+    )
+  }
+
+  // Still checking for an existing team, or found one and redirecting: keep the
+  // form off screen so no pay button can be pressed. Only a confirmed
+  // "no team yet" view reaches the checkout below.
+  if (requestedPlan && membershipCheck !== 'none') {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          title="Team plan"
+          description={
+            membershipCheck === 'has_team'
+              ? 'Opening your team…'
+              : 'Checking whether you already have a team…'
+          }
+        />
+        <Skeleton h={280} />
       </div>
     )
   }
