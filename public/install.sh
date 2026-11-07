@@ -1,5 +1,10 @@
 #!/bin/sh
 # Rayu CLI — universal installer for Linux and macOS.
+# rayu-installer-api: 2
+#
+# The line above tells the CLI's background auto-updater that this script is
+# safe to run underneath a live session: it keeps the previous version's files
+# (see prune_old_versions) so the running process never loses its bundle.
 #
 #   curl -fsSL https://rayucode.com/install | bash
 #
@@ -944,10 +949,11 @@ install_from_tarball() {
   # lib/current is the only path the launcher knows, so version switching is a
   # single atomic-enough symlink swap (`ln -sfn` replaces the link itself rather
   # than writing through it, on both GNU coreutils and BSD/macOS).
+  _previous=$(current_lib_target)
   ln -sfn "$_target" "$LIB_DIR/current"
 
   write_launcher
-  prune_old_versions "$_target"
+  prune_old_versions "$_target" "$_previous"
   INSTALL_METHOD=tarball
 }
 
@@ -1006,14 +1012,28 @@ LAUNCHER
   fi
 }
 
-# Keep the current version only; old bundles are ~24 MB each.
-prune_old_versions() {
-  _keep="$1"
+# Keep the new version AND the one that was current before the swap. A running
+# session (the auto-updater runs this script underneath one) still executes the
+# previous bundle and its vendored ripgrep, so deleting it would break that
+# session. Anything older than those two is removed; bundles are ~24 MB each.
+prune_old_versions() { # KEEP [PREVIOUS]
+  _keep="$1"; _prev="${2:-}"
   for _d in "$LIB_DIR"/rayu-*; do
     [ -d "$_d" ] || continue
     [ "$_d" = "$_keep" ] && continue
+    [ -n "$_prev" ] && [ "$_d" = "$_prev" ] && continue
     rm -rf "$_d"
   done
+}
+
+# Directory lib/current points at right now, or empty.
+current_lib_target() {
+  [ -L "$LIB_DIR/current" ] || return 0
+  _t=$(readlink "$LIB_DIR/current" 2>/dev/null || true)
+  case "$_t" in
+    /*) printf '%s' "$_t" ;;
+    ?*) printf '%s' "$LIB_DIR/$_t" ;;
+  esac
 }
 
 # ---------------------------------------------------------------------------
