@@ -34,7 +34,19 @@ import {
   Link2,
 } from 'lucide-react'
 
-const PLAN_OPTIONS = ['basic', 'pro', 'pro_plus', 'max', 'enterprise', 'free']
+// Personal tiers first, then the team catalogue (its own table, codes fixed by
+// the team-plan seed). Both are accepted by the backend's promo validation.
+const PLAN_OPTIONS = [
+  'basic',
+  'pro',
+  'pro_plus',
+  'max',
+  'enterprise',
+  'free',
+  'team',
+  'team_plus',
+  'team_max',
+]
 
 function toLocalInput(iso: string | null): string {
   if (!iso) return ''
@@ -389,7 +401,7 @@ function PromoFields({
 
       <div className="col-span-1 md:col-span-2 lg:col-span-3">
         <div className="text-xs font-mono text-slate-400 uppercase tracking-wider mb-2">
-          Applicable Plans (empty = eligible for all plans)
+          Applicable Plans (empty = eligible for all personal and team plans)
         </div>
         <div className="flex flex-wrap gap-2">
           {PLAN_OPTIONS.map((p) => {

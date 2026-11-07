@@ -28,6 +28,7 @@ import { isValidSlug, normalizeDomainInput, slugify } from '@/lib/team'
 import type { TeamPlan } from '@/lib/teamPlans'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
 import { useCustomer } from '@/lib/useCustomer'
+import { usePromoPreview } from '@/lib/usePromoPreview'
 import { Button, Field, PageHeader, Skeleton, Surface } from '@/components/app/ui'
 
 const inputClass =
@@ -76,6 +77,15 @@ export default function NewTeamPage() {
   // payment row so the pay buttons can never be shown again: a second payment
   // would charge the buyer twice for one team.
   const [planPaid, setPlanPaid] = useState(false)
+  // Optional discount for the team purchase. The SAME preview endpoint prices
+  // personal and team tiers, so this is the shared hook, not a team copy.
+  const [promoInput, setPromoInput] = useState('')
+  const {
+    preview: promo,
+    error: promoError,
+    checking: promoChecking,
+    revalidate: revalidatePromo,
+  } = usePromoPreview({ token, planCode: teamPlan?.code ?? '', code: promoInput })
   const stripeEnabled = useStripeEnabled(token)
   // A card payment redirects away and comes back, so the return has to be
   // detected here or the team would never be created. Same helper the personal
@@ -92,6 +102,15 @@ export default function NewTeamPage() {
 
   useEffect(() => {
     setRequestedPlan(new URLSearchParams(window.location.search).get('plan')?.trim() ?? '')
+    // A `/plans?promo=CODE` share link stores the code here (same key the plans
+    // page and personal checkout use), so the visitor does not have to retype it
+    // after choosing a team tier.
+    try {
+      const stored = window.localStorage.getItem('rayu_promo_code')?.trim()
+      if (stored) setPromoInput(stored)
+    } catch {
+      // Storage unavailable: the field simply starts empty.
+    }
   }, [])
 
   // Restore the draft a card payment interrupted, so the team can still be
@@ -217,13 +236,24 @@ export default function NewTeamPage() {
           // Storage unavailable: the buyer still pays, and can create the team
           // from the dashboard afterwards (the purchase stays claimed-pending).
         }
-        await payWithCard('/payments/team-plan', { teamPlanCode: teamPlan.code, method: 'stripe' }, token)
+        await payWithCard(
+          '/payments/team-plan',
+          {
+            teamPlanCode: teamPlan.code,
+            method: 'stripe',
+            ...(promo ? { promoCode: promo.code } : {}),
+          },
+          token,
+        )
         return
       }
       const res = await fetch(apiUrl('/payments/team-plan'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ teamPlanCode: teamPlan.code }),
+        body: JSON.stringify({
+          teamPlanCode: teamPlan.code,
+          ...(promo ? { promoCode: promo.code } : {}),
+        }),
       })
       const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
       if (!res.ok) {
@@ -280,6 +310,10 @@ export default function NewTeamPage() {
   }
 
   const planSelected = Boolean(teamPlan)
+  // Discounted total to charge. The preview is only ever shown while it matches
+  // the selected tier, so this cannot drift from the code being submitted.
+  const payCents = promo?.finalCents ?? teamPlan?.priceCents ?? 0
+  const promoIsFree = promo?.isFree === true
 
   return (
     <div className="mx-auto max-w-[680px] space-y-6">
@@ -310,8 +344,57 @@ export default function NewTeamPage() {
                 member · unlimited seats
               </div>
             </div>
-            <div className="font-mono text-lg text-[var(--ink)]">{usd(teamPlan!.priceCents)}</div>
+            <div className="text-right">
+              {promo && (
+                <div className="font-mono text-xs text-[var(--mute)] line-through">
+                  {usd(teamPlan!.priceCents)}
+                </div>
+              )}
+              <div className="font-mono text-lg text-[var(--ink)]">{usd(payCents)}</div>
+            </div>
           </div>
+
+          {!planPaid && !checkout && (
+            <div className="space-y-1.5">
+              <label className="text-xs text-[var(--mute)]" htmlFor="team-promo">
+                Promo code (optional)
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="team-promo"
+                  className={inputClass}
+                  placeholder="Enter a code"
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value)}
+                  aria-busy={promoChecking}
+                />
+                <Button
+                  variant="outline"
+                  disabled={!promoInput.trim() || promoChecking}
+                  onClick={revalidatePromo}
+                >
+                  {promoChecking ? 'Checking…' : 'Apply'}
+                </Button>
+              </div>
+              {promoError && (
+                <p className="m-0 text-xs text-[var(--danger)]" role="alert">
+                  {promoError}
+                </p>
+              )}
+              {promo && !promoIsFree && (
+                <p className="m-0 text-xs text-[var(--body)]">
+                  <strong>{promo.code}</strong> saves{' '}
+                  {usd(promo.discountCents)} — you pay {usd(promo.finalCents)}.
+                </p>
+              )}
+              {promoIsFree && (
+                <p className="m-0 text-xs text-[var(--danger)]" role="alert">
+                  This code makes the team plan free. Team plans need a paid
+                  checkout, so choose a code that leaves a balance.
+                </p>
+              )}
+            </div>
+          )}
 
           {planPaid ? (
             // Already paid, team missing. NEVER offer to pay again — that would
@@ -345,11 +428,18 @@ export default function NewTeamPage() {
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
-              <Button disabled={busy || !canSubmit} onClick={() => void payForPlan()}>
-                {busy ? 'Starting…' : `Pay ${usd(teamPlan!.priceCents)} · KHQR`}
+              <Button
+                disabled={busy || !canSubmit || promoIsFree}
+                onClick={() => void payForPlan()}
+              >
+                {busy ? 'Starting…' : `Pay ${usd(payCents)} · KHQR`}
               </Button>
               {stripeEnabled && (
-                <Button variant="outline" disabled={busy || !canSubmit} onClick={() => void payForPlan('stripe')}>
+                <Button
+                  variant="outline"
+                  disabled={busy || !canSubmit || promoIsFree}
+                  onClick={() => void payForPlan('stripe')}
+                >
                   Pay with card
                 </Button>
               )}
