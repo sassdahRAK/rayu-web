@@ -2,6 +2,19 @@
 
 All notable user-facing changes to Rayu-CLI are documented here, newest first.
 
+## 2.5.0 - 2026-11-07 (Beta)
+- **Updates install themselves in the background** — a new release is fetched and installed through the rayucode.com installer without interrupting the session you are in, so updating no longer means stopping work to run it by hand.
+- **Fixed: clipboard images paste on Windows** — pasting an image from the clipboard now attaches it to the prompt on Windows instead of silently doing nothing.
+- **Subagents run on Rayu-hosted models by default** — a subagent now prefers a Rayu-hosted model, and the Rayu provider is given priority, so a subagent no longer fails because its model resolved to nothing.
+- **Fixed: the Orchestrator no longer rejects work that was done** — verification was hardened so a run that completed its packets is not turned away on a contract problem that isn't real, and a contract result now names the project root so workers and checks resolve paths from the right place.
+- **Steadier background runs and releases** — session routing was hardened and the release pipeline tightened, so long-running Orchestrator work and the builds that ship it are less likely to break.
+
+## 2.4.54 - 2026-11-06
+- **Fixed: an expired Rayu session no longer needs /logout before /login** — a hosted request rejected with 401 now renews the token once and replays the request; if the refresh token itself is dead, the stale session is cleared so `/login` opens instead of replying "already signed in". The login gate now treats an unrenewable session as signed out, which is what forced `/logout` → `/login` after an update or a deploy
+- **Choose your models in Settings** — the editor's Settings tab now has a Models section for the subagent model (one default plus an optional override per agent type), the image generation model, the video generation model and the WebFetch model. Changing the subagent or WebFetch model restarts idle conversations so the change takes effect; image and video choices apply to the next generation with no restart
+- **Nine commands that used to do nothing now open real editor UI** — /permissions opens a rule manager to view, add and remove allow/deny/ask rules, /memory picks a memory file and opens or creates it, /doctor, /status and /hooks show read-only reports, /stats adds a per-tool usage tab to the Runtime Center, /add-dir adds a working folder and resumes the conversation, /export saves the conversation as Markdown, and /help opens the command reference
+- **Fixed: the permission rule editor saved rules the engine rejects** — `Bash()` silently became a blanket allow of every Bash command, and a malformed rule was reported as saved yet never took effect. Adding a rule now validates it first; removing one stays lenient, so an existing rule can always be taken out
+
 ## 2.4.3 - 2026-11-02 (Beta)
 - **The Orchestrator run, laid out in Rayucode** — the background-work panel now gives each run its own section: every packet with its gate, a status badge on each worker row (pending, running, merging, completed), and the selected packet's problems, worktree and verdict
 - **A slash-command menu in the editor** — typing `/` in the Rayucode composer opens a menu built from the same command set the terminal uses. A command the editor cannot run is hidden rather than offered, aliases and argument hints come from the engine, and the menu works before the first session snapshot arrives
