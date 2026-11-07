@@ -203,26 +203,6 @@ html:has(.rs) body::before,html:has(.rs) body::after{display:none}
 .rs .acct-menu button{border-top:1px solid var(--hairline-soft);margin-top:4px;border-radius:0 0 8px 8px}
 @media (max-width:640px){.rs .acct{display:none}}
 
-/* ── Product menu (nav) ─────────────────────────────── */
-.rs .pmenu{position:relative}
-.rs .pmenu-btn{display:inline-flex;align-items:center;gap:5px;padding:8px 10px 8px 12px;border-radius:9px;font:500 14px/1 var(--sans);letter-spacing:0;color:var(--body);transition:background-color .15s,color .15s}
-.rs .pmenu-btn:hover,.rs .pmenu-btn[aria-expanded="true"],.rs .pmenu-btn.is-active{background:var(--hover);color:var(--ink)}
-.rs .pmenu-chev{color:var(--muted);transition:transform .2s var(--ease)}
-.rs .pmenu-btn[aria-expanded="true"] .pmenu-chev{transform:rotate(180deg)}
-/* A transparent bridge above the panel keeps hover alive across the gap. */
-.rs .pmenu-panel{position:absolute;left:-8px;top:calc(100% + 10px);width:360px;padding:6px;border-radius:14px;background:var(--card);border:1px solid var(--hairline);box-shadow:0 24px 56px -24px rgba(var(--sh),var(--sh-a)),0 2px 6px rgba(var(--sh),.06);z-index:60;animation:rs-pop .16s var(--ease)}
-.rs .pmenu-panel::before{content:"";position:absolute;left:0;right:0;top:-12px;height:12px}
-.rs .pmenu-panel[hidden]{display:none}
-@keyframes rs-pop{from{opacity:0;transform:translateY(-4px)}}
-.rs .pmenu-item{display:flex;align-items:flex-start;gap:12px;padding:10px 12px;border-radius:10px;transition:background-color .15s}
-.rs .pmenu-item:hover,.rs .pmenu-item:focus-visible{background:var(--hover);outline:none}
-.rs .pmenu-ic{flex:none;width:34px;height:34px;display:grid;place-items:center;border-radius:9px;border:1px solid var(--hairline);background:var(--canvas-soft);color:var(--body);transition:color .15s,border-color .15s}
-.rs .pmenu-item:hover .pmenu-ic,.rs .pmenu-item:focus-visible .pmenu-ic{color:var(--primary-text);border-color:var(--hairline-strong)}
-.rs .pmenu-title{display:block;font-size:14.5px;font-weight:500;line-height:1.3;color:var(--ink)}
-.rs .pmenu-line{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--muted)}
-.rs .pmenu-foot{display:flex;justify-content:space-between;gap:12px;margin-top:6px;padding:10px 12px 6px;border-top:1px solid var(--hairline-soft);font-size:13px}
-.rs .pmenu-foot a{color:var(--body)}
-.rs .pmenu-foot a:hover{color:var(--primary-text)}
 .rs .hnav ul{align-items:center}
 
 /* ── Mobile drawer groups ───────────────────────────── */
@@ -241,7 +221,6 @@ html:has(.rs) body::before,html:has(.rs) body::after{display:none}
 .rs .acct-who small{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rs .acct-menu{min-width:220px}
 .rs .acct .hbtn svg{color:var(--muted)}
-@media (prefers-reduced-motion:reduce){.rs .pmenu-panel{animation:none}.rs .pmenu-chev{transition:none}}
 
 /* Provider and model logos (components/BrandMark) */
 .rs .brand-mark{display:inline-block;vertical-align:-3px;flex:none;object-fit:contain}
