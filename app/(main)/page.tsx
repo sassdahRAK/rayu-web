@@ -2,7 +2,7 @@ import HomeRedirectGate from '@/components/app/HomeRedirectGate'
 import { apiUrl } from '@/lib/config'
 import { fetchPublicModelCatalogCached } from '@/lib/publicModels'
 import { fetchTestimonialsCached } from '@/lib/testimonials'
-import { sortPlans, type Plan } from '@/lib/plans'
+import { ENTERPRISE_TIER, normalizePlan, planBenefits, planTier, sortLadder, type Plan } from '@/lib/plans'
 import { getLatestChangelogVersion } from '@/lib/version'
 import HomePage from './_home/HomePage'
 import { DEFAULT_MODELS, DEFAULT_PLANS, defaultFeatures, type HomeData, type HomeModel, type HomePlan, type HomeTestimonial } from './_home/data'
@@ -45,15 +45,18 @@ async function loadPlans(): Promise<HomePlan[] | null> {
   try {
     const res = await withTimeout(fetch(apiUrl('/plans'), { next: { revalidate: 300 } }), FETCH_TIMEOUT_MS)
     if (!res.ok) return null
-    const data = (await res.json()) as Plan[]
-    if (!Array.isArray(data)) return null
-    // Individual plans only: team tiers have their own section, and mixing them
-    // into the personal price strip would compare two different products.
-    const plans = sortPlans(data)
-      .filter((p) => p.availability === 'active' && p.code !== 'enterprise' && !p.isTeamPlan)
+    const raw: unknown = await res.json()
+    if (!Array.isArray(raw)) return null
+    const data = raw
+      .map((row) => normalizePlan(row))
+      .filter((p): p is Plan => p != null)
+    // Individual plans only: team tiers are bought for an organization, so
+    // mixing them into the personal price strip would compare two audiences.
+    const plans = sortLadder(data)
+      .filter((p) => p.availability === 'active' && planTier(p) < ENTERPRISE_TIER && !p.isTeamPlan)
       .map((p) => {
         const credits = num(p.limits?.creditsPerPeriod)
-        const benefits = (p.benefits ?? []).filter((b) => b.included).map((b) => b.text).slice(0, 3)
+        const benefits = planBenefits(p).filter((b) => b.included).map((b) => b.text).slice(0, 3)
         return {
           code: p.code,
           name: p.name,

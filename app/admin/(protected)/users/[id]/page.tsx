@@ -56,12 +56,12 @@ import {
   AuditList,
   DeleteMode,
   PaymentItem,
-  PlanAdminView,
   UserAccess,
   UserActivity,
   UserBilling,
   UserCredits,
   UserDetail,
+  readPlanList,
 } from '../../../types'
 
 /**
@@ -140,7 +140,7 @@ export default function UserDetailPage() {
     ])
     if (d.ok) setDetail((await d.json()) as UserDetail)
     if (p.ok) setPayments(((await p.json()) as { items: PaymentItem[] }).items)
-    if (plans.ok) setPlanCodes(((await plans.json()) as { plans: PlanAdminView[] }).plans.map((x) => x.code))
+    if (plans.ok) setPlanCodes(readPlanList(await plans.json()).map((x) => x.code))
     if (a.ok) setAudit((await a.json()) as AuditList)
     if (c.ok) setCredits((await c.json()) as UserCredits)
     if (s.ok) setSettings((await s.json()) as AppSettings)

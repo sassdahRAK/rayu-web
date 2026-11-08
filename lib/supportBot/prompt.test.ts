@@ -126,3 +126,38 @@ describe('buildRetrievalQuery', () => {
     expect(buildRetrievalQuery([{ role: 'assistant', content: 'hello' }])).toBe('')
   })
 })
+
+/**
+ * The plan ladder is one catalog now, team tiers included. These facts are what
+ * the bot answers plan and team questions from, so they must not drift into the
+ * old two-catalog story (or claim API access stops at Max).
+ */
+describe('canonical plan facts', () => {
+  const system = () => buildMessages({ messages: [{ role: 'user', content: 'plans' }], chunks: [] })[0].content
+
+  it('lists the whole ladder in order', () => {
+    expect(system()).toContain('Free -> Basic -> Pro -> Plus -> Max -> Team -> Team Plus -> Team Max')
+  })
+
+  it('states the inheritance rule and that credits do not inherit', () => {
+    expect(system()).toMatch(/each tier includes everything in the tier below/i)
+    expect(system()).toMatch(/credits do not inherit/i)
+  })
+
+  it('includes team plans in API access', () => {
+    expect(system()).toMatch(/API access is a paid-plan feature: Pro, Plus, Max, and every team plan/i)
+  })
+
+  it('says a team cannot spend before it has a team plan, and only the owner credit moves', () => {
+    expect(system()).toMatch(/cannot spend until an admin buys a team plan/i)
+    expect(system()).toMatch(/members' own plans and credits never move/i)
+  })
+
+  it('says members get the team plan features even on Free', () => {
+    expect(system()).toMatch(/every active member then gets the team plan's features and models, even on Free/i)
+  })
+
+  it('says unspent transferred credit comes back when the team plan ends', () => {
+    expect(system()).toMatch(/returns the unspent part of the owner's transferred credit/i)
+  })
+})

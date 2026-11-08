@@ -6,6 +6,7 @@
  * plan is paying). A wrong label here is a money-display bug, so the wording for
  * the new `deleted` status and `owner` funding is pinned explicitly.
  */
+import type { Plan } from './plans'
 import {
   allowanceSplit,
   billingSourceLabel,
@@ -13,17 +14,21 @@ import {
   fundingLabel,
   isTeamBillable,
   teamAllowance,
+  teamCreditNotice,
+  teamTransferNotice,
   type Team,
-  type TeamPlan,
 } from './team'
 
-function plan(): TeamPlan {
+function plan(): Plan {
   return {
-    code: 'team-pro',
-    name: 'Team Pro',
+    code: 'team',
+    name: 'Team',
+    tier: 5,
     priceCents: 4900,
+    availability: 'active',
     isTeamPlan: true,
     seatCredits: 100_000,
+    limits: { creditsPerPeriod: 100_000 },
   }
 }
 
@@ -157,6 +162,69 @@ describe('billingSourceLabel', () => {
   it('treats a missing source as team, keeping the funding distinction', () => {
     expect(billingSourceLabel(undefined, 'team')).toEqual(billingSourceLabel('team', 'team'))
     expect(billingSourceLabel(undefined, 'owner')).toEqual(billingSourceLabel('team', 'owner'))
+  })
+})
+
+describe('teamTransferNotice', () => {
+  it('names the personal plan when plan credit moves', () => {
+    expect(teamTransferNotice(12_500, 'Max')).toBe(
+      '12,500 credits from your Max move into this team and come back if you remove the team plan.',
+    )
+  })
+
+  it('says PAYG when only the PAYG balance moves (Free owner)', () => {
+    expect(teamTransferNotice(3_000, null)).toBe(
+      '3,000 credits from your PAYG balance move into this team and come back if you remove the team plan.',
+    )
+  })
+
+  it('is null when nothing moves', () => {
+    expect(teamTransferNotice(0, 'Max')).toBeNull()
+  })
+})
+
+describe('teamCreditNotice', () => {
+  it('keeps the no-credit line when nothing purchased is left', () => {
+    expect(
+      teamCreditNotice(false, {
+        totalCredits: 1000,
+        usedCredits: 1000,
+        remainingCredits: 0,
+        extraCredits: 0,
+        periodEnd: null,
+      }),
+    ).toBe('This team has no credit until you buy a team plan.')
+  })
+
+  it('says members can still spend the purchased credit after the plan ends', () => {
+    // Plan allowance spent first, so the last 300 of 500 purchased credits remain.
+    expect(
+      teamCreditNotice(false, {
+        totalCredits: 1000,
+        usedCredits: 1200,
+        remainingCredits: 300,
+        extraCredits: 500,
+        periodEnd: null,
+      }),
+    ).toBe(
+      "This team's plan has ended. Members can still use the 300 credits left. Buy a team plan to get a new monthly allowance.",
+    )
+  })
+
+  it('shows nothing while the plan is live', () => {
+    expect(
+      teamCreditNotice(true, {
+        totalCredits: 1000,
+        usedCredits: 200,
+        remainingCredits: 800,
+        extraCredits: 500,
+        periodEnd: null,
+      }),
+    ).toBeNull()
+  })
+
+  it('shows nothing when the pool has not loaded', () => {
+    expect(teamCreditNotice(false, null)).toBeNull()
   })
 })
 

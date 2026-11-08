@@ -1,6 +1,8 @@
 // Pure, framework-free helpers for the user dashboard. Kept out of the React
 // component so they can be unit-tested (web jest runs `lib/**/*.test.ts`).
 
+import { isHostedTierCode } from './plans'
+
 export interface LedgerRow {
   id: number
   modelCode: string
@@ -95,14 +97,15 @@ export function pct(used: number, cap: number | null | undefined): number {
 
 /**
  * A user is "premium" (Rayu-hosted, credit-bearing) when their plan has a
- * per-period credit allowance. Falls back to the known hosted plan codes.
+ * per-period credit allowance. Falls back to the plan's ladder tier, so adding
+ * a tier to the catalog does not require editing a second list of plan codes.
  */
 export function isPremiumPlan(
   creditsPerPeriod: number | null | undefined,
   planCode?: string,
 ): boolean {
   if (creditsPerPeriod != null) return true
-  return ['basic', 'pro', 'pro_plus', 'max'].includes(planCode ?? '')
+  return isHostedTierCode(planCode)
 }
 
 export interface SeriesPoint {

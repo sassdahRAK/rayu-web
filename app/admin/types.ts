@@ -105,38 +105,42 @@ export interface PlanBenefitView {
   included: boolean
 }
 
+/**
+ * The `limits` JSON of one plan, as the admin editor sees it.
+ *
+ * Mirrors the shared `AdminPlanView.limits` contract exactly. The weekly PACING
+ * cap is whole credits; the session window is a PERCENTAGE of that week (stored
+ * as a percentage so it keeps its share when the week is retuned).
+ */
+export interface PlanLimitsView {
+  creditsPerPeriod?: number | null
+  creditsPerWeek?: number | null
+  creditsPer5hPercent?: number | null
+  maxDailyTurns?: number | null
+  topUpEnabled?: boolean
+  features?: Record<string, FeatureEntitlement>
+}
+
+/**
+ * One row of `GET /admin/plans` (the shared `AdminPlanView`). Sorted by `tier`
+ * ascending by the backend; `tier` is NaN when an older backend omits the ladder
+ * (the page then falls back to sorting by price and shows no inheritance locks).
+ */
 export interface PlanAdminView {
-  id: number
   code: string
   name: string
+  /** Ladder position: free 0, basic 1, pro 2, pro_plus 3, max 4, team 5, team_plus 6, team_max 7, enterprise 100. */
+  tier: number
+  isTeamPlan: boolean
   priceCents: number
-  availability: 'active' | 'coming_soon'
-  maxDailyTurns: number | null
-  creditsPerPeriod: number | null
-  /**
-   * The weekly PACING cap, in whole credits, and the session window as a
-   * PERCENTAGE of it. `null` = that window is not enforced at all.
-   *
-   * The session window is stored as a percentage rather than an amount so it stays
-   * the same share of the week when the weekly cap is retuned; `creditsPer5h` is
-   * the amount it resolves to, sent by the API for display only.
-   */
-  creditsPerWeek: number | null
-  creditsPer5hPercent: number | null
-  creditsPer5h: number | null
-  topUpEnabled: boolean
-  features: Record<string, FeatureEntitlement>
-  /**
-   * Hosted models this plan may use. Stored per model
-   * (hosted_models.allowedPlanCodes) but edited here as a per-plan checklist.
-   */
-  allowedModelCodes: string[]
-  /**
-   * Public pricing-page marketing copy. `null` → the public page falls back
-   * to its hardcoded default for this plan.
-   */
+  availability: string
+  seatCredits: number | null
   description: string | null
-  benefits: PlanBenefitView[] | null
+  benefits: unknown
+  limits: PlanLimitsView
+  models: string[]
+  /** Features materialized from a lower tier, keyed by feature: the lower plan's code. */
+  inheritedFrom: Record<string, string | null>
 }
 
 /** A hosted model as it appears in the plan model-access checklist. */
@@ -147,11 +151,176 @@ export interface PlanModelOption {
   enabled: boolean
 }
 
-/** Response of GET /admin/plans. */
+/** Response of GET /admin/plans. `plans` is sorted by `tier` ascending. */
 export interface PlansResponse {
   catalog: FeatureCatalogItem[]
   models: PlanModelOption[]
   plans: PlanAdminView[]
+}
+
+function finiteNumberOrNull(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
+
+function stringArray(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
+}
+
+/** The benefit bullets of a plan, tolerating both the old and new payload shapes. */
+export function planBenefits(benefits: unknown): PlanBenefitView[] {
+  if (!Array.isArray(benefits)) return []
+  return benefits
+    .map((b) => {
+      if (typeof b === 'string') return { text: b, included: true }
+      if (b && typeof b === 'object') {
+        const row = b as Record<string, unknown>
+        return {
+          text: typeof row.text === 'string' ? row.text : '',
+          included: row.included !== false,
+        }
+      }
+      return null
+    })
+    .filter((b): b is PlanBenefitView => b !== null)
+}
+
+/**
+ * Coerce one `GET /admin/plans` row into {@link PlanAdminView}.
+ *
+ * Accepts both the unified-catalogue payload (`limits`, `models`, `tier`,
+ * `isTeamPlan`, `inheritedFrom`) and the older flat row (`creditsPerPeriod`,
+ * `allowedModelCodes`, no ladder). Missing ladder fields degrade gracefully:
+ * `tier` becomes NaN (sort by price), `isTeamPlan` is inferred from the code,
+ * and no feature is locked.
+ */
+export function normalizeAdminPlan(raw: unknown): PlanAdminView {
+  const row = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const limitsRaw = (
+    row.limits && typeof row.limits === 'object' ? row.limits : {}
+  ) as Record<string, unknown>
+  const pick = (key: string): unknown =>
+    limitsRaw[key] !== undefined ? limitsRaw[key] : row[key]
+
+  const featuresRaw = (
+    limitsRaw.features && typeof limitsRaw.features === 'object'
+      ? limitsRaw.features
+      : row.features && typeof row.features === 'object'
+        ? row.features
+        : {}
+  ) as Record<string, unknown>
+  const features: Record<string, FeatureEntitlement> = {}
+  for (const [key, value] of Object.entries(featuresRaw)) {
+    const ent = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>
+    features[key] = {
+      enabled: ent.enabled === true,
+      limit: finiteNumberOrNull(ent.limit),
+    }
+  }
+
+  const inheritedRaw = (
+    row.inheritedFrom && typeof row.inheritedFrom === 'object' ? row.inheritedFrom : {}
+  ) as Record<string, unknown>
+  const inheritedFrom: Record<string, string | null> = {}
+  for (const [key, value] of Object.entries(inheritedRaw)) {
+    inheritedFrom[key] =
+      typeof value === 'string' && value ? value : null
+  }
+  // An inherited feature is enabled BY the lower tier it comes from; make sure
+  // the editor shows it checked even if a payload omitted it from `features`.
+  for (const [key, source] of Object.entries(inheritedFrom)) {
+    if (!source) continue
+    features[key] = { enabled: true, limit: features[key]?.limit ?? null }
+  }
+
+  const code = typeof row.code === 'string' ? row.code : ''
+  const tier =
+    typeof row.tier === 'number' && Number.isFinite(row.tier) ? row.tier : NaN
+  const isTeamPlan =
+    typeof row.isTeamPlan === 'boolean'
+      ? row.isTeamPlan
+      : code.startsWith('team') || (Number.isFinite(tier) && tier >= 5 && tier < 100)
+
+  return {
+    code,
+    name: typeof row.name === 'string' ? row.name : code,
+    tier,
+    isTeamPlan,
+    priceCents: finiteNumberOrNull(row.priceCents) ?? 0,
+    availability: typeof row.availability === 'string' ? row.availability : 'active',
+    seatCredits: finiteNumberOrNull(row.seatCredits ?? limitsRaw.seatCredits),
+    description: typeof row.description === 'string' ? row.description : null,
+    benefits: row.benefits ?? null,
+    limits: {
+      creditsPerPeriod: finiteNumberOrNull(pick('creditsPerPeriod')),
+      creditsPerWeek: finiteNumberOrNull(pick('creditsPerWeek')),
+      creditsPer5hPercent: finiteNumberOrNull(pick('creditsPer5hPercent')),
+      maxDailyTurns: finiteNumberOrNull(pick('maxDailyTurns')),
+      topUpEnabled: pick('topUpEnabled') === true,
+      features,
+    },
+    models: stringArray(row.models !== undefined ? row.models : row.allowedModelCodes),
+    inheritedFrom,
+  }
+}
+
+/**
+ * Read `GET /admin/plans`. The unified catalogue returns
+ * `{ catalog, models, plans }`; a bare `AdminPlanView[]` (or a `{ plans }`
+ * wrapper) is also accepted. When the feature/model catalog is absent it is
+ * derived from the loaded plans so the editor still renders and can save.
+ */
+export function readPlansResponse(body: unknown): PlansResponse {
+  const wrapper =
+    body && typeof body === 'object' && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : null
+  const rawPlans = Array.isArray(body)
+    ? body
+    : Array.isArray(wrapper?.plans)
+      ? (wrapper!.plans as unknown[])
+      : []
+  const plans = rawPlans.map(normalizeAdminPlan)
+
+  const catalog = Array.isArray(wrapper?.catalog)
+    ? (wrapper!.catalog as FeatureCatalogItem[])
+    : deriveFeatureCatalog(plans)
+  const models = Array.isArray(wrapper?.models)
+    ? (wrapper!.models as PlanModelOption[])
+    : deriveModelOptions(plans)
+
+  return { catalog, models, plans }
+}
+
+/** The plan rows of `GET /admin/plans`, for callers that only need codes/names. */
+export function readPlanList(body: unknown): PlanAdminView[] {
+  return readPlansResponse(body).plans
+}
+
+function deriveFeatureCatalog(plans: PlanAdminView[]): FeatureCatalogItem[] {
+  const out = new Map<string, FeatureCatalogItem>()
+  for (const plan of plans) {
+    for (const [key, ent] of Object.entries(plan.limits.features ?? {})) {
+      const existing = out.get(key)
+      out.set(key, {
+        key,
+        label: existing?.label ?? key.replace(/[_-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+        description: existing?.description ?? '',
+        supportsLimit: (existing?.supportsLimit ?? false) || ent.limit != null,
+      })
+    }
+  }
+  return [...out.values()]
+}
+
+function deriveModelOptions(plans: PlanAdminView[]): PlanModelOption[] {
+  const codes = new Set<string>()
+  for (const plan of plans) for (const code of plan.models) codes.add(code)
+  return [...codes].sort().map((code) => ({
+    code,
+    label: code,
+    provider: 'hosted',
+    enabled: true,
+  }))
 }
 
 export interface FeatureCatalogItem {
@@ -1290,9 +1459,6 @@ export interface VideoModel {
   createdAt?: string
   updatedAt?: string
 }
-
-/** The plan codes `allowedPlanCodes` may name (mirrors backend PLAN_CODES). */
-export const ADMIN_PLAN_CODES = ['free', 'basic', 'pro', 'pro_plus', 'max', 'enterprise'] as const
 
 export interface AppSettings {
   id: number

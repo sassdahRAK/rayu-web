@@ -28,6 +28,7 @@ import {
   type TeamMember,
 } from '@/lib/team'
 import { useAdmin } from '../../../AdminProvider'
+import { readPlanList } from '../../../types'
 import {
   Building2,
   Users,
@@ -90,9 +91,13 @@ export default function AdminOrganizationDetailPage() {
 
   useEffect(() => {
     if (!token) return
-    void apiFetch('/admin/team-plans')
+    void apiFetch('/admin/plans')
       .then(async (res) =>
-        res.ok ? ((await res.json()) as Array<{ code: string; name: string }>) : [],
+        res.ok
+          ? readPlanList(await res.json())
+              .filter((p) => p.isTeamPlan)
+              .map((p) => ({ code: p.code, name: p.name }))
+          : [],
       )
       .then(setTiers)
       .catch(() => {})

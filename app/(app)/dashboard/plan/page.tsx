@@ -25,6 +25,7 @@ import { apiUrl } from '@/lib/config'
 import { useCustomer } from '@/lib/useCustomer'
 import { usePromoPreview } from '@/lib/usePromoPreview'
 import { Plan, purchasablePlans } from '@/lib/plans'
+import TeamFeatureNotice from '@/components/TeamFeatureNotice'
 import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
 import KhqrCard from '@/components/KhqrCard'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
@@ -49,9 +50,6 @@ import {
 
 /** Statuses in which a paid plan still applies, so renewing now forfeits its time. */
 const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period']
-
-const PAID_PLAN_CODES = ['basic', 'pro', 'pro_plus', 'max'] as const
-type PaidPlanCode = typeof PAID_PLAN_CODES[number]
 
 /**
  * The invoice row is issued in a follow-up step after the payment flips to
@@ -107,7 +105,7 @@ const linkButtonClass =
 export default function PlanPage() {
   const { token, authError, ready } = useCustomer()
   const [plans, setPlans] = useState<Plan[]>([])
-  const [selectedPlan, setSelectedPlan] = useState<PaidPlanCode | ''>('')
+  const [selectedPlan, setSelectedPlan] = useState('')
   const [khqr, setKhqr] = useState<KhqrResponse | null>(null)
   const [pollStatus, setPollStatus] = useState<PaymentStatus | null>(null)
   const [history, setHistory] = useState<PaymentHistoryItem[]>([])
@@ -174,15 +172,25 @@ export default function PlanPage() {
   // Pre-select plan from query param (e.g. the dashboard's "Renew Plan" button).
   // The ref marks this as a deep link so the page scrolls to the checkout once it
   // renders, landing the user on the pay button instead of the overview above it.
+  // The code is validated against the CATALOG once it loads — never against a
+  // hard-coded list — so a new personal tier works without a code change.
   const deepLinkedPlan = useRef(false)
+  const requestedPlan = useRef('')
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
-    const plan = params.get('plan')
-    if (plan && (PAID_PLAN_CODES as readonly string[]).includes(plan)) {
-      deepLinkedPlan.current = true
-      setSelectedPlan(plan as PaidPlanCode)
-    }
+    requestedPlan.current = params.get('plan')?.trim() ?? ''
   }, [])
+  useEffect(() => {
+    const code = requestedPlan.current
+    if (!code || plans.length === 0) return
+    if (!plans.some((p) => p.code === code)) {
+      requestedPlan.current = ''
+      return
+    }
+    deepLinkedPlan.current = true
+    setSelectedPlan(code)
+    requestedPlan.current = ''
+  }, [plans])
 
   // The overview above the checkout loads asynchronously and pushes it down, so
   // scroll once it is on the page: re-running on `overview` keeps the target in
@@ -482,9 +490,10 @@ export default function PlanPage() {
   // abandoned QR or a failed card charge leaves the current plan untouched.
   function renewPlan() {
     const code = overview?.subscription.planCode ?? me?.plan.code ?? ''
-    if (!(PAID_PLAN_CODES as readonly string[]).includes(code)) return
+    // Only a plan this catalog actually sells can be renewed from here.
+    if (!plans.some((p) => p.code === code)) return
     retry()
-    setSelectedPlan(code as PaidPlanCode)
+    setSelectedPlan(code)
     setClaimError('')
     setPromoInput('')
     requestAnimationFrame(() => {
@@ -568,6 +577,9 @@ export default function PlanPage() {
         title="Plan & Billing"
         description="Pay securely with ABA. Each plan purchase starts a fresh 30-day period."
       />
+
+      {/* A member of a team with a live plan sees which plan they actually get. */}
+      <TeamFeatureNotice token={token} />
 
       {/*
         The v2 billing state: subscription, both credit balances, and history. Kept as
@@ -725,7 +737,7 @@ export default function PlanPage() {
               <button
                 key={p.code}
                 type="button"
-                onClick={() => { setSelectedPlan(p.code as PaidPlanCode); setClaimError('') }}
+                onClick={() => { setSelectedPlan(p.code); setClaimError('') }}
                 aria-pressed={selectedPlan === p.code}
                 className={
                   'flex flex-col items-start gap-1 rounded-md p-4 text-left transition-colors ' +
