@@ -141,11 +141,27 @@ export function purchasableTeamTiers(plans: Plan[]): Plan[] {
   )
 }
 
-/** Where a team-tier CTA sends the visitor: buying a team plan needs a team. */
-export function teamPlanCtaHref(team: string, signedIn: boolean): string {
-  return signedIn
-    ? `/dashboard/team/new?plan=${encodeURIComponent(team)}`
-    : '/sign-up'
+/**
+ * Where a team-tier CTA sends the visitor.
+ *
+ * A team plan is always paid FROM a team, so the answer depends on whether the
+ * buyer already has one (one team per account in this version):
+ *
+ *  - no team yet  → the create form, which charges first and creates the team
+ *    once the money lands;
+ *  - a team exists → that team's page, whose checkout rail is the only place a
+ *    team can buy or change its plan. Sending them to "create a team" instead
+ *    would have them pay for a team they are not allowed to make.
+ */
+export function teamPlanCtaHref(
+  planCode: string,
+  opts: { signedIn: boolean; teamSlug?: string | null },
+): string {
+  if (!opts.signedIn) return '/sign-up'
+  const plan = encodeURIComponent(planCode)
+  return opts.teamSlug
+    ? `/dashboard/team/${encodeURIComponent(opts.teamSlug)}?plan=${plan}`
+    : `/dashboard/team/new?plan=${plan}`
 }
 
 /**

@@ -31,4 +31,33 @@ describe('public model catalog contract', () => {
     expect(result.models[0]?.description).toBeNull()
     expect(result.models[0]?.contextWindow).toBeNull()
   })
+
+  test('drops a model the payload marks disabled, keeping backend order', () => {
+    const result = parsePublicModelCatalog({
+      models: [
+        { ...MODEL, id: 'a', enabled: true },
+        { ...MODEL, id: 'b', enabled: false },
+        { ...MODEL, id: 'c', status: 'disabled' },
+        { ...MODEL, id: 'd' }, // older payload: no flag = listed
+        { ...MODEL, id: 'e', available: false },
+      ],
+    })
+    expect(result.models.map((model) => model.id)).toEqual(['a', 'd'])
+  })
+
+  test('an all-disabled catalog is empty, not an error', () => {
+    const result = parsePublicModelCatalog({
+      models: [{ ...MODEL, enabled: false }],
+    })
+    expect(result.models).toEqual([])
+  })
+
+  test('a malformed entry still throws even next to a disabled one', () => {
+    expect(() => parsePublicModelCatalog({
+      models: [
+        { ...MODEL, enabled: false },
+        { ...MODEL, creditChargePer1M: { input: 100 } },
+      ],
+    })).toThrow('Invalid model catalog entry')
+  })
 })

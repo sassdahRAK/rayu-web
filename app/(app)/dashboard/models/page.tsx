@@ -16,10 +16,11 @@ import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { Check, Copy, Search } from 'lucide-react'
 import { apiUrl } from '@/lib/config'
+import { isModelAvailable, type ModelAvailabilityFields } from '@/lib/modelAvailability'
 import { useCustomer } from '@/lib/useCustomer'
 import { EmptyState, PageHeader, Skeleton, Surface } from '@/components/app/ui'
 
-interface AllowedModel {
+interface AllowedModel extends ModelAvailabilityFields {
   code: string
   label: string
   description: string | null
@@ -82,7 +83,14 @@ export default function ModelsPage() {
     }
   }, [token])
 
-  const allowedModels = useMemo(() => ent?.allowedModels ?? [], [ent])
+  // The plan decides WHICH models this account may use; the backend decides
+  // which of those are still servable. A disabled model the catalog still lists
+  // is dropped here, so the page never advertises something that cannot run.
+  // Missing availability fields mean "show it" (see lib/modelAvailability).
+  const allowedModels = useMemo(
+    () => (ent?.allowedModels ?? []).filter((m) => isModelAvailable(m)),
+    [ent],
+  )
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     if (!q) return allowedModels

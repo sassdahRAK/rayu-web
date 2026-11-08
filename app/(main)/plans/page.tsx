@@ -18,6 +18,8 @@ import {
   teamPlanCtaHref,
   PROMO_DISCOUNT_PERCENT,
 } from '@/lib/plans'
+import type { TeamMembership } from '@/lib/team'
+import { isModelAvailable, type ModelAvailabilityFields } from '@/lib/modelAvailability'
 import { billingApi } from '@/lib/billingApi'
 import { useRayuToken } from '@/lib/useRayuToken'
 import Glyph from '../_home/Glyph'
@@ -40,8 +42,13 @@ interface PaygInfo {
 /** Shown when the admin has not set a PAYG blurb. */
 const PAYG_DEFAULT_DESC = 'Top up credits any time and pay only for what you use.'
 
-/** Hosted models each plan may use, from GET /plans/models. */
-type PlanModels = Record<string, { id: string; name: string }[]>
+/**
+ * Hosted models each plan may use, from GET /plans/models. The availability
+ * fields are optional: when the backend sends them, a disabled model is dropped
+ * from this comparison table too (see `lib/modelAvailability`).
+ */
+type PlanModelRow = { id: string; name: string } & ModelAvailabilityFields
+type PlanModels = Record<string, PlanModelRow[]>
 
 /**
  * Where a promo code shared as `/plans?promo=CODE` is remembered, so it still
@@ -435,6 +442,7 @@ function PricingCard({
   currentPlanCode,
   token,
   previous,
+  team,
 }: {
   plan: Plan
   featured?: boolean
@@ -448,6 +456,12 @@ function PricingCard({
   token?: string | null
   /** The tier below this one; its name heads the inherited line. */
   previous?: Plan | null
+  /**
+   * The viewer's existing membership, if any. A team plan can only be paid FROM
+   * a team that exists, so a buyer who already has one is routed to that team's
+   * checkout instead of the create form.
+   */
+  team?: { slug: string; role: 'admin' | 'member' } | null
 }) {
   const reduce = useReducedMotion()
   const isFree = planTier(plan) === 0
@@ -587,7 +601,10 @@ function PricingCard({
         <div className="mt-auto pt-6">
           {isTeam ? (
             <a
-              href={teamPlanCtaHref(plan.code, Boolean(token))}
+              href={teamPlanCtaHref(plan.code, {
+                signedIn: Boolean(token),
+                teamSlug: team?.slug,
+              })}
               className={cn(
                 'inline-flex min-h-[46px] w-full items-center justify-center rounded-xl px-4 py-3',
                 '!text-base !font-semibold',
@@ -598,7 +615,13 @@ function PricingCard({
                   : '!bg-[var(--ink)] !text-[var(--canvas)] shadow-lg',
               )}
             >
-              {token ? 'Create a team' : 'Get started'}
+              {!token
+                ? 'Get started'
+                : team
+                  ? team.role === 'admin'
+                    ? 'Buy for your team'
+                    : 'View your team'
+                  : 'Create a team'}
             </a>
           ) : (
             <PlanCta
@@ -659,12 +682,6 @@ function EnterpriseRow({ plan, currentPlanCode }: { plan: Plan; currentPlanCode?
 }
 
 /**
- * Fetch the public PAYG config. This is fully fault-isolated: ANY failure —
- * network error, non-ok status, non-JSON body (proxy/captive portal), or a
- * payload missing the fields we render — resolves to null, so the PAYG
- * section is simply hidden and the plans fetch is never affected.
- */
-/**
  * Fallback TEAM catalogue for a backend that predates the unified catalog.
  *
  * The primary source is `GET /plans`, which returns every non-retired plan —
@@ -686,6 +703,12 @@ async function fetchTeamPlans(): Promise<Plan[]> {
   }
 }
 
+/**
+ * Fetch the public PAYG config. This is fully fault-isolated: ANY failure —
+ * network error, non-ok status, non-JSON body (proxy/captive portal), or a
+ * payload missing the fields we render — resolves to null, so the PAYG
+ * section is simply hidden and the plans fetch is never affected.
+ */
 async function fetchPaygInfo(): Promise<PaygInfo | null> {
   try {
     const res = await fetch(apiUrl('/plans/payg'), { cache: 'no-store' })
@@ -714,11 +737,15 @@ async function fetchPlanModels(): Promise<PlanModels | null> {
     const out: PlanModels = {}
     for (const [code, list] of Object.entries(body as Record<string, unknown>)) {
       if (!Array.isArray(list)) continue
-      out[code] = list.filter(
-        (m): m is { id: string; name: string } =>
-          !!m && typeof m.id === 'string' && m.id.trim() !== ''
-            && typeof m.name === 'string' && m.name.trim() !== '',
-      )
+      out[code] = list
+        .filter(
+          (m): m is PlanModelRow =>
+            !!m && typeof m.id === 'string' && m.id.trim() !== ''
+              && typeof m.name === 'string' && m.name.trim() !== '',
+        )
+        // A plan may still list a model the admin has disabled. That cell would
+        // advertise something nobody can call, so drop it like the /models page.
+        .filter((m) => isModelAvailable(m))
     }
     return Object.values(out).some((list) => list.length > 0) ? out : null
   } catch {
@@ -747,20 +774,43 @@ export default function PlansPage() {
   // The plan this visitor already holds, so its card offers "Renew early".
   // Best-effort: the cards still work as new-plan purchases if this fails.
   const [currentPlanCode, setCurrentPlanCode] = useState<string | null>(null)
+  // The team this visitor already belongs to, if any. It decides whether a team
+  // plan CTA pays through that team or creates one first — a viewer who is
+  // merely a member is routed to the team page, where only an admin can pay.
+  const [myTeam, setMyTeam] = useState<{ slug: string; role: 'admin' | 'member' } | null>(null)
   // Toggle between personal and team views.
   const [showTeams, setShowTeams] = useState(false)
 
   useEffect(() => {
     if (!token) {
       setCurrentPlanCode(null)
+      setMyTeam(null)
       return
     }
     const ac = new AbortController()
+    // Clear the previous account's team before the new read lands, so a token
+    // change can never point this account at somebody else's checkout.
+    setMyTeam(null)
     billingApi
       .overview(token, ac.signal)
       .then((o) => setCurrentPlanCode(o.subscription.planCode))
       .catch(() => {
         /* best-effort: no badge/label rather than a broken pricing page */
+      })
+    // Whether a team already exists decides where a team plan CTA goes. Same
+    // best-effort rule: a failed read just leaves the card offering the create
+    // flow, which the create page then re-checks itself.
+    fetch(apiUrl('/organizations/mine'), {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: ac.signal,
+    })
+      .then(async (res) => (res.ok ? ((await res.json()) as TeamMembership[]) : []))
+      .then((list) => {
+        const m = list[0]
+        setMyTeam(m ? { slug: m.organization.slug, role: m.role } : null)
+      })
+      .catch(() => {
+        /* Abort or network failure: keep the CTA on the create flow. */
       })
     return () => ac.abort()
   }, [token])
@@ -968,6 +1018,7 @@ export default function PlansPage() {
                     index={index}
                     featured={plan.code === teamFeaturedCode}
                     token={token}
+                    team={myTeam}
                     previous={previousTier(plan, plans)}
                   />
                 ))}
