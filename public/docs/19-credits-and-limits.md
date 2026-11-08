@@ -12,6 +12,10 @@ limits apply on top of them, and what happens when you hit any of them.
 >   paid plans have **pacing limits**: a weekly cap and a per-session (5-hour)
 >   cap. These delay spending; they never reduce what the period grants.
 > - Free plan: no hosted credits, but a **50-turns-per-day** cap.
+> - Personal and team plans are one ladder. Each tier includes the features and
+>   models of the tier below it; credits are that tier's own allowance.
+> - A new team has **no credit until it has a team plan**. Its team-billed
+>   requests are refused with `team_plan_required` until then.
 > - Spending order is fixed: plan credits first, then your pay-as-you-go
 >   balance. The two balances **never merge**.
 > - All numbers below are current defaults and can change — check `/billing`,
@@ -52,6 +56,10 @@ may proceed.
 Each paid plan grants a monthly credit allowance. The allowance resets when your
 billing period renews. Free has no hosted allowance at all — it is a BYOK plan.
 
+On a team, the allowance is a single shared **pool** the whole team draws from.
+A new team starts with an empty pool and cannot spend until the owner buys a
+team plan (see [18-subscription-plans.md](./18-subscription-plans.md#teams-funding-and-the-no-plan-no-credit-rule)).
+
 ### Pacing caps (weekly + per-5h session)
 
 Paid plans pace spending so one afternoon cannot drain a month. Both caps meter
@@ -90,18 +98,28 @@ immediately and costs nothing.
 
 ### Plan pacing at a glance (defaults)
 
-| Plan | Price | Credits / period | Weekly cap | Per-5h session cap | Daily turns | Top-up |
-|---|---|---:|---:|---:|---|---|
-| Free | $0 | — | — | — | 50 | no |
-| Basic | $3 | 15,000 | 3,750 | ≈ 188 | none | yes |
-| Pro | $10 | 50,000 | 12,500 | ≈ 625 | none | yes |
-| Plus | $20 | 115,000 | 28,750 | ≈ 1,438 | none | yes |
-| Max | $50 | 300,000 | 75,000 | ≈ 3,750 | none | yes |
-| Enterprise | contact | negotiated | per contract | per contract | none | per contract |
+| Plan | Audience | Price | Credits / period | Weekly cap | Per-5h session cap | Daily turns | Top-up |
+|---|---|---|---:|---:|---:|---|---|
+| Free | personal | $0 | — | — | — | 50 | no |
+| Basic | personal | $3 | 15,000 | 3,750 | ≈ 188 | none | yes |
+| Pro | personal | $10 | 50,000 | 12,500 | ≈ 625 | none | yes |
+| Plus | personal | $20 | 115,000 | 28,750 | ≈ 1,438 | none | yes |
+| Max | personal | $50 | 300,000 | 75,000 | ≈ 3,750 | none | yes |
+| Team | team | $10 | 30,000 shared | 7,500 | ≈ 375 | none | yes |
+| Team Plus | team | $29 | 100,000 shared | 25,000 | ≈ 1,250 | none | yes |
+| Team Max | team | $79 | 400,000 shared | 100,000 | ≈ 5,000 | none | yes |
+| Enterprise | per contract | contact | negotiated | per contract | per contract | none | per contract |
 
-Session caps are 5% of the weekly cap and the window length is 5 hours. **Every
-number in this table is a first-time default, not a contract — plan prices,
-allowances, and pacing can change.**
+The ladder order is Free → Basic → Pro → Plus → Max → Team → Team Plus → Team
+Max, with Enterprise outside it. Each tier includes the features and hosted
+models of the tier below it, so Team inherits Max, Team Plus inherits Team, and
+Team Max inherits Team Plus. **Credits are not inherited** — the amount shown is
+that tier's own allowance.
+
+Session caps are 5% of the weekly cap and the window length is 5 hours. On a
+team, both caps apply **per member**, not to the pool as a whole. **Every number
+in this table is a first-time default, not a contract — plan prices, allowances,
+and pacing can change.**
 
 ## How a request is paid for
 
@@ -118,12 +136,17 @@ If your plan does not include top-ups, or purchasing is unavailable, step 2 is
 not offered and the request stops at your plan allowance. The minimum top-up is
 $1.
 
+On a team, the same order applies to the team's **pool**: the plan's shared
+allowance first, then team-purchased PAYG. A member on "My own credits" is
+charged against their own plan and PAYG instead, using their own balances.
+
 ## What happens when you run out
 
 Every refusal is a clear error with a recovery path, never a silent degradation:
 
 | You hit | What it means / what to do |
 |---|---|
+| Team has no plan | HTTP 402 `team_plan_required` — "This team has no credit until you buy a team plan." Ask the owner to buy a team plan, or switch to your own credits. |
 | Period allowance + PAYG exhausted | Wait for renewal, buy a top-up (`/topup`, or the dashboard), or upgrade your plan. |
 | Weekly pacing cap | Wait for the reset (next Monday 00:00 UTC; the error tells you when to retry), or switch pacing off in the dashboard's pacing setting. |
 | Session pacing cap | Wait it out — usage frees within the rolling 5-hour window at most — or use the same setting. |
@@ -142,6 +165,7 @@ is zero for a total failure.
 | `/billing` (CLI / extension) | Current plan, allowance, and balance. |
 | `/usage` | Credits used this period and turns used today. |
 | Dashboard (rayucode.com) | Credit and turn bars, the pacing windows, and the pacing setting. |
+| Team page (rayucode.com/dashboard/team) | The shared pool, each member's quota and pacing, and the team's plan state. |
 | `/topup` | Buy PAYG credits when your plan allows it. |
 
 ## Values can change

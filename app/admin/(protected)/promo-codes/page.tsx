@@ -13,7 +13,7 @@ import {
   fmtDateTime,
 } from '@/components/admin/ui'
 import { useAdmin } from '../../AdminProvider'
-import { PromoCode, PromoOwner } from '../../types'
+import { PromoCode, PromoOwner, readPlanList } from '../../types'
 import {
   Tag,
   Percent,
@@ -33,20 +33,6 @@ import {
   Copy,
   Link2,
 } from 'lucide-react'
-
-// Personal tiers first, then the team catalogue (its own table, codes fixed by
-// the team-plan seed). Both are accepted by the backend's promo validation.
-const PLAN_OPTIONS = [
-  'basic',
-  'pro',
-  'pro_plus',
-  'max',
-  'enterprise',
-  'free',
-  'team',
-  'team_plus',
-  'team_max',
-]
 
 function toLocalInput(iso: string | null): string {
   if (!iso) return ''
@@ -251,11 +237,14 @@ function PromoFields({
   draft,
   owner,
   apiFetch,
+  planOptions,
   onChange,
 }: {
   draft: Editable
   owner: PromoOwner | null
   apiFetch: (path: string, init?: RequestInit) => Promise<Response>
+  /** Every plan code from the one plan catalogue, in ladder order. */
+  planOptions: string[]
   onChange: (patch: Partial<Editable>) => void
 }) {
   const plans = draft.appliesToPlans ?? []
@@ -404,7 +393,7 @@ function PromoFields({
           Applicable Plans (empty = eligible for all personal and team plans)
         </div>
         <div className="flex flex-wrap gap-2">
-          {PLAN_OPTIONS.map((p) => {
+          {planOptions.map((p) => {
             const isSelected = plans.includes(p)
             return (
               <button
@@ -436,6 +425,8 @@ export default function PromoCodesPage() {
   const [msg, setMsg] = useState<Record<string, string>>({})
   const [savingId, setSavingId] = useState<number | null>(null)
   const [confirmDelete, setConfirmDelete] = useState<PromoCode | null>(null)
+  /** Plan codes for the "Applicable Plans" picker, read from the one catalogue. */
+  const [planOptions, setPlanOptions] = useState<string[]>([])
   // Transient "Copied!" marker, keyed `${promoId}:link` / `${promoId}:code`.
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
@@ -454,8 +445,24 @@ export default function PromoCodesPage() {
   }
 
   const reload = useCallback(async () => {
-    const res = await apiFetch('/admin/promo-codes')
+    const [res, plansRes] = await Promise.all([
+      apiFetch('/admin/promo-codes'),
+      apiFetch('/admin/plans'),
+    ])
     if (res.ok) setPromos((await res.json()) as PromoCode[])
+    if (plansRes.ok) {
+      // Ladder order: the backend sorts by tier, but fall back to price for an
+      // older payload that has no tier.
+      const plans = readPlanList(await plansRes.json())
+      plans.sort((a, b) => {
+        const aTier = Number.isFinite(a.tier)
+        const bTier = Number.isFinite(b.tier)
+        if (aTier && bTier) return a.tier - b.tier
+        if (aTier !== bTier) return aTier ? -1 : 1
+        return a.priceCents - b.priceCents
+      })
+      setPlanOptions(plans.map((p) => p.code))
+    }
     setLoaded(true)
   }, [apiFetch])
 
@@ -600,6 +607,7 @@ export default function PromoCodesPage() {
           draft={draft}
           owner={null}
           apiFetch={apiFetch}
+          planOptions={planOptions}
           onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
         />
 
@@ -784,6 +792,7 @@ export default function PromoCodesPage() {
                   draft={promo}
                   owner={promo.owner}
                   apiFetch={apiFetch}
+                  planOptions={planOptions}
                   onChange={(patch) => patchLocal(promo.id, patch)}
                 />
 

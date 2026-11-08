@@ -7,6 +7,7 @@
 // user's screenshot.
 
 import type { LimitMode } from './billingApi'
+import type { Plan } from './plans'
 
 export type OrgRole = 'admin' | 'member'
 export type OrgStatus = 'active' | 'suspended' | 'deleted'
@@ -34,23 +35,6 @@ export type TeamFunding = 'owner' | 'team'
  * they are on the team. Self-service: every member chooses their own.
  */
 export type BillingSource = 'team' | 'personal'
-
-export interface TeamPlan {
-  code: string
-  name: string
-  priceCents: number
-  isTeamPlan: boolean
-  seatCredits: number
-  /**
-   * PER-SEAT pacing windows, in credits. `null` (or absent on an older backend)
-   * means that window is not set — so members are not paced by it at all.
-   *
-   * These are the amounts the gateway enforces per member when the team's pacing
-   * is on. Shown to the admin so "pacing" is a number rather than a mystery.
-   */
-  creditsPerWeek?: number | null
-  creditsPer5h?: number | null
-}
 
 /**
  * How a team's members are paced. The SAME two wire values as a user's own
@@ -91,7 +75,8 @@ export interface Team {
   status: OrgStatus
   adminId: number
   createdAt: string
-  plan: TeamPlan | null
+  /** The team's live plan, from the unified catalog (`plans`). */
+  plan: Plan | null
   subscription: TeamSubscription | null
   creditPool: TeamCreditPool | null
   /** How the team is funded. Missing on older payloads means `team`. */
@@ -508,6 +493,51 @@ export function billingSourceLabel(
         ? "Your requests are billed to the team's shared balance (funded by the team owner's plan and PAYG)."
         : "Your requests are billed to the team's shared credit pool.",
   }
+}
+
+/**
+ * The sentence shown before buying a team plan, or null when nothing moves.
+ *
+ * `planName` is null/undefined when the user holds no personal plan to transfer
+ * (a Free owner whose PAYG credit still moves). Saying "your plan" there would be
+ * wrong, so the source is named explicitly instead.
+ *
+ * Kept pure and pinned in tests: this tells an owner exactly what leaves their
+ * personal balance, which is the last place a wording drift should happen.
+ */
+export function teamTransferNotice(
+  total: number,
+  planName?: string | null,
+): string | null {
+  if (!(total > 0)) return null
+  const credits = Math.trunc(total).toLocaleString('en-US')
+  const source = planName?.trim() ? `your ${planName.trim()}` : 'your PAYG balance'
+  return `${credits} credits from ${source} move into this team and come back if you remove the team plan.`
+}
+
+/**
+ * The "can this team spend?" line under the pool card, or null for no line.
+ *
+ * The gateway keeps serving a team whose PLAN has ended while purchased credit
+ * is left (`purchased_remaining` in the Rust store), so telling that admin "This
+ * team has no credit" would be a money-display lie. Purchased-left uses the same
+ * formula as the gateway: `max(0, extraCredits - max(0, usedCredits - totalCredits))`
+ * — the plan allowance is consumed first, only the overflow touches PAYG.
+ *
+ * A null pool means the page has no figures yet (still loading, or the request
+ * failed); that returns null so nothing wrong is claimed.
+ */
+export function teamCreditNotice(
+  hasLivePlan: boolean,
+  pool: TeamCreditPool | null,
+): string | null {
+  if (hasLivePlan) return null
+  if (!pool) return null
+  const purchasedLeft = allowanceSplit(pool).purchased
+  if (purchasedLeft > 0) {
+    return `This team's plan has ended. Members can still use the ${purchasedLeft.toLocaleString('en-US')} credits left. Buy a team plan to get a new monthly allowance.`
+  }
+  return 'This team has no credit until you buy a team plan.'
 }
 
 /** True when members can currently spend the team's credits. */

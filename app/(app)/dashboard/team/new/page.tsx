@@ -24,8 +24,9 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import KhqrCard from '@/components/KhqrCard'
 import { apiUrl } from '@/lib/config'
-import { isValidSlug, normalizeDomainInput, slugify } from '@/lib/team'
-import type { TeamPlan } from '@/lib/teamPlans'
+import { billingApi } from '@/lib/billingApi'
+import { isValidSlug, normalizeDomainInput, slugify, teamTransferNotice } from '@/lib/team'
+import { normalizePlan, purchasableTeamTiers, type Plan } from '@/lib/plans'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
 import { useCustomer } from '@/lib/useCustomer'
 import { usePromoPreview } from '@/lib/usePromoPreview'
@@ -52,8 +53,61 @@ interface TeamPlanCheckout {
   checkoutUrl?: string
 }
 
+/** GET /teams/:slug/billing-transfer/preview — what a team-plan purchase would move. */
+interface SlugTransferPreview {
+  /** Null when no plan credit moves — e.g. a Free owner with PAYG only. */
+  plan: { code: string; name: string } | null
+  planTransferred: number
+  paygTransferred: number
+}
+
+/** Normalized notice: how much moves, and out of which plan (null = PAYG only). */
+interface TransferNotice {
+  planName: string | null
+  total: number
+}
+
 function usd(cents: number): string {
   return `$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`
+}
+
+/** The plan allowance a tier carries, in credits. */
+function planCredits(plan: Plan | null): number | null {
+  const credits = plan?.limits?.creditsPerPeriod
+  return typeof credits === 'number' && credits > 0 ? credits : null
+}
+
+/**
+ * Team tiers from the unified catalog, with the legacy team endpoint as a
+ * fallback. Same order and shape as the pricing page's cards.
+ */
+async function fetchTeamTiers(): Promise<Plan[]> {
+  try {
+    const res = await fetch(apiUrl('/plans'))
+    if (res.ok) {
+      const raw: unknown = await res.json()
+      if (Array.isArray(raw)) {
+        const tiers = purchasableTeamTiers(
+          raw.map((row) => normalizePlan(row)).filter((p): p is Plan => p != null),
+        )
+        if (tiers.length) return tiers
+      }
+    }
+  } catch {
+    // Fall through to the team-only endpoint.
+  }
+  try {
+    const res = await fetch(apiUrl('/plans/team'))
+    if (!res.ok) return []
+    const raw: unknown = await res.json()
+    return Array.isArray(raw)
+      ? purchasableTeamTiers(
+          raw.map((row) => normalizePlan(row, true)).filter((p): p is Plan => p != null),
+        )
+      : []
+  } catch {
+    return []
+  }
 }
 
 export default function NewTeamPage() {
@@ -71,7 +125,12 @@ export default function NewTeamPage() {
   // same way the pricing page reads `?promo=`: `useSearchParams()` would force
   // this whole page into a Suspense boundary.
   const [requestedPlan, setRequestedPlan] = useState('')
-  const [teamPlan, setTeamPlan] = useState<TeamPlan | null>(null)
+  const [teamPlan, setTeamPlan] = useState<Plan | null>(null)
+  // Optional existing-team slug (`?slug=`) so the purchase step can show the
+  // same transfer preview the team detail page shows. A brand-new team has no
+  // slug, so the user-scoped preview endpoint supplies the same notice.
+  const [previewSlug, setPreviewSlug] = useState('')
+  const [preview, setPreview] = useState<TransferNotice | null>(null)
   const [checkout, setCheckout] = useState<TeamPlanCheckout | null>(null)
   // The tier is PAID and only the team is missing. Tracked separately from the
   // payment row so the pay buttons can never be shown again: a second payment
@@ -101,7 +160,11 @@ export default function NewTeamPage() {
   const canSubmit = canCreate && !busy
 
   useEffect(() => {
-    setRequestedPlan(new URLSearchParams(window.location.search).get('plan')?.trim() ?? '')
+    const params = new URLSearchParams(window.location.search)
+    setRequestedPlan(params.get('plan')?.trim() ?? '')
+    // An existing team's checkout can pass its slug so the purchase step can
+    // show the transfer preview; a brand-new team has none.
+    setPreviewSlug(params.get('slug')?.trim() ?? '')
     // A `/plans?promo=CODE` share link stores the code here (same key the plans
     // page and personal checkout use), so the visitor does not have to retype it
     // after choosing a team tier.
@@ -141,16 +204,55 @@ export default function NewTeamPage() {
   useEffect(() => {
     if (!requestedPlan) return
     let cancelled = false
-    void fetch(apiUrl('/plans/team'))
-      .then(async (res) => (res.ok ? ((await res.json()) as TeamPlan[]) : []))
-      .then((list) => {
-        if (!cancelled) setTeamPlan(list.find((p) => p.code === requestedPlan) ?? null)
+    void fetchTeamTiers()
+      .then((tiers) => {
+        if (!cancelled) setTeamPlan(tiers.find((p) => p.code === requestedPlan) ?? null)
       })
       .catch(() => {})
     return () => {
       cancelled = true
     }
   }, [requestedPlan])
+
+  // What a purchase would move out of the owner's personal balance — best-effort,
+  // and shown for BOTH paths: an existing team through its slug, and a brand-new
+  // team through the user-scoped preview (the normal pricing flow has no slug).
+  // A failed or empty answer simply hides the notice.
+  useEffect(() => {
+    if (!token) return
+    let cancelled = false
+    void (async () => {
+      try {
+        if (previewSlug) {
+          const res = await fetch(apiUrl(`/teams/${previewSlug}/billing-transfer/preview`), {
+            headers: { Authorization: `Bearer ${token}` },
+          })
+          if (!res.ok) return
+          const data = (await res.json()) as SlugTransferPreview
+          if (!cancelled) {
+            const total = (data.planTransferred ?? 0) + (data.paygTransferred ?? 0)
+            // Only plan credit (not PAYG) can lose the plan name: if a plan name
+            // is absent the sentence names the PAYG balance instead.
+            const planName =
+              (data.planTransferred ?? 0) > 0 ? (data.plan?.name ?? null) : null
+            setPreview(total > 0 ? { planName, total } : null)
+          }
+          return
+        }
+        // No slug yet: the same figures, scoped to the signed-in user. planName is
+        // null when only PAYG moves, which the notice handles.
+        const data = await billingApi.teamTransferPreview(token)
+        if (cancelled) return
+        const total = (data.planTransferred ?? 0) + (data.paygTransferred ?? 0)
+        setPreview(total > 0 ? { planName: data.planName ?? null, total } : null)
+      } catch {
+        // No preview: the generic purchase copy stands.
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [token, previewSlug])
 
   // Card checkout returned paid: the purchase is paid-but-unclaimed, so creating
   // the team is what claims it. Guarded on `requestedPlan` so a personal card
@@ -314,6 +416,7 @@ export default function NewTeamPage() {
   // the selected tier, so this cannot drift from the code being submitted.
   const payCents = promo?.finalCents ?? teamPlan?.priceCents ?? 0
   const promoIsFree = promo?.isFree === true
+  const credits = planCredits(teamPlan)
 
   return (
     <div className="mx-auto max-w-[680px] space-y-6">
@@ -322,7 +425,7 @@ export default function NewTeamPage() {
         description={
           planSelected
             ? `Pay for ${teamPlan!.name}, then create the team. The plan's credits go into the team's shared pool the moment it exists.`
-            : 'You become the team admin. Creating a team is free: your existing personal plan and PAYG credit become the team\'s shared credits. You can buy a team plan later.'
+            : 'You become the team admin. Creating a team is free, but it cannot spend anything until you buy a team plan. Buying one moves your remaining personal plan and PAYG credit into the team pool.'
         }
       />
 
@@ -340,7 +443,7 @@ export default function NewTeamPage() {
                 {teamPlan!.name}
               </div>
               <div className="mt-0.5 text-xs text-[var(--mute)]">
-                {teamPlan!.creditsPerPeriod.toLocaleString()} credits per period, shared by every
+                {credits ? `${credits.toLocaleString()} credits per period, ` : ''}shared by every
                 member · unlimited seats
               </div>
             </div>
@@ -353,6 +456,12 @@ export default function NewTeamPage() {
               <div className="font-mono text-lg text-[var(--ink)]">{usd(payCents)}</div>
             </div>
           </div>
+
+          {preview && teamTransferNotice(preview.total, preview.planName) && (
+            <p className="m-0 rounded-md border border-[var(--primary-line)] bg-[var(--primary-tint)] p-3 text-sm leading-6 text-[var(--primary-text)]">
+              {teamTransferNotice(preview.total, preview.planName)}
+            </p>
+          )}
 
           {!planPaid && !checkout && (
             <div className="space-y-1.5">

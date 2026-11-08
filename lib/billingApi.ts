@@ -124,6 +124,25 @@ export interface PlanChangePreview {
   paygUnaffected: true
 }
 
+/**
+ * What buying a team plan would move out of the current user's balance.
+ *
+ * User-scoped (`GET /billing/team-transfer/preview`, no slug) so a checkout that
+ * has not created its team yet can still show the credit notice. All-zero means
+ * there is nothing transferable; `planCode`/`planName` are null when the user
+ * holds no personal plan to move.
+ */
+export interface TeamTransferPreview {
+  planCode: string | null
+  planName: string | null
+  /** Exact micro-credit figures, kept as strings because they exceed 2^53. */
+  planTransferredMicro: string
+  paygTransferredMicro: string
+  /** Same amounts in whole credits, ready to render. */
+  planTransferred: number
+  paygTransferred: number
+}
+
 export interface LedgerRowV2 {
   id: string
   creditType: 'subscription' | 'payg' | 'promotional'
@@ -560,6 +579,15 @@ export const billingApi = {
       `/billing/plan-change/preview?planCode=${encodeURIComponent(planCode)}`,
       token,
     ),
+
+  /**
+   * The credit a team-plan purchase would move, for a user with no team yet.
+   *
+   * Slug-free on purpose: the new-team checkout has no organization to address,
+   * and this is what lets it show the transfer notice before anything is created.
+   */
+  teamTransferPreview: (token: string, signal?: AbortSignal) =>
+    get<TeamTransferPreview>('/billing/team-transfer/preview', token, signal),
 
   changePlan: (token: string, planCode: string) =>
     send<{

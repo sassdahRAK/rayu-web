@@ -1,8 +1,8 @@
-# Subscription plans & what they include
+# 18. Subscription plans
 
 This page explains how Rayu bills you, what each plan unlocks, and where to see
-your live numbers. It covers both **individual plans** (one person, one
-allowance) and **team plans** (one payment, many members, one shared pool).
+your live numbers. Personal and team plans are one catalog with one ladder:
+each tier includes the features and hosted models of the tier below it.
 
 Plans, prices, and rates can change over time — every number below is a current
 default and an administrator can change it. Treat the tables here as a guide and
@@ -19,37 +19,43 @@ You can run Rayu in two modes, in either the [CLI](./02-quickstart.md) or the
 |---|---|---|
 | What it is | Sign in with a Rayu account (`/login`). Model requests go to a curated set of models hosted by Rayu. | You connect your own provider API keys (`/connect`). Requests go straight from your machine to the provider. |
 | Billing | In **credits**, drawn from your plan's monthly allowance (plus an optional pay-as-you-go wallet). BYOK traffic is not metered by Rayu — you pay your provider. | Nothing to Rayu. |
-| Works on | Any plan; hosted models start at **Basic**. | **Every plan, including Free** — Free is BYOK-first. |
+| Works on | Any paid plan, or a seat on a team with a live team plan. | **Every plan, including Free** — Free is BYOK-first. |
 | Extras | Daily-turn caps don't apply on paid plans; features like Telegram, Orchestrator mode, and image/video generation unlock with the plan. | The full tool set of the agent itself (files, shell, MCP, skills) is yours on every plan. |
 
 You can switch between the two at any time with `/model` — nothing about your
 account prevents you from using your own keys.
 
-## Individual or team?
+## The plan ladder
 
-| | **Individual plan** | **Team plan** |
-|---|---|---|
-| Who buys it | You, for yourself | The team's owner (admin), for the whole team |
-| What you get | Your own monthly credit allowance | One shared credit **pool** the whole team draws from |
-| Members | n/a | Unlimited — the pool is the only limit |
-| Per-person ceiling | n/a | Each member gets an even split by default; the admin can set anyone's quota |
-| Renewal | Manual (see [expiry](#when-a-plan-ends)) | Manual, by the team admin |
-| Where to buy | `/billing` or [rayucode.com/plans](https://rayucode.com/plans) | Your team's dashboard page |
+Every plan sits on one ladder. There are eight rungs, plus Enterprise:
 
-You can hold **both** a personal plan and a team seat. See
-[Who pays for a member's requests](#who-pays-for-a-members-requests) for which
-one gets billed.
+| Plan | Audience | Price | Credits per period | Daily turns | Weekly pacing budget | Per-5h window | Top-ups |
+|---|---|---|---|---|---|---|---|
+| **Free** | personal | $0 | none (BYOK only) | 50 turns/day | not applicable | not applicable | no |
+| **Basic** | personal | $3/mo | 15,000 | unlimited | 3,750 | 5% of the weekly budget | yes |
+| **Pro** | personal | $10/mo | 50,000 | unlimited | 12,500 | 5% of the weekly budget | yes |
+| **Plus** | personal | $20/mo | 115,000 | unlimited | 28,750 | 5% of the weekly budget | yes |
+| **Max** | personal | $50/mo | 300,000 | unlimited | 75,000 | 5% of the weekly budget | yes |
+| **Team** | team | $10/mo | 30,000 shared | unlimited | 7,500 per member | 5% of the weekly budget | yes |
+| **Team Plus** | team | $29/mo | 100,000 shared | unlimited | 25,000 per member | 5% of the weekly budget | yes |
+| **Team Max** | team | $79/mo | 400,000 shared | unlimited | 100,000 per member | 5% of the weekly budget | yes |
+| **Enterprise** | per contract | contact sales | negotiated | none | per contract | per contract | per contract |
 
-## Plan comparison
+The ladder order is **Free → Basic → Pro → Plus → Max → Team → Team Plus →
+Team Max**. Enterprise is separate: it is negotiated per contract, sits outside
+the ladder, and neither inherits from Team Max nor passes anything down.
 
-| Plan | Price | Credits per month | Daily turns | Pacing: weekly budget | Pacing: per 5-hour window | Top-ups |
-|---|---|---|---|---|---|---|
-| **Free** | $0 | none (BYOK only) | 50 turns/day | not applicable | not applicable | no |
-| **Basic** | $3/mo | 15,000 | unlimited | 3,750 | 5% of the weekly budget | yes |
-| **Pro** | $10/mo | 50,000 | unlimited | 12,500 | 5% of the weekly budget | yes |
-| **Plus** | $20/mo | 115,000 | unlimited | 28,750 | 5% of the weekly budget | yes |
-| **Max** | $50/mo | 300,000 | unlimited | 75,000 | 5% of the weekly budget | yes |
-| **Enterprise** | coming soon — contact sales | negotiated | none | per contract | per contract | per contract |
+**Each tier includes everything in the tier below it.** That means:
+
+- Every gated **feature** that is on for a lower tier is on for every tier above
+  it. Turning a feature off on a higher tier is not allowed.
+- Every **hosted model** available on a lower tier is available on every tier
+  above it.
+- Team plans inherit from the personal ladder: **Team includes everything in
+  Max**, Team Plus includes everything in Team, and Team Max includes everything
+  in Team Plus.
+- **Credits do not inherit.** The credit amount in the table is that tier's own
+  allowance; it is not the sum of the tiers below.
 
 How to read the pacing columns:
 
@@ -61,76 +67,116 @@ How to read the pacing columns:
 - Free's limit is different in kind: a **50-turn-per-day cap** that applies to
   hosted turns (your BYOK requests never count toward it), and no hosted models
   at all.
+- On a team, the weekly and 5-hour windows apply **per member**, not to the team
+  as a whole.
 - Concurrency (how many requests stream at once) and the session-window length
   (default 300 minutes) are service-wide settings, not per-plan numbers.
 
-## Team plans
+## Individual or team?
 
-A team plan is **one payment for the whole team**. The price buys a shared pool
-of credits, and every member draws from that pool — there is no per-seat charge
-and no member limit.
-
-### The tiers
-
-| Plan | Price | Credits per period | Members | Top-ups |
-|---|---|---|---|---|
-| **Team** | $10/mo | 30,000 | unlimited | yes |
-| **Team Plus** | $29/mo | 100,000 | unlimited | yes |
-| **Team Max** | $79/mo | 400,000 | unlimited | yes |
-
-These are the shipped defaults. Price, credit allowance, pacing, name,
-description and feature list are all editable by an administrator, exactly like
-the individual plans, so the live numbers on
-[rayucode.com/plans](https://rayucode.com/plans) are the authoritative ones.
-
-### How a team is funded
-
-A team has one of two funding modes, and the difference matters:
-
-| Mode | What pays | Typical cause |
+| | **Personal plan** | **Team plan** |
 |---|---|---|
-| **Owner-funded** | The creator's **own personal** plan allowance + PAYG | A team that has not bought its own plan |
-| **Team-funded** | The team's own **shared pool** | A team plan purchase, a team credit top-up, or an inherited personal plan |
+| Who buys it | You, for yourself | The team's owner (admin), for the whole team |
+| What you get | Your own monthly credit allowance | One shared credit **pool** the whole team draws from |
+| Members | n/a | Unlimited — the pool is the only limit |
+| Per-person ceiling | n/a | Each member gets an even split by default; the admin can set anyone's quota |
+| Renewal | Manual (see [When a team plan ends](#when-a-team-plan-ends)) | Manual, by the team admin |
+| Where to buy | `/billing` or [rayucode.com/plans](https://rayucode.com/plans) | Your team's dashboard page |
 
-- A newly created team starts **owner-funded**. Creating a team costs nothing
-  and moves nothing: your personal plan and credits stay yours, and a team you
-  have just made is a view over them. Your subscription is not cancelled.
-- Buying a **team plan** switches the team to **team-funded** and seeds the pool
-  from that plan. Your personal plan and PAYG are left exactly as they were —
-  a team purchase never touches them.
-- The team page always shows which mode is in force and what the team can spend
-  right now.
+A team **member** can hold a personal plan and a team seat at the same time;
+their personal plan is a floor, and the team plan can add to it. For the team
+**owner**, buying a team plan puts their personal plan aside and moves its
+unspent credit into the team (see
+[Buying a team plan](#buying-a-team-plan-the-owner-credit-moves-in)).
 
-### Features a team grants its members
+## Teams: funding and the "no plan, no credit" rule
 
-A member's features are their **personal plan OR their team's plan** — whichever
-grants more. Joining a team can only ever add a feature, never remove one.
+A team has its own shared pool. **A team cannot spend anything until it has a
+team plan.**
 
-Team tiers ship with **everything enabled**, the same set a Pro subscriber gets:
-Telegram, Orchestrator mode, subagent model routing, image and video generation,
-multiple API keys, OCR, audio, and **API access**.
+### Team plans
+
+- Creating a team is free and grants no credit. A new team starts with an empty
+  pool and is team-funded, so a hosted request that asks the team to pay is
+  refused until the admin buys a plan.
+- The refusal is explicit and stable: HTTP **402** with error type
+  `team_plan_required` and the message **"This team has no credit until you buy
+  a team plan."** The CLI and the dashboard use that to offer the plan purchase
+  instead of showing a generic payment failure.
+- Until the plan exists, members can still use their own plans and BYOK keys.
+  Nothing about joining a team blocks personal usage.
+
+Teams created before this rule are **owner-funded**: they spend the owner's
+personal plan and PAYG and keep working exactly as before. They are not migrated
+automatically; buying a team plan switches them onto team funding.
+
+## Buying a team plan: the owner credit moves in
+
+When the owner buys a team plan, the purchase does two things:
+
+1. The team gets the plan's shared allowance, and every active member gets a
+   share of the pool.
+2. The owner's **remaining personal plan credit** and **personal PAYG credit**
+   move into the team pool. The owner's personal subscription is put aside, and
+   they use the team plan while the team has it.
+
+What moves and what does not:
+
+- **Only the owner's credit moves.** Members' personal plans and PAYG are never
+  transferred. A member who joined a team with their own credits keeps them.
+- The checkout shows a preview before payment: "N credits from your <plan> move
+  into this team and come back if you remove the team plan."
+- The transfer is idempotent. A retried payment or a reloaded checkout cannot
+  move the same credit twice.
+- If the owner has no active paid personal plan, there is nothing to transfer;
+  only the team plan's allowance is seeded.
+
+## What a team plan gives its members
+
+**Every active member of a team with a live team plan gets that plan's features
+and models, even if their own plan is Free.**
+
+- A member's effective entitlements are their personal plan **OR** the team
+  plan, whichever grants more. Joining a team can only add a feature or a model,
+  never remove one.
+- This covers **features and model access only**. Team management — invites,
+  billing, roles, deleting the team — stays with the owner and admins.
+- **A member's own credit never moves.** The "Who pays for my requests" choice
+  decides whose balance is charged, not what the member is entitled to.
+- A member who chooses **personal billing keeps the team's model access**. Their
+  request is charged to their own plan or PAYG, but the model catalog is the
+  union of their plan and the team plan.
+- When the member leaves, is removed, or the team plan ends, their entitlements
+  drop back to their own plan immediately.
+
+Today every team tier ships with every catalog feature enabled, the same set a
+Pro subscriber gets: Telegram, Orchestrator mode, subagent model routing, image
+and video generation, multiple API keys, OCR, audio, and **API access**. An
+administrator can turn a feature off per tier, but the inheritance rule means a
+team tier can never have less than the tier below it.
 
 - A **Free user on a team can create API keys**, even though Free alone cannot.
-  The plan editor can turn any of these off per team tier, exactly like a
-  personal plan.
 - A key created this way bills the **team's credits**, and stops working if the
   seat ends (it falls back to the member's own plan — for a Free user, no hosted
   models). The key itself is not revoked, so rejoining restores it.
 - A key can carry its own **per-key credit limit**; that limit applies to
   team-billed traffic too, so you can hand an integration a capped key.
 
-### Who pays for a member's requests
+## Who pays for a member's requests
 
 Each member has their own setting, **"Who pays for my requests"**:
 
 | Choice | What is billed | Default |
 |---|---|---|
-| **My team's credits** | The team's funding (the pool, or the owner's balance for an owner-funded team) | yes |
+| **My team's credits** | The team's shared pool | yes |
 | **My own credits** | The member's **own** plan and PAYG, even while they hold a seat | no |
 
 - **Every member sets their own** — including the team owner. No admin can change
   it for somebody else, because the person whose credits are being spent is the
   person who should choose.
+- If the team is **new and has no team plan**, "My team's credits" is refused
+  with the `team_plan_required` error above. It is **not** silently charged to
+  the member instead.
 - It applies to **every** product they use through Rayu, not only chat: image,
   video, audio, OCR and realtime sessions honour the same choice.
 - A member on *"My own credits"* with no personal plan or PAYG is refused their
@@ -145,7 +191,7 @@ the request path (about 30 seconds) that the dashboard refreshes immediately, so
 if the very first request after switching still bills the old source, wait a
 moment and retry.
 
-### Members and quotas
+## Members and quotas
 
 - **Unlimited members.** There is deliberately no seat cap: the shared pool is
   the real limit, which is what makes "add whoever you need" safe.
@@ -159,9 +205,9 @@ moment and retry.
 - Removing a member zeroes their remaining quota but keeps their record, so the
   audit trail of who spent what survives. Re-admitting them restores a share.
 
-### Pacing on a team
+## Pacing on a team
 
-Team plans use the same two pacing windows as individual plans — a **rolling
+Team plans use the same two pacing windows as personal plans — a **rolling
 weekly budget** and a **per-5-hour session window** (5% of the weekly budget) —
 and they apply **per member**, not to the team as a whole.
 
@@ -172,20 +218,19 @@ and they apply **per member**, not to the team as a whole.
 - An admin-assigned quota raises that member's pacing ceiling. Assigning credits
   never leaves a member blocked by a window sized for the plan's smaller default.
 
-### Buying team credits
+## Buying team credits
 
 On top of the plan's allowance, a team can buy **pay-as-you-go credits** for its
 own pool from the team page (card or QR), either for the whole team or earmarked
 for one member. Team PAYG **never expires** — it is not reset by a renewal, and
 it survives the plan ending.
 
-- Team PAYG is available when the team has its own pool (team-funded). An
-  owner-funded team has no pool to top up; add credit to your personal balance
-  instead, which the team already spends.
+- Team PAYG needs a team pool, so the team must have had a team plan. A brand-new
+  team with no plan cannot spend and has nothing to top up; buy the plan first.
 - Spending order is the same as everywhere: the plan's allowance first, then the
   purchased credit.
 
-### When a plan ends
+## When a team plan ends
 
 **Team plans do not renew automatically.** Both payment rails are one-shot
 payments, so when the purchased period ends:
@@ -193,10 +238,17 @@ payments, so when the purchased period ends:
 1. The plan **expires**. The plan's remaining allowance and every member's
    remaining quota are cleared; those credits were backed by a period that no
    longer exists.
-2. **Purchased team PAYG is kept.** It never expires, so a team holding purchased
-   credit keeps spending that even after the plan ends.
-3. The team **stops being funded by the plan**. Members fall back to their own
-   billing, and the admin must **buy a plan again** to restore team credit.
+2. **The owner's transferred credit comes back.** The unspent part of what the
+   owner moved in when they bought the team plan returns to them as **personal
+   credit**.
+3. **The owner's old personal plan comes back** for whatever remains of its
+   original period. If that period has already ended, they fall back to Free.
+4. **Other members fall back to their own plans.** Their features and models
+   drop to their personal plan (Free, if that is what they hold).
+5. **Team-purchased PAYG is kept.** It is a separate balance, never expires, and
+   is not part of the owner's transfer.
+6. The team **stops being funded by the plan**. The admin must **buy a plan
+   again** to restore team credit.
 
 This is intentional: it mirrors an individual plan falling back to Free. It is
 also why an expired team cannot be renewed for free — a renewal only rolls an
@@ -206,27 +258,25 @@ If the admin **renews early**, unused plan credit is **carried forward**: the ne
 period's allowance plus whatever was left of the old one. Renewing does not throw
 away credits you already paid for.
 
-### Transferring a personal plan into a team
+## Removing the team plan or deleting the team
 
-A team owner with an active individual plan can use **"Use your current plan with
-this team"** on the team page. That transfers the remaining plan credits (with
-their original expiry) and any PAYG into the team, and the personal subscription
-stops. This is an explicit, one-time action — creating a team never does it for
-you, and neither does buying a team plan.
+The owner can remove the team plan or delete the team from its page.
 
-### Deleting a team
+- **Removing the team plan** ends the team's plan immediately. The return rule
+  above applies: the unspent part of the owner's transferred credit returns as
+  personal credit, and the owner's old personal plan is restored until its
+  original end date (Free if it already ended).
+- **Deleting a team** is a soft delete: the team disappears from every dashboard,
+  all seats are revoked, and join links and pending invites stop working, but
+  invoices and payment records are retained for accounting. The same return rule
+  applies to the owner.
+- **Only credit the owner brought in is returned.** The return is capped by what
+  is still unspent in the pool and by what was transferred in the first place.
+  Credit the team bought for itself is a separate balance and is not part of that
+  transfer.
+- Members lose their seats and their team features immediately.
 
-The team owner can delete a team from its page. Deletion is a **soft delete**:
-the team disappears from every dashboard, all seats are revoked, and join links
-and pending invites stop working, but invoices and payment records are retained
-for accounting.
-
-- For a **team-funded** team, any credits left in the pool are returned to the
-  owner as **permanent PAYG**.
-- For an **owner-funded** team there is nothing to return — those credits were
-  always the owner's.
-
-### Joining a team
+## Joining a team
 
 Teams are joined in one of two ways:
 
@@ -265,11 +315,12 @@ Notes:
   needs the plan.
 - Basic deliberately keeps **API access off** (every other feature is on with
   Basic).
-- **Team tiers ship with every feature on**, like Pro and above.
-- A member's *effective* entitlements follow the credits that are paying. On
-  "My own credits" they use their **own** plan's feature set; on "My team's
-  credits" they use the team's. A member with no personal plan who switches to
-  personal billing gets the team features removed until they add credit.
+- **Team tiers ship with every feature on**, because they sit above Max on the
+  ladder and inherit its features.
+- **A member's effective entitlements are personal OR team, not whoever pays.**
+  A Free user on a team with a live plan gets the team features and models even
+  on personal billing; their personal balance is charged, not their
+  entitlements.
 - Enterprise (coming soon) turns all features on with negotiated limits.
 - Gating is soft in the UI (a locked feature shows you an "upgrade required"
   note instead of disappearing) but enforced for anything that runs on Rayu's
@@ -281,9 +332,11 @@ With a Rayu account on **Basic, Pro, Plus, Max, or any team tier**, you get the
 hosted model catalog — the models Rayu hosts for you, billed in credits. The Free
 plan has no hosted models (BYOK only).
 
-A team seat inherits the model catalog from whoever is paying for that member's
-requests: the team's plan while they use team credits, their own plan while they
-use personal credits.
+Model access follows the same inheritance rule: a model available on a lower
+tier is available on every tier above it. A team seat gets the **team plan's
+models**, even if the member is on Free, and even when the member chose personal
+billing — the model catalog is the union of their personal plan and the team
+plan.
 
 Credit cost is computed per token bucket:
 `credits = (input·rIn + output·rOut + cacheRead·rRead + cacheWrite·rWrite) / 1,000,000`
@@ -342,8 +395,11 @@ Beyond your plan allowance, you can buy **pay-as-you-go (PAYG) credits**:
 
 Your personal PAYG and a team's PAYG are **separate balances**: personal top-ups
 fund your own requests, team top-ups fund the team's pool. A member on "My own
-credits" spends their personal PAYG; on "My team's credits" they spend the
-pool.
+credits" spends their personal PAYG; on "My team's credits" they spend the pool.
+The one exception is the team owner's transfer: when the owner buys a team plan,
+their personal PAYG moves into the team pool, and the unspent part comes back as
+personal credit if the team plan is removed, the team is deleted, or the plan
+expires.
 
 How money is spent, per request:
 
@@ -358,9 +414,10 @@ How money is spent, per request:
 
 Two important properties:
 
-- **The two balances never merge.** Plan credits reset with your billing
-  period; PAYG credits are permanent. They are tracked separately and drawn in
-  the order above.
+- **The two balances never merge within an account.** Plan credits reset with
+  your billing period; PAYG credits are permanent. They are tracked separately
+  and drawn in the order above. (The owner's team-plan transfer is a move
+  between accounts, not a merge of the plan and PAYG wallets.)
 - **Pacing still applies.** The weekly and 5-hour windows gate the *rate* of
   hosted spending even when your balances are healthy; that is a pace, not a
   budget. See [Credits & limits](./19-credits-and-limits.md).
@@ -390,15 +447,17 @@ their account.
 
 | Question | Answer |
 |---|---|
-| Does creating a team charge me? | No. It is free, and it moves no credits. |
-| Does it cancel my personal plan? | No. Owner-funded teams simply spend your balance. |
+| Does creating a team charge me? | No. It is free, and it grants no credit either. |
+| Can the team spend before it has a team plan? | No. A team-billed request is refused with `team_plan_required` until the admin buys a team plan. |
+| Does buying a team plan cancel my personal plan? | It puts it aside. Its unspent credit and your PAYG move into the team pool, and the old plan comes back if the team plan goes away. |
 | How many members can I add? | Unlimited — the pool is the limit. |
 | Do team plans auto-renew? | No. When the period ends the plan expires and the admin buys again. |
-| Do I lose credits when it ends? | Plan credits yes; purchased team PAYG no, it never expires. |
+| Do I lose credits when it ends? | The team plan's allowance is gone, but the unspent part of what the owner transferred comes back as personal credit. Team-bought PAYG is a separate balance. |
 | Do I lose credits when I renew early? | No — unused plan credit carries into the new period. |
 | If I have my own plan and a team seat, who pays? | Your choice, per member, on the team page. Default is the team. |
 | Can my admin choose that for me? | No. It is self-service, like your own plan. |
-| What happens to team credits if the team is deleted? | A team-funded pool is returned to the owner as permanent PAYG. |
+| Do I keep team features if I pay personally? | Yes. Entitlements are personal OR team; only the credit comes from you. |
+| What happens to the owner's credit if the team is deleted? | The unspent part of the transferred credit returns as personal credit, and the owner's old personal plan comes back. |
 | Can a person buy a team plan for themselves? | No — team plans are bought for a team from its dashboard. |
 
 ## See also

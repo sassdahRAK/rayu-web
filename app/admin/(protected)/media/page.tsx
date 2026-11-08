@@ -41,7 +41,6 @@ import {
 import { notifyGatewayConfigChanged } from '@/lib/gatewayNotify'
 import { useAdmin } from '../../AdminProvider'
 import {
-  ADMIN_PLAN_CODES,
   ImageModel,
   MAX_COST_MICRO_CENTS,
   MAX_DURATION_SECONDS,
@@ -58,6 +57,7 @@ import {
   VideoModelCapability,
   VIDEO_RESOLUTIONS,
   VideoResolution,
+  readPlanList,
 } from '../../types'
 import {
   IMAGE_TEST_COST_NOTE,
@@ -332,6 +332,8 @@ export default function MediaPage() {
   const [providers, setProviders] = useState<Provider[]>([])
   const [images, setImages] = useState<ImageModel[]>([])
   const [videos, setVideos] = useState<VideoModel[]>([])
+  /** Plan codes for the "Allowed Plans" picker, derived from the plan catalogue. */
+  const [planCodes, setPlanCodes] = useState<string[]>([])
   const [loaded, setLoaded] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [msg, setMsg] = useState<Record<string, string>>({})
@@ -346,10 +348,11 @@ export default function MediaPage() {
   const [testResult, setTestResult] = useState<{ kind: 'image' | 'video'; result: ProviderTestResult } | null>(null)
 
   const refresh = useCallback(async () => {
-    const [pRes, iRes, vRes] = await Promise.all([
+    const [pRes, iRes, vRes, plRes] = await Promise.all([
       apiFetch('/admin/providers'),
       apiFetch('/admin/image-models'),
       apiFetch('/admin/video-models'),
+      apiFetch('/admin/plans'),
     ])
     const errors: string[] = []
     if (pRes.ok) setProviders((await pRes.json()) as Provider[])
@@ -358,6 +361,17 @@ export default function MediaPage() {
     else errors.push(`image models: ${await errorText(iRes)}`)
     if (vRes.ok) setVideos((await vRes.json()) as VideoModel[])
     else errors.push(`video models: ${await errorText(vRes)}`)
+    if (plRes.ok) {
+      const plans = readPlanList(await plRes.json())
+      plans.sort((a, b) => {
+        const aTier = Number.isFinite(a.tier)
+        const bTier = Number.isFinite(b.tier)
+        if (aTier && bTier) return a.tier - b.tier
+        if (aTier !== bTier) return aTier ? -1 : 1
+        return a.priceCents - b.priceCents
+      })
+      setPlanCodes(plans.map((p) => p.code))
+    }
     setLoadError(errors.length ? `Failed to load ${errors.join(' / ')}` : '')
     setLoaded(true)
   }, [apiFetch])
@@ -540,6 +554,7 @@ export default function MediaPage() {
           apiFetch={apiFetch}
           state={imageDialog}
           providers={imageProviders}
+          planCodes={planCodes}
           onClose={() => setImageDialog(null)}
           onSaved={async (what) => {
             setImageDialog(null)
@@ -553,6 +568,7 @@ export default function MediaPage() {
           apiFetch={apiFetch}
           state={videoDialog}
           providers={videoProviders}
+          planCodes={planCodes}
           onClose={() => setVideoDialog(null)}
           onSaved={async (what) => {
             setVideoDialog(null)
@@ -674,16 +690,19 @@ function PlanScopeChips({ codes }: { codes: string[] | null | undefined }) {
 
 function PlanScopeField({
   value,
+  codes,
   onChange,
 }: {
   value: string[]
+  /** Every plan code, in ladder order, read from GET /admin/plans. */
+  codes: string[]
   onChange: (next: string[]) => void
 }) {
   return (
     <div>
       <span className="admin-field-label">Allowed Plans (empty = every plan)</span>
       <div className="flex items-center gap-2 flex-wrap mt-1">
-        {ADMIN_PLAN_CODES.map((code) => {
+        {codes.map((code) => {
           const on = value.includes(code)
           return (
             <button
@@ -1320,12 +1339,14 @@ function ImageModelDialog({
   apiFetch,
   state,
   providers,
+  planCodes,
   onClose,
   onSaved,
 }: {
   apiFetch: (path: string, init?: RequestInit) => Promise<Response>
   state: { draft: ImageDraft; editing: ImageModel | null }
   providers: Provider[]
+  planCodes: string[]
   onClose: () => void
   onSaved: (what: string) => Promise<void>
 }) {
@@ -1473,7 +1494,11 @@ function ImageModelDialog({
         </div>
 
         <ParamsField value={draft.defaultParams} error={errs.defaultParams} onChange={(v) => patch({ defaultParams: v })} />
-        <PlanScopeField value={draft.allowedPlanCodes} onChange={(v) => patch({ allowedPlanCodes: v })} />
+        <PlanScopeField
+          value={draft.allowedPlanCodes}
+          codes={planCodes}
+          onChange={(v) => patch({ allowedPlanCodes: v })}
+        />
 
         <label className="flex items-center gap-2 cursor-pointer font-sans text-xs text-slate-300">
           <input
@@ -1558,12 +1583,14 @@ function VideoModelDialog({
   apiFetch,
   state,
   providers,
+  planCodes,
   onClose,
   onSaved,
 }: {
   apiFetch: (path: string, init?: RequestInit) => Promise<Response>
   state: { draft: VideoDraft; editing: VideoModel | null }
   providers: Provider[]
+  planCodes: string[]
   onClose: () => void
   onSaved: (what: string) => Promise<void>
 }) {
@@ -1783,7 +1810,11 @@ function VideoModelDialog({
           />
         </div>
 
-        <PlanScopeField value={draft.allowedPlanCodes} onChange={(v) => patch({ allowedPlanCodes: v })} />
+        <PlanScopeField
+          value={draft.allowedPlanCodes}
+          codes={planCodes}
+          onChange={(v) => patch({ allowedPlanCodes: v })}
+        />
 
         <label className="flex items-center gap-2 cursor-pointer font-sans text-xs text-slate-300">
           <input

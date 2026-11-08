@@ -273,14 +273,6 @@ export default function OverviewPage() {
             borderHover: 'hover:border-[rgba(54,197,255,0.4)]',
           },
           {
-            href: '/admin/team-plans',
-            label: 'Team Plans',
-            desc: 'Shared Pool Tiers',
-            icon: Users,
-            color: 'text-[#7cc4ff]',
-            borderHover: 'hover:border-[rgba(124,196,255,0.4)]',
-          },
-          {
             href: '/admin/promo-codes',
             label: 'Promo Codes',
             desc: 'Campaign Discounts',

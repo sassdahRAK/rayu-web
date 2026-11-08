@@ -18,7 +18,7 @@ import {
 } from '@/components/admin/ui'
 import { useAdmin } from '../../AdminProvider'
 import { saveBlob } from '@/lib/download'
-import { AdminUser, PlanAdminView, USER_SORTS, UserList } from '../../types'
+import { AdminUser, USER_SORTS, UserList, readPlanList } from '../../types'
 import {
   Search,
   Download,
@@ -86,10 +86,7 @@ export default function UsersPage() {
     if (!token) return
     void (async () => {
       const res = await apiFetch('/admin/plans')
-      if (res.ok) {
-        const body = (await res.json()) as { plans: PlanAdminView[] }
-        setPlanCodes(body.plans.map((p) => p.code))
-      }
+      if (res.ok) setPlanCodes(readPlanList(await res.json()).map((p) => p.code))
     })()
   }, [apiFetch, token])
 

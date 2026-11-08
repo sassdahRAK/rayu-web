@@ -1,14 +1,25 @@
 'use client'
 
+/**
+ * The single subscription-ladder editor.
+ *
+ * One `plans` table backs both audiences (personal and team), so there is one
+ * editor: pick a tier on the left, edit it on the right. The backend owns the
+ * ladder order (`tier`), the audience flag (`isTeamPlan`) and which features a
+ * tier inherits from the one below (`inheritedFrom`). Inherited features are
+ * shown read-only with a "from <tier>" label; the backend refuses a save that
+ * would disable one, and any such 400 is surfaced verbatim next to the plan.
+ *
+ * Old backends that predate the ladder still load: `readPlansResponse` falls
+ * back to price order and shows every toggle as editable.
+ */
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Badge,
   CardSkeleton,
   EmptyState,
   Field,
-  Panel,
   SectionHeader,
-  TableScroll,
   errorText,
   usd,
 } from '@/components/admin/ui'
@@ -21,30 +32,51 @@ import {
   FeatureEntitlement,
   PlanAdminView,
   PlanBenefitView,
+  PlanLimitsView,
   PlanModelOption,
-  PlansResponse,
+  planBenefits,
+  readPlansResponse,
 } from '../../types'
 import {
   CreditCard,
   Sparkles,
-  ShieldCheck,
   Layers,
-  Settings2,
   ChevronDown,
   ChevronUp,
   Check,
   Plus,
-  AlertTriangle,
   TrendingUp,
   Coins,
-  DollarSign,
-  Activity,
-  Zap,
-  CheckCircle2,
-  Info,
   Globe,
   Trash2,
+  Lock,
 } from 'lucide-react'
+
+/** Ladder order, with a price fallback for a backend that predates `tier`. */
+function comparePlans(a: PlanAdminView, b: PlanAdminView): number {
+  const aTier = Number.isFinite(a.tier)
+  const bTier = Number.isFinite(b.tier)
+  if (aTier && bTier) return a.tier - b.tier
+  if (aTier !== bTier) return aTier ? -1 : 1
+  return a.priceCents - b.priceCents
+}
+
+/** The lower tier a hosted model comes from, if this plan inherits it. */
+function inheritedModelFrom(
+  plan: PlanAdminView,
+  modelCode: string,
+  plans: PlanAdminView[],
+): PlanAdminView | null {
+  if (!Number.isFinite(plan.tier)) return null
+  let best: PlanAdminView | null = null
+  for (const other of plans) {
+    if (other.code === plan.code) continue
+    if (!Number.isFinite(other.tier) || other.tier >= plan.tier) continue
+    if (!other.models.includes(modelCode)) continue
+    if (!best || other.tier > best.tier) best = other
+  }
+  return best
+}
 
 export default function PlansAndCreditsPage() {
   const { apiFetch, token } = useAdmin()
@@ -55,27 +87,33 @@ export default function PlansAndCreditsPage() {
   const [proj, setProj] = useState<CreditProjection | null>(null)
   const [msg, setMsg] = useState<Record<string, string>>({})
   const [savingCode, setSavingCode] = useState<string | null>(null)
+  const [selectedCode, setSelectedCode] = useState<string | null>(null)
   const [showGlobals, setShowGlobals] = useState(false)
   const [loaded, setLoaded] = useState(false)
 
-  const reload = useCallback(async (reason: ConfigChangeReason = 'manual') => {
-    await notifyGatewayConfigChanged(token, reason)
+  const reload = useCallback(
+    async (reason: ConfigChangeReason = 'manual') => {
+      await notifyGatewayConfigChanged(token, reason)
 
-    const [pr, sr, cp] = await Promise.all([
-      apiFetch('/admin/plans'),
-      apiFetch('/admin/credit-settings'),
-      apiFetch('/admin/credit-projection'),
-    ])
-    if (pr.ok) {
-      const data = (await pr.json()) as PlansResponse
-      setCatalog(data.catalog)
-      setModels(data.models)
-      setPlans(data.plans)
-    }
-    if (sr.ok) setSettings((await sr.json()) as AppSettings)
-    if (cp.ok) setProj((await cp.json()) as CreditProjection)
-    setLoaded(true)
-  }, [apiFetch, token])
+      const [pr, sr, cp] = await Promise.all([
+        apiFetch('/admin/plans'),
+        apiFetch('/admin/credit-settings'),
+        apiFetch('/admin/credit-projection'),
+      ])
+      if (pr.ok) {
+        const data = readPlansResponse(await pr.json())
+        data.plans.sort(comparePlans)
+        setCatalog(data.catalog)
+        setModels(data.models)
+        setPlans(data.plans)
+        setSelectedCode((current) => current ?? data.plans[0]?.code ?? null)
+      }
+      if (sr.ok) setSettings((await sr.json()) as AppSettings)
+      if (cp.ok) setProj((await cp.json()) as CreditProjection)
+      setLoaded(true)
+    },
+    [apiFetch, token],
+  )
 
   useEffect(() => {
     if (token) void reload()
@@ -84,10 +122,26 @@ export default function PlansAndCreditsPage() {
   function patchPlan(code: string, patch: Partial<PlanAdminView>) {
     setPlans((prev) => prev.map((p) => (p.code === code ? { ...p, ...patch } : p)))
   }
+  function patchLimits(code: string, patch: Partial<PlanLimitsView>) {
+    setPlans((prev) =>
+      prev.map((p) => (p.code === code ? { ...p, limits: { ...p.limits, ...patch } } : p)),
+    )
+  }
   function patchFeature(code: string, key: string, patch: Partial<FeatureEntitlement>) {
     setPlans((prev) =>
       prev.map((p) =>
-        p.code === code ? { ...p, features: { ...p.features, [key]: { ...p.features[key], ...patch } } } : p,
+        p.code !== code
+          ? p
+          : {
+              ...p,
+              limits: {
+                ...p.limits,
+                features: {
+                  ...p.limits.features,
+                  [key]: { ...(p.limits.features?.[key] ?? { enabled: false, limit: null }), ...patch },
+                },
+              },
+            },
       ),
     )
   }
@@ -98,9 +152,11 @@ export default function PlansAndCreditsPage() {
           ? p
           : {
               ...p,
-              allowedModelCodes: on
-                ? [...p.allowedModelCodes, modelCode]
-                : p.allowedModelCodes.filter((c) => c !== modelCode),
+              models: on
+                ? p.models.includes(modelCode)
+                  ? p.models
+                  : [...p.models, modelCode]
+                : p.models.filter((c) => c !== modelCode),
             },
       ),
     )
@@ -111,23 +167,30 @@ export default function PlansAndCreditsPage() {
   function patchBenefit(code: string, index: number, patch: Partial<PlanBenefitView>) {
     setPlans((prev) =>
       prev.map((p) =>
-        p.code === code
-          ? { ...p, benefits: (p.benefits ?? []).map((b, i) => (i === index ? { ...b, ...patch } : b)) }
-          : p,
+        p.code !== code
+          ? p
+          : {
+              ...p,
+              benefits: planBenefits(p.benefits).map((b, i) => (i === index ? { ...b, ...patch } : b)),
+            },
       ),
     )
   }
   function addBenefit(code: string) {
     setPlans((prev) =>
       prev.map((p) =>
-        p.code === code ? { ...p, benefits: [...(p.benefits ?? []), { text: '', included: true }] } : p,
+        p.code !== code
+          ? p
+          : { ...p, benefits: [...planBenefits(p.benefits), { text: '', included: true }] },
       ),
     )
   }
   function removeBenefit(code: string, index: number) {
     setPlans((prev) =>
       prev.map((p) =>
-        p.code === code ? { ...p, benefits: (p.benefits ?? []).filter((_, i) => i !== index) } : p,
+        p.code !== code
+          ? p
+          : { ...p, benefits: planBenefits(p.benefits).filter((_, i) => i !== index) },
       ),
     )
   }
@@ -135,7 +198,7 @@ export default function PlansAndCreditsPage() {
     setPlans((prev) =>
       prev.map((p) => {
         if (p.code !== code) return p
-        const list = [...(p.benefits ?? [])]
+        const list = planBenefits(p.benefits)
         const target = index + dir
         if (target < 0 || target >= list.length) return p
         ;[list[index], list[target]] = [list[target], list[index]]
@@ -148,21 +211,25 @@ export default function PlansAndCreditsPage() {
     setSavingCode(plan.code)
     setMsg((m) => ({ ...m, [plan.code]: '' }))
     try {
+      const body: Record<string, unknown> = {
+        name: plan.name,
+        priceCents: plan.priceCents,
+        availability: plan.availability,
+        maxDailyTurns: plan.limits.maxDailyTurns ?? null,
+        creditsPerPeriod: plan.limits.creditsPerPeriod ?? null,
+        creditsPerWeek: plan.limits.creditsPerWeek ?? null,
+        creditsPer5hPercent: plan.limits.creditsPer5hPercent ?? null,
+        topUpEnabled: plan.limits.topUpEnabled ?? false,
+        features: plan.limits.features ?? {},
+        description: plan.description ?? undefined,
+        benefits: planBenefits(plan.benefits),
+      }
+      // Seat quota is a team-tier concept; never send it for a personal tier.
+      if (plan.isTeamPlan) body.seatCredits = plan.seatCredits ?? 0
+
       const res = await apiFetch(`/admin/plans/${plan.code}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          name: plan.name,
-          priceCents: plan.priceCents,
-          availability: plan.availability,
-          maxDailyTurns: plan.maxDailyTurns,
-          creditsPerPeriod: plan.creditsPerPeriod,
-          creditsPerWeek: plan.creditsPerWeek,
-          creditsPer5hPercent: plan.creditsPer5hPercent,
-          topUpEnabled: plan.topUpEnabled,
-          features: plan.features,
-          description: plan.description ?? undefined,
-          benefits: plan.benefits ?? undefined,
-        }),
+        body: JSON.stringify(body),
       })
       if (!res.ok) {
         const detail = await errorText(res)
@@ -171,7 +238,7 @@ export default function PlansAndCreditsPage() {
       }
       const access = await apiFetch(`/admin/plans/${plan.code}/models`, {
         method: 'PUT',
-        body: JSON.stringify({ modelCodes: plan.allowedModelCodes }),
+        body: JSON.stringify({ modelCodes: plan.models }),
       })
       if (!access.ok) {
         const detail = await errorText(access)
@@ -245,423 +312,564 @@ export default function PlansAndCreditsPage() {
     ? Math.ceil((settings.minTopupCents / 100) * settings.creditsPerDollar)
     : 0
 
+  const selected = plans.find((p) => p.code === selectedCode) ?? plans[0] ?? null
+  const selectedBenefits = selected ? planBenefits(selected.benefits) : []
+  const sessionWindowCredits = (() => {
+    if (!selected) return null
+    const week = selected.limits.creditsPerWeek
+    const pct = selected.limits.creditsPer5hPercent
+    if (week == null || pct == null || week <= 0 || pct <= 0) return null
+    const derived = Math.floor((week * pct) / 100)
+    return derived > 0 ? derived : null
+  })()
+
   return (
     <div className="space-y-8">
       <SectionHeader
         title="Plans & Credits"
-        subtitle="Configure customer subscription tiers, monthly allowances, feature flags, and hosted model access privileges."
+        subtitle="One subscription ladder for personal and team tiers. Each tier inherits the features and model access of the tier below it."
       />
 
-      {/* 1. PLANS LIST */}
-      <div className="flex flex-col gap-6">
-        {plans.map((plan) => (
-          <div
-            key={plan.code}
-            className="rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md p-6 space-y-6 relative overflow-hidden shadow-sm"
-          >
-            {/* Plan Header */}
-            <div className="flex items-center justify-between gap-4 flex-wrap pb-4 border-b border-white/[0.08]">
-              <div className="flex items-center gap-3.5 flex-wrap">
-                <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-emerald-500/10 text-[var(--green)] border border-emerald-500/30 font-mono">
-                  <CreditCard className="w-5 h-5" />
+      {/* 1. TIER LADDER */}
+      <div className="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-6 items-start">
+        <aside className="space-y-1.5 lg:sticky lg:top-4">
+          <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[var(--muted)] px-1 mb-2">
+            Tier ladder
+          </div>
+          {plans.length === 0 && (
+            <EmptyState>No plans found. They are seeded on backend boot.</EmptyState>
+          )}
+          {plans.map((plan) => {
+            const active = plan.code === selected?.code
+            return (
+              <button
+                key={plan.code}
+                type="button"
+                onClick={() => setSelectedCode(plan.code)}
+                className={`w-full text-left px-3.5 py-3 rounded-xl border transition-colors ${
+                  active
+                    ? 'bg-emerald-500/10 border-emerald-500/40 shadow-[0_0_12px_rgba(0,255,136,0.08)]'
+                    : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.06]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-white truncate font-sans">
+                    {plan.name}
+                  </span>
+                  <Badge tone={plan.isTeamPlan ? 'info' : 'default'}>
+                    {plan.isTeamPlan ? 'Team' : 'Personal'}
+                  </Badge>
                 </div>
+                <div className="flex items-center justify-between gap-2 mt-1 font-mono text-[11px] text-slate-400">
+                  <span>{usd(plan.priceCents)}/mo</span>
+                  <span className="text-slate-500">
+                    {Number.isFinite(plan.tier) ? `T${plan.tier} · ${plan.code}` : plan.code}
+                  </span>
+                </div>
+              </button>
+            )
+          })}
+        </aside>
+
+        <div className="min-w-0">
+          {!selected ? (
+            <EmptyState>Select a tier to edit.</EmptyState>
+          ) : (
+            <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md p-6 space-y-6 relative overflow-hidden shadow-sm">
+              {/* Plan Header */}
+              <div className="flex items-center justify-between gap-4 flex-wrap pb-4 border-b border-white/[0.08]">
+                <div className="flex items-center gap-3.5 flex-wrap">
+                  <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-emerald-500/10 text-[var(--green)] border border-emerald-500/30 font-mono">
+                    <CreditCard className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <h3 className="text-xl font-bold text-white font-sans tracking-tight m-0">
+                        {selected.name}
+                      </h3>
+                      <span className="text-xs font-mono px-2.5 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-300">
+                        {selected.code}
+                      </span>
+                      <Badge tone={selected.isTeamPlan ? 'info' : 'default'}>
+                        {selected.isTeamPlan ? 'Team tier' : 'Personal tier'}
+                      </Badge>
+                      {Number.isFinite(selected.tier) && (
+                        <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-400">
+                          Tier {selected.tier}
+                        </span>
+                      )}
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium border ${
+                          selected.availability === 'active'
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : selected.availability === 'retired'
+                              ? 'bg-white/5 text-slate-400 border-white/10'
+                              : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                        }`}
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                        <span>{selected.availability}</span>
+                      </span>
+                    </div>
+                    <div className="text-xs text-slate-400 font-mono mt-1">
+                      {usd(selected.priceCents)}/month ·{' '}
+                      {selected.limits.creditsPerPeriod
+                        ? `${selected.limits.creditsPerPeriod.toLocaleString()} credits / month`
+                        : selected.code === 'free'
+                          ? 'No monthly credits'
+                          : 'Unlimited quota'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 ml-auto">
+                  <button
+                    className="btn-primary inline-flex items-center gap-2 text-xs py-2 px-4"
+                    disabled={savingCode === selected.code}
+                    onClick={() => void savePlan(selected)}
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    <span>{savingCode === selected.code ? 'Saving…' : 'Save Tier'}</span>
+                  </button>
+                </div>
+              </div>
+
+              {msg[selected.code] && (
                 <div>
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h3 className="text-xl font-bold text-white font-sans tracking-tight m-0">
-                      {plan.name}
-                    </h3>
-                    <span className="text-xs font-mono px-2.5 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-300">
-                      {plan.code}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium border ${
-                        plan.availability === 'active'
-                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
-                          : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
-                      }`}
-                    >
-                      <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                      <span>{plan.availability}</span>
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-400 font-mono mt-1">
-                    {usd(plan.priceCents)}/month ·{' '}
-                    {plan.creditsPerPeriod
-                      ? `${plan.creditsPerPeriod.toLocaleString()} credits / month`
-                      : // On Free, an empty allowance means "no monthly credit", not
-                        // "unlimited": free users are BYOK-only until one is set.
-                        plan.code === 'free'
-                        ? 'No monthly credits'
-                        : 'Unlimited quota'}
-                  </div>
+                  <span
+                    className={`text-xs font-mono px-2.5 py-1 rounded-md border ${
+                      msg[selected.code].startsWith('Error') || msg[selected.code].includes('failed')
+                        ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
+                        : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
+                    }`}
+                  >
+                    {msg[selected.code]}
+                  </span>
                 </div>
-              </div>
+              )}
 
-              <div className="flex items-center gap-3 ml-auto">
-                <button
-                  className="btn-primary inline-flex items-center gap-2 text-xs py-2 px-4"
-                  disabled={savingCode === plan.code}
-                  onClick={() => savePlan(plan)}
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  <span>{savingCode === plan.code ? 'Saving…' : 'Save Plan'}</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Plan Configuration Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-              <Field label="Price ($/mo)">
-                <input
-                  type="number"
-                  min={0}
-                  className="admin-input w-full font-mono text-sm"
-                  value={(plan.priceCents / 100).toString()}
-                  onChange={(e) =>
-                    patchPlan(plan.code, { priceCents: Math.max(0, Math.round(Number(e.target.value) * 100)) })
-                  }
-                />
-              </Field>
-
-              <Field label="Availability">
-                <select
-                  className="admin-select w-full text-sm"
-                  value={plan.availability}
-                  onChange={(e) =>
-                    patchPlan(plan.code, { availability: e.target.value as PlanAdminView['availability'] })
-                  }
-                >
-                  <option value="active">active (live in billing)</option>
-                  <option value="coming_soon">coming_soon (hidden)</option>
-                </select>
-              </Field>
-
-
-              <Field label="Max Daily Turns">
-                <input
-                  type="number"
-                  min={0}
-                  placeholder="∞"
-                  className="admin-input w-full font-mono text-sm"
-                  value={plan.maxDailyTurns ?? ''}
-                  onChange={(e) =>
-                    patchPlan(plan.code, {
-                      maxDailyTurns: e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))),
-                    })
-                  }
-                />
-              </Field>
-
-              <Field label="Credits / 30 Days">
-                <input
-                  type="number"
-                  min={0}
-                  placeholder={plan.code === 'free' ? 'No monthly credits (—)' : 'Unlimited (—)'}
-                  className="admin-input w-full font-mono text-sm"
-                  value={plan.creditsPerPeriod ?? ''}
-                  onChange={(e) =>
-                    patchPlan(plan.code, {
-                      creditsPerPeriod:
-                        e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))),
-                    })
-                  }
-                />
-                {plan.creditsPerPeriod != null && tokensPerCredit > 0 && (
-                  <div className="text-[11px] font-mono text-emerald-400 mt-1">
-                    ≈ {(plan.creditsPerPeriod * tokensPerCredit).toLocaleString()} baseline tokens
-                  </div>
-                )}
-                {plan.code === 'free' && (
-                  <div className="text-[11px] font-mono text-slate-400 mt-1 leading-snug">
-                    Given to every Free user each month and reset on renewal — unused credit
-                    expires, exactly like a paid period. Leave empty for BYOK-only.
-                  </div>
-                )}
-              </Field>
-
-              <Field label="Weekly Pacing Cap">
-                <input
-                  type="number"
-                  min={0}
-                  placeholder="Not paced (—)"
-                  className="admin-input w-full font-mono text-sm"
-                  value={plan.creditsPerWeek ?? ''}
-                  onChange={(e) =>
-                    patchPlan(plan.code, {
-                      creditsPerWeek:
-                        e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))),
-                    })
-                  }
-                />
-                <div className="text-[11px] font-mono text-[var(--muted)] mt-1">
-                  Credits released per week. Empty = no weekly window.
-                </div>
-              </Field>
-
-              {/*
-                A PERCENTAGE, not an amount, and the helper below shows what it
-                resolves to. Storing the amount separately is what let the two drift
-                apart: raising the weekly cap left the session window where it was,
-                silently changing the share of the week a user could spend in one
-                sitting.
-              */}
-              <Field label="Session Window (% of week)">
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  placeholder="Not paced (—)"
-                  className="admin-input w-full font-mono text-sm"
-                  value={plan.creditsPer5hPercent ?? ''}
-                  onChange={(e) =>
-                    patchPlan(plan.code, {
-                      creditsPer5hPercent:
-                        e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))),
-                    })
-                  }
-                />
-                <div className="text-[11px] font-mono text-[var(--muted)] mt-1">
-                  {plan.creditsPer5h != null && plan.creditsPerWeek != null
-                    ? `≈ ${plan.creditsPer5h.toLocaleString()} of ${plan.creditsPerWeek.toLocaleString()} credits per session window`
-                    : 'Empty = no session window. Cannot exceed 100% of the week.'}
-                </div>
-              </Field>
-
-              <Field label="Top-Up Purchases">
-                <label className="flex items-center gap-2 cursor-pointer h-10 text-sm font-sans text-slate-200">
+              {/* Tier Configuration Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                <Field label="Display Name">
                   <input
-                    type="checkbox"
-                    className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
-                    checked={plan.topUpEnabled}
-                    onChange={(e) => patchPlan(plan.code, { topUpEnabled: e.target.checked })}
+                    className="admin-input w-full text-sm"
+                    value={selected.name}
+                    onChange={(e) => patchPlan(selected.code, { name: e.target.value })}
                   />
-                  <span>Can purchase credits</span>
-                </label>
-              </Field>
-            </div>
+                </Field>
 
-            {/* Public Pricing Page copy */}
-            <div>
-              <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200 mb-3">
-                <Globe className="w-4 h-4 text-emerald-400" />
-                <span>Public Pricing Page</span>
-              </div>
-              <div className="space-y-4">
-                <Field label="Description">
-                  <textarea
-                    className="admin-input font-sans text-sm w-full min-h-16 resize-y"
-                    placeholder="Short marketing line shown under the plan name"
-                    maxLength={500}
-                    value={plan.description ?? ''}
-                    onChange={(e) => patchPlan(plan.code, { description: e.target.value })}
+                <Field label="Price ($/mo)">
+                  <input
+                    type="number"
+                    min={0}
+                    className="admin-input w-full font-mono text-sm"
+                    value={(selected.priceCents / 100).toString()}
+                    onChange={(e) =>
+                      patchPlan(selected.code, {
+                        priceCents: Math.max(0, Math.round(Number(e.target.value) * 100)),
+                      })
+                    }
                   />
-                  <div className="text-[10px] text-slate-500 text-right mt-0.5 font-mono">
-                    {(plan.description ?? '').length}/500
+                </Field>
+
+                <Field label="Availability">
+                  <select
+                    className="admin-select w-full text-sm"
+                    value={selected.availability}
+                    onChange={(e) => patchPlan(selected.code, { availability: e.target.value })}
+                  >
+                    <option value="active">active (live in billing)</option>
+                    <option value="coming_soon">coming_soon (hidden)</option>
+                    <option value="retired">retired (no longer sold)</option>
+                  </select>
+                </Field>
+
+                <Field label="Max Daily Turns">
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="∞"
+                    className="admin-input w-full font-mono text-sm"
+                    value={selected.limits.maxDailyTurns ?? ''}
+                    onChange={(e) =>
+                      patchLimits(selected.code, {
+                        maxDailyTurns:
+                          e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))),
+                      })
+                    }
+                  />
+                </Field>
+
+                <Field label="Credits / 30 Days">
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder={selected.code === 'free' ? 'No monthly credits (—)' : 'Unlimited (—)'}
+                    className="admin-input w-full font-mono text-sm"
+                    value={selected.limits.creditsPerPeriod ?? ''}
+                    onChange={(e) =>
+                      patchLimits(selected.code, {
+                        creditsPerPeriod:
+                          e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))),
+                      })
+                    }
+                  />
+                  {selected.limits.creditsPerPeriod != null && tokensPerCredit > 0 && (
+                    <div className="text-[11px] font-mono text-emerald-400 mt-1">
+                      ≈ {(selected.limits.creditsPerPeriod * tokensPerCredit).toLocaleString()} baseline tokens
+                    </div>
+                  )}
+                  {selected.code === 'free' && (
+                    <div className="text-[11px] font-mono text-slate-400 mt-1 leading-snug">
+                      Given to every Free user each month and reset on renewal — unused credit
+                      expires, exactly like a paid period. Leave empty for BYOK-only.
+                    </div>
+                  )}
+                </Field>
+
+                <Field label="Weekly Pacing Cap">
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="Not paced (—)"
+                    className="admin-input w-full font-mono text-sm"
+                    value={selected.limits.creditsPerWeek ?? ''}
+                    onChange={(e) =>
+                      patchLimits(selected.code, {
+                        creditsPerWeek:
+                          e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))),
+                      })
+                    }
+                  />
+                  <div className="text-[11px] font-mono text-[var(--muted)] mt-1">
+                    Credits released per week. Empty = no weekly window.
                   </div>
                 </Field>
 
-                <div>
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="admin-field-label">Benefits</span>
-                    <button
-                      type="button"
-                      className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors"
-                      onClick={() => addBenefit(plan.code)}
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>Add benefit</span>
-                    </button>
+                {/*
+                  A PERCENTAGE, not an amount, and the helper below shows what it
+                  resolves to. Storing the amount separately is what let the two drift
+                  apart: raising the weekly cap left the session window where it was,
+                  silently changing the share of the week a user could spend in one
+                  sitting.
+                */}
+                <Field label="Session Window (% of week)">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    placeholder="Not paced (—)"
+                    className="admin-input w-full font-mono text-sm"
+                    value={selected.limits.creditsPer5hPercent ?? ''}
+                    onChange={(e) =>
+                      patchLimits(selected.code, {
+                        creditsPer5hPercent:
+                          e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))),
+                      })
+                    }
+                  />
+                  <div className="text-[11px] font-mono text-[var(--muted)] mt-1">
+                    {sessionWindowCredits != null && selected.limits.creditsPerWeek != null
+                      ? `≈ ${sessionWindowCredits.toLocaleString()} of ${selected.limits.creditsPerWeek.toLocaleString()} credits per session window`
+                      : 'Empty = no session window. Cannot exceed 100% of the week.'}
                   </div>
+                </Field>
 
-                  {(plan.benefits ?? []).length === 0 ? (
-                    <div className="text-[11px] font-mono text-slate-500">
-                      No benefits — the public page falls back to its default list.
+                <Field label="Top-Up Purchases">
+                  <label className="flex items-center gap-2 cursor-pointer h-10 text-sm font-sans text-slate-200">
+                    <input
+                      type="checkbox"
+                      className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                      checked={selected.limits.topUpEnabled ?? false}
+                      onChange={(e) => patchLimits(selected.code, { topUpEnabled: e.target.checked })}
+                    />
+                    <span>Can purchase credits</span>
+                  </label>
+                </Field>
+
+                {selected.isTeamPlan && (
+                  <Field label="Seat Credits (0 = split evenly)">
+                    <input
+                      type="number"
+                      min={0}
+                      className="admin-input w-full font-mono text-sm"
+                      value={selected.seatCredits ?? 0}
+                      onChange={(e) =>
+                        patchPlan(selected.code, {
+                          seatCredits: Math.max(0, Math.round(Number(e.target.value)) || 0),
+                        })
+                      }
+                    />
+                    <div className="text-[11px] font-mono text-[var(--muted)] mt-1">
+                      A team tier only. Empty/0 → the shared pool splits evenly across seats.
                     </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {(plan.benefits ?? []).map((b, i, arr) => (
-                        <div key={i} className="flex items-center gap-2">
-                          <label
-                            className="flex items-center gap-2 cursor-pointer flex-shrink-0"
-                            title={b.included ? 'Shown as included' : 'Shown as excluded'}
-                          >
+                  </Field>
+                )}
+              </div>
+
+              {/* Public Pricing Page copy */}
+              <div>
+                <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200 mb-3">
+                  <Globe className="w-4 h-4 text-emerald-400" />
+                  <span>Public Pricing Page</span>
+                </div>
+                <div className="space-y-4">
+                  <Field label="Description">
+                    <textarea
+                      className="admin-input font-sans text-sm w-full min-h-16 resize-y"
+                      placeholder="Short marketing line shown under the plan name"
+                      maxLength={500}
+                      value={selected.description ?? ''}
+                      onChange={(e) => patchPlan(selected.code, { description: e.target.value })}
+                    />
+                    <div className="text-[10px] text-slate-500 text-right mt-0.5 font-mono">
+                      {(selected.description ?? '').length}/500
+                    </div>
+                  </Field>
+
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="admin-field-label">Benefits</span>
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors"
+                        onClick={() => addBenefit(selected.code)}
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add benefit</span>
+                      </button>
+                    </div>
+
+                    {selectedBenefits.length === 0 ? (
+                      <div className="text-[11px] font-mono text-slate-500">
+                        No benefits — the public page falls back to its default list.
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {selectedBenefits.map((b, i, arr) => (
+                          <div key={i} className="flex items-center gap-2">
+                            <label
+                              className="flex items-center gap-2 cursor-pointer flex-shrink-0"
+                              title={b.included ? 'Shown as included' : 'Shown as excluded'}
+                            >
+                              <input
+                                type="checkbox"
+                                className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                                checked={b.included}
+                                onChange={(e) => patchBenefit(selected.code, i, { included: e.target.checked })}
+                              />
+                            </label>
                             <input
-                              type="checkbox"
-                              className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
-                              checked={b.included}
-                              onChange={(e) => patchBenefit(plan.code, i, { included: e.target.checked })}
+                              className="admin-input font-sans text-sm flex-1 min-w-0"
+                              placeholder="Benefit text"
+                              maxLength={191}
+                              value={b.text}
+                              onChange={(e) => patchBenefit(selected.code, i, { text: e.target.value })}
                             />
-                          </label>
-                          <input
-                            className="admin-input font-sans text-sm flex-1 min-w-0"
-                            placeholder="Benefit text"
-                            maxLength={191}
-                            value={b.text}
-                            onChange={(e) => patchBenefit(plan.code, i, { text: e.target.value })}
-                          />
-                          <button
-                            type="button"
-                            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                            disabled={i === 0}
-                            onClick={() => moveBenefit(plan.code, i, -1)}
-                            title="Move up"
-                          >
-                            <ChevronUp className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                            disabled={i === arr.length - 1}
-                            onClick={() => moveBenefit(plan.code, i, 1)}
-                            title="Move down"
-                          >
-                            <ChevronDown className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
-                            onClick={() => removeBenefit(plan.code, i)}
-                            title="Remove benefit"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Features Entitlements */}
-            <div>
-              <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200 mb-3">
-                <Sparkles className="w-4 h-4 text-emerald-400" />
-                <span>Feature Entitlements</span>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {catalog.map((feat) => {
-                  const ent = plan.features[feat.key] ?? { enabled: false, limit: null }
-                  return (
-                    <div
-                      key={feat.key}
-                      className="p-3.5 rounded-xl border border-white/10 bg-black/40 hover:bg-black/60 transition-colors flex items-center justify-between gap-3"
-                    >
-                      <label className="flex items-center gap-2.5 cursor-pointer min-w-0 flex-1">
-                        <input
-                          type="checkbox"
-                          className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
-                          checked={ent.enabled}
-                          onChange={(e) => patchFeature(plan.code, feat.key, { enabled: e.target.checked })}
-                        />
-                        <div className="truncate">
-                          <div className="text-xs font-semibold text-slate-200 truncate" title={feat.description}>
-                            {feat.label}
+                            <button
+                              type="button"
+                              className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                              disabled={i === 0}
+                              onClick={() => moveBenefit(selected.code, i, -1)}
+                              title="Move up"
+                            >
+                              <ChevronUp className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                              disabled={i === arr.length - 1}
+                              onClick={() => moveBenefit(selected.code, i, 1)}
+                              title="Move down"
+                            >
+                              <ChevronDown className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
+                              onClick={() => removeBenefit(selected.code, i)}
+                              title="Remove benefit"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           </div>
-                          <div className="text-[11px] text-slate-400 truncate">{feat.key}</div>
-                        </div>
-                      </label>
-                      {feat.supportsLimit && (
-                        <div className="w-20 flex-shrink-0">
-                          <input
-                            type="number"
-                            min={0}
-                            placeholder="∞"
-                            className="admin-input font-mono text-xs w-full py-1 text-center"
-                            value={ent.limit ?? ''}
-                            onChange={(e) =>
-                              patchFeature(plan.code, feat.key, {
-                                limit: e.target.value === '' ? null : Math.max(0, Math.round(Number(e.target.value))),
-                              })
-                            }
-                            title="Quota limit (leave blank for unlimited)"
-                          />
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-
-            {/* Model Access Matrix */}
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-3">
-                <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200">
-                  <Layers className="w-4 h-4 text-emerald-400" />
-                  <span>Model Access ({plan.allowedModelCodes.length} of {models.length} permitted)</span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
 
-              {models.length === 0 ? (
-                <EmptyState>No hosted models found. Add models on the Providers page.</EmptyState>
-              ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                  {modelsByProvider.map(([provider, list]) => {
-                    const allOn = list.every((m) => plan.allowedModelCodes.includes(m.code))
+              {/* Features Entitlements */}
+              <div>
+                <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200 mb-3">
+                  <Sparkles className="w-4 h-4 text-emerald-400" />
+                  <span>Feature Entitlements</span>
+                </div>
+                <p className="text-[11px] font-mono text-slate-400 leading-snug mb-3">
+                  A tier inherits every feature enabled on the tier below it. Inherited
+                  toggles are locked; the backend refuses a save that disables one.
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {catalog.map((feat) => {
+                    const ent = selected.limits.features?.[feat.key] ?? { enabled: false, limit: null }
+                    const inheritedCode = selected.inheritedFrom[feat.key] ?? null
+                    const inheritedPlan = inheritedCode
+                      ? plans.find((p) => p.code === inheritedCode)
+                      : undefined
+                    const locked = Boolean(inheritedCode)
                     return (
                       <div
-                        key={provider}
-                        className="p-3.5 rounded-xl border border-white/10 bg-black/40 space-y-2.5"
+                        key={feat.key}
+                        className={`p-3.5 rounded-xl border border-white/10 bg-black/40 transition-colors flex items-center justify-between gap-3 ${
+                          locked ? 'opacity-75' : 'hover:bg-black/60'
+                        }`}
                       >
-                        <div className="flex items-center justify-between pb-2 border-b border-white/5">
-                          <span className="text-xs font-mono font-bold text-slate-200 uppercase tracking-wider">
-                            {provider}
-                          </span>
-                          <button
-                            type="button"
-                            className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors"
-                            onClick={() => {
-                              for (const m of list) toggleModel(plan.code, m.code, !allOn)
-                            }}
-                          >
-                            {allOn ? 'Disable All' : 'Enable All'}
-                          </button>
-                        </div>
-                        <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                          {list.map((m) => {
-                            const checked = plan.allowedModelCodes.includes(m.code)
-                            return (
-                              <label
-                                key={m.code}
-                                className="flex items-center gap-2 text-xs font-mono cursor-pointer py-1 px-1.5 rounded hover:bg-white/5 transition-colors"
-                              >
-                                <input
-                                  type="checkbox"
-                                  className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
-                                  checked={checked}
-                                  onChange={(e) => toggleModel(plan.code, m.code, e.target.checked)}
-                                />
-                                <span className={checked ? 'text-slate-200 font-medium' : 'text-slate-400'}>
-                                  {m.label}
-                                </span>
-                              </label>
-                            )
-                          })}
-                        </div>
+                        <label
+                          className={`flex items-center gap-2.5 min-w-0 flex-1 ${
+                            locked ? 'cursor-not-allowed' : 'cursor-pointer'
+                          }`}
+                          title={locked ? `Inherited from ${inheritedPlan?.name ?? inheritedCode}` : feat.description}
+                        >
+                          <input
+                            type="checkbox"
+                            className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                            checked={locked ? true : ent.enabled}
+                            disabled={locked}
+                            onChange={(e) => patchFeature(selected.code, feat.key, { enabled: e.target.checked })}
+                          />
+                          <div className="truncate">
+                            <div className="text-xs font-semibold text-slate-200 truncate">
+                              {feat.label}
+                            </div>
+                            <div className="text-[11px] text-slate-400 truncate">{feat.key}</div>
+                            {locked && (
+                              <div className="inline-flex items-center gap-1 text-[10px] font-mono text-[#9b8cff] truncate">
+                                <Lock className="w-2.5 h-2.5" />
+                                <span>from {inheritedPlan?.name ?? inheritedCode}</span>
+                              </div>
+                            )}
+                          </div>
+                        </label>
+                        {feat.supportsLimit && (
+                          <div className="w-20 flex-shrink-0">
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="∞"
+                              className="admin-input font-mono text-xs w-full py-1 text-center disabled:opacity-50"
+                              value={ent.limit ?? ''}
+                              disabled={locked}
+                              onChange={(e) =>
+                                patchFeature(selected.code, feat.key, {
+                                  limit:
+                                    e.target.value === ''
+                                      ? null
+                                      : Math.max(0, Math.round(Number(e.target.value))),
+                                })
+                              }
+                              title="Quota limit (leave blank for unlimited)"
+                            />
+                          </div>
+                        )}
                       </div>
                     )
                   })}
                 </div>
-              )}
-            </div>
-
-            {/* Status Message Footer */}
-            {msg[plan.code] && (
-              <div className="pt-2">
-                <span
-                  className={`text-xs font-mono px-2.5 py-1 rounded-md border ${
-                    msg[plan.code].startsWith('Error')
-                      ? 'bg-rose-500/10 text-rose-400 border-rose-500/20'
-                      : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                  }`}
-                >
-                  {msg[plan.code]}
-                </span>
               </div>
-            )}
-          </div>
-        ))}
+
+              {/* Model Access Matrix */}
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200">
+                    <Layers className="w-4 h-4 text-emerald-400" />
+                    <span>
+                      Model Access ({selected.models.length} of {models.length} permitted)
+                    </span>
+                  </div>
+                </div>
+
+                {models.length === 0 ? (
+                  <EmptyState>No hosted models found. Add models on the Providers page.</EmptyState>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                    {modelsByProvider.map(([provider, list]) => {
+                      const editable = list.filter(
+                        (m) => !inheritedModelFrom(selected, m.code, plans),
+                      )
+                      const allOn = editable.every((m) => selected.models.includes(m.code))
+                      return (
+                        <div
+                          key={provider}
+                          className="p-3.5 rounded-xl border border-white/10 bg-black/40 space-y-2.5"
+                        >
+                          <div className="flex items-center justify-between pb-2 border-b border-white/5">
+                            <span className="text-xs font-mono font-bold text-slate-200 uppercase tracking-wider">
+                              {provider}
+                            </span>
+                            {editable.length > 0 && (
+                              <button
+                                type="button"
+                                className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors"
+                                onClick={() => {
+                                  for (const m of editable) toggleModel(selected.code, m.code, !allOn)
+                                }}
+                              >
+                                {allOn ? 'Disable All' : 'Enable All'}
+                              </button>
+                            )}
+                          </div>
+                          <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                            {list.map((m) => {
+                              const inheritedFromPlan = inheritedModelFrom(selected, m.code, plans)
+                              const checked =
+                                selected.models.includes(m.code) || inheritedFromPlan != null
+                              const locked = inheritedFromPlan != null
+                              return (
+                                <label
+                                  key={m.code}
+                                  className={`flex items-center gap-2 text-xs font-mono py-1 px-1.5 rounded transition-colors ${
+                                    locked ? 'cursor-not-allowed opacity-75' : 'cursor-pointer hover:bg-white/5'
+                                  }`}
+                                  title={
+                                    locked
+                                      ? `Inherited from ${inheritedFromPlan.name} (tier ${inheritedFromPlan.tier})`
+                                      : undefined
+                                  }
+                                >
+                                  <input
+                                    type="checkbox"
+                                    className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                                    checked={checked}
+                                    disabled={locked}
+                                    onChange={(e) => toggleModel(selected.code, m.code, e.target.checked)}
+                                  />
+                                  <span
+                                    className={
+                                      checked ? 'text-slate-200 font-medium' : 'text-slate-400'
+                                    }
+                                  >
+                                    {m.label}
+                                  </span>
+                                  {locked && (
+                                    <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-[#9b8cff]">
+                                      <Lock className="w-2.5 h-2.5" />
+                                      {inheritedFromPlan.name}
+                                    </span>
+                                  )}
+                                </label>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* 2. CREDIT TOP-UP PANEL */}

@@ -4,8 +4,20 @@ import { useEffect, useState, useMemo, type ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { apiUrl } from '@/lib/config'
-import { Plan, sortPlans, planPromo, formatPrice, PROMO_DISCOUNT_PERCENT } from '@/lib/plans'
-import { purchasableTeamPlans, teamPlanCtaHref, type TeamPlan } from '@/lib/teamPlans'
+import {
+  ENTERPRISE_TIER,
+  Plan,
+  formatPrice,
+  normalizePlan,
+  planBenefits,
+  planPromo,
+  planTier,
+  previousTier,
+  purchasableTeamTiers,
+  sortLadder,
+  teamPlanCtaHref,
+  PROMO_DISCOUNT_PERCENT,
+} from '@/lib/plans'
 import { billingApi } from '@/lib/billingApi'
 import { useRayuToken } from '@/lib/useRayuToken'
 import Glyph from '../_home/Glyph'
@@ -44,6 +56,9 @@ const PLAN_DESCRIPTIONS: Record<string, string> = {
   pro:        'Hosted models with no keys to manage, and API access.',
   pro_plus:   'More monthly credits for daily, heavier use.',
   max:        'The largest allowance, for running agents all day.',
+  team:       'One shared credit pool for the whole team, with every Max feature.',
+  team_plus:  'More shared credits for larger teams.',
+  team_max:   'The largest team allowance, for company-wide use.',
   enterprise: 'Negotiated credits and limits for teams.',
 }
 
@@ -90,6 +105,21 @@ const PLAN_FEATURES: Record<string, PricingFeature[]> = {
     { text: 'Orchestrator and subagent models',      included: true },
     { text: 'Image and video generation',            included: true },
     { text: 'Telegram bot remote control',           included: true },
+  ],
+  team: [
+    { text: 'Shared credit pool for every member',   included: true },
+    { text: 'Unlimited seats',                       included: true },
+    { text: 'Every Max feature, inherited',          included: true },
+  ],
+  team_plus: [
+    { text: 'A larger shared credit pool',           included: true },
+    { text: 'Unlimited seats',                       included: true },
+    { text: 'Everything in Team, plus…',             included: true },
+  ],
+  team_max: [
+    { text: 'The largest shared credit pool',        included: true },
+    { text: 'Unlimited seats',                       included: true },
+    { text: 'Everything in Team Plus, plus…',        included: true },
   ],
   enterprise: [
     { text: 'Negotiated credit allowance',           included: true },
@@ -275,8 +305,9 @@ const ENTER = {
 
 /** CTA state shared by the grid cards and the Enterprise row. */
 function planCta(plan: Plan, currentPlanCode?: string | null) {
-  const isFree = plan.code === 'free'
-  const isEnterprise = plan.code === 'enterprise'
+  const tier = planTier(plan)
+  const isFree = tier === 0
+  const isEnterprise = tier >= ENTERPRISE_TIER
   const isAvailable = plan.availability === 'active'
   const isCurrent = !!currentPlanCode && plan.code === currentPlanCode
 
@@ -305,9 +336,7 @@ function planCta(plan: Plan, currentPlanCode?: string | null) {
  * suppress the fallback.
  */
 function planCopy(plan: Plan) {
-  const apiFeatures = (plan.benefits ?? []).filter(
-    f => f && typeof f.text === 'string' && f.text.trim(),
-  )
+  const apiFeatures = planBenefits(plan)
   const features = apiFeatures.length ? apiFeatures : (PLAN_FEATURES[plan.code] ?? [])
   const desc = plan.description?.trim() ? plan.description : (PLAN_DESCRIPTIONS[plan.code] ?? '')
   return { features, desc }
@@ -389,12 +418,23 @@ function PlanCta({
   return <button type="button" className={cls} disabled>{ctaLabel}</button>
 }
 
+/**
+ * One card for EVERY tier — personal and team alike.
+ *
+ * A team tier only changes three things: the period reads "/ team / month",
+ * its CTA opens team checkout instead of the personal modal, and the credits
+ * line says the pool is shared. Everything else (shape, entrance, inherited
+ * line, included list) is the same component, so the ladder cannot drift apart
+ * into two visual languages again.
+ */
 function PricingCard({
   plan,
   featured,
   index = 0,
   onCheckout,
   currentPlanCode,
+  token,
+  previous,
 }: {
   plan: Plan
   featured?: boolean
@@ -404,15 +444,22 @@ function PricingCard({
   onCheckout?: (plan: Plan) => void
   /** The plan the signed-in visitor already holds, if any. */
   currentPlanCode?: string | null
+  /** Signed-in buyers create/download a team; visitors sign up first. */
+  token?: string | null
+  /** The tier below this one; its name heads the inherited line. */
+  previous?: Plan | null
 }) {
   const reduce = useReducedMotion()
-  const isFree = plan.code === 'free'
-  const isEnterprise = plan.code === 'enterprise'
-  const promo = planPromo(plan)
+  const isFree = planTier(plan) === 0
+  const isEnterprise = planTier(plan) >= ENTERPRISE_TIER
+  const isTeam = plan.isTeamPlan
+  // Promo badges are a personal-plan treatment; team prices are shown as-is.
+  const promo = isTeam || isEnterprise ? null : planPromo(plan)
   const { isCurrent } = planCta(plan, currentPlanCode)
   const { features, desc } = planCopy(plan)
+  const credits = creditsLabel(limitsOf(plan).creditsPerPeriod)
   const priceLabel = isEnterprise ? 'Custom' : formatPrice(promo ? promo.priceCents : plan.priceCents)
-  const period = isEnterprise ? null : isFree ? 'forever' : '/ month'
+  const period = isEnterprise ? null : isTeam ? '/ team / month' : isFree ? 'forever' : '/ month'
 
   return (
     <motion.div
@@ -507,15 +554,60 @@ function PricingCard({
           {desc}
         </p>
 
+        {isTeam && credits && (
+          <p
+            className={cn(
+              'mt-1 font-mono text-xs',
+              featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
+            )}
+          >
+            {credits} shared credits / month
+          </p>
+        )}
+
+        {/* Inheritance, stated the way the ladder works: this tier builds on the
+            one immediately below it (a team tier builds on Max). */}
+        {previous && (
+          <p
+            className={cn(
+              'mt-4 text-sm leading-snug',
+              featured ? 'text-[var(--invert-muted)]' : 'text-[var(--body)]',
+            )}
+          >
+            Everything in{' '}
+            <strong className={featured ? 'text-[var(--invert-fg)]' : 'text-[var(--ink)]'}>
+              {previous.name}
+            </strong>
+            , plus…
+          </p>
+        )}
+
         <IncludedList features={features} featured={featured} />
 
         <div className="mt-auto pt-6">
-          <PlanCta
-            plan={plan}
-            featured={featured}
-            onCheckout={onCheckout}
-            currentPlanCode={currentPlanCode}
-          />
+          {isTeam ? (
+            <a
+              href={teamPlanCtaHref(plan.code, Boolean(token))}
+              className={cn(
+                'inline-flex min-h-[46px] w-full items-center justify-center rounded-xl px-4 py-3',
+                '!text-base !font-semibold',
+                'transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-px',
+                'hover:shadow-[0_16px_30px_-14px_rgba(var(--sh),.65)] active:translate-y-0 active:scale-[.99]',
+                featured
+                  ? '!bg-[var(--invert-fg)] !text-[var(--invert-bg)] shadow-lg'
+                  : '!bg-[var(--ink)] !text-[var(--canvas)] shadow-lg',
+              )}
+            >
+              {token ? 'Create a team' : 'Get started'}
+            </a>
+          ) : (
+            <PlanCta
+              plan={plan}
+              featured={featured}
+              onCheckout={onCheckout}
+              currentPlanCode={currentPlanCode}
+            />
+          )}
         </div>
       </article>
     </motion.div>
@@ -567,148 +659,28 @@ function EnterpriseRow({ plan, currentPlanCode }: { plan: Plan; currentPlanCode?
 }
 
 /**
- * Team-plan card: identical visual shape as PricingCard, with a
- * "/ team / month" period and a link CTA (team plans never open a modal).
- */
-function TeamPricingCard({
-  plan,
-  featured,
-  index = 0,
-  token,
-}: {
-  plan: TeamPlan
-  featured?: boolean
-  index?: number
-  token?: string | null
-}) {
-  const reduce = useReducedMotion()
-  const features: PricingFeature[] = (plan.benefits ?? []).filter(
-    (b) => b && typeof b.text === 'string' && b.text.trim(),
-  )
-  const desc = plan.description?.trim() ?? ''
-  const credits = plan.creditsPerPeriod > 0
-    ? plan.creditsPerPeriod.toLocaleString('en-US')
-    : null
-
-  return (
-    <motion.div
-      className="relative w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)] xl:w-[calc(20%-0.8rem)]"
-      variants={ENTER}
-      initial={reduce ? false : 'hidden'}
-      whileInView="show"
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.55, ease: 'easeOut', delay: reduce ? 0 : index * 0.07 }}
-    >
-      <article
-        className={cn(
-          'relative flex h-full flex-col rounded-2xl p-6',
-          'transition-[transform,box-shadow,border-color] duration-300 ease-out',
-          featured
-            ? cn('z-10 bg-[var(--invert-bg)] text-[var(--invert-fg)] ring-2 ring-[var(--ink)] shadow-2xl lg:scale-[1.04] lg:hover:scale-[1.055]', styles.glowCard)
-            : 'border border-[var(--hairline)] bg-[var(--card)] text-[var(--ink)] hover:-translate-y-1 hover:border-[var(--hairline-strong)] hover:shadow-[0_22px_44px_-26px_rgba(var(--sh),.55)]',
-        )}
-      >
-        {featured && (
-          <motion.span
-            className="absolute -top-3 left-6 rounded-full bg-[var(--invert-fg)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--invert-bg)]"
-            initial={reduce ? false : { opacity: 0, scale: 0.8 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ type: 'spring', stiffness: 380, damping: 24, delay: reduce ? 0 : index * 0.07 + 0.35 }}
-          >
-            Most popular
-          </motion.span>
-        )}
-
-        <div className="flex items-baseline gap-1">
-          <span className="text-4xl font-semibold tracking-[-0.03em] xl:text-[2rem]">
-            {formatPrice(plan.priceCents)}
-          </span>
-          <span
-            className={cn(
-              'ml-1 whitespace-nowrap text-sm',
-              featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
-            )}
-          >
-            / team / month
-          </span>
-        </div>
-
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          <h3 className="text-2xl font-semibold tracking-[-0.02em]">{plan.name}</h3>
-          {plan.availability !== 'active' && (
-            <span
-              className={cn(
-                'rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.07em]',
-                featured
-                  ? 'bg-[var(--invert-fg)] text-[var(--invert-bg)]'
-                  : 'bg-[var(--strong)] text-[var(--ink)]',
-              )}
-            >
-              Coming soon
-            </span>
-          )}
-        </div>
-
-        {credits && (
-          <p
-            className={cn(
-              'mt-1 font-mono text-xs',
-              featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
-            )}
-          >
-            {credits} shared credits / month
-          </p>
-        )}
-
-        <p
-          className={cn(
-            'mt-1.5 text-sm leading-relaxed',
-            featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
-          )}
-        >
-          {desc}
-        </p>
-
-        <IncludedList features={features} featured={featured} />
-
-        <div className="mt-auto pt-6">
-          <a
-            href={teamPlanCtaHref(plan.code, Boolean(token))}
-            className={cn(
-              'inline-flex min-h-[46px] w-full items-center justify-center rounded-xl px-4 py-3',
-              '!text-base !font-semibold',
-              'transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-px',
-              'hover:shadow-[0_16px_30px_-14px_rgba(var(--sh),.65)] active:translate-y-0 active:scale-[.99]',
-              featured
-                ? '!bg-[var(--invert-fg)] !text-[var(--invert-bg)] shadow-lg'
-                : '!bg-[var(--ink)] !text-[var(--canvas)] shadow-lg',
-            )}
-          >
-            {token ? 'Create a team' : 'Get started'}
-          </a>
-        </div>
-      </article>
-    </motion.div>
-  )
-}
-
-/**
  * Fetch the public PAYG config. This is fully fault-isolated: ANY failure —
  * network error, non-ok status, non-JSON body (proxy/captive portal), or a
  * payload missing the fields we render — resolves to null, so the PAYG
  * section is simply hidden and the plans fetch is never affected.
  */
 /**
- * The TEAM catalogue. Best-effort like PAYG and the model map: a failure only
- * hides the "For teams" section, never errors the pricing page.
+ * Fallback TEAM catalogue for a backend that predates the unified catalog.
+ *
+ * The primary source is `GET /plans`, which returns every non-retired plan —
+ * personal and team — with `tier`. Older servers do not, so this endpoint stays
+ * as a best-effort second read and is normalized into the same `Plan` type.
  */
-async function fetchTeamPlans(): Promise<TeamPlan[]> {
+async function fetchTeamPlans(): Promise<Plan[]> {
   try {
     const res = await fetch(apiUrl('/plans/team'), { cache: 'no-store' })
     if (!res.ok) return []
-    const data = (await res.json()) as TeamPlan[]
-    return Array.isArray(data) ? data : []
+    const data: unknown = await res.json()
+    return Array.isArray(data)
+      ? data
+          .map((row) => normalizePlan(row, true))
+          .filter((p): p is Plan => p != null)
+      : []
   } catch {
     return []
   }
@@ -757,9 +729,9 @@ async function fetchPlanModels(): Promise<PlanModels | null> {
 export default function PlansPage() {
   const { token } = useRayuToken()
   const [plans, setPlans] = useState<Plan[]>([])
-  // TEAM tiers live in their own catalog and endpoint; empty is a normal state
-  // (the section simply does not render), never an error.
-  const [teamPlans, setTeamPlans] = useState<TeamPlan[]>([])
+  // Fallback TEAM tiers from `GET /plans/team`, used only when `GET /plans`
+  // does not carry them (an older backend). Empty is a normal state.
+  const [fallbackTeamTiers, setFallbackTeamTiers] = useState<Plan[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [retryCount, setRetry] = useState(0)
@@ -819,6 +791,7 @@ export default function PlansPage() {
     setLoading(true)
     setError(false)
     setPlans([])
+    setFallbackTeamTiers([])
     setPayg(null)
     setPlanModels(null)
 
@@ -830,15 +803,20 @@ export default function PlansPage() {
         // and must never block or error the whole pricing page.
         const plansRes = await fetch(apiUrl('/plans'), { cache: 'no-store' })
         if (!plansRes.ok) { if (!cancelled) setError(true); return }
-        const data = (await plansRes.json()) as Plan[]
+        const raw: unknown = await plansRes.json()
+        const data = Array.isArray(raw)
+          ? raw
+              .map((row) => normalizePlan(row))
+              .filter((p): p is Plan => p != null)
+          : []
         if (!data.length) { if (!cancelled) setError(true); return }
-        if (!cancelled) setPlans(sortPlans(data))
+        if (!cancelled) setPlans(sortLadder(data))
         void Promise.all([fetchPaygInfo(), fetchPlanModels(), fetchTeamPlans()]).then(
           ([info, models, teams]) => {
             if (cancelled) return
             setPayg(info)
             setPlanModels(models)
-            setTeamPlans(teams)
+            setFallbackTeamTiers(teams)
           },
         )
       } catch {
@@ -851,20 +829,26 @@ export default function PlansPage() {
     return () => { cancelled = true }
   }, [retryCount])
 
-  // Self-serve plans share one grid; Enterprise (sales-led) gets its own row.
-  const gridPlans = useMemo(() => ([
-    plans.find(p => p.code === 'free'),
-    plans.find(p => p.code === 'basic'),
-    plans.find(p => p.code === 'pro'),
-    plans.find(p => p.code === 'pro_plus'),
-    plans.find(p => p.code === 'max'),
-  ].filter(Boolean) as Plan[]), [plans])
+  // Personal self-serve tiers share one grid; Enterprise (sales-led, tier 100)
+  // gets its own row. Nothing is listed by code — the ladder decides the order
+  // and the team flag decides the audience.
+  const gridPlans = useMemo(
+    () => sortLadder(plans.filter((p) => !p.isTeamPlan && planTier(p) < ENTERPRISE_TIER)),
+    [plans],
+  )
 
-  const enterprisePlan = useMemo(() => plans.find(p => p.code === 'enterprise') ?? null, [plans])
+  const enterprisePlan = useMemo(
+    () => plans.find((p) => planTier(p) >= ENTERPRISE_TIER) ?? null,
+    [plans],
+  )
 
-  // TEAM tiers come from their OWN endpoint (`GET /plans/team`), not from the
-  // personal catalog, which deliberately does not contain them.
-  const teamTiers = useMemo(() => purchasableTeamPlans(teamPlans), [teamPlans])
+  // Team tiers ride the same catalog when the backend sends them; the legacy
+  // team-only endpoint is only a fallback so the page still works against an
+  // older backend.
+  const teamTiers = useMemo(() => {
+    const catalog = purchasableTeamTiers(plans)
+    return catalog.length ? catalog : purchasableTeamTiers(fallbackTeamTiers)
+  }, [plans, fallbackTeamTiers])
 
   // Feature the middle tier when there are 3+, otherwise the first.
   const teamFeaturedCode = useMemo(() => {
@@ -874,7 +858,7 @@ export default function PlansPage() {
 
   // Feature Pro when it is listed; otherwise the second (or only) paid card.
   const featuredCode = useMemo(() => {
-    const paid = gridPlans.filter(p => p.code !== 'free')
+    const paid = gridPlans.filter((p) => planTier(p) > 0)
     return paid.find(p => p.code === FEATURED_CODE)?.code ?? paid[1]?.code ?? paid[0]?.code ?? null
   }, [gridPlans])
 
@@ -974,15 +958,17 @@ export default function PlansPage() {
                     featured={plan.code === featuredCode}
                     onCheckout={setCheckoutPlan}
                     currentPlanCode={currentPlanCode}
+                    previous={previousTier(plan, plans)}
                   />
                 ))
               : teamTiers.map((plan, index) => (
-                  <TeamPricingCard
+                  <PricingCard
                     key={plan.code}
                     plan={plan}
                     index={index}
                     featured={plan.code === teamFeaturedCode}
                     token={token}
+                    previous={previousTier(plan, plans)}
                   />
                 ))}
           </div>

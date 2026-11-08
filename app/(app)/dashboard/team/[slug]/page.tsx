@@ -21,29 +21,48 @@ import {
   poolUsedPct,
   purchaseWarning,
   teamAllowance,
+  teamCreditNotice,
+  teamTransferNotice,
   type BillingSource,
   type TeamDetail,
   type TeamTopupCheckout,
   type TeamTopupQuote,
 } from '@/lib/team'
 import { isPacingEnforced } from '@/lib/billingApi'
+import {
+  normalizePlan,
+  purchasableTeamTiers,
+  type Plan,
+} from '@/lib/plans'
 import { useCustomer } from '@/lib/useCustomer'
 import { usePromoPreview } from '@/lib/usePromoPreview'
 import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
 import { Button, Dialog, PageHeader, Skeleton } from '@/components/app/ui'
 
 /**
- * A row from `GET /plans/team`. The team catalog is its own shape (credits are a
- * top-level column, not a `limits` JSON), so this type is deliberately separate
- * from the personal `Plan`.
+ * The organization payload still carries the gateway's derived per-seat windows
+ * beside the plan. They are a view of `limits`, not a second catalog, so this is
+ * only a reading aid — the catalog type stays `Plan` everywhere.
  */
-interface PlanRow {
-  code: string
-  name: string
-  priceCents: number
-  availability: string
-  creditsPerPeriod: number
-  seatCredits: number
+type PlanWithPacing = Plan & {
+  creditsPerWeek?: number | null
+  creditsPer5h?: number | null
+}
+
+function pacingOf(plan: Plan | null): { weekly: number | null; session: number | null } {
+  if (!plan) return { weekly: null, session: null }
+  const extra = plan as PlanWithPacing
+  const limits = (plan.limits ?? {}) as { creditsPerWeek?: number | null }
+  return {
+    weekly: extra.creditsPerWeek ?? limits.creditsPerWeek ?? null,
+    session: extra.creditsPer5h ?? null,
+  }
+}
+
+/** The plan allowance a team tier carries, rendered for a purchase row. */
+function planCredits(plan: Plan): number | null {
+  const credits = (plan.limits ?? {}).creditsPerPeriod
+  return typeof credits === 'number' && credits > 0 ? credits : null
 }
 
 interface TeamKhqr {
@@ -62,7 +81,8 @@ interface PersonalEntitlements {
 
 interface BillingTransferPreview {
   previewVersion: string
-  plan: { code: string; name: string }
+  /** Null when no plan credit moves — e.g. a Free owner with PAYG only. */
+  plan: { code: string; name: string } | null
   periodEnd: string
   planTransferred: number
   paygTransferred: number
@@ -71,6 +91,39 @@ interface BillingTransferPreview {
 
 function usd(cents: number): string {
   return `$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`
+}
+
+/**
+ * Team tiers from the unified catalog, with the legacy team-only endpoint as a
+ * fallback so this page works before and after the backend switch-over.
+ */
+async function fetchTeamTiers(): Promise<Plan[]> {
+  try {
+    const res = await fetch(apiUrl('/plans'))
+    if (res.ok) {
+      const raw: unknown = await res.json()
+      if (Array.isArray(raw)) {
+        const tiers = purchasableTeamTiers(
+          raw.map((row) => normalizePlan(row)).filter((p): p is Plan => p != null),
+        )
+        if (tiers.length) return tiers
+      }
+    }
+  } catch {
+    // Fall through to the team-only endpoint.
+  }
+  try {
+    const res = await fetch(apiUrl('/plans/team'))
+    if (!res.ok) return []
+    const raw: unknown = await res.json()
+    return Array.isArray(raw)
+      ? purchasableTeamTiers(
+          raw.map((row) => normalizePlan(row, true)).filter((p): p is Plan => p != null),
+        )
+      : []
+  } catch {
+    return []
+  }
 }
 
 function memberLabel(m: TeamDetail['members'][number]): string {
@@ -105,7 +158,7 @@ function TeamPlanPurchaseRow({
   onBuy,
   onBuyCard,
 }: {
-  plan: PlanRow
+  plan: Plan
   token: string | null
   busy: boolean
   stripeEnabled: boolean | null
@@ -122,6 +175,7 @@ function TeamPlanPurchaseRow({
 
   const payCents = promo?.finalCents ?? plan.priceCents
   const isFree = promo?.isFree === true
+  const credits = planCredits(plan)
 
   return (
     <div className="border-b border-[var(--hairline)] pb-3 pt-1 last:border-b-0 last:pb-0">
@@ -129,7 +183,7 @@ function TeamPlanPurchaseRow({
         <div>
           <div className="font-semibold text-[var(--ink-strong)]">{plan.name}</div>
           <div className="mt-0.5 text-xs text-[var(--mute)]">
-            {plan.creditsPerPeriod.toLocaleString()} credits per period, shared by
+            {credits ? `${credits.toLocaleString()} credits per period, ` : ''}shared by
             every member · unlimited seats
           </div>
         </div>
@@ -214,7 +268,7 @@ export default function TeamDetailPage() {
   // with nothing behind it. null until fetched (or if the read failed), so the
   // warning is never shown on a guess.
   const [personalEntitlements, setPersonalEntitlements] = useState<PersonalEntitlements | null>(null)
-  const [plans, setPlans] = useState<PlanRow[]>([])
+  const [plans, setPlans] = useState<Plan[]>([])
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   // Invites go out through the team's ONE shareable join link: the link only
@@ -254,9 +308,9 @@ export default function TeamDetailPage() {
   const load = useCallback(async () => {
     if (!token) return
     try {
-      const [teamRes, plansRes] = await Promise.all([
+      const [teamRes, tiers] = await Promise.all([
         fetch(apiUrl(`/organizations/${slug}`), { headers: authHeaders() }),
-        fetch(apiUrl('/plans/team')),
+        fetchTeamTiers(),
       ])
       if (!teamRes.ok) {
         setError(
@@ -270,9 +324,7 @@ export default function TeamDetailPage() {
       }
       setError('')
       setTeam((await teamRes.json()) as TeamDetail)
-      // TEAM tiers come from their own catalog endpoint; the personal `/plans`
-      // deliberately does not contain them.
-      if (plansRes.ok) setPlans((await plansRes.json()) as PlanRow[])
+      setPlans(tiers)
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
@@ -664,10 +716,28 @@ export default function TeamDetailPage() {
   const pool = team?.creditPool ?? null
   const split = allowanceSplit(pool)
   const activeMembers = (team?.members ?? []).filter((m) => m.status === 'active')
+  // Already active, priced and in ladder order.
   const teamPlans = plans
-    .filter((p) => p.availability === 'active' && p.priceCents > 0)
-    .sort((a, b) => a.priceCents - b.priceCents)
   const pct = poolUsedPct(pool)
+  const pacing = pacingOf(team?.plan ?? null)
+  // A team with no live plan cannot spend: that is the new funding rule.
+  const sub = team?.subscription ?? null
+  const liveSubscription =
+    !!sub &&
+    sub.status === 'active' &&
+    (!sub.currentPeriodEnd || new Date(sub.currentPeriodEnd).getTime() > Date.now())
+  const planLive = Boolean(team?.plan) && liveSubscription
+  // Null when the plan is live or the pool has not loaded. A team whose plan
+  // ended but still holds purchased credit keeps spending, so it is not "no
+  // credit" — the helper picks the right sentence.
+  const creditNotice = team ? teamCreditNotice(planLive, pool) : null
+  const showNoCreditNotice = team?.funding !== 'owner' && creditNotice != null
+  const transferTotal = (transferPreview?.planTransferred ?? 0) + (transferPreview?.paygTransferred ?? 0)
+  // Null when nothing moves; names PAYG when only PAYG moves (Free owner).
+  const transferNotice = teamTransferNotice(
+    transferTotal,
+    (transferPreview?.planTransferred ?? 0) > 0 ? (transferPreview?.plan?.name ?? null) : null,
+  )
 
   return (
     <div className="space-y-5">
@@ -748,6 +818,13 @@ export default function TeamDetailPage() {
                   with the whole team. The plan keeps its own expiry.
                 </div>
               )}
+              {/* No live plan: either nothing to spend, or purchased credit that
+                  outlived the plan (the gateway still serves it). */}
+              {showNoCreditNotice && (
+                <div className="mt-2 rounded border border-[var(--warn-line)] bg-[var(--warn-tint)] px-3 py-2 text-xs leading-5 text-[var(--warn)]">
+                  {creditNotice}
+                </div>
+              )}
               {/* Plan allowance expires; purchased PAYG does not. */}
               {(pool?.extraCredits ?? 0) > 0 && (
                 <div className="mt-1.5 text-xs leading-5 text-[var(--body)]">
@@ -773,7 +850,7 @@ export default function TeamDetailPage() {
           {/* CREDIT PACING (admin only) — the team-wide switch. Hidden entirely
               when the team's plan sets no per-seat windows, because then pacing
               cannot apply and an admin would be toggling nothing. */}
-          {isAdmin && (team.plan?.creditsPerWeek != null || team.plan?.creditsPer5h != null) && (
+          {isAdmin && (pacing.weekly != null || pacing.session != null) && (
             <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 mb-5">
               <div className="flex items-start justify-between gap-4 flex-wrap">
                 <div>
@@ -781,9 +858,9 @@ export default function TeamDetailPage() {
                   <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--body)]">
                     {teamPacingOn
                       ? `Each member is released roughly ${
-                          team.plan.creditsPer5h?.toLocaleString() ?? '—'
+                          pacing.session?.toLocaleString() ?? '—'
                         } credits per session window and ${
-                          team.plan.creditsPerWeek?.toLocaleString() ?? '—'
+                          pacing.weekly?.toLocaleString() ?? '—'
                         } a week. Reaching either pauses that member until it rolls.`
                       : 'Pacing is off: every member can spend their share of the pool at once, with no session or weekly window.'}
                   </p>
@@ -837,10 +914,24 @@ export default function TeamDetailPage() {
             <section className="rounded-lg border border-[var(--primary-line)] bg-[var(--canvas-soft)] p-6 mb-5">
               <span className={sectionTitle}>Use your current plan with this team</span>
               <p className="mt-3 text-sm leading-6 text-[var(--body)]">
-                Transfer <strong>{transferPreview.plan.name}</strong> with{' '}
-                <strong>{transferPreview.planTransferred.toLocaleString()} unused plan credits</strong>{' '}
-                and <strong>{transferPreview.paygTransferred.toLocaleString()} permanent PAYG credits</strong>.
-                The plan expires on {new Date(transferPreview.periodEnd).toLocaleDateString()} and will not renew as a team plan.
+                {transferPreview.planTransferred > 0 && transferPreview.plan ? (
+                  <>
+                    Transfer <strong>{transferPreview.plan.name}</strong> with{' '}
+                    <strong>{transferPreview.planTransferred.toLocaleString()} unused plan credits</strong>{' '}
+                    and{' '}
+                    <strong>{transferPreview.paygTransferred.toLocaleString()} permanent PAYG credits</strong>.
+                    The plan expires on{' '}
+                    {new Date(transferPreview.periodEnd).toLocaleDateString()} and will not renew
+                    as a team plan.
+                  </>
+                ) : (
+                  <>
+                    Transfer{' '}
+                    <strong>{transferPreview.paygTransferred.toLocaleString()} permanent PAYG credits</strong>{' '}
+                    into this team. PAYG credit never expires, and it comes back if you remove
+                    the team plan.
+                  </>
+                )}
               </p>
               {transferPreview.scheduledChange && <p className="mt-2 text-sm text-[var(--warn)]">Your scheduled personal plan change will be canceled.</p>}
               <Button className="mt-4" disabled={busy} onClick={() => void transferPersonalBilling()}>
@@ -855,8 +946,12 @@ export default function TeamDetailPage() {
                 {team.subscription ? 'Renew or change the team plan' : 'Buy a team plan'}
               </span>
               <p className="mt-1.5 text-xs leading-5 text-[var(--mute)]">
-                A team plan funds this team&apos;s shared pool, never your personal balance —
-                buying one leaves your own plan and PAYG exactly as they are.
+                {transferNotice ?? (
+                  <>
+                    A team plan funds this team&apos;s shared pool. Members keep their personal
+                    plans; only the owner&apos;s credit moves.
+                  </>
+                )}
               </p>
               {khqr ? (
                 <div className="mt-4">

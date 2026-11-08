@@ -36,6 +36,7 @@ import { useCustomer } from '@/lib/useCustomer'
 import { billingApi, usageApi, type BillingOverview, type LimitMode, type UsageSummaryV2 } from '@/lib/billingApi'
 import { isPremiumPlan, periodProgress, type LedgerRow } from '@/lib/dashboard'
 import PacingSwitch from '@/components/billing/PacingSwitch'
+import TeamFeatureNotice from '@/components/TeamFeatureNotice'
 import ReferralClaimPrompt from './ReferralClaimPrompt'
 import ReferralInvitePrompt, { type ReferralProgram } from './ReferralInvitePrompt'
 import {
@@ -399,6 +400,9 @@ export default function DashboardOverviewPage() {
           </>
         }
       />
+
+      {/* The plan a team member actually gets (it can outrank their own). */}
+      <TeamFeatureNotice token={token} />
 
       {/* ------------------------------------------------------ plan + credits hero */}
       {heroLoaded && (

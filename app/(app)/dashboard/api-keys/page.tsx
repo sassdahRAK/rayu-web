@@ -10,6 +10,7 @@ import { ExternalLink } from 'lucide-react'
 import { useCustomer } from '@/lib/useCustomer'
 import ApiKeysManager from '@/components/ApiKeysManager'
 import { PageHeader } from '@/components/app/ui'
+import TeamFeatureNotice from '@/components/TeamFeatureNotice'
 
 export default function ApiKeysPage() {
   const { token } = useCustomer()
@@ -31,6 +32,8 @@ export default function ApiKeysPage() {
           </Link>
         }
       />
+      {/* Why a Free member can still create keys: the team plan grants API access. */}
+      <TeamFeatureNotice token={token} />
       <ApiKeysManager token={token} />
     </div>
   )

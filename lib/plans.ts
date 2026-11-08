@@ -1,3 +1,20 @@
+/**
+ * The public plan catalog — ONE type for every audience.
+ *
+ * Personal and team tiers live in the same `plans` table and are ordered by one
+ * global `tier` ladder:
+ *
+ *   free 0 → basic 1 → pro 2 → pro_plus 3 → max 4 →
+ *   team 5 → team_plus 6 → team_max 7 → enterprise 100 (outside the ladder)
+ *
+ * Each tier inherits the features and model access of the tier below it, which
+ * is why the pricing cards can say "Everything in <previous tier>, plus…".
+ * Nothing here hard-codes an ORDER: `sortLadder` and `previousTier` read `tier`.
+ *
+ * `PLAN_TIERS` is only a compatibility map for an older backend that does not
+ * send `tier` yet; a plan's own `tier` always wins.
+ */
+
 export type PlanAvailability = 'active' | 'coming_soon'
 
 /** A single marketing bullet on the public pricing page. */
@@ -6,27 +23,18 @@ export interface PlanBenefit {
   included: boolean
 }
 
+/** One row of `GET /plans` (shared public contract). */
 export interface Plan {
-  id: number
   code: string
   name: string
+  tier: number
+  isTeamPlan: boolean
   priceCents: number
-  availability: PlanAvailability
-  limits: Record<string, unknown> | null
-  /**
-   * Public pricing-page marketing copy, editable in the admin dashboard.
-   * `null`/empty → the page falls back to its hardcoded default.
-   */
+  availability: string
+  seatCredits?: number | null
   description?: string | null
-  benefits?: PlanBenefit[] | null
-  /**
-   * TEAM plan: bought by an organization for its shared credit pool, not by a
-   * person. Optional because an older backend may not send it; missing means
-   * individual, which is the only behaviour those servers had.
-   */
-  isTeamPlan?: boolean
-  /** Default per-member quota for a team plan. 0 = split the pool evenly. */
-  seatCredits?: number
+  benefits?: unknown
+  limits?: Record<string, unknown> | null
 }
 
 export interface PlanView {
@@ -38,12 +46,187 @@ export interface PlanView {
   highlight: boolean
 }
 
+/**
+ * The ladder, mirrored client-side so a catalog that predates the `tier` column
+ * still orders correctly. Ordering is the ONLY thing this is used for — prices,
+ * names and features always come from the API.
+ */
+export const PLAN_TIERS: Readonly<Record<string, number>> = {
+  free: 0,
+  basic: 1,
+  pro: 2,
+  pro_plus: 3,
+  max: 4,
+  team: 5,
+  team_plus: 6,
+  team_max: 7,
+  enterprise: 100,
+}
+
+/** First team tier; every tier >= this (and < ENTERPRISE) is a team plan. */
+export const TEAM_TIER_MIN = 5
+/** Enterprise sits outside the ladder. */
+export const ENTERPRISE_TIER = 100
+
+/** The tier of a known plan code, or null for a code this build does not know. */
+export function tierOfCode(code: string | null | undefined): number | null {
+  if (!code) return null
+  const t = PLAN_TIERS[code]
+  return typeof t === 'number' ? t : null
+}
+
+/** True for a hosted (paid) tier inside the ladder; team tiers included. */
+export function isHostedTierCode(code: string | null | undefined): boolean {
+  const t = tierOfCode(code)
+  return t != null && t > 0 && t < ENTERPRISE_TIER
+}
+
+/** A plan's ladder position; unknown codes sort last. */
+export function planTier(plan: Pick<Plan, 'code' | 'tier'> | null | undefined): number {
+  if (!plan) return Number.MAX_SAFE_INTEGER
+  if (typeof plan.tier === 'number' && Number.isFinite(plan.tier)) return plan.tier
+  return tierOfCode(plan.code) ?? Number.MAX_SAFE_INTEGER
+}
+
+/** Canonical ladder order: ascending tier, code as a stable tiebreak. */
+export function sortLadder(plans: Plan[]): Plan[] {
+  return [...plans].sort(
+    (a, b) => planTier(a) - planTier(b) || a.code.localeCompare(b.code),
+  )
+}
+
+/**
+ * The tier immediately below `plan` in the full catalog (personal AND team), or
+ * null for the bottom tier. This is what "Everything in <previous tier>, plus…"
+ * names — a Team plan's predecessor is Max, not Team.
+ */
+export function previousTier(plan: Plan, plans: Plan[]): Plan | null {
+  const tier = planTier(plan)
+  let best: Plan | null = null
+  let bestTier = -Infinity
+  for (const candidate of plans) {
+    if (candidate.code === plan.code) continue
+    const t = planTier(candidate)
+    if (t < tier && t > bestTier) {
+      best = candidate
+      bestTier = t
+    }
+  }
+  return best
+}
+
+/**
+ * @deprecated Use `sortLadder`. Kept so older call sites keep the same order
+ * while the catalog migrates to the unified ladder.
+ */
+export function sortPlans(plans: Plan[]): Plan[] {
+  return sortLadder(plans)
+}
+
+/**
+ * Plans a signed-in USER can buy personally: active, priced, and NOT a team
+ * plan. Team plans fund an organization's shared pool, so offering one in the
+ * personal upgrade picker would sell a pool to one person and grant nothing.
+ */
+export function purchasablePlans(plans: Plan[]): Plan[] {
+  return sortLadder(plans).filter(
+    (p) => p.availability === 'active' && p.priceCents > 0 && !p.isTeamPlan,
+  )
+}
+
+/** Active, priced team tiers in ladder order. */
+export function purchasableTeamTiers(plans: Plan[]): Plan[] {
+  return sortLadder(plans).filter(
+    (p) => p.availability === 'active' && p.priceCents > 0 && p.isTeamPlan,
+  )
+}
+
+/** Where a team-tier CTA sends the visitor: buying a team plan needs a team. */
+export function teamPlanCtaHref(team: string, signedIn: boolean): string {
+  return signedIn
+    ? `/dashboard/team/new?plan=${encodeURIComponent(team)}`
+    : '/sign-up'
+}
+
+/**
+ * The plan's marketing bullets, narrowed from the opaque `benefits` payload.
+ * Malformed entries are dropped so they cannot render a stray checkmark.
+ */
+export function planBenefits(plan: Pick<Plan, 'benefits'>): PlanBenefit[] {
+  const raw = plan.benefits
+  if (!Array.isArray(raw)) return []
+  return raw
+    .filter((item): item is PlanBenefit => {
+      if (!item || typeof item !== 'object') return false
+      const r = item as Record<string, unknown>
+      return typeof r.text === 'string' && r.text.trim().length > 0
+        && typeof r.included === 'boolean'
+    })
+    .map((b) => ({ text: b.text, included: b.included }))
+}
+
+function numberOrNull(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
+
+/**
+ * Normalize one catalog row from the API into `Plan`.
+ *
+ * Two callers need this:
+ *  - `GET /plans` on a backend that predates `tier`/`isTeamPlan`;
+ *  - `GET /plans/team`, whose legacy rows carry credits as top-level columns
+ *    and an integer `sortOrder` instead of a `limits` blob.
+ *
+ * `teamFallback` marks a row that came from the team-only endpoint, so it stays
+ * a team plan even if the old payload omits `isTeamPlan`.
+ */
+export function normalizePlan(raw: unknown, teamFallback = false): Plan | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const r = raw as Record<string, unknown>
+  const code = typeof r.code === 'string' ? r.code : ''
+  const name = typeof r.name === 'string' ? r.name : ''
+  if (!code || !name) return null
+
+  const team = typeof r.isTeamPlan === 'boolean' ? r.isTeamPlan : teamFallback
+  const tier =
+    typeof r.tier === 'number' && Number.isFinite(r.tier)
+      ? r.tier
+      : tierOfCode(code) ?? (team ? TEAM_TIER_MIN : Number.MAX_SAFE_INTEGER)
+
+  let limits: Record<string, unknown> | null = null
+  const rawLimits = r.limits
+  if (rawLimits && typeof rawLimits === 'object' && !Array.isArray(rawLimits)) {
+    limits = rawLimits as Record<string, unknown>
+  } else if (teamFallback) {
+    // Legacy `GET /plans/team` shape: scalar credit columns, no limits blob.
+    limits = {
+      creditsPerPeriod: numberOrNull(r.creditsPerPeriod),
+      creditsPerWeek: numberOrNull(r.creditsPerWeek),
+      creditsPer5hPercent: numberOrNull(r.creditsPer5hPercent),
+      topUpEnabled: typeof r.topUpEnabled === 'boolean' ? r.topUpEnabled : undefined,
+    }
+  }
+
+  return {
+    code,
+    name,
+    tier,
+    isTeamPlan: team,
+    priceCents: numberOrNull(r.priceCents) ?? 0,
+    availability: typeof r.availability === 'string' ? r.availability : 'coming_soon',
+    seatCredits: numberOrNull(r.seatCredits),
+    description: typeof r.description === 'string' ? r.description : null,
+    benefits: r.benefits,
+    limits,
+  }
+}
+
 // Pure mapping from a backend Plan to the props the Plans page renders.
 // Prices come from the backend (priceCents) — never hardcoded here.
 export function toPlanView(plan: Plan): PlanView {
-  const isFree = plan.code === 'free'
-  const isBasic = plan.code === 'basic'
-  const isEnterprise = plan.code === 'enterprise'
+  const tier = planTier(plan)
+  const isFree = tier === 0
+  const isEnterprise = tier >= ENTERPRISE_TIER
   const available = plan.availability === 'active'
 
   let priceLabel: string
@@ -53,7 +236,7 @@ export function toPlanView(plan: Plan): PlanView {
 
   let ctaLabel: string
   if (available && isFree) ctaLabel = 'Get started'
-  else if (available && isBasic) ctaLabel = 'Subscribe'
+  else if (available && tier === 1) ctaLabel = 'Subscribe'
   else if (available && !isEnterprise) ctaLabel = 'Upgrade'
   else if (isEnterprise) ctaLabel = 'Contact sales'
   else ctaLabel = 'Coming soon'
@@ -65,7 +248,7 @@ export function toPlanView(plan: Plan): PlanView {
     ctaLabel,
     available,
     // Highlight the entry paid tier (Basic) as the recommended plan.
-    highlight: isBasic,
+    highlight: tier === 1,
   }
 }
 
@@ -103,32 +286,11 @@ export function formatPrice(priceCents: number): string {
  */
 export function planPromo(plan: Plan): PlanPromo | null {
   if (PROMO_DISCOUNT_PERCENT <= 0) return null
-  if (plan.code === 'free' || plan.code === 'enterprise') return null
+  const tier = planTier(plan)
+  if (tier === 0 || tier >= ENTERPRISE_TIER) return null
   if (!(plan.priceCents > 0)) return null
   const keep = (100 - PROMO_DISCOUNT_PERCENT) / 100
   const anchorCents = Math.round(plan.priceCents / keep / 100) * 100
   if (anchorCents <= plan.priceCents) return null
   return { percent: PROMO_DISCOUNT_PERCENT, priceCents: plan.priceCents, anchorCents }
 }
-
-export function sortPlans(plans: Plan[]): Plan[] {
-  // UNCHANGED ordering for the personal catalog: team plans are a separate
-  // product with their own endpoint, so nothing here has to know about them.
-  const order = ['free', 'basic', 'pro', 'pro_plus', 'max', 'enterprise']
-  return [...plans].sort(
-    (a, b) => order.indexOf(a.code) - order.indexOf(b.code),
-  )
-}
-
-/**
- * Plans a signed-in USER can buy personally: active, priced, and NOT a team
- * plan. Team plans fund an organization's shared pool, so offering one in the
- * personal upgrade picker would sell a pool to one person and grant nothing.
- */
-export function purchasablePlans(plans: Plan[]): Plan[] {
-  return sortPlans(plans).filter(
-    (p) => p.availability === 'active' && p.priceCents > 0 && !p.isTeamPlan,
-  )
-}
-
-
