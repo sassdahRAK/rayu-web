@@ -37,11 +37,17 @@
  * The lock ends at the weekly boundary, i.e. exactly when the window it protects
  * resets, and buying a new plan lifts it early. Hence the confirmation below.
  *
- * # Why a toggle is only offered when the plan has a window
+ * # Why the switch is present but inert on Free
  *
- * A plan that sets no `creditsPerWeek`/`creditsPer5h` is not paced at all, so the
- * switch would do nothing. Offering it would be a lie, so the component renders the
- * explanation instead.
+ * Free has no hosted credit allowance and no windows, so there is nothing for it to
+ * turn off. The switch still renders — it is the control people reach for — but
+ * clicking it explains that switching pacing off needs Basic, instead of writing.
+ * Every PAID plan is unaffected: `canDisable` is only ever false for Free.
+ *
+ * # Why a PAID plan with no window gets no card
+ *
+ * A paid plan that sets no `creditsPerWeek`/`creditsPer5h` is not paced at all, so
+ * the switch would do nothing. Offering it would be a lie, so nothing renders.
  */
 import { useState } from 'react'
 import Link from 'next/link'
@@ -116,7 +122,6 @@ export default function PacingSwitch({
   limitMode,
   lockedUntil,
   canDisable,
-  teamScope,
   windows,
   onChanged,
 }: {
@@ -137,20 +142,13 @@ export default function PacingSwitch({
   /**
    * Whether this account may switch pacing off at all, from
    * `GET /me/entitlements` (`pacing.canDisable`). Free is `false`: it has no
-   * hosted allowance to pace, so the control is an upgrade rather than a switch.
-   * The write path refuses it too, so this only decides what to render.
+   * hosted allowance to pace, so the switch explains what it needs instead of
+   * writing. The write path refuses the same call, so this only decides what to
+   * render — never whether the rule holds.
    *
-   * `undefined` (an older backend) keeps the previous behaviour of hiding the
-   * card when the plan sets no window.
+   * `undefined` (an older backend) keeps the previous behaviour.
    */
   canDisable?: boolean
-  /**
-   * True when the counters below are a TEAM's shared allowance, not this user's
-   * own. The gateway flags that with `scope: "team"`, and there the pacing mode
-   * belongs to the organization (`org.limit_mode`), so the switch is the admin's
-   * decision even when this member's own plan would allow it.
-   */
-  teamScope?: boolean
   windows: PacingWindows
   /** Called after a successful write, so the page can refetch live counters. */
   onChanged: () => void | Promise<void>
@@ -158,6 +156,9 @@ export default function PacingSwitch({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
+  // Set when a Free account clicks the switch: the explanation opens instead of a
+  // write. Never set for a paid account.
+  const [info, setInfo] = useState(false)
 
   const perWeek = windows.creditsPerWeek ?? null
   const perSession = windows.creditsPer5h ?? null
@@ -198,98 +199,18 @@ export default function PacingSwitch({
     void apply(true)
   }
 
-  // A TEAM member spends the team's shared allowance, and the gateway reports the
-  // ORGANIZATION's mode — so the switch is not theirs, whoever's plan they hold.
-  // Checked before the Free notice: a Free member with a live team plan does have
-  // credits to pace, and telling them otherwise would be wrong.
-  if (teamScope) {
-    return (
-      <div className="rc-card-shadow rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              {gated ? (
-                <Gauge size={16} className="text-[var(--primary)]" />
-              ) : (
-                <Zap size={16} className="text-[var(--warn)]" />
-              )}
-              <h3 className="m-0 font-sans text-base font-semibold text-[var(--ink-strong)]">
-                Credit pacing
-              </h3>
-            </div>
-            <p className="text-xs text-[var(--muted)] font-sans m-0 mt-1 max-w-2xl">
-              {gated && paced
-                ? `This is your team's shared allowance — roughly ${perSession?.toLocaleString() ?? '—'} credits every ${sessionHours}h, and ${perWeek?.toLocaleString() ?? '—'} a week.`
-                : 'Your team is not paced: its whole allowance is available at once.'}{' '}
-              Pacing for a team is set by its admin, not by a member.
-            </p>
-          </div>
-          <Link
-            href="/dashboard/team"
-            className="shrink-0 rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2.5 font-mono text-xs font-semibold text-[var(--primary)] transition-colors hover:border-[var(--hairline-soft)] hover:underline"
-          >
-            Your team →
-          </Link>
-        </div>
-        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-5">
-          {perSession != null && (
-            <WindowBar
-              label={`Session (${sessionHours}h)`}
-              used={windows.windowUsedCredits ?? 0}
-              cap={perSession}
-              resetSeconds={windows.windowResetSeconds}
-              windowLabel={`in ${sessionHours}h`}
-            />
-          )}
-          {perWeek != null && (
-            <WindowBar
-              label="This week"
-              used={windows.weekUsedCredits ?? 0}
-              cap={perWeek}
-              resetSeconds={windows.weekResetSeconds}
-              windowLabel="Monday"
-            />
-          )}
-        </div>
-      </div>
-    )
-  }
+  // FREE ONLY. A Free account keeps the switch on screen — it is the control
+  // people reach for — but clicking it opens the explanation below instead of
+  // writing. `canDisable` is only ever false when the active plan is Free, so no
+  // paid account reaches this path.
+  const blocked = canDisable === false
+  // The switch reads as ON only when it is genuinely available AND pacing is
+  // off; a blocked switch always shows OFF, because nothing has been turned off.
+  const visuallyOn = !gated && !blocked
 
-  // Free cannot switch pacing off. It has no hosted credit allowance and no
-  // windows, so there is no switch to offer — but staying silent left Free users
-  // with no way to learn the control exists, so state it and point at the plans
-  // page. `PUT /billing/limit-mode` refuses the same write.
-  if (canDisable === false) {
-    return (
-      <div className="rc-card-shadow rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6">
-        <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <Gauge size={16} className="text-[var(--muted)]" />
-              <h3 className="m-0 font-sans text-base font-semibold text-[var(--ink-strong)]">
-                Credit pacing
-              </h3>
-            </div>
-            <p className="text-xs text-[var(--muted)] font-sans m-0 mt-1 max-w-2xl">
-              Free is bring-your-own-key: there is no hosted credit allowance to pace,
-              so the “Use all credits” switch is not available. Pacing controls, and the
-              ability to switch them off, come with Basic and higher.
-            </p>
-          </div>
-          <Link
-            href="/plans"
-            className="shrink-0 rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2.5 font-mono text-xs font-semibold text-[var(--primary)] transition-colors hover:border-[var(--hairline-soft)] hover:underline"
-          >
-            See plans →
-          </Link>
-        </div>
-      </div>
-    )
-  }
-
-  // A paid plan that sets no window is not paced at all, so the switch would do
-  // nothing. Say nothing rather than showing a control that does nothing.
-  if (!paced) {
+  // A PAID plan that sets no window is not paced at all, so the switch would do
+  // nothing. Free is covered by `blocked` above and still renders.
+  if (!paced && !blocked) {
     return null
   }
 
@@ -308,15 +229,19 @@ export default function PacingSwitch({
             </h3>
           </div>
           <p className="text-xs text-[var(--muted)] font-sans m-0 mt-1 max-w-2xl">
-            {gated
-              ? `Your allowance is released over time — roughly ${perSession?.toLocaleString() ?? '—'} credits every ${sessionHours}h, and ${perWeek?.toLocaleString() ?? '—'} a week. Reaching either one pauses new requests until it rolls.`
-              : 'Pacing is off: your whole allowance is available at once, with no session or weekly window.'}
+            {blocked
+              ? 'Free is bring-your-own-key: there is no hosted credit allowance to pace yet. Switching pacing off comes with Basic and higher.'
+              : gated
+                ? `Your allowance is released over time — roughly ${perSession?.toLocaleString() ?? '—'} credits every ${sessionHours}h, and ${perWeek?.toLocaleString() ?? '—'} a week. Reaching either one pauses new requests until it rolls.`
+                : 'Pacing is off: your whole allowance is available at once, with no session or weekly window.'}
           </p>
-          <p className="text-[11px] font-sans text-[var(--muted)] m-0 mt-1 max-w-2xl">
-            {/* Stated explicitly because it is the reasonable misreading. */}
-            Same total credits either way — this only changes how fast you can spend
-            them.
-          </p>
+          {paced && (
+            <p className="text-[11px] font-sans text-[var(--muted)] m-0 mt-1 max-w-2xl">
+              {/* Stated explicitly because it is the reasonable misreading. */}
+              Same total credits either way — this only changes how fast you can spend
+              them.
+            </p>
+          )}
         </div>
 
         {/* A drawn switch, not a bare native checkbox. The reason is legibility: the
@@ -327,33 +252,39 @@ export default function PacingSwitch({
         <button
           type="button"
           role="switch"
-          aria-checked={!gated}
+          aria-checked={visuallyOn}
           aria-label="Use all credits without pacing"
           // ON means "use all credits", i.e. NOT gated — the same inversion the
           // checkbox carried, kept so the control's own semantics stay obvious:
           // on = the windows are off.
-          onClick={() => requestToggle(!gated)}
+          //
+          // A BLOCKED (Free) switch is deliberately still clickable: clicking is
+          // how a Free user finds out the control needs Basic. It opens the
+          // explanation and writes nothing.
+          onClick={() => (blocked ? setInfo(true) : requestToggle(!gated))}
           // Locked disables the control in BOTH positions: the mode cannot change
           // until the weekly reset, so leaving it live would only produce a 400.
-          disabled={saving || !token || locked}
+          // Not applied when blocked — there is nothing to lock for an account
+          // that cannot switch at all.
+          disabled={saving || !token || (locked && !blocked)}
           className={`group flex shrink-0 items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--warn-line)] disabled:cursor-not-allowed disabled:opacity-50 ${
-            gated
-              ? 'border-[var(--hairline)] bg-[var(--canvas-3)] hover:border-[var(--hairline-soft)]'
-              : 'border-[var(--warn-line)] bg-[var(--warn-tint)] hover:border-[var(--warn)]'
+            visuallyOn
+              ? 'border-[var(--warn-line)] bg-[var(--warn-tint)] hover:border-[var(--warn)]'
+              : 'border-[var(--hairline)] bg-[var(--canvas-3)] hover:border-[var(--hairline-soft)]'
           }`}
         >
           <span
             className={`relative inline-flex h-7 w-[52px] shrink-0 items-center rounded-full border transition-colors duration-200 ${
-              gated
-                ? 'border-[var(--hairline)] bg-[var(--canvas)]'
-                : 'border-[var(--warn)] bg-[var(--warn)]'
+              visuallyOn
+                ? 'border-[var(--warn)] bg-[var(--warn)]'
+                : 'border-[var(--hairline)] bg-[var(--canvas)]'
             }`}
           >
             <span
               className={`absolute left-[3px] h-5 w-5 rounded-full transition-transform duration-200 ${
-                gated
-                  ? 'translate-x-0 bg-[var(--mute)]'
-                  : 'translate-x-[26px] bg-[var(--canvas)]'
+                visuallyOn
+                  ? 'translate-x-[26px] bg-[var(--canvas)]'
+                  : 'translate-x-0 bg-[var(--mute)]'
               }`}
             />
           </span>
@@ -366,11 +297,13 @@ export default function PacingSwitch({
             <span className="mt-0.5 block text-[10px] font-mono text-[var(--muted)]">
               {/* Naming both states in words is what stops the switch position from
                   having to be decoded — including why it is unavailable. */}
-              {locked
-                ? `Locked until ${lockDate}`
-                : gated
-                ? 'Pacing on — resets weekly'
-                : 'Pacing off — spending freely'}
+              {blocked
+                ? 'Requires Basic or higher'
+                : locked
+                  ? `Locked until ${lockDate}`
+                  : gated
+                    ? 'Pacing on — resets weekly'
+                    : 'Pacing off — spending freely'}
             </span>
           </span>
         </button>
@@ -427,6 +360,53 @@ export default function PacingSwitch({
               >
                 {saving ? 'Saving…' : 'Yes, use all credits'}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* A Free account clicked the switch. Nothing was written: this says what
+          the control needs, and offers the way to get it. Rendered from the same
+          component so there is no second copy of the card to keep in step. */}
+      {info && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pacing-info-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--overlay)] p-4"
+        >
+          <div className="w-full max-w-md rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 shadow-xl">
+            <div className="flex items-center gap-2">
+              <Gauge size={16} className="text-[var(--primary)]" />
+              <h3
+                id="pacing-info-title"
+                className="m-0 font-sans text-base font-semibold text-[var(--ink-strong)]"
+              >
+                Requires Basic or higher
+              </h3>
+            </div>
+            <p className="mt-2 text-xs text-[var(--mute)]">
+              This switch turns credit pacing off so you can spend your whole allowance
+              at once. Free is bring-your-own-key and has no hosted credit allowance, so
+              there is no window to switch off — Free cannot use all credits this way.
+            </p>
+            <p className="mt-3 text-xs text-[var(--mute)]">
+              Your Free plan is unchanged, including the 50-turns-per-day cap.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 font-mono text-xs text-[var(--body)] transition-colors hover:border-[var(--hairline-soft)]"
+                onClick={() => setInfo(false)}
+              >
+                Got it
+              </button>
+              <Link
+                href="/plans"
+                className="rounded-lg bg-[var(--primary)] px-3 py-1.5 font-mono text-xs font-semibold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+              >
+                See plans →
+              </Link>
             </div>
           </div>
         </div>

@@ -92,13 +92,6 @@ interface GatewayCredits {
   maxDailyTurns: number | null
   turnsUsedToday: number
   turnsRemaining: number | null
-  /**
-   * `"team"` when this payload is a TEAM member's shared allowance rather than
-   * the caller's own. The gateway sets it so a client knows the pacing limit
-   * belongs to the team — the escape hatch there is "ask your admin", not a
-   * switch this user can flip.
-   */
-  scope?: 'user' | 'team'
   // Pacing windows: caps + live Redis counters, the same source the CLI /usage reads.
   creditsPerWeek?: number | null
   weekUsedCredits?: number
@@ -323,12 +316,6 @@ export default function DashboardOverviewPage() {
 
   const heroLoaded = ent != null || overview != null || usage != null
 
-  // Whose pacing this page is showing. When the gateway answers with the TEAM's
-  // shared allowance (`scope: "team"`), the mode is the ORGANIZATION's — the
-  // backend's `pacing.limitMode` is this user's own and must not override it.
-  const teamPacingScope = usage?.scope === 'team'
-  const pacingMode = teamPacingScope ? usage?.limitMode : ent?.pacing?.limitMode ?? usage?.limitMode
-
   // Auth here is a valid `rayu_session` in localStorage (see lib/useRayuToken):
   // an email/password user has one but no NextAuth cookie, so NextAuth's
   // `unauthenticated` status must NOT gate this page. Wait for the session
@@ -523,10 +510,9 @@ export default function DashboardOverviewPage() {
           the plan sets no window. */}
       <PacingSwitch
         token={token}
-        limitMode={pacingMode}
+        limitMode={ent?.pacing?.limitMode ?? usage?.limitMode}
         lockedUntil={ent?.pacing?.limitModeLockedUntil ?? null}
         canDisable={ent?.pacing?.canDisable}
-        teamScope={teamPacingScope}
         windows={{
           creditsPerWeek: usage?.creditsPerWeek,
           weekUsedCredits: usage?.weekUsedCredits,
