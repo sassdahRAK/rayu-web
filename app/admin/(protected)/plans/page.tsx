@@ -269,6 +269,10 @@ export default function PlansAndCreditsPage() {
         maxTokensPerRequest: settings.maxTokensPerRequest,
         maxRequestsPer5h: settings.maxRequestsPer5h,
         baselineModelCode: settings.baselineModelCode ?? undefined,
+        // null clears a tier (the backend stores NULL), so these are always sent.
+        subagentFastModelCode: settings.subagentFastModelCode ?? null,
+        subagentBalancedModelCode: settings.subagentBalancedModelCode ?? null,
+        subagentCapableModelCode: settings.subagentCapableModelCode ?? null,
         assumedInputRatio: settings.assumedInputRatio,
         assumedUsagePercent: settings.assumedUsagePercent,
         infraCostCentsPerUser: settings.infraCostCentsPerUser,
@@ -1024,6 +1028,31 @@ export default function PlansAndCreditsPage() {
                   ))}
                 </select>
               </Field>
+
+              {(
+                [
+                  ['subagentFastModelCode', 'Subagent model: fast'],
+                  ['subagentBalancedModelCode', 'Subagent model: balanced'],
+                  ['subagentCapableModelCode', 'Subagent model: capable'],
+                ] as const
+              ).map(([key, label]) => (
+                <Field key={key} label={label}>
+                  <select
+                    className="admin-select w-full text-xs font-mono"
+                    value={settings[key] ?? ''}
+                    onChange={(e) => patchSettings({ [key]: e.target.value || null })}
+                  >
+                    <option value="">None (use default)</option>
+                    {models
+                      .filter((m) => m.enabled)
+                      .map((m) => (
+                        <option key={m.code} value={m.code}>
+                          {m.label}
+                        </option>
+                      ))}
+                  </select>
+                </Field>
+              ))}
 
               <Field label="Input Ratio (%)">
                 <input
