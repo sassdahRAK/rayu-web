@@ -1471,6 +1471,14 @@ export interface AppSettings {
   maxTokensPerRequest: number
   maxRequestsPer5h: number
   baselineModelCode: string | null
+  /**
+   * Hosted model behind each subagent tier word the CLI's main agent may use
+   * (`model: "fast" | "balanced" | "capable"`). `null` = tier unset, so the
+   * subagent runs on its default model.
+   */
+  subagentFastModelCode: string | null
+  subagentBalancedModelCode: string | null
+  subagentCapableModelCode: string | null
   assumedInputRatio: number
   assumedUsagePercent: number
   infraCostCentsPerUser: number
