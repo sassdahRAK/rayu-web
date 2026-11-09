@@ -44,6 +44,7 @@
  * explanation instead.
  */
 import { useState } from 'react'
+import Link from 'next/link'
 import { AlertCircle, Gauge, Loader2, Zap } from 'lucide-react'
 import { billingApi, isPacingEnforced, type LimitMode } from '@/lib/billingApi'
 
@@ -114,6 +115,8 @@ export default function PacingSwitch({
   token,
   limitMode,
   lockedUntil,
+  canDisable,
+  teamScope,
   windows,
   onChanged,
 }: {
@@ -131,6 +134,23 @@ export default function PacingSwitch({
    * instead of letting the user toggle it into a 400.
    */
   lockedUntil: string | null
+  /**
+   * Whether this account may switch pacing off at all, from
+   * `GET /me/entitlements` (`pacing.canDisable`). Free is `false`: it has no
+   * hosted allowance to pace, so the control is an upgrade rather than a switch.
+   * The write path refuses it too, so this only decides what to render.
+   *
+   * `undefined` (an older backend) keeps the previous behaviour of hiding the
+   * card when the plan sets no window.
+   */
+  canDisable?: boolean
+  /**
+   * True when the counters below are a TEAM's shared allowance, not this user's
+   * own. The gateway flags that with `scope: "team"`, and there the pacing mode
+   * belongs to the organization (`org.limit_mode`), so the switch is the admin's
+   * decision even when this member's own plan would allow it.
+   */
+  teamScope?: boolean
   windows: PacingWindows
   /** Called after a successful write, so the page can refetch live counters. */
   onChanged: () => void | Promise<void>
@@ -178,8 +198,97 @@ export default function PacingSwitch({
     void apply(true)
   }
 
-  // No window set on this plan: there is nothing to pace, so there is nothing to
-  // switch. Say so rather than showing a control that does nothing.
+  // A TEAM member spends the team's shared allowance, and the gateway reports the
+  // ORGANIZATION's mode — so the switch is not theirs, whoever's plan they hold.
+  // Checked before the Free notice: a Free member with a live team plan does have
+  // credits to pace, and telling them otherwise would be wrong.
+  if (teamScope) {
+    return (
+      <div className="rc-card-shadow rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6">
+        <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              {gated ? (
+                <Gauge size={16} className="text-[var(--primary)]" />
+              ) : (
+                <Zap size={16} className="text-[var(--warn)]" />
+              )}
+              <h3 className="m-0 font-sans text-base font-semibold text-[var(--ink-strong)]">
+                Credit pacing
+              </h3>
+            </div>
+            <p className="text-xs text-[var(--muted)] font-sans m-0 mt-1 max-w-2xl">
+              {gated && paced
+                ? `This is your team's shared allowance — roughly ${perSession?.toLocaleString() ?? '—'} credits every ${sessionHours}h, and ${perWeek?.toLocaleString() ?? '—'} a week.`
+                : 'Your team is not paced: its whole allowance is available at once.'}{' '}
+              Pacing for a team is set by its admin, not by a member.
+            </p>
+          </div>
+          <Link
+            href="/dashboard/team"
+            className="shrink-0 rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2.5 font-mono text-xs font-semibold text-[var(--primary)] transition-colors hover:border-[var(--hairline-soft)] hover:underline"
+          >
+            Your team →
+          </Link>
+        </div>
+        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-5">
+          {perSession != null && (
+            <WindowBar
+              label={`Session (${sessionHours}h)`}
+              used={windows.windowUsedCredits ?? 0}
+              cap={perSession}
+              resetSeconds={windows.windowResetSeconds}
+              windowLabel={`in ${sessionHours}h`}
+            />
+          )}
+          {perWeek != null && (
+            <WindowBar
+              label="This week"
+              used={windows.weekUsedCredits ?? 0}
+              cap={perWeek}
+              resetSeconds={windows.weekResetSeconds}
+              windowLabel="Monday"
+            />
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  // Free cannot switch pacing off. It has no hosted credit allowance and no
+  // windows, so there is no switch to offer — but staying silent left Free users
+  // with no way to learn the control exists, so state it and point at the plans
+  // page. `PUT /billing/limit-mode` refuses the same write.
+  if (canDisable === false) {
+    return (
+      <div className="rc-card-shadow rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6">
+        <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Gauge size={16} className="text-[var(--muted)]" />
+              <h3 className="m-0 font-sans text-base font-semibold text-[var(--ink-strong)]">
+                Credit pacing
+              </h3>
+            </div>
+            <p className="text-xs text-[var(--muted)] font-sans m-0 mt-1 max-w-2xl">
+              Free is bring-your-own-key: there is no hosted credit allowance to pace,
+              so the “Use all credits” switch is not available. Pacing controls, and the
+              ability to switch them off, come with Basic and higher.
+            </p>
+          </div>
+          <Link
+            href="/plans"
+            className="shrink-0 rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2.5 font-mono text-xs font-semibold text-[var(--primary)] transition-colors hover:border-[var(--hairline-soft)] hover:underline"
+          >
+            See plans →
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
+  // A paid plan that sets no window is not paced at all, so the switch would do
+  // nothing. Say nothing rather than showing a control that does nothing.
   if (!paced) {
     return null
   }

@@ -66,7 +66,9 @@ How to read the pacing columns:
   frees; your credits are not lost.
 - Free's limit is different in kind: a **50-turn-per-day cap** that applies to
   hosted turns (your BYOK requests never count toward it), and no hosted models
-  at all.
+  at all. Because there is no hosted allowance to pace, Free cannot use the
+  dashboard's **Use all credits** switch either — switching pacing off is a
+  Basic-and-above control.
 - On a team, the weekly and 5-hour windows apply **per member**, not to the team
   as a whole.
 - Concurrency (how many requests stream at once) and the session-window length
