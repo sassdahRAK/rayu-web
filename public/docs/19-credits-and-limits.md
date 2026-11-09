@@ -84,6 +84,17 @@ usage still counts against the windows in the background, so turning the
 setting back on does not buy a fresh window. Renewing or upgrading a plan clears
 the weekly window immediately.
 
+**Turning pacing off is a Basic-and-above control.** Free is bring-your-own-key
+with no hosted credit allowance, so it has no pacing windows to switch off: the
+dashboard shows the control as a plan upgrade instead, and the API refuses the
+request. Every paid tier, team plans included, can turn pacing off. A paid
+account that later lapses to Free keeps whatever it had set, but on Free that
+setting has no effect: Free has no pacing windows to disable. Switching pacing
+back on is always allowed, on any plan.
+
+On a **team**, pacing belongs to the team: the member's own control does not
+apply, and the team admin sets it for everyone.
+
 ### Daily turn cap (Free plan)
 
 Free is capped at **50 turns per UTC day**, resetting at midnight UTC. Paid plans
