@@ -51,6 +51,7 @@ import {
   Trash2,
   Lock,
 } from 'lucide-react'
+import { SubagentTierBadges } from '../providers/_components/ModelTable'
 
 /** Ladder order, with a price fallback for a backend that predates `tier`. */
 function comparePlans(a: PlanAdminView, b: PlanAdminView): number {
@@ -315,6 +316,13 @@ export default function PlansAndCreditsPage() {
   const minCredits = topupEnabled
     ? Math.ceil((settings.minTopupCents / 100) * settings.creditsPerDollar)
     : 0
+
+  // Which model backs each subagent tier, so the matrix can mark them.
+  const subagentTiers = {
+    fast: settings.subagentFastModelCode ?? undefined,
+    balanced: settings.subagentBalancedModelCode ?? undefined,
+    capable: settings.subagentCapableModelCode ?? undefined,
+  }
 
   const selected = plans.find((p) => p.code === selectedCode) ?? plans[0] ?? null
   const selectedBenefits = selected ? planBenefits(selected.benefits) : []
@@ -849,12 +857,23 @@ export default function PlansAndCreditsPage() {
                                     onChange={(e) => toggleModel(selected.code, m.code, e.target.checked)}
                                   />
                                   <span
+                                    className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                                      m.enabled ? 'bg-emerald-400' : 'bg-slate-600'
+                                    }`}
+                                    title={
+                                      m.enabled
+                                        ? 'Enabled — users can select it'
+                                        : 'Disabled — hidden from users'
+                                    }
+                                  />
+                                  <span
                                     className={
                                       checked ? 'text-slate-200 font-medium' : 'text-slate-400'
                                     }
                                   >
                                     {m.label}
                                   </span>
+                                  <SubagentTierBadges code={m.code} tiers={subagentTiers} />
                                   {locked && (
                                     <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-[#9b8cff]">
                                       <Lock className="w-2.5 h-2.5" />
