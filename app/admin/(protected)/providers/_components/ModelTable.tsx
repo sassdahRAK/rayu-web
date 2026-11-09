@@ -7,6 +7,51 @@ import { formatContextWindow } from '../../../contextWindow'
 import { modelRoutes, primaryProviderId } from '../../../modelRoutes'
 import { RouteChain, TestLine } from './fields'
 
+/** The three subagent tier words the CLI's main agent may spawn on. */
+export type SubagentTier = 'fast' | 'balanced' | 'capable'
+
+/** Which hosted model each tier resolves to. A missing key means the tier is unset. */
+export type SubagentTierCodes = Partial<Record<SubagentTier, string>>
+
+const TIER_BADGE_CLASS: Record<SubagentTier, string> = {
+  fast: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+  balanced: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+  capable: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+}
+
+/**
+ * The tier pills for one model, so the plans matrix and model-order page read the
+ * same as the model table. Renders nothing when the model backs no tier.
+ */
+export function SubagentTierBadges({
+  code,
+  tiers,
+  className = '',
+}: {
+  code: string
+  tiers?: SubagentTierCodes
+  className?: string
+}) {
+  if (!tiers) return null
+  const matched = (['fast', 'balanced', 'capable'] as const).filter(
+    (tier) => tiers[tier] === code,
+  )
+  if (matched.length === 0) return null
+  return (
+    <>
+      {matched.map((tier) => (
+        <span
+          key={tier}
+          className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full border ${TIER_BADGE_CLASS[tier]} ${className}`}
+          title={`Subagent tier: ${tier}`}
+        >
+          ({tier})
+        </span>
+      ))}
+    </>
+  )
+}
+
 /**
  * The scannable model table shared by a provider's detail pane and the
  * cross-provider /admin/models page. Everything that used to be a live input
@@ -20,6 +65,7 @@ export function ModelTable({
   showProviderColumn = false,
   busy,
   tests,
+  subagentTiers,
   onEdit,
   onTest,
   onDelete,
@@ -35,6 +81,8 @@ export function ModelTable({
    * nothing at all.
    */
   tests?: Record<string, ProviderTestResult>
+  /** Which model each subagent tier resolves to, for the tier pill on each row. */
+  subagentTiers?: SubagentTierCodes
   onEdit: (m: HostedModel) => void
   onTest?: (m: HostedModel) => void
   onDelete?: (m: HostedModel) => void
@@ -100,6 +148,7 @@ export function ModelTable({
                     {m.label && m.label !== m.code && (
                       <span className="text-slate-500">{m.label}</span>
                     )}
+                    <SubagentTierBadges code={m.code} tiers={subagentTiers} />
                   </div>
                   {m.description && (
                     <div className="text-[11px] text-slate-500 truncate max-w-[280px]">
