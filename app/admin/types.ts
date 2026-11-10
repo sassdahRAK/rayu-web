@@ -149,6 +149,7 @@ export interface PlanModelOption {
   label: string
   provider: string
   enabled: boolean
+  subagentTiers?: string[] | null
 }
 
 /** Response of GET /admin/plans. `plans` is sorted by `tier` ascending. */
@@ -1363,6 +1364,12 @@ export interface HostedModel {
   errorMessage?: string | null
   /** Display order in the CLI model picker (lower = first). Set by PUT /admin/models/reorder. */
   sortOrder?: number
+  /**
+   * Which subagent tiers this model serves, e.g. ["fast"] or ["fast","balanced"].
+   * Null or [] means no tier. Multiple models may share a tier; the CLI uses the
+   * first enabled model by sortOrder.
+   */
+  subagentTiers?: string[] | null
 }
 
 // --- Hosted media catalogs (image / video) ------------------------------------
@@ -1471,14 +1478,6 @@ export interface AppSettings {
   maxTokensPerRequest: number
   maxRequestsPer5h: number
   baselineModelCode: string | null
-  /**
-   * Hosted model behind each subagent tier word the CLI's main agent may use
-   * (`model: "fast" | "balanced" | "capable"`). `null` = tier unset, so the
-   * subagent runs on its default model.
-   */
-  subagentFastModelCode: string | null
-  subagentBalancedModelCode: string | null
-  subagentCapableModelCode: string | null
   assumedInputRatio: number
   assumedUsagePercent: number
   infraCostCentsPerUser: number

@@ -1,13 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   CardSkeleton,
   Panel,
   SectionHeader,
 } from '@/components/admin/ui'
 import { useAdmin } from '../../AdminProvider'
-import type { AppSettings, HostedModel, HostedModelRoute, Provider } from '../../types'
+import type { HostedModel, HostedModelRoute, Provider } from '../../types'
 import {
   SubagentTierBadges,
   type SubagentTierCodes,
@@ -27,7 +27,6 @@ export default function ModelOrderPage() {
   const { apiFetch, token } = useAdmin()
   const [models, setModels] = useState<HostedModel[]>([])
   const [providers, setProviders] = useState<Provider[]>([])
-  const [subagentTiers, setSubagentTiers] = useState<SubagentTierCodes>({})
   const [loaded, setLoaded] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -38,24 +37,27 @@ export default function ModelOrderPage() {
   const dragNode = useRef<HTMLElement | null>(null)
 
   const load = useCallback(async () => {
-    const [mRes, pRes, sRes] = await Promise.all([
+    const [mRes, pRes] = await Promise.all([
       apiFetch('/admin/models'),
       apiFetch('/admin/providers'),
-      // Tier pills are decoration; a settings failure must not block the ordering UI.
-      apiFetch('/admin/credit-settings'),
     ])
     if (mRes.ok) setModels(await mRes.json())
     if (pRes.ok) setProviders(await pRes.json())
-    if (sRes.ok) {
-      const s = (await sRes.json()) as AppSettings
-      setSubagentTiers({
-        fast: s.subagentFastModelCode ?? undefined,
-        balanced: s.subagentBalancedModelCode ?? undefined,
-        capable: s.subagentCapableModelCode ?? undefined,
-      })
-    }
     setLoaded(true)
   }, [apiFetch])
+
+  // Compute tier→model from per-model subagentTiers tags.
+  const subagentTiers: SubagentTierCodes = useMemo(() => {
+    const result: SubagentTierCodes = {}
+    for (const m of models) {
+      if (!m.enabled) continue
+      for (const tier of m.subagentTiers ?? []) {
+        if (!result[tier as 'fast' | 'balanced' | 'capable'])
+          result[tier as 'fast' | 'balanced' | 'capable'] = m.code
+      }
+    }
+    return result
+  }, [models])
 
   useEffect(() => {
     if (token) load()

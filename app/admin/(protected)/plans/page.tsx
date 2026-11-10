@@ -270,10 +270,6 @@ export default function PlansAndCreditsPage() {
         maxTokensPerRequest: settings.maxTokensPerRequest,
         maxRequestsPer5h: settings.maxRequestsPer5h,
         baselineModelCode: settings.baselineModelCode ?? undefined,
-        // null clears a tier (the backend stores NULL), so these are always sent.
-        subagentFastModelCode: settings.subagentFastModelCode ?? null,
-        subagentBalancedModelCode: settings.subagentBalancedModelCode ?? null,
-        subagentCapableModelCode: settings.subagentCapableModelCode ?? null,
         assumedInputRatio: settings.assumedInputRatio,
         assumedUsagePercent: settings.assumedUsagePercent,
         infraCostCentsPerUser: settings.infraCostCentsPerUser,
@@ -317,12 +313,18 @@ export default function PlansAndCreditsPage() {
     ? Math.ceil((settings.minTopupCents / 100) * settings.creditsPerDollar)
     : 0
 
-  // Which model backs each subagent tier, so the matrix can mark them.
-  const subagentTiers = {
-    fast: settings.subagentFastModelCode ?? undefined,
-    balanced: settings.subagentBalancedModelCode ?? undefined,
-    capable: settings.subagentCapableModelCode ?? undefined,
-  }
+  // Compute the tier→model mapping from per-model subagentTiers tags.
+  // First enabled model by sortOrder wins per tier (models are already sorted).
+  const subagentTiers = (() => {
+    const result: Record<string, string> = {}
+    for (const m of models) {
+      if (!m.enabled) continue
+      for (const tier of m.subagentTiers ?? []) {
+        if (!result[tier]) result[tier] = m.code
+      }
+    }
+    return result
+  })()
 
   const selected = plans.find((p) => p.code === selectedCode) ?? plans[0] ?? null
   const selectedBenefits = selected ? planBenefits(selected.benefits) : []
@@ -1047,31 +1049,6 @@ export default function PlansAndCreditsPage() {
                   ))}
                 </select>
               </Field>
-
-              {(
-                [
-                  ['subagentFastModelCode', 'Subagent model: fast'],
-                  ['subagentBalancedModelCode', 'Subagent model: balanced'],
-                  ['subagentCapableModelCode', 'Subagent model: capable'],
-                ] as const
-              ).map(([key, label]) => (
-                <Field key={key} label={label}>
-                  <select
-                    className="admin-select w-full text-xs font-mono"
-                    value={settings[key] ?? ''}
-                    onChange={(e) => patchSettings({ [key]: e.target.value || null })}
-                  >
-                    <option value="">None (use default)</option>
-                    {models
-                      .filter((m) => m.enabled)
-                      .map((m) => (
-                        <option key={m.code} value={m.code}>
-                          {m.label}
-                        </option>
-                      ))}
-                  </select>
-                </Field>
-              ))}
 
               <Field label="Input Ratio (%)">
                 <input

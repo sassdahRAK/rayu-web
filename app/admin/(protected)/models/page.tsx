@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, Search } from 'lucide-react'
 import { CardSkeleton, ConfirmDialog, EmptyState, SectionHeader } from '@/components/admin/ui'
 import { useAdmin } from '../../AdminProvider'
 import { failedTestResult, requestProviderTest, type TestSubject } from '../../providerTest'
-import type { AppSettings, HostedModel, Provider, ProviderTestResult } from '../../types'
+import type { HostedModel, Provider, ProviderTestResult } from '../../types'
 import {
   modelRoutes,
   primaryProviderId,
@@ -22,6 +22,7 @@ import { changedRoutes, probeRoutes, routeProbeSummary } from '../../routeProbe'
 import { ProviderTestResultDialog } from '../../providerTest'
 import {
   ModelTable,
+  type SubagentTier,
   type SubagentTierCodes,
 } from '../providers/_components/ModelTable'
 import { ModelEditor, draftFromModel } from '../providers/_components/ModelEditor'
@@ -47,7 +48,6 @@ export default function ModelsPage() {
   const { apiFetch, token } = useAdmin()
   const [models, setModels] = useState<HostedModel[]>([])
   const [providers, setProviders] = useState<Provider[]>([])
-  const [subagentTiers, setSubagentTiers] = useState<SubagentTierCodes>({})
   const [loaded, setLoaded] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [msg, setMsg] = useState<Record<string, Note>>({})
@@ -61,12 +61,9 @@ export default function ModelsPage() {
   const [delModel, setDelModel] = useState<HostedModel | null>(null)
 
   const reload = useCallback(async (): Promise<HostedModel[]> => {
-    const [mRes, pRes, sRes] = await Promise.all([
+    const [mRes, pRes] = await Promise.all([
       apiFetch('/admin/models'),
       apiFetch('/admin/providers'),
-      // The tier mapping lives in settings; it is only decoration here, so a
-      // failure to load it must not fail the model list.
-      apiFetch('/admin/credit-settings'),
     ])
     let fetched: HostedModel[] = []
     if (mRes.ok) {
@@ -77,17 +74,21 @@ export default function ModelsPage() {
       setProviders((await pRes.json()) as Provider[])
       setLoadError('')
     }
-    if (sRes.ok) {
-      const s = (await sRes.json()) as AppSettings
-      setSubagentTiers({
-        fast: s.subagentFastModelCode ?? undefined,
-        balanced: s.subagentBalancedModelCode ?? undefined,
-        capable: s.subagentCapableModelCode ?? undefined,
-      })
-    }
     setLoaded(true)
     return fetched
   }, [apiFetch])
+
+  // Compute tier→model from per-model subagentTiers tags. First enabled match wins.
+  const subagentTiers: SubagentTierCodes = useMemo(() => {
+    const result: SubagentTierCodes = {}
+    for (const m of models) {
+      if (!m.enabled) continue
+      for (const tier of m.subagentTiers ?? []) {
+        if (!result[tier as SubagentTier]) result[tier as SubagentTier] = m.code
+      }
+    }
+    return result
+  }, [models])
 
   useEffect(() => {
     if (token) void reload()

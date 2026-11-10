@@ -13,7 +13,7 @@ export type SubagentTier = 'fast' | 'balanced' | 'capable'
 /** Which hosted model each tier resolves to. A missing key means the tier is unset. */
 export type SubagentTierCodes = Partial<Record<SubagentTier, string>>
 
-const TIER_BADGE_CLASS: Record<SubagentTier, string> = {
+export const TIER_BADGE_CLASS: Record<SubagentTier, string> = {
   fast: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
   balanced: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
   capable: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
