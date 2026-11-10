@@ -5,6 +5,7 @@ import { AlertTriangle, Layers, Trash2, Wallet, X } from 'lucide-react'
 import type { HostedModel, Provider, ProviderTestResult } from '../../../types'
 import { nameLeaksProvider } from '../../../providerName'
 import { ContextInput, InlineMsg, LabeledField, NumInput, type MsgTone } from './fields'
+import { TIER_BADGE_CLASS, type SubagentTier } from './ModelTable'
 import { RouteListEditor } from './RouteListEditor'
 import { useOverlayDismiss } from './useOverlayDismiss'
 import {
@@ -185,6 +186,37 @@ export function ModelEditor({
                     label="tools"
                     onClick={() => onChange({ ...draft, supportsTools: !draft.supportsTools })}
                   />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <span className="admin-field-label block">Subagent tiers</span>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {(['fast', 'balanced', 'capable'] as const).map((tier) => {
+                    const active = (draft.subagentTiers ?? []).includes(tier)
+                    return (
+                      <button
+                        key={tier}
+                        type="button"
+                        className={`text-[10px] font-mono px-2 py-1 rounded-full border transition ${
+                          active
+                            ? TIER_BADGE_CLASS[tier]
+                            : 'border-slate-700 text-slate-500 hover:border-slate-500'
+                        }`}
+                        onClick={() => {
+                          const current = draft.subagentTiers ?? []
+                          onChange({
+                            ...draft,
+                            subagentTiers: active
+                              ? current.filter((t) => t !== tier)
+                              : [...current, tier],
+                          })
+                        }}
+                      >
+                        {tier}
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
             </div>
@@ -425,5 +457,6 @@ export function draftFromModel(m: HostedModel): ModelDraft {
     supportsReasoning: m.supportsReasoning,
     supportsImage: m.supportsImage,
     supportsTools: m.supportsTools,
+    subagentTiers: Array.isArray(m.subagentTiers) ? m.subagentTiers : [],
   }
 }

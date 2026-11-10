@@ -26,6 +26,7 @@ export interface ModelDraft {
   supportsReasoning: boolean
   supportsImage: boolean
   supportsTools: boolean
+  subagentTiers: string[]
 }
 
 export function blankRoute(providerId: number): HostedModelRoute {
@@ -58,6 +59,7 @@ export function blankModel(p?: Provider): ModelDraft {
     supportsReasoning: p?.supportsReasoning ?? false,
     supportsImage: p?.supportsImage ?? false,
     supportsTools: true,
+    subagentTiers: [],
   }
 }
 
