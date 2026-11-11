@@ -296,7 +296,7 @@ export default function DashboardOverviewPage() {
     (maxDailyTurns != null ? Math.max(0, maxDailyTurns - (usage?.turnsUsedToday ?? 0)) : null)
   const cappedTurns = maxDailyTurns != null && maxDailyTurns > 0
 
-  const premium = isPremiumPlan(creditsPerPeriod, planCode)
+  const premium = isPremiumPlan(planCode)
   const usedPct = creditsPerPeriod && creditsPerPeriod > 0 ? Math.min(100, (usedCredits / creditsPerPeriod) * 100) : 0
   const meterColor = usedPct >= 90 ? 'var(--danger)' : usedPct >= 75 ? 'var(--warn)' : 'var(--primary)'
   const usedTokens = usedCredits * tokensPerCredit
@@ -433,7 +433,7 @@ export default function DashboardOverviewPage() {
                     }`
                   : premium
                     ? 'Active hosted plan with monthly credit allowance.'
-                    : 'Free community plan. Add pay-as-you-go credits or upgrade for a monthly allowance.'}
+                    : 'Free community plan. Add pay-as-you-go credits or explore paid plans.'}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
