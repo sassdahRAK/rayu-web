@@ -320,7 +320,9 @@ export default function PaymentsPage() {
                       {usd(p.amountCents)}
                       {(p.taxCents ?? 0) > 0 && (
                         <div className="mt-0.5 text-[10px] font-normal text-[var(--muted)]">
-                          +{usd(p.taxCents ?? 0)} tax
+                          {/* Cents precision: usd() rounds to whole dollars, which
+                              would render a sub-$1 tax as "$0". */}
+                          +${((p.taxCents ?? 0) / 100).toFixed(2)} tax
                         </div>
                       )}
                     </td>
