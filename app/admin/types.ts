@@ -86,6 +86,10 @@ export interface PaymentItem {
   stripePaymentIntentId?: string | null
   stripeChargeId?: string | null
   stripeCheckoutSessionId?: string | null
+  /** Dodo card-rail payment id. Null on non-Dodo rows. */
+  dodoPaymentId?: string | null
+  /** Dodo manual-review flag (e.g. 'paid_after_cancel'). Null when clean. */
+  reviewReason?: string | null
   expiresAt?: string | null
   // --- Receipt correlation --------------------------------------------------
   // Both null until the payment has settled and an invoice row was generated.
@@ -842,6 +846,7 @@ export interface UserBilling {
 export const PAYMENT_RAIL_LABELS: Record<string, string> = {
   aba: 'ABA transfer',
   stripe: 'Card (Stripe)',
+  dodo: 'Card (Dodo)',
   promo: 'Promo code ($0)',
 }
 

@@ -117,7 +117,10 @@ export function SubscriptionPanel({
 }) {
   const s = overview.subscription
   const copy = statusCopy(s)
-  const isPaid = s.priceCents > 0 || overview.credits.subscriptionAllocated > 0
+  // Paid is a property of the PLAN, not of the balance: Free grants a monthly
+  // credit allowance too, and counting it here offered Free users subscription
+  // controls (cancel/reactivate) that do not apply to them.
+  const isPaid = s.tier > 0
 
   return (
     <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5">
