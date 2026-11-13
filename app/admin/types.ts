@@ -77,6 +77,8 @@ export interface PaymentItem {
   md5?: string | null
   promoCodeId?: number | null
   discountCents?: number
+  /** Card tax frozen at checkout (Dodo/Visa rail only). Absent/0 on other rails. */
+  taxCents?: number
   /** True when this payment bought a TEAM tier (`team_plans`), not a personal one. */
   isTeamPlan?: boolean
   /** Set when this payment bought an ORG subscription; null for personal. */
@@ -137,6 +139,8 @@ export interface PlanAdminView {
   tier: number
   isTeamPlan: boolean
   priceCents: number
+  /** Admin-set card tax for Visa/Mastercard (Dodo) checkouts, in basis points (1000 = 10%). */
+  cardTaxBps?: number
   availability: string
   seatCredits: number | null
   description: string | null
@@ -251,6 +255,7 @@ export function normalizeAdminPlan(raw: unknown): PlanAdminView {
     tier,
     isTeamPlan,
     priceCents: finiteNumberOrNull(row.priceCents) ?? 0,
+    cardTaxBps: finiteNumberOrNull(row.cardTaxBps) ?? 0,
     availability: typeof row.availability === 'string' ? row.availability : 'active',
     seatCredits: finiteNumberOrNull(row.seatCredits ?? limitsRaw.seatCredits),
     description: typeof row.description === 'string' ? row.description : null,
@@ -1479,6 +1484,8 @@ export interface AppSettings {
   creditsPerDollar: number
   /** Smallest top-up purchase, in cents (100 = $1). */
   minTopupCents: number
+  /** Card tax on Visa/Mastercard (Dodo) top-ups, in basis points (1000 = 10%). 0 = no tax. */
+  cardTopupTaxBps?: number
   maxConcurrentStreams: number
   maxTokensPerRequest: number
   maxRequestsPer5h: number
