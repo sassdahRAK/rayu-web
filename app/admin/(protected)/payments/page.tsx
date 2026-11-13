@@ -37,6 +37,13 @@ import {
 
 const STATUSES = ['all', 'paid', 'pending', 'failed', 'refunded'] as const
 
+/** Human labels for `payments.reviewReason` (Dodo manual-review flags). */
+const REVIEW_REASON_LABELS: Record<string, string> = {
+  paid_after_cancel: 'Paid after cancel',
+  paid_after_expiry: 'Paid after expiry',
+  dispute_opened: 'Dispute opened',
+}
+
 interface PaymentList {
   items: PaymentItem[]
   total: number
@@ -75,6 +82,33 @@ export default function PaymentsPage() {
     setRefundBusy(true)
     setRefundError('')
     try {
+      // Dodo refunds are REAL: the endpoint initiates the refund at Dodo, and the
+      // local credit reversal only happens later on Dodo's refund.succeeded
+      // webhook. So this reports "initiated", never "refunded".
+      if (refund.provider === 'dodo') {
+        const res = await apiFetch(
+          `/admin/payments/${refund.paymentId}/refund-dodo`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ reason }),
+          },
+        )
+        if (!res.ok) {
+          setRefundError(await errorText(res))
+          return
+        }
+        const result = (await res.json()) as {
+          paymentId: number
+          refundId: string
+          status: string
+        }
+        setMsg(
+          `Payment #${refund.paymentId}: refund initiated at Dodo (${result.refundId}) — credits reverse when Dodo confirms.`,
+        )
+        setRefund(null)
+        await load()
+        return
+      }
       const res = await apiFetch(
         `/admin/payments/${refund.paymentId}/refund-topup`,
         {
@@ -191,7 +225,7 @@ export default function PaymentsPage() {
       {msg && (
         <div
           className={`p-3.5 rounded-xl text-xs font-mono border ${
-            msg.includes('already') || msg.includes('failed')
+            msg.includes('already') || msg.includes('failed') || msg.includes('initiated')
               ? 'bg-[rgba(255,189,46,0.08)] border-[rgba(255,189,46,0.25)] text-[#ffbd2e]'
               : 'bg-[rgba(0,255,136,0.08)] border-[rgba(0,255,136,0.25)] text-[var(--green)]'
           }`}
@@ -273,6 +307,14 @@ export default function PaymentsPage() {
                     </td>
                     <td className="py-3 px-4 font-mono text-xs text-[var(--muted)]">
                       {PAYMENT_RAIL_LABELS[p.provider] ?? p.provider}
+                      {p.provider === 'dodo' && p.dodoPaymentId && (
+                        <div
+                          className="text-[10px] opacity-60 break-all max-w-[180px]"
+                          title={p.dodoPaymentId}
+                        >
+                          {p.dodoPaymentId}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-4 font-mono text-sm font-semibold text-[var(--green)]">
                       {usd(p.amountCents)}
@@ -281,6 +323,13 @@ export default function PaymentsPage() {
                       <Badge tone={statusTone(p.status)} dot={p.status === 'paid'}>
                         {p.status}
                       </Badge>
+                      {p.reviewReason && (
+                        <div className="mt-1">
+                          <Badge tone="warn">
+                            {REVIEW_REASON_LABELS[p.reviewReason] ?? p.reviewReason}
+                          </Badge>
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-4 font-mono text-xs text-[var(--muted)]">
                       {fmtDate(p.createdAt)}
@@ -298,7 +347,11 @@ export default function PaymentsPage() {
                             <span>{receiptBusyId === p.id ? 'Preparing…' : 'Receipt'}</span>
                           </button>
                         )}
-                        {p.status === 'paid' && p.planCode == null && !p.isTeamPlan ? (
+                        {/* ABA/Stripe: paid individual top-ups only (local clawback).
+                            Dodo: any paid payment — the refund is a full processor
+                            refund, so plan and team rows qualify too. */}
+                        {(p.status === 'paid' && p.planCode == null && !p.isTeamPlan) ||
+                        (p.provider === 'dodo' && p.status === 'paid') ? (
                           <button
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono text-[var(--red)] bg-[rgba(255,51,102,0.08)] hover:bg-[rgba(255,51,102,0.18)] border border-[rgba(255,51,102,0.25)] transition-colors cursor-pointer"
                             onClick={() =>
@@ -306,6 +359,7 @@ export default function PaymentsPage() {
                                 paymentId: p.id,
                                 amountCents: p.amountCents,
                                 userEmail: p.userEmail ?? null,
+                                provider: p.provider,
                               })
                             }
                           >

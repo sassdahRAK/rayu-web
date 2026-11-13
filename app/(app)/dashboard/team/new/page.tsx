@@ -33,7 +33,12 @@ import {
   type TeamMembership,
 } from '@/lib/team'
 import { normalizePlan, purchasableTeamTiers, type Plan } from '@/lib/plans'
-import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
+import {
+  payWithCard,
+  useCardRailsEnabled,
+  useCardReturnPoll,
+  type CardRail,
+} from '@/lib/stripeCheckout'
 import { useCustomer } from '@/lib/useCustomer'
 import { usePromoPreview } from '@/lib/usePromoPreview'
 import { Button, Field, PageHeader, Skeleton, Surface } from '@/components/app/ui'
@@ -44,9 +49,9 @@ const inputClass =
 /**
  * Where the half-filled form is kept across a CARD payment.
  *
- * A Stripe checkout is a full browser redirect, so React state is gone when the
- * buyer comes back: without this the page would return blank and the team would
- * never be created even though the money had been taken.
+ * A hosted card checkout (Stripe or Dodo) is a full browser redirect, so React
+ * state is gone when the buyer comes back: without this the page would return
+ * blank and the team would never be created even though the money had been taken.
  */
 const DRAFT_KEY = 'rayu_team_draft'
 
@@ -158,11 +163,11 @@ export default function NewTeamPage() {
     checking: promoChecking,
     revalidate: revalidatePromo,
   } = usePromoPreview({ token, planCode: teamPlan?.code ?? '', code: promoInput })
-  const stripeEnabled = useStripeEnabled(token)
+  const rails = useCardRailsEnabled(token)
   // A card payment redirects away and comes back, so the return has to be
   // detected here or the team would never be created. Same helper the personal
   // checkout uses.
-  const stripeReturn = useStripeReturnPoll(token)
+  const cardReturn = useCardReturnPoll(token)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const effectiveSlug = slugEdited ? slug : slugify(name)
@@ -310,9 +315,9 @@ export default function NewTeamPage() {
   // the team is what claims it. Guarded on `requestedPlan` so a personal card
   // payment made earlier in the session can never silently create a team.
   useEffect(() => {
-    if (stripeReturn.status !== 'paid' || !requestedPlan) return
+    if (cardReturn.status !== 'paid' || !requestedPlan) return
     setPlanPaid(true)
-  }, [stripeReturn.status, requestedPlan])
+  }, [cardReturn.status, requestedPlan])
 
   // Once the plan is paid, create the team as soon as the form is valid.
   const autoCreatedRef = useRef(false)
@@ -367,15 +372,15 @@ export default function NewTeamPage() {
   }
 
   /** Start (or resume) the pay-first checkout for the chosen tier. */
-  async function payForPlan(method?: 'stripe'): Promise<void> {
+  async function payForPlan(rail?: CardRail): Promise<void> {
     if (!token || !teamPlan) return
     setError('')
     setBusy(true)
     try {
-      if (method === 'stripe') {
-        // Persist FIRST: Stripe redirects the whole page, so this is the only way
-        // the name/slug survive the round trip and the team can be created after
-        // the charge lands.
+      if (rail === 'stripe' || rail === 'dodo') {
+        // Persist FIRST: the hosted card checkout redirects the whole page, so
+        // this is the only way the name/slug survive the round trip and the team
+        // can be created after the charge lands.
         try {
           sessionStorage.setItem(
             DRAFT_KEY,
@@ -394,10 +399,10 @@ export default function NewTeamPage() {
           '/payments/team-plan',
           {
             teamPlanCode: teamPlan.code,
-            method: 'stripe',
             ...(promo ? { promoCode: promo.code } : {}),
           },
           token,
+          rail,
         )
         return
       }
@@ -614,13 +619,22 @@ export default function NewTeamPage() {
               >
                 {busy ? 'Starting…' : `Pay ${usd(payCents)} · KHQR`}
               </Button>
-              {stripeEnabled && (
+              {rails.stripe && (
                 <Button
                   variant="outline"
                   disabled={busy || !canSubmit || promoIsFree}
                   onClick={() => void payForPlan('stripe')}
                 >
                   Pay with card
+                </Button>
+              )}
+              {rails.dodo === true && (
+                <Button
+                  variant="outline"
+                  disabled={busy || !canSubmit || promoIsFree}
+                  onClick={() => void payForPlan('dodo')}
+                >
+                  {rails.stripe ? 'Pay with card (Dodo)' : 'Pay with card'}
                 </Button>
               )}
             </div>

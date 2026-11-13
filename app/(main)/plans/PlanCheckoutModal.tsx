@@ -7,10 +7,11 @@ import { useRayuToken } from '@/lib/useRayuToken'
 import { usePromoPreview } from '@/lib/usePromoPreview'
 import { billingApi, type BillingOverview } from '@/lib/billingApi'
 import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
+import { payWithCard, useCardRailsEnabled } from '@/lib/stripeCheckout'
 import KhqrCard from '@/components/KhqrCard'
 import Glyph from '../_home/Glyph'
 import styles from './plans.module.css'
-import { Send, X } from 'lucide-react'
+import { CreditCard, Send, X } from 'lucide-react'
 
 /** Statuses in which a paid plan still applies, so renewing now forfeits its time. */
 const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period']
@@ -21,14 +22,19 @@ const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period']
  *
  *   not signed in  →  sign-in prompt
  *   signed in      →  promo code (auto-validated after a short pause; Apply is
- *                     a manual retry) → Confirm
- *   confirm        →  KHQR QR generated in the modal + status polling
+ *                     a manual retry) → pick a payment method
+ *   card           →  redirect to the Dodo hosted checkout (Visa / Mastercard);
+ *                     the return lands on the dashboard, whose return-poll
+ *                     confirms the payment
+ *   KHQR           →  QR generated in the modal + status polling
  *   QR showing     →  Cancel + "already paid?" Telegram support button
  *   paid           →  success
  *
  * All requests reuse the same backend endpoints as the /billing page
  * (/payments/khqr, /payments/promo/preview, /payments/promo/claim,
- * /payments/{id}/status) — no backend changes.
+ * /payments/{id}/status) — no backend changes. The card rail posts
+ * `method: 'dodo'` to /payments/khqr and is only offered when the deployment
+ * has DODO_ENABLED on.
  */
 
 const TELEGRAM_SUPPORT_URL = 'https://t.me/rayucode'
@@ -77,7 +83,10 @@ export default function PlanCheckoutModal({
   const [stage, setStage] = useState<Stage>('checkout')
   const [khqr, setKhqr] = useState<KhqrResponse | null>(null)
   const [loading, setLoading] = useState(false)
+  const [cardBusy, setCardBusy] = useState(false)
   const [error, setError] = useState('')
+  // Card rails are env-gated; only offer Visa/Mastercard when Dodo is on.
+  const rails = useCardRailsEnabled(token)
   // Every action in this modal is a local payment (KHQR or a $0 promo claim), so
   // the same acceptance gate covers both buttons.
   const [acceptedTerms, setAcceptedTerms] = useState(false)
@@ -201,6 +210,32 @@ export default function PlanCheckoutModal({
       setError(err instanceof Error ? err.message : String(err))
     } finally {
       setLoading(false)
+    }
+  }
+
+  // Card rail: create a Dodo hosted checkout and redirect to it. The buyer pays
+  // with Visa / Mastercard on Dodo's page; the return URL lands on the dashboard,
+  // whose shared return-poll confirms the payment and activates the plan. The
+  // promo (if any and not $0) is passed so the charged amount matches the preview.
+  async function payWithVisa() {
+    if (!token || !acceptedTerms) return
+    setCardBusy(true)
+    setError('')
+    try {
+      await payWithCard(
+        '/payments/khqr',
+        {
+          planCode: plan.code,
+          ...(promo && !promo.isFree ? { promoCode: promo.code } : {}),
+        },
+        token,
+        'dodo',
+      )
+      // On success payWithCard redirects the browser; if it ever returns, keep
+      // the busy state so the button cannot be double-clicked.
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      setCardBusy(false)
     }
   }
 
@@ -391,7 +426,7 @@ export default function PlanCheckoutModal({
               </p>
             </div>
 
-            {/* Action: claim for $0 or confirm → generate QR */}
+            {/* Action: claim for $0, or pick a payment method (card / KHQR). */}
             {promo?.isFree ? (
               <button
                 type="button"
@@ -402,19 +437,41 @@ export default function PlanCheckoutModal({
                 {claimBusy ? 'Claiming…' : 'Claim for $0 and activate'}
               </button>
             ) : (
-              <button
-                type="button"
-                disabled={loading || !acceptedTerms}
-                onClick={() => void initiatePayment()}
-                className={`hbtn hbtn-primary ${styles.wide}`}
-              >
-                {loading
-                  ? 'Generating QR…'
-                  : `Confirm & Pay $${payAmount} with ABA KHQR`}
-              </button>
+              <div className={styles.payMethods}>
+                {rails.dodo === true && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={cardBusy || loading || !acceptedTerms}
+                      onClick={() => void payWithVisa()}
+                      className={`hbtn hbtn-primary ${styles.wide}`}
+                    >
+                      <span className={styles.payBtnInner}>
+                        <CreditCard size={17} strokeWidth={1.75} aria-hidden="true" />
+                        {cardBusy
+                          ? 'Opening secure checkout…'
+                          : `Pay $${payAmount} with Visa / Mastercard`}
+                      </span>
+                    </button>
+                    <div className={styles.orDivider} aria-hidden="true"><span>or</span></div>
+                  </>
+                )}
+                <button
+                  type="button"
+                  disabled={loading || cardBusy || !acceptedTerms}
+                  onClick={() => void initiatePayment()}
+                  className={`hbtn ${rails.dodo === true ? 'hbtn-white' : 'hbtn-primary'} ${styles.wide}`}
+                >
+                  {loading
+                    ? 'Generating QR…'
+                    : `Pay $${payAmount} with ABA KHQR`}
+                </button>
+              </div>
             )}
             <p className={styles.fine}>
-              Secure KHQR payment via ABA Bank. A fresh 30-day period starts on activation.
+              {rails.dodo === true
+                ? 'Secure card checkout (Visa / Mastercard) via Dodo Payments, or KHQR via ABA Bank. A fresh 30-day period starts on activation.'
+                : 'Secure KHQR payment via ABA Bank. A fresh 30-day period starts on activation.'}
             </p>
           </div>
         )}

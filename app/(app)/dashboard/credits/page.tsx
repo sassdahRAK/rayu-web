@@ -10,15 +10,15 @@ export const dynamic = 'force-dynamic'
  *    reads (`/billing/overview`, `/billing/ledger`, `/billing/payg/history`).
  *  - The top-up rail is the same contract the dashboard's top-up tab used:
  *    POST /payments/topup-khqr with `{ credits, method }` — `'aba'` returns a
- *    KHQR payload rendered by `KhqrCard`; the card rail reuses the same
- *    endpoint through `payWithCard` (method:'stripe'). Either way the page
- *    polls GET /payments/:id/status every 3s until a terminal status, then
- *    refreshes the balances.
+ *    KHQR payload rendered by `KhqrCard`; the card rails reuse the same
+ *    endpoint through `payWithCard` (method:'stripe' or 'dodo'). Either way
+ *    the page polls GET /payments/:id/status every 3s until a terminal
+ *    status, then refreshes the balances.
  *  - The rate row ($ per credits, minimum) comes from the gateway's live
  *    /v1/credits when reachable, falling back to GET /me/entitlements for the
  *    balance and allowance config.
  *
- * Auth: gate on `!token` only. `useStripeEnabled`/`useStripeReturnPoll`
+ * Auth: gate on `!token` only. `useCardRailsEnabled`/`useCardReturnPoll`
  * receive `token` directly (defect B-1 — the old pages passed
  * `status === 'authenticated' ? token : null`, which is always null for
  * email/password users and silently disabled the card rail).
@@ -27,7 +27,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiUrl, gatewayUrl } from '@/lib/config'
 import { useCustomer } from '@/lib/useCustomer'
 import KhqrCard from '@/components/KhqrCard'
-import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
+import {
+  payWithCard,
+  useCardRailsEnabled,
+  useCardReturnPoll,
+  type CardRail,
+} from '@/lib/stripeCheckout'
 import { CreditsPanel, LedgerTable, PaygHistoryTable } from '@/components/billing/BillingPanels'
 import {
   billingApi,
@@ -102,8 +107,8 @@ export default function CreditsPage() {
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // B-1: the token, not the NextAuth status, drives the card rails.
-  const stripeEnabled = useStripeEnabled(token)
-  const stripeReturn = useStripeReturnPoll(token)
+  const rails = useCardRailsEnabled(token)
+  const cardReturn = useCardReturnPoll(token)
 
   const loadBalances = useCallback(async () => {
     if (!token) return
@@ -123,12 +128,20 @@ export default function CreditsPage() {
     } catch (e) {
       setBillingError(e instanceof Error ? e.message : String(e))
     }
+    let entData: Entitlements | null = null
     try {
       const entRes = await fetch(apiUrl('/me/entitlements'), auth)
-      if (entRes.ok) setEnt((await entRes.json()) as Entitlements)
+      if (entRes.ok) {
+        entData = (await entRes.json()) as Entitlements
+        setEnt(entData)
+      }
     } catch {
       /* silent — balances above already render */
     }
+    // Pricing: prefer the gateway's live rate. When it is unreachable (dev
+    // without it, or an outage) fall back to the backend-owned top-up quote so
+    // the pay buttons stay usable instead of disabling the whole top-up flow.
+    let priced = false
     try {
       const cr = await fetch(gatewayUrl('/v1/credits'), auth)
       if (cr.ok) {
@@ -139,13 +152,32 @@ export default function CreditsPage() {
           creditsPerDollar: g.creditsPerDollar,
           minTopupCents: g.minTopupCents,
         })
-      } else {
-        setPricing(null)
+        priced = true
       }
     } catch {
-      // Gateway unreachable (dev without it, outage): fall back to the
-      // backend-owned fields only.
-      setPricing(null)
+      /* gateway unreachable — fall back to the backend quote below */
+    }
+    if (!priced) {
+      try {
+        const q = await fetch(apiUrl('/payments/topup/quote'), auth)
+        if (q.ok) {
+          const b = (await q.json()) as {
+            enabled: boolean
+            rateCreditsPerDollar: number
+            minTopupCents: number
+          }
+          setPricing({
+            topupBalance: entData?.topupBalance ?? 0,
+            topUpEnabled: b.enabled,
+            creditsPerDollar: b.rateCreditsPerDollar,
+            minTopupCents: b.minTopupCents,
+          })
+        } else {
+          setPricing(null)
+        }
+      } catch {
+        setPricing(null)
+      }
     }
   }, [token])
 
@@ -162,18 +194,18 @@ export default function CreditsPage() {
   }
   useEffect(() => () => stopPolling(), [])
 
-  // Stripe redirect return: the shared return-poll resolves the stashed
-  // paymentId on this page too. Confirm and refresh like the QR path does.
+  // Card redirect return (Stripe or Dodo): the shared return-poll resolves the
+  // stashed paymentId on this page too. Confirm and refresh like the QR path does.
   useEffect(() => {
-    if (stripeReturn.status === 'paid') {
+    if (cardReturn.status === 'paid') {
       setPaid(true)
       setKhqr(null)
       void loadBalances()
-    } else if (stripeReturn.status && FAILED_STATUSES.includes(stripeReturn.status)) {
-      setError(`Card payment ${stripeReturn.status}. Please start a new payment.`)
+    } else if (cardReturn.status && FAILED_STATUSES.includes(cardReturn.status)) {
+      setError(`Card payment ${cardReturn.status}. Please start a new payment.`)
       setKhqr(null)
     }
-  }, [stripeReturn.status, loadBalances])
+  }, [cardReturn.status, loadBalances])
 
   const creditsPerDollar = pricing?.creditsPerDollar ?? 0
   const minTopupCents = pricing?.minTopupCents ?? 100
@@ -234,12 +266,12 @@ export default function CreditsPage() {
     }
   }
 
-  async function buyCreditsCard() {
+  async function buyCreditsCard(rail: CardRail = 'stripe') {
     if (!token || topupCredits <= 0) return
     resetCheckout()
     setBusy(true)
     try {
-      await payWithCard('/payments/topup-khqr', { credits: topupCredits }, token)
+      await payWithCard('/payments/topup-khqr', { credits: topupCredits }, token, rail)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -374,7 +406,7 @@ export default function CreditsPage() {
             <Button onClick={() => void buyCreditsKhqr()} disabled={busy || creditsPerDollar <= 0 || topupCredits <= 0}>
               {busy ? 'Working…' : `Pay with ABA KHQR ($${dollars.toFixed(2)})`}
             </Button>
-            {stripeEnabled && (
+            {rails.stripe && (
               <Button
                 variant="outline"
                 onClick={() => void buyCreditsCard()}
@@ -383,9 +415,25 @@ export default function CreditsPage() {
                 Pay with Card
               </Button>
             )}
-            {stripeReturn.pendingPaymentId != null && stripeReturn.status !== 'paid' && !khqr && (
+            {rails.dodo === true && (
+              <Button
+                variant="outline"
+                onClick={() => void buyCreditsCard('dodo')}
+                disabled={busy || creditsPerDollar <= 0 || topupCredits <= 0}
+              >
+                <span className="inline-flex items-center gap-2">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="2" y="5" width="20" height="14" rx="2.5" stroke="currentColor" strokeWidth="1.6" />
+                    <path d="M2 9.5h20" stroke="currentColor" strokeWidth="1.6" />
+                    <path d="M6 15h4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                  </svg>
+                  {rails.stripe ? 'Pay with Visa / Mastercard (Dodo)' : 'Pay with Visa / Mastercard'}
+                </span>
+              </Button>
+            )}
+            {cardReturn.pendingPaymentId != null && cardReturn.status !== 'paid' && !khqr && (
               <p className="flex items-center text-sm text-[var(--mute)]">
-                {FAILED_STATUSES.includes(stripeReturn.status ?? '')
+                {FAILED_STATUSES.includes(cardReturn.status ?? '')
                   ? 'Card payment was not completed.'
                   : 'Confirming your card payment…'}
               </p>

@@ -36,7 +36,12 @@ import {
 } from '@/lib/plans'
 import { useCustomer } from '@/lib/useCustomer'
 import { usePromoPreview } from '@/lib/usePromoPreview'
-import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
+import {
+  payWithCard,
+  useCardRailsEnabled,
+  useCardReturnPoll,
+  type CardRail,
+} from '@/lib/stripeCheckout'
 import { Button, Dialog, PageHeader, Skeleton } from '@/components/app/ui'
 
 /**
@@ -155,6 +160,7 @@ function TeamPlanPurchaseRow({
   token,
   busy,
   stripeEnabled,
+  dodoEnabled,
   onBuy,
   onBuyCard,
 }: {
@@ -162,8 +168,9 @@ function TeamPlanPurchaseRow({
   token: string | null
   busy: boolean
   stripeEnabled: boolean | null
+  dodoEnabled: boolean | null
   onBuy: (code: string, promoCode?: string) => void
-  onBuyCard: (code: string, promoCode?: string) => void
+  onBuyCard: (code: string, promoCode: string | undefined, rail: CardRail) => void
 }) {
   const [promoInput, setPromoInput] = useState('')
   const {
@@ -205,9 +212,19 @@ function TeamPlanPurchaseRow({
               variant="outline"
               size="sm"
               disabled={busy || isFree}
-              onClick={() => onBuyCard(plan.code, promo?.code)}
+              onClick={() => onBuyCard(plan.code, promo?.code, 'stripe')}
             >
               {usd(payCents)}/mo · card
+            </Button>
+          )}
+          {dodoEnabled === true && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy || isFree}
+              onClick={() => onBuyCard(plan.code, promo?.code, 'dodo')}
+            >
+              {usd(payCents)}/mo · card{stripeEnabled ? ' (Dodo)' : ''}
             </Button>
           )}
         </div>
@@ -277,12 +294,13 @@ export default function TeamDetailPage() {
   const [linkCopied, setLinkCopied] = useState(false)
   const [quotaDraft, setQuotaDraft] = useState<Record<number, string>>({})
   const [khqr, setKhqr] = useState<TeamKhqr | null>(null)
-  // Card rail availability + return-poll for a Stripe Checkout in flight.
-  // Pass the Rayu token directly: gating on NextAuth `authenticated` would
-  // null it for email/password users (no NextAuth cookie), disabling the
-  // card rail for accounts that hold a perfectly valid session.
-  const stripeEnabled = useStripeEnabled(token)
-  const stripeReturn = useStripeReturnPoll(token)
+  // Card rail availability (Stripe + Dodo) + return-poll for a hosted card
+  // checkout in flight. Pass the Rayu token directly: gating on NextAuth
+  // `authenticated` would null it for email/password users (no NextAuth
+  // cookie), disabling the card rail for accounts that hold a perfectly
+  // valid session.
+  const rails = useCardRailsEnabled(token)
+  const cardReturn = useCardReturnPoll(token)
   // Buying credits: the amount the admin typed, the live quote for it, and who it
   // is for ('' = the shared pool).
   const [creditAmount, setCreditAmount] = useState('')
@@ -659,10 +677,10 @@ export default function TeamDetailPage() {
     }
   }
 
-  // Card rail: POST /payments/team/:slug/topup with method:'stripe' and
-  // redirect to the hosted Checkout page. useStripeReturnPoll resumes polling
-  // on return — a redirect is not proof of payment.
-  async function buyCreditsCard() {
+  // Card rail: POST /payments/team/:slug/topup with method:rail and redirect to
+  // the hosted checkout page. useCardReturnPoll resumes polling on return — a
+  // redirect is not proof of payment.
+  async function buyCreditsCard(rail: CardRail = 'stripe') {
     if (!token || !quote?.enabled) return
     setError(''); setNotice(''); stopPolling()
     const credits = Math.trunc(Number(creditAmount) || quote.credits)
@@ -671,15 +689,16 @@ export default function TeamDetailPage() {
         `/payments/team/${slug}/topup`,
         { credits, ...(creditTarget ? { targetUserId: Number(creditTarget) } : {}) },
         token,
+        rail,
       )
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
   }
 
-  // Card rail for team plan checkout: POST /payments/team-khqr with
-  // method:'stripe' and redirect to the hosted Checkout page.
-  async function buyTeamPlanCard(planCode: string, promoCode?: string) {
+  // Card rail for team plan checkout: POST /payments/team-khqr with method:rail
+  // and redirect to the hosted checkout page.
+  async function buyTeamPlanCard(planCode: string, promoCode: string | undefined, rail: CardRail) {
     if (!token) return
     setError(''); setNotice(''); stopPolling()
     try {
@@ -687,18 +706,19 @@ export default function TeamDetailPage() {
         '/payments/team-khqr',
         { slug, planCode, ...(promoCode ? { promoCode } : {}) },
         token,
+        rail,
       )
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
   }
 
-  // When a Stripe Checkout completes (return-poll flips to paid), reload so the
+  // When a card checkout completes (return-poll flips to paid), reload so the
   // team's pool / subscription reflects the grant. Runs once per paid flip.
   useEffect(() => {
-    if (stripeReturn.status === 'paid') void load()
+    if (cardReturn.status === 'paid') void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stripeReturn.status])
+  }, [cardReturn.status])
 
   // Auth here is a valid `rayu_session` in localStorage (see lib/useRayuToken):
   // an email/password user has one but no NextAuth cookie, so NextAuth's
@@ -1024,9 +1044,10 @@ export default function TeamDetailPage() {
                       plan={p}
                       token={token}
                       busy={busy}
-                      stripeEnabled={stripeEnabled}
+                      stripeEnabled={rails.stripe}
+                      dodoEnabled={rails.dodo}
                       onBuy={(code, promoCode) => void buyTeamPlan(code, promoCode)}
-                      onBuyCard={(code, promoCode) => void buyTeamPlanCard(code, promoCode)}
+                      onBuyCard={(code, promoCode, rail) => void buyTeamPlanCard(code, promoCode, rail)}
                     />
                   ))}
                 </div>
@@ -1034,19 +1055,20 @@ export default function TeamDetailPage() {
             </div>
           )}
 
-          {/* Stripe Checkout return — confirming a card payment that just
-              redirected away and back. A redirect is not proof of payment. */}
-          {stripeReturn.pendingPaymentId != null && stripeReturn.status !== 'paid' && (
+          {/* Card checkout return (Stripe or Dodo) — confirming a card payment
+              that just redirected away and back. A redirect is not proof of
+              payment. */}
+          {cardReturn.pendingPaymentId != null && cardReturn.status !== 'paid' && (
             <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 mb-5 text-center">
               <p className="font-semibold mb-1">
-                {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
+                {cardReturn.status === 'expired' || cardReturn.status === 'canceled'
                   ? 'Card payment was not completed.'
                   : 'Confirming your card payment…'}
               </p>
               <p className="opacity-60 text-[0.85rem]">
-                {stripeReturn.status === 'expired' || stripeReturn.status === 'canceled'
+                {cardReturn.status === 'expired' || cardReturn.status === 'canceled'
                   ? 'The checkout expired or was canceled. Start the purchase again.'
-                  : 'Waiting for Stripe to confirm the charge — this usually takes a few seconds.'}
+                  : 'Waiting for the card payment to be confirmed — this usually takes a few seconds.'}
               </p>
             </div>
           )}
@@ -1123,9 +1145,18 @@ export default function TeamDetailPage() {
                         ? `${usd(quote.amountCents)} · Pay with KHQR`
                         : 'Buy credits'}
                     </Button>
-                    {stripeEnabled && (
+                    {rails.stripe && (
                       <Button variant="outline" disabled={busy || !quote?.enabled} onClick={() => void buyCreditsCard()}>
                         {quote?.enabled ? `${usd(quote.amountCents)} · Pay with card` : 'Buy with card'}
+                      </Button>
+                    )}
+                    {rails.dodo === true && (
+                      <Button variant="outline" disabled={busy || !quote?.enabled} onClick={() => void buyCreditsCard('dodo')}>
+                        {quote?.enabled
+                          ? `${usd(quote.amountCents)} · Pay with card${rails.stripe ? ' (Dodo)' : ''}`
+                          : rails.stripe
+                            ? 'Buy with card (Dodo)'
+                            : 'Buy with card'}
                       </Button>
                     )}
                   </div>

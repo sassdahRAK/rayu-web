@@ -255,12 +255,40 @@ export default function UserDetailPage() {
    * A replay reports `clawedBack: false` — the backend guards on `status='paid'` —
    * so the message distinguishes "refunded" from "already refunded, nothing
    * changed" instead of claiming success either way.
+   *
+   * Dodo payments take a different route: the refund is initiated at the
+   * processor and credits reverse only when Dodo's refund.succeeded webhook
+   * arrives, so the message says "initiated", never "refunded".
    */
   async function submitRefund(reason: string, ref: string) {
     if (!refund) return
     setRefundBusy(true)
     setRefundError('')
     try {
+      if (refund.provider === 'dodo') {
+        const res = await apiFetch(
+          `/admin/payments/${refund.paymentId}/refund-dodo`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ reason }),
+          },
+        )
+        if (!res.ok) {
+          setRefundError(await errorText(res))
+          return
+        }
+        const result = (await res.json()) as {
+          paymentId: number
+          refundId: string
+          status: string
+        }
+        setMsg(
+          `Payment #${refund.paymentId}: refund initiated at Dodo (${result.refundId}) — credits reverse when Dodo confirms.`,
+        )
+        setRefund(null)
+        await load()
+        return
+      }
       const res = await apiFetch(
         `/admin/payments/${refund.paymentId}/refund-topup`,
         {
@@ -548,7 +576,7 @@ export default function UserDetailPage() {
         onChange={(id) => setTab(id as TabId)}
       />
 
-      {msg && <p style={{ color: msg.startsWith('Error') ? 'var(--red)' : 'var(--green)', fontSize: '0.9rem' }}>{msg}</p>}
+      {msg && <p style={{ color: msg.startsWith('Error') ? 'var(--red)' : msg.includes('initiated') ? '#ffbd2e' : 'var(--green)', fontSize: '0.9rem' }}>{msg}</p>}
       {tab === 'studio' && <StudioManagement userId={id} />}
 
       {tab === 'overview' && (
@@ -578,9 +606,17 @@ export default function UserDetailPage() {
         <UserBillingPanel
           billing={billing}
           payments={payments}
-          onRefundTopup={(paymentId, amountCents) =>
-            setRefund({ paymentId, amountCents, userEmail: detail.user.email })
-          }
+          onRefundTopup={(paymentId, amountCents) => {
+            // The panel callback carries only id + amount; look the rail up so the
+            // dialog and submit can branch on Dodo vs the local-only clawback.
+            const payment = payments.find((p) => p.id === paymentId)
+            setRefund({
+              paymentId,
+              amountCents,
+              userEmail: detail.user.email,
+              provider: payment?.provider,
+            })
+          }}
         />
       )}
 

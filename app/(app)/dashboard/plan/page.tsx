@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
  *
  * The logic is unchanged: GET /plans, GET /payments/mine, GET /me/entitlements,
  * POST /payments/khqr (KHQR and, via payWithCard, the same endpoint with
- * method:'stripe'), POST /payments/promo/claim, GET /payments/:id/status polled
+ * method:'stripe' or 'dodo'), POST /payments/promo/claim, GET /payments/:id/status polled
  * every 3s until terminal, the bounded invoice-id chase (5 retries x 2s), and
  * the embedded BillingOverviewSection (which owns /billing/* reads and the
  * cancel/reactivate/plan-change mutations). Only the page chrome was replaced
@@ -28,7 +28,12 @@ import { Plan, purchasablePlans } from '@/lib/plans'
 import TeamFeatureNotice from '@/components/TeamFeatureNotice'
 import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
 import KhqrCard from '@/components/KhqrCard'
-import { payWithCard, useStripeEnabled, useStripeReturnPoll } from '@/lib/stripeCheckout'
+import {
+  payWithCard,
+  useCardRailsEnabled,
+  useCardReturnPoll,
+  type CardRail,
+} from '@/lib/stripeCheckout'
 import {
   billingApi,
   downloadInvoicePdf,
@@ -141,10 +146,11 @@ export default function PlanPage() {
   // Guards the bounded retry so a timer that fires after navigation cannot
   // update state on an unmounted page.
   const unmountedRef = useRef(false)
-  // Card rail availability + return-poll for a Stripe Checkout in flight.
-  // B-1: pass `token` directly — email/password users have no NextAuth session.
-  const stripeEnabled = useStripeEnabled(token)
-  const stripeReturn = useStripeReturnPoll(token)
+  // Card rail availability (Stripe + Dodo) + return-poll for a hosted card
+  // checkout in flight. B-1: pass `token` directly — email/password users have
+  // no NextAuth session.
+  const rails = useCardRailsEnabled(token)
+  const cardReturn = useCardReturnPoll(token)
 
   // Load plans and payment history once token is ready
   useEffect(() => {
@@ -300,11 +306,12 @@ export default function PlanPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Stripe redirects away from the page, so its shared return poll cannot reuse
-  // startPolling above. Refresh every billing view when the webhook confirms it.
+  // The card checkout (Stripe or Dodo) redirects away from the page, so its
+  // shared return poll cannot reuse startPolling above. Refresh every billing
+  // view when the webhook confirms it.
   useEffect(() => {
-    const paymentId = stripeReturn.pendingPaymentId
-    if (!token || stripeReturn.status !== 'paid' || paymentId == null) return
+    const paymentId = cardReturn.pendingPaymentId
+    if (!token || cardReturn.status !== 'paid' || paymentId == null) return
     void (async () => {
       const [histRes, entRes] = await Promise.all([
         fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } }),
@@ -332,22 +339,22 @@ export default function PlanPage() {
         status: 'paid',
         planCode,
         activated: true,
-        invoiceId: stripeReturn.invoiceId ?? null,
-        invoiceNumber: stripeReturn.invoiceNumber ?? null,
+        invoiceId: cardReturn.invoiceId ?? null,
+        invoiceNumber: cardReturn.invoiceNumber ?? null,
       })
       setBillingRefreshKey((key) => key + 1)
       // Same post-settlement race as the QR poll: the card is charged before
       // the invoice row is issued, so the returned payload can be id-less.
-      if (stripeReturn.invoiceId == null) {
+      if (cardReturn.invoiceId == null) {
         chaseInvoiceId(paymentId, INVOICE_ID_RETRY_ATTEMPTS)
       }
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    stripeReturn.pendingPaymentId,
-    stripeReturn.status,
-    stripeReturn.invoiceId,
-    stripeReturn.invoiceNumber,
+    cardReturn.pendingPaymentId,
+    cardReturn.status,
+    cardReturn.invoiceId,
+    cardReturn.invoiceNumber,
     token,
   ])
 
@@ -414,11 +421,11 @@ export default function PlanPage() {
     }
   }
 
-  // Card rail: POST /payments/khqr with method:'stripe' and redirect to the
-  // hosted Checkout page. The promo (non-free) is forwarded so the discounted
-  // amount is what the card is charged. A redirect is not proof of payment —
-  // useStripeReturnPoll resumes polling the status endpoint on return.
-  async function initiateCardPayment() {
+  // Card rail: POST /payments/khqr with method:rail and redirect to the hosted
+  // checkout page. The promo (non-free) is forwarded so the discounted amount
+  // is what the card is charged. A redirect is not proof of payment —
+  // useCardReturnPoll resumes polling the status endpoint on return.
+  async function initiateCardPayment(rail: CardRail = 'stripe') {
     if (!token || !selectedPlan || !acceptedTerms) return
     setLoading(true)
     setError('')
@@ -430,6 +437,7 @@ export default function PlanPage() {
           ...(promo && !promo.isFree ? { promoCode: promo.code } : {}),
         },
         token,
+        rail,
       )
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -853,7 +861,7 @@ export default function PlanPage() {
                         ? 'Renew with ABA KHQR'
                         : 'Pay with ABA KHQR'}
                 </Button>
-                {stripeEnabled && (
+                {rails.stripe && (
                   <Button
                     variant="outline"
                     disabled={!selectedPlan || loading || !acceptedTerms}
@@ -868,6 +876,23 @@ export default function PlanPage() {
                           : 'Pay with card'}
                   </Button>
                 )}
+                {rails.dodo === true && (
+                  <Button
+                    variant="outline"
+                    disabled={!selectedPlan || loading || !acceptedTerms}
+                    onClick={() => void initiateCardPayment('dodo')}
+                  >
+                    {loading
+                      ? 'Redirecting…'
+                      : rails.stripe
+                        ? 'Pay with card (Dodo)'
+                        : promo
+                          ? `${isRenewal ? 'Renew' : 'Pay'} ${money(promo.finalCents)} with card`
+                          : isRenewal
+                            ? 'Renew with card'
+                            : 'Pay with card'}
+                  </Button>
+                )}
               </div>
             )}
             {isRenewal && !promo?.isFree && (
@@ -880,20 +905,21 @@ export default function PlanPage() {
         </Surface>
       )}
 
-      {/* Stripe Checkout return — confirming the card payment that just
-          redirected away and back. A redirect is not proof of payment; this
-          polls the status endpoint until the webhook flips the row to paid. */}
-      {stripeReturn.pendingPaymentId != null && stripeReturn.status !== 'paid' && (
+      {/* Card checkout return (Stripe or Dodo) — confirming the card payment
+          that just redirected away and back. A redirect is not proof of
+          payment; this polls the status endpoint until the webhook flips the
+          row to paid. */}
+      {cardReturn.pendingPaymentId != null && cardReturn.status !== 'paid' && (
         <div className="mx-auto max-w-[420px] rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 text-center">
           <p className="text-sm font-semibold text-[var(--ink-strong)]">
-            {['failed', 'expired', 'canceled', 'refunded'].includes(stripeReturn.status ?? '')
+            {['failed', 'expired', 'canceled', 'refunded'].includes(cardReturn.status ?? '')
               ? 'Card payment was not completed.'
               : 'Confirming your card payment…'}
           </p>
           <p className="mt-1 text-sm text-[var(--mute)]">
-            {['failed', 'expired', 'canceled', 'refunded'].includes(stripeReturn.status ?? '')
+            {['failed', 'expired', 'canceled', 'refunded'].includes(cardReturn.status ?? '')
               ? 'The checkout expired or was canceled. Try again to start a new one.'
-              : 'We are waiting for Stripe to confirm the charge. This usually takes a few seconds after you complete the hosted page.'}
+              : 'We are waiting for the card payment to be confirmed. This usually takes a few seconds after you complete the hosted page.'}
           </p>
         </div>
       )}

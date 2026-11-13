@@ -103,6 +103,14 @@
 .overlay .panel .wide{width:100%;height:auto;min-height:44px;padding:10px 16px;white-space:normal;text-align:center;line-height:1.35}
 .overlay .panel .wide:disabled{opacity:.55;cursor:not-allowed}
 .overlay .panel .wide + .wide{margin-top:10px}
+
+/* Payment-method stack: card first (international), KHQR below, separated by a
+   labelled hairline so the two rails read as distinct choices, not one blob. */
+.overlay .payMethods{display:grid;gap:0}
+.overlay .payBtnInner{display:inline-flex;align-items:center;justify-content:center;gap:9px}
+.overlay .payBtnInner svg{flex:none}
+.overlay .orDivider{display:flex;align-items:center;gap:12px;margin:12px 0;color:var(--muted);font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.overlay .orDivider::before,.overlay .orDivider::after{content:"";flex:1;height:1px;background:var(--hairline)}
 .overlay .fine{margin-top:12px;text-align:center;font-size:13px;color:var(--muted);letter-spacing:0}
 
 .overlay .done{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 14px;border-radius:50%;background:var(--primary-tint);color:var(--primary-text)}
