@@ -186,8 +186,9 @@ export default function TermsPage() {
         </h2>
         <ul className={s.list}>
           <li>
-            Refund requests are reviewed according to RayuCode&rsquo;s published refund
-            policy and applicable law.
+            Refund requests are reviewed according to RayuCode&rsquo;s published{' '}
+            <a href="/refund-policy" className={s.link}>refund policy</a>{' '}
+            and applicable law.
           </li>
           <li>
             Duplicate payments, incorrectly processed transactions, and verified payment

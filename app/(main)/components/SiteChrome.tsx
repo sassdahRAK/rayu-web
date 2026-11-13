@@ -210,6 +210,8 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
                 <a className="l" href="https://t.me/rayu_code">Telegram community</a>
                 <a className="l" href="https://t.me/rayucode">Support @rayucode</a>
                 <Link className="l" href="/terms">Terms</Link>
+                <Link className="l" href="/refund-policy">Refund policy</Link>
+                <Link className="l" href="/privacy">Privacy</Link>
               </div>
             </div>
             <div className="giant" aria-hidden="true">rayu<span>.</span></div>
