@@ -25,6 +25,7 @@ import { apiUrl } from '@/lib/config'
 import { useCustomer } from '@/lib/useCustomer'
 import { usePromoPreview } from '@/lib/usePromoPreview'
 import { Plan, purchasablePlans } from '@/lib/plans'
+import { cardTaxCents, formatBpsPercent } from '@/lib/cardTax'
 import TeamFeatureNotice from '@/components/TeamFeatureNotice'
 import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
 import KhqrCard from '@/components/KhqrCard'
@@ -575,7 +576,16 @@ export default function PlanPage() {
   // Buying the plan you already hold is a renewal, not an upgrade — label the
   // checkout so the user knows the click extends the current plan.
   const isRenewal = !!selectedPlan && selectedPlan === currentPlanCode
-  const selectedPlanName = plans.find((p) => p.code === selectedPlan)?.name ?? ''
+  const selectedPlanRow = plans.find((p) => p.code === selectedPlan) ?? null
+  const selectedPlanName = selectedPlanRow?.name ?? ''
+  // Admin-set card tax (Dodo/Visa only) — display mirror of the server's charge
+  // math, on the AFTER-PROMO subtotal. KHQR/Stripe keep the pre-tax amount; a
+  // $0 promo claim is never taxed.
+  const taxBps = selectedPlanRow?.cardTaxBps ?? 0
+  const subtotalCents = promo ? promo.finalCents : selectedPlanRow?.priceCents ?? 0
+  const taxCents = cardTaxCents(subtotalCents, taxBps)
+  const totalCents = subtotalCents + taxCents
+  const showCardTax = rails.dodo === true && taxBps > 0 && !!selectedPlan && !promo?.isFree
 
   const qrPending = khqr && (!pollStatus || pollStatus.status === 'pending')
 
@@ -844,6 +854,26 @@ export default function PlanPage() {
             </p>
           </div>
 
+          {showCardTax && (
+            <div className="mt-4 max-w-[320px] space-y-1 text-sm">
+              <div className="flex justify-between">
+                <span className="text-[var(--mute)]">Subtotal</span>
+                <span className="font-mono text-[var(--body)]">{money(subtotalCents)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[var(--mute)]">Tax ({formatBpsPercent(taxBps)}%)</span>
+                <span className="font-mono text-[var(--body)]">{money(taxCents)}</span>
+              </div>
+              <div className="flex justify-between border-t border-[var(--hairline)] pt-1.5 font-semibold text-[var(--ink-strong)]">
+                <span>Total (card)</span>
+                <span className="font-mono">{money(totalCents)}</span>
+              </div>
+              <p className="text-xs leading-5 text-[var(--mute)]">
+                Visa / Mastercard includes tax. ABA KHQR is charged the pre-tax amount.
+              </p>
+            </div>
+          )}
+
           {/* Action: claim for $0 (100%-off) or pay the (discounted) amount. */}
           <div className="mt-6">
             {promo?.isFree ? (
@@ -884,13 +914,15 @@ export default function PlanPage() {
                   >
                     {loading
                       ? 'Redirecting…'
-                      : rails.stripe
-                        ? 'Pay with card (Dodo)'
-                        : promo
-                          ? `${isRenewal ? 'Renew' : 'Pay'} ${money(promo.finalCents)} with card`
-                          : isRenewal
-                            ? 'Renew with card'
-                            : 'Pay with card'}
+                      : showCardTax
+                        ? `${isRenewal ? 'Renew' : 'Pay'} ${money(totalCents)} with card${rails.stripe ? ' (Dodo)' : ''}`
+                        : rails.stripe
+                          ? 'Pay with card (Dodo)'
+                          : promo
+                            ? `${isRenewal ? 'Renew' : 'Pay'} ${money(promo.finalCents)} with card`
+                            : isRenewal
+                              ? 'Renew with card'
+                              : 'Pay with card'}
                   </Button>
                 )}
               </div>

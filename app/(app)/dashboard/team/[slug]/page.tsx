@@ -34,6 +34,7 @@ import {
   purchasableTeamTiers,
   type Plan,
 } from '@/lib/plans'
+import { cardTaxCents, formatBpsPercent } from '@/lib/cardTax'
 import { useCustomer } from '@/lib/useCustomer'
 import { usePromoPreview } from '@/lib/usePromoPreview'
 import {
@@ -53,6 +54,13 @@ type PlanWithPacing = Plan & {
   creditsPerWeek?: number | null
   creditsPer5h?: number | null
 }
+
+/**
+ * The team top-up quote plus the admin card-tax rate (bps) the backend echoes
+ * on GET /payments/team/:slug/topup/quote. Optional so a backend that predates
+ * the field still parses — display code reads it with `?? 0`.
+ */
+type TeamTopupQuoteWithTax = TeamTopupQuote & { cardTaxBps?: number }
 
 function pacingOf(plan: Plan | null): { weekly: number | null; session: number | null } {
   if (!plan) return { weekly: null, session: null }
@@ -183,6 +191,12 @@ function TeamPlanPurchaseRow({
   const payCents = promo?.finalCents ?? plan.priceCents
   const isFree = promo?.isFree === true
   const credits = planCredits(plan)
+  // Admin-set card tax (Dodo/Visa only) from the tier's catalog row — display
+  // mirror of the server's charge math. KHQR/Stripe keep the pre-tax amount.
+  const taxBps = plan.cardTaxBps ?? 0
+  const taxCents = cardTaxCents(payCents, taxBps)
+  const totalCents = payCents + taxCents
+  const showCardTax = dodoEnabled === true && taxBps > 0 && !isFree
 
   return (
     <div className="border-b border-[var(--hairline)] pb-3 pt-1 last:border-b-0 last:pb-0">
@@ -224,11 +238,18 @@ function TeamPlanPurchaseRow({
               disabled={busy || isFree}
               onClick={() => onBuyCard(plan.code, promo?.code, 'dodo')}
             >
-              {usd(payCents)}/mo · card{stripeEnabled ? ' (Dodo)' : ''}
+              {usd(showCardTax ? totalCents : payCents)}/mo · card{stripeEnabled ? ' (Dodo)' : ''}
             </Button>
           )}
         </div>
       </div>
+
+      {showCardTax && (
+        <div className="mt-1 text-right text-xs leading-5 text-[var(--mute)]">
+          Card total includes {usd(taxCents)} tax ({formatBpsPercent(taxBps)}%) on a{' '}
+          {usd(payCents)} subtotal · KHQR is charged the pre-tax amount.
+        </div>
+      )}
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <input
@@ -305,7 +326,7 @@ export default function TeamDetailPage() {
   // is for ('' = the shared pool).
   const [creditAmount, setCreditAmount] = useState('')
   const [creditTarget, setCreditTarget] = useState('')
-  const [quote, setQuote] = useState<TeamTopupQuote | null>(null)
+  const [quote, setQuote] = useState<TeamTopupQuoteWithTax | null>(null)
   const [creditKhqr, setCreditKhqr] = useState<TeamTopupCheckout | null>(null)
   const [busy, setBusy] = useState(false)
   const [transferPreview, setTransferPreview] = useState<BillingTransferPreview | null>(null)
@@ -492,7 +513,7 @@ export default function TeamDetailPage() {
             setQuote(null)
             return
           }
-          setQuote((await res.json()) as TeamTopupQuote)
+          setQuote((await res.json()) as TeamTopupQuoteWithTax)
         } catch {
           // A failed quote must not break the page; the card just stays quiet
           // rather than showing a price nobody confirmed.
@@ -781,6 +802,12 @@ export default function TeamDetailPage() {
     transferTotal,
     (transferPreview?.planTransferred ?? 0) > 0 ? (transferPreview?.plan?.name ?? null) : null,
   )
+  // Card-tax display for the top-up quote — same formula the server charges on
+  // the Dodo rail. KHQR/Stripe keep the pre-tax amount.
+  const topupTaxBps = quote?.cardTaxBps ?? 0
+  const topupTaxCents = quote?.enabled ? cardTaxCents(quote.amountCents, topupTaxBps) : 0
+  const topupTotalCents = (quote?.amountCents ?? 0) + topupTaxCents
+  const showTopupCardTax = rails.dodo === true && topupTaxBps > 0 && quote?.enabled === true
 
   return (
     <div className="space-y-5">
@@ -1153,13 +1180,20 @@ export default function TeamDetailPage() {
                     {rails.dodo === true && (
                       <Button variant="outline" disabled={busy || !quote?.enabled} onClick={() => void buyCreditsCard('dodo')}>
                         {quote?.enabled
-                          ? `${usd(quote.amountCents)} · Pay with card${rails.stripe ? ' (Dodo)' : ''}`
+                          ? `${usd(topupTotalCents)} · Pay with card${rails.stripe ? ' (Dodo)' : ''}`
                           : rails.stripe
                             ? 'Buy with card (Dodo)'
                             : 'Buy with card'}
                       </Button>
                     )}
                   </div>
+
+                  {showTopupCardTax && quote && (
+                    <div className="mt-1.5 text-xs leading-5 text-[var(--mute)]">
+                      Card total includes {usd(topupTaxCents)} tax ({formatBpsPercent(topupTaxBps)}%) on{' '}
+                      {usd(quote.amountCents)} · KHQR is charged the pre-tax amount.
+                    </div>
+                  )}
 
                   {quote?.enabled && (
                     <div className="mt-2 text-xs leading-5 text-[var(--mute)]">
