@@ -33,6 +33,7 @@ import {
   type TeamMembership,
 } from '@/lib/team'
 import { normalizePlan, purchasableTeamTiers, type Plan } from '@/lib/plans'
+import { cardTaxCents, formatBpsPercent } from '@/lib/cardTax'
 import {
   payWithCard,
   useCardRailsEnabled,
@@ -493,6 +494,12 @@ export default function NewTeamPage() {
   const payCents = promo?.finalCents ?? teamPlan?.priceCents ?? 0
   const promoIsFree = promo?.isFree === true
   const credits = planCredits(teamPlan)
+  // Admin-set card tax (Dodo/Visa only) from the tier's catalog row — display
+  // mirror of the server's charge math. KHQR keeps the pre-tax amount.
+  const taxBps = teamPlan?.cardTaxBps ?? 0
+  const taxCents = cardTaxCents(payCents, taxBps)
+  const totalCents = payCents + taxCents
+  const showCardTax = rails.dodo === true && taxBps > 0 && !promoIsFree
 
   return (
     <div className="mx-auto max-w-[680px] space-y-6">
@@ -612,31 +619,56 @@ export default function NewTeamPage() {
               </p>
             </div>
           ) : (
-            <div className="flex flex-wrap gap-2">
-              <Button
-                disabled={busy || !canSubmit || promoIsFree}
-                onClick={() => void payForPlan()}
-              >
-                {busy ? 'Starting…' : `Pay ${usd(payCents)} · KHQR`}
-              </Button>
-              {rails.stripe && (
-                <Button
-                  variant="outline"
-                  disabled={busy || !canSubmit || promoIsFree}
-                  onClick={() => void payForPlan('stripe')}
-                >
-                  Pay with card
-                </Button>
+            <div className="space-y-3">
+              {showCardTax && (
+                <div className="max-w-[320px] space-y-1 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-[var(--mute)]">Subtotal</span>
+                    <span className="font-mono text-[var(--body)]">{usd(payCents)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--mute)]">Tax ({formatBpsPercent(taxBps)}%)</span>
+                    <span className="font-mono text-[var(--body)]">{usd(taxCents)}</span>
+                  </div>
+                  <div className="flex justify-between border-t border-[var(--hairline)] pt-1.5 font-semibold text-[var(--ink-strong)]">
+                    <span>Total (card)</span>
+                    <span className="font-mono">{usd(totalCents)}</span>
+                  </div>
+                  <p className="text-xs leading-5 text-[var(--mute)]">
+                    Visa / Mastercard includes tax. KHQR is charged the pre-tax amount.
+                  </p>
+                </div>
               )}
-              {rails.dodo === true && (
+              <div className="flex flex-wrap gap-2">
                 <Button
-                  variant="outline"
                   disabled={busy || !canSubmit || promoIsFree}
-                  onClick={() => void payForPlan('dodo')}
+                  onClick={() => void payForPlan()}
                 >
-                  {rails.stripe ? 'Pay with card (Dodo)' : 'Pay with card'}
+                  {busy ? 'Starting…' : `Pay ${usd(payCents)} · KHQR`}
                 </Button>
-              )}
+                {rails.stripe && (
+                  <Button
+                    variant="outline"
+                    disabled={busy || !canSubmit || promoIsFree}
+                    onClick={() => void payForPlan('stripe')}
+                  >
+                    Pay with card
+                  </Button>
+                )}
+                {rails.dodo === true && (
+                  <Button
+                    variant="outline"
+                    disabled={busy || !canSubmit || promoIsFree}
+                    onClick={() => void payForPlan('dodo')}
+                  >
+                    {showCardTax
+                      ? `Pay ${usd(totalCents)} · card${rails.stripe ? ' (Dodo)' : ''}`
+                      : rails.stripe
+                        ? 'Pay with card (Dodo)'
+                        : 'Pay with card'}
+                  </Button>
+                )}
+              </div>
             </div>
           )}
           {!canSubmit && !checkout && !planPaid && (

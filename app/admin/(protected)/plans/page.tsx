@@ -215,6 +215,7 @@ export default function PlansAndCreditsPage() {
       const body: Record<string, unknown> = {
         name: plan.name,
         priceCents: plan.priceCents,
+        cardTaxBps: plan.cardTaxBps ?? 0,
         availability: plan.availability,
         maxDailyTurns: plan.limits.maxDailyTurns ?? null,
         creditsPerPeriod: plan.limits.creditsPerPeriod ?? null,
@@ -266,6 +267,7 @@ export default function PlansAndCreditsPage() {
         baselineCreditsPer1M: settings.baselineCreditsPer1M,
         creditsPerDollar: settings.creditsPerDollar,
         minTopupCents: settings.minTopupCents,
+        cardTopupTaxBps: settings.cardTopupTaxBps ?? 0,
         maxConcurrentStreams: settings.maxConcurrentStreams,
         maxTokensPerRequest: settings.maxTokensPerRequest,
         maxRequestsPer5h: settings.maxRequestsPer5h,
@@ -481,6 +483,22 @@ export default function PlansAndCreditsPage() {
                     onChange={(e) =>
                       patchPlan(selected.code, {
                         priceCents: Math.max(0, Math.round(Number(e.target.value) * 100)),
+                      })
+                    }
+                  />
+                </Field>
+
+                <Field label="Card tax (%) — Visa/Mastercard only">
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    step={0.01}
+                    className="admin-input w-full font-mono text-sm"
+                    value={((selected.cardTaxBps ?? 0) / 100).toString()}
+                    onChange={(e) =>
+                      patchPlan(selected.code, {
+                        cardTaxBps: Math.min(10000, Math.max(0, Math.round(Number(e.target.value) * 100))),
                       })
                     }
                   />
@@ -941,6 +959,25 @@ export default function PlansAndCreditsPage() {
               {topupEnabled
                 ? `Min order: ${usd(settings.minTopupCents)} (${minCredits.toLocaleString()} credits)`
                 : '—'}
+            </div>
+          </Field>
+
+          <Field label="Card top-up tax (%)">
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={0.01}
+              className="admin-input w-full font-mono text-xs"
+              value={((settings.cardTopupTaxBps ?? 0) / 100).toString()}
+              onChange={(e) =>
+                patchSettings({
+                  cardTopupTaxBps: Math.min(10000, Math.max(0, Math.round(Number(e.target.value) * 100))),
+                })
+              }
+            />
+            <div className="text-[11px] font-mono text-slate-400 mt-1">
+              Visa/Mastercard (Dodo) top-ups only. 0 = no tax.
             </div>
           </Field>
 
