@@ -30,6 +30,12 @@ export interface Plan {
   tier: number
   isTeamPlan: boolean
   priceCents: number
+  /**
+   * Admin-set card tax (Dodo/Visa only) in basis points; 1000 = 10%. Optional so
+   * catalogs that predate the field still typecheck — `normalizePlan` always
+   * fills it (0 when absent), and display code reads it with `?? 0`.
+   */
+  cardTaxBps?: number
   availability: string
   seatCredits?: number | null
   description?: string | null
@@ -229,6 +235,7 @@ export function normalizePlan(raw: unknown, teamFallback = false): Plan | null {
     tier,
     isTeamPlan: team,
     priceCents: numberOrNull(r.priceCents) ?? 0,
+    cardTaxBps: numberOrNull(r.cardTaxBps) ?? 0,
     availability: typeof r.availability === 'string' ? r.availability : 'coming_soon',
     seatCredits: numberOrNull(r.seatCredits),
     description: typeof r.description === 'string' ? r.description : null,

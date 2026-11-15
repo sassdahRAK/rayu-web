@@ -25,6 +25,7 @@ export const dynamic = 'force-dynamic'
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiUrl, gatewayUrl } from '@/lib/config'
+import { cardTaxCents, formatBpsPercent } from '@/lib/cardTax'
 import { useCustomer } from '@/lib/useCustomer'
 import KhqrCard from '@/components/KhqrCard'
 import {
@@ -104,11 +105,45 @@ export default function CreditsPage() {
   const [paid, setPaid] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  // Admin-set card tax (Dodo/Visa only), in basis points. Display-only mirror of
+  // the server's charge math; 0 until a top-up quote confirms a rate.
+  const [cardTaxBps, setCardTaxBps] = useState(0)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // B-1: the token, not the NextAuth status, drives the card rails.
   const rails = useCardRailsEnabled(token)
   const cardReturn = useCardReturnPoll(token)
+
+  // The tax rate lives in the backend's top-up quote — the gateway /v1/credits
+  // does not carry it — so read it from the quote whenever the Dodo rail is on,
+  // including when gateway pricing succeeded in loadBalances. Best-effort: a
+  // failed read just leaves the pre-tax display (and the server still charges
+  // the correct total at checkout).
+  useEffect(() => {
+    if (!token || rails.dodo !== true) return
+    let alive = true
+    void (async () => {
+      try {
+        const res = await fetch(apiUrl('/payments/topup/quote'), {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        if (!res.ok || !alive) return
+        const q = (await res.json()) as { cardTaxBps?: number }
+        if (alive) {
+          setCardTaxBps(
+            typeof q.cardTaxBps === 'number' && Number.isFinite(q.cardTaxBps)
+              ? Math.max(0, q.cardTaxBps)
+              : 0,
+          )
+        }
+      } catch {
+        /* display-only — no tax line without a confirmed rate */
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [token, rails.dodo])
 
   const loadBalances = useCallback(async () => {
     if (!token) return
@@ -165,6 +200,7 @@ export default function CreditsPage() {
             enabled: boolean
             rateCreditsPerDollar: number
             minTopupCents: number
+            cardTaxBps?: number
           }
           setPricing({
             topupBalance: entData?.topupBalance ?? 0,
@@ -172,6 +208,11 @@ export default function CreditsPage() {
             creditsPerDollar: b.rateCreditsPerDollar,
             minTopupCents: b.minTopupCents,
           })
+          setCardTaxBps(
+            typeof b.cardTaxBps === 'number' && Number.isFinite(b.cardTaxBps)
+              ? Math.max(0, b.cardTaxBps)
+              : 0,
+          )
         } else {
           setPricing(null)
         }
@@ -213,6 +254,12 @@ export default function CreditsPage() {
   const topupCredits = Math.floor(dollars * creditsPerDollar)
   const topupBalance = pricing?.topupBalance ?? ent?.topupBalance ?? 0
   const topUpEnabled = pricing?.topUpEnabled ?? ent?.creditAllowance.topUpEnabled ?? false
+  // Card-tax display math — same formula the server charges on the Dodo rail.
+  // KHQR (and Stripe) keep the pre-tax amount.
+  const topupSubtotalCents = Math.round(dollars * 100)
+  const topupTaxCents = cardTaxCents(topupSubtotalCents, cardTaxBps)
+  const topupTotalCents = topupSubtotalCents + topupTaxCents
+  const showCardTax = rails.dodo === true && cardTaxBps > 0
 
   function resetCheckout() {
     setError('')
@@ -402,6 +449,26 @@ export default function CreditsPage() {
             )}
           </div>
 
+          {showCardTax && (
+            <div className="mt-4 max-w-[320px] space-y-1 text-sm">
+              <div className="flex justify-between">
+                <span className="text-[var(--mute)]">Subtotal</span>
+                <span className="font-mono text-[var(--body)]">${(topupSubtotalCents / 100).toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[var(--mute)]">Tax ({formatBpsPercent(cardTaxBps)}%)</span>
+                <span className="font-mono text-[var(--body)]">${(topupTaxCents / 100).toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between border-t border-[var(--hairline)] pt-1.5 font-semibold text-[var(--ink-strong)]">
+                <span>Total (card)</span>
+                <span className="font-mono">${(topupTotalCents / 100).toFixed(2)}</span>
+              </div>
+              <p className="text-xs leading-5 text-[var(--mute)]">
+                Visa / Mastercard includes tax. ABA KHQR is charged the pre-tax amount.
+              </p>
+            </div>
+          )}
+
           <div className="mt-5 flex flex-wrap gap-3">
             <Button onClick={() => void buyCreditsKhqr()} disabled={busy || creditsPerDollar <= 0 || topupCredits <= 0}>
               {busy ? 'Working…' : `Pay with ABA KHQR ($${dollars.toFixed(2)})`}
@@ -427,7 +494,11 @@ export default function CreditsPage() {
                     <path d="M2 9.5h20" stroke="currentColor" strokeWidth="1.6" />
                     <path d="M6 15h4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
                   </svg>
-                  {rails.stripe ? 'Pay with Visa / Mastercard (Dodo)' : 'Pay with Visa / Mastercard'}
+                  {showCardTax
+                    ? `Pay $${(topupTotalCents / 100).toFixed(2)} with Visa / Mastercard${rails.stripe ? ' (Dodo)' : ''}`
+                    : rails.stripe
+                      ? 'Pay with Visa / Mastercard (Dodo)'
+                      : 'Pay with Visa / Mastercard'}
                 </span>
               </Button>
             )}

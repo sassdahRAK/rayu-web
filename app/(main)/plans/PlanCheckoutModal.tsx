@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { Plan, planPromo, formatPrice } from '@/lib/plans'
+import { cardTaxCents, formatBpsPercent } from '@/lib/cardTax'
 import { useRayuToken } from '@/lib/useRayuToken'
 import { usePromoPreview } from '@/lib/usePromoPreview'
 import { billingApi, type BillingOverview } from '@/lib/billingApi'
@@ -110,6 +111,14 @@ export default function PlanCheckoutModal({
 
   const planPrice = (plan.priceCents / 100).toFixed(2)
   const payAmount = promo ? (promo.finalCents / 100).toFixed(2) : planPrice
+  // Admin-set card tax (Dodo/Visa only) — display mirror of the server's charge
+  // math, on the AFTER-PROMO subtotal. KHQR keeps the pre-tax amount; a $0 promo
+  // claim is never taxed.
+  const taxBps = plan.cardTaxBps ?? 0
+  const subtotalCents = promo ? promo.finalCents : plan.priceCents
+  const taxCents = cardTaxCents(subtotalCents, taxBps)
+  const totalCents = subtotalCents + taxCents
+  const showCardTax = rails.dodo === true && taxBps > 0 && !promo?.isFree
   // Cosmetic "was" anchor for the on-page promo; the DB price (what this modal
   // charges) is unchanged — see planPromo().
   const planSale = planPromo(plan)
@@ -437,36 +446,55 @@ export default function PlanCheckoutModal({
                 {claimBusy ? 'Claiming…' : 'Claim for $0 and activate'}
               </button>
             ) : (
-              <div className={styles.payMethods}>
-                {rails.dodo === true && (
-                  <>
-                    <button
-                      type="button"
-                      disabled={cardBusy || loading || !acceptedTerms}
-                      onClick={() => void payWithVisa()}
-                      className={`hbtn hbtn-primary ${styles.wide}`}
-                    >
-                      <span className={styles.payBtnInner}>
-                        <CreditCard size={17} strokeWidth={1.75} aria-hidden="true" />
-                        {cardBusy
-                          ? 'Opening secure checkout…'
-                          : `Pay $${payAmount} with Visa / Mastercard`}
-                      </span>
-                    </button>
-                    <div className={styles.orDivider} aria-hidden="true"><span>or</span></div>
-                  </>
+              <>
+                {showCardTax && (
+                  <div className={styles.summary}>
+                    <div>
+                      <span>Subtotal</span>
+                      <span className={styles.num}>${(subtotalCents / 100).toFixed(2)}</span>
+                    </div>
+                    <div>
+                      <span>Tax ({formatBpsPercent(taxBps)}%)</span>
+                      <span className={styles.num}>${(taxCents / 100).toFixed(2)}</span>
+                    </div>
+                    <div className={styles.total}>
+                      <span>Total</span>
+                      <span className={styles.num}>${(totalCents / 100).toFixed(2)}</span>
+                    </div>
+                    <p>Visa / Mastercard includes tax. ABA KHQR is charged the pre-tax amount.</p>
+                  </div>
                 )}
-                <button
-                  type="button"
-                  disabled={loading || cardBusy || !acceptedTerms}
-                  onClick={() => void initiatePayment()}
-                  className={`hbtn ${rails.dodo === true ? 'hbtn-white' : 'hbtn-primary'} ${styles.wide}`}
-                >
-                  {loading
-                    ? 'Generating QR…'
-                    : `Pay $${payAmount} with ABA KHQR`}
-                </button>
-              </div>
+                <div className={styles.payMethods}>
+                  {rails.dodo === true && (
+                    <>
+                      <button
+                        type="button"
+                        disabled={cardBusy || loading || !acceptedTerms}
+                        onClick={() => void payWithVisa()}
+                        className={`hbtn hbtn-primary ${styles.wide}`}
+                      >
+                        <span className={styles.payBtnInner}>
+                          <CreditCard size={17} strokeWidth={1.75} aria-hidden="true" />
+                          {cardBusy
+                            ? 'Opening secure checkout…'
+                            : `Pay $${showCardTax ? (totalCents / 100).toFixed(2) : payAmount} with Visa / Mastercard`}
+                        </span>
+                      </button>
+                      <div className={styles.orDivider} aria-hidden="true"><span>or</span></div>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    disabled={loading || cardBusy || !acceptedTerms}
+                    onClick={() => void initiatePayment()}
+                    className={`hbtn ${rails.dodo === true ? 'hbtn-white' : 'hbtn-primary'} ${styles.wide}`}
+                  >
+                    {loading
+                      ? 'Generating QR…'
+                      : `Pay $${payAmount} with ABA KHQR`}
+                  </button>
+                </div>
+              </>
             )}
             <p className={styles.fine}>
               {rails.dodo === true

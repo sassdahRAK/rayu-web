@@ -318,6 +318,13 @@ export default function PaymentsPage() {
                     </td>
                     <td className="py-3 px-4 font-mono text-sm font-semibold text-[var(--green)]">
                       {usd(p.amountCents)}
+                      {(p.taxCents ?? 0) > 0 && (
+                        <div className="mt-0.5 text-[10px] font-normal text-[var(--muted)]">
+                          {/* Cents precision: usd() rounds to whole dollars, which
+                              would render a sub-$1 tax as "$0". */}
+                          +${((p.taxCents ?? 0) / 100).toFixed(2)} tax
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-4">
                       <Badge tone={statusTone(p.status)} dot={p.status === 'paid'}>
