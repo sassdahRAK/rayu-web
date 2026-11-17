@@ -74,7 +74,7 @@ These commands are built into the bridge and always work from the chat:
 | `/sessions` | Open the session picker — a card listing every open session with a tap-to-switch button. |
 | `/switch` | Open the same session picker. `/switch <n>` still switches directly by number. |
 | `/status` | Show which session Telegram is currently driving. |
-| `/model [name]` | Show or set the active model. |
+| `/model` | Open the model picker — a card listing models ten at a time; tap one to switch. `/model <name>` still sets it directly. |
 | `/connect` | Connect a provider and select a model, step by step. |
 | `/provider` | List configured providers. |
 | `/disconnect` | Unlink this chat from your machine (also `/stop`). |
@@ -108,6 +108,47 @@ to is remembered: reopening it reconnects the chat without pairing again.
 The link is **machine-wide and shared between the CLI and the editor** — a link
 made in either surface works in both. Only one process polls Telegram at a time;
 the others stay reachable through the picker.
+
+## Changing the model
+
+Send `/model` (no argument) to open the **model picker**:
+
+- A card lists the available models **ten at a time**, one button per model. The
+  model you're currently using is marked ✅.
+- **Tap a model to switch** — the choice is saved and applied to the session the
+  chat is driving, and the card is replaced by a confirmation.
+- **Next ➡️ / ⬅️ Prev** walk through the rest of the catalog; **✖️ Close**
+  dismisses the card. The header shows which range you're viewing (e.g.
+  "11–20 of 42").
+
+Models come from every configured provider, with the Rayu-hosted models first.
+Prefer typing, or need a model that isn't listed? `/model <name>` sets it
+directly, and `/model <name> <provider>` picks the provider explicitly.
+
+## Using different Rayu accounts in the CLI and the editor
+
+The Telegram connection belongs to the **computer**, not to one Rayu account.
+The CLI and the editor can be signed into **different Rayu accounts** and still
+share a single Telegram link: connect in either surface and the other shows
+**connected** too, and `/switch` can hand the chat to any session on the machine.
+
+A hosted link is paired to one Rayu account on the server, so Rayu records which
+account **owns** the link:
+
+- The owning account's running process is the one that listens for messages and
+  drives the chat.
+- A surface signed into a *different* account still shows the link and can route
+  the chat to its sessions with `/switch`, but it never takes over or clears a
+  link it doesn't own — so one surface can't disconnect the other.
+
+If the link's local record is ever lost, the live connection **restores it
+automatically** from the server, so the editor keeps showing connected while the
+owning surface is running.
+
+> After updating the CLI or the extension, **restart the CLI and reload the VS
+> Code window** (`Developer: Reload Window`) so the new code is actually running,
+> then run `/telegram-bot` once to reconnect. Installing an update alone does not
+> restart sessions that are already open.
 
 ## Connection status and recovery
 
@@ -172,6 +213,7 @@ editor card) to reconnect.
 | Shared bot says "sign in first" | Hosted mode needs a signed-in Rayu account: `/login` (CLI) or Sign In (editor). |
 | Chat drives the wrong session | Send `/sessions` and tap the right session in the picker (or `/switch <n>`). |
 | Linked the wrong bot / bot changed | Disconnect and pair again; Rayu detects a changed bot and asks you to re-pair. |
+| Editor shows "not connected" right after an update, though the CLI is connected | The update isn't running yet: reload the VS Code window and restart the CLI, then run `/telegram-bot` once to reconnect (see "Using different Rayu accounts" above). |
 
 More on the [Troubleshooting](./10-troubleshooting.md) page.
 

@@ -287,6 +287,26 @@ one may not be the session you are looking at.
 right session (or use `/switch <n>`). `/status` shows which session is currently
 attached.
 
+### The editor shows "not connected" right after updating, but the CLI is connected
+
+**Cause:** installing an update replaces the extension files, but it does **not**
+restart the sessions already running — the open editor engines and any running
+CLI keep using the old code until they restart. The Telegram connection is also
+machine-wide and shared across Rayu accounts, so a stale process can leave the
+shared link record out of sync.
+
+**Fix, in order:**
+1. Reload the VS Code window — Command Palette → **Developer: Reload Window** —
+   so the editor starts engines from the new build.
+2. Restart the CLI (stop and relaunch it; a `bun run` dev CLI picks up changes on
+   restart).
+3. Run `/telegram-bot` once in the CLI to reconnect. If the link already exists on
+   the server this is instant, and it re-syncs the shared record so the editor
+   shows connected too.
+
+See [Telegram bot](./16-telegram.md) for how the machine-wide link works across
+different Rayu accounts.
+
 ---
 
 Still stuck? Run `/doctor` and report the on-screen error, the command you ran,
