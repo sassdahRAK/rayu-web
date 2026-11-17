@@ -92,6 +92,18 @@ Useful while you go (type `/` to see all commands):
 | `/clear` | Start a fresh conversation |
 | `/exit` | Quit |
 
+## Driving the session
+
+A few habits carry the whole workflow:
+
+- **`Shift+Tab`** cycles permission modes — from asking, to auto-accepting
+  edits, to plan mode. See [Permissions & plan mode](./23-permissions-and-plan-mode.md).
+- **`@`** mentions a file, so `explain @src/auth.ts` attaches it without pasting
+  code. See [Keyboard & input](./22-keyboard-and-input.md).
+- **`!`** runs a shell command directly: `!git status`, `!npm test`.
+- **`rayu -c`** picks up this conversation tomorrow, and `rayu -r` lists older
+  ones. See [Sessions & checkpoints](./24-sessions-and-checkpoints.md).
+
 ## Headless / one-shot use
 
 Run a single prompt and print the result without the interactive UI:
@@ -112,9 +124,12 @@ the [CLI Reference](./06-cli-reference.md).
 
 ## In VS Code instead?
 
-**RayuCode** is the same agent inside VS Code — same account, same models.
-Install it from the Marketplace or <https://rayucode.com/download>; see
-[VS Code Extension](./17-vscode-extension.md).
+**RayuCode** is the same agent inside VS Code — the same engine and model
+catalog. Sign-in is **per surface**, though: the extension keeps its own auth
+profile in VS Code storage, so signing into the CLI does not sign you into the
+extension, or the other way round. Session history, settings, skills and rules
+are shared. Install it from the Marketplace or <https://rayucode.com/download>;
+see [VS Code Extension](./17-vscode-extension.md).
 
 ## Bring your own key instead
 

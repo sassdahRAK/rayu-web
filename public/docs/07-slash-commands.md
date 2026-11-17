@@ -20,7 +20,6 @@ Arguments in `[brackets]` are optional; `<>` means required.
 | `/clear` (aliases `reset`, `new`) | Clear conversation history and free up context. |
 | `/resume [id or search term]` (alias `continue`) | Resume a previous conversation. |
 | `/rename [name]` | Rename the current conversation. |
-| `/tag` | Toggle a searchable tag on the current session. |
 | `/branch [name]` (alias `fork`) | Create a branch of the current conversation at this point. |
 | `/rewind` (alias `checkpoint`) | Restore the code and/or conversation to a previous point. |
 | `/keep [file]` | Keep pending Rayu file changes. |
@@ -41,6 +40,7 @@ Arguments in `[brackets]` are optional; `<>` means required.
 | `/connect` | Connect an LLM provider: pick provider, enter API key, choose a model. See [Providers](./03-providers.md). |
 | `/model [model]` | Set the AI model for the session (searchable picker across connected providers). See [Models](./04-models.md). |
 | `/effort [low\|medium\|high\|max\|auto]` | Set effort level for model usage. |
+| `/advisor [<model>\|off]` | Configure the advisor model — a second model that reviews the main model's work. Available on first-party Anthropic models when the advisor beta is enabled for your account. |
 | `/subagent_models [AGENT] [default\|show]` (aliases `model_subagent`, `subagent_model`) | Set models for all subagents or one named agent. |
 | `/webfetch_model [default\|show]` | Set the model the WebFetch tool uses. |
 
@@ -50,7 +50,10 @@ Arguments in `[brackets]` are optional; `<>` means required.
 
 | Command | Description |
 |---------|-------------|
-| `/plan [open\|description]` | Enable plan mode or view the current session plan. |
+| `/plan [open\|description]` | Enable plan mode or view the current session plan. See [Permissions & plan mode](./23-permissions-and-plan-mode.md). |
+| `/orchestrator [task]` | Enter Orchestrator mode: the main agent plans and delegates implementation to parallel workers. Paid plans. |
+| `/orchestrator-status [contract \| accept <id> [note] \| diff <id>]` | Show the current Orchestrator run: contract, packets, workers and checks. |
+| `/normal` | Exit Orchestrator mode and return to the normal single-agent flow. |
 | `/agent [list\|discover\|start\|adopt\|send\|attach …]` | Manage external agent CLIs (Codex, Claude Code, OpenCode): discover, start, adopt, assign work, attach. |
 | `/ultraplan [task]` | Deep multi-agent planning: explore in parallel, weigh approaches, produce a step-by-step plan for approval — runs locally on your provider. |
 | `/ultrareview [PR]` | Deep bug-hunt on your branch: parallel review subagents find and verify bugs — runs locally on your provider. |
@@ -87,6 +90,9 @@ See [Subscription plans](./18-subscription-plans.md) and
 | Command | Description |
 |---------|-------------|
 | `/web-bridge [pair\|status\|off]` | Connect this session to Rayu Studio's remote page with your account or a QR code. |
+| `/telegram-bot` | Link a Telegram bot (Rayu shared bot or your own) to drive sessions from your phone. See [Telegram bot](./16-telegram.md). |
+| `/disconnect-telegram` | Unlink the Telegram chat from this machine. |
+| `/telegram-remote-uninstall [on\|off]` | Local-only switch gating whether `/uninstall` from Telegram is allowed (default off). |
 | `/session` (alias `remote`) | Show remote session URL and QR code (remote-mode sessions only). |
 | `/ide [open]` | Manage IDE integrations and show status. |
 | `/install-github-app` | Set up Rayu GitHub Actions for a repository. |
@@ -133,6 +139,32 @@ See [Subscription plans](./18-subscription-plans.md) and
 | `/install-skill <owner/repo \| url \| path> [--overwrite]` | Install a skill from a GitHub repo, a SKILL.md URL, or a local path. |
 | `/plugin` (aliases `plugins`, `marketplace`) | Manage Rayu plugins. |
 | `/reload-plugins` | Activate pending plugin changes in the current session. |
+| `/rayu-plugin [install\|uninstall\|status] [claude-code\|codex\|all] [--project]` | Plug Rayu into Claude Code or Codex as an MCP server, or show its install state. |
+
+---
+
+## MCP
+
+| Command | Description |
+|---------|-------------|
+| `/mcp [enable\|disable [server-name]]` | Manage MCP servers and toggle one for this session. See [MCP servers](./27-mcp.md). |
+
+---
+
+## Media
+
+Image and video generation use Rayu-hosted models.
+
+| Command | Description |
+|---------|-------------|
+| `/generate-image [prompt]` | Generate an image from a text prompt. |
+| `/image-editor [prompt]` | Edit an existing image; Rayu asks for the image path. |
+| `/image-video [prompt]` | Generate a video from a text prompt. |
+| `/model_image_generation` | Choose the image generation/editing model. |
+| `/model_video_generation` | Choose the video generation model. |
+
+> **Note:** Media commands appear only when an image or video backend is
+> available, and generation needs a paid plan.
 
 ---
 
@@ -145,4 +177,4 @@ See [Subscription plans](./18-subscription-plans.md) and
 | `/feedback [report]` (alias `bug`) | Send feedback about RayuCode (bug, idea, or other). |
 | `/contact_me` | Contact the developer. |
 
-Next: [CLI Reference →](./06-cli-reference.md)
+Next: [Keyboard & input →](./22-keyboard-and-input.md)
