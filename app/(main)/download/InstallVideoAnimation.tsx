@@ -1,17 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 import s from "./install-video.module.css";
 import {
-  Play,
-  Pause,
-  RotateCcw,
   Check,
-  Copy,
   Terminal,
   Monitor,
   Apple,
-  Sparkles,
   Zap,
 } from "lucide-react";
 
@@ -36,45 +32,27 @@ interface InstallVideoAnimationProps {
 const TOTAL_DURATION = 14000;
 
 /**
- * Video chapter checkpoints allowing rapid seeking to key installation milestones:
- *  - 01. Run Command (0s - 3.2s): Opening terminal and typing the install script.
- *  - 02. Auto Install (3.2s - 8.5s): Binary download, checksum verification, and PATH config.
- *  - 03. Launch AI Agent (8.5s - 14.0s): First launch of 'rayu' and AI greeting.
- */
-const CHAPTERS = [
-  { id: "cmd", label: "01. Run Command", startMs: 0 },
-  { id: "install", label: "02. Auto Install", startMs: 3200 },
-  { id: "launch", label: "03. Launch AI Agent", startMs: 8500 },
-];
-
-/**
  * InstallVideoAnimation
  *
- * An interactive, simulated video player that visually teaches developers how to install
- * and start Rayu AI on macOS, Linux, and Windows.
- *
- * Architecture:
- * - Deterministic Virtual Clock: State is driven by `timeMs` (0 to 14,000 ms) via
- *   `requestAnimationFrame`. This guarantees that seeking/scrubbing, speed multipliers,
- *   play/pause, and replaying remain perfectly in sync without race conditions.
- * - Platform Shell Simulation: Matches authentic terminal headers, prompt syntax,
- *   file system paths, and command scripts for each OS.
+ * Clean, modern simulated terminal animation demonstrating installation and first launch
+ * on macOS, Linux, and Windows.
  */
 export default function InstallVideoAnimation({
   os,
   onSelectOs,
 }: InstallVideoAnimationProps) {
-  // Playback state: true = playing, false = paused
+  // Playback state: auto-plays in a loop
   const [isPlaying, setIsPlaying] = useState<boolean>(true);
 
   // Current virtual playhead timestamp in milliseconds (0 to TOTAL_DURATION)
   const [timeMs, setTimeMs] = useState<number>(0);
 
-  // Playback speed multiplier (1x, 1.5x, 2x)
-  const [speed, setSpeed] = useState<number>(1);
+  // DOM ref to auto-scroll the terminal output as new lines are printed
+  const screenRef = useRef<HTMLDivElement>(null);
 
-  // Feedback state for the copy command button
-  const [copied, setCopied] = useState<boolean>(false);
+  // Performance timer references for delta calculation across frames
+  const lastTimeRef = useRef<number | null>(null);
+  const animFrameRef = useRef<number | null>(null);
 
   // Respect prefers-reduced-motion: start paused for readers who asked for
   // less motion. Done after mount so the server and client markup match.
@@ -87,13 +65,6 @@ export default function InstallVideoAnimation({
     query.addEventListener("change", onChange);
     return () => query.removeEventListener("change", onChange);
   }, []);
-
-  // DOM ref to auto-scroll the terminal output as new lines are printed
-  const screenRef = useRef<HTMLDivElement>(null);
-
-  // Performance timer references for delta calculation across frames
-  const lastTimeRef = useRef<number | null>(null);
-  const animFrameRef = useRef<number | null>(null);
 
   // One-line install command tailored for the selected operating system
   const fullCommand =
@@ -118,46 +89,7 @@ export default function InstallVideoAnimation({
         : "Terminal — zsh — 80×24";
 
   /**
-   * Generates educational narration subtitles based on the active timestamp and OS.
-   */
-  const getCaption = () => {
-    // Stage 1: Pasting and executing the install script
-    if (timeMs < 3200) {
-      if (os === "windows")
-        return "Step 1 of 3: Open PowerShell (no admin rights needed) and run the install command.";
-      if (os === "linux")
-        return "Step 1 of 3: Open your favorite Linux terminal (Bash/Zsh) and execute the one-liner.";
-      return "Step 1 of 3: Open Terminal (zsh) and execute the curl command to download Rayu.";
-    }
-    // Stage 2: Background download, checksum verification, and environment setup
-    if (timeMs < 8500) {
-      if (os === "windows")
-        return "Step 2 of 3: Package is automatically extracted to $env:USERPROFILE\\.rayu\\bin and PATH is updated.";
-      if (os === "linux")
-        return "Step 2 of 3: Standalone binary is placed in ~/.rayu/bin and exported to ~/.bashrc.";
-      return "Step 2 of 3: Native Darwin binary downloaded, SHA-256 verified, and added to ~/.zshrc.";
-    }
-    // Stage 3: Launching the AI agent session
-    if (os === "windows")
-      return "Step 3 of 3: Run 'rayu' to launch the autonomous AI agent, choose models, and pair program.";
-    if (os === "linux")
-      return "Step 3 of 3: Run 'rayu' in any repository to immediately orchestrate agentic coding.";
-    return "Step 3 of 3: Run 'rayu' to authenticate and start coding with Claude 3.7 Sonnet, GPT-4o, or DeepSeek.";
-  };
-
-  /**
-   * Identifies the current active chapter based on the playhead position.
-   */
-  const currentChapter =
-    timeMs >= 8500
-      ? CHAPTERS[2]
-      : timeMs >= 3200
-        ? CHAPTERS[1]
-        : CHAPTERS[0];
-
-  /**
    * Virtual clock animation loop.
-   * Increments `timeMs` smoothly using `requestAnimationFrame` multiplied by playback speed.
    */
   useEffect(() => {
     if (!isPlaying) {
@@ -168,12 +100,11 @@ export default function InstallVideoAnimation({
 
     const loop = (now: number) => {
       if (lastTimeRef.current !== null) {
-        const delta = (now - lastTimeRef.current) * speed;
+        const delta = now - lastTimeRef.current;
         setTimeMs((prev) => {
           const next = prev + delta;
-          // Loop seamlessly once the video finishes
           if (next >= TOTAL_DURATION) {
-            return 0;
+            return 0; // seamless loop
           }
           return next;
         });
@@ -187,7 +118,7 @@ export default function InstallVideoAnimation({
     return () => {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
-  }, [isPlaying, speed]);
+  }, [isPlaying]);
 
   /**
    * Auto-scroll the terminal window to keep the newest output visible.
@@ -199,62 +130,9 @@ export default function InstallVideoAnimation({
   }, [timeMs, os]);
 
   /**
-   * Toggle between Play and Pause.
+   * Toggle between Play and Pause on click or Spacebar.
    */
   const togglePlay = () => setIsPlaying((p) => !p);
-
-  /**
-   * Restart video from beginning (timeMs = 0).
-   */
-  const replay = () => {
-    setTimeMs(0);
-    setIsPlaying(true);
-  };
-
-  /**
-   * Jump directly to a chapter's starting timestamp.
-   */
-  const seekToChapter = (startMs: number) => {
-    setTimeMs(startMs);
-    setIsPlaying(true);
-  };
-
-  /**
-   * Handles user seeking by clicking on the progress scrubber bar.
-   */
-  const handleScrubberClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
-    setTimeMs(ratio * TOTAL_DURATION);
-  };
-
-  /**
-   * Cycle playback speed: 1x -> 1.5x -> 2x -> 1x.
-   */
-  const cycleSpeed = () => {
-    setSpeed((s) => (s === 1 ? 1.5 : s === 1.5 ? 2 : 1));
-  };
-
-  /**
-   * Copy the installation command to the clipboard and show temporary feedback.
-   */
-  const copyCommand = () => {
-    navigator.clipboard.writeText(fullCommand).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    });
-  };
-
-  /**
-   * Formats a millisecond value into mm:ss for display on the video player timer.
-   */
-  const formatTime = (ms: number) => {
-    const s = Math.floor(ms / 1000);
-    const mins = Math.floor(s / 60);
-    const secs = s % 60;
-    return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
-  };
 
   /**
    * Keyboard accessibility: press Spacebar to toggle Play/Pause when focused.
@@ -306,12 +184,11 @@ export default function InstallVideoAnimation({
       className={s.videoCard}
       tabIndex={0}
       onKeyDown={handleKeyDown}
-      aria-label="Interactive installation video animation"
+      aria-label="Rayu CLI installation preview"
     >
       {/* ── Top Window Bar / OS Switcher ── */}
       <div className={s.header}>
         <div className={s.windowControls}>
-          {/* OS-specific window control buttons */}
           {os === "macos" ? (
             <div className={s.dotsMac}>
               <span className={s.dotRed} />
@@ -331,14 +208,23 @@ export default function InstallVideoAnimation({
               <span className={s.dotGreen} style={{ background: "#5e2750" }} />
             </div>
           )}
-          <span className={s.title}>{termTitle}</span>
+          <span className={s.title}>
+            <Image
+              src="/rayu-mascot.png"
+              alt="Rayucode"
+              width={16}
+              height={14}
+              style={{ objectFit: "contain", verticalAlign: "middle" }}
+            />
+            {termTitle}
+          </span>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {/* Animated recording badge */}
           <div className={s.recBadge}>
             <span className={s.recDot} />
-            <span>Interactive Demo</span>
+            <span>Live Demo</span>
           </div>
 
           {/* Direct OS Switcher in video header (synced with page tab) */}
@@ -474,8 +360,14 @@ export default function InstallVideoAnimation({
             {timeMs >= 10200 && (
               <div className={s.agentBanner}>
                 <div className={s.agentBannerHeader}>
-                  <Sparkles size={16} />
-                  <span>Rayu Code — Autonomous AI Coding Assistant (v0.8.4)</span>
+                  <Image
+                    src="/rayu-mascot.png"
+                    alt="Rayucode"
+                    width={22}
+                    height={20}
+                    className={s.bannerMascot}
+                  />
+                  <span>Rayucode — Autonomous AI Coding Assistant (v0.8.4)</span>
                 </div>
                 <div className={s.agentBannerItem}>
                   <Zap size={14} />
@@ -505,128 +397,13 @@ export default function InstallVideoAnimation({
             )}
           </div>
         )}
-
-        {/* Frosted Play Overlay when Paused */}
-        {!isPlaying && (
-          <div className={s.screenOverlay}>
-            <div className={s.bigPlayCircle}>
-              <Play size={26} style={{ marginLeft: 3 }} />
-            </div>
-            <div className={s.pausedHint}>Click or press Space to resume</div>
-          </div>
-        )}
       </div>
 
-      {/* ── Subtitle / Narration Caption Bar ── */}
-      <div className={s.captionBar}>
-        <span className={s.captionBadge}>
-          <Sparkles size={12} />
-          {currentChapter.label}
-        </span>
-        <span className={s.captionText}>{getCaption()}</span>
-      </div>
-
-      {/* ── Controls Panel ── */}
-      <div className={s.controlsPanel}>
-        {/* Scrubber / Progress Track */}
-        <div
-          className={s.scrubberContainer}
-          onClick={handleScrubberClick}
-          role="slider"
-          aria-label="Video scrubber"
-          aria-valuemin={0}
-          aria-valuemax={TOTAL_DURATION}
-          aria-valuenow={timeMs}
-        >
-          <div className={s.scrubberTrack}>
-            <div
-              className={s.scrubberProgress}
-              style={{ width: `${(timeMs / TOTAL_DURATION) * 100}%` }}
-            >
-              <div className={s.scrubberThumb} />
-            </div>
-
-            {/* Chapter checkpoint ticks on timeline */}
-            {CHAPTERS.map((ch) => (
-              <div
-                key={ch.id}
-                className={s.chapterTick}
-                style={{ left: `${(ch.startMs / TOTAL_DURATION) * 100}%` }}
-                title={ch.label}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Bottom Controls Row */}
-        <div className={s.controlsRow}>
-          {/* Left: Play/Pause/Replay and Timer */}
-          <div className={s.leftControls}>
-            <button
-              type="button"
-              className={s.playBtn}
-              onClick={togglePlay}
-              aria-label={isPlaying ? "Pause video" : "Play video"}
-              title={isPlaying ? "Pause (Space)" : "Play (Space)"}
-            >
-              {isPlaying ? <Pause size={15} /> : <Play size={15} style={{ marginLeft: 2 }} />}
-            </button>
-
-            <button
-              type="button"
-              className={s.playBtn}
-              onClick={replay}
-              aria-label="Replay animation"
-              title="Replay from beginning"
-            >
-              <RotateCcw size={14} />
-            </button>
-
-            <div className={s.timeDisplay}>
-              <span className={s.timeNow}>{formatTime(timeMs)}</span> /{" "}
-              {formatTime(TOTAL_DURATION)}
-            </div>
-          </div>
-
-          {/* Center: Chapter Jump Buttons */}
-          <div className={s.chapterButtons}>
-            {CHAPTERS.map((ch) => (
-              <button
-                key={ch.id}
-                type="button"
-                className={s.chapterBtn}
-                data-active={currentChapter.id === ch.id}
-                onClick={() => seekToChapter(ch.startMs)}
-              >
-                {ch.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Right: Speed & Copy Command */}
-          <div className={s.rightControls}>
-            <button
-              type="button"
-              className={s.speedBtn}
-              onClick={cycleSpeed}
-              title="Toggle playback speed"
-            >
-              {speed}x
-            </button>
-
-            <button
-              type="button"
-              className={s.copyCommandBtn}
-              data-copied={copied}
-              onClick={copyCommand}
-              title="Copy this install command"
-            >
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-              <span>{copied ? "Copied!" : "Copy command"}</span>
-            </button>
-          </div>
-        </div>
-      </div>
+      {/* ── Subtle 2px Bottom Progress Line ── */}
+      <div
+        className={s.progressLine}
+        style={{ width: `${(timeMs / TOTAL_DURATION) * 100}%` }}
+      />
     </div>
   );
 }

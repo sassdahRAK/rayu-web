@@ -1,40 +1,54 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 import s from "./vscode-video.module.css";
 import {
   Play,
-  Pause,
-  RotateCcw,
   Check,
   Search,
   Files,
   GitBranch,
-  Boxes,
   Settings,
   Sparkles,
   Zap,
-  ExternalLink,
   Loader2,
   Code2,
 } from "lucide-react";
 
 /**
+ * Official Visual Studio Code Extensions Codicon (3 grid squares + 1 tilted floating diamond).
+ */
+function VscodeExtensionsIcon({
+  size = 18,
+  className,
+}: {
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M1.5 1H6.5V6H1.5V1ZM2.5 2V5H5.5V2H2.5ZM1.5 7.5H6.5V12.5H1.5V7.5ZM2.5 8.5V11.5H5.5V8.5H2.5ZM8 7.5H13V12.5H8V7.5ZM9 8.5V11.5H12V8.5H9ZM10.5 1.293L13.707 4.5L10.5 7.707L7.293 4.5L10.5 1.293ZM10.5 2.707L8.707 4.5L10.5 6.293L12.293 4.5L10.5 2.707Z"
+      />
+    </svg>
+  );
+}
+
+/**
  * Total virtual duration in milliseconds for one complete video playback loop (14 seconds).
  */
 const TOTAL_DURATION = 14000;
-
-/**
- * VS Code installation video chapters:
- *  - 01. Search Extension (0s - 3.5s): Finding RayuCode in the Extensions Marketplace.
- *  - 02. One-Click Install (3.5s - 8.5s): Clicking install, activation, and sidebar icon appearance.
- *  - 03. AI Pair Programming (8.5s - 14.0s): Rayu AI copilot sidebar prompting and editor inline diffs.
- */
-const CHAPTERS = [
-  { id: "search", label: "01. Search Extension", startMs: 0 },
-  { id: "install", label: "02. One-Click Install", startMs: 3500 },
-  { id: "chat", label: "03. AI Pair Programming", startMs: 8500 },
-];
 
 /**
  * VSCodeVideoAnimation
@@ -47,8 +61,7 @@ const CHAPTERS = [
  *   Syntax-highlighted code editor with diff markers, and Status Bar.
  * - Dual Mode: Users can switch between "Marketplace (GUI)" and "Terminal CLI"
  *   (`code --install-extension RayuCode.rayucode`).
- * - Deterministic Video Engine: Powered by a virtual millisecond playhead (`timeMs`)
- *   for smooth scrub-seeking, speed adjustment, spacebar controls, and chapter jumping.
+ * - Pure Loop Video Display: Clean, borderless video preview without player scrubbers or timestamps.
  */
 export default function VSCodeVideoAnimation() {
   // Playback state: true = playing, false = paused
@@ -57,8 +70,12 @@ export default function VSCodeVideoAnimation() {
   // Playhead position in milliseconds (0 to TOTAL_DURATION)
   const [timeMs, setTimeMs] = useState<number>(0);
 
-  // Speed multiplier: 1x, 1.5x, 2x
-  const [speed, setSpeed] = useState<number>(1);
+  // Demonstration mode: 'gui' (Marketplace UI) or 'cli' (integrated terminal command)
+  const [mode, setMode] = useState<"gui" | "cli">("gui");
+
+  // Performance timer references
+  const lastTimeRef = useRef<number | null>(null);
+  const animFrameRef = useRef<number | null>(null);
 
   // Respect prefers-reduced-motion: start paused for readers who asked for
   // less motion. Done after mount so the server and client markup match.
@@ -72,48 +89,6 @@ export default function VSCodeVideoAnimation() {
     return () => query.removeEventListener("change", onChange);
   }, []);
 
-  // Demonstration mode: 'gui' (Marketplace UI) or 'cli' (integrated terminal command)
-  const [mode, setMode] = useState<"gui" | "cli">("gui");
-
-  // Performance timer references
-  const lastTimeRef = useRef<number | null>(null);
-  const animFrameRef = useRef<number | null>(null);
-
-  /**
-   * Identifies the current active chapter based on the playhead.
-   */
-  const currentChapter =
-    timeMs >= 8500
-      ? CHAPTERS[2]
-      : timeMs >= 3500
-        ? CHAPTERS[1]
-        : CHAPTERS[0];
-
-  /**
-   * Educational narration text dynamically updated according to timeMs and mode.
-   */
-  const getCaption = () => {
-    // Captions for CLI mode (code --install-extension)
-    if (mode === "cli") {
-      if (timeMs < 3500) {
-        return "Step 1 of 3: Run 'code --install-extension RayuCode.rayucode' in your terminal.";
-      }
-      if (timeMs < 8500) {
-        return "Step 2 of 3: VS Code fetches the extension package and compiles the local engine.";
-      }
-      return "Step 3 of 3: Extension activates in your editor tab and opens the Rayu AI copilot sidebar.";
-    }
-
-    // Captions for GUI Marketplace mode
-    if (timeMs < 3500) {
-      return "Step 1 of 3: Open Extensions (Cmd+Shift+X / Ctrl+Shift+X) and search for 'RayuCode'.";
-    }
-    if (timeMs < 8500) {
-      return "Step 2 of 3: Click 'Install'. The Rayu autonomous engine installs in under 2 seconds.";
-    }
-    return "Step 3 of 3: Click the Rayu icon to chat, refactor files, and view inline diffs directly in VS Code.";
-  };
-
   /**
    * Virtual animation clock loop driven by requestAnimationFrame.
    */
@@ -126,7 +101,7 @@ export default function VSCodeVideoAnimation() {
 
     const loop = (now: number) => {
       if (lastTimeRef.current !== null) {
-        const delta = (now - lastTimeRef.current) * speed;
+        const delta = now - lastTimeRef.current;
         setTimeMs((prev) => {
           const next = prev + delta;
           // Seamless loop back to 0 once duration is reached
@@ -145,55 +120,12 @@ export default function VSCodeVideoAnimation() {
     return () => {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
-  }, [isPlaying, speed]);
+  }, [isPlaying]);
 
   /**
    * Toggle between Play and Pause.
    */
   const togglePlay = () => setIsPlaying((p) => !p);
-
-  /**
-   * Restart video from beginning (timeMs = 0).
-   */
-  const replay = () => {
-    setTimeMs(0);
-    setIsPlaying(true);
-  };
-
-  /**
-   * Jump directly to a chapter's starting timestamp.
-   */
-  const seekToChapter = (startMs: number) => {
-    setTimeMs(startMs);
-    setIsPlaying(true);
-  };
-
-  /**
-   * Seek video by clicking along the timeline scrubber track.
-   */
-  const handleScrubberClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const ratio = Math.max(0, Math.min(1, clickX / rect.width));
-    setTimeMs(ratio * TOTAL_DURATION);
-  };
-
-  /**
-   * Cycle playback speed: 1x -> 1.5x -> 2x -> 1x.
-   */
-  const cycleSpeed = () => {
-    setSpeed((s) => (s === 1 ? 1.5 : s === 1.5 ? 2 : 1));
-  };
-
-  /**
-   * Format milliseconds into mm:ss string.
-   */
-  const formatTime = (ms: number) => {
-    const s = Math.floor(ms / 1000);
-    const mins = Math.floor(s / 60);
-    const secs = s % 60;
-    return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
-  };
 
   /**
    * Spacebar keyboard shortcut for Play/Pause.
@@ -259,7 +191,7 @@ export default function VSCodeVideoAnimation() {
               onClick={() => setMode("gui")}
               title="Demonstrate installation via Extensions Marketplace"
             >
-              <Boxes size={13} />
+              <VscodeExtensionsIcon size={13} />
               <span>Marketplace</span>
             </button>
             <button
@@ -293,18 +225,24 @@ export default function VSCodeVideoAnimation() {
           <div className={s.actIcon}>
             <GitBranch size={18} />
           </div>
-          <div className={s.actIcon} data-active={!isChatActive}>
-            <Boxes size={18} />
+          <div className={s.actIcon} data-active={!isChatActive} title="Extensions (Ctrl+Shift+X)">
+            <VscodeExtensionsIcon size={18} />
           </div>
 
-          {/* Rayu Icon in Activity Bar (lights up once installed) */}
+          {/* Rayucode Mascot Icon in Activity Bar (lights up once installed) */}
           {isInstalled && (
             <div
               className={`${s.actIcon} ${s.actRayu}`}
               data-active={isChatActive}
-              title="Rayu AI Assistant"
+              title="Rayucode AI Assistant"
             >
-              <Sparkles size={18} />
+              <Image
+                src="/rayu-mascot.png"
+                alt="Rayucode"
+                width={20}
+                height={18}
+                style={{ objectFit: "contain" }}
+              />
               <span className={s.actRayuBadge} />
             </div>
           )}
@@ -319,7 +257,10 @@ export default function VSCodeVideoAnimation() {
           {!isChatActive ? (
             /* Stage 1 & 2: Marketplace Search and Extension Card */
             <>
-              <div className={s.sidebarTitle}>Extensions: Marketplace</div>
+              <div className={s.sidebarTitle} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <VscodeExtensionsIcon size={12} />
+                <span>Extensions: Marketplace</span>
+              </div>
               <div className={s.searchBox}>
                 <Search size={13} />
                 <span>{searchText}</span>
@@ -338,17 +279,24 @@ export default function VSCodeVideoAnimation() {
               {timeMs >= 1500 && (
                 <div className={s.extCard}>
                   <div className={s.extIconBox}>
-                    <Sparkles size={18} />
+                    <Image
+                      src="/rayu-mascot.png"
+                      alt="Rayucode"
+                      width={32}
+                      height={28}
+                      className={s.mascotImg}
+                      priority
+                    />
                   </div>
                   <div className={s.extInfo}>
                     <div className={s.extName}>
-                      <span>Rayu Code</span>
+                      <span>Rayucode</span>
                       <Check size={12} style={{ color: "#3dbd84" }} />
                     </div>
-                    <div className={s.extAuthor}>RayuCode.rayucode · v0.8.4</div>
                     <div className={s.extDesc}>
-                      Autonomous AI coding assistant inside your editor tabs.
+                      The Rayu AI coding agent in VS Co...
                     </div>
+                    <div className={s.extAuthor}>Rayu Choeng</div>
                     <div className={s.extBtnRow}>
                       {isInstalling ? (
                         <button type="button" className={s.installBtn} disabled>
@@ -367,6 +315,7 @@ export default function VSCodeVideoAnimation() {
                       )}
                     </div>
                   </div>
+                  <Settings size={14} className={s.extGear} />
                 </div>
               )}
             </>
@@ -382,9 +331,9 @@ export default function VSCodeVideoAnimation() {
                   borderBottom: "1px solid rgba(255,255,255,0.06)",
                 }}
               >
-                <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#fff", fontWeight: 600 }}>
-                  <Sparkles size={14} style={{ color: "#3dbd84" }} />
-                  <span>Rayu Assistant</span>
+                <div style={{ display: "flex", alignItems: "center", gap: 7, color: "#fff", fontWeight: 600 }}>
+                  <Image src="/rayu-mascot.png" alt="Rayucode" width={18} height={16} style={{ objectFit: "contain" }} />
+                  <span>Rayucode</span>
                 </div>
                 <span
                   style={{
@@ -408,8 +357,9 @@ export default function VSCodeVideoAnimation() {
               {/* AI Agent Response */}
               {timeMs >= 10000 && (
                 <div className={s.chatBubbleAI}>
-                  <strong>
-                    <Zap size={12} /> Rayu Agent
+                  <strong style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                    <Image src="/rayu-mascot.png" alt="Rayucode" width={14} height={12} style={{ objectFit: "contain" }} />
+                    Rayu Agent
                   </strong>
                   <div>Analyzed <code>src/auth.ts</code>. Updated verifyToken() with Redis-backed rate limiter.</div>
                 </div>
@@ -547,6 +497,36 @@ export default function VSCodeVideoAnimation() {
           </div>
         </div>
 
+        {/* Animated Virtual Mouse Cursor Clicking "Install" */}
+        {timeMs >= 2000 && timeMs < 4000 && mode === "gui" && (
+          <div
+            className={s.virtualCursor}
+            style={{
+              left:
+                timeMs < 3100
+                  ? `${90 - ((timeMs - 2000) / 1100) * 28}%`
+                  : "62%",
+              top:
+                timeMs < 3100
+                  ? `${48 - ((timeMs - 2000) / 1100) * 16}%`
+                  : "32%",
+              transform: timeMs >= 3200 && timeMs < 3500 ? "scale(0.85)" : "scale(1)",
+            }}
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="#fff"
+              stroke="#000"
+              strokeWidth="1.5"
+            >
+              <path d="M4 3l14 11-7 1 4 7-3 1-4-7-4 4V3z" />
+            </svg>
+            {timeMs >= 3200 && timeMs < 3600 && <span className={s.clickRipple} />}
+          </div>
+        )}
+
         {/* Center Frosted Play/Pause Overlay */}
         {!isPlaying && (
           <div className={s.screenOverlay}>
@@ -558,114 +538,11 @@ export default function VSCodeVideoAnimation() {
         )}
       </div>
 
-      {/* ── Subtitle / Narration Caption Bar ── */}
-      <div className={s.captionBar}>
-        <span className={s.captionBadge}>
-          <Sparkles size={12} />
-          {currentChapter.label}
-        </span>
-        <span className={s.captionText}>{getCaption()}</span>
-      </div>
-
-      {/* ── Controls Panel ── */}
-      <div className={s.controlsPanel}>
-        {/* Scrubber Timeline Track */}
-        <div
-          className={s.scrubberContainer}
-          onClick={handleScrubberClick}
-          role="slider"
-          aria-label="Video scrubber"
-          aria-valuemin={0}
-          aria-valuemax={TOTAL_DURATION}
-          aria-valuenow={timeMs}
-        >
-          <div className={s.scrubberTrack}>
-            <div
-              className={s.scrubberProgress}
-              style={{ width: `${(timeMs / TOTAL_DURATION) * 100}%` }}
-            >
-              <div className={s.scrubberThumb} />
-            </div>
-
-            {/* Chapter checkpoint ticks on timeline */}
-            {CHAPTERS.map((ch) => (
-              <div
-                key={ch.id}
-                className={s.chapterTick}
-                style={{ left: `${(ch.startMs / TOTAL_DURATION) * 100}%` }}
-                title={ch.label}
-              />
-            ))}
-          </div>
-        </div>
-
-        {/* Bottom Controls Row */}
-        <div className={s.controlsRow}>
-          {/* Left: Play/Pause/Replay and Timer */}
-          <div className={s.leftControls}>
-            <button
-              type="button"
-              className={s.playBtn}
-              onClick={togglePlay}
-              aria-label={isPlaying ? "Pause video" : "Play video"}
-              title={isPlaying ? "Pause (Space)" : "Play (Space)"}
-            >
-              {isPlaying ? <Pause size={15} /> : <Play size={15} style={{ marginLeft: 2 }} />}
-            </button>
-
-            <button
-              type="button"
-              className={s.playBtn}
-              onClick={replay}
-              aria-label="Replay animation"
-              title="Replay from beginning"
-            >
-              <RotateCcw size={14} />
-            </button>
-
-            <div className={s.timeDisplay}>
-              <span className={s.timeNow}>{formatTime(timeMs)}</span> /{" "}
-              {formatTime(TOTAL_DURATION)}
-            </div>
-          </div>
-
-          {/* Center: Chapter Jump Buttons */}
-          <div className={s.chapterButtons}>
-            {CHAPTERS.map((ch) => (
-              <button
-                key={ch.id}
-                type="button"
-                className={s.chapterBtn}
-                data-active={currentChapter.id === ch.id}
-                onClick={() => seekToChapter(ch.startMs)}
-              >
-                {ch.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Right: Speed Multiplier & Action Link */}
-          <div className={s.rightControls}>
-            <button
-              type="button"
-              className={s.speedBtn}
-              onClick={cycleSpeed}
-              title="Toggle playback speed"
-            >
-              {speed}x
-            </button>
-
-            <a
-              href="vscode:extension/RayuCode.rayucode"
-              className={s.actionBtn}
-              title="Open in your local VS Code"
-            >
-              <span>Install in VS Code</span>
-              <ExternalLink size={12} />
-            </a>
-          </div>
-        </div>
-      </div>
+      {/* ── Subtle 2px Bottom Progress Line ── */}
+      <div
+        className={s.progressLine}
+        style={{ width: `${(timeMs / TOTAL_DURATION) * 100}%` }}
+      />
     </div>
   );
 }
