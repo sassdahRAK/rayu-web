@@ -1,13 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { studioRedirectTarget } from './lib/studioRedirect'
+import { allowWebsiteRequest } from './lib/server/requestProtection'
 
 const STUDIO_PREFIX = '/studio'
-
-/**
- * Set on the rewrite /admin/* request so the second proxy pass (rewrites are
- * re-evaluated) knows the admin-host check already happened and lets it pass.
- */
-const ADMIN_REWRITE_HEADER = 'x-rayu-admin-rewrite'
 
 /**
  * One codebase, two domains:
@@ -22,7 +17,18 @@ const ADMIN_REWRITE_HEADER = 'x-rayu-admin-rewrite'
  * Real authorization still happens in app/admin/AdminProvider (token
  * validation + role check against the backend); this file is routing only.
  */
-export default async function middleware(req: NextRequest) {
+export default async function proxy(req: NextRequest) {
+  if (Number(req.headers.get('content-length')) > 64 * 1024) {
+    return NextResponse.json({ error: 'request_too_large' }, { status: 413 })
+  }
+  if (!allowWebsiteRequest(req.headers)) {
+    return NextResponse.json({ error: 'rate_limited' }, {
+      status: 429, headers: { 'Retry-After': '1', 'Cache-Control': 'no-store' },
+    })
+  }
+  // Image optimization still needs the ingress budget, but no auth session work.
+  if (req.nextUrl.pathname === '/_next/image') return NextResponse.next()
+
   const { pathname } = req.nextUrl
   const rawHost = req.headers.get('x-forwarded-host') || req.headers.get('host') || ''
   const hostname = rawHost.split(':')[0].toLowerCase()
@@ -35,12 +41,8 @@ export default async function middleware(req: NextRequest) {
       // Includes /sign-in → /admin/sign-in, the chrome-free admin login
       // (the (main) /sign-in page carries the marketing header/footer).
       url.pathname = `/admin${pathname === '/' ? '' : pathname}`
-      // The rewritten request re-enters this proxy with host normalized away,
-      // so mark it: the second pass must NOT run it through the main-domain
-      // /admin block below.
-      const res = NextResponse.rewrite(url, {
-        request: { headers: new Headers({ [ADMIN_REWRITE_HEADER]: '1' }) },
-      })
+      // Preserve host, cookies and forwarding identity for the internal rewrite.
+      const res = NextResponse.rewrite(url, { request: { headers: new Headers(req.headers) } })
       res.headers.set('X-Robots-Tag', 'noindex, nofollow')
       return res
     }
@@ -51,11 +53,6 @@ export default async function middleware(req: NextRequest) {
   }
 
   // ─── Main domain: NextAuth session handling ───
-  // An internal admin-host rewrite landing here is already authorized — pass.
-  if (req.headers.get(ADMIN_REWRITE_HEADER)) {
-    return NextResponse.next()
-  }
-
   if (pathname === STUDIO_PREFIX || pathname.startsWith(`${STUDIO_PREFIX}/`)) {
     const target = studioRedirectTarget(pathname, req.nextUrl.search)
     return NextResponse.redirect(target, 308)
@@ -73,9 +70,7 @@ export default async function middleware(req: NextRequest) {
   }
 
   const { auth } = await import('./auth')
-  const authProxy = auth((authReq) => {
-    const p = authReq.nextUrl.pathname
-
+  const authProxy = auth(() => {
     return NextResponse.next()
   })
 
@@ -91,6 +86,6 @@ export const config = {
   // Spelled out one path at a time — Next's matcher parser rejects capturing
   // groups, so `install(\.sh|\.ps1)?$` is not allowed here.
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|robots\\.txt|sitemap\\.xml|install$|install\\.sh$|install\\.ps1$|.*\\.png$).*)',
+    '/((?!_next/static|healthz$|favicon.ico|robots\\.txt|sitemap\\.xml|install$|install\\.sh$|install\\.ps1$|.*\\.png$).*)',
   ],
 }

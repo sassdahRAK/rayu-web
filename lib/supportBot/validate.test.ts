@@ -70,17 +70,13 @@ describe('ChatRequestSchema', () => {
 })
 
 describe('clientIp', () => {
-  it('uses the first x-forwarded-for hop', () => {
-    const headers = new Headers({ 'x-forwarded-for': ' 1.2.3.4 , 5.6.7.8' })
-    expect(clientIp(headers)).toBe('1.2.3.4')
+  it('ignores a spoofed prefix and uses the proxy-appended direct peer', () => {
+    expect(clientIp(new Headers({ 'x-forwarded-for': '1.2.3.4, 5.6.7.8' }))).toBe('5.6.7.8')
   })
-
-  it('falls back to cf-connecting-ip and x-real-ip', () => {
-    expect(clientIp(new Headers({ 'cf-connecting-ip': '9.9.9.9' }))).toBe('9.9.9.9')
-    expect(clientIp(new Headers({ 'x-real-ip': '8.8.8.8' }))).toBe('8.8.8.8')
+  it('does not trust standalone real-IP or Cloudflare headers', () => {
+    expect(clientIp(new Headers({ 'cf-connecting-ip': '9.9.9.9', 'x-real-ip': '8.8.8.8' }))).toBe('unknown')
   })
-
-  it('returns local when no header is present', () => {
-    expect(clientIp(new Headers())).toBe('local')
+  it('uses a shared unknown bucket when no forwarded peer is present', () => {
+    expect(clientIp(new Headers())).toBe('unknown')
   })
 })

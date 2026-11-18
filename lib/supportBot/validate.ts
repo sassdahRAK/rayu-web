@@ -4,13 +4,13 @@
  */
 
 import { z } from 'zod'
+import { forwardedClientIp } from '../server/requestProtection'
 import type { ZodType } from 'zod'
 import type { ChatMessage } from './prompt'
 
 const MAX_MESSAGES = 12
 const MAX_MESSAGE_CHARS = 2000
 const MAX_TOTAL_CHARS = 8000
-const MAX_IP_CHARS = 64
 
 const MessageSchema = z.object({
   role: z.enum(['user', 'assistant']),
@@ -43,18 +43,5 @@ export const ChatRequestSchema: ZodType<{ messages: ChatMessage[] }> = z
     }
   }) as ZodType<{ messages: ChatMessage[] }>
 
-/** Best-effort client IP: x-forwarded-for first hop, then Cloudflare, then real-ip. */
-export function clientIp(headers: Headers): string {
-  const forwarded = headers.get('x-forwarded-for')
-  if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim()
-    if (first) return first.slice(0, MAX_IP_CHARS)
-  }
-
-  for (const name of ['cf-connecting-ip', 'x-real-ip']) {
-    const value = headers.get(name)?.trim()
-    if (value) return value.slice(0, MAX_IP_CHARS)
-  }
-
-  return 'local'
-}
+/** Trust the proxy-appended chain only; CF/real-IP headers alone are not identity. */
+export function clientIp(headers: Headers): string { return forwardedClientIp(headers) }

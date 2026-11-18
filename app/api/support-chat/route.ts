@@ -15,7 +15,9 @@ import { GATEWAY_BASE_URL } from '@/lib/config'
 import { retrieveDocs } from '@/lib/supportBot/docs'
 import { isAllowedOrigin } from '@/lib/supportBot/origin'
 import { buildMessages, buildRetrievalQuery } from '@/lib/supportBot/prompt'
-import { consumeGlobal, consumeIp } from '@/lib/supportBot/rateLimit'
+import { consumeIp } from '@/lib/supportBot/rateLimit'
+import { consumeSharedQuota } from '@/lib/supportBot/sharedQuota'
+import { readSmallJson, takeSupportSlot, allowWebsiteRequest } from '@/lib/server/requestProtection'
 import type { LimitResult } from '@/lib/supportBot/rateLimit'
 import { parseOpenAiSse } from '@/lib/supportBot/stream'
 import type { ChatEvent } from '@/lib/supportBot/stream'
@@ -97,27 +99,12 @@ function discardBody(response: Response): void {
 
 let warnedMissingKey = false
 
-export async function POST(request: Request): Promise<Response> {
+async function handlePost(request: Request): Promise<Response> {
   // 1. JSON only. (Next.js handles non-POST methods with 405 + Allow.)
   const contentType = request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
   if (contentType !== 'application/json') {
     return errorJson(415, 'invalid_request', 'Content-Type must be application/json.')
   }
-
-  // 2. Parse and validate the conversation.
-  let payload: unknown
-  try {
-    payload = await request.json()
-  } catch {
-    return errorJson(400, 'invalid_request', 'Request body is not valid JSON.')
-  }
-
-  const parsed = ChatRequestSchema.safeParse(payload)
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0]?.message
-    return errorJson(400, 'invalid_request', issue ?? 'Invalid request.')
-  }
-  const { messages } = parsed.data
 
   // 3. Same-origin (or explicitly allowlisted) only.
   const headers = request.headers
@@ -136,13 +123,20 @@ export async function POST(request: Request): Promise<Response> {
   if (!ipResult.ok) {
     return rateLimited(ipResult, intEnv(['RAYU_BOT_IP_WINDOW_LIMIT'], 6))
   }
-  const globalResult = consumeGlobal()
-  if (!globalResult.ok) {
-    return rateLimited(
-      globalResult,
-      intEnv(['RAYU_BOT_GLOBAL_DAILY_LIMIT', 'RAYU_BOT_DAILY_LIMIT'], 500),
-    )
+  // 2. Parse and validate the conversation.
+  let payload: unknown
+  try {
+    payload = await readSmallJson(request)
+  } catch (error) {
+    return errorJson(error instanceof RangeError ? 413 : 400, 'invalid_request', 'Request body is invalid or too large.')
   }
+
+  const parsed = ChatRequestSchema.safeParse(payload)
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0]?.message
+    return errorJson(400, 'invalid_request', issue ?? 'Invalid request.')
+  }
+  const { messages } = parsed.data
 
   // 5. Server-only key.
   const apiKey = process.env.RAYU_BOT_API_KEY?.trim()
@@ -155,6 +149,11 @@ export async function POST(request: Request): Promise<Response> {
     }
     return errorJson(503, 'not_configured', 'Support chat is not configured.')
   }
+
+  let sharedQuota: LimitResult
+  try { sharedQuota = await consumeSharedQuota(clientIp(request.headers)) }
+  catch { return errorJson(503, 'capacity', 'The support service is temporarily unavailable.', { 'retry-after': '1' }) }
+  if (!sharedQuota.ok) return rateLimited(sharedQuota, intEnv(['RAYU_BOT_GLOBAL_DAILY_LIMIT', 'RAYU_BOT_DAILY_LIMIT'], 500))
 
   // 6. Retrieve docs and assemble the prompt. The query includes the previous
   //    user turn so a follow-up ("and with Claude?") still searches the topic
@@ -317,4 +316,26 @@ export async function POST(request: Request): Promise<Response> {
       connection: 'keep-alive',
     },
   })
+}
+
+/** The slot covers upstream establishment and the complete returned stream. */
+export async function POST(request: Request): Promise<Response> {
+  if (!allowWebsiteRequest(request.headers)) return errorJson(429, 'rate_limited', 'Please retry shortly.', { 'retry-after': '1' })
+  const release = takeSupportSlot()
+  if (!release) return errorJson(503, 'capacity', 'The support service is busy.', { 'retry-after': '1' })
+  try {
+    const response = await handlePost(request)
+    if (response.status !== 200 || !response.body) { release(); return response }
+    const reader = response.body.getReader()
+    const deadline = setTimeout(() => { release(); void reader.cancel().catch(() => {}) }, 60_000)
+    const finish = () => { clearTimeout(deadline); release() }
+    const body = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        try { const next = await reader.read(); if (next.done) { finish(); controller.close() } else controller.enqueue(next.value) }
+        catch (error) { finish(); controller.error(error) }
+      },
+      async cancel() { finish(); await reader.cancel() },
+    })
+    return new Response(body, { status: response.status, headers: response.headers })
+  } catch (error) { release(); throw error }
 }

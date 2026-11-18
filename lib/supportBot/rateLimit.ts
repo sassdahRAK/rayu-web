@@ -91,6 +91,9 @@ export function consumeIp(ip: string, now: number = Date.now()): LimitResult {
 
   sweep(now, winMs, day)
 
+  // Bound live entries too: expiry-only sweeping cannot contain rotating IPs.
+  if (!ipHits.has(ip) && ipHits.size >= SWEEP_THRESHOLD) ipHits.delete(ipHits.keys().next().value!)
+  if (!ipDaily.has(ip) && ipDaily.size >= SWEEP_THRESHOLD) ipDaily.delete(ipDaily.keys().next().value!)
   const hits = (ipHits.get(ip) ?? []).filter((ts) => ts > now - winMs)
   ipHits.set(ip, hits)
 
