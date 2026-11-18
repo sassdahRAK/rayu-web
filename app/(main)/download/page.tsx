@@ -18,6 +18,10 @@ import VSCodeVideoAnimation from "./VSCodeVideoAnimation";
  *  2. VS Code extension: Visual Studio Marketplace one-click protocol link, web link,
  *     and `code --install-extension` terminal command. Accompanied by an interactive video
  *     demonstrating extension installation, activity bar activation, and in-editor AI pair programming.
+ *
+ * Layout:
+ *  Organized as a 2-column side-by-side grid on desktop ("ម្ខាងម្នាក់") so developers can
+ *  immediately view and compare both installation options without excessive scrolling.
  */
 
 // Protocol link to immediately open the extension card in the user's local VS Code
@@ -132,64 +136,155 @@ export default function DownloadPage() {
           </p>
         </header>
 
-        {/* ── Section 1: Rayu CLI (macOS, Linux, Windows) ── */}
-        <section className={s.block} aria-labelledby="dl-cli">
-          <div className={s.blockHead}>
-            <div className={s.blockTitle}>
-              <span className={s.icon} aria-hidden="true">
-                <SquareTerminal size={20} strokeWidth={1.6} />
-              </span>
-              <div>
-                <h2 className="t-md" id="dl-cli">
-                  Rayu CLI
-                </h2>
-                <p>rayu · macOS, Linux, Windows</p>
+        {/* ── Side-by-Side Installation Grid (CLI on Left, VS Code on Right) ── */}
+        <div className={s.grid2}>
+          {/* ── Section 1: Rayu CLI (macOS, Linux, Windows) ── */}
+          <section className={s.block} aria-labelledby="dl-cli">
+            <div className={s.blockHead}>
+              <div className={s.blockTitle}>
+                <span className={s.icon} aria-hidden="true">
+                  <SquareTerminal size={20} strokeWidth={1.6} />
+                </span>
+                <div>
+                  <h2 className="t-md" id="dl-cli">
+                    Rayu CLI
+                  </h2>
+                  <p>rayu · macOS, Linux, Windows</p>
+                </div>
+              </div>
+
+              {/* Operating System Tab Switcher */}
+              <div className={s.seg} role="tablist" aria-label="Operating system">
+                {OS_TABS.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    id={`os-${t.id}`}
+                    aria-selected={os === t.id}
+                    aria-controls="os-panel"
+                    onClick={() => {
+                      setOs(t.id);
+                      setCopiedKey(null);
+                    }}
+                  >
+                    {t.label}
+                  </button>
+                ))}
               </div>
             </div>
 
-            {/* Operating System Tab Switcher */}
-            <div className={s.seg} role="tablist" aria-label="Operating system">
-              {OS_TABS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  id={`os-${t.id}`}
-                  aria-selected={os === t.id}
-                  aria-controls="os-panel"
-                  onClick={() => {
-                    setOs(t.id);
-                    setCopiedKey(null);
+            <div id="os-panel" role="tabpanel" aria-labelledby={`os-${tab.id}`}>
+              {/* Command Copy Box */}
+              {cmd(tab.cmd, "cli", "Copy install command")}
+
+              <div className={s.meta}>
+                <span className="small">
+                  <span className={s.dotOk} aria-hidden="true" />
+                  {tab.note}
+                </span>
+                <a className="small" href={tab.script}>
+                  Read the script first
+                </a>
+              </div>
+
+              {/* Interactive Terminal Video Walkthrough */}
+              <div style={{ marginTop: 20 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    marginBottom: 8,
+                    gap: 8,
+                    flexWrap: "wrap",
                   }}
                 >
-                  {t.label}
-                </button>
-              ))}
+                  <span
+                    className="small"
+                    style={{
+                      fontWeight: 600,
+                      color: "var(--ink)",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                    }}
+                  >
+                    <Sparkles size={14} style={{ color: "var(--primary)" }} />
+                    Interactive Video Walkthrough
+                  </span>
+                  <span className="small" style={{ color: "var(--muted)" }}>
+                    Demo for {tab.label}
+                  </span>
+                </div>
+                <InstallVideoAnimation os={os} onSelectOs={setOs} />
+              </div>
             </div>
-          </div>
 
-          <div id="os-panel" role="tabpanel" aria-labelledby={`os-${tab.id}`}>
-            {/* Command Copy Box */}
-            {cmd(tab.cmd, "cli", "Copy install command")}
+            <p className={`small ${s.cardFooterNote}`}>
+              Then open a new terminal and run <code>rayu</code>. npm still works
+              (<code>{CLI_COMMANDS.npm}</code>) but depends on your Node and npm
+              setup, so the script above is the recommended path.
+            </p>
+          </section>
 
-            <div className={s.meta}>
-              <span className="small">
-                <span className={s.dotOk} aria-hidden="true" />
-                {tab.note}
-              </span>
-              <a className="small" href={tab.script}>
-                Read the script first
+          {/* ── Section 2: VS Code Extension ── */}
+          <section className={s.block} aria-labelledby="dl-vscode">
+            <div className={s.blockHead}>
+              <div className={s.blockTitle}>
+                <span className={s.icon} aria-hidden="true">
+                  <CodeXml size={20} strokeWidth={1.6} />
+                </span>
+                <div>
+                  <h2 className="t-md" id="dl-vscode">
+                    VS Code extension
+                  </h2>
+                  <p>RayuCode.rayucode · Marketplace</p>
+                </div>
+              </div>
+              <span className="tag">VS Code 1.85+</span>
+            </div>
+
+            <p className={s.blockBody}>
+              The full Rayu engine inside your editor: chat in editor tabs, a
+              sidebar for sessions, providers and MCP servers, and every slash
+              command the CLI has.
+            </p>
+
+            <div className={s.actions}>
+              <a className="hbtn hbtn-primary" href={VSCODE_PROTOCOL_URL}>
+                Install in VS Code <Glyph />
+              </a>
+              <a
+                className="hbtn hbtn-white"
+                href={VSCODE_MARKETPLACE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                View on Marketplace
               </a>
             </div>
 
-            {/* Interactive Terminal Video Walkthrough */}
-            <div style={{ marginTop: 24 }}>
+            <p className="small" style={{ marginTop: 14 }}>
+              Opens VS Code on your machine with the install prompt ready. Or from
+              a terminal:
+            </p>
+
+            {/* VS Code CLI Command */}
+            {cmd(
+              VSCODE_CLI_COMMAND,
+              "vscode-cli",
+              "Copy VS Code install command",
+            )}
+
+            {/* Interactive VS Code Video Walkthrough */}
+            <div style={{ marginTop: 20 }}>
               <div
                 style={{
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  marginBottom: 10,
+                  marginBottom: 8,
                   gap: 8,
                   flexWrap: "wrap",
                 }}
@@ -205,116 +300,27 @@ export default function DownloadPage() {
                   }}
                 >
                   <Sparkles size={14} style={{ color: "var(--primary)" }} />
-                  Interactive Video Walkthrough
+                  Interactive VS Code Walkthrough
                 </span>
                 <span className="small" style={{ color: "var(--muted)" }}>
-                  Step-by-step install &amp; AI launch demo for {tab.label}
+                  Marketplace &amp; In-Editor AI Demo
                 </span>
               </div>
-              <InstallVideoAnimation os={os} onSelectOs={setOs} />
+              <VSCodeVideoAnimation />
             </div>
-          </div>
 
-          <p className="small" style={{ marginTop: 22 }}>
-            Then open a new terminal and run <code>rayu</code>. npm still works
-            (<code>{CLI_COMMANDS.npm}</code>) but depends on your Node and npm
-            setup, so the script above is the recommended path.
-          </p>
-        </section>
-
-        {/* ── Section 2: VS Code Extension ── */}
-        <section className={s.block} aria-labelledby="dl-vscode">
-          <div className={s.blockHead}>
-            <div className={s.blockTitle}>
-              <span className={s.icon} aria-hidden="true">
-                <CodeXml size={20} strokeWidth={1.6} />
-              </span>
-              <div>
-                <h2 className="t-md" id="dl-vscode">
-                  VS Code extension
-                </h2>
-                <p>RayuCode.rayucode · Marketplace</p>
-              </div>
-            </div>
-            <span className="tag">VS Code 1.85+</span>
-          </div>
-
-          <p className={s.blockBody}>
-            The full Rayu engine inside your editor: chat in editor tabs, a
-            sidebar for sessions, providers and MCP servers, and every slash
-            command the CLI has.
-          </p>
-
-          <div className={s.actions}>
-            <a className="hbtn hbtn-primary" href={VSCODE_PROTOCOL_URL}>
-              Install in VS Code <Glyph />
-            </a>
-            <a
-              className="hbtn hbtn-white"
-              href={VSCODE_MARKETPLACE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              View on Marketplace
-            </a>
-          </div>
-
-          <p className="small" style={{ marginTop: 10 }}>
-            Opens VS Code on your machine with the install prompt ready. Or from
-            a terminal:
-          </p>
-
-          {/* VS Code CLI Command */}
-          {cmd(
-            VSCODE_CLI_COMMAND,
-            "vscode-cli",
-            "Copy VS Code install command",
-          )}
-
-          {/* Interactive VS Code Video Walkthrough */}
-          <div style={{ marginTop: 24 }}>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: 10,
-                gap: 8,
-                flexWrap: "wrap",
-              }}
-            >
-              <span
-                className="small"
-                style={{
-                  fontWeight: 600,
-                  color: "var(--ink)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                }}
+            <p className={`small ${s.cardFooterNote}`}>
+              The extension signs in separately from the CLI. See the{" "}
+              <Link
+                href="/docs/17-vscode-extension"
+                style={{ textDecoration: "underline" }}
               >
-                <Sparkles size={14} style={{ color: "var(--primary)" }} />
-                Interactive VS Code Walkthrough
-              </span>
-              <span className="small" style={{ color: "var(--muted)" }}>
-                Watch how Rayu installs in Marketplace &amp; edits code inside VS Code
-              </span>
-            </div>
-            <VSCodeVideoAnimation />
-          </div>
-
-          <p className="small" style={{ marginTop: 18 }}>
-            The extension uses the same Rayu account and provider setup as the
-            CLI. See the{" "}
-            <Link
-              href="/docs/17-vscode-extension"
-              style={{ textDecoration: "underline" }}
-            >
-              extension guide
-            </Link>
-            .
-          </p>
-        </section>
+                extension guide
+              </Link>
+              .
+            </p>
+          </section>
+        </div>
 
         {/* ── Section 3: What's Next (First run, Auth, Pick a model) ── */}
         <section
