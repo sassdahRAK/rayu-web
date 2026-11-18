@@ -119,6 +119,8 @@ export interface PlanBenefitView {
  * as a percentage so it keeps its share when the week is retuned).
  */
 export interface PlanLimitsView {
+  admission?: { priority?: string; requestsPerMinute?: number | null; maxConcurrentRequests?: number | null }
+
   creditsPerPeriod?: number | null
   creditsPerWeek?: number | null
   creditsPer5hPercent?: number | null
@@ -261,6 +263,7 @@ export function normalizeAdminPlan(raw: unknown): PlanAdminView {
     description: typeof row.description === 'string' ? row.description : null,
     benefits: row.benefits ?? null,
     limits: {
+      admission: limitsRaw.admission && typeof limitsRaw.admission === 'object' ? limitsRaw.admission as NonNullable<PlanLimitsView['admission']> : undefined,
       creditsPerPeriod: finiteNumberOrNull(pick('creditsPerPeriod')),
       creditsPerWeek: finiteNumberOrNull(pick('creditsPerWeek')),
       creditsPer5hPercent: finiteNumberOrNull(pick('creditsPer5hPercent')),

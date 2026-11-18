@@ -217,6 +217,10 @@ export default function PlansAndCreditsPage() {
         priceCents: plan.priceCents,
         cardTaxBps: plan.cardTaxBps ?? 0,
         availability: plan.availability,
+        admission: plan.limits.admission ? {
+          requestsPerMinute: plan.limits.admission.requestsPerMinute ?? null,
+          maxConcurrentRequests: plan.limits.admission.maxConcurrentRequests ?? null,
+        } : undefined,
         maxDailyTurns: plan.limits.maxDailyTurns ?? null,
         creditsPerPeriod: plan.limits.creditsPerPeriod ?? null,
         creditsPerWeek: plan.limits.creditsPerWeek ?? null,
@@ -514,6 +518,22 @@ export default function PlansAndCreditsPage() {
                     <option value="coming_soon">coming_soon (hidden)</option>
                     <option value="retired">retired (no longer sold)</option>
                   </select>
+                </Field>
+
+                <Field label="Request priority">
+                  <span className="text-sm">{selected.limits.admission?.priority ?? selected.code} {selected.code === 'basic' ? '(Student)' : ''}</span>
+                </Field>
+                <Field label="AI requests / minute">
+                  <input type="number" min={1} max={60000} className="admin-input w-full font-mono text-sm"
+                    value={selected.limits.admission?.requestsPerMinute ?? ''} placeholder="Tier default"
+                    onChange={e => patchLimits(selected.code, { admission: { ...selected.limits.admission,
+                      requestsPerMinute: e.target.value === '' ? null : Number(e.target.value) } })} />
+                </Field>
+                <Field label="Concurrent AI requests / user">
+                  <input type="number" min={1} max={256} className="admin-input w-full font-mono text-sm"
+                    value={selected.limits.admission?.maxConcurrentRequests ?? ''} placeholder="Tier default"
+                    onChange={e => patchLimits(selected.code, { admission: { ...selected.limits.admission,
+                      maxConcurrentRequests: e.target.value === '' ? null : Number(e.target.value) } })} />
                 </Field>
 
                 <Field label="Max Daily Turns">

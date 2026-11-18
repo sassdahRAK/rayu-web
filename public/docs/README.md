@@ -41,6 +41,21 @@ See [Quickstart](./02-quickstart.md) for the full walkthrough, and
 - [Installation](./01-installation.md)
 - [Quickstart](./02-quickstart.md)
 - [VS Code extension](./17-vscode-extension.md)
+- [Telegram bot](./16-telegram.md)
+
+### Guides
+
+- [Keyboard & input](./22-keyboard-and-input.md)
+- [Permissions & plan mode](./23-permissions-and-plan-mode.md)
+- [Sessions & checkpoints](./24-sessions-and-checkpoints.md)
+- [Memory & project instructions](./25-memory-and-project-instructions.md)
+- [Skills & plugins](./26-skills-and-plugins.md)
+- [MCP servers](./27-mcp.md)
+- [Subagents & orchestrator](./28-subagents-and-orchestrator.md)
+- [Hooks](./29-hooks.md)
+- [Headless & CI](./30-headless-and-ci.md)
+- [IDE & terminals](./31-ide-and-terminals.md)
+- [Image & video generation](./32-media-generation.md)
 
 ### Models and providers
 
@@ -53,6 +68,7 @@ See [Quickstart](./02-quickstart.md) for the full walkthrough, and
 - [Subscription plans](./18-subscription-plans.md)
 - [Credits and limits](./19-credits-and-limits.md)
 - [How tokens are charged](./20-how-token-credit-charge.md)
+- [Policies](./21-policies.md)
 
 ### Reference
 

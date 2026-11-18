@@ -176,6 +176,21 @@ images (pasted or returned by tools).
 `meta/llama-3.2-11b-vision-instruct` (NVIDIA) or
 `Qwen/Qwen3-VL-30B-A3B-Instruct-FP8` (Doubleword).
 
+## MCP servers
+
+### An MCP server won't start, or its tools don't appear
+
+**Cause:** the server command failed to launch (bad path, missing runtime,
+crashed on startup), or a project-scoped server declared in `.mcp.json` has not
+been approved yet.
+
+**Fix:** run `/mcp` to see each server's status, then enable it with
+`/mcp enable <server>`. Run the configured command by hand to see its error
+output. If `.mcp.json` changed and the approval choices are stale, run
+`rayu mcp reset-project-choices`. Tools are exposed as `mcp__<server>__<tool>`.
+
+See [MCP servers](./27-mcp.md) for setup, scopes and approval details.
+
 ## VS Code extension (RayuCode)
 
 ### The panel stays empty / tells me to trust the workspace
@@ -208,6 +223,89 @@ engine is allowed to use.
 **Fix:** run `/compact` or start a new session to shrink the context. The
 extension restarts the engine automatically after an unexpected stop, so a
 reload usually recovers the session.
+
+## IDE connection
+
+### `/ide` in the terminal doesn't connect
+
+**Cause:** no running editor with the Rayu extension was detected, or the
+terminal can't reach it. Only one Rayu instance can be connected to VS Code at
+a time.
+
+**Fix:** open the project folder in VS Code, Cursor, Windsurf, or a JetBrains
+IDE with the Rayu extension installed, then run `/ide` (or start Rayu with
+`--ide` to auto-connect). If a second Rayu session already holds the connection,
+disconnect that one first.
+
+See [IDE & terminals](./31-ide-and-terminals.md) for detection and
+`/terminal-setup` details.
+
+---
+
+## Telegram
+
+### I send messages from Telegram but nothing happens
+
+**Cause:** a link record exists, but no running session is listening for it.
+This happens when the session the chat was attached to has closed and nothing
+else has picked the link up. The editor's Telegram card shows this as
+**"Telegram is linked — not listening"** (as opposed to "Telegram is connected").
+
+**Fix:**
+- In the editor, open **Settings → Integrations → Telegram** and click
+  **Drive this conversation** to attach the conversation on screen.
+- Or reopen the session the chat was last attached to — it reconnects
+  automatically. If that session is gone, the next editor conversation you open
+  picks the link up on its own.
+- In the terminal, run `/telegram-bot` to see the link state, or send
+  `/sessions` + `/switch <n>` from the chat once a session is listening.
+
+See [Telegram bot](./16-telegram.md) for the full connection and recovery flow.
+
+### The pairing code expired / "Invalid or expired token"
+
+**Cause:** pairing codes are single-use and live for 10 minutes. An old QR, a
+reused code, or a typo all fail this way.
+
+**Fix:** start a fresh pairing — `/telegram-bot` in the CLI, or **Generate QR**
+in the editor's Telegram card — and press **Start** in Telegram right away.
+
+### The shared bot says "sign in first"
+
+**Cause:** the Rayu shared bot is managed by your Rayu account, so hosted mode
+needs a signed-in session.
+
+**Fix:** run `/login` (CLI) or use **Sign In** in the editor, then pair again.
+Alternatively use your own @BotFather bot, which needs no Rayu sign-in.
+
+### Telegram drives the wrong session
+
+**Cause:** one chat drives exactly one session; with several open, the attached
+one may not be the session you are looking at.
+
+**Fix:** send `/sessions` from the chat to open the session picker, then tap the
+right session (or use `/switch <n>`). `/status` shows which session is currently
+attached.
+
+### The editor shows "not connected" right after updating, but the CLI is connected
+
+**Cause:** installing an update replaces the extension files, but it does **not**
+restart the sessions already running — the open editor engines and any running
+CLI keep using the old code until they restart. The Telegram connection is also
+machine-wide and shared across Rayu accounts, so a stale process can leave the
+shared link record out of sync.
+
+**Fix, in order:**
+1. Reload the VS Code window — Command Palette → **Developer: Reload Window** —
+   so the editor starts engines from the new build.
+2. Restart the CLI (stop and relaunch it; a `bun run` dev CLI picks up changes on
+   restart).
+3. Run `/telegram-bot` once in the CLI to reconnect. If the link already exists on
+   the server this is instant, and it re-syncs the shared record so the editor
+   shows connected too.
+
+See [Telegram bot](./16-telegram.md) for how the machine-wide link works across
+different Rayu accounts.
 
 ---
 

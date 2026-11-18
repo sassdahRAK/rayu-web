@@ -82,6 +82,11 @@ Example:
 }
 ```
 
+Permission rules and modes are covered in depth in
+[Permissions & plan mode](./23-permissions-and-plan-mode.md), hook commands and
+events in [Hooks](./29-hooks.md), and remapping keys in
+`~/.rayu/keybindings.json` in [Keyboard & input](./22-keyboard-and-input.md).
+
 ## Memory files: `RAYU.md` & `AGENTS.md`
 
 Memory files are standing instructions the model reads at startup. Rayu
@@ -99,5 +104,7 @@ collects them in this order (later = higher priority):
 - `/init` generates a starter project `RAYU.md`; `/memory` opens the memory
   files for editing; `claudeMdExcludes` in settings skips specific files.
 - `--bare` disables memory-file discovery entirely.
+- The full precedence chain, `@path` imports, and auto-memory are covered in
+  [Memory & project instructions](./25-memory-and-project-instructions.md).
 
 Next: [CLI Reference →](./06-cli-reference.md)

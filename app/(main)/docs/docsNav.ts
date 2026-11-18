@@ -19,6 +19,23 @@ const GROUPS: NavGroup[] = [
       { slug: '01-installation', title: 'Installation', icon: 'download' },
       { slug: '02-quickstart', title: 'Quickstart', icon: 'rocket' },
       { slug: '17-vscode-extension', title: 'VS Code extension', icon: 'code' },
+      { slug: '16-telegram', title: 'Telegram bot', icon: 'send' },
+    ],
+  },
+  {
+    label: 'Guides',
+    items: [
+      { slug: '22-keyboard-and-input', title: 'Keyboard & input', icon: 'terminal' },
+      { slug: '23-permissions-and-plan-mode', title: 'Permissions & plan mode', icon: 'shield' },
+      { slug: '24-sessions-and-checkpoints', title: 'Sessions & checkpoints', icon: 'workflow' },
+      { slug: '25-memory-and-project-instructions', title: 'Memory & project instructions', icon: 'book' },
+      { slug: '26-skills-and-plugins', title: 'Skills & plugins', icon: 'plug' },
+      { slug: '27-mcp', title: 'MCP servers', icon: 'server' },
+      { slug: '28-subagents-and-orchestrator', title: 'Subagents & orchestrator', icon: 'network' },
+      { slug: '29-hooks', title: 'Hooks', icon: 'settings' },
+      { slug: '30-headless-and-ci', title: 'Headless & CI', icon: 'binary' },
+      { slug: '31-ide-and-terminals', title: 'IDE & terminals', icon: 'code' },
+      { slug: '32-media-generation', title: 'Image & video generation', icon: 'image' },
     ],
   },
   {

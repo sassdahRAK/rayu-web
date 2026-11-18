@@ -50,13 +50,16 @@ Bash sandboxing is configured in `settings.json` (see
 
 | Mode | Behavior |
 |------|----------|
-| `default` | Ask before any tool that modifies files or runs commands. |
-| `acceptEdits` | Auto-accept file edits; still ask before shell commands. |
-| `plan` | Research and plan only — no execution. |
-| `dontAsk` | Run tools without prompting. |
-| `bypassPermissions` | Run everything without prompting (sandbox/CI only). |
-| `fullManage` | Full tool-management mode. |
-| `orchestrator` | Start in delegation mode. |
+| `default` | Ask before each tool that changes files or runs commands; read-only tools run freely. |
+| `acceptEdits` | Auto-accept file edits; still ask before shell commands and other tools. |
+| `plan` | Run read-only tools and commands without prompts, but refuse edits, writes and commands that change the project. |
+| `dontAsk` | Never prompt: run tools already allowed by rules, and deny anything that would need approval. |
+| `bypassPermissions` | Run tools without prompting, except deny rules, explicit ask rules and safety checks. |
+| `fullManage` | Allow all tools without checks, except tools that need your input (questions, plan approval). |
+| `orchestrator` | The main agent delegates to workers and may not change files itself. Paid plans. |
+
+See [Permissions & plan mode](./23-permissions-and-plan-mode.md) for how
+prompts, rules, plan mode and the sandbox work.
 
 ## Context & directories
 
@@ -78,11 +81,14 @@ Bash sandboxing is configured in `settings.json` (see
 | `--plugin-dir <path>` | Load plugins from a directory for this session only. Repeatable: `--plugin-dir A --plugin-dir B`. |
 | `--disable-slash-commands` | Disable all skills/slash commands for this session. |
 
+See [MCP servers](./27-mcp.md) for adding servers, scopes and in-session
+management.
+
 ## Worktree, IDE & browser
 
 | Flag | Description |
 |------|-------------|
-| `-w, --worktree [name]` | Run this session in a fresh git worktree (optionally named). |
+| `-w, --worktree [name]` | Run this session in a fresh git worktree (optionally named — a name of `#123` or a PR URL bases it on that pull request). See [Sessions & checkpoints](./24-sessions-and-checkpoints.md). |
 | `--tmux` | Create a tmux session for the worktree (requires `--worktree`; `--tmux=classic` for traditional tmux). |
 | `--ide` | Auto-connect to the IDE on startup when exactly one valid IDE is available. |
 | `--chrome` / `--no-chrome` | Enable / disable Rayu-in-Chrome integration. |
@@ -140,7 +146,7 @@ session over stdin:
 
 ```bash
 echo '{"type":"user","message":{"role":"user","content":"hello"}}' \
-  | rayu -p --input-format stream-json --output-format stream-json
+  | rayu -p --input-format stream-json --output-format stream-json --verbose
 ```
 
 Structured output validated against a schema:
@@ -160,6 +166,9 @@ rayu -p --no-session-persistence "one-off question"                             
 rayu -c -p "continue: now add tests"                                            # resume last session
 ```
 
+Result fields, budgets, the streaming protocol and a GitHub Actions workflow
+are covered in [Headless & CI](./30-headless-and-ci.md).
+
 ---
 
 ## Subcommands
@@ -169,7 +178,7 @@ rayu -c -p "continue: now add tests"                                            
 | `rayu mcp …` | Manage MCP servers (see below). |
 | `rayu plugin …` (alias `plugins`) | Manage plugins and marketplaces (see below). |
 | `rayu agents` | List configured agents. |
-| `rayu doctor` | Check installation and settings health. |
+| `rayu doctor` | Check the health of the auto-updater. It skips the workspace-trust dialog and starts `.mcp.json` stdio servers for health checks, so run it only in a trusted directory. Use `/doctor` in a session for installation diagnosis. |
 | `rayu update` / `rayu upgrade` | Check for updates and install if available. |
 | `rayu install [target]` | Install a Rayu release (`stable`, `latest`, or a version; `--force` to reinstall). |
 | `rayu uninstall` / `rayu remove` | Uninstall the Rayu CLI. |

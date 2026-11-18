@@ -3,6 +3,7 @@ const nextConfig = {
   output: 'standalone',
   experimental: {
     cpus: 1,
+    proxyClientMaxBodySize: '64kb',
     webpackMemoryOptimizations: true,
   },
   outputFileTracingIncludes: {

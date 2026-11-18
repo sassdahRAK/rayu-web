@@ -12,7 +12,7 @@ WORKDIR /app
 ENV NODE_ENV=development
 
 COPY package.json package-lock.json* ./
-RUN npm install --include=dev
+RUN npm ci --include=dev
 
 COPY . .
 
