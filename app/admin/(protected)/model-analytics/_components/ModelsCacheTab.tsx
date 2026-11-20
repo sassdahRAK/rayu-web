@@ -128,6 +128,32 @@ function renderSavingsUsd(saved: number | null, costKnown: boolean) {
   return <span className="text-slate-500">Saved $0.00</span>
 }
 
+function renderUpstreamUsdCell(
+  costKnown: boolean,
+  beforeCacheUsd: number | null,
+  afterCacheUsd: number,
+  cacheSavedUsd: number | null,
+) {
+  return (
+    <>
+      {costKnown && beforeCacheUsd !== null ? (
+        <div className="text-slate-300">
+          {fmtUsd(beforeCacheUsd)} →{' '}
+          <span className="text-white font-semibold">{fmtUsd(afterCacheUsd)}</span>
+        </div>
+      ) : afterCacheUsd > 0 ? (
+        <div>
+          <span className="text-amber-300 font-semibold">Cost unknown</span>{' '}
+          <span className="text-slate-400">→ {fmtUsd(afterCacheUsd)}</span>
+        </div>
+      ) : (
+        <div className="text-amber-300 font-semibold">Cost unknown</div>
+      )}
+      <div className="text-[11px] mt-0.5">{renderSavingsUsd(cacheSavedUsd, costKnown)}</div>
+    </>
+  )
+}
+
 function renderMarginCell(
   costKnown: boolean,
   marginPct: number | null,
@@ -249,20 +275,12 @@ function RouteSubTable({
                   <div className="text-[11px]">{renderSavingsCredits(r.cacheSavedCredits)}</div>
                 </td>
                 <td className="py-2 px-2.5 text-right">
-                  <div className="text-slate-200">
-                    {r.costKnown && r.beforeCacheUsd !== null ? (
-                      <>
-                        {fmtUsd(r.beforeCacheUsd)} →{' '}
-                        <span className="text-white font-semibold">{fmtUsd(r.afterCacheUsd)}</span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="text-amber-300">Cost unknown</span> →{' '}
-                        <span className="text-slate-400">{fmtUsd(r.afterCacheUsd)}</span>
-                      </>
-                    )}
-                  </div>
-                  <div className="text-[11px]">{renderSavingsUsd(r.cacheSavedUsd, r.costKnown)}</div>
+                  {renderUpstreamUsdCell(
+                    r.costKnown,
+                    r.beforeCacheUsd,
+                    r.afterCacheUsd,
+                    r.cacheSavedUsd,
+                  )}
                 </td>
                 <td className="py-2 px-2.5 text-right">
                   {renderMarginCell(r.costKnown, r.marginPct, r.marginUsd)}
@@ -465,6 +483,10 @@ export function ModelsCacheTab({
 
   const { summary } = data
   const emptyWindow = summary.requests === 0
+  const allActualCostUnknown =
+    !emptyWindow && summary.beforeCacheUsd === null && summary.afterCacheUsd === 0
+  const partialMissingCost =
+    summary.beforeCacheUsd !== null && summary.modelsWithMissingCost > 0
   const cacheUsdNegative = summary.cacheSavedUsd !== null && summary.cacheSavedUsd < 0
   const cacheCreditsNegative = summary.cacheSavedCredits < 0
   const hasShortfall = summary.shortfallCredits > 0
@@ -494,9 +516,21 @@ export function ModelsCacheTab({
       <StatGrid>
         <StatCard
           label="Actual Upstream USD"
-          value={fmtUsd(summary.afterCacheUsd)}
-          hint={`${summary.requests.toLocaleString()} req · ${summary.activeUsers.toLocaleString()} users`}
-          tone="green"
+          value={
+            allActualCostUnknown ? (
+              <span className="text-amber-300">Cost unknown</span>
+            ) : (
+              fmtUsd(summary.afterCacheUsd)
+            )
+          }
+          hint={
+            allActualCostUnknown
+              ? `${summary.requests.toLocaleString()} req · ${summary.activeUsers.toLocaleString()} users · no provider cost set`
+              : partialMissingCost
+                ? `${summary.requests.toLocaleString()} req · ${summary.activeUsers.toLocaleString()} users · excludes ${summary.modelsWithMissingCost} unpriced model${summary.modelsWithMissingCost === 1 ? '' : 's'}`
+                : `${summary.requests.toLocaleString()} req · ${summary.activeUsers.toLocaleString()} users`
+          }
+          tone={allActualCostUnknown ? 'amber' : 'green'}
           icon={<DollarSign size={16} />}
         />
         <StatCard
@@ -779,22 +813,12 @@ export function ModelsCacheTab({
                           </td>
 
                           <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
-                            {m.costKnown && m.beforeCacheUsd !== null ? (
-                              <div className="text-slate-300">
-                                {fmtUsd(m.beforeCacheUsd)} →{' '}
-                                <span className="text-white font-semibold">
-                                  {fmtUsd(m.afterCacheUsd)}
-                                </span>
-                              </div>
-                            ) : (
-                              <div>
-                                <span className="text-amber-300 font-semibold">Cost unknown</span>{' '}
-                                <span className="text-slate-500">→ {fmtUsd(m.afterCacheUsd)}</span>
-                              </div>
+                            {renderUpstreamUsdCell(
+                              m.costKnown,
+                              m.beforeCacheUsd,
+                              m.afterCacheUsd,
+                              m.cacheSavedUsd,
                             )}
-                            <div className="text-[11px] mt-0.5">
-                              {renderSavingsUsd(m.cacheSavedUsd, m.costKnown)}
-                            </div>
                           </td>
 
                           <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
