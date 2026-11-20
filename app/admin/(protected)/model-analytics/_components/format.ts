@@ -146,6 +146,63 @@ export function isCustomDateRangeValid(from?: string, to?: string): boolean {
   return Boolean(from && to && from <= to)
 }
 
+export type WorstRouteMarginState =
+  | { kind: 'none' }
+  | { kind: 'allDisabled' }
+  | { kind: 'creditsUnset' }
+  | { kind: 'costUnknown' }
+  | { kind: 'noCharge'; unknownCount: number }
+  | { kind: 'margin'; marginPct: number; providerLabel: string; unknownCount: number }
+
+/**
+ * Classifies worst active route margin while separating known-cost 0-credit models
+ * ("No charge") from genuinely unpriced routes ("Cost unknown").
+ */
+export function resolveWorstRouteMargin(
+  routes: ReadonlyArray<{
+    routeId: number
+    provider: string | null
+    enabled: boolean
+    costKnown: { input: boolean; output: boolean }
+    referenceTurn: { marginPct: number | null }
+  }>,
+  creditsPerDollar: number,
+): WorstRouteMarginState {
+  if (routes.length === 0) return { kind: 'none' }
+  const enabledRoutes = routes.filter((r) => r.enabled)
+  if (enabledRoutes.length === 0) return { kind: 'allDisabled' }
+  if (creditsPerDollar <= 0) return { kind: 'creditsUnset' }
+
+  const routesWithKnownCost = enabledRoutes.filter(
+    (r) => r.costKnown.input || r.costKnown.output,
+  )
+  const unknownCount = enabledRoutes.length - routesWithKnownCost.length
+
+  if (routesWithKnownCost.length === 0) {
+    return { kind: 'costUnknown' }
+  }
+
+  const routesWithMargin = routesWithKnownCost.filter(
+    (r) => r.referenceTurn.marginPct !== null,
+  )
+  if (routesWithMargin.length === 0) {
+    return { kind: 'noCharge', unknownCount }
+  }
+
+  let worst = routesWithMargin[0]
+  for (const r of routesWithMargin) {
+    if ((r.referenceTurn.marginPct as number) < (worst.referenceTurn.marginPct as number)) {
+      worst = r
+    }
+  }
+  return {
+    kind: 'margin',
+    marginPct: worst.referenceTurn.marginPct as number,
+    providerLabel: worst.provider ?? `route #${worst.routeId}`,
+    unknownCount,
+  }
+}
+
 export function buildAnalyticsQuery(
   f: AnalyticsFilterState,
   extra?: Record<string, string | number | boolean | undefined>,

@@ -22,7 +22,7 @@ import {
   errorText,
 } from '@/components/admin/ui'
 import { useAdmin } from '../../../AdminProvider'
-import { fmtCredits, fmtPct, fmtTokens, fmtUsd } from './format'
+import { fmtCredits, fmtPct, fmtTokens, fmtUsd, resolveWorstRouteMargin } from './format'
 import type {
   BucketFigures,
   BucketKnownFlags,
@@ -154,43 +154,36 @@ function WorstRouteMarginCell({
   routes: CreditRateRouteMargin[]
   creditsPerDollar: number
 }) {
-  const enabledRoutes = routes.filter((r) => r.enabled)
-  if (routes.length === 0) {
-    return <span className="text-slate-500">No routes</span>
+  const state = resolveWorstRouteMargin(routes, creditsPerDollar)
+  switch (state.kind) {
+    case 'none':
+      return <span className="text-slate-500">No routes</span>
+    case 'allDisabled':
+      return <span className="text-slate-500">All disabled</span>
+    case 'creditsUnset':
+      return <span className="text-[var(--muted)]">—</span>
+    case 'costUnknown':
+      return <span className="text-amber-300 font-semibold">Cost unknown</span>
+    case 'noCharge':
+      return (
+        <div>
+          <div className="text-[var(--muted)]">—</div>
+          <div className="text-[11px] text-slate-500">
+            No charge{state.unknownCount > 0 ? ` (+${state.unknownCount} unknown)` : ''}
+          </div>
+        </div>
+      )
+    case 'margin':
+      return (
+        <div>
+          <div className={marginColorClass(state.marginPct)}>{fmtPct(state.marginPct)}</div>
+          <div className="text-[11px] text-slate-400">
+            {state.providerLabel}
+            {state.unknownCount > 0 ? ` (+${state.unknownCount} unknown)` : ''}
+          </div>
+        </div>
+      )
   }
-  if (enabledRoutes.length === 0) {
-    return <span className="text-slate-500">All disabled</span>
-  }
-  if (creditsPerDollar <= 0) {
-    return <span className="text-[var(--muted)]">—</span>
-  }
-
-  const knownEnabled = enabledRoutes.filter(
-    (r) => hasAnyKnownCost(r.costKnown) && r.referenceTurn.marginPct !== null,
-  )
-  const unknownCount = enabledRoutes.length - knownEnabled.length
-
-  if (knownEnabled.length === 0) {
-    return <span className="text-amber-300 font-semibold">Cost unknown</span>
-  }
-
-  let worst = knownEnabled[0]
-  for (const r of knownEnabled) {
-    if ((r.referenceTurn.marginPct as number) < (worst.referenceTurn.marginPct as number)) {
-      worst = r
-    }
-  }
-  const worstPct = worst.referenceTurn.marginPct as number
-
-  return (
-    <div>
-      <div className={marginColorClass(worstPct)}>{fmtPct(worstPct)}</div>
-      <div className="text-[11px] text-slate-400">
-        {worst.provider ?? `route #${worst.routeId}`}
-        {unknownCount > 0 ? ` (+${unknownCount} unknown)` : ''}
-      </div>
-    </div>
-  )
 }
 
 function parseTokenField(raw: string, label: string): { ok: true; value: number } | { ok: false; error: string } {
@@ -260,6 +253,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
         })
         if (seq !== simSeqRef.current) return
         if (!res.ok) {
+          setSimResult(null)
           setSimError(await errorText(res))
           return
         }
@@ -268,6 +262,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
         setSimResult(data)
       } catch (err) {
         if (seq !== simSeqRef.current) return
+        setSimResult(null)
         setSimError(err instanceof Error ? err.message : 'Simulation failed')
       } finally {
         if (seq === simSeqRef.current) {
@@ -386,11 +381,13 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
   function handleSimSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!simModelCode) {
+      setSimResult(null)
       setSimError('Select a model to simulate.')
       return
     }
     const parsed = parseSimulatorTokens()
     if (!parsed.ok) {
+      setSimResult(null)
       setSimError(parsed.error)
       return
     }
@@ -419,6 +416,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
     if (parsed.ok) {
       void runSimulation({ modelCode, ...parsed.tokens })
     } else {
+      setSimResult(null)
       setSimError(parsed.error)
     }
     simulatorPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
@@ -651,7 +649,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
             <button
               type="button"
               onClick={() => setShowDisabled((v) => !v)}
-              aria-pressed={showDisabled}
+              aria-pressed={!showDisabled}
               className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono border transition-colors cursor-pointer ${
                 !showDisabled
                   ? 'bg-[rgba(0,217,146,0.12)] text-[var(--green)] border-[rgba(0,217,146,0.35)] font-semibold'

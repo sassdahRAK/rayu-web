@@ -589,9 +589,16 @@ export function UsersBurnTab({
                             unknownSubtext={
                               row.beforeCacheUsd === null && row.afterCacheUsd === 0
                                 ? 'No provider cost'
-                                : 'Savings unknown'
+                                : (row.modelsWithMissingCost ?? 0) > 0
+                                  ? `Savings unknown (+${row.modelsWithMissingCost} unpriced)`
+                                  : 'Savings unknown'
                             }
                           />
+                          {row.beforeCacheUsd !== null && (row.modelsWithMissingCost ?? 0) > 0 && (
+                            <div className="text-[11px] text-amber-300/90 mt-0.5">
+                              (+{row.modelsWithMissingCost} unpriced)
+                            </div>
+                          )}
                         </td>
 
                         <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
@@ -651,7 +658,7 @@ export function UsersBurnTab({
 
         {data && (
           <Pagination
-            page={data.page}
+            page={page}
             pageSize={data.pageSize}
             total={data.total}
             onPage={(nextPage) => setPageState({ key: filterKey, page: nextPage })}

@@ -181,6 +181,7 @@ export interface UserBurnRow extends BeforeAfterMetrics {
   distinctModels: number
   requests: number
   failures: number
+  modelsWithMissingCost?: number
   netMarginVsPlanUsd: number
   netMarginVsCollectedUsd: number
   isLossMaking: boolean
@@ -231,6 +232,7 @@ export interface UserModelDetailResponse {
   summary: BeforeAfterMetrics & {
     requests: number
     failures: number
+    modelsWithMissingCost?: number
     netMarginVsPlanUsd: number
     netMarginVsCollectedUsd: number
     isLossMaking: boolean

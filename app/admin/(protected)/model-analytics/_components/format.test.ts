@@ -9,6 +9,7 @@ import {
   hasAllActualCostUnknown,
   isCustomDateRangeValid,
   resolveUserMarginDisplay,
+  resolveWorstRouteMargin,
 } from './format'
 
 describe('model-analytics format helpers', () => {
@@ -116,5 +117,109 @@ describe('model-analytics format helpers', () => {
     expect(isCustomDateRangeValid('2026-11-20', '2026-11-20')).toBe(true)
     expect(isCustomDateRangeValid('2026-11-21', '2026-11-20')).toBe(false)
     expect(isCustomDateRangeValid('', '2026-11-20')).toBe(false)
+  })
+
+  it('classifies worst route margin separately from known-cost 0-credit models and unknown-cost routes', () => {
+    expect(resolveWorstRouteMargin([], 5000)).toEqual({ kind: 'none' })
+    expect(
+      resolveWorstRouteMargin(
+        [
+          {
+            routeId: 1,
+            provider: 'ds',
+            enabled: false,
+            costKnown: { input: true, output: true },
+            referenceTurn: { marginPct: 40 },
+          },
+        ],
+        5000,
+      ),
+    ).toEqual({ kind: 'allDisabled' })
+    expect(
+      resolveWorstRouteMargin(
+        [
+          {
+            routeId: 1,
+            provider: 'ds',
+            enabled: true,
+            costKnown: { input: false, output: false },
+            referenceTurn: { marginPct: null },
+          },
+        ],
+        0,
+      ),
+    ).toEqual({ kind: 'creditsUnset' })
+    expect(
+      resolveWorstRouteMargin(
+        [
+          {
+            routeId: 1,
+            provider: 'ds',
+            enabled: true,
+            costKnown: { input: false, output: false },
+            referenceTurn: { marginPct: null },
+          },
+        ],
+        5000,
+      ),
+    ).toEqual({ kind: 'costUnknown' })
+
+    // Known-cost 0-credit model -> No charge, NOT Cost unknown or (+1 unknown)
+    expect(
+      resolveWorstRouteMargin(
+        [
+          {
+            routeId: 1,
+            provider: 'free-prov',
+            enabled: true,
+            costKnown: { input: true, output: true },
+            referenceTurn: { marginPct: null },
+          },
+          {
+            routeId: 2,
+            provider: 'unpriced-prov',
+            enabled: true,
+            costKnown: { input: false, output: false },
+            referenceTurn: { marginPct: null },
+          },
+        ],
+        5000,
+      ),
+    ).toEqual({ kind: 'noCharge', unknownCount: 1 })
+
+    // Mixed known-cost with margin + known-cost 0-credit + unknown-cost -> unknownCount only counts unpriced
+    expect(
+      resolveWorstRouteMargin(
+        [
+          {
+            routeId: 1,
+            provider: 'p1',
+            enabled: true,
+            costKnown: { input: true, output: true },
+            referenceTurn: { marginPct: 55 },
+          },
+          {
+            routeId: 2,
+            provider: 'p2',
+            enabled: true,
+            costKnown: { input: true, output: false },
+            referenceTurn: { marginPct: null },
+          },
+          {
+            routeId: 3,
+            provider: 'p3',
+            enabled: true,
+            costKnown: { input: false, output: false },
+            referenceTurn: { marginPct: null },
+          },
+        ],
+        5000,
+      ),
+    ).toEqual({
+      kind: 'margin',
+      marginPct: 55,
+      providerLabel: 'p1',
+      unknownCount: 1,
+    })
   })
 })

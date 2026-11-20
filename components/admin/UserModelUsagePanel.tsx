@@ -287,6 +287,10 @@ export function UserModelUsagePanel({
   }, [apiFetch, userId, validUserId, query])
 
   useEffect(() => {
+    setError(null)
+  }, [userId])
+
+  useEffect(() => {
     if (token && validUserId) {
       void load()
     }
@@ -362,7 +366,8 @@ export function UserModelUsagePanel({
     null,
   )
 
-  const modelsMissingCostCount = models.filter((m) => m.beforeCacheUsd === null).length
+  const modelsMissingCostCount =
+    summary.modelsWithMissingCost ?? models.filter((m) => m.beforeCacheUsd === null).length
 
   return (
     <div className="space-y-6">
@@ -510,8 +515,10 @@ export function UserModelUsagePanel({
               : emptyWindow
                 ? 'No usage in window'
                 : summary.beforeCacheUsd !== null
-                  ? `Before cache: ${fmtUsd(summary.beforeCacheUsd)}`
-                  : `Excludes ${modelsMissingCostCount} unpriced model${modelsMissingCostCount === 1 ? '' : 's'}`
+                  ? modelsMissingCostCount > 0
+                    ? `Before cache: ${fmtUsd(summary.beforeCacheUsd)} (+${modelsMissingCostCount} unpriced)`
+                    : `Before cache: ${fmtUsd(summary.beforeCacheUsd)}`
+                  : `Excludes ${modelsMissingCostCount} unpriced model${modelsMissingCostCount === 1 ? '' : 's'} (+${modelsMissingCostCount} unpriced)`
           }
           tone={allActualCostUnknown ? 'amber' : 'green'}
           icon={<Flame size={16} />}
