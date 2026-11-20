@@ -55,10 +55,42 @@
 
 /* OS selector: same segmented control as the home price race */
 .seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--canvas);border:1px solid var(--hairline);max-width:100%;overflow-x:auto}
-.seg button{height:30px;padding:0 12px;border-radius:7px;font:500 12.5px/1 var(--sans);letter-spacing:0;color:var(--body);white-space:nowrap;transition:background-color .2s,color .2s,transform .15s}
+.seg button{position:relative;height:30px;padding:0 12px;border-radius:7px;font:500 12.5px/1 var(--sans);letter-spacing:0;color:var(--body);white-space:nowrap;transition:background-color .2s,color .2s,transform .15s}
 .seg button:hover{color:var(--ink)}
 .seg button:active{transform:scale(0.97)}
 .seg button[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(var(--sh),.08),0 0 0 1px var(--hairline)}
+.seg button[aria-selected="true"]::after{content:"";position:absolute;inset:auto 8px 2px;border-block-end:2px solid var(--primary);border-radius:2px}
+
+/* CLI release channel selector (v3 Rust vs Legacy Node v2) */
+.channelRow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:16px;padding-top:14px;border-top:1px solid var(--hairline-soft)}
+.channelSeg{display:inline-flex;padding:3px;border-radius:10px;background:var(--canvas);border:1px solid var(--hairline);max-width:100%;overflow-x:auto}
+.channelSeg button{position:relative;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:7px;font:500 12.5px/1 var(--sans);color:var(--body);white-space:nowrap;flex:none;transition:background-color .2s,color .2s}
+.channelSeg button:hover{color:var(--ink)}
+.channelSeg button[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(var(--sh),.08),0 0 0 1px var(--hairline)}
+.channelSeg button[aria-selected="true"]::after{content:"";position:absolute;inset:auto 10px 2px;border-block-end:2px solid var(--primary);border-radius:2px}
+.channelPill{display:inline-flex;align-items:center;padding:2px 6px;border-radius:999px;font:600 10.5px/1.2 var(--mono);background:var(--primary-tint);color:var(--primary-text);border:1px solid var(--primary-line)}
+.channelPillLegacy{background:var(--canvas-soft);color:var(--muted);border-color:var(--hairline)}
+
+/* Legacy Node v2 callout & collapsible guide (semantic <details>) */
+.legacyBanner{margin-top:14px;padding:12px 14px;border-radius:11px;background:var(--canvas-soft);border:1px solid var(--hairline);display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.5;color:var(--body)}
+.legacyBannerTop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.legacyBannerTitle{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:var(--ink);font-size:13px}
+.legacySwitchBtn{font:500 12px/1 var(--sans);color:var(--primary-text);text-decoration:underline;text-underline-offset:2px;cursor:pointer;background:none;border:0;padding:0}
+.legacySwitchBtn:hover{opacity:0.85}
+
+.legacyDetails{margin-top:12px;border-radius:10px;border:1px solid var(--hairline);background:var(--canvas)}
+.legacyDetails summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 12px;font:500 12.5px/1.3 var(--sans);color:var(--ink);cursor:pointer;user-select:none}
+.legacyDetails summary::-webkit-details-marker{display:none}
+.legacyDetails summary::before{content:"";width:0;height:0;flex:none;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:5px solid currentColor;transition:transform 0.2s ease}
+.legacyDetails[open] > summary::before{transform:rotate(90deg)}
+.legacyDetails::details-content{interpolate-size:allow-keywords;overflow:clip;contain:layout}
+.legacyDetails:not([open])::details-content{block-size:0}
+@media (prefers-reduced-motion: no-preference){
+  .legacyDetails::details-content{transition:block-size 0.22s ease,content-visibility 0.22s ease allow-discrete}
+}
+.legacyDetailsBody{padding:0 12px 12px;display:flex;flex-direction:column;gap:10px;font-size:12.5px;line-height:1.55;color:var(--body)}
+.legacyDetailsBody :global(.cmd){margin-top:6px}
+.legacySubLabel{font:500 11.5px/1.3 var(--mono);color:var(--muted);display:block;margin-bottom:2px}
 
 .page :global(.cmd){display:flex;width:100%;margin-top:16px;background:var(--canvas-soft);border-radius:10px;transition:border-color 0.2s ease}
 .page :global(.cmd):hover{border-color:var(--primary-line)}

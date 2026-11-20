@@ -164,6 +164,12 @@ export default function HomePage({ data }: { data: HomeData }) {
               <a className="hbtn hbtn-primary" href="#models" style={{ height: 44, padding: '0 18px' }}>Compare prices <Glyph /></a>
             </div>
             <div className="hero-cmd"><Cmd /></div>
+            <p className="small" style={{ marginTop: 10 }}>
+              Standalone Rust CLI for macOS, Linux &amp; Windows &middot; Prefer the legacy Node v2 CLI?{' '}
+              <Link href="/download#legacy" style={{ textDecoration: 'underline', textUnderlineOffset: '2px' }}>
+                Install legacy &rarr;
+              </Link>
+            </p>
           </div>
         </div>
 

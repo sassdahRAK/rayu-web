@@ -10,19 +10,22 @@ import {
   Apple,
   Zap,
 } from "lucide-react";
+import { getCliInstallOption, type CliChannel, type CliOs } from "@/lib/cliInstallers";
 
 /**
  * Operating system target type for the CLI terminal simulation.
  */
-export type OsType = "macos" | "linux" | "windows";
+export type OsType = CliOs;
 
 /**
  * Props for InstallVideoAnimation component.
  * @property os The currently selected operating system (synced with parent page tab).
+ * @property channel Selected release channel ("v3" Rust binary or "legacy" Node v2 CLI).
  * @property onSelectOs Callback triggered when the user switches OS within the video player header.
  */
 interface InstallVideoAnimationProps {
   os: OsType;
+  channel?: CliChannel;
   onSelectOs?: (os: OsType) => void;
 }
 
@@ -39,6 +42,7 @@ const TOTAL_DURATION = 14000;
  */
 export default function InstallVideoAnimation({
   os,
+  channel = "v3",
   onSelectOs,
 }: InstallVideoAnimationProps) {
   // Playback state: auto-plays in a loop
@@ -66,11 +70,10 @@ export default function InstallVideoAnimation({
     return () => query.removeEventListener("change", onChange);
   }, []);
 
-  // One-line install command tailored for the selected operating system
-  const fullCommand =
-    os === "windows"
-      ? "irm https://rayucode.com/install.ps1 | iex"
-      : "curl -fsSL https://rayucode.com/install | bash";
+  // One-line install command tailored for the selected operating system & channel
+  const fullCommand = getCliInstallOption(channel, os).cmd;
+  const isLegacy = channel === "legacy";
+  const versionLabel = isLegacy ? "v2.5.3 (Legacy)" : "v3.0.0";
 
   // Terminal prompt tailored to shell environment (PowerShell, Bash, or Zsh)
   const promptText =
@@ -292,8 +295,12 @@ export default function InstallVideoAnimation({
 
             <div className={`${s.line} ${s.infoLog}`}>
               {os === "windows"
-                ? ">> [2/4] Downloading Rayu CLI package..."
-                : "-> [2/4] Fetching latest release (v0.8.4)..."}
+                ? isLegacy
+                  ? ">> [2/4] Downloading Rayu CLI Legacy v2.5.3 bundle..."
+                  : ">> [2/4] Downloading RayuCode v3.0.0 native binary..."
+                : isLegacy
+                  ? "-> [2/4] Fetching legacy Node CLI release (v2.5.3)..."
+                  : "-> [2/4] Fetching latest release (v3.0.0)..."}
             </div>
 
             {/* Dynamic visual download progress bar */}
@@ -301,7 +308,9 @@ export default function InstallVideoAnimation({
               <div className={s.progressWrap}>
                 <div className={s.progressHeader}>
                   <span>
-                    Downloading rayu-{os === "windows" ? "win-x64.zip" : os === "linux" ? "linux-x64.tar.gz" : "darwin-arm64.tar.gz"}
+                    {isLegacy
+                      ? `Downloading rayu-cli-2.5.3 (${os})`
+                      : `Downloading rayu-${os === "windows" ? "windows-x86_64.exe" : os === "linux" ? "linux-x86_64.tar.gz" : "macos-aarch64.tar.gz"}`}
                   </span>
                   <span>
                     {downloadedMb} / {totalMb} MB ({progressPercent}%)
@@ -319,9 +328,13 @@ export default function InstallVideoAnimation({
             {timeMs >= 6600 && (
               <div className={`${s.line} ${s.infoLog}`}>
                 {os === "windows"
-                  ? ">> [3/4] Extracting binary to $env:USERPROFILE\\.rayu\\bin... OK"
+                  ? isLegacy
+                    ? ">> [3/4] Installing launcher to $env:USERPROFILE\\.rayu\\bin... OK"
+                    : ">> [3/4] Verifying SHA-256 & installing to $env:LOCALAPPDATA\\rayu\\bin... OK"
                   : os === "linux"
-                    ? "-> [3/4] Setting execution permissions (chmod +x ~/.rayu/bin/rayu)... OK"
+                    ? isLegacy
+                      ? "-> [3/4] Installing launcher (~/.rayu/bin/rayu)... OK"
+                      : "-> [3/4] Verified SHA-256 & linked ~/.local/bin/rayu... OK"
                     : "-> [3/4] Verifying SHA-256 integrity checksum... OK"}
               </div>
             )}
@@ -329,17 +342,27 @@ export default function InstallVideoAnimation({
             {timeMs >= 7300 && (
               <div className={`${s.line} ${s.infoLog}`}>
                 {os === "windows"
-                  ? ">> [4/4] Appended .rayu\\bin to User Environment PATH... Done"
+                  ? isLegacy
+                    ? ">> [4/4] Added %USERPROFILE%\\.rayu\\bin to User PATH... Done"
+                    : ">> [4/4] Added %LOCALAPPDATA%\\rayu\\bin to User PATH... Done"
                   : os === "linux"
-                    ? "-> [4/4] Added export PATH=\"$HOME/.rayu/bin:$PATH\" to ~/.bashrc... Done"
-                    : "-> [4/4] Added ~/.rayu/bin to PATH in ~/.zshrc... Done"}
+                    ? isLegacy
+                      ? "-> [4/4] Added export PATH=\"$HOME/.rayu/bin:$PATH\" to ~/.bashrc... Done"
+                      : "-> [4/4] Added export PATH=\"$HOME/.local/bin:$PATH\" to ~/.bashrc... Done"
+                    : isLegacy
+                      ? "-> [4/4] Added ~/.rayu/bin to PATH in ~/.zshrc... Done"
+                      : "-> [4/4] Added ~/.local/bin to PATH in ~/.zshrc... Done"}
               </div>
             )}
 
             {timeMs >= 7900 && (
               <div className={`${s.line} ${s.successLog}`} style={{ marginTop: 6 }}>
                 <Check size={16} strokeWidth={2.5} />
-                <span>Rayu CLI v0.8.4 installed successfully!</span>
+                <span>
+                  {isLegacy
+                    ? "Rayu CLI v2.5.3 (Legacy) installed successfully!"
+                    : "RayuCode v3.0.0 installed successfully!"}
+                </span>
               </div>
             )}
           </>
@@ -367,7 +390,7 @@ export default function InstallVideoAnimation({
                     height={20}
                     className={s.bannerMascot}
                   />
-                  <span>Rayucode — Autonomous AI Coding Assistant (v0.8.4)</span>
+                  <span>Rayucode — Autonomous AI Coding Assistant ({versionLabel})</span>
                 </div>
                 <div className={s.agentBannerItem}>
                   <Zap size={14} />
