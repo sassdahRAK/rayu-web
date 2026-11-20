@@ -65,7 +65,7 @@ export default function ModelsPage() {
     const [mRes, pRes, sRes] = await Promise.all([
       apiFetch('/admin/models'),
       apiFetch('/admin/providers'),
-      apiFetch('/admin/settings'),
+      apiFetch('/admin/credit-settings'),
     ])
     let fetched: HostedModel[] = []
     if (mRes.ok) {

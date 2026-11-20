@@ -88,7 +88,7 @@ export function StatCard({
           </div>
         )}
       </div>
-      <div className="stat-num text-2xl sm:text-3xl font-bold font-mono tracking-tight text-white mb-1.5">
+      <div className="stat-num text-lg sm:text-xl font-bold font-mono tracking-tight text-white mb-1.5 break-all">
         {value}
       </div>
       <div className="flex items-center gap-2 flex-wrap text-xs">

@@ -104,7 +104,7 @@ export default function ProvidersPage() {
       const [pRes, mRes, sRes] = await Promise.all([
         apiFetch('/admin/providers'),
         apiFetch('/admin/models'),
-        apiFetch('/admin/settings'),
+        apiFetch('/admin/credit-settings'),
       ])
       let list: Provider[] = []
       if (pRes.ok) {
