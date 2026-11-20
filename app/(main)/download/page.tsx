@@ -1,27 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Glyph from "../_home/Glyph";
 import s from "./download.module.css";
-import { CodeXml, SquareTerminal, Sparkles } from "lucide-react";
+import { CodeXml, History, SquareTerminal, Sparkles } from "lucide-react";
 import InstallVideoAnimation from "./InstallVideoAnimation";
 import VSCodeVideoAnimation from "./VSCodeVideoAnimation";
+import {
+  CLI_CHANNEL_META,
+  CLI_OS_ORDER,
+  getCliInstallOption,
+  resolveInitialCliChannel,
+  type CliChannel,
+  type CliOs,
+} from "@/lib/cliInstallers";
 
 /**
  * /download — Rayu Code installation page.
  *
  * Provides two primary ways to run Rayu:
- *  1. CLI: OS-tabbed one-liners (curl shell script for macOS/Linux, PowerShell for Windows).
- *     Accompanied by an interactive animated terminal video showing step-by-step installation,
- *     binary unpacking, PATH configuration, and first launch of the AI agent.
+ *  1. CLI: Channel switcher (RayuCode v3 Rust recommended vs Legacy Node v2) +
+ *     OS-tabbed one-liners (macOS, Linux, Windows), accompanied by an
+ *     interactive terminal video walkthrough and legacy migration/uninstall help.
  *  2. VS Code extension: Visual Studio Marketplace one-click protocol link, web link,
- *     and `code --install-extension` terminal command. Accompanied by an interactive video
- *     demonstrating extension installation, activity bar activation, and in-editor AI pair programming.
- *
- * Layout:
- *  Organized as a 2-column side-by-side grid on desktop ("ម្ខាងម្នាក់") so developers can
- *  immediately view and compare both installation options without excessive scrolling.
+ *     and `code --install-extension` terminal command.
  */
 
 // Protocol link to immediately open the extension card in the user's local VS Code
@@ -34,53 +37,31 @@ const VSCODE_MARKETPLACE_URL =
 // CLI command to install the extension directly from any terminal
 const VSCODE_CLI_COMMAND = "code --install-extension RayuCode.rayucode";
 
-// One-line install scripts per platform
-const CLI_COMMANDS = {
-  unix: "curl -fsSL https://rayucode.com/install | bash",
-  windows: "irm https://rayucode.com/install.ps1 | iex",
-  legacyUnix: "curl -fsSL https://rayucode.com/install-rayu-legacy.sh | bash",
-} as const;
-
-// Supported operating system keys
-type Os = "macos" | "linux" | "windows";
-
-// Configuration metadata for each supported OS tab
-const OS_TABS: {
-  id: Os;
-  label: string;
-  cmd: string;
-  note: string;
-  script: string;
-}[] = [
-  {
-    id: "macos",
-    label: "macOS",
-    cmd: CLI_COMMANDS.unix,
-    note: "Standalone Rust binary. Installs into ~/.local/bin, no sudo needed.",
-    script: "/install.sh",
-  },
-  {
-    id: "linux",
-    label: "Linux",
-    cmd: CLI_COMMANDS.unix,
-    note: "Standalone Rust binary. Installs into ~/.local/bin, no sudo needed.",
-    script: "/install.sh",
-  },
-  {
-    id: "windows",
-    label: "Windows",
-    cmd: CLI_COMMANDS.windows,
-    note: "Windows PowerShell 5.1 or PowerShell 7. Installs into %LOCALAPPDATA%\\rayu\\bin, no admin needed.",
-    script: "/install.ps1",
-  },
-];
-
 export default function DownloadPage() {
+  // Selected CLI release channel (v3 Rust default, or Legacy Node v2 via tab or /download#legacy)
+  const [channel, setChannel] = useState<CliChannel>("v3");
+
   // Selected OS state — shared and synchronized with the CLI video player
-  const [os, setOs] = useState<Os>("macos");
+  const [os, setOs] = useState<CliOs>("macos");
 
   // Key of the command that was recently copied to clipboard
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  // Sync deep links like /download#legacy or /download?version=legacy after mount
+  useEffect(() => {
+    const syncFromLocation = () => {
+      const resolved = resolveInitialCliChannel(
+        window.location.hash,
+        window.location.search,
+      );
+      if (resolved === "legacy") {
+        setChannel("legacy");
+      }
+    };
+    syncFromLocation();
+    window.addEventListener("hashchange", syncFromLocation);
+    return () => window.removeEventListener("hashchange", syncFromLocation);
+  }, []);
 
   /**
    * Copies text to clipboard and displays temporary "Copied" feedback.
@@ -95,8 +76,34 @@ export default function DownloadPage() {
     );
   }
 
-  // Active OS metadata object
-  const tab = OS_TABS.find((t) => t.id === os) ?? OS_TABS[0];
+  function selectChannel(next: CliChannel) {
+    setChannel(next);
+    setCopiedKey(null);
+  }
+
+  function handleTabKeyDown<T extends string>(
+    e: React.KeyboardEvent,
+    items: readonly T[],
+    current: T,
+    onSelect: (next: T) => void,
+    idPrefix: string,
+  ) {
+    const idx = items.indexOf(current);
+    let nextIdx = -1;
+    if (e.key === "ArrowRight") nextIdx = (idx + 1) % items.length;
+    else if (e.key === "ArrowLeft")
+      nextIdx = (idx - 1 + items.length) % items.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = items.length - 1;
+    if (nextIdx === -1) return;
+    e.preventDefault();
+    const nextItem = items[nextIdx];
+    onSelect(nextItem);
+    document.getElementById(`${idPrefix}${nextItem}`)?.focus();
+  }
+
+  const channelMeta = CLI_CHANNEL_META[channel];
+  const tab = getCliInstallOption(channel, os);
 
   /**
    * Helper component to render a styled terminal command with a Copy button.
@@ -138,8 +145,8 @@ export default function DownloadPage() {
 
         {/* ── Side-by-Side Installation Grid (CLI on Left, VS Code on Right) ── */}
         <div className={s.grid2}>
-          {/* ── Section 1: Rayu CLI (macOS, Linux, Windows) ── */}
-          <section className={s.block} aria-labelledby="dl-cli">
+          {/* ── Section 1: Rayu CLI (macOS, Linux, Windows + v3 / Legacy v2) ── */}
+          <section className={s.block} id="legacy" aria-labelledby="dl-cli">
             <div className={s.blockHead}>
               <div className={s.blockTitle}>
                 <span className={s.icon} aria-hidden="true">
@@ -149,44 +156,169 @@ export default function DownloadPage() {
                   <h2 className="t-md" id="dl-cli">
                     Rayu CLI
                   </h2>
-                  <p>rayu · macOS, Linux, Windows</p>
+                  <p>{channelMeta.subtitle}</p>
                 </div>
               </div>
 
               {/* Operating System Tab Switcher */}
               <div className={s.seg} role="tablist" aria-label="Operating system">
-                {OS_TABS.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="tab"
-                    id={`os-${t.id}`}
-                    aria-selected={os === t.id}
-                    aria-controls="os-panel"
-                    onClick={() => {
-                      setOs(t.id);
-                      setCopiedKey(null);
-                    }}
-                  >
-                    {t.label}
-                  </button>
-                ))}
+                {CLI_OS_ORDER.map((osId) => {
+                  const opt = getCliInstallOption(channel, osId);
+                  return (
+                    <button
+                      key={osId}
+                      type="button"
+                      role="tab"
+                      id={`os-${osId}`}
+                      aria-selected={os === osId}
+                      tabIndex={os === osId ? 0 : -1}
+                      onKeyDown={(e) =>
+                        handleTabKeyDown(
+                          e,
+                          CLI_OS_ORDER,
+                          os,
+                          (next) => {
+                            setOs(next);
+                            setCopiedKey(null);
+                          },
+                          "os-",
+                        )
+                      }
+                      onClick={() => {
+                        setOs(osId);
+                        setCopiedKey(null);
+                      }}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
-            <div id="os-panel" role="tabpanel" aria-labelledby={`os-${tab.id}`}>
-              {/* Command Copy Box */}
-              {cmd(tab.cmd, "cli", "Copy install command")}
+            {/* Version Channel Switcher: RayuCode v3 (Rust) vs Legacy v2 (Node) */}
+            <div className={s.channelRow}>
+              <div
+                className={s.channelSeg}
+                role="tablist"
+                aria-label="CLI version"
+              >
+                {(["v3", "legacy"] as const).map((ch) => (
+                  <button
+                    key={ch}
+                    type="button"
+                    role="tab"
+                    id={`channel-${ch}`}
+                    aria-selected={channel === ch}
+                    tabIndex={channel === ch ? 0 : -1}
+                    onKeyDown={(e) =>
+                      handleTabKeyDown(
+                        e,
+                        ["v3", "legacy"] as const,
+                        channel,
+                        selectChannel,
+                        "channel-",
+                      )
+                    }
+                    onClick={() => selectChannel(ch)}
+                  >
+                    <span>{CLI_CHANNEL_META[ch].shortLabel}</span>
+                    <span
+                      className={
+                        ch === "legacy"
+                          ? `${s.channelPill} ${s.channelPillLegacy}`
+                          : s.channelPill
+                      }
+                    >
+                      {CLI_CHANNEL_META[ch].badge}
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <span className="small" style={{ color: "var(--muted)" }}>
+                {channel === "v3"
+                  ? "Prefer the older Node CLI? Switch to Legacy."
+                  : "Using legacy Node.js v2 installer"}
+              </span>
+            </div>
+
+            {/* Subtle contextual notice when Legacy v2 is active */}
+            {channel === "legacy" && (
+              <div className={s.legacyBanner} role="note">
+                <div className={s.legacyBannerTop}>
+                  <span className={s.legacyBannerTitle}>
+                    <History size={14} aria-hidden="true" />
+                    Legacy Node.js CLI (v2)
+                  </span>
+                  <button
+                    type="button"
+                    className={s.legacySwitchBtn}
+                    onClick={() => selectChannel("v3")}
+                  >
+                    Switch to v3 (Rust) →
+                  </button>
+                </div>
+                <p style={{ margin: 0 }}>
+                  For users who prefer the previous Node.js CLI. You can upgrade
+                  to v3 anytime with <code>rayu update</code> — your legacy CLI
+                  is safely renamed to <code>rayu-legacy</code> and you&rsquo;ll
+                  be asked whether to keep or remove it.
+                </p>
+              </div>
+            )}
+
+            <div
+              id="os-panel"
+              role="tabpanel"
+              aria-labelledby={`channel-${channel} os-${tab.os}`}
+            >
+              {/* Primary Command Copy Box */}
+              {cmd(
+                tab.cmd,
+                `cli-${channel}-${tab.os}`,
+                `Copy ${channelMeta.label} ${tab.label} install command`,
+              )}
 
               <div className={s.meta}>
                 <span className="small">
                   <span className={s.dotOk} aria-hidden="true" />
                   {tab.note}
                 </span>
-                <a className="small" href={tab.script}>
-                  Read the script first
+                <a className="small" href={tab.scriptPath}>
+                  Read {tab.scriptLabel} first
                 </a>
               </div>
+
+              {/* Legacy-specific npm alternative & uninstall/migration guide */}
+              {channel === "legacy" && (
+                <details className={s.legacyDetails}>
+                  <summary>
+                    Legacy npm install &amp; uninstall options
+                  </summary>
+                  <div className={s.legacyDetailsBody}>
+                    <div>
+                      <span className={s.legacySubLabel}>
+                        Alternative: install legacy via npm (Node &ge; 18)
+                      </span>
+                      {cmd(
+                        CLI_CHANNEL_META.legacy.npmFallbackCmd!,
+                        "legacy-npm",
+                        "Copy legacy npm install command",
+                      )}
+                    </div>
+                    <div>
+                      <span className={s.legacySubLabel}>
+                        Uninstall legacy / rayu-legacy ({tab.label})
+                      </span>
+                      {cmd(
+                        tab.uninstallCmd,
+                        `legacy-uninstall-${tab.os}`,
+                        `Copy legacy ${tab.label} uninstall command`,
+                      )}
+                    </div>
+                  </div>
+                </details>
+              )}
 
               {/* Interactive Terminal Video Walkthrough */}
               <div style={{ marginTop: 20 }}>
@@ -214,27 +346,52 @@ export default function DownloadPage() {
                     Interactive Video Walkthrough
                   </span>
                   <span className="small" style={{ color: "var(--muted)" }}>
-                    Demo for {tab.label}
+                    Demo for {channelMeta.shortLabel} · {tab.label}
                   </span>
                 </div>
-                <InstallVideoAnimation os={os} onSelectOs={setOs} />
+                <InstallVideoAnimation
+                  os={os}
+                  channel={channel}
+                  onSelectOs={setOs}
+                />
               </div>
             </div>
 
             <p className={`small ${s.cardFooterNote}`}>
-              Then open a new terminal and run <code>rayu</code>. Upgrading from
-              the older Node CLI? Running <code>rayu update</code> or the script
-              above installs RayuCode v3, renames the previous binary to{" "}
-              <code>rayu-legacy</code>, and asks if you want to remove it. Need
-              the legacy Node v2 installer?{" "}
-              <a href="/install-rayu-legacy.sh" style={{ textDecoration: "underline" }}>
-                install-rayu-legacy.sh
-              </a>{" "}
-              /{" "}
-              <a href="/install-rayu-legacy.ps1" style={{ textDecoration: "underline" }}>
-                install-rayu-legacy.ps1
-              </a>
-              .
+              {channel === "v3" ? (
+                <>
+                  Then open a new terminal and run <code>rayu</code>. Already
+                  using the older Node CLI? Running <code>rayu update</code>{" "}
+                  upgrades to v3, renames the old binary to{" "}
+                  <code>rayu-legacy</code>, and asks if you want to remove it.{" "}
+                  <button
+                    type="button"
+                    className={s.legacySwitchBtn}
+                    onClick={() => selectChannel("legacy")}
+                  >
+                    Need the legacy Node v2 installer?
+                  </button>
+                </>
+              ) : (
+                <>
+                  Then open a new terminal and run <code>rayu</code>. Direct
+                  legacy scripts:{" "}
+                  <a
+                    href="/install-rayu-legacy.sh"
+                    style={{ textDecoration: "underline" }}
+                  >
+                    install-rayu-legacy.sh
+                  </a>{" "}
+                  (macOS/Linux) ·{" "}
+                  <a
+                    href="/install-rayu-legacy.ps1"
+                    style={{ textDecoration: "underline" }}
+                  >
+                    install-rayu-legacy.ps1
+                  </a>{" "}
+                  (Windows).
+                </>
+              )}
             </p>
           </section>
 

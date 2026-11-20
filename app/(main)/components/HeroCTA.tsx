@@ -12,16 +12,41 @@ const AVATARS = [
 const COMMANDS = {
   unix: 'curl -fsSL https://rayucode.com/install | bash',
   windows: 'irm https://rayucode.com/install.ps1 | iex',
-  legacy: 'curl -fsSL https://rayucode.com/install-rayu-legacy.sh | bash',
-}
+  legacyUnix: 'curl -fsSL https://rayucode.com/install-rayu-legacy.sh | bash',
+  legacyWin: 'irm https://rayucode.com/install-rayu-legacy.ps1 | iex',
+} as const
 
-type Platform = 'unix' | 'windows' | 'legacy'
+type Platform = keyof typeof COMMANDS
+
+const SCRIPT_META: Record<Platform, { filename: string; href: string; summary: string }> = {
+  unix: {
+    filename: 'install.sh',
+    href: '/install.sh',
+    summary: 'Standalone Rust binary · Self-updating · ~3s install',
+  },
+  windows: {
+    filename: 'install.ps1',
+    href: '/install.ps1',
+    summary: 'Standalone Rust binary · Self-updating · ~3s install',
+  },
+  legacyUnix: {
+    filename: 'install-rayu-legacy.sh',
+    href: '/install-rayu-legacy.sh',
+    summary: 'Legacy Node.js v2 CLI · Upgrade anytime with rayu update',
+  },
+  legacyWin: {
+    filename: 'install-rayu-legacy.ps1',
+    href: '/install-rayu-legacy.ps1',
+    summary: 'Legacy Node.js v2 CLI · Upgrade anytime with rayu update',
+  },
+}
 
 export default function HeroCTA() {
   const [copied, setCopied] = useState(false)
   const [platform, setPlatform] = useState<Platform>('unix')
 
   const command = COMMANDS[platform]
+  const meta = SCRIPT_META[platform]
 
   function copy() {
     navigator.clipboard.writeText(command).then(
@@ -43,15 +68,16 @@ export default function HeroCTA() {
             <div className="w-2.5 h-2.5 rounded-full bg-red-500/70" />
             <div className="w-2.5 h-2.5 rounded-full bg-yellow-500/70" />
             <div className="w-2.5 h-2.5 rounded-full bg-[#00d992]/70" />
-            <span className="ml-2 text-[#8b949e] text-[11px] hidden sm:inline">install.sh</span>
+            <span className="ml-2 text-[#8b949e] text-[11px] hidden sm:inline">{meta.filename}</span>
           </div>
 
-          <div className="flex items-center gap-1" role="tablist">
+          <div className="flex items-center gap-1" role="tablist" aria-label="CLI install platform">
             {(
               [
                 ['unix', 'macOS / Linux'],
                 ['windows', 'Windows'],
-                ['legacy', 'Legacy v2'],
+                ['legacyUnix', 'Legacy (Unix)'],
+                ['legacyWin', 'Legacy (Win)'],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -98,13 +124,22 @@ export default function HeroCTA() {
                   <span className="text-white">iex</span>
                 </>
               )}
-              {platform === 'legacy' && (
+              {platform === 'legacyUnix' && (
                 <>
                   <span className="text-[#2fd6a1]">curl</span>
                   <span className="text-[#8b949e]"> -fsSL </span>
                   <span className="text-[#00d992]">https://rayucode.com/install-rayu-legacy.sh</span>
                   <span className="text-[#8b949e]"> | </span>
                   <span className="text-white">bash</span>
+                </>
+              )}
+              {platform === 'legacyWin' && (
+                <>
+                  <span className="text-[#2fd6a1]">irm</span>
+                  <span className="text-[#8b949e]"> </span>
+                  <span className="text-[#00d992]">https://rayucode.com/install-rayu-legacy.ps1</span>
+                  <span className="text-[#8b949e]"> | </span>
+                  <span className="text-white">iex</span>
                 </>
               )}
             </code>
@@ -142,10 +177,10 @@ export default function HeroCTA() {
         <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#1a1a1a] border-t border-[#3d3a39] text-[11px] font-mono text-[#8b949e]">
           <span className="flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-[#00d992]" />
-            Standalone binary &middot; Self-updating &middot; ~3s install
+            {meta.summary}
           </span>
           <a
-            href="/install.sh"
+            href={meta.href}
             className="text-[#bdbdbd] hover:text-[#00d992] underline underline-offset-2 transition-colors"
           >
             inspect script &rarr;
