@@ -6,6 +6,7 @@ import { useAdmin } from './AdminProvider'
 import {
   LayoutDashboard,
   TrendingUp,
+  Coins,
   Users,
   Building2,
   Sliders,
@@ -48,6 +49,7 @@ const NAV_GROUPS: NavSection[] = [
     items: [
       { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
       { href: '/admin/analytics', label: 'Analytics', icon: TrendingUp },
+      { href: '/admin/model-analytics', label: 'Model & Cost', icon: Coins },
       { href: '/admin/users', label: 'Users', icon: Users },
       { href: '/admin/organizations', label: 'Teams', icon: Building2 },
     ],
