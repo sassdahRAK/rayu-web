@@ -12,10 +12,10 @@ const AVATARS = [
 const COMMANDS = {
   unix: 'curl -fsSL https://rayucode.com/install | bash',
   windows: 'irm https://rayucode.com/install.ps1 | iex',
-  npm: 'npm install -g @rayu-dev/rayu-cli',
+  legacy: 'curl -fsSL https://rayucode.com/install-rayu-legacy.sh | bash',
 }
 
-type Platform = 'unix' | 'windows' | 'npm'
+type Platform = 'unix' | 'windows' | 'legacy'
 
 export default function HeroCTA() {
   const [copied, setCopied] = useState(false)
@@ -51,7 +51,7 @@ export default function HeroCTA() {
               [
                 ['unix', 'macOS / Linux'],
                 ['windows', 'Windows'],
-                ['npm', 'npm'],
+                ['legacy', 'Legacy v2'],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -98,11 +98,13 @@ export default function HeroCTA() {
                   <span className="text-white">iex</span>
                 </>
               )}
-              {platform === 'npm' && (
+              {platform === 'legacy' && (
                 <>
-                  <span className="text-[#2fd6a1]">npm</span>
-                  <span className="text-[#8b949e]"> install -g </span>
-                  <span className="text-[#00d992]">@rayu-dev/rayu-cli</span>
+                  <span className="text-[#2fd6a1]">curl</span>
+                  <span className="text-[#8b949e]"> -fsSL </span>
+                  <span className="text-[#00d992]">https://rayucode.com/install-rayu-legacy.sh</span>
+                  <span className="text-[#8b949e]"> | </span>
+                  <span className="text-white">bash</span>
                 </>
               )}
             </code>

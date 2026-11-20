@@ -29,40 +29,44 @@ Then open a new terminal and run:
 rayu
 ```
 
-No `sudo` is needed, and no Node or npm install is required when a standalone
-binary is published for your platform. Read the script before running it if you
+No `sudo` is needed, and no Node.js or npm runtime is required — RayuCode v3
+ships as a single native Rust binary. Read the script before running it if you
 prefer: <https://rayucode.com/install.sh> (<https://rayucode.com/install.ps1>
 for Windows).
 
 ## What the installer does
 
-1. Detects your OS, CPU architecture and libc (glibc vs musl).
-2. Installs a **standalone binary** for your platform when one is published for
-   this release — it embeds its own runtime, so nothing else is needed.
-3. Otherwise installs the published JavaScript release using a Node runtime
-   already on your machine (Node 18 or newer on macOS/Linux, Node 22 or newer on
-   Windows). Nothing is compiled.
-4. Installs the launcher into `~/.rayu/bin` — never a system directory — and adds
-   that directory to your `PATH` (`.bashrc`, `.zshrc`, `.profile`,
-   `config.fish`, or the Windows user `PATH`).
-5. Verifies the result by running `rayu --version` before reporting success.
+1. Detects your OS and CPU architecture (`linux-x86_64`, `linux-aarch64`,
+   `macos-aarch64`, `macos-x86_64`, `windows-x86_64`, `windows-aarch64`).
+2. Downloads the verified **standalone Rust binary** from public RayuCode
+   releases and verifies its SHA-256 checksum against `SHA256SUMS`.
+3. Installs the launcher into `~/.local/bin/rayu` on macOS/Linux (or
+   `%LOCALAPPDATA%\rayu\bin\rayu.exe` on Windows) — never a system directory —
+   and adds that directory to your `PATH`.
+4. If you have an older Node-based Rayu CLI (`v2.x`), **after** the new Rust
+   binary is fully downloaded and verified, the installer renames the old binary
+   to `rayu-legacy`, preserves all settings/API keys/sessions in `~/.rayu`, and
+   asks whether you want to uninstall `rayu-legacy` right away or keep it.
 
-Every download is checksum-verified. A mismatch aborts the install and changes
-nothing.
+Every download is checksum-verified. A mismatch aborts the install and leaves
+any existing installation untouched.
 
 ## Options
 
 Pass flags through the pipe with `-s --`:
 
 ```bash
-# a specific version
-curl -fsSL https://rayucode.com/install | bash -s -- --version 2.2.19
+# a specific v3 release
+curl -fsSL https://rayucode.com/install | bash -s -- --version v3.0.0
 
 # somewhere else, and leave my shell profiles alone
 curl -fsSL https://rayucode.com/install | bash -s -- --dir ~/bin --no-modify-path
 
-# install the JavaScript release even if a standalone binary exists
-curl -fsSL https://rayucode.com/install | bash -s -- --npm-tarball
+# automatically uninstall legacy Node rayu (rayu-legacy) after upgrade
+curl -fsSL https://rayucode.com/install | bash -s -- --remove-legacy
+
+# keep legacy Node rayu as rayu-legacy without prompting
+curl -fsSL https://rayucode.com/install | bash -s -- --keep-legacy
 
 # all options
 curl -fsSL https://rayucode.com/install | bash -s -- --help
@@ -70,20 +74,21 @@ curl -fsSL https://rayucode.com/install | bash -s -- --help
 
 | Flag | Meaning |
 |------|---------|
-| `--version <v>` | Install an exact version |
-| `--dir <path>` | Launcher directory (default `~/.rayu/bin`) |
+| `--version <v>` | Install an exact v3.x release tag |
+| `--dir <path>` | Launcher directory (default `~/.local/bin`) |
 | `--no-modify-path` | Do not touch shell profiles |
-| `--npm-tarball` | Skip the standalone binary |
-| `--uninstall` | Remove the install |
-| `--quiet` | Less output |
+| `--remove-legacy` | Automatically uninstall `rayu-legacy` after upgrade |
+| `--keep-legacy` | Keep `rayu-legacy` without prompting |
+| `--uninstall` | Remove RayuCode binaries (keeps `~/.rayu` user data) |
+| `--quiet` | Less output (non-interactive) |
 
 On Windows the same options are PowerShell parameters (`-Version`, `-Dir`,
-`-NoModifyPath`, `-NpmTarball`, `-Uninstall`, `-Quiet`). Because `irm | iex`
-cannot forward arguments, download the script first:
+`-NoModifyPath`, `-RemoveLegacy`, `-KeepLegacy`, `-Uninstall`, `-Quiet`).
+Because `irm | iex` cannot forward arguments, download the script first:
 
 ```powershell
 irm https://rayucode.com/install.ps1 -OutFile install.ps1
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Version 2.2.19
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Version v3.0.0
 ```
 
 This applies the execution policy only to that installer process. It also works
@@ -95,33 +100,45 @@ when the current window blocks running downloaded `.ps1` files.
 rayu update
 ```
 
-Re-running the original one-liner does exactly the same thing. Prefer
-`rayu update` over a package-manager upgrade: it resolves the latest release
-once, installs that **exact** version, and verifies what actually landed.
+- **On RayuCode v3 (Rust)**: `rayu update` fetches the latest verified release
+  binary, checks `SHA256SUMS`, atomically swaps the installed version, and
+  reloads any running background daemon.
+- **Upgrading from Legacy Node v2**: running `rayu update` (or re-running the
+  `https://rayucode.com/install` / `install.ps1` one-liner) installs RayuCode
+  v3, renames the old Node CLI to `rayu-legacy`, and asks whether to uninstall
+  `rayu-legacy`.
 
-Auto-updates are **off by default** — Rayu tells you when an update exists but
-never installs it behind your back. To turn them on, open `/config` and use the
-**Auto-update channel** setting; to silence update notices entirely, set
-`DISABLE_AUTOUPDATER=1` as an environment toggle.
+## Legacy Node CLI (v2)
 
-## Uninstalling
+If you specifically need the older Node/Bun v2 installer:
 
 ```bash
-rayu uninstall
+# macOS / Linux
+curl -fsSL https://rayucode.com/install-rayu-legacy.sh | bash
 ```
 
-Or re-run the installer with `--uninstall`:
+```powershell
+# Windows (PowerShell)
+irm https://rayucode.com/install-rayu-legacy.ps1 | iex
+```
+
+To uninstall a kept `rayu-legacy` installation later:
+
+```bash
+curl -fsSL https://rayucode.com/install-rayu-legacy.sh | bash -s -- --uninstall
+```
+
+## Uninstalling
 
 ```bash
 curl -fsSL https://rayucode.com/install | bash -s -- --uninstall
 ```
 
-On Windows, download the installer and pass `-Uninstall` the same way shown
-above.
+On Windows, download `install.ps1` and pass `-Uninstall`.
 
-This removes the Rayu launcher and its `PATH` entry. Your settings and
-credentials in `~/.rayu` are kept — delete them with `rm -rf ~/.rayu` if you
-want a clean slate.
+This removes the RayuCode binaries and launchers. Your settings and credentials
+in `~/.rayu` are kept — delete them with `rm -rf ~/.rayu` if you want a clean
+slate.
 
 ## Alternatives
 
