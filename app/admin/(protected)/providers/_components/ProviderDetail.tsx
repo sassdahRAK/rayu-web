@@ -47,6 +47,8 @@ export function ProviderDetail({
   onEditModel,
   onTestModel,
   onDeleteModel,
+  creditsPerDollar = 0,
+  baselineCreditsPer1M = 1000,
 }: {
   provider: Provider
   allProviders: Provider[]
@@ -70,6 +72,8 @@ export function ProviderDetail({
   onEditModel: (m: HostedModel) => void
   onTestModel: (m: HostedModel) => void
   onDeleteModel: (m: HostedModel) => void
+  creditsPerDollar?: number
+  baselineCreditsPer1M?: number
 }) {
   const [editing, setEditing] = useState(false)
   const kind = providerKind(provider)
@@ -247,10 +251,20 @@ export function ProviderDetail({
             models={models}
             providers={allProviders}
             showProviderColumn
+            creditsPerDollar={creditsPerDollar}
+            baselineCreditsPer1M={baselineCreditsPer1M}
             busy={busy}
             tests={tests}
             onEdit={onEditModel}
             onTest={onTestModel}
+            onTestRoute={(m, r) => {
+              if (r.id <= 0) return
+              onTest(`route:${r.id}`, {
+                providerId: r.providerId,
+                modelCode: m.code,
+                routeId: r.id,
+              })
+            }}
             onDelete={onDeleteModel}
           />
         )}

@@ -19,6 +19,7 @@ import {
   type TestSubject,
 } from '../../providerTest'
 import {
+  type AppSettings,
   type HostedModel,
   type HostedModelRoute,
   type Provider,
@@ -72,6 +73,7 @@ export default function ProvidersPage() {
   const [providers, setProviders] = useState<Provider[]>([])
   const [keys, setKeys] = useState<Record<number, ProviderKeyView[]>>({})
   const [models, setModels] = useState<HostedModel[]>([])
+  const [settings, setSettings] = useState<AppSettings | null>(null)
   const [health, setHealth] = useState<Record<number, ProviderHealth>>({})
   const [healthError, setHealthError] = useState('')
   const [loaded, setLoaded] = useState(false)
@@ -99,9 +101,10 @@ export default function ProvidersPage() {
     async (reason: ConfigChangeReason = 'manual'): Promise<HostedModel[]> => {
       await notifyGatewayConfigChanged(token, reason)
 
-      const [pRes, mRes] = await Promise.all([
+      const [pRes, mRes, sRes] = await Promise.all([
         apiFetch('/admin/providers'),
         apiFetch('/admin/models'),
+        apiFetch('/admin/settings'),
       ])
       let list: Provider[] = []
       if (pRes.ok) {
@@ -115,6 +118,9 @@ export default function ProvidersPage() {
       if (mRes.ok) {
         fetched = (await mRes.json()) as HostedModel[]
         setModels(fetched)
+      }
+      if (sRes.ok) {
+        setSettings((await sRes.json()) as AppSettings)
       }
       setLoaded(true)
 
@@ -570,9 +576,11 @@ export default function ProvidersPage() {
               }}
               onEditModel={(m) => {
                 setEditModel(m)
-                setEditDraft(draftFromModel(m))
+                setEditDraft(draftFromModel(m, settings?.baselineCreditsPer1M ?? 1000))
                 setEditEnabled(m.enabled)
               }}
+              creditsPerDollar={settings?.creditsPerDollar ?? 0}
+              baselineCreditsPer1M={settings?.baselineCreditsPer1M ?? 1000}
               onTestModel={(m) =>
                 runTest(`model:${m.code}`, {
                   providerId: primaryProviderId(m),
@@ -609,6 +617,8 @@ export default function ProvidersPage() {
           draft={editDraft}
           enabled={editEnabled}
           providers={llmProviders.length > 0 ? llmProviders : providers}
+          creditsPerDollar={settings?.creditsPerDollar ?? 0}
+          baselineCreditsPer1M={settings?.baselineCreditsPer1M ?? 1000}
           busy={
             editModel ? busy[`model:${editModel.code}`] : createFor ? busy[`newmodel:${createFor.id}`] : false
           }
