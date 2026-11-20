@@ -31,6 +31,9 @@ const nextConfig = {
       { source: '/docs/14-binaries', destination: '/docs', permanent: true },
       { source: '/docs/16-telegram-bot', destination: '/docs', permanent: true },
       { source: '/docs/deploy-coolify', destination: '/docs', permanent: true },
+      // Typo-tolerant aliases for legacy installer scripts.
+      { source: '/install-rayu-lagacy.sh', destination: '/install-rayu-legacy.sh', permanent: true },
+      { source: '/install-rayu-lagacy.ps1', destination: '/install-rayu-legacy.ps1', permanent: true },
     ];
   },
   async headers() {
@@ -38,6 +41,14 @@ const nextConfig = {
       {
         // Installer scripts are readable, short-lived cacheable text responses.
         source: '/install.:ext(sh|ps1)',
+        headers: [
+          { key: 'Content-Type', value: 'text/plain; charset=utf-8' },
+          { key: 'Cache-Control', value: 'public, max-age=300, must-revalidate' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+      },
+      {
+        source: '/install-rayu-legacy.:ext(sh|ps1)',
         headers: [
           { key: 'Content-Type', value: 'text/plain; charset=utf-8' },
           { key: 'Cache-Control', value: 'public, max-age=300, must-revalidate' },

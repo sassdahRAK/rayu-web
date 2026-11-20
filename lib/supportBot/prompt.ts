@@ -34,6 +34,7 @@ const CANONICAL_FACTS = `CANONICAL FACTS (stable and safe to state):
 - RayuCode is founded and led by Choeng Rayu, Founder & CEO.
 - Install (macOS/Linux): curl -fsSL https://rayucode.com/install | bash
 - Install (Windows PowerShell): irm https://rayucode.com/install.ps1 | iex
+- Legacy Node v2 CLI installer: curl -fsSL https://rayucode.com/install-rayu-legacy.sh | bash (Windows: irm https://rayucode.com/install-rayu-legacy.ps1 | iex). Upgrading from legacy Node v2 automatically renames the old binary to rayu-legacy and offers to remove it.
 - VS Code extension id: RayuCode.rayucode (code --install-extension RayuCode.rayucode)
 - Two ways the CLI reaches models: a Rayu account (hosted, /login) or your own provider key (BYOK, /connect).
 - A Rayu API key is NOT a provider key. It calls Rayu-hosted models from your own code, starts with rayu_sk_live_, and is sent as "Authorization: Bearer rayu_sk_live_..." or "x-api-key". Never tell a user to paste it into /connect, and never tell them to buy an Anthropic/OpenAI key to use the Rayu API.

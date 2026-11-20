@@ -38,7 +38,7 @@ const VSCODE_CLI_COMMAND = "code --install-extension RayuCode.rayucode";
 const CLI_COMMANDS = {
   unix: "curl -fsSL https://rayucode.com/install | bash",
   windows: "irm https://rayucode.com/install.ps1 | iex",
-  npm: "npm install -g @rayu-dev/rayu-cli",
+  legacyUnix: "curl -fsSL https://rayucode.com/install-rayu-legacy.sh | bash",
 } as const;
 
 // Supported operating system keys
@@ -56,21 +56,21 @@ const OS_TABS: {
     id: "macos",
     label: "macOS",
     cmd: CLI_COMMANDS.unix,
-    note: "Run in Terminal. No sudo needed.",
+    note: "Standalone Rust binary. Installs into ~/.local/bin, no sudo needed.",
     script: "/install.sh",
   },
   {
     id: "linux",
     label: "Linux",
     cmd: CLI_COMMANDS.unix,
-    note: "Any shell. Installs into ~/.rayu/bin, no sudo needed.",
+    note: "Standalone Rust binary. Installs into ~/.local/bin, no sudo needed.",
     script: "/install.sh",
   },
   {
     id: "windows",
     label: "Windows",
     cmd: CLI_COMMANDS.windows,
-    note: "Windows PowerShell 5.1 or PowerShell 7. No administrator needed.",
+    note: "Windows PowerShell 5.1 or PowerShell 7. Installs into %LOCALAPPDATA%\\rayu\\bin, no admin needed.",
     script: "/install.ps1",
   },
 ];
@@ -222,9 +222,19 @@ export default function DownloadPage() {
             </div>
 
             <p className={`small ${s.cardFooterNote}`}>
-              Then open a new terminal and run <code>rayu</code>. npm still works
-              (<code>{CLI_COMMANDS.npm}</code>) but depends on your Node and npm
-              setup, so the script above is the recommended path.
+              Then open a new terminal and run <code>rayu</code>. Upgrading from
+              the older Node CLI? Running <code>rayu update</code> or the script
+              above installs RayuCode v3, renames the previous binary to{" "}
+              <code>rayu-legacy</code>, and asks if you want to remove it. Need
+              the legacy Node v2 installer?{" "}
+              <a href="/install-rayu-legacy.sh" style={{ textDecoration: "underline" }}>
+                install-rayu-legacy.sh
+              </a>{" "}
+              /{" "}
+              <a href="/install-rayu-legacy.ps1" style={{ textDecoration: "underline" }}>
+                install-rayu-legacy.ps1
+              </a>
+              .
             </p>
           </section>
 
