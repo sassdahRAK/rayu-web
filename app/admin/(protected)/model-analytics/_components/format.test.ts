@@ -1,4 +1,15 @@
-import { buildAnalyticsQuery, fmtCredits, fmtPct, fmtTokens, fmtUsd } from './format'
+import {
+  buildAnalyticsQuery,
+  describeUpstreamUsd,
+  fmtCredits,
+  fmtPct,
+  fmtSignedCredits,
+  fmtTokens,
+  fmtUsd,
+  hasAllActualCostUnknown,
+  isCustomDateRangeValid,
+  resolveUserMarginDisplay,
+} from './format'
 
 describe('model-analytics format helpers', () => {
   it('formats sub-cent and standard USD values accurately', () => {
@@ -17,10 +28,12 @@ describe('model-analytics format helpers', () => {
     expect(fmtTokens(2_100_000_000)).toBe('2.10B')
   })
 
-  it('formats credits and percentages', () => {
+  it('formats credits, signed credits, and percentages', () => {
     expect(fmtCredits(0)).toBe('0')
     expect(fmtCredits(0.125)).toBe('0.125')
     expect(fmtCredits(14250.4)).toBe('14,250.4')
+    expect(fmtSignedCredits(-12.5)).toBe('-12.5')
+    expect(fmtSignedCredits(0)).toBe('0')
     expect(fmtPct(78.456)).toBe('78.5%')
   })
 
@@ -37,5 +50,71 @@ describe('model-analytics format helpers', () => {
         includeMedia: true,
       }),
     ).toBe('from=2026-11-01T00%3A00%3A00.000Z&to=2026-11-20T23%3A59%3A59.999Z&scope=team&includeMedia=true')
+  })
+
+  it('never classifies unknown cost with zero actual USD as known $0.00', () => {
+    expect(
+      hasAllActualCostUnknown({ requests: 5, beforeCacheUsd: null, afterCacheUsd: 0 }),
+    ).toBe(true)
+    expect(
+      hasAllActualCostUnknown({ requests: 0, beforeCacheUsd: null, afterCacheUsd: 0 }),
+    ).toBe(false)
+    expect(
+      describeUpstreamUsd({ beforeCacheUsd: null, afterCacheUsd: 0, cacheSavedUsd: null, requests: 3 }),
+    ).toEqual({ kind: 'unknown' })
+    expect(
+      describeUpstreamUsd({ beforeCacheUsd: null, afterCacheUsd: 1.25, cacheSavedUsd: null, requests: 3 }),
+    ).toEqual({ kind: 'partial', afterText: '$1.25' })
+    expect(
+      describeUpstreamUsd({ beforeCacheUsd: 2.5, afterCacheUsd: 1.25, cacheSavedUsd: 1.25, requests: 3 }),
+    ).toEqual({ kind: 'known', beforeText: '$2.50', afterText: '$1.25', savedUsd: 1.25 })
+  })
+
+  it('resolves user margin basis consistently with window length and unknown cost', () => {
+    expect(
+      resolveUserMarginDisplay({
+        requests: 4,
+        beforeCacheUsd: null,
+        afterCacheUsd: 0,
+        planPriceUsd: 20,
+        collectedInWindowUsd: 20,
+        netMarginVsPlanUsd: 20,
+        netMarginVsCollectedUsd: 20,
+        windowDays: 30,
+      }).unknown,
+    ).toBe(true)
+
+    const shortWindow = resolveUserMarginDisplay({
+      requests: 10,
+      beforeCacheUsd: 30,
+      afterCacheUsd: 25,
+      planPriceUsd: 20,
+      collectedInWindowUsd: 0,
+      netMarginVsPlanUsd: -5,
+      netMarginVsCollectedUsd: -25,
+      windowDays: 30,
+    })
+    expect(shortWindow.primaryLabel).toBe('vs plan')
+    expect(shortWindow.primaryUsd).toBe(-5)
+
+    const longWindow = resolveUserMarginDisplay({
+      requests: 100,
+      beforeCacheUsd: 50,
+      afterCacheUsd: 35,
+      planPriceUsd: 20,
+      collectedInWindowUsd: 60,
+      netMarginVsPlanUsd: -15,
+      netMarginVsCollectedUsd: 25,
+      windowDays: 90,
+    })
+    expect(longWindow.primaryLabel).toBe('vs collected')
+    expect(longWindow.primaryUsd).toBe(25)
+  })
+
+  it('validates custom date ranges cleanly', () => {
+    expect(isCustomDateRangeValid('2026-11-01', '2026-11-20')).toBe(true)
+    expect(isCustomDateRangeValid('2026-11-20', '2026-11-20')).toBe(true)
+    expect(isCustomDateRangeValid('2026-11-21', '2026-11-20')).toBe(false)
+    expect(isCustomDateRangeValid('', '2026-11-20')).toBe(false)
   })
 })

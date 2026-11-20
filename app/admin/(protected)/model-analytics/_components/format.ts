@@ -37,9 +37,113 @@ export function fmtCredits(n: number | null | undefined): string {
   return n.toLocaleString('en-US', { maximumFractionDigits: 1 })
 }
 
+export function fmtSignedCredits(n: number | null | undefined): string {
+  if (n === null || n === undefined || !Number.isFinite(n)) return '—'
+  if (n < 0) {
+    const absText = fmtCredits(Math.abs(n))
+    return absText === '0' ? '0' : `-${absText}`
+  }
+  return fmtCredits(n)
+}
+
 export function fmtPct(n: number | null | undefined): string {
   if (n === null || n === undefined || !Number.isFinite(n)) return '—'
   return `${n.toFixed(1)}%`
+}
+
+export function hasAllActualCostUnknown(args: {
+  requests: number
+  beforeCacheUsd: number | null
+  afterCacheUsd: number
+}): boolean {
+  return args.requests > 0 && args.beforeCacheUsd === null && args.afterCacheUsd === 0
+}
+
+export type UpstreamUsdDisplay =
+  | { kind: 'zero' }
+  | { kind: 'unknown' }
+  | { kind: 'partial'; afterText: string }
+  | { kind: 'known'; beforeText: string; afterText: string; savedUsd: number | null }
+
+/**
+ * Classifies before/after upstream USD display without ever showing
+ * "Cost unknown -> $0.00" when beforeCacheUsd is null and afterCacheUsd is 0.
+ */
+export function describeUpstreamUsd(args: {
+  beforeCacheUsd: number | null
+  afterCacheUsd: number
+  cacheSavedUsd: number | null
+  costKnown?: boolean
+  requests?: number
+}): UpstreamUsdDisplay {
+  if (args.requests === 0) {
+    return { kind: 'zero' }
+  }
+  const known = args.costKnown !== false && args.beforeCacheUsd !== null
+  if (!known) {
+    if (args.afterCacheUsd > 0) {
+      return { kind: 'partial', afterText: fmtUsd(args.afterCacheUsd) }
+    }
+    return { kind: 'unknown' }
+  }
+  return {
+    kind: 'known',
+    beforeText: fmtUsd(args.beforeCacheUsd),
+    afterText: fmtUsd(args.afterCacheUsd),
+    savedUsd: args.cacheSavedUsd,
+  }
+}
+
+export interface UserMarginDisplay {
+  unknown: boolean
+  primaryUsd: number
+  secondaryUsd: number
+  primaryLabel: string
+  secondaryLabel: string
+}
+
+/**
+ * Selects the window-consistent net margin figure so the sign aligns with
+ * backend `isLossMaking` (which checks plan vs collected within <= 31d, and
+ * collected revenue over longer/all-time windows).
+ */
+export function resolveUserMarginDisplay(args: {
+  requests: number
+  beforeCacheUsd: number | null
+  afterCacheUsd: number
+  planPriceUsd: number
+  collectedInWindowUsd: number
+  netMarginVsPlanUsd: number
+  netMarginVsCollectedUsd: number
+  windowDays: number | null
+}): UserMarginDisplay {
+  const unknown = hasAllActualCostUnknown({
+    requests: args.requests,
+    beforeCacheUsd: args.beforeCacheUsd,
+    afterCacheUsd: args.afterCacheUsd,
+  })
+  const withinMonth = args.windowDays !== null && args.windowDays <= 31
+  const preferCollected = !withinMonth || args.collectedInWindowUsd > args.planPriceUsd
+  if (preferCollected) {
+    return {
+      unknown,
+      primaryUsd: args.netMarginVsCollectedUsd,
+      secondaryUsd: args.netMarginVsPlanUsd,
+      primaryLabel: 'vs collected',
+      secondaryLabel: 'vs plan',
+    }
+  }
+  return {
+    unknown,
+    primaryUsd: args.netMarginVsPlanUsd,
+    secondaryUsd: args.netMarginVsCollectedUsd,
+    primaryLabel: 'vs plan',
+    secondaryLabel: 'vs collected',
+  }
+}
+
+export function isCustomDateRangeValid(from?: string, to?: string): boolean {
+  return Boolean(from && to && from <= to)
 }
 
 export function buildAnalyticsQuery(
