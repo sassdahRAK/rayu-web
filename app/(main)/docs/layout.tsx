@@ -3,11 +3,11 @@ import { Metadata } from 'next'
 export const metadata: Metadata = {
   title: 'Documentation',
   description:
-    'Rayu documentation. Learn how to connect LLMs, use MCP servers, and build with autonomous AI coding agents in your terminal.',
+    'RayuCode v3 documentation: install the native CLI, sign in, run the agent, script it headless, configure hooks, MCP servers, and swarm workers.',
   openGraph: {
     title: 'Documentation | Rayu',
     description:
-      'Rayu documentation. Learn how to connect LLMs, use MCP servers, and build with autonomous AI coding agents in your terminal.',
+      'RayuCode v3 documentation: install the native CLI, sign in, run the agent, script it headless, configure hooks, MCP servers, and swarm workers.',
     url: 'https://rayucode.com/docs',
   },
   alternates: {

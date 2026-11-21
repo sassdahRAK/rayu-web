@@ -19,8 +19,9 @@ export default function DocsPage() {
   return (
     <DocsLayout docs={docs} activeSlug="" index={index} version={getLatestChangelogVersion()} toc={toc}>
       <p className={s.lede}>
-        Rayu Code is an AI coding agent for your terminal and VS Code. Sign in once to use hosted models on one credit
-        balance, or bring your own keys for 30+ providers. Assign a model to each job, from planning to bulk edits.
+        Rayu Code v3 is a native terminal AI coding agent: one binary, no runtime to
+        install. Sign in once to use hosted models on one credit balance, narrow the
+        tools it may use, and script it headless with <code>rayu run</code>.
       </p>
       <div className={s.startRow}>
         <Link href="/docs/01-installation" className="hbtn hbtn-primary">Install Rayu</Link>

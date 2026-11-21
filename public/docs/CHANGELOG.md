@@ -2,6 +2,84 @@
 
 All notable user-facing changes to Rayu-CLI are documented here, newest first.
 
+## 3.0.0 - 2026-11-21
+
+RayuCode v3 is a rewrite of the CLI as a single native binary. It is not an
+update to v2: the flags, config format, and several commands changed. Read
+[Installation](./01-installation.md) and [CLI reference](./06-cli-reference.md)
+if you are coming from v2.
+
+### Highlights
+
+- **One native binary.** `rayu` is a Rust executable for Linux, macOS and
+  Windows on x86_64 and aarch64. No Node, npm, Bun or Python runtime, and no
+  `sudo`: the installer writes to `~/.local/bin`.
+- **Verified downloads.** Every release asset is published with `SHA256SUMS`, and
+  both the installer and `rayu update` verify the checksum before installing.
+- **Automatic migration from v2.** The installer puts v3 in place first, renames
+  the old Node CLI to `rayu-legacy`, keeps `~/.rayu` (settings, API keys,
+  sessions), and offers to remove the legacy binary.
+
+### CLI changes
+
+- **One-shot mode is `rayu run <message>`.** `-p` now means `--provider`.
+  `--print`, `-c/--continue`, `--output-format`, `--input-format`,
+  `--permission-mode`, `--dangerously-skip-permissions`, `--add-dir`,
+  `--system-prompt`, `--settings`, `--max-turns`, `--json-schema`,
+  `--mcp-config`, `--plugin-dir`, `--bare`, `--worktree`, `--tmux`, `--ide` are
+  gone.
+- **Removed subcommands:** `rayu doctor`, `rayu install`, `rayu uninstall`,
+  `rayu completion`, `rayu agents`, `rayu plugin`, and
+  `rayu mcp add|add-json|get|remove|serve`.
+- **New and reshaped commands:** `rayu run` (`--json`, `--ndjson`), `rayu
+  login`, `rayu account`, `rayu model`, `rayu provider`, `rayu usage`,
+  `rayu session`, `rayu server`, `rayu restart`, `rayu permissions`,
+  `rayu ambient`, `rayu memory`, `rayu cloud`, `rayu mcp test|list|login|logout`,
+  `rayu telegram link|status|disconnect|uninstall`, `rayu auth|auth-test`,
+  `rayu provider-doctor`, `rayu browser`, `rayu companion`, `rayu pair`,
+  `rayu transcript`, `rayu replay`, `rayu acp`, `rayu api-bridge`.
+- **Settings are TOML** at `~/.rayu/config.toml`. The v2 `settings.json` chain is
+  read for compatibility only.
+
+### Safety
+
+- **No per-tool approval prompts.** Safety is a destructive-bash gate, an
+  optional `pre_tool` hook that can block with exit 2, and narrowable tool
+  exposure through `[tools]` / `--tools`.
+- **Plan mode is advisory.** `/plan` produces a plan card; it does not restrict
+  what the agent runs afterwards.
+- **Ambient permission requests** are reviewed with `rayu permissions`, or
+  approved from Telegram.
+
+### New in v3
+
+- **Swarm coordination** with todo-lane workers, per-role models
+  (`swarm`, `review`, `judge`, `memory`, `ambient`), and named agent profiles.
+- **Hooks in TOML** (`[hooks]`) for `turn_start`, `turn_end`, `session_start`,
+  `session_end`, `pre_tool`, `post_tool`, `post_tool_feedback`, and
+  `pre_tool_transform`, with a documented `RAYU_HOOK_*` environment contract.
+- **Headless JSON and streaming** through `rayu run --json` and
+  `rayu run --ndjson`, including credit reporting.
+- **Rayu-only release builds** via `ENABLE_OTHER_PROVIDER=false`. Public builds
+  ship the Rayu provider; bring-your-own-provider builds set the flag to `true`.
+- **Transcript inspection and search**, per-tool transcripts, and Bash telemetry
+  with per-row metrics.
+- **Telegram remote control** with session and model pickers, chat approvals, and
+  a single machine-wide link.
+- **A VS Code baseline** sharing the agent engine, plus an SDK and a shared UI
+  package.
+
+### Fixed
+
+- Pinned task and turn status ordering in the TUI.
+- Lost turn telemetry and transcript details across turns and cancelled batches.
+- Telegram pairing and tool approvals drifting from the terminal session.
+- Agent profiles being withheld or desynced across remote TUI sessions.
+- `list_models` routes are capped and filtered so profiles are never dropped.
+- Missing tool-row metrics, native search result counts, and Bash previews.
+- The fullscreen composer position and theme previews on short terminals.
+- Draft stash losing complete composer state.
+
 ## 2.5.3 - 2026-11-18 (Beta)
 - **Telegram: pick your model by tapping** — `/model` with no argument opens an inline, paginated card (ten models a page, Prev/Next) and a tap switches the model. It reads the same catalog and uses the same selection path as the typed `/model <id> <provider>`, which still works, and a card that has gone stale re-resolves its model instead of selecting the wrong one
 - **Telegram: switch sessions by tapping** — `/sessions` and a bare `/switch` open a tap-to-switch session card with Refresh and Close. A session that has closed in the meantime is refused instead of becoming a dangling pointer, and switching to the session the chat already drives is a no-op, so it never detaches a running turn

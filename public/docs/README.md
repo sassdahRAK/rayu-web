@@ -2,9 +2,10 @@
 
 > **Browse online:** https://rayucode.com/docs
 
-Rayu is a terminal AI coding agent **and** a VS Code extension (RayuCode) built on the same
-engine. Sign in with a Rayu account to use hosted models on a plan, or bring your own API key
-for Anthropic, OpenAI, Google, or any OpenAI-compatible provider.
+RayuCode **v3** is a native terminal coding agent: one Rust binary named `rayu`
+that runs the agent, the background server, and everything else. Sign in with a
+Rayu account to use hosted models on a plan, or build with
+`ENABLE_OTHER_PROVIDER=true` to bring your own provider keys.
 
 ## Install
 
@@ -18,8 +19,9 @@ curl -fsSL https://rayucode.com/install | bash     # macOS / Linux
 irm https://rayucode.com/install.ps1 | iex         # Windows PowerShell
 ```
 
-Or install the RayuCode extension from the VS Code Marketplace (`RayuCode.rayucode`). See
-[Installation](./01-installation.md) for npm/Bun alternatives, updating and uninstalling.
+The installer downloads one verified binary and puts it on your `PATH`. See
+[Installation](./01-installation.md) for upgrade, uninstall, and the legacy Node
+CLI.
 
 ## First session
 
@@ -27,12 +29,20 @@ Or install the RayuCode extension from the VS Code Marketplace (`RayuCode.rayuco
 rayu
 ```
 
-- `/login` — sign in with your Rayu account for hosted models on a plan
-- `/model` — pick a model, or connect your own provider with `/connect`
+- Sign in with your Rayu account when prompted
+- Pick a model from the picker
 - Type your first prompt
 
-See [Quickstart](./02-quickstart.md) for the full walkthrough, and
-[VS Code extension](./17-vscode-extension.md) to use the same engine inside your editor.
+See [Quickstart](./02-quickstart.md) for the full walkthrough.
+
+## One-shot and scripting
+
+```bash
+rayu run "summarize the changes in src/auth"
+rayu run --json "reply with exactly: OK"
+```
+
+See [Headless & CI](./30-headless-and-ci.md).
 
 ## Documentation
 
@@ -40,28 +50,28 @@ See [Quickstart](./02-quickstart.md) for the full walkthrough, and
 
 - [Installation](./01-installation.md)
 - [Quickstart](./02-quickstart.md)
+- [Models](./04-models.md)
 - [VS Code extension](./17-vscode-extension.md)
 - [Telegram bot](./16-telegram.md)
 
 ### Guides
 
 - [Keyboard & input](./22-keyboard-and-input.md)
-- [Permissions & plan mode](./23-permissions-and-plan-mode.md)
+- [Permissions & safety](./23-permissions-and-plan-mode.md)
 - [Sessions & checkpoints](./24-sessions-and-checkpoints.md)
 - [Memory & project instructions](./25-memory-and-project-instructions.md)
 - [Skills & plugins](./26-skills-and-plugins.md)
 - [MCP servers](./27-mcp.md)
-- [Subagents & orchestrator](./28-subagents-and-orchestrator.md)
+- [Subagents & swarm](./28-subagents-and-orchestrator.md)
 - [Hooks](./29-hooks.md)
 - [Headless & CI](./30-headless-and-ci.md)
-- [IDE & terminals](./31-ide-and-terminals.md)
-- [Image & video generation](./32-media-generation.md)
+- [IDEs & terminals](./31-ide-and-terminals.md)
+- [Media generation](./32-media-generation.md)
 
 ### Models and providers
 
-- [Models](./04-models.md)
 - [Providers](./03-providers.md)
-- [API keys](./15-api-keys.md)
+- [API keys and the Rayu API](./15-api-keys.md)
 
 ### Plans and billing
 
@@ -76,3 +86,4 @@ See [Quickstart](./02-quickstart.md) for the full walkthrough, and
 - [Slash commands](./07-slash-commands.md)
 - [Configuration](./05-configuration.md)
 - [Troubleshooting](./10-troubleshooting.md)
+- [Changelog](./CHANGELOG.md)

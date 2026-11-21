@@ -555,7 +555,7 @@ export default function DownloadPage() {
               <p>
                 Run <code>rayu</code> and choose Sign in. Your browser opens,
                 you approve with Google, and the terminal finishes on its own.
-                Or add your own keys with <code>/connect</code>.
+                Or set <code>RAYU_API_KEY</code> in your environment.
               </p>
               <Link
                 className={`hbtn hbtn-text ${s.more}`}

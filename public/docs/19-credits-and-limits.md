@@ -18,8 +18,9 @@ limits apply on top of them, and what happens when you hit any of them.
 >   requests are refused with `team_plan_required` until then.
 > - Spending order is fixed: plan credits first, then your pay-as-you-go
 >   balance. The two balances **never merge**.
-> - All numbers below are current defaults and can change — check `/billing`,
->   `/usage`, or rayucode.com for what applies to you right now.
+> - All numbers below are current defaults and can change — check
+>   `/account rayu status`, `/usage`, or rayucode.com for what applies to you
+>   right now.
 
 ---
 
@@ -42,11 +43,11 @@ Nothing is rounded up to a whole credit per request.
 
 | Traffic | Path | Credits? |
 |---|---|---|
-| Rayu-hosted models (`/login` + a plan) | Your CLI or RayuCode extension → Rayu's hosted service → provider | Yes — metered against your plan allowance and PAYG balance. |
-| BYOK (your own provider API key, e.g. DeepSeek, OpenRouter, Anthropic direct) | Your CLI or extension → the provider directly | No — you pay your provider. Rayu plan limits do not apply. |
+| Rayu-hosted models (a Rayu account + a plan) | Your CLI → Rayu's hosted service → model provider | Yes — metered against your plan allowance and PAYG balance. |
+| BYOK (your own provider API key, e.g. DeepSeek, OpenRouter, Anthropic direct) | Your CLI → the provider directly | No — you pay your provider. Rayu plan limits do not apply. Only in builds with `ENABLE_OTHER_PROVIDER=true`. |
 
-Limits apply to hosted traffic only. Your CLI and extension show your balances
-and usage, but Rayu's hosted service is what decides whether a hosted request
+Limits apply to hosted traffic only. The CLI shows your balances and usage,
+but Rayu's hosted service is what decides whether a hosted request
 may proceed.
 
 ## The limits, one by one
@@ -157,7 +158,7 @@ Every refusal is a clear error with a recovery path, never a silent degradation:
 | You hit | What it means / what to do |
 |---|---|
 | Team has no plan | HTTP 402 `team_plan_required` — "This team has no credit until you buy a team plan." Ask the owner to buy a team plan, or switch to your own credits. |
-| Period allowance + PAYG exhausted | Wait for renewal, buy a top-up (`/topup`, or the dashboard), or upgrade your plan. |
+| Period allowance + PAYG exhausted | Wait for renewal, buy a top-up in the dashboard (`/account rayu manage` opens it), or upgrade your plan. |
 | Weekly pacing cap | Wait for the reset (next Monday 00:00 UTC; the error tells you when to retry), or switch pacing off in the dashboard's pacing setting. |
 | Session pacing cap | Wait it out — usage frees within the rolling 5-hour window at most — or use the same setting. |
 | Free daily cap | 50 hosted turns per UTC day; it resets at midnight UTC, or move to a paid plan for unlimited turns. |
@@ -172,19 +173,19 @@ is zero for a total failure.
 
 | Surface | What it shows |
 |---|---|
-| `/billing` (CLI / extension) | Current plan, allowance, and balance. |
-| `/usage` | Credits used this period and turns used today. |
-| Dashboard (rayucode.com) | Credit and turn bars, the pacing windows, and the pacing setting. |
+| `/account rayu status` | Current plan, credit allowance, and balance. |
+| `rayu account status` | The same, from the shell. |
+| `/usage` | Usage limits for the connected providers. |
+| Dashboard (rayucode.com) | Credit and turn bars, the pacing windows, the top-up flow, and the pacing setting. |
 | Team page (rayucode.com/dashboard/team) | The shared pool, each member's quota and pacing, and the team's plan state. |
-| `/topup` | Buy PAYG credits when your plan allows it. |
 
 ## Values can change
 
 Plan prices, credit allowances, pacing caps, the session window length, the
 daily turn cap, concurrency, the top-up rate, and per-feature availability can
 all change over time. The values quoted above are the defaults a new account
-starts with; **what actually applies to you is what `/billing`, `/usage`, and
-rayucode.com/plans show** right now.
+starts with; **what actually applies to you is what `/account rayu status`,
+`/usage`, and rayucode.com/plans show** right now.
 
 ---
 

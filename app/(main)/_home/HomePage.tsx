@@ -156,8 +156,8 @@ export default function HomePage({ data }: { data: HomeData }) {
             <h1 className="d-mega hook">Your smartest model plans. Let the <em className="s">cheaper</em> one edit your code.</h1>
             <p className="lead">
               Rayu Code is an AI coding agent for your terminal and VS Code. Put {main.name} in charge with <code>/model</code>, hand the edits to{' '}
-              {subagent.name} with <code>/subagent_model</code>, and pay from one credit balance
-              {cheapestPaid ? `, from ${priceLabel(cheapestPaid)} a month` : ''}. Or bring your own keys for 30+ providers.
+              {subagent.name} with <code>/agents swarm</code>, and pay from one credit balance
+              {cheapestPaid ? `, from ${priceLabel(cheapestPaid)} a month` : ''}.
             </p>
             <div className="hero-ctas">
               <Link className="hbtn hbtn-ink" href="/download">Install Rayu</Link>
@@ -322,7 +322,7 @@ export default function HomePage({ data }: { data: HomeData }) {
             <div className="uc-stage rv">
               <div className={`scene${tab === 0 ? ' on' : ''}`} id="sc0" role="tabpanel">
                 <div className="win" style={{ width: '62%' }}>
-                  <div className="wh"><Image className="logo" src="/rayu-fox.png" width={20} height={20} alt="" />Orchestrator<span className="tag">{main.name}</span></div>
+                  <div className="wh"><Image className="logo" src="/rayu-fox.png" width={20} height={20} alt="" />Swarm<span className="tag">{main.name}</span></div>
                   <div className="wb">
                     <div className="plan-li"><b>1</b>Move rate limits into middleware</div>
                     <div className="plan-li"><b>2</b>Update 3 route files to use it</div>
@@ -330,7 +330,7 @@ export default function HomePage({ data }: { data: HomeData }) {
                   </div>
                 </div>
                 <div className="win" style={{ width: '66%', margin: '22px 0 0 auto' }}>
-                  <div className="wh">Subagents<span className="tag g">{subagent.name} × 3</span></div>
+                  <div className="wh">Workers<span className="tag g">{subagent.name} × 3</span></div>
                   <div className="wb">
                     {[['routes/orders.ts', 70_000, 9_000], ['routes/users.ts', 62_000, 8_000]].map(([f, i, o]) => (
                       <div className="worker" key={f as string}><span className="ok-ic"><Glyph kind="check" size={10} /></span>{f}<span className="m">{fmt(cost(subagent, i as number, o as number))} cr</span></div>
@@ -384,7 +384,7 @@ export default function HomePage({ data }: { data: HomeData }) {
             <div className="stop now rv">
               <span className="pin">{version} · Now</span>
               <div className="rcard">
-                <div className="frame"><div className="fwin"><div className="fh"><i /><i /><i />Terminal</div><div className="fb"><span className="g">$</span> rayu<br />› /model {main.id}<br />› /subagent_model {subagent.id}<br /><span className="g">✓</span> main {main.name} · subagents {subagent.name}</div></div></div>
+                <div className="frame"><div className="fwin"><div className="fh"><i /><i /><i />Terminal</div><div className="fb"><span className="g">$</span> rayu<br />› /model {main.id}<br />› /agents swarm {subagent.id}<br /><span className="g">✓</span> main {main.name} · subagents {subagent.name}</div></div></div>
                 <h3>CLI and VS Code</h3>
                 <p>Run Rayu in any terminal or inside VS Code. Both use one engine and one account.</p>
                 <div className="tags"><span className="tag g">Available</span></div>
@@ -475,11 +475,11 @@ export default function HomePage({ data }: { data: HomeData }) {
             <p className="lead">Short answers. The <Link href="/docs" style={{ textDecoration: 'underline' }}>docs</Link> have the long ones.</p>
           </div>
           <div className="faq-list rv">
-            <details open><summary>Which models can I use?<span className="pm" /></summary><p>Signed in on a paid plan, you get Rayu&rsquo;s hosted catalog: {models.map((m) => m.name).join(', ')}. The list updates live. With your own keys you can also use Anthropic, OpenAI, Gemini, OpenRouter and about 30 other providers.</p></details>
-            <details><summary>How do I give each job its own model?<span className="pm" /></summary><p>Use <code>/model</code> to set the main model, <code>/subagent_model</code> to put subagents on a different one, and <code>/orchestrator</code> to have the main agent plan and delegate the work.</p></details>
+            <details open><summary>Which models can I use?<span className="pm" /></summary><p>Signed in on a paid plan, you get Rayu&rsquo;s hosted catalog: {models.map((m) => m.name).join(', ')}. The list updates live. Builds compiled with other providers enabled can also use Anthropic, OpenAI, Gemini, OpenRouter and about 30 other providers.</p></details>
+            <details><summary>How do I give each job its own model?<span className="pm" /></summary><p>Use <code>/model</code> to set the main model, and <code>/agents</code> to put swarm workers, review, judging, memory or ambient sessions on a different one. <code>/agents profile</code> saves named model choices the coordinator picks from.</p></details>
             <details><summary>How do credits work?<span className="pm" /></summary><p>Each hosted model charges credits per million tokens at its own rate, and cache reads cost about a tenth of fresh input. Plan credits are used first, then any top-up credits. Plan credits renew monthly; top-up credits never expire.</p></details>
-            <details><summary>Can I use my own keys or local models?<span className="pm" /></summary><p>Yes, on every plan including Free. Run <code>/connect</code> to add a provider key, or point Rayu at Ollama, LM Studio or vLLM. That traffic goes straight to the provider and uses no Rayu credits.</p></details>
-            <details><summary>How do I pay?<span className="pm" /></summary><p>By card, or by QR with Bakong KHQR in Cambodia. Run <code>/topup</code> in the CLI, or open billing on rayucode.com.</p></details>
+            <details><summary>Can I use my own keys or local models?<span className="pm" /></summary><p>Yes, on every plan including Free, in builds compiled with external providers enabled. Run <code>rayu login &lt;provider&gt;</code> or <code>rayu provider add</code>, or point Rayu at Ollama, LM Studio or vLLM. That traffic goes straight to the provider and uses no Rayu credits. Public release binaries are Rayu-only.</p></details>
+            <details><summary>How do I pay?<span className="pm" /></summary><p>By card, or by QR with Bakong KHQR in Cambodia. Open billing on rayucode.com, or run <code>/account rayu manage</code> in the CLI to jump straight there.</p></details>
             <details><summary>When do the browser and desktop versions come?<span className="pm" /></summary><p>Rayu Code 3.0 brings the agent to the browser, and 4.0 brings a desktop app. Follow the <Link href="/changelog" style={{ textDecoration: 'underline' }}>changelog</Link> or the Telegram community for release news.</p></details>
           </div>
         </div>
@@ -511,9 +511,9 @@ function longest(models: HomeModel[]) {
 }
 
 const WAYS = [
-  { title: 'Plan big, edit cheap', glyph: 'dots' as const, body: <>Run <code>/orchestrator</code> and the main agent plans the work, then hands each piece to a subagent. Put those subagents on a cheaper model with <code>/subagent_model</code>.</> },
+  { title: 'Plan big, edit cheap', glyph: 'dots' as const, body: <>Turn on <code>/swarm</code> and the main agent plans the work, then hands each piece to a worker. Put those workers on a cheaper model with <code>/agents swarm</code>.</> },
   { title: 'Read the whole repo', glyph: 'cross' as const, body: <>Point a long-context model at the entire codebase when you need an answer that spans hundreds of files, then hand the fix to whichever model fits.</> },
-  { title: 'Drive it from the browser', glyph: 'ring' as const, body: <>Run <code>/web-bridge</code> in a terminal or VS Code session and control it from Rayu Studio in any browser. Approve tool calls from wherever you are.</> },
+  { title: 'Drive it from another device', glyph: 'ring' as const, body: <>Run <code>/remote pair</code> and control the session from another machine or your phone. Pair once, then reuse the device.</> },
 ]
 
 function Stars({ n }: { n: number }) {
@@ -543,7 +543,7 @@ function STEPS(models: HomeModel[], subagent: HomeModel, main: HomeModel) {
     },
     {
       title: 'Assign a model per job',
-      body: <>Set the main model with <code>/model</code> and the subagents with <code>/subagent_model</code>. Every hosted model draws from the same credits.</>,
+      body: <>Set the main model with <code>/model</code> and the workers with <code>/agents swarm</code>. Every hosted model draws from the same credits.</>,
       art: <div className="mini"><div className="mh"><i /><i /><i />/model</div><div style={{ padding: '6px 0' }}>{picks.map((m) => <div className={`mrow${m.id === subagent.id ? ' on' : ''}`} key={m.id}><span className="rd" />{m.name}<em>{fmt(m.inp)} · {fmt(m.out)}</em></div>)}</div></div>,
     },
     {

@@ -1,160 +1,219 @@
-# 28. Subagents & orchestrator
+# 28. Subagents & swarm
 
-Rayu can spread work across several agents instead of doing everything in one
-conversation. Use it to research in parallel, keep a focused agent on a narrow
-job, or let a main agent coordinate a whole multi-file change.
+Rayu can spread work across several agents. In v3 there is one mechanism for
+that: the **swarm**. The agent spawns todo-lane workers, each gets its own
+session with its own model, and results come back as reports.
 
-The three ideas: **subagents** the main agent delegates to, **custom agents**
-you define and reuse, and **Orchestrator mode**, a planner/coordinator role.
+There is no Orchestrator mode, no `/orchestrator`, no custom agent files under
+`~/.rayu/agents/`, and no `/agent` command that drives Codex or Claude Code. What
+exists is the swarm tool, plus per-role model configuration.
 
-## Built-in subagents
+## What a worker is
 
-| Agent | What it does | Writes files? |
-|-------|--------------|---------------|
-| `general-purpose` | Multi-step implementation in any domain — frontend, backend, tests, review, fixes | Yes |
-| `Explore` | Read-only codebase search; returns findings with paths and line numbers | No |
-| `planner` | Orchestrator-only: turns a goal into a decision-complete plan and worker packets | No |
-| `verifier` | Orchestrator-only: runs the contract's checks and adversarial probes, then reports pass/fail | No project files |
+A worker is a full Rayu session with:
 
-The main agent decides when a subagent is worth the extra context. You can also
-ask for one directly: "use the Explore agent to find where sessions are stored",
-or "spawn two workers, one for the API and one for the UI". A subagent cannot
-spawn further subagents, so parallel work stays one level deep.
+- Its own **todo lane**: the tasks it must complete, prepopulated before it
+  starts. The lane is the source of truth; the spawn prompt is only extra
+  context.
+- Its own **model and effort**, chosen by the coordinator or pinned by a profile.
+- A **parent edge**: it reports back to the session that spawned it, and cannot
+  spawn further agents. Swarms are one level deep by construction.
 
-While a long subagent runs, `Ctrl+B` moves the task to the background and
-`/tasks` lists them; `Ctrl+T` toggles the todo list.
+Workers appear in the UI as they start: a live gallery when spawned inline, or
+terminal windows when spawned visibly.
 
-## Custom agents
+## Spawning a worker by hand
 
-`/agents` opens the manager: view configured agents, create a new one, edit, or
-delete. Agents are markdown files with YAML frontmatter:
+You do not have to wait for the coordinator to decide. `/subagent` launches one
+directly:
 
-- `~/.rayu/agents/<name>.md` — personal, available in every project.
-- `.rayu/agents/<name>.md` — project, checked in for the team.
-
-The file body is the agent's system prompt. `name` and `description` are
-required; the description is what the main agent reads when deciding to delegate.
-
-```markdown
----
-name: test-writer
-description: Writes and repairs tests for changed modules. Use after a feature lands.
-tools: Read, Grep, Glob, Edit, Write, Bash
-model: inherit
----
-
-You write and fix tests only. Match the repository's test framework and style.
-Run the focused test file before reporting back.
+```bash
+/subagent --type explore find where session files are written
+/subagent --model claude-haiku-4-5 --type review check the diff in src/auth
+/subagent --continue <session-id> now add the tests
 ```
 
-Other frontmatter keys:
+| Flag | Meaning |
+|------|---------|
+| `--type <kind>` | A worker type. If a profile of that name exists, that profile's model and effort are used; otherwise the session's swarm default applies, then the coordinator's model |
+| `--model <name>` | Pin the worker's model for this run |
+| `--continue <session-id>` | Continue an existing worker session instead of starting a new one |
 
-| Field | Purpose |
+`/subagent-model` shows or changes the default worker model for this session,
+and `/subagent-model inherit` makes workers use the coordinator's model.
+
+Both `/subagent` and `/subagent-model` need a live server connection; in remote
+mode they refuse and say so.
+
+## Turning swarm on
+
+```toml
+[features]
+swarm = true      # default
+```
+
+Per session, `/swarm` toggles it and `/swarm status` shows the state.
+
+The other way in is **effort**: `/effort swarm` sets the session effort to the
+`swarm` sentinel. That does not change the system prompt; it appends "Use swarms
+to get things done in parallel." to each user message and runs the root at
+`[agents] swarm_root_effort` (default `low`).
+
+```bash
+/swarm on
+/effort swarm
+refactor the parser: one worker per grammar file, then integrate
+```
+
+## What the agent can do with the swarm tool
+
+The model calls one tool named `swarm`, with an `action`:
+
+| Action | Does |
+|--------|------|
+| `spawn` | Create a worker. Needs a `label` and either `prompt`, `phase`, or both |
+| `message` | Send text to a worker, or broadcast with no target |
+| `status` | One worker's state |
+| `list` | All members of this swarm |
+| `summary` | Compact overview of the whole swarm |
+| `plan_status` | The shared plan, if one exists |
+| `await_members` | Block until workers finish, with a timeout |
+| `stop` | Stop a worker. `force` is required outside your own subtree |
+| `resume` | Resume a stopped worker |
+| `retry` | Retry a failed worker |
+| `list_models` | Model routes a worker could run on |
+| `list_swarms` | All swarms on this machine |
+
+Each `spawn` can carry `model` or `profile`, `spawn_mode`
+(`inline`, `headless`, `visible`, `auto`), `tldr`, `working_dir`, and `phase`.
+
+## Per-role models
+
+Five roles can run on a different model than the coordinator:
+
+| Role | Who it is |
+|------|-----------|
+| `swarm` | Spawned workers |
+| `review` | End-of-turn automatic review (`/autoreview`) |
+| `judge` | End-of-turn judging (`/autojudge`) |
+| `memory` | The memory extraction sidecar |
+| `ambient` | Ambient-mode sessions |
+
+```bash
+/agents                          # role picker
+/agents swarm                    # pick a model for workers
+/agents review                   # pick a model for review
+/agents swarm inherit            # use the coordinator's model
+/agents swarm default            # clear the override
+/agents global swarm <model>     # write the default for every session
+```
+
+Session overrides live in the session record; `global` writes
+`~/.rayu/config.toml`. The related config keys:
+
+```toml
+[agents]
+swarm_model = "claude-sonnet-4-6"   # worker default; unset means inherit
+swarm_effort = "low"                 # worker effort; unset means low
+swarm_root_effort = "low"            # coordinator effort while in swarm mode
+swarm_spawn_mode = "inline"          # inline | headless | visible | auto
+swarm_gallery_max_pct = 40           # inline gallery height cap (1-90)
+swarm_strip_layout = "vertical"      # vertical | horizontal
+```
+
+## Agent profiles
+
+A **profile** is a named model plus a note about when to use it. The coordinator
+reads the list and picks one per worker, so you can express "cheap model for
+mechanical edits, strong model for design work" once.
+
+```bash
+/agents profile                                  # list
+/agents profile add fast claude-haiku-4-5 --effort low \
+    "mechanical edits, renames, formatting"
+/agents profile add deep claude-opus-4-6 \
+    "architecture, cross-file refactors, hard debugging"
+/agents profile rm fast
+/agents global profile add fast claude-haiku-4-5 "mechanical edits"
+```
+
+Profiles declared without `global` belong to the current session. Globally they
+live in `~/.rayu/config.toml`:
+
+```toml
+[[agents.profiles]]
+name = "fast"
+model = "claude-haiku-4-5"
+effort = "low"
+description = "mechanical edits, renames, formatting"
+
+[[agents.profiles]]
+name = "deep"
+model = "claude-opus-4-6"
+description = "architecture, cross-file refactors, hard debugging"
+```
+
+Control how freely the coordinator hands out models:
+
+| Key | Default | Effect |
+|-----|---------|--------|
+| `swarm_model_selection` | `false` | Opt in to agent-chosen models, limited to the allowlist |
+| `swarm_model_allowlist` | empty | Exact model or route strings the agent may name |
+| `swarm_model_autoselect` | `true` | Let the coordinator pick from the live catalog when no strict allowlist exists |
+| `profile_setup_hint` | `true` | Show the one-time "set up profiles" hint |
+
+With `swarm_model_selection = false` and no allowlist, the coordinator can only
+choose a profile, not a raw model. That is a safe default: an agent cannot
+quietly route your work to an expensive model.
+
+## Steering a running swarm
+
+Ask in plain language and the coordinator uses the tool:
+
+- "How is the swarm doing?" → `summary` or `list`
+- "Tell the API worker to stop touching migrations" → `message`
+- "Stop the parser worker" → `stop`
+- "Wait for everything, then integrate" → `await_members`
+
+A worker that finishes reports back to its parent. If a mid-tree member leaves,
+its children are reparented to their grandparent rather than orphaned, so a crash
+does not strand work.
+
+## Worker lifecycle
+
+| State | Meaning |
 |-------|---------|
-| `tools` / `disallowedTools` | Allowlist (comma-separated) and denylist; omit `tools` for all tools |
-| `model` | Model id, or `inherit` for the main agent's model |
-| `effort` | `low`, `medium`, `high`, `max`, or a number |
-| `permissionMode` | Permission mode the subagent runs in |
-| `maxTurns` | Turn cap for one run |
-| `skills`, `initialPrompt`, `memory` | Preload skills, prepend first-turn text, enable persistent memory |
-| `background`, `isolation`, `mcpServers`, `hooks` | Always run in background, isolate in a worktree, add MCP servers or scoped hooks |
+| `spawned` | Session created, not ready yet |
+| `ready` | Lane received, waiting for work |
+| `running` | Executing a task or tool |
+| `blocked` | Cannot proceed: dependency, conflict, missing information |
+| `completed` | Lane done, waiting for more work |
+| `failed` | Unrecoverable error; needs a decision |
+| `stopped` | Shut down deliberately |
+| `crashed` | Exited without a clean shutdown |
 
-For a one-off agent without a file, pass JSON with
-`rayu --agents '{"reviewer": {"description": "Reviews diffs", "prompt": "You are a code reviewer"}}'`.
-`--agent <name>` runs the whole session as that agent.
+## Customising the coordinator's instructions
 
-## Per-agent models
+The swarm tool's description carries a **swarm prompt** that teaches the
+coordinator how to route work. Override it per project or globally:
 
-`/subagent_models` sets the model a subagent runs on, separately from the main
-agent — and it may be on a different provider:
+| File | Scope |
+|------|-------|
+| `./.rayu/swarm-prompt.md` | This project |
+| `~/.rayu/swarm-prompt.md` | Every project |
 
-| Invocation | Effect |
-|------------|--------|
-| `/subagent_models` | Choose the model for all agents |
-| `/subagent_models <agent>` | Override one agent |
-| `/subagent_models show` / `<agent> show` | Show the current choice |
-| `/subagent_models default` / `<agent> default` | Clear it |
+`/swarm-prompt` opens whichever one applies in your editor. Keep it short and
+concrete: which model for which kind of task, which folders are off limits, and
+how you want integration done.
 
-Choices persist in `~/.rayu/providers.json`. With nothing selected, an agent
-runs on the main agent's model; the first spawn may offer a picker.
-`RAYU_GENERAL_AGENT_MODEL` and `RAYU_PLAN_AGENT_MODEL` are environment overrides.
+## When not to use a swarm
 
-> **Note:** on Rayu-plan accounts `/subagent_models` is a paid feature. With
-> your own provider key it is available as configured.
+- A task that fits in one file. Coordinating costs more than the work.
+- Anything where two agents would edit the same region. Ownership conflicts are
+  real, and the coordinator's job is to prevent them, not to resolve them.
+- Work you cannot describe as separate lanes. If the plan is "figure it out as
+  you go", a single session with a todo list is better.
 
-## Orchestrator mode
+## Next
 
-`/orchestrator [task]` makes the main agent an **orchestrator**. It clarifies
-the goal, publishes a contract (goal, packets, file ownership, shared
-interfaces, checks), delegates implementation to parallel `general-purpose`
-workers, and integrates and verifies the result. It does not edit files itself.
-
-| Command | What it does |
-|---------|--------------|
-| `/orchestrator [task]` | Enter Orchestrator mode; the optional task seeds the run |
-| `/normal` | Exit Orchestrator mode, back to the normal flow |
-| `/orchestrator-status` | Show the run: packets, workers, checks |
-| `/orchestrator-status contract` | Print the contract the workers received |
-| `/orchestrator-status accept <id> [note]` | Keep a change flagged as a contract problem |
-| `/orchestrator-status diff <id>` | Show the change recorded for a problem |
-
-`/orchestrator` is included on **paid plans**. On Free it stays visible but
-refuses to start and asks you to upgrade; `/normal` and `/orchestrator-status`
-always work, and the status view is read-only and headless-safe.
-
-Orchestrator works best in a git repository, where packets can run in isolated
-worktrees and `/undo` can roll back; outside git, worktree packets are unavailable.
-
-Tune the run in `settings.json`:
-
-| Key (`orchestrator.*`) | Default | Effect |
-|------------------------|---------|--------|
-| `verificationGate` | `hard` | A run cannot report done while a required check fails (`soft` reports but does not hold) |
-| `maxRepairRounds` | `3` | Repair attempts after a failed verification |
-| `maxParallelWriters` | `4` | Implementation workers writing at once |
-| `checkCommands` | none | Extra commands every run must pass |
-
-## Deep planning & review
-
-Two commands borrow the multi-agent pattern without entering Orchestrator mode.
-Both run **locally on your provider**:
-
-- `/ultraplan [task]` — parallel exploration agents weigh approaches and produce
-  a step-by-step plan for approval. Planning only; it does not edit.
-- `/ultrareview [PR]` — parallel review agents over your branch diff (or a PR
-  number, via `gh`) verify candidate bugs and report a prioritized list. Read-only.
-
-Both spawn several agents, so they cost more than a single pass. Save them for
-high-stakes changes, not routine edits.
-
-## External agent CLIs
-
-`/agent` drives other coding agents — Codex, Claude Code, OpenCode, and ACP
-agents — as real processes beside Rayu. They must already be installed and
-authenticated by you; Rayu orchestrates them, it does not replace their login.
-
-| Subcommand | Purpose |
-|------------|---------|
-| `list` | Agents connected now (bare `/agent` defaults here) |
-| `discover` | What is installed or running, and what Rayu can adopt |
-| `start <provider>` | Launch one — `--cwd <path>`, `--model <m>`, `--worktree`, `--exclusive` |
-| `adopt <provider>` / `reconnect <id>` | Attach to one already running |
-| `send <id> <text>` / `steer <id> <text>` | Give work, or inject into the running turn |
-| `interrupt <id>` / `stop <id>` | Cancel a turn, or stop the agent (`--remove-worktree`) |
-| `inspect <id>` / `attach <id>` | Capability matrix; live terminal (needs tmux) |
-| `approvals`, `workspaces`, `conflicts`, `files`, `recover` | Approval queue, locations, overlapping edits, changed files, leftover agents |
-
-`attach` is unavailable on Windows. Their work appears in `/tasks`; most
-subcommands are scriptable, while TTY-only ones (`attach`, interactive
-`approvals`) report that they cannot run headless.
-
-## See also
-
-- [Slash commands](./07-slash-commands.md) — the full command list
-- [Permissions & plan mode](./23-permissions-and-plan-mode.md) — how subagent
-  tool calls are approved
-- [Sessions & checkpoints](./24-sessions-and-checkpoints.md) — worktrees and
-  rewinding a coordinated change
-- [Hooks](./29-hooks.md) — run commands at lifecycle points
-- [Headless & CI](./30-headless-and-ci.md) — running `/agent` and print mode
-  from scripts
+Next: [Hooks →](./29-hooks.md)

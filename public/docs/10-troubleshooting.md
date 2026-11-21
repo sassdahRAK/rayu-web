@@ -1,313 +1,208 @@
 # 10. Troubleshooting
 
-First stop for any runtime problem: run `/doctor` (or `rayu doctor` from the
-shell). It checks your installation, settings, and connectivity and reports
-what it finds.
+Start with these three, in this order. They answer most problems.
 
-## Installation problems
+```bash
+rayu version                 # what is installed
+rayu auth status             # is a credential configured
+rayu account status          # plan, credits, reset date
+```
+
+Inside a session, `/info` shows the running build, model, account and token
+counters, `/auth` shows auth state, and `/config` prints the active
+configuration.
+
+## Install and PATH problems
 
 ### `rayu: command not found` right after installing
 
-The `PATH` change the installer made only applies to **new** shells. Open a new
-terminal, or apply it to the current one:
+The installer adds `~/.local/bin` (macOS/Linux) or `%LOCALAPPDATA%\rayu\bin`
+(Windows) to `PATH`, but only for new shells. Either open a new terminal or
+apply it to the current one:
 
 ```bash
-export PATH="$HOME/.rayu/bin:$PATH"
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-On Windows, reopen PowerShell (the user `PATH` is read at process start).
+On Windows, reopen PowerShell; the user `PATH` is read at process start.
 
-### The installer says another `rayu` is earlier on my PATH
+### An older `rayu` still runs
 
-An older `npm install -g` copy is shadowing the new install, so `rayu` keeps
-launching the old one. Remove it:
+Something earlier on `PATH` is winning. Check:
 
 ```bash
-npm uninstall -g @rayu-dev/rayu-cli
-which -a rayu        # confirm only ~/.rayu/bin/rayu remains
+which -a rayu        # macOS / Linux
+where.exe rayu       # Windows
 ```
 
-### `npm install -g` fails (EACCES, node-gyp, sharp, prebuild)
+The v3 installer renames a shadowing npm install to `rayu-legacy`, but a manual
+install elsewhere can still be ahead of it. Remove or rename it, or move
+`~/.local/bin` ahead on `PATH`.
 
-Use the installer instead — it needs no npm, no global prefix write access and
-compiles nothing:
+### The legacy Node CLI opens instead of v3
 
-```bash
-curl -fsSL https://rayucode.com/install | bash
-```
-
-If you must use npm, point it at a prefix you own rather than using `sudo`:
+If you deliberately kept the old CLI, it is `rayu-legacy`, not `rayu`. Run
+`rayu-legacy` for the old one and `rayu` for v3. To upgrade fully:
 
 ```bash
-npm config set prefix ~/.npm-global
-export PATH="$HOME/.npm-global/bin:$PATH"
-npm install -g @rayu-dev/rayu-cli
+rayu update
 ```
 
 ### `checksum mismatch`
 
-The download was corrupted or tampered with, and **nothing was installed**.
-Retry; if it keeps happening on the same file, report it with the printed
-expected/actual hashes.
+The download was corrupted or tampered with and **nothing was installed**.
+Retry; if it repeats, report it with the hashes printed in the error.
 
-### Alpine / musl, or no prebuilt runtime for my platform
+## Authentication problems
 
-The installer detects musl and uses a musl Node build. If none exists for your
-architecture, install Node yourself and re-run:
+### "Rayu authentication is required"
 
-```bash
-apk add nodejs        # Alpine
-curl -fsSL https://rayucode.com/install | bash
-```
-
-### Start over
+You need a Rayu credential before any turn can run:
 
 ```bash
-curl -fsSL https://rayucode.com/install | bash -s -- --uninstall
-rm -rf ~/.rayu        # also drops settings and credentials
-curl -fsSL https://rayucode.com/install | bash
+rayu login --provider rayu          # browser sign-in
+export RAYU_API_KEY=rayu_sk_live_... # or an API key
 ```
 
-## API & provider errors
+### `/login` says you are already signed in but requests fail
 
-### API Error: 404
+The stored session is stale. Sign out and back in:
 
-**Cause:** the selected model isn't a chat model on that endpoint, or the model
-id is wrong. Specialized models (code completion, embedding, vision-only
-variants) can return 404 on a chat endpoint.
+```text
+/logout
+/login
+```
 
-**Fix:** switch to an instruction/chat model with `/model` (e.g.
-`meta/llama-3.3-70b-instruct`, `deepseek-chat`). You can also start with a
-known-good model for one run:
+v3 renews an expired token once automatically, so a 401 that persists means the
+refresh token itself is gone. `/logout` clears the stale state so `/login`
+starts fresh.
+
+### SSH or a container has no browser
 
 ```bash
-rayu --model meta/llama-3.3-70b-instruct
+rayu login --provider rayu --no-browser
 ```
 
-### API Error: 401 / 403 (bring-your-own-key provider)
+That prints a URL and a QR code instead of opening a browser. For fully scripted
+flows use `--print-auth-url` then `--callback-url` or `--auth-code`; `--json`
+makes the output machine-readable.
 
-**Cause:** missing, invalid, or expired API key for the active provider — or a
-model the provider does not grant your key access to.
+### "Other providers are disabled in this build"
 
-**Fix:** re-enter the key with `/connect`, then pick the model again with
-`/model`. `/status` shows which provider is active, so check it when a key you
-set doesn't seem to be reaching the endpoint.
+That is expected on a public release. See
+[Providers](./03-providers.md). The error text is literal:
 
-### 401 on Rayu-hosted models
+```text
+Other providers are disabled in this build (ENABLE_OTHER_PROVIDER=false).
+```
 
-**Cause:** your Rayu sign-in is stale or expired, or your plan no longer
-includes the model.
+## Model and credit problems
 
-**Fix:** run `/login` and complete the browser sign-in again. If you use a Rayu
-API key instead of an account sign-in, verify or regenerate that key on the
-dashboard's API-keys page.
+### A model is missing from `/model`
 
-### "Not logged in · Run /login"
+The catalog is live and scoped to your credential and plan. Run
+`/refresh-model-list`, then `/model` again. If it is still absent, your plan does
+not include it. See [Models](./04-models.md).
 
-**Cause:** nothing is configured for the active path — no Rayu account sign-in
-and no provider key.
+### "Insufficient credits" or a hard stop mid-turn
 
-**Fix:** run `/login` (Rayu account, hosted models on a plan), or `/connect`
-to enter a provider API key. `/status` shows which provider and key source are
-actually active.
+```bash
+rayu usage          # current period, remaining and used
+```
 
-### API Error: 429
+Check the reset date in `rayu account status`, or top up from the dashboard. See
+[Credits & limits](./19-credits-and-limits.md).
 
-**Cause:** provider rate limit / quota. Not a Rayu bug — the request reached the
-provider.
+### A turn stalls with no output
 
-**Fix:** wait and retry, slow down requests, or switch provider/model. On
-hosted plans a 429 means a plan pacing window (weekly / 5-hour) is full —
-see [Credits & Limits](./19-credits-and-limits.md).
+`[provider] stream_idle_timeout_secs` (default 180) aborts a request that
+receives no data. Raise it for models that think for a long time:
 
-### "API Error: Connection error."
+```toml
+[provider]
+stream_idle_timeout_secs = 600
+```
 
-**Cause:** the provider endpoint is unreachable — wrong base URL, no network,
-DNS failure, or a local server that isn't running.
+`Esc` cancels a stuck turn without losing the partial answer. `/fix` runs the
+recovery path when a session is in a bad state.
 
-**Fix:** check your network, then review the provider's base URL under
-**Provider setup** (or re-run `/connect`). For a local OpenAI-compatible server,
-confirm it is running and that the URL ends with the right path (usually `/v1`).
+## Terminal rendering problems
 
-## Model behaviour
+### `Shift+Enter` sends instead of adding a newline
 
-### Wrong context window
+Run `/terminal-setup` once. Until then, a trailing `\` followed by `Enter`
+inserts a newline in every terminal.
 
-**Cause:** the number shown comes from the model's advertised context window,
-and some entries report a different limit than the model actually supports.
+### Colors, emoji or block characters look wrong
 
-**Fix:** choose the matching model entry with `/model`; if the gauge is already
-near the limit, run `/compact` or start a new session so the conversation stays
-inside the real window.
+`/theme` previews themes, and `/colors` lets you set and score individual
+colors. If your terminal lacks truecolor, pick a 256-color theme.
 
-### `/model` or `/connect` doesn't open
+### Mouse wheel scrolls the terminal instead of the transcript
 
-**Cause:** when typing a slash command, sending the whole string at once can be
-treated as pasted text.
+Mouse capture is on by default and blocks native selection. `Alt+Y` toggles
+selection/copy mode; `[display] mouse_capture = false` turns it off permanently
+at the cost of wheel scrolling.
 
-**Fix:** type the command normally (key by key) and press Enter. Ensure you're at
-the prompt (past the trust dialog) first.
+Wide characters, emoji, and tmux are the usual causes of misaligned rows. Inside
+tmux, set `default-terminal "tmux-256color"` and enable RGB.
 
-### The model over-calls tools / loops on simple prompts
+## MCP problems
 
-**Cause:** weaker non-Claude models receive the full tool suite + system prompt
-and may call tools eagerly. In non-interactive `--print` mode without
-`--permission-mode bypassPermissions`, denied tools can cause retries.
+```bash
+rayu mcp list              # configured servers and auth state
+rayu mcp test <server>     # connect once and list tools
+rayu mcp login <server>    # OAuth for a remote server
+```
 
-**Fix:** for `--print` tool use, add `--permission-mode bypassPermissions` (sandbox
-only). Interactively, you'll get permission prompts you can decline. Prefer
-stronger instruct models for agentic tasks.
+If a server is not listed, it is not in `~/.rayu/mcp.json`, `./.mcp.json` or
+`./.rayu/mcp.json`, or it is disabled with `"enabled": false`. If its tools are
+missing in a session but the server is healthy, `/refresh-model-list` is not
+enough: restart the session; tool schemas are captured at session start. See
+[MCP servers](./27-mcp.md).
 
-### A reasoning model replies with empty/blank output
+## Hooks do not run
 
-**Cause:** reasoning models (`deepseek-reasoner`, Qwen/`gpt-oss`, o-series) spend
-output tokens on hidden reasoning first. With a small `max_tokens` they can hit
-the limit before producing the visible answer (`finish_reason: length`).
+Check `[hooks]` in `~/.rayu/config.toml`, then confirm the command is executable
+and prints nothing unexpected. A `pre_tool` hook that exits `2` blocks the tool
+on purpose; any other non-zero exit fails open. See [Hooks](./29-hooks.md).
 
-**Fix:** allow more output budget (the on-screen thinking confirms it's working).
-OpenAI `o1`/`o3`/`o4`/`gpt-5` token/temperature params are handled automatically.
+## Sessions
 
-### Images aren't recognized
+### Resuming the wrong session, or "no session found"
 
-**Cause:** the selected model isn't a vision model — only vision models can read
-images (pasted or returned by tools).
+```bash
+rayu --resume                 # picker
+rayu --resume <id>            # specific session
+```
 
-**Fix:** switch to a vision model with `/model`, e.g.
-`meta/llama-3.2-11b-vision-instruct` (NVIDIA) or
-`Qwen/Qwen3-VL-30B-A3B-Instruct-FP8` (Doubleword).
+Sessions are stored per project under `~/.rayu/sessions`, keyed by the working
+directory. Resuming from a different directory will not find the session; use
+the picker, which searches across projects, or `rayu session rename` to give a
+session a memorable name. See
+[Sessions & checkpoints](./24-sessions-and-checkpoints.md).
 
-## MCP servers
+### The server will not reload
 
-### An MCP server won't start, or its tools don't appear
+```bash
+rayu server reload            # graceful, preserves sessions
+rayu server reload --force    # reload even if already current
+rayu server stop --force      # only for a wedged daemon
+```
 
-**Cause:** the server command failed to launch (bad path, missing runtime,
-crashed on startup), or a project-scoped server declared in `.mcp.json` has not
-been approved yet.
+`stop` drops in-flight sessions, which is why it requires `--force`.
 
-**Fix:** run `/mcp` to see each server's status, then enable it with
-`/mcp enable <server>`. Run the configured command by hand to see its error
-output. If `.mcp.json` changed and the approval choices are stale, run
-`rayu mcp reset-project-choices`. Tools are exposed as `mcp__<server>__<tool>`.
+## Getting more information
 
-See [MCP servers](./27-mcp.md) for setup, scopes and approval details.
+```bash
+rayu --trace run "..."                  # tool I/O and token usage on stderr
+rayu auth doctor                        # auth diagnosis
+rayu provider-doctor rayu --tier full   # strict end-to-end checkpoints
+rayu support                            # email support, diagnostics prefilled
+```
 
-## VS Code extension (RayuCode)
+`/support` (in a session) collects version, model, auth state and recent errors
+so a bug report does not need a back-and-forth. `/feedback` sends a bug report or
+idea without leaving the terminal.
 
-### The panel stays empty / tells me to trust the workspace
-
-**Cause:** the extension runs commands and edits files, so VS Code's workspace
-trust is a hard gate; the panel stays disabled in Restricted Mode.
-
-**Fix:** click **Trust Workspace** on the prompt (or run
-*Workspaces: Trust Workspace* from the Command Palette). The panel loads once
-the folder is trusted.
-
-### Sign-in never completes (the browser opens but nothing happens)
-
-**Cause:** the browser sign-in callback can't reach the machine running the
-extension. This commonly happens when VS Code runs remotely (Remote-SSH, WSL,
-containers).
-
-**Fix:**
-- Remote-SSH: account sign-in is **not supported** there. In the remote terminal
-  run `/connect` and configure an API key instead.
-- WSL/containers on your own machine: confirm the forwarded port under *Ports*
-  in the panel. If the page still never completes, switch to `/connect` with an
-  API key.
-
-### The editor reloads or the panel dies during long sessions
-
-**Cause:** a very large conversation can exhaust the memory the background
-engine is allowed to use.
-
-**Fix:** run `/compact` or start a new session to shrink the context. The
-extension restarts the engine automatically after an unexpected stop, so a
-reload usually recovers the session.
-
-## IDE connection
-
-### `/ide` in the terminal doesn't connect
-
-**Cause:** no running editor with the Rayu extension was detected, or the
-terminal can't reach it. Only one Rayu instance can be connected to VS Code at
-a time.
-
-**Fix:** open the project folder in VS Code, Cursor, Windsurf, or a JetBrains
-IDE with the Rayu extension installed, then run `/ide` (or start Rayu with
-`--ide` to auto-connect). If a second Rayu session already holds the connection,
-disconnect that one first.
-
-See [IDE & terminals](./31-ide-and-terminals.md) for detection and
-`/terminal-setup` details.
-
----
-
-## Telegram
-
-### I send messages from Telegram but nothing happens
-
-**Cause:** a link record exists, but no running session is listening for it.
-This happens when the session the chat was attached to has closed and nothing
-else has picked the link up. The editor's Telegram card shows this as
-**"Telegram is linked — not listening"** (as opposed to "Telegram is connected").
-
-**Fix:**
-- In the editor, open **Settings → Integrations → Telegram** and click
-  **Drive this conversation** to attach the conversation on screen.
-- Or reopen the session the chat was last attached to — it reconnects
-  automatically. If that session is gone, the next editor conversation you open
-  picks the link up on its own.
-- In the terminal, run `/telegram-bot` to see the link state, or send
-  `/sessions` + `/switch <n>` from the chat once a session is listening.
-
-See [Telegram bot](./16-telegram.md) for the full connection and recovery flow.
-
-### The pairing code expired / "Invalid or expired token"
-
-**Cause:** pairing codes are single-use and live for 10 minutes. An old QR, a
-reused code, or a typo all fail this way.
-
-**Fix:** start a fresh pairing — `/telegram-bot` in the CLI, or **Generate QR**
-in the editor's Telegram card — and press **Start** in Telegram right away.
-
-### The shared bot says "sign in first"
-
-**Cause:** the Rayu shared bot is managed by your Rayu account, so hosted mode
-needs a signed-in session.
-
-**Fix:** run `/login` (CLI) or use **Sign In** in the editor, then pair again.
-Alternatively use your own @BotFather bot, which needs no Rayu sign-in.
-
-### Telegram drives the wrong session
-
-**Cause:** one chat drives exactly one session; with several open, the attached
-one may not be the session you are looking at.
-
-**Fix:** send `/sessions` from the chat to open the session picker, then tap the
-right session (or use `/switch <n>`). `/status` shows which session is currently
-attached.
-
-### The editor shows "not connected" right after updating, but the CLI is connected
-
-**Cause:** installing an update replaces the extension files, but it does **not**
-restart the sessions already running — the open editor engines and any running
-CLI keep using the old code until they restart. The Telegram connection is also
-machine-wide and shared across Rayu accounts, so a stale process can leave the
-shared link record out of sync.
-
-**Fix, in order:**
-1. Reload the VS Code window — Command Palette → **Developer: Reload Window** —
-   so the editor starts engines from the new build.
-2. Restart the CLI (stop and relaunch it; a `bun run` dev CLI picks up changes on
-   restart).
-3. Run `/telegram-bot` once in the CLI to reconnect. If the link already exists on
-   the server this is instant, and it re-syncs the shared record so the editor
-   shows connected too.
-
-See [Telegram bot](./16-telegram.md) for how the machine-wide link works across
-different Rayu accounts.
-
----
-
-Still stuck? Run `/doctor` and report the on-screen error, the command you ran,
-and what you expected to happen: `/feedback` sends it to the team.
+Next: [Documentation home →](./README.md)

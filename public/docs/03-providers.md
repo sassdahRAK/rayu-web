@@ -1,183 +1,183 @@
 # 3. Providers
 
-A **provider** is where your model requests actually go. Rayu supports two
-ways to work:
+A **provider** is where model requests actually go. RayuCode v3 supports two
+credential shapes, but the shipped public build enables only the first.
 
-- **Rayu hosted** — Rayu's curated model catalog, billed to your plan or
-  credits. Sign in and it activates itself: no API keys at all. This is the
-  default path (see [Quickstart](./02-quickstart.md)).
-- **Bring your own key (BYOK)** — connect any of ~30 built-in providers (or
-  your own endpoint) with your API key or an OAuth sign-in. Requests go
-  **directly to that provider**, and you pay the provider — Rayu never sees
-  your key usage.
+| Build | Providers | Credentials |
+|-------|-----------|-------------|
+| Public release (default) | **Rayu only** | Rayu account session, or a Rayu API key |
+| `ENABLE_OTHER_PROVIDER=true` | Rayu + third-party | The above, plus provider keys and OAuth subscriptions |
 
-Both can be configured side by side, and you switch freely with `/model`.
+Check which one you have:
 
-## Rayu hosted
-
-The **Rayu (hosted)** provider is not connected with `/connect` — it registers
-itself when you sign in:
-
-- `/login` stores your account session securely on your machine.
-- If your plan includes hosted models, the provider is activated automatically
-  and hosted models appear pinned at the top of `/model`. Requests are
-  authenticated with your account and served by Rayu using its own provider
-  accounts.
-- The model list, display names and context windows come live from Rayu's
-  catalog — a newly added model shows up with no CLI update. Pricing follows
-  your plan; see [Subscription plans](./18-subscription-plans.md) and
-  [Credits and limits](./19-credits-and-limits.md).
-- On the Free plan the hosted provider is visible but its models are gated —
-  using one shows an upgrade prompt.
-
-### Using a Rayu API key in the CLI (instead of a login)
-
-This section is about signing the **CLI** in. To call Rayu models from your own
-code instead, see [API keys and the Rayu API](./15-api-keys.md) — same key, but
-a different base URL and request shape.
-
-For headless or CI use you can skip the browser sign-in and paste a Rayu **API
-key** (created at `rayucode.com/dashboard/api-keys`):
-
-- First run: choose **"Use a Rayu API key"**.
-- Later: `/connect` → **"Rayu — hosted models (rayucode.com API key)"**.
-- Or set `RAYU_API_KEY` in your environment — Rayu imports it at startup.
-
-The key reaches the same hosted catalog (native thinking included) with no
-account session. A Rayu login and a Rayu API key are either-or credentials:
-signing in with `/login` removes a previously stored key, so exactly one
-Rayu credential is in use.
-
-## Connecting a provider with `/connect`
-
-In an interactive session:
-
-```text
-/connect
+```bash
+rayu provider list
 ```
 
-1. **Pick a provider** from the built-in list (the two localhost options are
-   grouped under **"Localhost (Ollama / custom OpenAI-compatible endpoint)"**).
-2. **Enter the credential** — usually paste an API key; some providers sign you
-   in through the browser instead (Claude subscription, Vertex, Login with
-   Gemini, Copilot, Kiro). Bedrock also asks for a region, Azure for the
-   resource, custom/local for a base URL.
-3. Rayu **fetches the provider's model catalog** and opens the model picker so
-   you can choose immediately.
+A public build prints a single row:
 
-Rayu remembers the provider for future sessions and makes it the active one.
+```text
+rayu	Rayu	Rayu hosted models with live catalog
+```
 
-## Built-in providers
+## Rayu hosted models
 
-### Anthropic & Claude subscription
+Rayu's catalog is served by Rayu's gateway and billed to your plan credits. It
+is not "connect a provider": the provider registers itself as soon as you have a
+Rayu credential.
 
-| Id | What it is | Credential |
-|----|-----------|------------|
-| `anthropic` | First-party Claude API (console.anthropic.com key). Native thinking and the full context window, sent directly to api.anthropic.com. | `ANTHROPIC_API_KEY` |
-| `claude-subscription` | **Login with Claude** — sign in with your paid claude.ai Pro / Max plan (OAuth in the browser). Anthropic bills the subscription directly. The token is kept in secure storage. | browser sign-in |
+Sign in with an account session:
 
-### OpenAI-compatible endpoints
+```bash
+rayu login --provider rayu
+```
 
-Paste the key, pick a model — everything below speaks OpenAI's
-`/v1/chat/completions`, so the list is uniform:
+or set an API key:
 
-| Id | Provider | Base URL | Env var(s) |
-|----|----------|----------|------------|
-| `openai` | OpenAI | `https://api.openai.com/v1` | `OPENAI_API_KEY` |
-| `nvidia` | NVIDIA NIM | `https://integrate.api.nvidia.com/v1` | `NVIDIA_API_KEY` |
-| `deepseek` | DeepSeek | `https://api.deepseek.com/v1` | `DEEPSEEK_API_KEY` |
-| `kimi-moonshot` | Kimi / Moonshot | `https://api.moonshot.ai/v1` | `KIMI_API_KEY`, `MOONSHOT_API_KEY` |
-| `kimi-for-code` | Kimi for Code | `https://api.kimi.com/coding/v1` | `KIMI_FOR_CODE_API_KEY` |
-| `glm` | GLM — Z.ai (GLM-5.2 1M ctx, native thinking) | `https://api.z.ai/api/paas/v4` | `ZAI_API_KEY`, `ZHIPUAI_API_KEY`, `GLM_API_KEY` |
-| `minimax` | MiniMax (M3 1M ctx, native thinking) | `https://api.minimax.io/v1` | `MINIMAX_API_KEY` |
-| `doubleword` | Doubleword | `https://api.doubleword.ai/v1` | `DOUBLE_WORD_API_KEY`, `DOUBLEWORD_API_KEY` |
-| `fugu` | Fugu — Sakana AI multi-agent system | `https://api.sakana.ai/v1` | `SAKANA_API_KEY` |
-| `xai` | xAI / Grok | `https://api.x.ai/v1` | `XAI_API_KEY` |
-| `groq` | Groq | `https://api.groq.com/openai/v1` | `GROQ_API_KEY` |
-| `fireworks` | Fireworks AI | `https://api.fireworks.ai/inference/v1` | `FIREWORKS_API_KEY` |
-| `togetherai` | Together AI | `https://api.together.xyz/v1` | `TOGETHER_API_KEY`, `TOGETHERAI_API_KEY` |
-| `cerebras` | Cerebras | `https://api.cerebras.ai/v1` | `CEREBRAS_API_KEY` |
-| `baseten` | Baseten | `https://inference.baseten.co/v1` | `BASETEN_API_KEY` |
-| `deepinfra` | DeepInfra | `https://api.deepinfra.com/v1/openai` | `DEEPINFRA_API_KEY` |
-| `huggingface` | Hugging Face Inference Providers | `https://router.huggingface.co/v1` | `HF_TOKEN`, `HUGGINGFACE_API_KEY`, `HUGGING_FACE_HUB_TOKEN` |
-| `gemini` | Google Gemini API key (its OpenAI-compatible surface) | `https://generativelanguage.googleapis.com/v1beta/openai` | `GEMINI_API_KEY`, `GOOGLE_API_KEY` |
-| `ollama` | Ollama on your machine — no key needed; respects `OLLAMA_HOST` | `http://localhost:11434/v1` | — |
-| `local` | Any other OpenAI-compatible server (vLLM, LM Studio, …) — you enter the base URL | *(you enter it)* | — |
+```bash
+export RAYU_API_KEY=rayu_sk_live_...
+```
 
-### Anthropic-compatible endpoints
+Both reach the same catalog. A Rayu API key and an account session are
+either-or; `/logout` and a fresh `/login` replace one with the other.
 
-These providers speak Anthropic's Messages API natively, so thinking, tools and
-prompt caching map 1:1:
+What you get:
 
-| Id | Provider | Base URL | Env var(s) |
-|----|----------|----------|------------|
-| `longcat` | LongCat — Meituan (LongCat-2.0, 1M ctx) | `https://api.longcat.chat/anthropic` | `LONGCAT_API_KEY` |
-| `ollama-cloud` | Ollama Cloud — ollama.com hosted models (live account model list, `:cloud` tags) | `https://ollama.com` | `OLLAMA_CLOUD_API_KEY` |
+- The model list, labels, context windows and capabilities come live from Rayu,
+  so a newly added model appears without a `rayu` update. See
+  [Models](./04-models.md).
+- Usage is metered in credits against your plan. See
+  [Credits & limits](./19-credits-and-limits.md).
+- The catalog your credential may use is narrowed by the plan and, for API
+  keys, by the key's own allowlist.
 
-**Multiple keys, one provider:** `nvidia`, `openrouter` and `ollama-cloud` let
-you store several API keys and rotate to the next one automatically when a
-rate-limit error hits (paid plans).
+### Where the credential lives
 
-### Google — three ways
+| Credential | Location |
+|------------|----------|
+| Account session | `~/.rayu/rayu-auth.json` (refresh handled automatically) |
+| API key from the environment | `RAYU_API_KEY` |
+| API key stored by the CLI | `~/.rayu/providers.json` (`rayu.apiKey`) or `~/.config/rayucode/rayu.env` |
 
-| Id | Auth | Best for |
-|----|------|----------|
-| `gemini` | Gemini API key (OpenAI-compatible surface, table above) | simplicity |
-| `gemini-vertex` | Google OAuth / Application Default Credentials, scoped to your GCP **project + region** | heavy use — quota lives on your project |
-| `gemini-login` | Browser sign-in with a Google account (Code Assist backend, like the Gemini CLI) | free/consumer quota with zero setup |
+Nothing is written to a system-level store, and no provider secret is ever
+attached to a dashboard or API request.
 
-For `gemini-vertex`, `/connect` detects ADC (e.g. from `gcloud auth
-application-default login`) or runs a browser sign-in, then confirms the
-project and region and fetches the catalog. The project needs the Vertex AI
-API enabled, billing active, and the `roles/aiplatform.user` role — Rayu
-surfaces exactly that when the API returns `403 PERMISSION_DENIED`.
+## Choosing a model
 
-### Cloud platforms
+```text
+/model
+```
 
-| Id | What it is | Credential |
-|----|-----------|------------|
-| `bedrock` | AWS Bedrock — one entry serves the whole catalog: Claude over the Anthropic Messages API, open-weight models (gpt-oss, Qwen, Kimi, …) over the OpenAI-compatible bedrock-mantle endpoint. Region-scoped (picker offers 10 common regions; default `us-east-1`); models fetched live. | `AWS_BEARER_TOKEN_BEDROCK` (Bedrock API key / bearer token) |
-| `azure` | Microsoft Azure — one resource serves Claude deployments (Anthropic Messages) and Azure OpenAI deployments (Responses API). The endpoint is derived from the resource name you enter; deployments fetched live. | `ANTHROPIC_FOUNDRY_API_KEY`, `AZURE_OPENAI_API_KEY` |
-| `copilot` | GitHub Copilot — uses the models in your Copilot subscription (Claude, GPT, Gemini, …). No key to paste: a GitHub device-flow sign-in exchanges for a short-lived Copilot token that auto-refreshes. | GitHub browser sign-in |
-| `kiro` | Kiro — Claude models via the AWS CodeWhisperer backend. | `ksk_…` API key (`KIRO_API_KEY`) or an existing `kiro-cli` login / browser sign-in |
+The picker aggregates everything the credential can use. Type to filter against
+model ids, `↑`/`↓` to move, `Enter` to select, `Esc` to cancel. Selecting a
+model persists across restarts.
 
-### Aggregators & custom
+```bash
+rayu model list                    # ids you can pass to --model
+rayu --model deepseek-v4.1-flash-cloud
+```
 
-| Id | What it is | Env var(s) |
-|----|-----------|------------|
-| `openrouter` | OpenRouter — one key, hundreds of models; multi-key rotation supported | `OPENROUTER_API_KEY` |
-| `custom` | Your own provider: give it a name, **pick the API format** its endpoint speaks (OpenAI Chat, OpenAI Responses, or Anthropic Messages), enter base URL, key and model ids, and declare thinking/image support so Rayu never sends parameters the endpoint would reject | — |
+```text
+/model deepseek-v4.1-flash-cloud   # set directly
+/model                             # open the picker
+```
 
-## Provider keys from the environment (headless / CI)
+`Shift+Tab` cycles your favorites without opening the picker. `Ctrl+N` toggles a
+favorite and `Ctrl+O` sets the default while the picker is open.
 
-**Auto-import.** On startup Rayu reads the environment and a project-local
-`.env` file and imports any known provider key, so providers you already have
-keys for are ready without running `/connect`. The first imported provider
-becomes active if none is set yet. Example `.env`:
+## Reasoning effort and speed
+
+Effort changes how much reasoning budget a model spends. It is per session and
+persisted in `[provider]` for OpenAI/Anthropic-shaped models when you set it on
+the command line.
+
+```text
+/effort low
+/effort medium
+/effort high
+/effort max
+```
+
+Valid levels are `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` and
+`swarm`. `Alt+Left`/`Alt+Right` (or `Option` on macOS) cycle effort without
+typing. `/fast` toggles fast mode where the provider supports a priority tier.
+
+## Diagnosing a credential
+
+```bash
+rayu auth status                  # what is configured
+rayu account status               # email, plan, credits, reset date
+rayu auth doctor                  # auth problems and next steps
+rayu auth-test                    # full end-to-end probe + smoke turn
+rayu usage                        # live plan/credit usage
+```
+
+Inside a session the equivalents are `/auth`, `/account rayu status`, and
+`/usage`.
+
+If a request fails with `401`, Rayu renews the session once and replays it. If
+the refresh token itself is dead, the stale session is cleared so `/login` opens
+instead of claiming you are already signed in.
+
+## Bring-your-own-key builds
+
+A source build with `ENABLE_OTHER_PROVIDER=true` adds third-party providers.
+Everything below applies **only** to those builds; on a public release the
+commands answer with "Other providers are disabled in this build".
+
+```bash
+rayu login claude                 # Anthropic (OAuth or API key)
+rayu login openai                 # OpenAI
+rayu login gemini                 # Google
+rayu login deepseek               # DeepSeek
+rayu provider list                # every enabled provider id
+```
+
+Provider ids accepted by `--provider` in such a build include `rayu`, `claude`,
+`anthropic-api`, `openai`, `openai-api`, `openrouter`, `bedrock`, `azure`,
+`opencode`, `opencode-go`, `zai`, `kimi`, `302ai`, `baseten`, `conifer`,
+`cortecs`, `comtegra`, `deepseek`, `fpt`, `firmware`, `hugging-face`,
+`moonshot-ai`, `nebius`, `scaleway`, `stackit`, `groq`, `mistral`, `perplexity`,
+`together-ai`, `deepinfra`, `fireworks`, `novita`, `minimax`, `xai`,
+`grok-build`, `nvidia-nim`, `xiaomi-mimo`, `meta-muse`, `muse-subscription`,
+`celeris`, `venice`, `yolo-auto`, `lmstudio`, `ollama`, `chutes`, `cerebras`,
+`belvedir`, `orcarouter`, `alibaba-coding-plan`, `openai-compatible`, `cursor`,
+`copilot`, `gemini`, `gemini-api`, `antigravity`, `google`.
+
+### Provider keys from the environment
+
+Keys found in the environment or a `.env`-style provider env file are picked up
+automatically:
 
 ```env
 ANTHROPIC_API_KEY=sk-ant-xxxxx
+OPENAI_API_KEY=sk-xxxxx
 DEEPSEEK_API_KEY=sk-xxxxx
-NVIDIA_API_KEY=nvapi-xxxxx
-AWS_BEARER_TOKEN_BEDROCK=aws-xxxxx
+GEMINI_API_KEY=xxxxx
 ```
 
-The per-provider env names are in the tables above — this section is the
-reference for them. For the Rayu hosted catalog, use `RAYU_API_KEY`. See
-[Configuration](./05-configuration.md) for the rest of Rayu's settings.
+Provider env files live in `~/.config/rayucode/<provider>.env`
+(`anthropic.env`, `openai.env`, `deepseek.env`, `gemini.env`, …). `rayu login
+<provider> --api-key-stdin` writes them with owner-only permissions.
 
-## Switching providers and models
+### Custom OpenAI-compatible endpoints
 
-- `/connect` — add or reconfigure a provider, then pick its model.
-- `/model` — switch models across **all** connected providers; choosing a model
-  that belongs to another provider switches the active provider automatically.
-- `/status` — see the active provider and model.
+```bash
+rayu provider add my-gateway \
+  --base-url https://llm.example.com/v1 \
+  -m qwen3-coder \
+  --api-key-env MY_GATEWAY_API_KEY \
+  --set-default
+```
 
-## Security
+That writes a `[providers.my-gateway]` entry into `~/.rayu/config.toml`, and the
+profile is then usable with `--provider-profile my-gateway`.
 
-- API keys are stored securely on your machine. A provider's credential is only
-  ever sent to that provider's configured host; keys are never logged or echoed.
-- OAuth tokens (Claude subscription, Gemini, Copilot) are refreshed
-  automatically and stored securely.
+### Security
+
+- A provider credential is only ever sent to that provider's configured host.
+- Keys are never logged and never echoed back to the terminal.
+- OAuth tokens refresh automatically and are stored under `~/.rayu` or the
+  provider env directory, not in a project.
 
 Next: [Models →](./04-models.md)

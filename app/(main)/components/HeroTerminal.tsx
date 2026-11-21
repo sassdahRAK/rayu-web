@@ -47,9 +47,9 @@ function pickResponse(input: string): { text: string; toolCalls?: ToolCall[] } {
   if (s === '/help' || s === 'help')
     return { text: '/fix  /build  /test  /list\nOr describe your task naturally.' }
   if (s === '/model' || s === 'model')
-    return { text: 'Model: claude-sonnet-4-6\nRun /connect to switch providers.' }
-  if (s === '/connect')
-    return { text: 'Run  $ rayu /connect  then paste your API key.' }
+    return { text: 'Model: rayu-5-pro\nRun /model to pick another, or /effort to change reasoning depth.' }
+  if (s === '/login' || s === '/connect')
+    return { text: 'Sign in to Rayu, or set RAYU_API_KEY. Then run /model to choose one.' }
   if (s === '/clear') return { text: '__CLEAR__' }
   if (s.includes('fix') || s.includes('bug') || s.includes('error'))
     return {
@@ -423,7 +423,7 @@ export default function HeroTerminal() {
                 onChange={e => { setUserActive(true); setInput(e.target.value) }}
                 onKeyDown={handleKeyDown}
                 onFocus={() => setUserActive(true)}
-                placeholder={busy ? '' : userActive ? 'Try: fix the bug, /help, /model, /connect...' : ''}
+                placeholder={busy ? '' : userActive ? 'Try: fix the bug, /help, /model, /run...' : ''}
                 className="flex-1 bg-transparent border-none text-white font-mono text-xs sm:text-sm p-0 outline-none placeholder:text-slate-600"
                 style={{ caretColor: userActive ? 'var(--green)' : 'transparent' }}
               />

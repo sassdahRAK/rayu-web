@@ -1,225 +1,190 @@
 # 16. Telegram bot
 
-Drive your Rayu sessions from Telegram: send prompts from your phone, watch the
-answer stream back live, and approve tool executions without touching your
-computer. The same link works for the terminal CLI and the
-[RayuCode VS Code extension](./17-vscode-extension.md) — they share one engine
-and one Telegram link.
+Drive a Rayu session from your phone. Send a prompt from Telegram, watch the
+answer stream back, approve the tools the agent wants to run, and answer its
+questions without walking back to your desk.
+
+v3 pairs one **private Telegram chat** with the shared **daemon** on your machine.
+Whatever the chat drives is a real session on that machine, with the same tools
+and the same files.
 
 > **Plan access:** the Telegram bot is included on paid plans (Basic and up).
-> See [Subscription plans](./18-subscription-plans.md) → "Feature access by plan".
+> See [Subscription plans](./18-subscription-plans.md).
 
-## What you can do from the chat
+## How it works
 
-- **Send prompts** — plain text becomes a new turn in the attached session.
-- **Watch responses stream** — the reply appears as one message that updates
-  live, then finishes with a summary of the tools used.
-- **Approve or deny tools** — file writes and shell commands arrive as cards
-  with inline buttons, mirroring the permission prompt on your machine.
-- **Answer questions and approve plans** — interactive question cards and plan
-  approval work the same way as in the terminal.
-- **Send photos** — images are delivered to the session as visual context.
-- **Stop a turn** — tap the ⛔ Stop button on a running reply, or send
-  `/interrupt`.
+- The Rayu **daemon** polls Telegram. There is no separate bridge process to keep
+  running, and no port to open.
+- A link belongs to a **machine**, not to a session. From the chat, `/sessions`
+  attaches it to whichever session you pick.
+- Only the linked private chat is answered. Messages from every other chat,
+  group, or bot are ignored.
+- Every tool call the agent wants to make while driven from Telegram is
+  **approved from the chat first**. The chat is the approval surface in that
+  mode, which is why it must stay private.
 
-## Connect from the CLI
+## Pair it
 
-Run `/telegram-bot` in any session and choose how to connect:
+Start the daemon first by running `rayu` normally, then:
 
-### Option 1 — Rayu shared bot (recommended)
+```bash
+rayu telegram link
+```
 
-No bot to create. Rayu runs the bot for you:
+The command prints a `https://t.me/<bot>?start=<code>` link, and a QR code when
+stdout is a terminal. Open the link on your phone and tap **Start**. The message
+it sends carries a single-use code, valid ten minutes, accepted only in a private
+chat. When pairing succeeds the terminal prints the bot username.
 
-1. Sign in first (`/login`) — the shared bot is managed by your Rayu account.
-2. Run `/telegram-bot` and pick the shared bot (the default).
-3. Scan the QR code with your phone, or open the deep link it shows.
-4. Telegram opens the bot with a pairing code — press **Start** (it sends
-   `/start <code>`).
-5. The terminal confirms the link. Send any message to drive the session.
+Pairing needs the shared daemon socket, so it refuses to run under a custom
+`--socket`.
 
-### Option 2 — your own bot (BYO)
+### Use your own bot
 
-Peer-to-peer: messages go straight between your bot and your machine, with no
-middleman.
+If you would rather not route through the shared bot, create a bot with
+**@BotFather** and pass the token:
 
-1. In Telegram, message **@BotFather**, send `/newbot`, and copy the token.
-2. Run `/telegram-bot`, press **b** to choose your own bot, and paste the token.
-   Rayu verifies it with Telegram before saving.
-3. Open the `https://t.me/<your-bot>?start=…` link shown (or scan its QR).
-4. Press **Start** in Telegram. The terminal confirms the link.
+```bash
+rayu telegram link --botfather
+```
 
-Pairing codes are **single-use, valid for 10 minutes, and work only in private
-chats** — a group cannot pair with your machine.
+The token is read from a masked prompt when stdin is a terminal, otherwise from
+stdin, so it works in a script:
 
-## Connect from the VS Code extension
+```bash
+printf '%s' "$BOTFATHER_TOKEN" | rayu telegram link --botfather
+```
 
-1. Open the RayuCode panel → **Settings** → **Integrations** → **Telegram**.
-2. Choose **Rayu shared bot** (requires a signed-in Rayu account) and click
-   **Generate QR**, or choose **Your own bot token** and paste it.
-3. Scan the QR / open the deep link and press **Start** in Telegram.
-4. The card flips to connected and the conversation on screen attaches to the
-   chat. A turn already running is never interrupted — the attach happens after
-   it finishes.
+Rayu validates the token with Telegram, registers the bot command menu, and then
+walks through the same pairing link. The token never leaves your machine except
+to Telegram's API.
 
-The BYO token is write-only: it is verified, saved to your local config, and
-never shown again in the panel.
+If a link already exists, the command stops and tells you to disconnect first.
+Use `--replace-existing` to swap a hosted link in place.
 
-## Commands you can send from Telegram
+## Commands in the chat
 
-These commands are built into the bridge and always work from the chat:
+These are handled by the bridge itself, so they work even when no session is
+attached:
 
 | Command | Does |
-|---|---|
-| `/interrupt` | Stop the running turn immediately (like pressing Esc). Aliases: `/cancel`, `/esc`, `/abort`. |
-| `/sessions` | Open the session picker — a card listing every open session with a tap-to-switch button. |
-| `/switch` | Open the same session picker. `/switch <n>` still switches directly by number. |
-| `/status` | Show which session Telegram is currently driving. |
-| `/model` | Open the model picker — a card listing models ten at a time; tap one to switch. `/model <name>` still sets it directly. |
-| `/connect` | Connect a provider and select a model, step by step. |
-| `/provider` | List configured providers. |
-| `/disconnect` | Unlink this chat from your machine (also `/stop`). |
+|---------|------|
+| `/sessions` | Session picker: a card with one button per open session (aliases `/session`, `/switch` with no argument) |
+| `/switch <n>` | Attach the chat to the numbered session |
+| `/status` | Which session this chat is driving, and whether the daemon is up |
+| `/model` | Model picker, ten models per page, current one marked |
+| `/model <name>` | Set the model directly |
+| `/provider` | Browse models grouped by provider |
+| `/connect` | Reminder to run `rayu login` on the host. Credentials are never accepted in Telegram |
+| `/interrupt` | Cancel the current turn (alias `/cancel`) |
+| `/answer <text>` | Reply to a pending question from the agent |
+| `/stop` | Disconnect Telegram from this machine (aliases `/disconnect`, `/disconnect-telegram`) |
+| `/uninstall` | Uninstall the managed CLI, when remote uninstall is enabled |
+| `/help` | The list above |
 
-Any other [slash command](./07-slash-commands.md) that can run without the
-terminal UI is forwarded to the attached session. Commands that render
-interactive terminal UI (pickers, dialogs), commands that declare they need an
-interactive session, and the sensitive `/logout` are refused on purpose —
-along with `/telegram-remote-uninstall`, which must stay terminal-only.
+Anything else that starts with `/` is **not** forwarded. The bridge answers
+"Unknown command" and asks you to use `/help`, so a stray `/mcp` in the chat
+cannot silently reconfigure a session.
 
-## Multiple sessions
+## Sessions
 
-One chat drives **exactly one session at a time**. With several sessions open
-(terminals, editor conversations), send `/sessions` (or `/switch`) to open the
-**session picker**:
+One chat drives one session at a time. Send `/sessions` to see the open ones:
 
-- A single card lists every open session with its name, folder, and status
-  (⚙️ busy, ⏳ waiting, 💤 idle). The session you are currently driving is marked
-  ➡️ **attached**.
-- **Tap a session's button to switch** — the chat immediately starts driving it,
-  and the card is replaced by a confirmation. No need to type a number.
-- **🔄 Refresh** re-reads the list in place (sessions opened or closed since you
-  looked); **✖️ Close** dismisses the card.
-- Sessions with no local IPC listener are listed but have no button — they can't
-  be driven from Telegram (they're still usable at their own terminal).
+- Each card shows the session name, folder, and whether it is busy, waiting, or
+  idle.
+- The session currently attached is marked.
+- Tap a button to switch. The chat starts driving it immediately.
+- With exactly one session open, it is attached automatically.
+- The chosen session is remembered, so reopening the link does not require
+  re-pairing.
 
-Prefer typing? `/switch <n>` still works, using the numbers shown by the picker.
-With only one session open, it is attached automatically. The session you attach
-to is remembered: reopening it reconnects the chat without pairing again.
+Sessions the daemon cannot reach are listed but cannot be switched to.
 
-The link is **machine-wide and shared between the CLI and the editor** — a link
-made in either surface works in both. Only one process polls Telegram at a time;
-the others stay reachable through the picker.
+## Approvals from the chat
 
-## Changing the model
+When the agent calls a tool during a Telegram turn, the chat gets a card with
+**Allow** and **Deny**. The turn blocks until you answer, up to two minutes.
 
-Send `/model` (no argument) to open the **model picker**:
+| Detail | Value |
+|--------|-------|
+| Tools that can be approved | `read`, `glob`, `grep`, `agentgrep`, `bash`, `write`, `edit`, `apply_patch`, `patch`, `ask_user`, `propose_plan`, `send_media` |
+| Anything else | Refused outright: "This tool is unavailable on Telegram" |
+| Timeout | Two minutes, then the call fails and the agent sees the denial |
+| Link lost mid-turn | The pending approval is cancelled |
+| Stale button | Tap after the turn moved on and the chat says the request already closed |
 
-- A card lists the available models **ten at a time**, one button per model. The
-  model you're currently using is marked ✅.
-- **Tap a model to switch** — the choice is saved and applied to the session the
-  chat is driving, and the card is replaced by a confirmation.
-- **Next ➡️ / ⬅️ Prev** walk through the rest of the catalog; **✖️ Close**
-  dismisses the card. The header shows which range you're viewing (e.g.
-  "11–20 of 42").
+The agent also gets three interaction tools **only** in Telegram-driven sessions:
+`ask_user` (ask a question and wait), `propose_plan` (present a plan for approval),
+and `send_media` (send a PNG, JPEG, WebP, or MP4 from the project to the chat).
+None of them can read a password, and `send_media` only sends files inside the
+project.
 
-Models come from every configured provider, with the Rayu-hosted models first.
-Prefer typing, or need a model that isn't listed? `/model <name>` sets it
-directly, and `/model <name> <provider>` picks the provider explicitly.
+Because approvals happen in the chat, the terminal is not the gate in this mode.
+Keep two-step verification on your Telegram account, and treat the pairing link
+as a password, which is what `rayu telegram link` calls it.
 
-## Using different Rayu accounts in the CLI and the editor
+## Media
 
-The Telegram connection belongs to the **computer**, not to one Rayu account.
-The CLI and the editor can be signed into **different Rayu accounts** and still
-share a single Telegram link: connect in either surface and the other shows
-**connected** too, and `/switch` can hand the chat to any session on the machine.
+You can send photos and files into the chat and they arrive as visual or textual
+context for the turn. Albums are grouped and delivered together, up to ten items.
+The agent can send an image or short video back with `send_media` after you
+approve it.
 
-A hosted link is paired to one Rayu account on the server, so Rayu records which
-account **owns** the link:
+## Status and disconnection
 
-- The owning account's running process is the one that listens for messages and
-  drives the chat.
-- A surface signed into a *different* account still shows the link and can route
-  the chat to its sessions with `/switch`, but it never takes over or clears a
-  link it doesn't own — so one surface can't disconnect the other.
+```bash
+rayu telegram status
+rayu telegram disconnect
+rayu telegram disconnect --local-only
+```
 
-If the link's local record is ever lost, the live connection **restores it
-automatically** from the server, so the editor keeps showing connected while the
-owning surface is running.
+`status` prints the bot, the link mode (`Rayu account` or `BotFather`), and
+whether the daemon is running. A link with no daemon is "linked but not
+listening": messages will not be answered.
 
-> After updating the CLI or the extension, **restart the CLI and reload the VS
-> Code window** (`Developer: Reload Window`) so the new code is actually running,
-> then run `/telegram-bot` once to reconnect. Installing an update alone does not
-> restart sessions that are already open.
+`disconnect` unlinks the chat and forgets the local record. `--local-only` skips
+the server call, which is what you want when the hosted account is unreachable
+or you are cleaning up a half-finished pairing.
 
-## Connection status and recovery
+From the chat, `/stop` does the same thing.
 
-A link record and a live connection are two different things, and the editor's
-Telegram card tells them apart:
+## Remote uninstall
 
-| Card says | Meaning |
-|---|---|
-| **Telegram is connected** | A running session is listening; messages are answered. |
-| **Telegram is linked — not listening** | The link exists, but no running session is polling — messages would not be answered. |
+Telegram can uninstall the managed CLI, and it is **off by default**:
 
-If you see **"not listening"**:
+```bash
+rayu telegram uninstall status
+rayu telegram uninstall enable
+rayu telegram uninstall disable
+```
 
-- Click **Drive this conversation** to attach the conversation on screen. Its
-  engine restarts (after any running turn ends) and starts listening.
-- Or simply open the conversation the chat was last attached to — it reconnects
-  automatically.
-- If that session is gone for good, the next editor conversation you open
-  **picks the link up automatically**, so the chat recovers without re-pairing.
+When enabled, `/uninstall` in the chat requires naming the device and confirming
+with a code. Leave it off on a machine you care about.
 
-In the terminal, `/telegram-bot` shows the same link state, and reopening the
-remembered session reconnects it.
+## Where state lives
 
-## Disconnecting
+| File | Purpose |
+|------|---------|
+| `~/.rayu/telegram-remote.json` | The link: bot, mode, owner, generation. Written with owner-only permissions |
+| `~/.rayu/telegram-remote.cursor.json` | Telegram update offset, so restarts do not replay messages |
+| `~/.rayu/telegram-remote.poll.lock` | Ensures exactly one process polls Telegram |
 
-Any of these unlinks the chat:
-
-- Send `/disconnect` (or `/stop`) **from the linked Telegram chat**.
-- Run `/disconnect-telegram` in the CLI.
-- Click **Disconnect Telegram** in the editor's Integrations card.
-
-Disconnecting clears the link and the reconnect memory — reopening old sessions
-will not quietly re-establish it. Pair again with `/telegram-bot` (or the
-editor card) to reconnect.
-
-## Security and privacy
-
-- **Only your linked private chat can drive the machine.** Every other chat is
-  ignored; links made from groups are refused and revoked.
-- **The pairing code is the only gate**: single-use, 10-minute expiry, limited
-  wrong guesses, constant-time comparison.
-- **The bot has the same power as your terminal session** — it can run tools,
-  edit files, and execute commands under your permission mode. Treat the linked
-  chat like your keyboard: keep your Telegram account secured (two-step
-  verification recommended).
-- **Hosted mode** relays messages through Rayu's backend (that is how the shared
-  bot works). **BYO mode** talks to Telegram directly — nothing passes through
-  Rayu's servers.
-- **Remote uninstall is off by default.** `/uninstall` from Telegram only works
-  if you explicitly enable `/telegram-remote-uninstall` at the machine, and even
-  then it requires naming the device and a confirmation code.
-- Bot tokens and link config are stored locally with owner-only permissions
-  (`~/.rayu/telegram.json`, mode `0600`).
+Several Rayu processes can run on one machine; the lock makes one of them the
+poller and the rest stay reachable through the session picker.
 
 ## Troubleshooting
 
 | Symptom | Try |
-|---|---|
-| Messages sent from Telegram get no answer | Check the card: "linked — not listening" means no session is polling — click **Drive this conversation** or reopen the attached session. See [Troubleshooting](./10-troubleshooting.md) → "Telegram". |
-| "Pairing code expired" | Codes live 10 minutes. Generate a new QR / start the pairing again. |
-| Bot says "Invalid or expired token" | The code was already used, expired, or mistyped. Start a fresh pairing. |
-| Shared bot says "sign in first" | Hosted mode needs a signed-in Rayu account: `/login` (CLI) or Sign In (editor). |
-| Chat drives the wrong session | Send `/sessions` and tap the right session in the picker (or `/switch <n>`). |
-| Linked the wrong bot / bot changed | Disconnect and pair again; Rayu detects a changed bot and asks you to re-pair. |
-| Editor shows "not connected" right after an update, though the CLI is connected | The update isn't running yet: reload the VS Code window and restart the CLI, then run `/telegram-bot` once to reconnect (see "Using different Rayu accounts" above). |
+|---------|-----|
+| Messages get no reply | `rayu telegram status`. "Daemon offline" means start `rayu` |
+| Pairing link expired | Codes last ten minutes. Run `rayu telegram disconnect --local-only`, then `rayu telegram link` again |
+| "Run rayu telegram disconnect before pairing another bot" | A link already exists. Disconnect first, or use `--replace-existing` |
+| "Telegram remote runs on the profile's shared daemon socket" | You passed `--socket`. Use the default socket for pairing |
+| Bot token rejected | BotFather tokens look like `<bot-id>:<secret>`. Re-copy it, and check the bot is not already linked elsewhere |
+| Chat drives the wrong session | `/sessions`, then tap the right one |
+| Approvals never appear | The session may have moved on. Send `/status`; if it is idle, the tool already finished or expired |
+| Group chat does not work | Only private chats can pair, by design |
 
-More on the [Troubleshooting](./10-troubleshooting.md) page.
+## Next
 
-## See also
-
-- [VS Code extension](./17-vscode-extension.md) — the editor surface that shares this link
-- [Slash commands](./07-slash-commands.md) — what the agent understands, in the chat or the composer
-- [Subscription plans](./18-subscription-plans.md) — which plans include the Telegram bot
-- [Configuration](./05-configuration.md) — where local settings live
+Next: [VS Code extension →](./17-vscode-extension.md)
