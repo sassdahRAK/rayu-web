@@ -15,11 +15,22 @@ import {
 } from './_components/format'
 
 const ANALYTICS_TABS = [
-  { id: 'models', label: 'Models & Cache' },
-  { id: 'users', label: 'Users & Burn' },
-  { id: 'capacity', label: 'Capacity & Budgets' },
+  { id: 'models', label: 'Spend & Cache' },
+  { id: 'users', label: 'Users & Profit' },
+  { id: 'capacity', label: 'Budgets & Tokens' },
   { id: 'pricing', label: 'Pricing Audit' },
 ] as const
+
+const TAB_GUIDES: Record<(typeof ANALYTICS_TABS)[number]['id'], string> = {
+  models:
+    'Start here to see how much upstream providers cost, how much prompt caching saves, and click any model row to inspect its failover routes.',
+  users:
+    'Find users costing more than they pay. Use "Loss-Making Only" and click any row for daily spend and model details.',
+  capacity:
+    'Track how many tokens or dollars you have budgeted per provider, how much is spent, and how much capacity remains.',
+  pricing:
+    'Audit whether each model’s credit price covers wholesale provider costs (including worst-case failover routes) and simulate any turn.',
+}
 
 type AnalyticsTabId = (typeof ANALYTICS_TABS)[number]['id']
 
@@ -97,7 +108,7 @@ export default function ModelAnalyticsPage() {
     <div className="space-y-6">
       <SectionHeader
         title="Model & Cost Analytics"
-        subtitle="Upstream provider USD spend, prompt-cache savings, per-user margin diagnostics, capacity budgets, and pricing integrity."
+        subtitle="See what providers cost you, which users burn past their plans, remaining token budgets, and model profitability."
         actions={
           <button
             type="button"
@@ -209,11 +220,16 @@ export default function ModelAnalyticsPage() {
       </div>
 
       {/* 4-Tab Switcher */}
-      <Tabs
-        tabs={ANALYTICS_TABS.map((t) => ({ ...t }))}
-        active={activeTab}
-        onChange={(id) => setActiveTab(id as AnalyticsTabId)}
-      />
+      <div className="space-y-2.5">
+        <Tabs
+          tabs={ANALYTICS_TABS.map((t) => ({ ...t }))}
+          active={activeTab}
+          onChange={(id) => setActiveTab(id as AnalyticsTabId)}
+        />
+        <p className="m-0 text-[13px] text-slate-300 font-sans">
+          {TAB_GUIDES[activeTab]}
+        </p>
+      </div>
 
       {/* Lazy Tab Panels */}
       {activeTab === 'models' && (

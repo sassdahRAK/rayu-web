@@ -87,7 +87,7 @@ function ProviderCostBreakdown({
   costKnown: BucketKnownFlags
 }) {
   if (!hasAnyKnownCost(costKnown)) {
-    return <span className="text-amber-300 font-semibold">Cost unknown</span>
+    return <Badge tone="warn">No cost</Badge>
   }
 
   const crText =
@@ -122,12 +122,7 @@ function TurnMarginCell({
   // Backend TurnEconomics returns providerCostUsd=0 and marginPct=100 when cost is unset;
   // surface Cost unknown rather than misreporting unknown cost as 100% margin.
   if (!hasAnyKnownCost(costKnown)) {
-    return (
-      <div>
-        <div className="text-amber-300 font-semibold">Cost unknown</div>
-        <div className="text-[11px] text-slate-500">No upstream rate</div>
-      </div>
-    )
+    return <span className="text-slate-500">—</span>
   }
   if (turn.marginPct === null) {
     return (
@@ -163,7 +158,7 @@ function WorstRouteMarginCell({
     case 'creditsUnset':
       return <span className="text-[var(--muted)]">—</span>
     case 'costUnknown':
-      return <span className="text-amber-300 font-semibold">Cost unknown</span>
+      return <span className="text-slate-500">—</span>
     case 'noCharge':
       return (
         <div>
@@ -218,6 +213,8 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
   const [warningsOnly, setWarningsOnly] = useState(false)
   const [showDisabled, setShowDisabled] = useState(true)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const [showNoCostList, setShowNoCostList] = useState(false)
+  const [showLegacyList, setShowLegacyList] = useState(false)
 
   // Simulator state
   const [simModelCode, setSimModelCode] = useState('')
@@ -560,52 +557,71 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
           {warnings.modelsWithNoKnownCost.length > 0 && (
             <div
               role="alert"
-              className="rounded-xl border border-amber-500/35 bg-amber-500/[0.07] p-4 flex items-start gap-3"
+              className="rounded-xl border border-amber-500/35 bg-amber-500/[0.07] px-4 py-3 space-y-2.5"
             >
-              <AlertTriangle size={18} className="text-[#ffbd2e] shrink-0 mt-0.5" />
-              <div className="space-y-1.5 min-w-0">
-                <div className="text-sm font-bold text-amber-200 font-sans">
-                  Warning: Models With No Known Provider Cost (
-                  {warnings.modelsWithNoKnownCost.length})
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <AlertTriangle size={17} className="text-[#ffbd2e] shrink-0" />
+                  <div className="text-sm text-amber-200 font-sans">
+                    <strong>{warnings.modelsWithNoKnownCost.length} models</strong> have no
+                    wholesale provider $/1M cost configured yet.
+                  </div>
                 </div>
-                <p className="m-0 text-xs text-amber-200/80 font-sans">
-                  Neither input nor output upstream cost is configured. Margin is displayed as Cost
-                  unknown instead of assuming 100% profit:
-                </p>
-                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setShowNoCostList((v) => !v)}
+                  className="text-xs font-sans font-semibold px-2.5 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30 cursor-pointer shrink-0"
+                >
+                  {showNoCostList
+                    ? 'Hide list ▴'
+                    : `Show ${warnings.modelsWithNoKnownCost.length} models ▾`}
+                </button>
+              </div>
+              {showNoCostList && (
+                <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-amber-500/20">
                   {warnings.modelsWithNoKnownCost.map((code) => (
                     <Badge key={code} tone="warn">
                       {code}
                     </Badge>
                   ))}
                 </div>
-              </div>
+              )}
             </div>
           )}
 
           {warnings.modelsOnLegacyPricing.length > 0 && (
             <div
               role="alert"
-              className="rounded-xl border border-amber-500/35 bg-amber-500/[0.07] p-4 flex items-start gap-3"
+              className="rounded-xl border border-amber-500/35 bg-amber-500/[0.07] px-4 py-3 space-y-2.5"
             >
-              <AlertTriangle size={18} className="text-[#ffbd2e] shrink-0 mt-0.5" />
-              <div className="space-y-1.5 min-w-0">
-                <div className="text-sm font-bold text-amber-200 font-sans">
-                  Warning: Models Still on Legacy Multiplier Pricing (
-                  {warnings.modelsOnLegacyPricing.length})
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <AlertTriangle size={17} className="text-[#ffbd2e] shrink-0" />
+                  <div className="text-sm text-amber-200 font-sans">
+                    <strong>{warnings.modelsOnLegacyPricing.length} models</strong> still use legacy{' '}
+                    <code className="text-amber-100">creditMultiplier</code> pricing instead of{' '}
+                    <code className="text-amber-100">creditsPer1M</code>.
+                  </div>
                 </div>
-                <p className="m-0 text-xs text-amber-200/80 font-sans">
-                  These models are priced from deprecated creditMultiplier columns rather than
-                  explicit two-layer creditsPer1M values:
-                </p>
-                <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setShowLegacyList((v) => !v)}
+                  className="text-xs font-sans font-semibold px-2.5 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30 cursor-pointer shrink-0"
+                >
+                  {showLegacyList
+                    ? 'Hide list ▴'
+                    : `Show ${warnings.modelsOnLegacyPricing.length} models ▾`}
+                </button>
+              </div>
+              {showLegacyList && (
+                <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-amber-500/20">
                   {warnings.modelsOnLegacyPricing.map((code) => (
                     <Badge key={code} tone="warn">
                       {code}
                     </Badge>
                   ))}
                 </div>
-              </div>
+              )}
             </div>
           )}
         </div>
@@ -718,7 +734,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                             )}
                           </td>
 
-                          <td className="py-2.5 px-2 align-top min-w-[165px] max-w-[215px]">
+                          <td className="py-2.5 px-2 align-top min-w-[140px] max-w-[180px]">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="text-white font-semibold font-mono text-xs break-all">
                                 {m.code}
@@ -726,7 +742,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                               {!m.enabled && <Badge tone="default">Disabled</Badge>}
                             </div>
                             <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                              <span className="text-[11px] text-slate-500">v{m.pricingVersion}</span>
+                              <span className="text-xs text-slate-400">v{m.pricingVersion}</span>
                               {m.priceSource === 'creditsPer1M' ? (
                                 <Badge tone="active">creditsPer1M</Badge>
                               ) : (
@@ -787,15 +803,11 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                             <div className="text-white font-semibold">
                               {fmtCredits(m.referenceTurn.credits)} cr
                             </div>
-                            <div className="text-[11px] mt-0.5">
-                              {costPresent ? (
-                                <span className="text-slate-400">
-                                  {fmtUsd(m.referenceTurn.providerCostUsd)} cost
-                                </span>
-                              ) : (
-                                <span className="text-amber-300">Cost unknown</span>
-                              )}
-                            </div>
+                            {costPresent && (
+                              <div className="text-xs text-slate-400 mt-0.5">
+                                {fmtUsd(m.referenceTurn.providerCostUsd)}
+                              </div>
+                            )}
                           </td>
 
                           <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">

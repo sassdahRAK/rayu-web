@@ -11,7 +11,7 @@ import {
   Search,
   X,
 } from 'lucide-react'
-import { UpstreamUsdCell, UserModelUsagePanel } from '@/components/admin/UserModelUsagePanel'
+import { UserModelUsagePanel } from '@/components/admin/UserModelUsagePanel'
 import {
   Badge,
   CardSkeleton,
@@ -30,7 +30,6 @@ import {
   buildAnalyticsQuery,
   fmtCredits,
   fmtPct,
-  fmtSignedCredits,
   fmtTokens,
   fmtUsd,
   resolveUserMarginDisplay,
@@ -298,7 +297,7 @@ export function UsersBurnTab({
                 value={planCode}
                 onChange={(e) => setPlanCode(e.target.value)}
                 aria-label="Filter by plan"
-                className="admin-select w-full py-2 text-xs font-mono"
+                className="admin-select w-full py-2 text-[13px] font-sans"
               >
                 <option value="">All Plans</option>
                 {plans.map((p) => (
@@ -316,7 +315,7 @@ export function UsersBurnTab({
                 value={modelCode}
                 onChange={(e) => setModelCode(e.target.value)}
                 aria-label="Filter by model"
-                className="admin-select w-full py-2 text-xs font-mono"
+                className="admin-select w-full py-2 text-[13px] font-sans"
               >
                 <option value="">All Models</option>
                 {models.map((m) => (
@@ -334,7 +333,7 @@ export function UsersBurnTab({
                 value={sortOptionKey}
                 onChange={(e) => setSortOptionKey(e.target.value as UserBurnSortKey)}
                 aria-label="Sort users"
-                className="admin-select w-full py-2 text-xs font-mono"
+                className="admin-select w-full py-2 text-[13px] font-sans"
               >
                 {USER_SORT_OPTIONS.map((opt) => (
                   <option key={opt.key} value={opt.key}>
@@ -352,16 +351,16 @@ export function UsersBurnTab({
               type="button"
               aria-pressed={onlyLossMaking}
               onClick={() => setOnlyLossMaking((v) => !v)}
-              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] font-sans border transition-colors cursor-pointer ${
                 onlyLossMaking
                   ? 'bg-[rgba(255,51,102,0.14)] text-rose-200 border-[rgba(255,51,102,0.45)] font-semibold'
-                  : 'bg-white/[0.03] text-slate-300 border-white/10 hover:text-white hover:border-white/20'
+                  : 'bg-white/[0.03] text-slate-200 border-white/10 hover:text-white hover:border-white/20'
               }`}
             >
-              <Flame size={13} className={onlyLossMaking ? 'text-[var(--red)]' : 'text-amber-300'} />
+              <Flame size={14} className={onlyLossMaking ? 'text-[var(--red)]' : 'text-amber-300'} />
               <span>Loss-Making Only</span>
               <span
-                className={`px-1.5 py-0.2 rounded-full text-[11px] font-bold ${
+                className={`px-1.5 py-0.2 rounded-full text-xs font-bold ${
                   lossMakingCount > 0
                     ? 'bg-[rgba(255,51,102,0.2)] text-rose-200'
                     : 'bg-white/10 text-slate-400'
@@ -381,14 +380,14 @@ export function UsersBurnTab({
                   setModelCode('')
                   setOnlyLossMaking(false)
                 }}
-                className="text-xs font-mono text-[var(--muted)] hover:text-white underline underline-offset-2 cursor-pointer"
+                className="text-xs font-sans text-slate-300 hover:text-white underline underline-offset-2 cursor-pointer"
               >
                 Clear filters
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-mono text-[var(--muted)]">
+          <div className="flex items-center gap-2 text-xs font-sans text-slate-300">
             {loading && (
               <span className="inline-flex items-center gap-1 text-slate-300">
                 <RefreshCw size={11} className="animate-spin" />
@@ -447,14 +446,14 @@ export function UsersBurnTab({
               <table className="w-full text-left text-sm font-sans tabular-nums m-0 border-0 bg-transparent">
                 <thead>
                   <tr className="border-b border-[var(--border)] bg-white/[0.02] text-xs font-semibold tracking-wider uppercase text-slate-300 whitespace-nowrap">
-                    <th className="py-2.5 px-2">User</th>
-                    <th className="py-2.5 px-2">Plan</th>
-                    <th className="py-2.5 px-2">Top Model</th>
-                    <th className="py-2.5 px-2 text-right">Tokens</th>
-                    <th className="py-2.5 px-2 text-right">Credits</th>
-                    <th className="py-2.5 px-2 text-right">Upstream USD</th>
-                    <th className="py-2.5 px-2 text-right">Net Margin</th>
-                    <th className="py-2.5 px-2 text-right">Action</th>
+                    <th className="py-3 px-3">User</th>
+                    <th className="py-3 px-3">Plan</th>
+                    <th className="py-3 px-3">Top Model</th>
+                    <th className="py-3 px-3 text-right">Tokens</th>
+                    <th className="py-3 px-3 text-right">Credits</th>
+                    <th className="py-3 px-3 text-right">Provider Cost</th>
+                    <th className="py-3 px-3 text-right">Net Profit</th>
+                    <th className="py-3 px-3 text-right" aria-label="Details" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
@@ -482,51 +481,39 @@ export function UsersBurnTab({
                         }
                         className="hover:bg-white/[0.03] transition-colors cursor-pointer"
                       >
-                        <td className="py-2.5 px-2 align-top max-w-[180px]">
+                        <td className="py-3 px-3 align-top max-w-[210px]">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-white font-semibold font-sans text-[13px] truncate">
+                            <span className="text-white font-semibold truncate">
                               {row.displayName || row.email || `User #${row.userId}`}
                             </span>
                             {row.status !== 'active' && (
                               <Badge tone={statusTone(row.status)}>{row.status}</Badge>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-                            {row.email ?? 'No email'} · #{row.userId}
-                          </div>
-                          <div className="text-[11px] text-slate-500 mt-0.5">
-                            {row.requests.toLocaleString()} req
-                            {row.failures > 0 ? ` (${row.failures.toLocaleString()} err)` : ''}
+                          <div className="text-xs text-slate-400 mt-0.5 truncate">
+                            {row.email ?? `#${row.userId}`} · {row.requests.toLocaleString()} req
                           </div>
                         </td>
 
-                        <td className="py-2.5 px-2 align-top">
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <span className="text-white font-semibold font-sans">
-                              {row.planName}
-                            </span>
-                            <span className="text-slate-400 text-xs">
-                              {row.planPriceUsd > 0 ? `${fmtUsd(row.planPriceUsd)}/mo` : 'Free'}
-                            </span>
-                          </div>
-                          <div className="text-[11px] text-slate-400 mt-0.5">
-                            {row.periodAllocatedCredits !== null
-                              ? `${fmtCredits(row.periodUsedCredits ?? 0)} / ${fmtCredits(row.periodAllocatedCredits)} cr`
-                              : `Paid: ${fmtUsd(row.collectedInWindowUsd)}`}
-                          </div>
-                          <div className="text-[11px] text-slate-500">
-                            PAYG: {fmtCredits(row.paygBalanceCredits)} cr
+                        <td className="py-3 px-3 align-top whitespace-nowrap">
+                          <div className="text-white font-semibold">{row.planName}</div>
+                          <div className="text-xs text-slate-400 mt-0.5">
+                            {row.planPriceUsd > 0 ? `${fmtUsd(row.planPriceUsd)}/mo` : 'Free'}
+                            {row.paygBalanceCredits > 0
+                              ? ` · PAYG ${fmtTokens(row.paygBalanceCredits)}`
+                              : ''}
                           </div>
                         </td>
 
-                        <td className="py-2.5 px-2 align-top max-w-[165px]">
+                        <td className="py-3 px-3 align-top max-w-[180px]">
                           {row.topModelCode ? (
                             <>
                               <div className="text-white font-semibold font-mono text-xs truncate">
                                 {row.topModelCode}
                               </div>
-                              <div className="text-[11px] text-slate-400 mt-0.5">
-                                {fmtPct(row.topModelSharePct)} share · {row.distinctModels}m
+                              <div className="text-xs text-slate-400 mt-0.5">
+                                {fmtPct(row.topModelSharePct)} · {row.distinctModels} model
+                                {row.distinctModels === 1 ? '' : 's'}
                               </div>
                             </>
                           ) : (
@@ -534,15 +521,12 @@ export function UsersBurnTab({
                           )}
                         </td>
 
-                        <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
+                        <td className="py-3 px-3 text-right align-top whitespace-nowrap">
                           <div className="text-white font-semibold">
                             {fmtTokens(row.totalTokens)}
                           </div>
-                          <div className="text-[11px] text-slate-400 mt-0.5">
-                            Read {fmtTokens(row.cachedReadTokens)}
-                          </div>
                           <div
-                            className={`text-[11px] font-semibold ${
+                            className={`text-xs mt-0.5 ${
                               row.cacheHitRatePct >= 50
                                 ? 'text-emerald-300'
                                 : row.cacheHitRatePct >= 25
@@ -550,63 +534,45 @@ export function UsersBurnTab({
                                   : 'text-slate-400'
                             }`}
                           >
-                            Hit {fmtPct(row.cacheHitRatePct)}
+                            {fmtPct(row.cacheHitRatePct)} cached
                           </div>
                         </td>
 
-                        <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
+                        <td className="py-3 px-3 text-right align-top whitespace-nowrap">
                           <div className="text-white font-semibold">
-                            {fmtCredits(row.afterCacheCredits)}
+                            {fmtTokens(row.afterCacheCredits)} cr
                           </div>
-                          <div className="text-[11px] text-slate-400 mt-0.5">
-                            Before {fmtCredits(row.beforeCacheCredits)}
-                          </div>
-                          <div className="text-[11px]">
-                            <span
-                              className={
-                                row.shortfallCredits > 0
-                                  ? 'text-rose-300 font-semibold'
-                                  : 'text-slate-500'
-                              }
-                            >
-                              Shortfall {fmtCredits(row.shortfallCredits)}
-                            </span>
-                            {row.cacheSavedCredits !== 0 && (
-                              <span className="text-emerald-300/90">
-                                {' '}
-                                · {fmtSignedCredits(row.cacheSavedCredits)}
-                              </span>
-                            )}
-                          </div>
+                          {row.shortfallCredits > 0 ? (
+                            <div className="text-xs text-rose-300 mt-0.5">
+                              {fmtTokens(row.shortfallCredits)} shortfall
+                            </div>
+                          ) : row.periodAllocatedCredits !== null ? (
+                            <div className="text-xs text-slate-400 mt-0.5">
+                              of {fmtTokens(row.periodAllocatedCredits)} limit
+                            </div>
+                          ) : null}
                         </td>
 
-                        <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
-                          <UpstreamUsdCell
-                            beforeCacheUsd={row.beforeCacheUsd}
-                            afterCacheUsd={row.afterCacheUsd}
-                            cacheSavedUsd={row.cacheSavedUsd}
-                            requests={row.requests}
-                            unknownSubtext={
-                              row.beforeCacheUsd === null && row.afterCacheUsd === 0
-                                ? 'No provider cost'
-                                : (row.modelsWithMissingCost ?? 0) > 0
-                                  ? `Savings unknown (+${row.modelsWithMissingCost} unpriced)`
-                                  : 'Savings unknown'
-                            }
-                          />
-                          {row.beforeCacheUsd !== null && (row.modelsWithMissingCost ?? 0) > 0 && (
-                            <div className="text-[11px] text-amber-300/90 mt-0.5">
-                              (+{row.modelsWithMissingCost} unpriced)
-                            </div>
+                        <td className="py-3 px-3 text-right align-top whitespace-nowrap">
+                          {row.afterCacheUsd > 0 || row.beforeCacheUsd !== null ? (
+                            <>
+                              <div className="text-white font-semibold">
+                                {fmtUsd(row.afterCacheUsd)}
+                              </div>
+                              {row.cacheSavedUsd !== null && row.cacheSavedUsd > 0 && (
+                                <div className="text-xs text-emerald-300/90 mt-0.5">
+                                  Saved {fmtUsd(row.cacheSavedUsd)}
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <span className="text-slate-500">—</span>
                           )}
                         </td>
 
-                        <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
+                        <td className="py-3 px-3 text-right align-top whitespace-nowrap">
                           {margin.unknown ? (
-                            <div>
-                              <div className="text-amber-300 font-semibold">Cost unknown</div>
-                              <div className="text-[11px] text-slate-500">No provider cost</div>
-                            </div>
+                            <span className="text-slate-500">—</span>
                           ) : (
                             <div>
                               <div
@@ -620,17 +586,18 @@ export function UsersBurnTab({
                               >
                                 {fmtUsd(margin.primaryUsd)}
                               </div>
-                              <div className="text-[11px] text-slate-400 mt-0.5">
-                                {margin.primaryLabel}
-                                {row.isLossMaking && (
-                                  <span className="text-rose-300 font-semibold"> · Loss</span>
+                              <div className="text-xs text-slate-400 mt-0.5">
+                                {row.isLossMaking ? (
+                                  <span className="text-rose-300 font-semibold">Loss-making</span>
+                                ) : (
+                                  margin.primaryLabel
                                 )}
                               </div>
                             </div>
                           )}
                         </td>
 
-                        <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
+                        <td className="py-3 px-3 text-right align-top whitespace-nowrap">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -641,9 +608,9 @@ export function UsersBurnTab({
                                 displayName: row.displayName,
                               })
                             }}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-mono text-[var(--text)] bg-white/5 hover:bg-white/10 hover:text-[var(--green)] border border-[var(--border)] transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-sans font-medium text-slate-200 bg-white/5 hover:bg-white/10 hover:text-[var(--green)] border border-[var(--border)] transition-colors cursor-pointer"
                           >
-                            <Eye size={12} />
+                            <Eye size={13} />
                             <span>Inspect</span>
                           </button>
                         </td>

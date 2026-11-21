@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
@@ -9,7 +10,6 @@ import {
   ChevronDown,
   ChevronRight,
   Coins,
-  Cpu,
   DollarSign,
   RefreshCw,
   ShieldAlert,
@@ -514,98 +514,82 @@ export function ModelsCacheTab({
         </div>
       )}
 
-      {/* KPI Summary */}
+      {/* KPI Summary (4 clear cards) */}
       <StatGrid>
         <StatCard
-          label="Actual Upstream USD"
+          label="Provider Cost Paid"
           value={
             allActualCostUnknown ? (
-              <span className="text-amber-300">Cost unknown</span>
+              <span className="text-amber-300">Not configured</span>
             ) : (
               fmtUsd(summary.afterCacheUsd)
             )
           }
           hint={
             allActualCostUnknown
-              ? `${summary.requests.toLocaleString()} req · ${summary.activeUsers.toLocaleString()} users · no provider cost set`
-              : partialMissingCost
-                ? `${summary.requests.toLocaleString()} req · ${summary.activeUsers.toLocaleString()} users · excludes ${summary.modelsWithMissingCost} unpriced model${summary.modelsWithMissingCost === 1 ? '' : 's'}`
+              ? `${summary.requests.toLocaleString()} req · no $/1M costs set`
+              : summary.beforeCacheUsd !== null
+                ? `Without cache: ${fmtUsd(summary.beforeCacheUsd)}`
                 : `${summary.requests.toLocaleString()} req · ${summary.activeUsers.toLocaleString()} users`
           }
           tone={allActualCostUnknown ? 'amber' : 'green'}
           icon={<DollarSign size={16} />}
         />
         <StatCard
-          label="Gross Upstream USD"
+          label="Saved by Cache"
           value={
-            emptyWindow ? (
-              '$0.00'
-            ) : summary.beforeCacheUsd === null ? (
-              <span className="text-amber-300">Cost unknown</span>
-            ) : (
-              fmtUsd(summary.beforeCacheUsd)
-            )
-          }
-          hint={
             emptyWindow
-              ? 'No usage in window'
-              : summary.modelsWithMissingCost > 0
-                ? `${summary.modelsWithMissingCost} model${summary.modelsWithMissingCost === 1 ? '' : 's'} missing cost`
-                : 'Before cache discounts'
+              ? '$0.00'
+              : summary.cacheSavedUsd === null
+                ? '—'
+                : fmtUsd(summary.cacheSavedUsd)
           }
-          tone={
-            emptyWindow
-              ? 'blue'
-              : summary.beforeCacheUsd === null || summary.modelsWithMissingCost > 0
-                ? 'amber'
-                : 'blue'
-          }
-          icon={<Cpu size={16} />}
-        />
-        <StatCard
-          label="Cache USD Saved"
-          value={
-            emptyWindow ? (
-              '$0.00'
-            ) : summary.cacheSavedUsd === null ? (
-              <span className="text-amber-300">Cost unknown</span>
-            ) : cacheUsdNegative ? (
-              <span className="text-amber-300">{fmtUsd(summary.cacheSavedUsd)}</span>
-            ) : (
-              fmtUsd(summary.cacheSavedUsd)
-            )
-          }
-          hint={`${fmtPct(summary.cacheHitRatePct)} hit rate · ${fmtTokens(summary.cachedReadTokens)} read`}
-          tone={emptyWindow ? 'default' : summary.cacheSavedUsd === null || cacheUsdNegative ? 'amber' : 'green'}
+          hint={`${fmtPct(summary.cacheHitRatePct)} cache hit · ${fmtTokens(summary.cachedReadTokens)} read`}
+          tone={emptyWindow ? 'default' : cacheUsdNegative ? 'amber' : 'green'}
           icon={cacheUsdNegative ? <TrendingDown size={16} /> : <TrendingUp size={16} />}
         />
         <StatCard
-          label="Credits Charged"
-          value={fmtCredits(summary.afterCacheCredits)}
-          hint={`Before cache: ${fmtCredits(summary.beforeCacheCredits)}`}
-          trend={
-            summary.beforeCacheCredits > 0 || summary.cacheSavedCredits !== 0
-              ? {
-                  value: `${cacheCreditsNegative ? 'Net ' : 'Saved '}${fmtSignedCredits(summary.cacheSavedCredits)} cr`,
-                  positive: !cacheCreditsNegative,
-                }
-              : undefined
+          label="Credits Billed"
+          value={`${fmtTokens(summary.afterCacheCredits)} cr`}
+          hint={
+            summary.cacheSavedCredits > 0
+              ? `Saved ${fmtTokens(summary.cacheSavedCredits)} cr from cache`
+              : `${summary.requests.toLocaleString()} requests · ${summary.activeUsers.toLocaleString()} users`
           }
           tone="purple"
           icon={<Coins size={16} />}
         />
         <StatCard
-          label="Uncollected Shortfall Credits"
-          value={fmtCredits(summary.shortfallCredits)}
+          label="Unpaid Shortfall"
+          value={`${fmtTokens(summary.shortfallCredits)} cr`}
           hint={
             hasShortfall
-              ? 'Usage exceeded user wallet & plan limits'
-              : 'All usage covered by user balances'
+              ? 'Usage exceeded user wallet limits'
+              : 'All usage covered by balances'
           }
           tone={hasShortfall ? 'rose' : 'default'}
           icon={<ShieldAlert size={16} />}
         />
       </StatGrid>
+
+      {summary.modelsWithMissingCost > 0 && (
+        <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 flex items-center justify-between gap-3 flex-wrap text-sm">
+          <div className="flex items-center gap-2.5 text-amber-200">
+            <AlertTriangle size={16} className="text-[#ffbd2e] shrink-0" />
+            <span>
+              <strong>{summary.modelsWithMissingCost}</strong> active model
+              {summary.modelsWithMissingCost === 1 ? '' : 's'} have no provider $/1M wholesale cost
+              set yet, so their cost and profit appear as <code className="text-amber-100">—</code>.
+            </span>
+          </div>
+          <Link
+            href="/admin/models"
+            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30 transition-colors whitespace-nowrap"
+          >
+            Set prices in All Models →
+          </Link>
+        </div>
+      )}
 
       {/* Visual Comparison Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -704,29 +688,28 @@ export function ModelsCacheTab({
               <table className="w-full text-left text-sm font-sans tabular-nums m-0 border-0 bg-transparent">
                 <thead>
                   <tr className="border-b border-[var(--border)] bg-white/[0.02] text-xs font-semibold tracking-wider uppercase text-slate-300 whitespace-nowrap">
-                    <th className="py-3 px-1.5 w-7" aria-label="Expand routes" />
-                    <th className="py-3 px-2.5">Model</th>
-                    <th className="py-3 px-2.5 text-right">Req / Err</th>
-                    <th className="py-3 px-2.5 text-right">Tokens</th>
-                    <th className="py-3 px-2.5 text-right">Cache</th>
-                    <th className="py-3 px-2.5 text-right">Credits</th>
-                    <th className="py-3 px-2.5 text-right">Upstream USD</th>
-                    <th className="py-3 px-2.5 text-right">Margin</th>
-                    <th className="py-3 px-2.5 text-right">Shortfall</th>
-                    <th className="py-3 px-2.5">Warnings</th>
+                    <th className="py-3 px-2 w-8" aria-label="Expand routes" />
+                    <th className="py-3 px-3">Model</th>
+                    <th className="py-3 px-3 text-right">Requests</th>
+                    <th className="py-3 px-3 text-right">Tokens &amp; Cache</th>
+                    <th className="py-3 px-3 text-right">Credits</th>
+                    <th className="py-3 px-3 text-right">Provider Cost</th>
+                    <th className="py-3 px-3 text-right">Margin</th>
+                    <th className="py-3 px-3">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
                   {sortedModels.map((m: ModelAnalyticsRow) => {
                     const isExpanded = Boolean(expanded[m.modelCode])
                     const hasRoutes = m.routes.length > 0
+                    const marginPositive = (m.marginPct ?? 0) >= 0
                     return (
                       <Fragment key={m.modelCode}>
                         <tr
                           onClick={() => toggleExpand(m.modelCode)}
                           className="hover:bg-white/[0.03] transition-colors cursor-pointer"
                         >
-                          <td className="py-3 px-1.5 text-center align-top">
+                          <td className="py-3 px-2 text-center align-top">
                             <button
                               type="button"
                               aria-expanded={isExpanded}
@@ -737,11 +720,11 @@ export function ModelsCacheTab({
                               }}
                               className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white cursor-pointer"
                             >
-                              {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                              {isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
                             </button>
                           </td>
 
-                          <td className="py-3 px-2.5 align-top min-w-[175px] max-w-[235px]">
+                          <td className="py-3 px-3 align-top">
                             <div className="flex items-center gap-2 flex-wrap">
                               <span className="text-white font-semibold text-sm leading-snug">
                                 {m.modelLabel || m.modelCode}
@@ -752,130 +735,121 @@ export function ModelsCacheTab({
                                 </Badge>
                               )}
                             </div>
-                            <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs text-slate-300">
-                              <span className="font-mono text-xs text-slate-300 break-all">
+                            <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs text-slate-400">
+                              <span className="font-mono text-slate-300">
                                 {m.modelCode}
                               </span>
                               {hasRoutes && (
-                                <span className="text-slate-400 whitespace-nowrap">
+                                <span className="whitespace-nowrap">
                                   · {m.routes.length} route{m.routes.length === 1 ? '' : 's'}
                                 </span>
                               )}
                             </div>
                           </td>
 
-                          <td className="py-3 px-2.5 text-right align-top whitespace-nowrap">
+                          <td className="py-3 px-3 text-right align-top whitespace-nowrap">
                             <div className="text-white font-semibold">
                               {m.requests.toLocaleString()}
                             </div>
-                            <div
-                              className={`text-xs mt-0.5 ${
-                                m.errorRatePct >= 5
-                                  ? 'text-rose-300'
-                                  : m.failures > 0
-                                    ? 'text-amber-300'
-                                    : 'text-slate-400'
-                              }`}
-                            >
-                              {fmtPct(m.errorRatePct)} err
-                              {m.failures > 0 ? ` (${m.failures.toLocaleString()})` : ''}
-                            </div>
-                          </td>
-
-                          <td className="py-3 px-2.5 text-right align-top whitespace-nowrap">
-                            <div className="text-white font-semibold">
-                              {fmtTokens(m.totalTokens)}
-                            </div>
-                            <div className="text-xs text-slate-300 mt-0.5">
-                              F {fmtTokens(m.freshInputTokens)} · R {fmtTokens(m.cachedReadTokens)}
-                            </div>
-                            <div className="text-xs text-slate-400">
-                              W {fmtTokens(m.cacheWriteTokens)} · O {fmtTokens(m.outputTokens)}
-                            </div>
-                          </td>
-
-                          <td className="py-3 px-2.5 text-right align-top whitespace-nowrap">
-                            <div
-                              className={`font-semibold ${cacheHitColorClass(m.cacheHitRatePct, m.warnings.lowCacheHitRate)}`}
-                            >
-                              {fmtPct(m.cacheHitRatePct)}
-                            </div>
-                            <div className="mt-1.5 h-1.5 w-12 ml-auto rounded-full bg-white/10 overflow-hidden">
+                            {m.failures > 0 && (
                               <div
-                                className={`h-full rounded-full ${
-                                  m.warnings.lowCacheHitRate ? 'bg-[#ffbd2e]' : 'bg-[var(--green)]'
+                                className={`text-xs mt-0.5 ${
+                                  m.errorRatePct >= 5 ? 'text-rose-300' : 'text-amber-300'
                                 }`}
-                                style={{
-                                  width: `${Math.max(0, Math.min(100, m.cacheHitRatePct))}%`,
-                                }}
-                              />
-                            </div>
-                          </td>
-
-                          <td className="py-3 px-2.5 text-right align-top whitespace-nowrap">
-                            <div className="text-white font-semibold">
-                              {fmtCredits(m.afterCacheCredits)}
-                            </div>
-                            <div className="text-xs text-slate-300 mt-0.5">
-                              Before {fmtCredits(m.beforeCacheCredits)}
-                            </div>
-                            <div className="text-xs mt-0.5">
-                              {renderSavingsCredits(m.cacheSavedCredits)}
-                            </div>
-                          </td>
-
-                          <td className="py-3 px-2.5 text-right align-top whitespace-nowrap">
-                            {renderUpstreamUsdCell(
-                              m.costKnown,
-                              m.beforeCacheUsd,
-                              m.afterCacheUsd,
-                              m.cacheSavedUsd,
+                              >
+                                {fmtPct(m.errorRatePct)} err ({m.failures.toLocaleString()})
+                              </div>
                             )}
                           </td>
 
-                          <td className="py-3 px-2.5 text-right align-top whitespace-nowrap">
-                            {renderMarginCell(m.costKnown, m.marginPct, m.marginUsd)}
-                          </td>
-
-                          <td className="py-3 px-2.5 text-right align-top whitespace-nowrap">
-                            <span
-                              className={
-                                m.shortfallCredits > 0
-                                  ? 'text-rose-300 font-semibold'
-                                  : 'text-slate-400'
-                              }
+                          <td className="py-3 px-3 text-right align-top whitespace-nowrap">
+                            <div className="text-white font-semibold">
+                              {fmtTokens(m.totalTokens)}
+                            </div>
+                            <div
+                              className={`text-xs mt-0.5 ${cacheHitColorClass(m.cacheHitRatePct, m.warnings.lowCacheHitRate)}`}
                             >
-                              {m.shortfallCredits > 0 ? `${fmtCredits(m.shortfallCredits)}` : '0'}
-                            </span>
+                              {fmtPct(m.cacheHitRatePct)} cached
+                            </div>
                           </td>
 
-                          <td className="py-3 px-2.5 align-top">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              {m.warnings.missingProviderCost && (
-                                <Badge tone="warn">Missing Cost</Badge>
-                              )}
-                              {m.warnings.lowCacheHitRate && (
-                                <Badge tone="warn">Low Cache &lt;25%</Badge>
-                              )}
-                              {m.warnings.negativeMargin && m.costKnown && (
-                                <Badge tone="danger">Negative Margin</Badge>
-                              )}
-                              {m.warnings.hasShortfall && (
-                                <Badge tone="danger">Shortfall</Badge>
-                              )}
-                              {!m.warnings.missingProviderCost &&
-                                !m.warnings.lowCacheHitRate &&
-                                !(m.warnings.negativeMargin && m.costKnown) &&
-                                !m.warnings.hasShortfall && (
-                                  <span className="text-[11px] text-slate-500">OK</span>
+                          <td className="py-3 px-3 text-right align-top whitespace-nowrap">
+                            <div className="text-white font-semibold">
+                              {fmtTokens(m.afterCacheCredits)} cr
+                            </div>
+                            {m.shortfallCredits > 0 ? (
+                              <div className="text-xs text-rose-300 mt-0.5">
+                                {fmtTokens(m.shortfallCredits)} shortfall
+                              </div>
+                            ) : m.cacheSavedCredits > 0 ? (
+                              <div className="text-xs text-emerald-300/90 mt-0.5">
+                                Saved {fmtTokens(m.cacheSavedCredits)}
+                              </div>
+                            ) : null}
+                          </td>
+
+                          <td className="py-3 px-3 text-right align-top whitespace-nowrap">
+                            {m.costKnown && m.beforeCacheUsd !== null ? (
+                              <>
+                                <div className="text-white font-semibold">
+                                  {fmtUsd(m.afterCacheUsd)}
+                                </div>
+                                {m.cacheSavedUsd !== null && m.cacheSavedUsd > 0 && (
+                                  <div className="text-xs text-emerald-300/90 mt-0.5">
+                                    Saved {fmtUsd(m.cacheSavedUsd)}
+                                  </div>
                                 )}
+                              </>
+                            ) : m.afterCacheUsd > 0 ? (
+                              <div className="text-white font-semibold">
+                                {fmtUsd(m.afterCacheUsd)}
+                              </div>
+                            ) : (
+                              <span className="text-slate-500">—</span>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-3 text-right align-top whitespace-nowrap">
+                            {!m.costKnown || m.marginPct === null ? (
+                              <span className="text-slate-500">—</span>
+                            ) : (
+                              <>
+                                <div
+                                  className={
+                                    marginPositive
+                                      ? 'text-emerald-300 font-semibold'
+                                      : 'text-rose-300 font-semibold'
+                                  }
+                                >
+                                  {fmtPct(m.marginPct)}
+                                </div>
+                                <div className="text-xs text-slate-400 mt-0.5">
+                                  {fmtUsd(m.marginUsd)}
+                                </div>
+                              </>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-3 align-top">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              {m.warnings.missingProviderCost ? (
+                                <Badge tone="warn">Needs cost</Badge>
+                              ) : m.warnings.negativeMargin && m.costKnown ? (
+                                <Badge tone="danger">Loss</Badge>
+                              ) : m.warnings.hasShortfall ? (
+                                <Badge tone="danger">Shortfall</Badge>
+                              ) : m.warnings.lowCacheHitRate ? (
+                                <Badge tone="warn">Low Cache</Badge>
+                              ) : (
+                                <Badge tone="active">Healthy</Badge>
+                              )}
                             </div>
                           </td>
                         </tr>
 
                         {isExpanded && (
                           <tr>
-                            <td colSpan={10} className="p-0">
+                            <td colSpan={8} className="p-0">
                               <RouteSubTable modelCode={m.modelCode} routes={m.routes} />
                             </td>
                           </tr>
