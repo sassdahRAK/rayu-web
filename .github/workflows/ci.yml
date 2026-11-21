@@ -93,3 +93,29 @@ jobs:
           BASE_REF: origin/${{ github.base_ref }}
           PR_LABELS: ${{ toJson(github.event.pull_request.labels.*.name) }}
         run: node scripts/check-bot-sync.mjs
+
+  # Live production canary.
+  #
+  # The apex domain can return HTML 200 while every subresource it needs
+  # (`/_next/static/*`) is answered with a Cloudflare Managed Challenge. The
+  # page then paints unstyled and unhydrated, and no build-time check notices,
+  # because the origin is perfectly healthy — only the edge is wrong.
+  #
+  # This job asserts what a browser actually needs: a real JS content-type on a
+  # real chunk. It runs on push to dev so a broken apex is caught before anyone
+  # reports it. Informational on PRs (production may legitimately differ).
+  edge-canary:
+    name: edge-canary
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Blocking on push to dev, informational on PRs: production can be broken
+    # for reasons unrelated to the PR under review, and this job must not be
+    # the thing that blocks an unrelated fix from landing.
+    continue-on-error: ${{ github.event_name == 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+      - name: Assert production serves static assets
+        run: node scripts/check-edge-canary.mjs
