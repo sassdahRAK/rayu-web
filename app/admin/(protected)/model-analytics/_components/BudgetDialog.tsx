@@ -13,6 +13,7 @@ export interface BudgetDialogProps {
   open: boolean
   budget: ProviderBudgetItem | null
   initialProviderId?: number | null
+  initialBudgetType?: BudgetType
   providers: Provider[]
   models: HostedModel[]
   onClose: () => void
@@ -48,6 +49,7 @@ export function BudgetDialog({
   open,
   budget,
   initialProviderId = null,
+  initialBudgetType = 'usd_budget',
   providers,
   models,
   onClose,
@@ -107,7 +109,7 @@ export function BudgetDialog({
       setProviderId(defaultProvider != null ? String(defaultProvider) : '')
       setModelCode('')
       setLabel('')
-      setBudgetType('usd_budget')
+      setBudgetType(initialBudgetType)
       setBudgetUsd('')
       setTokenQuota('')
       setPlanCostUsd('')
@@ -117,7 +119,7 @@ export function BudgetDialog({
       setNotes('')
       setActive(true)
     }
-  }, [open, budget, initialProviderId])
+  }, [open, budget, initialProviderId, initialBudgetType])
 
   // Populate default provider if providers finished loading after the create dialog opened.
   useEffect(() => {

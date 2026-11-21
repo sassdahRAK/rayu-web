@@ -210,11 +210,10 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
   const [error, setError] = useState<string | null>(null)
 
   const [search, setSearch] = useState('')
-  const [warningsOnly, setWarningsOnly] = useState(false)
+  const [auditFilter, setAuditFilter] = useState<'all' | 'warnings' | 'loss' | 'noCost' | 'legacy'>('all')
   const [showDisabled, setShowDisabled] = useState(true)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
-  const [showNoCostList, setShowNoCostList] = useState(false)
-  const [showLegacyList, setShowLegacyList] = useState(false)
+  const [showSimulator, setShowSimulator] = useState(false)
 
   // Simulator state
   const [simModelCode, setSimModelCode] = useState('')
@@ -327,22 +326,37 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
 
     return rates.models.filter((m) => {
       if (!showDisabled && !m.enabled) return false
-      if (warningsOnly) {
+      const isNegative =
+        hasAnyKnownCost(m.costKnown) &&
+        m.referenceTurn.marginPct !== null &&
+        m.referenceTurn.marginPct < 0
+      if (auditFilter === 'warnings') {
         const hasWarn =
-          invertedSet.has(m.code) ||
-          noCostSet.has(m.code) ||
-          legacySet.has(m.code) ||
-          (hasAnyKnownCost(m.costKnown) &&
-            m.referenceTurn.marginPct !== null &&
-            m.referenceTurn.marginPct < 0)
+          invertedSet.has(m.code) || noCostSet.has(m.code) || legacySet.has(m.code) || isNegative
         if (!hasWarn) return false
+      } else if (auditFilter === 'loss') {
+        if (!isNegative) return false
+      } else if (auditFilter === 'noCost') {
+        if (!noCostSet.has(m.code)) return false
+      } else if (auditFilter === 'legacy') {
+        if (!legacySet.has(m.code)) return false
       }
       if (q) {
         return m.code.toLowerCase().includes(q) || m.provider.toLowerCase().includes(q)
       }
       return true
     })
-  }, [rates, search, warningsOnly, showDisabled])
+  }, [rates, search, auditFilter, showDisabled])
+
+  const lossCount = useMemo(() => {
+    if (!rates) return 0
+    return rates.models.filter(
+      (m) =>
+        hasAnyKnownCost(m.costKnown) &&
+        m.referenceTurn.marginPct !== null &&
+        m.referenceTurn.marginPct < 0,
+    ).length
+  }, [rates])
 
   function parseSimulatorTokens():
     | {
@@ -408,6 +422,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
   }
 
   function simulateFromRow(modelCode: string) {
+    setShowSimulator(true)
     setSimModelCode(modelCode)
     const parsed = parseSimulatorTokens()
     if (parsed.ok) {
@@ -416,7 +431,9 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
       setSimResult(null)
       setSimError(parsed.error)
     }
-    simulatorPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    setTimeout(() => {
+      simulatorPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }, 50)
   }
 
   function toggleExpand(code: string) {
@@ -463,48 +480,53 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
     warnings.creditsPerDollarUnset
 
   return (
-    <div className="space-y-6">
-      {/* Settings & Reference-Turn Strip */}
-      <div className="flex items-center justify-between gap-4 flex-wrap text-xs font-mono text-[var(--muted)]">
+    <div className="space-y-5">
+      {/* Settings Strip + Turn Simulator Toggle */}
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] px-4 py-3 flex items-center justify-between gap-4 flex-wrap text-xs font-sans text-[var(--muted)]">
         <div className="flex items-center gap-3 flex-wrap">
           <span>
-            Baseline:{' '}
-            <strong className="text-white">
-              {rates.baselineCreditsPer1M.toLocaleString()} cr/1M
+            Credit value:{' '}
+            <strong className={rates.creditsPerDollar > 0 ? 'text-white font-mono' : 'text-amber-300'}>
+              {rates.creditsPerDollar > 0
+                ? `${rates.creditsPerDollar.toLocaleString()} credits = $1`
+                : 'Credits/$ unset'}
             </strong>
           </span>
-          <span>•</span>
+          <span>·</span>
           <span>
-            Tokens / Credit:{' '}
-            <strong className="text-white">{rates.tokensPerCredit.toLocaleString()}</strong>
-          </span>
-          <span>•</span>
-          <span>
-            Credits / $:{' '}
-            <strong className={rates.creditsPerDollar > 0 ? 'text-white' : 'text-amber-300'}>
-              {rates.creditsPerDollar > 0 ? rates.creditsPerDollar.toLocaleString() : 'Unset'}
+            Sample turn:{' '}
+            <strong className="text-[var(--text)] font-mono">
+              {fmtTokens(referenceTurn.freshTokens)} fresh ·{' '}
+              {fmtTokens(referenceTurn.cacheHitTokens)} cached ·{' '}
+              {fmtTokens(referenceTurn.outputTokens)} out
             </strong>
           </span>
         </div>
 
-        <div>
-          Reference turn:{' '}
-          <strong className="text-slate-200">
-            {fmtTokens(referenceTurn.freshTokens)} fresh ·{' '}
-            {fmtTokens(referenceTurn.cacheHitTokens)} cache read ·{' '}
-            {fmtTokens(referenceTurn.cacheWriteTokens)} cache write ·{' '}
-            {fmtTokens(referenceTurn.outputTokens)} out
-          </strong>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setShowSimulator((v) => !v)
+            if (!showSimulator) {
+              setTimeout(() => {
+                simulatorPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+              }, 50)
+            }
+          }}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-sans font-medium bg-white/5 hover:bg-white/10 text-white border border-[var(--border)] transition-colors cursor-pointer"
+        >
+          <Calculator size={13} />
+          <span>{showSimulator ? 'Hide Turn Simulator' : 'Open Turn Simulator'}</span>
+        </button>
       </div>
 
-      {/* Live Warning Banners */}
-      {!hasAnyWarning ? (
-        <div className="rounded-xl border border-[rgba(0,217,146,0.28)] bg-[rgba(0,217,146,0.06)] px-4 py-3 flex items-center gap-2.5 text-xs font-sans text-emerald-200">
+      {/* Critical Banners (only inverted cache or unset $/credit) + Verdict Filter Strip */}
+      {!hasAnyWarning && lossCount === 0 ? (
+        <div className="rounded-xl border border-[rgba(61,189,132,0.3)] bg-[rgba(61,189,132,0.06)] px-4 py-3 flex items-center gap-2.5 text-xs font-sans text-emerald-200">
           <CheckCircle2 size={16} className="text-[var(--green)] shrink-0" />
           <span>
-            All pricing integrity checks passed: two-layer creditsPer1M active, cache read
-            discounts valid, upstream costs populated, and credits-per-dollar configured.
+            All pricing checks passed: cache discounts, upstream $/1M prices, and dollar conversion
+            rates are all configured.
           </span>
         </div>
       ) : (
@@ -512,17 +534,15 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
           {warnings.modelsWithInvertedCachePricing.length > 0 && (
             <div
               role="alert"
-              className="rounded-xl border border-[rgba(255,51,102,0.45)] bg-[rgba(255,51,102,0.09)] p-4 flex items-start gap-3"
+              className="rounded-xl border border-[rgba(244,107,125,0.45)] bg-[rgba(244,107,125,0.08)] p-4 flex items-start gap-3"
             >
               <ShieldAlert size={18} className="text-[var(--red)] shrink-0 mt-0.5" />
               <div className="space-y-1.5 min-w-0">
-                <div className="text-sm font-bold text-rose-200 font-sans">
-                  Critical: Inverted Cache Pricing ({warnings.modelsWithInvertedCachePricing.length}
-                  )
+                <div className="text-sm font-semibold text-rose-200 font-sans">
+                  Inverted cache pricing ({warnings.modelsWithInvertedCachePricing.length})
                 </div>
                 <p className="m-0 text-xs text-rose-200/80 font-sans">
-                  Cache read hits cost MORE credits than fresh input tokens (Cache Read % of Input
-                  &gt; 100%). Fix these models immediately to prevent overcharging cached turns:
+                  Cache hits cost more credits than fresh input on these models:
                 </p>
                 <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
                   {warnings.modelsWithInvertedCachePricing.map((code) => (
@@ -542,86 +562,14 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
             >
               <AlertTriangle size={18} className="text-[#ffbd2e] shrink-0 mt-0.5" />
               <div>
-                <div className="text-sm font-bold text-amber-200 font-sans">
-                  Warning: Credits Per Dollar Unset
+                <div className="text-sm font-semibold text-amber-200 font-sans">
+                  Credits per dollar is unset
                 </div>
                 <p className="m-0 mt-0.5 text-xs text-amber-200/80 font-sans">
-                  creditsPerDollar is currently 0 or unset. Implied USD revenue and margin %
-                  cannot be evaluated until a dollar conversion rate is configured in Plans &amp;
-                  Credits.
+                  Configure a Credits/$ conversion rate in Plans &amp; Credits to calculate dollar
+                  margins.
                 </p>
               </div>
-            </div>
-          )}
-
-          {warnings.modelsWithNoKnownCost.length > 0 && (
-            <div
-              role="alert"
-              className="rounded-xl border border-amber-500/35 bg-amber-500/[0.07] px-4 py-3 space-y-2.5"
-            >
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <AlertTriangle size={17} className="text-[#ffbd2e] shrink-0" />
-                  <div className="text-sm text-amber-200 font-sans">
-                    <strong>{warnings.modelsWithNoKnownCost.length} models</strong> have no
-                    wholesale provider $/1M cost configured yet.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowNoCostList((v) => !v)}
-                  className="text-xs font-sans font-semibold px-2.5 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30 cursor-pointer shrink-0"
-                >
-                  {showNoCostList
-                    ? 'Hide list ▴'
-                    : `Show ${warnings.modelsWithNoKnownCost.length} models ▾`}
-                </button>
-              </div>
-              {showNoCostList && (
-                <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-amber-500/20">
-                  {warnings.modelsWithNoKnownCost.map((code) => (
-                    <Badge key={code} tone="warn">
-                      {code}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {warnings.modelsOnLegacyPricing.length > 0 && (
-            <div
-              role="alert"
-              className="rounded-xl border border-amber-500/35 bg-amber-500/[0.07] px-4 py-3 space-y-2.5"
-            >
-              <div className="flex items-center justify-between gap-3 flex-wrap">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <AlertTriangle size={17} className="text-[#ffbd2e] shrink-0" />
-                  <div className="text-sm text-amber-200 font-sans">
-                    <strong>{warnings.modelsOnLegacyPricing.length} models</strong> still use legacy{' '}
-                    <code className="text-amber-100">creditMultiplier</code> pricing instead of{' '}
-                    <code className="text-amber-100">creditsPer1M</code>.
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowLegacyList((v) => !v)}
-                  className="text-xs font-sans font-semibold px-2.5 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30 cursor-pointer shrink-0"
-                >
-                  {showLegacyList
-                    ? 'Hide list ▴'
-                    : `Show ${warnings.modelsOnLegacyPricing.length} models ▾`}
-                </button>
-              </div>
-              {showLegacyList && (
-                <div className="flex items-center gap-1.5 flex-wrap pt-1 border-t border-amber-500/20">
-                  {warnings.modelsOnLegacyPricing.map((code) => (
-                    <Badge key={code} tone="warn">
-                      {code}
-                    </Badge>
-                  ))}
-                </div>
-              )}
             </div>
           )}
         </div>
@@ -631,11 +579,12 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
       <div className="space-y-3">
         <div className="flex items-end justify-between gap-4 flex-wrap">
           <div>
-            <h3 className="m-0 text-sm uppercase tracking-wider font-sans font-semibold text-white">
-              Effective Credit Rates &amp; Reference-Turn Margins ({filteredModels.length})
+            <h3 className="m-0 text-base font-sans font-semibold text-white">
+              Model Pricing Audit ({filteredModels.length})
             </h3>
             <p className="m-0 mt-0.5 text-xs text-[var(--muted)] font-sans">
-              * indicates an unconfigured cache cost bucket falling back conservatively to input cost
+              Expand any row to compare failover route margins · Click Simulate to test custom token
+              sizes
             </p>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
@@ -656,30 +605,47 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
 
             <button
               type="button"
-              onClick={() => setWarningsOnly((v) => !v)}
-              aria-pressed={warningsOnly}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-sans border transition-colors cursor-pointer ${
-                warningsOnly
-                  ? 'bg-amber-500/15 text-amber-200 border-amber-500/40 font-semibold'
-                  : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-white'
-              }`}
-            >
-              Warnings only
-            </button>
-
-            <button
-              type="button"
               onClick={() => setShowDisabled((v) => !v)}
               aria-pressed={!showDisabled}
               className={`px-2.5 py-1.5 rounded-lg text-xs font-sans border transition-colors cursor-pointer ${
                 !showDisabled
-                  ? 'bg-[rgba(0,217,146,0.12)] text-[var(--green)] border-[rgba(0,217,146,0.35)] font-semibold'
-                  : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-white'
+                  ? 'bg-[rgba(61,189,132,0.14)] text-[#5fd19c] border-[rgba(61,189,132,0.4)] font-semibold'
+                  : 'bg-white/[0.03] text-[var(--muted)] border-[var(--border)] hover:text-white'
               }`}
             >
-              {showDisabled ? 'Enabled & Disabled' : 'Enabled only'}
+              {showDisabled ? 'Showing disabled too' : 'Enabled only'}
             </button>
           </div>
+        </div>
+
+        {/* Clickable Verdict Filter Pills */}
+        <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Filter models by pricing issue">
+          {(
+            [
+              { id: 'all', label: `All (${rates.models.length})` },
+              { id: 'warnings', label: 'Any warning' },
+              { id: 'loss', label: `Losing on sample turn (${lossCount})` },
+              { id: 'noCost', label: `Missing $/1M (${warnings.modelsWithNoKnownCost.length})` },
+              { id: 'legacy', label: `Legacy multiplier (${warnings.modelsOnLegacyPricing.length})` },
+            ] as const
+          ).map((f) => {
+            const active = auditFilter === f.id
+            return (
+              <button
+                key={f.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setAuditFilter(f.id)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-sans border transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[rgba(61,189,132,0.14)] text-[#5fd19c] border-[rgba(61,189,132,0.4)] font-semibold'
+                    : 'bg-white/[0.03] text-[var(--muted)] border-[var(--border)] hover:text-white'
+                }`}
+              >
+                {f.label}
+              </button>
+            )
+          })}
         </div>
 
         {filteredModels.length === 0 ? (
@@ -691,17 +657,17 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
             <TableScroll>
               <table className="w-full text-left text-sm font-sans tabular-nums m-0 border-0 bg-transparent">
                 <thead>
-                  <tr className="border-b border-[var(--border)] bg-white/[0.02] text-xs font-semibold tracking-wider uppercase text-slate-300 whitespace-nowrap">
+                  <tr className="border-b border-[var(--border)] bg-white/[0.02] text-xs font-medium whitespace-nowrap">
                     <th className="py-2.5 px-1.5 w-7" aria-label="Expand routes" />
                     <th className="py-2.5 px-2">Model</th>
                     <th className="py-2.5 px-2">Provider</th>
-                    <th className="py-2.5 px-2 text-right">Credits / 1M</th>
-                    <th className="py-2.5 px-2 text-right">Cache %</th>
+                    <th className="py-2.5 px-2 text-right">User credits / 1M</th>
+                    <th className="py-2.5 px-2 text-right">Cache read</th>
                     <th className="py-2.5 px-2 text-right">Provider $/1M</th>
-                    <th className="py-2.5 px-2 text-right">Ref Turn</th>
-                    <th className="py-2.5 px-2 text-right">Primary</th>
-                    <th className="py-2.5 px-2 text-right">Worst Route</th>
-                    <th className="py-2.5 px-2 text-right">Action</th>
+                    <th className="py-2.5 px-2 text-right">Sample turn</th>
+                    <th className="py-2.5 px-2 text-right">Primary margin</th>
+                    <th className="py-2.5 px-2 text-right">Worst route</th>
+                    <th className="py-2.5 px-2 text-right">Test</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
@@ -734,19 +700,14 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                             )}
                           </td>
 
-                          <td className="py-2.5 px-2 align-top min-w-[140px] max-w-[180px]">
+                          <td className="py-2.5 px-2 align-top min-w-[140px] max-w-[190px]">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className="text-white font-semibold font-mono text-xs break-all">
                                 {m.code}
                               </span>
                               {!m.enabled && <Badge tone="default">Disabled</Badge>}
-                            </div>
-                            <div className="flex items-center gap-1.5 flex-wrap mt-1">
-                              <span className="text-xs text-slate-400">v{m.pricingVersion}</span>
-                              {m.priceSource === 'creditsPer1M' ? (
-                                <Badge tone="active">creditsPer1M</Badge>
-                              ) : (
-                                <Badge tone="warn">legacy</Badge>
+                              {m.priceSource !== 'creditsPer1M' && (
+                                <Badge tone="warn">Legacy multiplier</Badge>
                               )}
                             </div>
                           </td>
@@ -836,19 +797,20 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                         {isExpanded && m.routes.length > 0 && (
                           <tr>
                             <td colSpan={10} className="p-0">
-                              <div className="bg-[rgba(255,255,255,0.02)] border-l-2 border-emerald-500/40">
-                                <div className="px-4 py-2 border-b border-[var(--border)] bg-white/[0.015] text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-300">
-                                  Configured Routes · <span className="font-mono text-white">{m.code}</span> ({m.routes.length})
+                              <div className="bg-white/[0.02] border-l-2 border-[#3dbd84]/50">
+                                <div className="px-4 py-2 border-b border-[var(--border)] bg-white/[0.015] text-xs font-sans font-medium text-[var(--text)]">
+                                  Routes for <span className="font-mono text-white">{m.code}</span>{' '}
+                                  <span className="text-[var(--muted)]">({m.routes.length})</span>
                                 </div>
                                 <table className="w-full text-left text-[13px] font-sans tabular-nums m-0 border-0 bg-transparent">
                                   <thead>
-                                    <tr className="border-b border-[var(--border)] text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase whitespace-nowrap">
+                                    <tr className="border-b border-[var(--border)] text-xs font-medium whitespace-nowrap">
                                       <th className="py-1.5 px-2.5">Priority</th>
                                       <th className="py-1.5 px-2.5">Provider</th>
                                       <th className="py-1.5 px-2.5">Status</th>
-                                      <th className="py-1.5 px-2.5 text-right">Provider Cost / 1M</th>
-                                      <th className="py-1.5 px-2.5 text-right">Ref-Turn USD</th>
-                                      <th className="py-1.5 px-2.5 text-right">Ref-Turn Margin</th>
+                                      <th className="py-1.5 px-2.5 text-right">Provider $/1M</th>
+                                      <th className="py-1.5 px-2.5 text-right">Sample turn USD</th>
+                                      <th className="py-1.5 px-2.5 text-right">Sample margin</th>
                                     </tr>
                                   </thead>
                                   <tbody className="divide-y divide-[var(--border)]">
@@ -904,27 +866,28 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
         )}
       </div>
 
-      {/* Interactive Pricing Simulator */}
+      {/* Collapsible Turn Simulator */}
       <div ref={simulatorPanelRef}>
-        <Panel
-          title="Interactive Pricing Simulator"
-          subtitle="Runs server-side POST /admin/pricing/simulate using the live gateway billing resolver"
-          className="hover:!transform-none"
-          right={
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {SIM_PRESETS.map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => applyPreset(preset)}
-                  className="px-2.5 py-1 rounded-md text-[11px] font-mono bg-white/[0.04] hover:bg-white/10 text-slate-300 border border-white/10 transition-colors cursor-pointer"
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-          }
-        >
+        {showSimulator && (
+          <Panel
+            title="Turn Pricing Simulator"
+            subtitle="Test how many customer credits and provider dollars any token mix costs"
+            className="hover:!transform-none"
+            right={
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {SIM_PRESETS.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => applyPreset(preset)}
+                    className="px-2.5 py-1 rounded-md text-xs font-sans bg-white/[0.04] hover:bg-white/10 text-slate-300 border border-[var(--border)] transition-colors cursor-pointer"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            }
+          >
           <form onSubmit={handleSimSubmit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
               <div className="sm:col-span-2">
@@ -1241,6 +1204,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
             </div>
           )}
         </Panel>
+        )}
       </div>
     </div>
   )

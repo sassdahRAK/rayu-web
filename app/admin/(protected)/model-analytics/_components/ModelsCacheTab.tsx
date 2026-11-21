@@ -12,6 +12,7 @@ import {
   Coins,
   DollarSign,
   RefreshCw,
+  Search,
   ShieldAlert,
   TrendingDown,
   TrendingUp,
@@ -28,8 +29,8 @@ import {
   errorText,
 } from '@/components/admin/ui'
 import { useAdmin } from '../../../AdminProvider'
+import { AnalyticsFilterBar, type WindowTabFilterProps } from './FilterBar'
 import {
-  type AnalyticsFilterState,
   buildAnalyticsQuery,
   fmtCredits,
   fmtPct,
@@ -52,13 +53,14 @@ type ModelSortKey =
   | 'shortfallCredits'
 
 type SortDir = 'asc' | 'desc'
+type IssueFilter = 'all' | 'needsCost' | 'loss' | 'lowCache'
 
 const SORT_OPTIONS: Array<{ key: ModelSortKey; label: string }> = [
   { key: 'afterCacheUsd', label: 'Actual USD' },
-  { key: 'beforeCacheUsd', label: 'Before-Cache USD' },
+  { key: 'beforeCacheUsd', label: 'Before-cache' },
   { key: 'afterCacheCredits', label: 'Credits' },
-  { key: 'totalTokens', label: 'Total Tokens' },
-  { key: 'cacheHitRatePct', label: 'Cache Hit %' },
+  { key: 'totalTokens', label: 'Tokens' },
+  { key: 'cacheHitRatePct', label: 'Cache hit %' },
   { key: 'shortfallCredits', label: 'Shortfall' },
 ]
 
@@ -207,27 +209,29 @@ function RouteSubTable({
   }
 
   return (
-    <div className="bg-[rgba(255,255,255,0.02)] border-l-2 border-emerald-500/40">
+    <div className="bg-white/[0.02] border-l-2 border-[#3dbd84]/50">
       <div className="px-4 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 flex-wrap bg-white/[0.015]">
-        <span className="text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-300">
-          Per-Provider Route Breakdown · <span className="font-mono text-white">{modelCode}</span>{' '}
-          ({routes.length} route{routes.length === 1 ? '' : 's'})
+        <span className="text-xs font-sans font-medium text-[var(--text)]">
+          Routes for <span className="font-mono text-white">{modelCode}</span>{' '}
+          <span className="text-[var(--muted)]">
+            ({routes.length} route{routes.length === 1 ? '' : 's'})
+          </span>
         </span>
-        <span className="text-xs font-sans text-slate-500">
-          Compare primary vs. failover upstream cost and cache efficiency
+        <span className="text-xs font-sans text-[var(--muted)]">
+          Compare primary vs. failover provider costs
         </span>
       </div>
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-[13px] font-sans tabular-nums m-0 border-0 bg-transparent">
           <thead>
-            <tr className="border-b border-[var(--border)] text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase whitespace-nowrap">
-              <th className="py-2 px-4">Provider Route</th>
+            <tr className="border-b border-[var(--border)] text-xs font-medium whitespace-nowrap">
+              <th className="py-2 px-4">Provider route</th>
               <th className="py-2 px-2.5 text-right">Requests</th>
               <th className="py-2 px-2.5 text-right">Tokens</th>
-              <th className="py-2 px-2.5 text-right">Cache Hit</th>
+              <th className="py-2 px-2.5 text-right">Cache hit</th>
               <th className="py-2 px-2.5 text-right">Credits</th>
-              <th className="py-2 px-2.5 text-right">Upstream USD</th>
+              <th className="py-2 px-2.5 text-right">Provider cost</th>
               <th className="py-2 px-2.5 text-right">Margin</th>
               <th className="py-2 px-4 text-right">Shortfall</th>
             </tr>
@@ -311,13 +315,14 @@ function RouteSubTable({
  * breakdowns with expandable per-provider failover route drilldowns.
  */
 export function ModelsCacheTab({
-  filters,
+  filterBar,
   refreshTick = 0,
 }: {
-  filters: AnalyticsFilterState
+  filterBar: WindowTabFilterProps
   refreshTick?: number
 }) {
   const { apiFetch, token } = useAdmin()
+  const { filters } = filterBar
 
   const [data, setData] = useState<ModelsAnalyticsResponse | null>(null)
   const [loaded, setLoaded] = useState(false)
@@ -326,6 +331,8 @@ export function ModelsCacheTab({
 
   const [sortKey, setSortKey] = useState<ModelSortKey>('afterCacheUsd')
   const [sortDir, setSortDir] = useState<SortDir>('desc')
+  const [issueFilter, setIssueFilter] = useState<IssueFilter>('all')
+  const [modelSearch, setModelSearch] = useState('')
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
 
   const reqSeqRef = useRef(0)
@@ -419,6 +426,32 @@ export function ModelsCacheTab({
       }))
   }, [data])
 
+  const issueCounts = useMemo(() => {
+    const models = data?.models ?? []
+    return {
+      all: models.length,
+      needsCost: models.filter((m) => m.warnings.missingProviderCost).length,
+      loss: models.filter((m) => m.warnings.negativeMargin && m.costKnown).length,
+      lowCache: models.filter((m) => m.warnings.lowCacheHitRate).length,
+    }
+  }, [data])
+
+  const filteredAndSortedModels = useMemo(() => {
+    const q = modelSearch.trim().toLowerCase()
+    return sortedModels.filter((m) => {
+      if (issueFilter === 'needsCost' && !m.warnings.missingProviderCost) return false
+      if (issueFilter === 'loss' && !(m.warnings.negativeMargin && m.costKnown)) return false
+      if (issueFilter === 'lowCache' && !m.warnings.lowCacheHitRate) return false
+      if (q) {
+        const label = (m.modelLabel || '').toLowerCase()
+        const code = m.modelCode.toLowerCase()
+        const matchesRoute = m.routes.some((r) => r.providerCode.toLowerCase().includes(q))
+        if (!label.includes(q) && !code.includes(q) && !matchesRoute) return false
+      }
+      return true
+    })
+  }, [sortedModels, issueFilter, modelSearch])
+
   const negativeCacheModelsCount = useMemo(() => {
     if (!data) return 0
     return data.models.filter((m) => m.costKnown && m.cacheSavedUsd !== null && m.cacheSavedUsd < 0)
@@ -440,9 +473,10 @@ export function ModelsCacheTab({
 
   if (!loaded && !data) {
     return (
-      <div className="space-y-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          {Array.from({ length: 5 }).map((_, i) => (
+      <div className="space-y-5">
+        <AnalyticsFilterBar {...filterBar} />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="card p-5 rounded-xl border border-[var(--border)]">
               <div className="skeleton h-4 w-1/2 mb-3" />
               <div className="skeleton h-8 w-3/4 mb-2" />
@@ -461,22 +495,25 @@ export function ModelsCacheTab({
 
   if (error && !data) {
     return (
-      <div className="card bg-[rgba(255,51,102,0.05)] border border-[rgba(255,51,102,0.3)] rounded-xl p-6">
-        <div className="flex items-center gap-2 mb-2 text-[var(--red)]">
-          <AlertTriangle size={18} />
-          <h3 className="m-0 font-sans font-bold text-base">
-            Failed to load models &amp; cache analytics
-          </h3>
+      <div className="space-y-5">
+        <AnalyticsFilterBar {...filterBar} />
+        <div className="card bg-[rgba(244,107,125,0.06)] border border-[rgba(244,107,125,0.3)] rounded-xl p-6">
+          <div className="flex items-center gap-2 mb-2 text-[var(--red)]">
+            <AlertTriangle size={18} />
+            <h3 className="m-0 font-sans font-bold text-base">
+              Failed to load models &amp; cache analytics
+            </h3>
+          </div>
+          <p className="text-sm opacity-80 mb-4 font-mono">{error}</p>
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-sans border border-white/10 transition-colors cursor-pointer"
+            onClick={() => void load()}
+          >
+            <RefreshCw size={12} />
+            <span>Retry</span>
+          </button>
         </div>
-        <p className="text-sm opacity-80 mb-4 font-mono">{error}</p>
-        <button
-          type="button"
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-mono border border-white/10 transition-colors cursor-pointer"
-          onClick={() => void load()}
-        >
-          <RefreshCw size={12} />
-          <span>Retry</span>
-        </button>
       </div>
     )
   }
@@ -487,18 +524,17 @@ export function ModelsCacheTab({
   const emptyWindow = summary.requests === 0
   const allActualCostUnknown =
     !emptyWindow && summary.beforeCacheUsd === null && summary.afterCacheUsd === 0
-  const partialMissingCost =
-    summary.beforeCacheUsd !== null && summary.modelsWithMissingCost > 0
   const cacheUsdNegative = summary.cacheSavedUsd !== null && summary.cacheSavedUsd < 0
-  const cacheCreditsNegative = summary.cacheSavedCredits < 0
   const hasShortfall = summary.shortfallCredits > 0
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <AnalyticsFilterBar {...filterBar} />
+
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl border border-[rgba(255,51,102,0.3)] bg-[rgba(255,51,102,0.08)] text-[var(--red)] text-xs font-mono flex items-center justify-between gap-3"
+          className="p-3.5 rounded-xl border border-[rgba(244,107,125,0.3)] bg-[rgba(244,107,125,0.08)] text-[var(--red)] text-xs font-sans flex items-center justify-between gap-3"
         >
           <div className="flex items-center gap-2">
             <AlertTriangle size={15} className="shrink-0" />
@@ -517,17 +553,17 @@ export function ModelsCacheTab({
       {/* KPI Summary (4 clear cards) */}
       <StatGrid>
         <StatCard
-          label="Provider Cost Paid"
+          label="Provider cost paid"
           value={
             allActualCostUnknown ? (
-              <span className="text-amber-300">Not configured</span>
+              <span className="text-amber-300">Not set</span>
             ) : (
               fmtUsd(summary.afterCacheUsd)
             )
           }
           hint={
             allActualCostUnknown
-              ? `${summary.requests.toLocaleString()} req · no $/1M costs set`
+              ? `${summary.requests.toLocaleString()} req · no $/1M prices set`
               : summary.beforeCacheUsd !== null
                 ? `Without cache: ${fmtUsd(summary.beforeCacheUsd)}`
                 : `${summary.requests.toLocaleString()} req · ${summary.activeUsers.toLocaleString()} users`
@@ -536,7 +572,7 @@ export function ModelsCacheTab({
           icon={<DollarSign size={16} />}
         />
         <StatCard
-          label="Saved by Cache"
+          label="Saved by cache"
           value={
             emptyWindow
               ? '$0.00'
@@ -549,19 +585,19 @@ export function ModelsCacheTab({
           icon={cacheUsdNegative ? <TrendingDown size={16} /> : <TrendingUp size={16} />}
         />
         <StatCard
-          label="Credits Billed"
-          value={`${fmtTokens(summary.afterCacheCredits)} cr`}
+          label="Credits billed"
+          value={`${fmtTokens(summary.afterCacheCredits)} credits`}
           hint={
             summary.cacheSavedCredits > 0
-              ? `Saved ${fmtTokens(summary.cacheSavedCredits)} cr from cache`
+              ? `Saved ${fmtTokens(summary.cacheSavedCredits)} credits from cache`
               : `${summary.requests.toLocaleString()} requests · ${summary.activeUsers.toLocaleString()} users`
           }
           tone="purple"
           icon={<Coins size={16} />}
         />
         <StatCard
-          label="Unpaid Shortfall"
-          value={`${fmtTokens(summary.shortfallCredits)} cr`}
+          label="Unpaid shortfall"
+          value={`${fmtTokens(summary.shortfallCredits)} credits`}
           hint={
             hasShortfall
               ? 'Usage exceeded user wallet limits'
@@ -578,30 +614,39 @@ export function ModelsCacheTab({
             <AlertTriangle size={16} className="text-[#ffbd2e] shrink-0" />
             <span>
               <strong>{summary.modelsWithMissingCost}</strong> active model
-              {summary.modelsWithMissingCost === 1 ? '' : 's'} have no provider $/1M wholesale cost
-              set yet, so their cost and profit appear as <code className="text-amber-100">—</code>.
+              {summary.modelsWithMissingCost === 1 ? '' : 's'} have no provider $/1M wholesale price
+              set yet, so their cost and profit show as <code className="text-amber-100">—</code>.
             </span>
           </div>
-          <Link
-            href="/admin/models"
-            className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30 transition-colors whitespace-nowrap"
-          >
-            Set prices in All Models →
-          </Link>
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setIssueFilter((prev) => (prev === 'needsCost' ? 'all' : 'needsCost'))}
+              className="text-xs font-medium px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-amber-100 border border-amber-500/25 transition-colors cursor-pointer whitespace-nowrap"
+            >
+              {issueFilter === 'needsCost' ? 'Show all models' : 'Filter missing cost'}
+            </button>
+            <Link
+              href="/admin/models"
+              className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30 transition-colors whitespace-nowrap"
+            >
+              Set prices in All Models →
+            </Link>
+          </div>
         </div>
       )}
 
       {/* Visual Comparison Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <Panel
-          title="Top Models by Actual Upstream USD"
-          subtitle="After-cache upstream spend in selected window"
+          title="Top models by provider spend"
+          subtitle="Actual USD paid after prompt cache savings"
           className="hover:!transform-none"
         >
           {topActualSpendBars.length > 0 ? (
             <HBar
               data={topActualSpendBars}
-              color="#36c5ff"
+              color="#60a5fa"
               valueFormat={(v) => fmtUsd(v / HBAR_USD_SCALE)}
             />
           ) : (
@@ -610,14 +655,14 @@ export function ModelsCacheTab({
         </Panel>
 
         <Panel
-          title="Top Models by Cache USD Saved"
-          subtitle="Upstream USD avoided through prompt cache hits"
+          title="Top models by cache savings"
+          subtitle="Upstream USD avoided through cache hits"
           className="hover:!transform-none"
         >
           {topCacheSavedBars.length > 0 ? (
             <HBar
               data={topCacheSavedBars}
-              color="#00FF88"
+              color="#3dbd84"
               valueFormat={(v) => fmtUsd(v / HBAR_USD_SCALE)}
             />
           ) : (
@@ -634,20 +679,69 @@ export function ModelsCacheTab({
       <div className="space-y-3">
         <div className="flex items-end justify-between gap-4 flex-wrap">
           <div>
-            <h3 className="m-0 text-sm uppercase tracking-wider font-sans font-semibold text-white">
-              Per-Model Cost &amp; Cache Breakdown ({sortedModels.length})
+            <h3 className="m-0 text-base font-sans font-semibold text-white">
+              Models ({filteredAndSortedModels.length})
             </h3>
             <p className="m-0 mt-0.5 text-xs text-[var(--muted)] font-sans">
-              Click any row to inspect per-provider failover routes and cost variance
+              Click any model row to compare failover provider routes
             </p>
           </div>
-          <div className="flex items-center gap-1.5 flex-wrap">
+
+          <div className="flex items-center gap-2 flex-wrap">
             {loading && (
               <span className="inline-flex items-center gap-1 text-xs font-sans text-[var(--muted)] mr-1">
                 <RefreshCw size={12} className="animate-spin" />
                 Updating
               </span>
             )}
+            <div className="relative">
+              <Search
+                size={13}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--muted)] pointer-events-none"
+              />
+              <input
+                type="search"
+                value={modelSearch}
+                onChange={(e) => setModelSearch(e.target.value)}
+                placeholder="Search model or provider…"
+                aria-label="Search models in table"
+                className="admin-input !pl-8 py-1.5 text-xs font-sans w-48"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Verdict Filter Pills + Sort Controls */}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Filter models by status">
+            {(
+              [
+                { id: 'all', label: `All (${issueCounts.all})` },
+                { id: 'needsCost', label: `Needs $/1M (${issueCounts.needsCost})` },
+                { id: 'loss', label: `Losing money (${issueCounts.loss})` },
+                { id: 'lowCache', label: `Low cache (${issueCounts.lowCache})` },
+              ] as Array<{ id: IssueFilter; label: string }>
+            ).map((f) => {
+              const active = issueFilter === f.id
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setIssueFilter(f.id)}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-sans border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[rgba(61,189,132,0.14)] text-[#5fd19c] border-[rgba(61,189,132,0.4)] font-semibold'
+                      : 'bg-white/[0.03] text-[var(--muted)] border-[var(--border)] hover:text-white'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
             {SORT_OPTIONS.map((opt) => {
               const active = sortKey === opt.key
               return (
@@ -656,10 +750,10 @@ export function ModelsCacheTab({
                   type="button"
                   onClick={() => handleSort(opt.key)}
                   aria-pressed={active}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-sans border transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-sans border transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[rgba(0,217,146,0.12)] text-[var(--green)] border-[rgba(0,217,146,0.35)] font-semibold'
-                      : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-white hover:border-white/20'
+                      ? 'bg-[rgba(61,189,132,0.14)] text-[#5fd19c] border-[rgba(61,189,132,0.4)] font-semibold'
+                      : 'bg-white/[0.03] text-[var(--muted)] border-[var(--border)] hover:text-white'
                   }`}
                 >
                   <span>{opt.label}</span>
@@ -678,28 +772,32 @@ export function ModelsCacheTab({
           </div>
         </div>
 
-        {sortedModels.length === 0 ? (
+        {filteredAndSortedModels.length === 0 ? (
           <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)]">
-            <EmptyState>No model usage recorded for the selected filters.</EmptyState>
+            <EmptyState>
+              {sortedModels.length === 0
+                ? 'No model usage recorded for the selected filters.'
+                : 'No models match this status filter or search query.'}
+            </EmptyState>
           </div>
         ) : (
           <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] overflow-hidden">
             <TableScroll>
               <table className="w-full text-left text-sm font-sans tabular-nums m-0 border-0 bg-transparent">
                 <thead>
-                  <tr className="border-b border-[var(--border)] bg-white/[0.02] text-xs font-semibold tracking-wider uppercase text-slate-300 whitespace-nowrap">
+                  <tr className="border-b border-[var(--border)] bg-white/[0.02] text-xs font-medium whitespace-nowrap">
                     <th className="py-3 px-2 w-8" aria-label="Expand routes" />
                     <th className="py-3 px-3">Model</th>
                     <th className="py-3 px-3 text-right">Requests</th>
-                    <th className="py-3 px-3 text-right">Tokens &amp; Cache</th>
+                    <th className="py-3 px-3 text-right">Tokens &amp; cache</th>
                     <th className="py-3 px-3 text-right">Credits</th>
-                    <th className="py-3 px-3 text-right">Provider Cost</th>
+                    <th className="py-3 px-3 text-right">Provider cost</th>
                     <th className="py-3 px-3 text-right">Margin</th>
                     <th className="py-3 px-3">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
-                  {sortedModels.map((m: ModelAnalyticsRow) => {
+                  {filteredAndSortedModels.map((m: ModelAnalyticsRow) => {
                     const isExpanded = Boolean(expanded[m.modelCode])
                     const hasRoutes = m.routes.length > 0
                     const marginPositive = (m.marginPct ?? 0) >= 0
@@ -735,7 +833,7 @@ export function ModelsCacheTab({
                                 </Badge>
                               )}
                             </div>
-                            <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs text-slate-400">
+                            <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs text-[var(--muted)]">
                               <span className="font-mono text-slate-300">
                                 {m.modelCode}
                               </span>
@@ -775,7 +873,7 @@ export function ModelsCacheTab({
 
                           <td className="py-3 px-3 text-right align-top whitespace-nowrap">
                             <div className="text-white font-semibold">
-                              {fmtTokens(m.afterCacheCredits)} cr
+                              {fmtTokens(m.afterCacheCredits)} credits
                             </div>
                             {m.shortfallCredits > 0 ? (
                               <div className="text-xs text-rose-300 mt-0.5">
@@ -805,13 +903,13 @@ export function ModelsCacheTab({
                                 {fmtUsd(m.afterCacheUsd)}
                               </div>
                             ) : (
-                              <span className="text-slate-500">—</span>
+                              <span className="text-[var(--muted)]">—</span>
                             )}
                           </td>
 
                           <td className="py-3 px-3 text-right align-top whitespace-nowrap">
                             {!m.costKnown || m.marginPct === null ? (
-                              <span className="text-slate-500">—</span>
+                              <span className="text-[var(--muted)]">—</span>
                             ) : (
                               <>
                                 <div
@@ -823,7 +921,7 @@ export function ModelsCacheTab({
                                 >
                                   {fmtPct(m.marginPct)}
                                 </div>
-                                <div className="text-xs text-slate-400 mt-0.5">
+                                <div className="text-xs text-[var(--muted)] mt-0.5">
                                   {fmtUsd(m.marginUsd)}
                                 </div>
                               </>
@@ -833,13 +931,13 @@ export function ModelsCacheTab({
                           <td className="py-3 px-3 align-top">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               {m.warnings.missingProviderCost ? (
-                                <Badge tone="warn">Needs cost</Badge>
+                                <Badge tone="warn">Needs $/1M</Badge>
                               ) : m.warnings.negativeMargin && m.costKnown ? (
                                 <Badge tone="danger">Loss</Badge>
                               ) : m.warnings.hasShortfall ? (
                                 <Badge tone="danger">Shortfall</Badge>
                               ) : m.warnings.lowCacheHitRate ? (
-                                <Badge tone="warn">Low Cache</Badge>
+                                <Badge tone="warn">Low cache</Badge>
                               ) : (
                                 <Badge tone="active">Healthy</Badge>
                               )}

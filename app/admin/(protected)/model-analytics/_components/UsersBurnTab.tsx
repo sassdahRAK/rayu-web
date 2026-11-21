@@ -25,8 +25,8 @@ import {
 } from '@/components/admin/ui'
 import { useAdmin } from '../../../AdminProvider'
 import { type HostedModel, readPlanList } from '../../../types'
+import { AnalyticsFilterBar, type WindowTabFilterProps } from './FilterBar'
 import {
-  type AnalyticsFilterState,
   buildAnalyticsQuery,
   fmtCredits,
   fmtPct,
@@ -66,13 +66,14 @@ const PAGE_SIZE = 25
  * and a right-side slide-over inspector drawer.
  */
 export function UsersBurnTab({
-  filters,
+  filterBar,
   refreshTick = 0,
 }: {
-  filters: AnalyticsFilterState
+  filterBar: WindowTabFilterProps
   refreshTick?: number
 }) {
   const { apiFetch, token } = useAdmin()
+  const { filters } = filterBar
 
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
@@ -220,7 +221,8 @@ export function UsersBurnTab({
 
   if (!loaded && !data) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
+        <AnalyticsFilterBar {...filterBar} />
         <CardSkeleton rows={2} />
         <CardSkeleton rows={8} />
       </div>
@@ -229,20 +231,23 @@ export function UsersBurnTab({
 
   if (error && !data) {
     return (
-      <div className="card bg-[rgba(255,51,102,0.05)] border border-[rgba(255,51,102,0.3)] rounded-xl p-6">
-        <div className="flex items-center gap-2 mb-2 text-[var(--red)]">
-          <AlertTriangle size={18} />
-          <h3 className="m-0 font-sans font-bold text-base">Failed to load users &amp; burn</h3>
+      <div className="space-y-5">
+        <AnalyticsFilterBar {...filterBar} />
+        <div className="card bg-[rgba(244,107,125,0.06)] border border-[rgba(244,107,125,0.3)] rounded-xl p-6">
+          <div className="flex items-center gap-2 mb-2 text-[var(--red)]">
+            <AlertTriangle size={18} />
+            <h3 className="m-0 font-sans font-bold text-base">Failed to load users &amp; profit</h3>
+          </div>
+          <p className="text-sm opacity-80 mb-4 font-mono">{error}</p>
+          <button
+            type="button"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-sans border border-white/10 transition-colors cursor-pointer"
+            onClick={() => void load()}
+          >
+            <RefreshCw size={12} />
+            <span>Retry</span>
+          </button>
         </div>
-        <p className="text-sm opacity-80 mb-4 font-mono">{error}</p>
-        <button
-          type="button"
-          className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-mono border border-white/10 transition-colors cursor-pointer"
-          onClick={() => void load()}
-        >
-          <RefreshCw size={12} />
-          <span>Retry</span>
-        </button>
       </div>
     )
   }
@@ -252,9 +257,11 @@ export function UsersBurnTab({
   const windowDays = data?.window.windowDays ?? null
 
   return (
-    <div className="space-y-6">
-      {/* Filter Toolbar */}
-      <div className="card p-5 rounded-xl border border-[var(--border)] bg-[var(--bg2)] space-y-4">
+    <div className="space-y-5">
+      <AnalyticsFilterBar {...filterBar} />
+
+      {/* User Search & Filters */}
+      <div className="card p-4 rounded-xl border border-[var(--border)] bg-[var(--bg2)] space-y-3.5">
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-3 items-end">
           <div className="xl:col-span-4">
             <Field label="Search User">
@@ -424,11 +431,11 @@ export function UsersBurnTab({
       {/* Paginated User Burn Table */}
       <div className="space-y-3">
         <div>
-          <h3 className="m-0 text-sm uppercase tracking-wider font-sans font-semibold text-white">
-            Per-User Burn &amp; Margin ({data?.total ?? 0})
+          <h3 className="m-0 text-base font-sans font-semibold text-white">
+            Users ({data?.total ?? 0})
           </h3>
           <p className="m-0 mt-0.5 text-xs text-[var(--muted)] font-sans">
-            Click any row to open the detailed model &amp; daily burn drawer
+            Click any row to inspect daily usage and per-model breakdown
           </p>
         </div>
 
@@ -445,14 +452,14 @@ export function UsersBurnTab({
             <TableScroll>
               <table className="w-full text-left text-sm font-sans tabular-nums m-0 border-0 bg-transparent">
                 <thead>
-                  <tr className="border-b border-[var(--border)] bg-white/[0.02] text-xs font-semibold tracking-wider uppercase text-slate-300 whitespace-nowrap">
+                  <tr className="border-b border-[var(--border)] bg-white/[0.02] text-xs font-medium whitespace-nowrap">
                     <th className="py-3 px-3">User</th>
                     <th className="py-3 px-3">Plan</th>
-                    <th className="py-3 px-3">Top Model</th>
+                    <th className="py-3 px-3">Top model</th>
                     <th className="py-3 px-3 text-right">Tokens</th>
                     <th className="py-3 px-3 text-right">Credits</th>
-                    <th className="py-3 px-3 text-right">Provider Cost</th>
-                    <th className="py-3 px-3 text-right">Net Profit</th>
+                    <th className="py-3 px-3 text-right">Provider cost</th>
+                    <th className="py-3 px-3 text-right">Net profit</th>
                     <th className="py-3 px-3 text-right" aria-label="Details" />
                   </tr>
                 </thead>
@@ -586,11 +593,13 @@ export function UsersBurnTab({
                               >
                                 {fmtUsd(margin.primaryUsd)}
                               </div>
-                              <div className="text-xs text-slate-400 mt-0.5">
+                              <div className="text-xs text-[var(--muted)] mt-0.5">
                                 {row.isLossMaking ? (
                                   <span className="text-rose-300 font-semibold">Loss-making</span>
+                                ) : margin.primaryLabel === 'vs collected' ? (
+                                  'vs payments'
                                 ) : (
-                                  margin.primaryLabel
+                                  'vs monthly plan'
                                 )}
                               </div>
                             </div>

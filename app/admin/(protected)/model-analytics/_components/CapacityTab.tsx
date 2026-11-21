@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
+  ChevronDown,
+  ChevronRight,
   Coins,
   Cpu,
   Edit3,
@@ -27,7 +29,7 @@ import { useAdmin } from '../../../AdminProvider'
 import type { HostedModel, Provider } from '../../../types'
 import { BudgetDialog } from './BudgetDialog'
 import { fmtCredits, fmtPct, fmtTokens, fmtUsd } from './format'
-import type { CapacityOverview, ProviderBudgetItem, ResetCycle } from './types'
+import type { BudgetType, CapacityOverview, ProviderBudgetItem, ResetCycle } from './types'
 
 const RESET_CYCLE_LABELS: Record<ResetCycle, string> = {
   none: 'Fixed Period',
@@ -88,6 +90,8 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingBudget, setEditingBudget] = useState<ProviderBudgetItem | null>(null)
   const [prefillProviderId, setPrefillProviderId] = useState<number | null>(null)
+  const [prefillBudgetType, setPrefillBudgetType] = useState<BudgetType>('usd_budget')
+  const [expandedModels, setExpandedModels] = useState<Record<number, boolean>>({})
   const [deleteTarget, setDeleteTarget] = useState<ProviderBudgetItem | null>(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -139,10 +143,14 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [deleteTarget, deleting])
 
-  function openCreate(providerId: number | null = null) {
+  function openCreate(
+    providerId: number | null = null,
+    budgetType: BudgetType = 'usd_budget',
+  ) {
     setActionError(null)
     setEditingBudget(null)
     setPrefillProviderId(providerId)
+    setPrefillBudgetType(budgetType)
     setDialogOpen(true)
   }
 
@@ -227,27 +235,29 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
     <div className="space-y-6">
       {/* Toolbar */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
-        <div className="text-xs font-mono text-[var(--muted)] flex items-center gap-3 flex-wrap">
+        <div className="text-xs font-sans text-[var(--muted)] flex items-center gap-3 flex-wrap">
           <span>
-            Active budgets: <strong className="text-white">{totals.activeBudgets}</strong>
+            Active pools: <strong className="text-white font-mono">{totals.activeBudgets}</strong>
           </span>
-          <span>•</span>
+          <span>·</span>
           <span>
             Assumed token blend:{' '}
-            <strong className="text-slate-200">
+            <strong className="text-[var(--text)]">
               {inputPct}% input / {outputPct}% output
             </strong>
           </span>
         </div>
 
-        <button
-          type="button"
-          className="btn-primary inline-flex items-center gap-1.5 text-xs py-2 px-4"
-          onClick={() => openCreate(null)}
-        >
-          <Plus size={14} />
-          <span>Add Budget</span>
-        </button>
+        {totals.activeBudgets > 0 && (
+          <button
+            type="button"
+            className="btn-primary inline-flex items-center gap-1.5 text-xs py-2 px-4"
+            onClick={() => openCreate(null, 'token_quota')}
+          >
+            <Plus size={14} />
+            <span>Add Stock Limit</span>
+          </button>
+        )}
       </div>
 
       {(error || actionError) && (
@@ -272,91 +282,133 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
         </div>
       )}
 
-      {/* KPI Summary */}
-      <StatGrid>
-        <StatCard
-          label="Upstream USD Budget Remaining"
-          value={fmtUsd(totals.remainingUsd)}
-          hint={`${activeUsdBudgets} active USD pool${activeUsdBudgets === 1 ? '' : 's'}`}
-          tone={activeUsdBudgets > 0 && totals.remainingUsd <= 0 ? 'amber' : 'green'}
-          icon={<Wallet size={16} />}
-        />
-        <StatCard
-          label="Estimated Tokens Available"
-          value={fmtTokens(totals.estimatedRemainingTokens)}
-          hint={`Across ${totals.activeBudgets} active budget${totals.activeBudgets === 1 ? '' : 's'}`}
-          tone="blue"
-          icon={<Cpu size={16} />}
-        />
-        <StatCard
-          label="Equivalent Rayu Credits Available"
-          value={fmtCredits(totals.estimatedRemainingCredits)}
-          hint="Weighted by active model mix"
-          tone="purple"
-          icon={<Coins size={16} />}
-        />
-        <StatCard
-          label="Active User Credit Liability"
-          value={fmtCredits(liabilityTotal)}
-          hint={`Sub: ${fmtCredits(totals.activeUserCreditLiability.subscriptionRemainingCredits)} · PAYG: ${fmtCredits(totals.activeUserCreditLiability.paygBalanceCredits)}`}
-          trend={
-            liabilityExceedsCapacity
-              ? {
-                  value: `${fmtCredits(liabilityTotal - totals.estimatedRemainingCredits)} over capacity`,
-                  positive: false,
-                }
-              : undefined
-          }
-          tone={liabilityExceedsCapacity ? 'rose' : 'default'}
-          icon={<ShieldAlert size={16} />}
-        />
-      </StatGrid>
+      {/* Top Summary: calm setup state when 0 budgets exist, full KPI grid once tracking begins */}
+      {totals.activeBudgets === 0 ? (
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-5 flex items-start justify-between gap-4 flex-wrap">
+          <div className="space-y-1.5 max-w-2xl">
+            <h3 className="m-0 text-base font-sans font-semibold text-white">
+              Start tracking provider stock
+            </h3>
+            <p className="m-0 text-sm text-[var(--muted)] font-sans leading-relaxed">
+              No provider pools are configured yet. Pick a provider below and choose{' '}
+              <strong className="text-[var(--text)]">Token Quota</strong> (works right away for
+              QwenCloud, Ollama, or fixed-token plans even when $/1M cost is unset) or{' '}
+              <strong className="text-[var(--text)]">USD Budget</strong> (for prepaid cash wallets).
+            </p>
+            <p className="m-0 text-xs text-[var(--muted)] font-sans pt-1">
+              Active user credit balances to cover:{' '}
+              <strong className="text-[var(--text)] font-mono">
+                {fmtTokens(liabilityTotal)} credits
+              </strong>{' '}
+              (Sub {fmtTokens(totals.activeUserCreditLiability.subscriptionRemainingCredits)} · PAYG{' '}
+              {fmtTokens(totals.activeUserCreditLiability.paygBalanceCredits)})
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn-primary inline-flex items-center gap-1.5 text-xs py-2 px-4 shrink-0"
+            onClick={() => openCreate(null, 'token_quota')}
+          >
+            <Plus size={14} />
+            <span>Add First Stock Limit</span>
+          </button>
+        </div>
+      ) : (
+        <StatGrid>
+          <StatCard
+            label="USD budget remaining"
+            value={fmtUsd(totals.remainingUsd)}
+            hint={`${activeUsdBudgets} active USD pool${activeUsdBudgets === 1 ? '' : 's'}`}
+            tone={activeUsdBudgets > 0 && totals.remainingUsd <= 0 ? 'amber' : 'green'}
+            icon={<Wallet size={16} />}
+          />
+          <StatCard
+            label="Estimated tokens left"
+            value={fmtTokens(totals.estimatedRemainingTokens)}
+            hint={`Across ${totals.activeBudgets} active budget${totals.activeBudgets === 1 ? '' : 's'}`}
+            tone="blue"
+            icon={<Cpu size={16} />}
+          />
+          <StatCard
+            label="Credits covered"
+            value={fmtTokens(totals.estimatedRemainingCredits)}
+            hint="Weighted by active model mix"
+            tone="purple"
+            icon={<Coins size={16} />}
+          />
+          <StatCard
+            label="User credit liability"
+            value={fmtTokens(liabilityTotal)}
+            hint={`Sub: ${fmtTokens(totals.activeUserCreditLiability.subscriptionRemainingCredits)} · PAYG: ${fmtTokens(totals.activeUserCreditLiability.paygBalanceCredits)}`}
+            trend={
+              liabilityExceedsCapacity
+                ? {
+                    value: `${fmtTokens(liabilityTotal - totals.estimatedRemainingCredits)} uncovered`,
+                    positive: false,
+                  }
+                : undefined
+            }
+            tone={liabilityExceedsCapacity ? 'rose' : 'default'}
+            icon={<ShieldAlert size={16} />}
+          />
+        </StatGrid>
+      )}
 
-      {/* Unbudgeted Active Providers Alert */}
+      {/* Unbudgeted Active Providers */}
       {unbudgetedProviders.length > 0 && (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/[0.06] p-5 space-y-4">
+        <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.04] p-5 space-y-4">
           <div className="flex items-start justify-between gap-3 flex-wrap">
             <div className="flex items-start gap-2.5">
               <AlertTriangle size={18} className="text-[#ffbd2e] shrink-0 mt-0.5" />
               <div>
-                <h3 className="m-0 text-sm font-bold text-amber-200 font-sans">
-                  Unbudgeted Active Providers ({unbudgetedProviders.length})
+                <h3 className="m-0 text-sm font-semibold text-amber-200 font-sans">
+                  Active providers without stock limits ({unbudgetedProviders.length})
                 </h3>
                 <p className="m-0 mt-0.5 text-xs text-amber-200/75 font-sans">
-                  These enabled LLM providers have no active budget configured. Add a USD balance or
-                  token quota to include them in capacity projections.
+                  Rayu only subtracts traffic logged through Rayu. Providers with no $/1M cost set
+                  can still track Token Quota right away.
                 </p>
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-            {unbudgetedProviders.map((p) => (
-              <div
-                key={p.providerId}
-                className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-amber-500/20 bg-[rgba(3,5,7,0.45)]"
-              >
-                <div className="min-w-0">
-                  <div className="text-sm font-semibold text-white truncate">
-                    {p.providerLabel || p.providerName}
-                  </div>
-                  <div className="text-[11px] font-mono text-slate-400 truncate">
-                    {p.providerName}
-                  </div>
-                  <div className="text-xs font-mono text-amber-200/90 mt-1">
-                    30d: {fmtTokens(p.tokens30d)} tok · {fmtUsd(p.realCostUsd30d)}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => openCreate(p.providerId)}
-                  className="btn-ghost shrink-0 inline-flex items-center gap-1 text-xs py-1.5 px-3 border-amber-500/30 text-amber-200 hover:bg-amber-500/15 hover:border-amber-400/50"
+            {unbudgetedProviders.map((p) => {
+              const tokenQuotaOnly = p.realCostUsd30d === 0 && p.tokens30d > 0
+              return (
+                <div
+                  key={p.providerId}
+                  className="flex items-center justify-between gap-3 p-3.5 rounded-lg border border-[var(--border)] bg-[var(--bg2)]"
                 >
-                  <Plus size={13} />
-                  <span>Add Budget</span>
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-white truncate">
+                      {p.providerLabel || p.providerName}
+                    </div>
+                    <div className="text-xs font-mono text-[var(--muted)] truncate">
+                      {p.providerName}
+                    </div>
+                    <div className="text-xs font-sans text-amber-200/90 mt-1">
+                      30d: <span className="font-mono">{fmtTokens(p.tokens30d)}</span> tok ·{' '}
+                      {tokenQuotaOnly ? (
+                        <span className="text-[var(--muted)]">No $/1M · Token Quota ready</span>
+                      ) : (
+                        <span className="font-mono">{fmtUsd(p.realCostUsd30d)}</span>
+                      )}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openCreate(p.providerId, tokenQuotaOnly ? 'token_quota' : 'usd_budget')
+                    }
+                    className="btn-ghost shrink-0 inline-flex items-center gap-1 text-xs py-1.5 px-3 border-amber-500/30 text-amber-200 hover:bg-amber-500/15 hover:border-amber-400/50"
+                  >
+                    <Plus size={13} />
+                    <span>Add Stock</span>
+                  </button>
+                </div>
+              )
+            })}
           </div>
         </div>
       )}
@@ -364,8 +416,8 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
       {/* Configured Budgets */}
       <div className="space-y-4">
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <h3 className="m-0 text-xs font-mono uppercase tracking-wider font-semibold text-[var(--muted)]">
-            Configured Provider & Model Budgets ({budgets.length})
+          <h3 className="m-0 text-base font-sans font-semibold text-white">
+            Configured Stock &amp; Budgets ({budgets.length})
           </h3>
         </div>
 
@@ -582,85 +634,91 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
                       </p>
                     )}
 
-                    {/* Nested Per-Model Capacity Table */}
-                    <div className="pt-1">
-                      <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-                        <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--muted)]">
-                          Per-Model Capacity Breakdown
-                        </span>
-                        <span className="text-[11px] font-sans text-slate-500">
-                          Assumes 100% of remaining budget is spent on that model
-                        </span>
-                      </div>
-
-                      {b.models.length === 0 ? (
-                        <div className="text-xs font-mono text-[var(--muted)] py-3 px-3 rounded-lg border border-[var(--border)] bg-[rgba(3,5,7,0.4)]">
-                          No hosted models currently routed through this provider.
-                        </div>
-                      ) : (
-                        <TableScroll>
-                          <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[rgba(3,5,7,0.5)]">
-                            <table className="w-full text-left text-xs font-mono m-0 border-0 bg-transparent">
-                              <thead>
-                                <tr className="border-b border-[var(--border)] bg-white/[0.02]">
-                                  <th className="py-2.5 px-3 uppercase text-[var(--muted)]">
-                                    Model
-                                  </th>
-                                  <th className="py-2.5 px-3 text-right uppercase text-[var(--muted)]">
-                                    Blended Cost/1M
-                                  </th>
-                                  <th className="py-2.5 px-3 text-right uppercase text-[var(--muted)]">
-                                    Blended Credits/1M
-                                  </th>
-                                  <th className="py-2.5 px-3 text-right uppercase text-[var(--muted)]">
-                                    Used in Cycle
-                                  </th>
-                                  <th className="py-2.5 px-3 text-right uppercase text-[var(--muted)]">
-                                    Available Tokens
-                                  </th>
-                                  <th className="py-2.5 px-3 text-right uppercase text-[var(--muted)]">
-                                    Available Rayu Credits
-                                  </th>
-                                </tr>
-                              </thead>
-                              <tbody className="divide-y divide-[var(--border)]">
-                                {b.models.map((m) => (
-                                  <tr key={m.code} className="hover:bg-white/[0.02]">
-                                    <td className="py-2 px-3">
-                                      <div className="text-white font-medium font-sans">
-                                        {m.label || m.code}
-                                      </div>
-                                      <div className="text-[11px] text-slate-500">{m.code}</div>
-                                    </td>
-                                    <td className="py-2 px-3 text-right">
-                                      {m.blendedCostUsdPer1M !== null ? (
-                                        <span className="text-slate-200">
-                                          {fmtUsd(m.blendedCostUsdPer1M)}
-                                        </span>
-                                      ) : (
-                                        <span className="text-amber-300">Cost unknown</span>
-                                      )}
-                                    </td>
-                                    <td className="py-2 px-3 text-right text-slate-200">
-                                      {fmtCredits(m.blendedCreditsPer1M)}
-                                    </td>
-                                    <td className="py-2 px-3 text-right text-slate-300">
-                                      {fmtTokens(m.usedTokensInWindow)}
-                                    </td>
-                                    <td className="py-2 px-3 text-right text-sky-300 font-semibold">
-                                      {fmtTokens(m.availableTokens)}
-                                    </td>
-                                    <td className="py-2 px-3 text-right text-emerald-300 font-semibold">
-                                      {fmtCredits(m.availableCredits)}
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
+                    {/* Nested Per-Model Capacity Table (collapsible for multi-model providers) */}
+                    {(() => {
+                      const modelsOpen =
+                        expandedModels[b.id] ?? b.models.length <= 3
+                      return (
+                        <div className="pt-1">
+                          <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setExpandedModels((prev) => ({
+                                  ...prev,
+                                  [b.id]: !modelsOpen,
+                                }))
+                              }
+                              className="inline-flex items-center gap-1.5 text-xs font-sans font-medium text-[var(--text)] hover:text-white cursor-pointer"
+                            >
+                              {modelsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                              <span>Per-model capacity ({b.models.length})</span>
+                            </button>
+                            <span className="text-xs font-sans text-[var(--muted)]">
+                              If 100% of remaining stock goes to one model
+                            </span>
                           </div>
-                        </TableScroll>
-                      )}
-                    </div>
+
+                          {modelsOpen && (
+                            b.models.length === 0 ? (
+                              <div className="text-xs font-sans text-[var(--muted)] py-3 px-3 rounded-lg border border-[var(--border)] bg-[var(--bg3)]">
+                                No hosted models currently routed through this provider.
+                              </div>
+                            ) : (
+                              <TableScroll>
+                                <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg3)]">
+                                  <table className="w-full text-left text-xs font-sans tabular-nums m-0 border-0 bg-transparent">
+                                    <thead>
+                                      <tr className="border-b border-[var(--border)] bg-white/[0.02]">
+                                        <th className="py-2.5 px-3">Model</th>
+                                        <th className="py-2.5 px-3 text-right">Blended cost / 1M</th>
+                                        <th className="py-2.5 px-3 text-right">Credits / 1M</th>
+                                        <th className="py-2.5 px-3 text-right">Used in cycle</th>
+                                        <th className="py-2.5 px-3 text-right">Tokens left</th>
+                                        <th className="py-2.5 px-3 text-right">Credits covered</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[var(--border)]">
+                                      {b.models.map((m) => (
+                                        <tr key={m.code} className="hover:bg-white/[0.02]">
+                                          <td className="py-2 px-3">
+                                            <div className="text-white font-medium font-sans">
+                                              {m.label || m.code}
+                                            </div>
+                                            <div className="text-xs font-mono text-[var(--muted)]">{m.code}</div>
+                                          </td>
+                                          <td className="py-2 px-3 text-right">
+                                            {m.blendedCostUsdPer1M !== null ? (
+                                              <span className="text-slate-200">
+                                                {fmtUsd(m.blendedCostUsdPer1M)}
+                                              </span>
+                                            ) : (
+                                              <span className="text-amber-300">Cost unknown</span>
+                                            )}
+                                          </td>
+                                          <td className="py-2 px-3 text-right text-slate-200">
+                                            {fmtCredits(m.blendedCreditsPer1M)}
+                                          </td>
+                                          <td className="py-2 px-3 text-right text-slate-300">
+                                            {fmtTokens(m.usedTokensInWindow)}
+                                          </td>
+                                          <td className="py-2 px-3 text-right text-sky-300 font-semibold">
+                                            {fmtTokens(m.availableTokens)}
+                                          </td>
+                                          <td className="py-2 px-3 text-right text-emerald-300 font-semibold">
+                                            {fmtCredits(m.availableCredits)}
+                                          </td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </TableScroll>
+                            )
+                          )}
+                        </div>
+                      )
+                    })()}
                   </div>
                 </Panel>
               )
@@ -673,6 +731,7 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
         open={dialogOpen}
         budget={editingBudget}
         initialProviderId={prefillProviderId}
+        initialBudgetType={prefillBudgetType}
         providers={providers}
         models={models}
         onClose={() => setDialogOpen(false)}
