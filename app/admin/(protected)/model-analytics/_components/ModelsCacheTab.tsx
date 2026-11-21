@@ -135,22 +135,24 @@ function renderUpstreamUsdCell(
   cacheSavedUsd: number | null,
 ) {
   return (
-    <>
+    <div>
       {costKnown && beforeCacheUsd !== null ? (
-        <div className="text-slate-300">
-          {fmtUsd(beforeCacheUsd)} →{' '}
-          <span className="text-white font-semibold">{fmtUsd(afterCacheUsd)}</span>
-        </div>
+        <>
+          <div className="text-white font-semibold">{fmtUsd(afterCacheUsd)}</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">
+            Before {fmtUsd(beforeCacheUsd)}
+          </div>
+        </>
       ) : afterCacheUsd > 0 ? (
-        <div>
-          <span className="text-amber-300 font-semibold">Cost unknown</span>{' '}
-          <span className="text-slate-400">→ {fmtUsd(afterCacheUsd)}</span>
-        </div>
+        <>
+          <div className="text-white font-semibold">{fmtUsd(afterCacheUsd)}</div>
+          <div className="text-[11px] text-amber-300 font-medium mt-0.5">Cost unknown</div>
+        </>
       ) : (
         <div className="text-amber-300 font-semibold">Cost unknown</div>
       )}
       <div className="text-[11px] mt-0.5">{renderSavingsUsd(cacheSavedUsd, costKnown)}</div>
-    </>
+    </div>
   )
 }
 
@@ -217,9 +219,9 @@ function RouteSubTable({
       </div>
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-xs font-mono m-0 border-0 bg-transparent">
+        <table className="w-full text-left text-[13px] font-sans tabular-nums m-0 border-0 bg-transparent">
           <thead>
-            <tr className="border-b border-[var(--border)] text-[11px] text-[var(--muted)] uppercase">
+            <tr className="border-b border-[var(--border)] text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase whitespace-nowrap">
               <th className="py-2 px-2.5">Provider Route</th>
               <th className="py-2 px-2.5 text-right">Requests</th>
               <th className="py-2 px-2.5 text-right">4-Bucket Tokens</th>
@@ -238,11 +240,11 @@ function RouteSubTable({
               >
                 <td className="py-2 px-2.5">
                   <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-white font-semibold">{r.providerCode}</span>
+                    <span className="text-white font-semibold font-mono text-xs">{r.providerCode}</span>
                     {!r.costKnown && <Badge tone="warn">Cost unknown</Badge>}
                     {r.usedFallbackRates && <Badge tone="default">Fallback rate</Badge>}
                   </div>
-                  <div className="text-[11px] text-slate-500">
+                  <div className="text-xs text-slate-500">
                     {r.distinctUsers.toLocaleString()} distinct user
                     {r.distinctUsers === 1 ? '' : 's'}
                   </div>
@@ -645,15 +647,20 @@ export function ModelsCacheTab({
       </div>
 
       {/* Per-Model Breakdown Table */}
-      <Panel
-        title={`Per-Model Cost & Cache Breakdown (${sortedModels.length})`}
-        subtitle="Click any row to inspect per-provider failover routes and cost variance"
-        className="hover:!transform-none"
-        right={
+      <div className="space-y-3">
+        <div className="flex items-end justify-between gap-4 flex-wrap">
+          <div>
+            <h3 className="m-0 text-sm uppercase tracking-wider font-sans font-semibold text-white">
+              Per-Model Cost &amp; Cache Breakdown ({sortedModels.length})
+            </h3>
+            <p className="m-0 mt-0.5 text-xs text-[var(--muted)] font-sans">
+              Click any row to inspect per-provider failover routes and cost variance
+            </p>
+          </div>
           <div className="flex items-center gap-1.5 flex-wrap">
             {loading && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[var(--muted)] mr-1">
-                <RefreshCw size={11} className="animate-spin" />
+              <span className="inline-flex items-center gap-1 text-xs font-sans text-[var(--muted)] mr-1">
+                <RefreshCw size={12} className="animate-spin" />
                 Updating
               </span>
             )}
@@ -665,7 +672,7 @@ export function ModelsCacheTab({
                   type="button"
                   onClick={() => handleSort(opt.key)}
                   aria-pressed={active}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-mono border transition-colors cursor-pointer ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-sans border transition-colors cursor-pointer ${
                     active
                       ? 'bg-[rgba(0,217,146,0.12)] text-[var(--green)] border-[rgba(0,217,146,0.35)] font-semibold'
                       : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-white hover:border-white/20'
@@ -674,37 +681,39 @@ export function ModelsCacheTab({
                   <span>{opt.label}</span>
                   {active ? (
                     sortDir === 'desc' ? (
-                      <ArrowDown size={11} />
+                      <ArrowDown size={12} />
                     ) : (
-                      <ArrowUp size={11} />
+                      <ArrowUp size={12} />
                     )
                   ) : (
-                    <ArrowUpDown size={11} className="opacity-50" />
+                    <ArrowUpDown size={12} className="opacity-50" />
                   )}
                 </button>
               )
             })}
           </div>
-        }
-      >
+        </div>
+
         {sortedModels.length === 0 ? (
-          <EmptyState>No model usage recorded for the selected filters.</EmptyState>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)]">
+            <EmptyState>No model usage recorded for the selected filters.</EmptyState>
+          </div>
         ) : (
-          <TableScroll>
-            <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[rgba(3,5,7,0.5)]">
-              <table className="w-full text-left text-xs font-mono m-0 border-0 bg-transparent">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] overflow-hidden">
+            <TableScroll>
+              <table className="w-full text-left text-[13px] font-sans tabular-nums m-0 border-0 bg-transparent">
                 <thead>
-                  <tr className="border-b border-[var(--border)] bg-white/[0.02] text-[11px] uppercase text-[var(--muted)]">
-                    <th className="py-2.5 px-2 w-9" aria-label="Expand routes" />
-                    <th className="py-2.5 px-3">Model</th>
-                    <th className="py-2.5 px-3 text-right">Requests &amp; Error %</th>
-                    <th className="py-2.5 px-3 text-right">4-Bucket Tokens</th>
-                    <th className="py-2.5 px-3 text-right">Cache Hit %</th>
-                    <th className="py-2.5 px-3 text-right">Credits (Before → After)</th>
-                    <th className="py-2.5 px-3 text-right">Upstream USD (Before → After)</th>
-                    <th className="py-2.5 px-3 text-right">Margin</th>
-                    <th className="py-2.5 px-3 text-right">Shortfall</th>
-                    <th className="py-2.5 px-3">Warnings</th>
+                  <tr className="border-b border-[var(--border)] bg-white/[0.02] text-[11px] font-semibold tracking-wider uppercase text-[var(--muted)] whitespace-nowrap">
+                    <th className="py-2.5 px-1.5 w-7" aria-label="Expand routes" />
+                    <th className="py-2.5 px-2">Model</th>
+                    <th className="py-2.5 px-2 text-right">Req / Err</th>
+                    <th className="py-2.5 px-2 text-right">Tokens</th>
+                    <th className="py-2.5 px-2 text-right">Cache</th>
+                    <th className="py-2.5 px-2 text-right">Credits</th>
+                    <th className="py-2.5 px-2 text-right">Upstream USD</th>
+                    <th className="py-2.5 px-2 text-right">Margin</th>
+                    <th className="py-2.5 px-2 text-right">Shortfall</th>
+                    <th className="py-2.5 px-2">Warnings</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
@@ -717,7 +726,7 @@ export function ModelsCacheTab({
                           onClick={() => toggleExpand(m.modelCode)}
                           className="hover:bg-white/[0.03] transition-colors cursor-pointer"
                         >
-                          <td className="py-2.5 px-2 text-center align-top">
+                          <td className="py-2.5 px-1.5 text-center align-top">
                             <button
                               type="button"
                               aria-expanded={isExpanded}
@@ -732,26 +741,26 @@ export function ModelsCacheTab({
                             </button>
                           </td>
 
-                          <td className="py-2.5 px-3 align-top">
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className="text-white font-semibold font-sans text-sm">
-                                {m.modelLabel || m.modelCode}
-                              </span>
+                          <td className="py-2.5 px-2 align-top min-w-[165px] max-w-[215px]">
+                            <div className="text-white font-semibold text-[13px] leading-snug">
+                              {m.modelLabel || m.modelCode}
+                            </div>
+                            <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs text-slate-400">
                               <Badge tone={MODALITY_TONE[m.modality]}>
                                 {m.modality.toUpperCase()}
                               </Badge>
-                            </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap">
-                              <span>{m.modelCode}</span>
+                              <span className="font-mono text-[11px] text-slate-400 break-all">
+                                {m.modelCode}
+                              </span>
                               {hasRoutes && (
-                                <span>
+                                <span className="text-slate-500 whitespace-nowrap">
                                   · {m.routes.length} route{m.routes.length === 1 ? '' : 's'}
                                 </span>
                               )}
                             </div>
                           </td>
 
-                          <td className="py-2.5 px-3 text-right align-top">
+                          <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
                             <div className="text-white font-semibold">
                               {m.requests.toLocaleString()}
                             </div>
@@ -769,26 +778,25 @@ export function ModelsCacheTab({
                             </div>
                           </td>
 
-                          <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
+                          <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
                             <div className="text-white font-semibold">
-                              Total {fmtTokens(m.totalTokens)}
+                              {fmtTokens(m.totalTokens)}
                             </div>
                             <div className="text-[11px] text-slate-400 mt-0.5">
-                              Fresh {fmtTokens(m.freshInputTokens)} · Read{' '}
-                              {fmtTokens(m.cachedReadTokens)}
+                              F {fmtTokens(m.freshInputTokens)} · R {fmtTokens(m.cachedReadTokens)}
                             </div>
                             <div className="text-[11px] text-slate-500">
-                              Write {fmtTokens(m.cacheWriteTokens)} · Out {fmtTokens(m.outputTokens)}
+                              W {fmtTokens(m.cacheWriteTokens)} · O {fmtTokens(m.outputTokens)}
                             </div>
                           </td>
 
-                          <td className="py-2.5 px-3 text-right align-top">
+                          <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
                             <div
                               className={`font-semibold ${cacheHitColorClass(m.cacheHitRatePct, m.warnings.lowCacheHitRate)}`}
                             >
                               {fmtPct(m.cacheHitRatePct)}
                             </div>
-                            <div className="mt-1 h-1.5 w-16 ml-auto rounded-full bg-white/10 overflow-hidden">
+                            <div className="mt-1 h-1.5 w-12 ml-auto rounded-full bg-white/10 overflow-hidden">
                               <div
                                 className={`h-full rounded-full ${
                                   m.warnings.lowCacheHitRate ? 'bg-[#ffbd2e]' : 'bg-[var(--green)]'
@@ -800,19 +808,19 @@ export function ModelsCacheTab({
                             </div>
                           </td>
 
-                          <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
-                            <div className="text-slate-300">
-                              {fmtCredits(m.beforeCacheCredits)} →{' '}
-                              <span className="text-white font-semibold">
-                                {fmtCredits(m.afterCacheCredits)}
-                              </span>
+                          <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
+                            <div className="text-white font-semibold">
+                              {fmtCredits(m.afterCacheCredits)}
+                            </div>
+                            <div className="text-[11px] text-slate-400 mt-0.5">
+                              Before {fmtCredits(m.beforeCacheCredits)}
                             </div>
                             <div className="text-[11px] mt-0.5">
                               {renderSavingsCredits(m.cacheSavedCredits)}
                             </div>
                           </td>
 
-                          <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
+                          <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
                             {renderUpstreamUsdCell(
                               m.costKnown,
                               m.beforeCacheUsd,
@@ -821,11 +829,11 @@ export function ModelsCacheTab({
                             )}
                           </td>
 
-                          <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
+                          <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
                             {renderMarginCell(m.costKnown, m.marginPct, m.marginUsd)}
                           </td>
 
-                          <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
+                          <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
                             <span
                               className={
                                 m.shortfallCredits > 0
@@ -833,11 +841,11 @@ export function ModelsCacheTab({
                                   : 'text-slate-500'
                               }
                             >
-                              {m.shortfallCredits > 0 ? `${fmtCredits(m.shortfallCredits)} cr` : '0'}
+                              {m.shortfallCredits > 0 ? `${fmtCredits(m.shortfallCredits)}` : '0'}
                             </span>
                           </td>
 
-                          <td className="py-2.5 px-3 align-top">
+                          <td className="py-2.5 px-2 align-top">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               {m.warnings.missingProviderCost && (
                                 <Badge tone="warn">Missing Cost</Badge>
@@ -873,10 +881,10 @@ export function ModelsCacheTab({
                   })}
                 </tbody>
               </table>
-            </div>
-          </TableScroll>
+            </TableScroll>
+          </div>
         )}
-      </Panel>
+      </div>
     </div>
   )
 }

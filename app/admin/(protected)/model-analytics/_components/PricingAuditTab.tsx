@@ -102,8 +102,8 @@ function ProviderCostBreakdown({
   return (
     <div className="whitespace-nowrap">
       <div className="text-slate-200">
-        In {costKnown.input ? fmtUsd(microCentsToUsd(costMicroCentsPer1M.input)) : 'Unknown'} · Out{' '}
-        {costKnown.output ? fmtUsd(microCentsToUsd(costMicroCentsPer1M.output)) : 'Unknown'}
+        {costKnown.input ? fmtUsd(microCentsToUsd(costMicroCentsPer1M.input)) : '?'} /{' '}
+        {costKnown.output ? fmtUsd(microCentsToUsd(costMicroCentsPer1M.output)) : '?'}
       </div>
       <div className="text-[11px] text-slate-400">
         CR {crText} · CW {cwText}
@@ -612,11 +612,16 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
       )}
 
       {/* Effective Rate & Reference-Turn Margin Table */}
-      <Panel
-        title={`Effective Credit Rates & Reference-Turn Margins (${filteredModels.length})`}
-        subtitle="* indicates an unconfigured cache cost bucket falling back conservatively to input cost"
-        className="hover:!transform-none"
-        right={
+      <div className="space-y-3">
+        <div className="flex items-end justify-between gap-4 flex-wrap">
+          <div>
+            <h3 className="m-0 text-sm uppercase tracking-wider font-sans font-semibold text-white">
+              Effective Credit Rates &amp; Reference-Turn Margins ({filteredModels.length})
+            </h3>
+            <p className="m-0 mt-0.5 text-xs text-[var(--muted)] font-sans">
+              * indicates an unconfigured cache cost bucket falling back conservatively to input cost
+            </p>
+          </div>
           <div className="flex items-center gap-2 flex-wrap">
             <div className="relative">
               <Search
@@ -629,7 +634,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Filter model or provider…"
                 aria-label="Filter models by code or provider"
-                className="admin-input pl-8 py-1.5 text-xs font-mono w-48"
+                className="admin-input !pl-8 py-1.5 text-xs font-sans w-48"
               />
             </div>
 
@@ -637,7 +642,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
               type="button"
               onClick={() => setWarningsOnly((v) => !v)}
               aria-pressed={warningsOnly}
-              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono border transition-colors cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-sans border transition-colors cursor-pointer ${
                 warningsOnly
                   ? 'bg-amber-500/15 text-amber-200 border-amber-500/40 font-semibold'
                   : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-white'
@@ -650,7 +655,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
               type="button"
               onClick={() => setShowDisabled((v) => !v)}
               aria-pressed={!showDisabled}
-              className={`px-2.5 py-1.5 rounded-lg text-[11px] font-mono border transition-colors cursor-pointer ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-sans border transition-colors cursor-pointer ${
                 !showDisabled
                   ? 'bg-[rgba(0,217,146,0.12)] text-[var(--green)] border-[rgba(0,217,146,0.35)] font-semibold'
                   : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-white'
@@ -659,28 +664,28 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
               {showDisabled ? 'Enabled & Disabled' : 'Enabled only'}
             </button>
           </div>
-        }
-      >
+        </div>
+
         {filteredModels.length === 0 ? (
-          <EmptyState>No models match the active filters.</EmptyState>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)]">
+            <EmptyState>No models match the active filters.</EmptyState>
+          </div>
         ) : (
-          <TableScroll>
-            <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[rgba(3,5,7,0.5)]">
-              <table className="w-full text-left text-xs font-mono m-0 border-0 bg-transparent">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] overflow-hidden">
+            <TableScroll>
+              <table className="w-full text-left text-[13px] font-sans tabular-nums m-0 border-0 bg-transparent">
                 <thead>
-                  <tr className="border-b border-[var(--border)] bg-white/[0.02] text-[11px] uppercase text-[var(--muted)]">
-                    <th className="py-2.5 px-2 w-8" aria-label="Expand routes" />
-                    <th className="py-2.5 px-3">Model</th>
-                    <th className="py-2.5 px-3">Provider</th>
-                    <th className="py-2.5 px-3">Price Source</th>
-                    <th className="py-2.5 px-3 text-right">Credit Price / 1M</th>
-                    <th className="py-2.5 px-3 text-right">Cache Read % of Input</th>
-                    <th className="py-2.5 px-3 text-right">Provider Cost / 1M</th>
-                    <th className="py-2.5 px-3 text-right">Ref-Turn Credits</th>
-                    <th className="py-2.5 px-3 text-right">Ref-Turn Provider USD</th>
-                    <th className="py-2.5 px-3 text-right">Margin %</th>
-                    <th className="py-2.5 px-3 text-right">Worst Route Margin %</th>
-                    <th className="py-2.5 px-3 text-right">Action</th>
+                  <tr className="border-b border-[var(--border)] bg-white/[0.02] text-[11px] font-semibold tracking-wider uppercase text-[var(--muted)] whitespace-nowrap">
+                    <th className="py-2.5 px-1.5 w-7" aria-label="Expand routes" />
+                    <th className="py-2.5 px-2">Model</th>
+                    <th className="py-2.5 px-2">Provider</th>
+                    <th className="py-2.5 px-2 text-right">Credits / 1M</th>
+                    <th className="py-2.5 px-2 text-right">Cache %</th>
+                    <th className="py-2.5 px-2 text-right">Provider $/1M</th>
+                    <th className="py-2.5 px-2 text-right">Ref Turn</th>
+                    <th className="py-2.5 px-2 text-right">Primary</th>
+                    <th className="py-2.5 px-2 text-right">Worst Route</th>
+                    <th className="py-2.5 px-2 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
@@ -695,7 +700,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                             !m.enabled ? 'opacity-65' : ''
                           }`}
                         >
-                          <td className="py-2.5 px-2 text-center align-top">
+                          <td className="py-2.5 px-1.5 text-center align-top">
                             {m.routes.length > 0 && (
                               <button
                                 type="button"
@@ -713,35 +718,34 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                             )}
                           </td>
 
-                          <td className="py-2.5 px-3 align-top">
+                          <td className="py-2.5 px-2 align-top min-w-[165px] max-w-[215px]">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-white font-semibold">{m.code}</span>
+                              <span className="text-white font-semibold font-mono text-xs break-all">
+                                {m.code}
+                              </span>
                               {!m.enabled && <Badge tone="default">Disabled</Badge>}
                             </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              v{m.pricingVersion}
+                            <div className="flex items-center gap-1.5 flex-wrap mt-1">
+                              <span className="text-[11px] text-slate-500">v{m.pricingVersion}</span>
+                              {m.priceSource === 'creditsPer1M' ? (
+                                <Badge tone="active">creditsPer1M</Badge>
+                              ) : (
+                                <Badge tone="warn">legacy</Badge>
+                              )}
                             </div>
                           </td>
 
-                          <td className="py-2.5 px-3 align-top">
+                          <td className="py-2.5 px-2 align-top">
                             <Badge tone="info">{m.provider}</Badge>
                             <div className="text-[11px] text-slate-500 mt-1">
                               {m.routes.length} route{m.routes.length === 1 ? '' : 's'}
                             </div>
                           </td>
 
-                          <td className="py-2.5 px-3 align-top whitespace-nowrap">
-                            {m.priceSource === 'creditsPer1M' ? (
-                              <Badge tone="active">creditsPer1M</Badge>
-                            ) : (
-                              <Badge tone="warn">legacyMultiplier</Badge>
-                            )}
-                          </td>
-
-                          <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
-                            <div className="text-slate-200">
-                              In <strong className="text-white">{fmtCredits(m.creditPricePer1M.input)}</strong> · Out{' '}
-                              <strong className="text-white">{fmtCredits(m.creditPricePer1M.output)}</strong>
+                          <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
+                            <div className="text-white font-semibold">
+                              {fmtCredits(m.creditPricePer1M.input)} /{' '}
+                              {fmtCredits(m.creditPricePer1M.output)}
                             </div>
                             <div className="text-[11px] text-slate-400 mt-0.5">
                               CR {fmtCredits(m.creditPricePer1M.cacheRead)} · CW{' '}
@@ -749,7 +753,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                             </div>
                           </td>
 
-                          <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
+                          <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
                             {inverted ? (
                               <div className="inline-flex flex-col items-end gap-1">
                                 <span className="text-rose-300 font-bold">
@@ -772,44 +776,40 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                             )}
                           </td>
 
-                          <td className="py-2.5 px-3 text-right align-top">
+                          <td className="py-2.5 px-2 text-right align-top">
                             <ProviderCostBreakdown
                               costMicroCentsPer1M={m.providerCostMicroCentsPer1M}
                               costKnown={m.costKnown}
                             />
                           </td>
 
-                          <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
+                          <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
                             <div className="text-white font-semibold">
-                              {fmtCredits(m.referenceTurn.credits)}
+                              {fmtCredits(m.referenceTurn.credits)} cr
                             </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              {fmtTokens(m.referenceTurn.billableTokens)} billable
+                            <div className="text-[11px] mt-0.5">
+                              {costPresent ? (
+                                <span className="text-slate-400">
+                                  {fmtUsd(m.referenceTurn.providerCostUsd)} cost
+                                </span>
+                              ) : (
+                                <span className="text-amber-300">Cost unknown</span>
+                              )}
                             </div>
                           </td>
 
-                          <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
-                            {costPresent ? (
-                              <span className="text-slate-200">
-                                {fmtUsd(m.referenceTurn.providerCostUsd)}
-                              </span>
-                            ) : (
-                              <span className="text-amber-300 font-semibold">Cost unknown</span>
-                            )}
-                          </td>
-
-                          <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
+                          <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
                             <TurnMarginCell costKnown={m.costKnown} turn={m.referenceTurn} />
                           </td>
 
-                          <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
+                          <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
                             <WorstRouteMarginCell
                               routes={m.routes}
                               creditsPerDollar={rates.creditsPerDollar}
                             />
                           </td>
 
-                          <td className="py-2.5 px-3 text-right align-top">
+                          <td className="py-2.5 px-2 text-right align-top">
                             <button
                               type="button"
                               onClick={() => simulateFromRow(m.code)}
@@ -823,14 +823,14 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
 
                         {isExpanded && m.routes.length > 0 && (
                           <tr className="bg-[rgba(255,255,255,0.015)]">
-                            <td colSpan={12} className="p-3">
+                            <td colSpan={10} className="p-3">
                               <div className="p-3 bg-[rgba(3,5,7,0.65)] rounded-lg border border-[var(--border)]">
                                 <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--muted)] mb-2">
                                   Configured Routes for {m.code} ({m.routes.length})
                                 </div>
-                                <table className="w-full text-left text-xs font-mono m-0 border-0 bg-transparent">
+                                <table className="w-full text-left text-[13px] font-sans tabular-nums m-0 border-0 bg-transparent">
                                   <thead>
-                                    <tr className="border-b border-[var(--border)] text-[11px] text-[var(--muted)] uppercase">
+                                    <tr className="border-b border-[var(--border)] text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase whitespace-nowrap">
                                       <th className="py-1.5 px-2.5">Priority</th>
                                       <th className="py-1.5 px-2.5">Provider</th>
                                       <th className="py-1.5 px-2.5">Status</th>
@@ -887,10 +887,10 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                   })}
                 </tbody>
               </table>
-            </div>
-          </TableScroll>
+            </TableScroll>
+          </div>
         )}
-      </Panel>
+      </div>
 
       {/* Interactive Pricing Simulator */}
       <div ref={simulatorPanelRef}>
@@ -1058,47 +1058,47 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-lg bg-[rgba(3,5,7,0.5)] border border-[var(--border)]">
-                  <div className="text-[11px] font-mono uppercase text-[var(--muted)]">
+                <div className="p-3.5 rounded-lg bg-[rgba(3,5,7,0.5)] border border-[var(--border)] font-sans tabular-nums">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
                     Provider USD Cost
                   </div>
-                  <div className="text-base font-mono font-bold mt-1">
+                  <div className="text-lg font-bold mt-1">
                     {hasAnyKnownCost(simResult.model.costKnown) ? (
                       <span className="text-white">{fmtUsd(simResult.providerCostUsd)}</span>
                     ) : (
                       <span className="text-amber-300">Cost unknown</span>
                     )}
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                  <div className="text-xs text-slate-500 mt-0.5">
                     {hasAnyKnownCost(simResult.model.costKnown)
                       ? `${simResult.providerCostMicroCents.toLocaleString()} µ¢`
                       : 'Configure upstream rates'}
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-lg bg-[rgba(3,5,7,0.5)] border border-[var(--border)]">
-                  <div className="text-[11px] font-mono uppercase text-[var(--muted)]">
+                <div className="p-3.5 rounded-lg bg-[rgba(3,5,7,0.5)] border border-[var(--border)] font-sans tabular-nums">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
                     Implied Revenue
                   </div>
-                  <div className="text-base font-mono font-bold text-white mt-1">
+                  <div className="text-lg font-bold text-white mt-1">
                     {simResult.revenueUsd !== null ? (
                       fmtUsd(simResult.revenueUsd)
                     ) : (
                       <span className="text-amber-300">Credits/$ unset</span>
                     )}
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                  <div className="text-xs text-slate-500 mt-0.5">
                     {simResult.settings.creditsPerDollar > 0
                       ? `${simResult.settings.creditsPerDollar.toLocaleString()} cr/$`
                       : 'Set creditsPerDollar'}
                   </div>
                 </div>
 
-                <div className="p-3.5 rounded-lg bg-[rgba(3,5,7,0.5)] border border-[var(--border)]">
-                  <div className="text-[11px] font-mono uppercase text-[var(--muted)]">
+                <div className="p-3.5 rounded-lg bg-[rgba(3,5,7,0.5)] border border-[var(--border)] font-sans tabular-nums">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[var(--muted)]">
                     Primary Margin %
                   </div>
-                  <div className="text-base font-mono font-bold mt-1">
+                  <div className="text-lg font-bold mt-1">
                     {!hasAnyKnownCost(simResult.model.costKnown) ? (
                       <span className="text-amber-300">Cost unknown</span>
                     ) : simResult.marginPct === null ? (
@@ -1109,7 +1109,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                       </span>
                     )}
                   </div>
-                  <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                  <div className="text-xs text-slate-500 mt-0.5">
                     {hasAnyKnownCost(simResult.model.costKnown) && simResult.marginUsd !== null
                       ? fmtUsd(simResult.marginUsd)
                       : 'Profitability'}
@@ -1146,9 +1146,9 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                 ) : (
                   <TableScroll>
                     <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[rgba(3,5,7,0.5)]">
-                      <table className="w-full text-left text-xs font-mono m-0 border-0 bg-transparent">
+                      <table className="w-full text-left text-[13px] font-sans tabular-nums m-0 border-0 bg-transparent">
                         <thead>
-                          <tr className="border-b border-[var(--border)] bg-white/[0.02] text-[11px] uppercase text-[var(--muted)]">
+                          <tr className="border-b border-[var(--border)] bg-white/[0.02] text-[11px] font-semibold tracking-wider uppercase text-[var(--muted)] whitespace-nowrap">
                             <th className="py-2 px-3">Priority</th>
                             <th className="py-2 px-3">Provider</th>
                             <th className="py-2 px-3">Status</th>

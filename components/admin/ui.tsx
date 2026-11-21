@@ -88,7 +88,7 @@ export function StatCard({
           </div>
         )}
       </div>
-      <div className="stat-num text-lg sm:text-xl font-bold font-mono tracking-tight text-white mb-1.5 break-all">
+      <div className="stat-num text-lg sm:text-xl font-bold font-sans tabular-nums tracking-tight text-white mb-1.5 break-all">
         {value}
       </div>
       <div className="flex items-center gap-2 flex-wrap text-xs">
@@ -189,7 +189,7 @@ export function Badge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium border ${cls}`}
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-sans font-semibold tracking-wide border whitespace-nowrap ${cls}`}
     >
       {dot && <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />}
       {children}

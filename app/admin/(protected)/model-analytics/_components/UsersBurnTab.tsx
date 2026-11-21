@@ -273,7 +273,7 @@ export function UsersBurnTab({
                   }}
                   placeholder="Email, display name, or user ID…"
                   aria-label="Search user by email, name, or ID"
-                  className="admin-input w-full pl-9 pr-8 py-2 text-xs font-mono"
+                  className="admin-input w-full !pl-9 pr-8 py-2 text-xs font-sans"
                 />
                 {searchInput && (
                   <button
@@ -423,31 +423,38 @@ export function UsersBurnTab({
       )}
 
       {/* Paginated User Burn Table */}
-      <Panel
-        title={`Per-User Burn & Margin (${data?.total ?? 0})`}
-        subtitle="Click any row to open the detailed model & daily burn drawer"
-        className="hover:!transform-none"
-      >
+      <div className="space-y-3">
+        <div>
+          <h3 className="m-0 text-sm uppercase tracking-wider font-sans font-semibold text-white">
+            Per-User Burn &amp; Margin ({data?.total ?? 0})
+          </h3>
+          <p className="m-0 mt-0.5 text-xs text-[var(--muted)] font-sans">
+            Click any row to open the detailed model &amp; daily burn drawer
+          </p>
+        </div>
+
         {items.length === 0 ? (
-          <EmptyState>
-            {onlyLossMaking
-              ? 'No loss-making users match the current filters.'
-              : 'No user usage recorded for the selected filters.'}
-          </EmptyState>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)]">
+            <EmptyState>
+              {onlyLossMaking
+                ? 'No loss-making users match the current filters.'
+                : 'No user usage recorded for the selected filters.'}
+            </EmptyState>
+          </div>
         ) : (
-          <TableScroll>
-            <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[rgba(3,5,7,0.5)]">
-              <table className="w-full text-left text-xs font-mono m-0 border-0 bg-transparent">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] overflow-hidden">
+            <TableScroll>
+              <table className="w-full text-left text-[13px] font-sans tabular-nums m-0 border-0 bg-transparent">
                 <thead>
-                  <tr className="border-b border-[var(--border)] bg-white/[0.02] text-[11px] uppercase text-[var(--muted)]">
-                    <th className="py-2.5 px-3">User</th>
-                    <th className="py-2.5 px-3">Plan</th>
-                    <th className="py-2.5 px-3">Most-Used Model</th>
-                    <th className="py-2.5 px-3 text-right">Tokens</th>
-                    <th className="py-2.5 px-3 text-right">Credits (Before → After)</th>
-                    <th className="py-2.5 px-3 text-right">Upstream USD (Before → After)</th>
-                    <th className="py-2.5 px-3 text-right">Net Margin</th>
-                    <th className="py-2.5 px-3 text-right">Inspect</th>
+                  <tr className="border-b border-[var(--border)] bg-white/[0.02] text-[11px] font-semibold tracking-wider uppercase text-[var(--muted)] whitespace-nowrap">
+                    <th className="py-2.5 px-2">User</th>
+                    <th className="py-2.5 px-2">Plan</th>
+                    <th className="py-2.5 px-2">Top Model</th>
+                    <th className="py-2.5 px-2 text-right">Tokens</th>
+                    <th className="py-2.5 px-2 text-right">Credits</th>
+                    <th className="py-2.5 px-2 text-right">Upstream USD</th>
+                    <th className="py-2.5 px-2 text-right">Net Margin</th>
+                    <th className="py-2.5 px-2 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
@@ -475,16 +482,16 @@ export function UsersBurnTab({
                         }
                         className="hover:bg-white/[0.03] transition-colors cursor-pointer"
                       >
-                        <td className="py-2.5 px-3 align-top">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-white font-semibold font-sans text-sm">
+                        <td className="py-2.5 px-2 align-top max-w-[180px]">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-white font-semibold font-sans text-[13px] truncate">
                               {row.displayName || row.email || `User #${row.userId}`}
                             </span>
                             {row.status !== 'active' && (
                               <Badge tone={statusTone(row.status)}>{row.status}</Badge>
                             )}
                           </div>
-                          <div className="text-[11px] text-slate-400 mt-0.5 truncate max-w-[220px]">
+                          <div className="text-[11px] text-slate-400 mt-0.5 truncate">
                             {row.email ?? 'No email'} · #{row.userId}
                           </div>
                           <div className="text-[11px] text-slate-500 mt-0.5">
@@ -493,32 +500,33 @@ export function UsersBurnTab({
                           </div>
                         </td>
 
-                        <td className="py-2.5 px-3 align-top whitespace-nowrap">
-                          <div className="flex items-center gap-1.5">
+                        <td className="py-2.5 px-2 align-top">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-white font-semibold font-sans">
                               {row.planName}
                             </span>
-                            <span className="text-slate-400">
+                            <span className="text-slate-400 text-xs">
                               {row.planPriceUsd > 0 ? `${fmtUsd(row.planPriceUsd)}/mo` : 'Free'}
                             </span>
                           </div>
                           <div className="text-[11px] text-slate-400 mt-0.5">
                             {row.periodAllocatedCredits !== null
-                              ? `Period: ${fmtCredits(row.periodUsedCredits ?? 0)} / ${fmtCredits(row.periodAllocatedCredits)} cr`
-                              : `Collected: ${fmtUsd(row.collectedInWindowUsd)}`}
+                              ? `${fmtCredits(row.periodUsedCredits ?? 0)} / ${fmtCredits(row.periodAllocatedCredits)} cr`
+                              : `Paid: ${fmtUsd(row.collectedInWindowUsd)}`}
                           </div>
                           <div className="text-[11px] text-slate-500">
                             PAYG: {fmtCredits(row.paygBalanceCredits)} cr
                           </div>
                         </td>
 
-                        <td className="py-2.5 px-3 align-top whitespace-nowrap">
+                        <td className="py-2.5 px-2 align-top max-w-[165px]">
                           {row.topModelCode ? (
                             <>
-                              <div className="text-white font-semibold">{row.topModelCode}</div>
+                              <div className="text-white font-semibold font-mono text-xs truncate">
+                                {row.topModelCode}
+                              </div>
                               <div className="text-[11px] text-slate-400 mt-0.5">
-                                {fmtPct(row.topModelSharePct)} share · {row.distinctModels} model
-                                {row.distinctModels === 1 ? '' : 's'}
+                                {fmtPct(row.topModelSharePct)} share · {row.distinctModels}m
                               </div>
                             </>
                           ) : (
@@ -526,7 +534,7 @@ export function UsersBurnTab({
                           )}
                         </td>
 
-                        <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
+                        <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
                           <div className="text-white font-semibold">
                             {fmtTokens(row.totalTokens)}
                           </div>
@@ -546,22 +554,14 @@ export function UsersBurnTab({
                           </div>
                         </td>
 
-                        <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
-                          <div className="text-slate-300">
-                            {fmtCredits(row.beforeCacheCredits)} →{' '}
-                            <span className="text-white font-semibold">
-                              {fmtCredits(row.afterCacheCredits)}
-                            </span>
+                        <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
+                          <div className="text-white font-semibold">
+                            {fmtCredits(row.afterCacheCredits)}
                           </div>
                           <div className="text-[11px] text-slate-400 mt-0.5">
-                            Plan {fmtCredits(row.subscriptionCredits)} · PAYG{' '}
-                            {fmtCredits(row.paygCredits)}
+                            Before {fmtCredits(row.beforeCacheCredits)}
                           </div>
                           <div className="text-[11px]">
-                            <span className="text-slate-500">
-                              Team {fmtCredits(row.teamPoolCredits)}
-                            </span>
-                            {' · '}
                             <span
                               className={
                                 row.shortfallCredits > 0
@@ -574,13 +574,13 @@ export function UsersBurnTab({
                             {row.cacheSavedCredits !== 0 && (
                               <span className="text-emerald-300/90">
                                 {' '}
-                                · Saved {fmtSignedCredits(row.cacheSavedCredits)}
+                                · {fmtSignedCredits(row.cacheSavedCredits)}
                               </span>
                             )}
                           </div>
                         </td>
 
-                        <td className="py-2.5 px-3 text-right align-top whitespace-nowrap">
+                        <td className="py-2.5 px-2 text-right align-top whitespace-nowrap">
                           <UpstreamUsdCell
                             beforeCacheUsd={row.beforeCacheUsd}
                             afterCacheUsd={row.afterCacheUsd}
@@ -652,8 +652,8 @@ export function UsersBurnTab({
                   })}
                 </tbody>
               </table>
-            </div>
-          </TableScroll>
+            </TableScroll>
+          </div>
         )}
 
         {data && (
@@ -664,7 +664,7 @@ export function UsersBurnTab({
             onPage={(nextPage) => setPageState({ key: filterKey, page: nextPage })}
           />
         )}
-      </Panel>
+      </div>
 
       {/* Right-Side Slide-Over Inspector Drawer */}
       {selectedUser && (
