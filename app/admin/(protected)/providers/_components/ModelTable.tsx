@@ -335,18 +335,17 @@ export function ModelTable({
                 </tr>
 
                 {isOpen && (
-                  <tr className="bg-black/35">
-                    <td colSpan={colCount} className="px-4 py-3">
-                      <div className="rounded-xl border border-white/10 bg-black/40 overflow-hidden">
-                        <div className="px-3 py-2 bg-white/[0.03] border-b border-white/10 flex items-center justify-between gap-2 flex-wrap">
-                          <span className="text-[11px] font-mono uppercase tracking-wider text-slate-300">
-                            Multi-Provider Pricing &amp; Failover Matrix · <code>{m.code}</code>
-                          </span>
-                          <span className="text-[10px] font-mono text-slate-500">
-                            Ref turn: 20K fresh in + 80K cache hit + 2K out
-                          </span>
-                        </div>
-                        <table className="w-full text-left border-collapse text-[11px] font-mono">
+                  <tr>
+                    <td colSpan={colCount} className="p-0 bg-black/35 border-l-2 border-emerald-500/40">
+                      <div className="px-3 py-2 bg-white/[0.03] border-b border-white/10 flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-300">
+                          Multi-Provider Pricing &amp; Failover Matrix · <code className="font-mono text-white">{m.code}</code>
+                        </span>
+                        <span className="text-xs font-sans text-slate-500">
+                          Ref turn: 20K fresh in + 80K cache hit + 2K out
+                        </span>
+                      </div>
+                      <table className="w-full text-left border-collapse text-xs font-sans tabular-nums">
                           <thead className="bg-black/40 text-slate-400 border-b border-white/10">
                             <tr>
                               <th className="py-1.5 px-3">Order</th>
@@ -463,7 +462,6 @@ export function ModelTable({
                             })}
                           </tbody>
                         </table>
-                      </div>
                     </td>
                   </tr>
                 )}

@@ -200,20 +200,20 @@ function RouteSubTable({
 }) {
   if (routes.length === 0) {
     return (
-      <div className="py-3 px-4 text-xs font-mono text-[var(--muted)]">
+      <div className="py-3 px-4 text-xs font-sans text-[var(--muted)]">
         No per-provider route records in this window.
       </div>
     )
   }
 
   return (
-    <div className="p-3 bg-[rgba(3,5,7,0.65)] rounded-lg border border-[var(--border)]">
-      <div className="flex items-center justify-between gap-2 mb-2 flex-wrap">
-        <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--muted)]">
-          Per-Provider Route Breakdown · {modelCode} ({routes.length} route
-          {routes.length === 1 ? '' : 's'})
+    <div className="bg-[rgba(255,255,255,0.02)] border-l-2 border-emerald-500/40">
+      <div className="px-4 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 flex-wrap bg-white/[0.015]">
+        <span className="text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-300">
+          Per-Provider Route Breakdown · <span className="font-mono text-white">{modelCode}</span>{' '}
+          ({routes.length} route{routes.length === 1 ? '' : 's'})
         </span>
-        <span className="text-[11px] font-sans text-slate-500">
+        <span className="text-xs font-sans text-slate-500">
           Compare primary vs. failover upstream cost and cache efficiency
         </span>
       </div>
@@ -222,14 +222,14 @@ function RouteSubTable({
         <table className="w-full text-left text-[13px] font-sans tabular-nums m-0 border-0 bg-transparent">
           <thead>
             <tr className="border-b border-[var(--border)] text-[11px] font-semibold tracking-wider text-[var(--muted)] uppercase whitespace-nowrap">
-              <th className="py-2 px-2.5">Provider Route</th>
+              <th className="py-2 px-4">Provider Route</th>
               <th className="py-2 px-2.5 text-right">Requests</th>
-              <th className="py-2 px-2.5 text-right">4-Bucket Tokens</th>
-              <th className="py-2 px-2.5 text-right">Cache Hit %</th>
-              <th className="py-2 px-2.5 text-right">Credits (Before → After)</th>
-              <th className="py-2 px-2.5 text-right">Upstream USD (Before → After)</th>
+              <th className="py-2 px-2.5 text-right">Tokens</th>
+              <th className="py-2 px-2.5 text-right">Cache Hit</th>
+              <th className="py-2 px-2.5 text-right">Credits</th>
+              <th className="py-2 px-2.5 text-right">Upstream USD</th>
               <th className="py-2 px-2.5 text-right">Margin</th>
-              <th className="py-2 px-2.5 text-right">Shortfall</th>
+              <th className="py-2 px-4 text-right">Shortfall</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--border)]">
@@ -238,45 +238,45 @@ function RouteSubTable({
                 key={`${r.modelCode}-${r.providerCode}-${r.modality}`}
                 className="hover:bg-white/[0.02]"
               >
-                <td className="py-2 px-2.5">
+                <td className="py-2.5 px-4 align-top">
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <span className="text-white font-semibold font-mono text-xs">{r.providerCode}</span>
                     {!r.costKnown && <Badge tone="warn">Cost unknown</Badge>}
                     {r.usedFallbackRates && <Badge tone="default">Fallback rate</Badge>}
                   </div>
-                  <div className="text-xs text-slate-500">
+                  <div className="text-xs text-slate-500 mt-0.5">
                     {r.distinctUsers.toLocaleString()} distinct user
                     {r.distinctUsers === 1 ? '' : 's'}
                   </div>
                 </td>
-                <td className="py-2 px-2.5 text-right">
-                  <div className="text-slate-200">{r.requests.toLocaleString()}</div>
+                <td className="py-2.5 px-2.5 text-right align-top whitespace-nowrap">
+                  <div className="text-white font-semibold">{r.requests.toLocaleString()}</div>
                   {r.failures > 0 && (
-                    <div className="text-[11px] text-rose-300">
+                    <div className="text-[11px] text-rose-300 mt-0.5">
                       {r.failures.toLocaleString()} failed
                     </div>
                   )}
                 </td>
-                <td className="py-2 px-2.5 text-right">
-                  <div className="text-slate-200">{fmtTokens(r.totalTokens)}</div>
-                  <div className="text-[11px] text-slate-400">
-                    F:{fmtTokens(r.freshInputTokens)} · R:{fmtTokens(r.cachedReadTokens)} · W:
-                    {fmtTokens(r.cacheWriteTokens)} · O:{fmtTokens(r.outputTokens)}
+                <td className="py-2.5 px-2.5 text-right align-top whitespace-nowrap">
+                  <div className="text-white font-semibold">{fmtTokens(r.totalTokens)}</div>
+                  <div className="text-[11px] text-slate-400 mt-0.5">
+                    F {fmtTokens(r.freshInputTokens)} · R {fmtTokens(r.cachedReadTokens)} · W{' '}
+                    {fmtTokens(r.cacheWriteTokens)} · O {fmtTokens(r.outputTokens)}
                   </div>
                 </td>
-                <td className="py-2 px-2.5 text-right text-slate-200">
+                <td className="py-2.5 px-2.5 text-right align-top text-slate-200 whitespace-nowrap">
                   {fmtPct(r.cacheHitRatePct)}
                 </td>
-                <td className="py-2 px-2.5 text-right">
-                  <div className="text-slate-200">
-                    {fmtCredits(r.beforeCacheCredits)} →{' '}
-                    <span className="text-white font-semibold">
-                      {fmtCredits(r.afterCacheCredits)}
-                    </span>
+                <td className="py-2.5 px-2.5 text-right align-top whitespace-nowrap">
+                  <div className="text-white font-semibold">
+                    {fmtCredits(r.afterCacheCredits)}
                   </div>
-                  <div className="text-[11px]">{renderSavingsCredits(r.cacheSavedCredits)}</div>
+                  <div className="text-[11px] text-slate-400 mt-0.5">
+                    Before {fmtCredits(r.beforeCacheCredits)}
+                  </div>
+                  <div className="text-[11px] mt-0.5">{renderSavingsCredits(r.cacheSavedCredits)}</div>
                 </td>
-                <td className="py-2 px-2.5 text-right">
+                <td className="py-2.5 px-2.5 text-right align-top whitespace-nowrap">
                   {renderUpstreamUsdCell(
                     r.costKnown,
                     r.beforeCacheUsd,
@@ -284,10 +284,10 @@ function RouteSubTable({
                     r.cacheSavedUsd,
                   )}
                 </td>
-                <td className="py-2 px-2.5 text-right">
+                <td className="py-2.5 px-2.5 text-right align-top whitespace-nowrap">
                   {renderMarginCell(r.costKnown, r.marginPct, r.marginUsd)}
                 </td>
-                <td className="py-2 px-2.5 text-right">
+                <td className="py-2.5 px-4 text-right align-top whitespace-nowrap">
                   <span
                     className={
                       r.shortfallCredits > 0 ? 'text-rose-300 font-semibold' : 'text-slate-500'
@@ -870,8 +870,8 @@ export function ModelsCacheTab({
                         </tr>
 
                         {isExpanded && (
-                          <tr className="bg-[rgba(255,255,255,0.015)]">
-                            <td colSpan={10} className="p-3">
+                          <tr>
+                            <td colSpan={10} className="p-0">
                               <RouteSubTable modelCode={m.modelCode} routes={m.routes} />
                             </td>
                           </tr>

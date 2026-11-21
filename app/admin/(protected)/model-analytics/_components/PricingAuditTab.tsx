@@ -822,11 +822,11 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                         </tr>
 
                         {isExpanded && m.routes.length > 0 && (
-                          <tr className="bg-[rgba(255,255,255,0.015)]">
-                            <td colSpan={10} className="p-3">
-                              <div className="p-3 bg-[rgba(3,5,7,0.65)] rounded-lg border border-[var(--border)]">
-                                <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--muted)] mb-2">
-                                  Configured Routes for {m.code} ({m.routes.length})
+                          <tr>
+                            <td colSpan={10} className="p-0">
+                              <div className="bg-[rgba(255,255,255,0.02)] border-l-2 border-emerald-500/40">
+                                <div className="px-4 py-2 border-b border-[var(--border)] bg-white/[0.015] text-[11px] font-sans font-semibold uppercase tracking-wider text-slate-300">
+                                  Configured Routes · <span className="font-mono text-white">{m.code}</span> ({m.routes.length})
                                 </div>
                                 <table className="w-full text-left text-[13px] font-sans tabular-nums m-0 border-0 bg-transparent">
                                   <thead>
