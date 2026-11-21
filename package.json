@@ -12,9 +12,7 @@
     "predev": "node scripts/copy-docs.js",
     "test": "jest",
     "hooks:install": "git config core.hooksPath .githooks",
-    "bot:check": "node scripts/check-bot-sync.mjs",
-    "edge:check": "node scripts/fix-cloudflare-static.mjs --check",
-    "edge:fix": "node scripts/fix-cloudflare-static.mjs --apply"
+    "bot:check": "node scripts/check-bot-sync.mjs"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
