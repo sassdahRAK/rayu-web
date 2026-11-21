@@ -742,13 +742,17 @@ export function ModelsCacheTab({
                           </td>
 
                           <td className="py-3 px-2.5 align-top min-w-[175px] max-w-[235px]">
-                            <div className="text-white font-semibold text-sm leading-snug">
-                              {m.modelLabel || m.modelCode}
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="text-white font-semibold text-sm leading-snug">
+                                {m.modelLabel || m.modelCode}
+                              </span>
+                              {m.modality !== 'llm' && (
+                                <Badge tone={MODALITY_TONE[m.modality]}>
+                                  {m.modality.toUpperCase()}
+                                </Badge>
+                              )}
                             </div>
-                            <div className="mt-1.5 flex items-center gap-1.5 flex-wrap text-xs text-slate-300">
-                              <Badge tone={MODALITY_TONE[m.modality]}>
-                                {m.modality.toUpperCase()}
-                              </Badge>
+                            <div className="mt-1 flex items-center gap-1.5 flex-wrap text-xs text-slate-300">
                               <span className="font-mono text-xs text-slate-300 break-all">
                                 {m.modelCode}
                               </span>

@@ -701,12 +701,14 @@ export function UserModelUsagePanel({
                               <span className="text-white font-semibold font-sans text-sm">
                                 {m.modelLabel || m.modelCode}
                               </span>
-                              <Badge tone={MODALITY_TONE[m.modality]}>
-                                {m.modality.toUpperCase()}
-                              </Badge>
+                              {m.modality !== 'llm' && (
+                                <Badge tone={MODALITY_TONE[m.modality]}>
+                                  {m.modality.toUpperCase()}
+                                </Badge>
+                              )}
                             </div>
-                            <div className="text-[11px] text-slate-500 mt-0.5">
-                              {m.modelCode}
+                            <div className="text-xs text-slate-400 mt-0.5">
+                              <span className="font-mono">{m.modelCode}</span>
                               {hasRoutes
                                 ? ` · ${m.routes.length} route${m.routes.length === 1 ? '' : 's'}`
                                 : ''}
