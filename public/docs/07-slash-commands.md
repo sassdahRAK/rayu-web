@@ -21,17 +21,17 @@ Arguments in `[brackets]` are optional; `<angle>` means required.
 | `/help`, `/?`, `/commands` | Show the help overlay. |
 | `/help <command>` | Detailed help for one command. |
 | `/theme` | Preview and save a terminal theme. |
-| `/colors` | List, configure and score every TUI color. |
+| `/colors` (alias `/color`) | List, configure and score every TUI color. |
 | `/alignment [status\|centered\|left]` | Set the text alignment preference. |
 | `/diff` | Cycle diff display: off, inline, full, file. |
 | `/latex [on\|off\|status\|none\|unicode\|image]` | Toggle LaTeX rendering. |
-| `/thinking-display [off\|full\|current]` | Show or hide the model's reasoning text. |
+| `/thinking-display [off\|full\|current]` (alias `/thinking`, `/reasoning`) | Show or hide the model's reasoning text. |
 | `/tool-call-details` | Toggle dimmed technical detail on tool rows. |
 | `/show-agentgrep-output [on\|off\|status]` | Render full search output inline. |
 | `/compact-notifications [on\|off\|status]` | Collapse swarm and file-activity notices to one line. |
-| `/splitview [on\|off\|status]` | Mirror the conversation in the side panel. |
+| `/splitview [on\|off\|status]` (alias `/split-view`) | Mirror the conversation in the side panel. |
 | `/observe` | Show the latest tool context in the side panel. |
-| `/keys [refresh]` | Show keybinding conflicts with your terminal and OS. |
+| `/keys [refresh]` (alias `/keybindings`) | Show keybinding conflicts with your terminal and OS. |
 | `/hotkeys` | List hotkeys with your personal usage counts. |
 | `/terminal-setup` | Fix `Shift+Enter` in terminals that need it. |
 | `/screenshot-mode`, `/screenshot`, `/record` | Debug capture modes for demos and bug reports. |
@@ -48,7 +48,7 @@ Arguments in `[brackets]` are optional; `<angle>` means required.
 | `/effort <level>` | Set reasoning effort: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `swarm`. |
 | `/fast [on\|off\|flex\|status]` | Toggle fast/priority mode where supported. |
 | `/transport [auto\|https\|websocket]` | Set the connection transport. |
-| `/provider-test-coverage` | Show live-test evidence for the current model. |
+| `/provider-test-coverage` (alias `/model-status`) | Show live-test evidence for the current model. |
 | `/agents [global] [role] [model\|inherit]` | Configure models per agent role. |
 | `/subagent-model` | Show or change the spawned-worker model policy. |
 | `/autoreview [on\|off\|status]` | Toggle the automatic end-of-turn review. |
@@ -92,9 +92,9 @@ Arguments in `[brackets]` are optional; `<angle>` means required.
 | `/workspace [status\|on\|off\|add]` | Niri-style session workspace. |
 | `/desktop` | Open this session in RayuCode Desktop. |
 | `/btw <question>` | Ask a side question without interrupting the main turn. |
-| `/todos` | Show the session todo list as a card. |
+| `/todos` (alias `/todo`) | Show the session todo list as a card. |
 | `/git [status]` | Branch and working-tree status. |
-| `/commit`, `/commit-push`, `/merge` | Make logical commits; push; merge into main. |
+| `/commit`, `/commit-push` (alias `/commit-and-push`), `/merge` | Make logical commits; push; merge into main. |
 | `/transcript` | Open the current session transcript file. |
 
 ## Memory, swarm and autonomy
@@ -108,6 +108,8 @@ Arguments in `[brackets]` are optional; `<angle>` means required.
 | `/ssh` | Connect to a remote machine using system SSH. |
 | `/remote` | Reach this session from another machine. |
 | `/telegram-bot` | Link, check or disconnect Telegram. |
+| `/disconnect-telegram` | Unlink the Telegram chat from this host. |
+| `/telegram-remote-uninstall` | Allow or refuse remote uninstall from Telegram. Terminal only. |
 | `/voice` | Voice input: speak, then send (`Ctrl+Space`). |
 | `/dictate` (alias `/dictation`) | Run configured external dictation. |
 
@@ -141,8 +143,9 @@ Arguments in `[brackets]` are optional; `<angle>` means required.
 | `/selfdev` | Open a new self-dev session. |
 | `/onboarding-preview`, `/onboarding-sim` | Preview or rehearse first-run onboarding. |
 | `/update-sim` | Preview the update UI safely. |
+| `/update-rehearsal` | Rehearse an update against the real release path. |
 | `/quit`, `/exit` | Exit rayu. |
-| `/continue` (alias `/resumeall`) | Continue interrupted live sessions. |
+| `/continue` (aliases `/resumeall`, `/resume-all`) | Continue interrupted live sessions. |
 | `/client-reload`, `/server-reload` | Force reload the client or server binary. |
 
 ## Release and maintenance (self-dev builds)
@@ -152,10 +155,9 @@ self-development checkout.
 
 | Command | Description |
 |---------|-------------|
-| `/fast-release` | Publish Linux immediately from the warm cache. |
+| `/fast-release` (aliases `/cut-release`, `/commit-push-release`) | Publish Linux immediately from the warm self-dev cache; CI adds other platforms. |
 | `/fast-macos-release` | Publish a prepared macOS arm64 build. |
-| `/remote-release` | Push the release tag; CI builds every platform. |
-| `/merge-remote-release` | Merge, validate, push, release. |
+| `/remote-release`, `/merge-remote-release` | Push the release tag, or merge, validate and push first. CI builds every platform. |
 | `/triage` | Triage new GitHub issues and fix the safe ones. |
 
 ## Custom commands from skills
