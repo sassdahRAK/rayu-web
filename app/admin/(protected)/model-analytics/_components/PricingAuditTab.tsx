@@ -22,6 +22,7 @@ import {
   errorText,
 } from '@/components/admin/ui'
 import { useAdmin } from '../../../AdminProvider'
+import { TurnSimulatorWaterfall } from './AnalyticsGraphs'
 import { fmtCredits, fmtPct, fmtTokens, fmtUsd, resolveWorstRouteMargin } from './format'
 import type {
   BucketFigures,
@@ -1091,6 +1092,8 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                   </div>
                 </div>
               </div>
+
+              <TurnSimulatorWaterfall sim={simResult} />
 
               {/* Per-Route Failover Breakdown */}
               <div>

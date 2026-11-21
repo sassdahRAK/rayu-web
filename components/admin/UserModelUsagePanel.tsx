@@ -369,6 +369,51 @@ export function UserModelUsagePanel({
   const modelsMissingCostCount =
     summary.modelsWithMissingCost ?? models.filter((m) => m.beforeCacheUsd === null).length
 
+  const periodAllocatedCredits = Math.max(0, user.periodAllocatedCredits ?? 0)
+  const periodUsedCredits = Math.max(0, user.periodUsedCredits ?? 0)
+  const subRemainingCredits =
+    user.periodAllocatedCredits !== null && user.periodUsedCredits !== null
+      ? Math.max(0, periodAllocatedCredits - periodUsedCredits)
+      : 0
+  const paygRemainingCredits = Math.max(0, user.paygBalanceCredits ?? 0)
+  const paygSpentInWindow = Math.max(0, summary.paygCredits ?? 0)
+  const totalUserCredits = periodAllocatedCredits + paygRemainingCredits + paygSpentInWindow
+  const remainingUserCredits = subRemainingCredits + paygRemainingCredits
+  const usedUserCredits = Math.max(0, totalUserCredits - remainingUserCredits)
+  const remainingPct =
+    totalUserCredits > 0 ? Math.min(100, Math.round((remainingUserCredits / totalUserCredits) * 100)) : 0
+  const usedPct = totalUserCredits > 0 ? 100 - remainingPct : 0
+  const remainingExactPct =
+    totalUserCredits > 0 ? Math.max(0, Math.min(100, (remainingUserCredits / totalUserCredits) * 100)) : 0
+  const usedExactPct = 100 - remainingExactPct
+
+  const providerMap = new Map<
+    string,
+    { providerCode: string; credits: number; usd: number; tokens: number; requests: number }
+  >()
+  for (const m of models) {
+    for (const r of m.routes) {
+      const key = r.providerCode || 'unassigned'
+      const cur = providerMap.get(key) ?? {
+        providerCode: key,
+        credits: 0,
+        usd: 0,
+        tokens: 0,
+        requests: 0,
+      }
+      cur.credits += r.afterCacheCredits
+      cur.usd += r.afterCacheUsd
+      cur.tokens += r.totalTokens
+      cur.requests += r.requests
+      providerMap.set(key, cur)
+    }
+  }
+  const providerBreakdown = Array.from(providerMap.values()).sort(
+    (a, b) => b.credits - a.credits || b.usd - a.usd || b.tokens - a.tokens,
+  )
+  const totalProviderCredits = providerBreakdown.reduce((s, p) => s + p.credits, 0)
+  const periodEndLabel = user.periodEnd ? String(user.periodEnd).slice(0, 10) : null
+
   return (
     <div className="space-y-6">
       {/* Compact filter bar (self-contained when filters prop is omitted) */}
@@ -587,6 +632,143 @@ export function UserModelUsagePanel({
           icon={<ShieldAlert size={16} />}
         />
       </StatGrid>
+
+      {/* Detailed Total Credit vs Remaining Credit & Provider Graph for This User */}
+      <Panel
+        title="Total Credit vs. Remaining Credit Graph"
+        subtitle={
+          periodEndLabel
+            ? `Subscription + PAYG credit breakdown · Active period ends ${periodEndLabel}`
+            : 'Detailed Subscription + PAYG credit breakdown and provider load for this user'
+        }
+        className="hover:!transform-none"
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg3)] p-3">
+              <div className="text-[11px] font-sans text-sky-300 font-medium">Total Credits</div>
+              <div className="text-lg font-bold font-mono text-white mt-0.5">
+                {fmtCredits(totalUserCredits)} cr
+              </div>
+              <div className="text-[11px] font-mono text-[var(--muted)] mt-0.5">
+                Plan {fmtCredits(periodAllocatedCredits)} · PAYG {fmtCredits(paygRemainingCredits + paygSpentInWindow)}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-[var(--border)] bg-[var(--bg3)] p-3">
+              <div className="text-[11px] font-sans text-amber-300 font-medium">Used Credits</div>
+              <div className="text-lg font-bold font-mono text-amber-200 mt-0.5">
+                {fmtCredits(usedUserCredits)} cr{' '}
+                <span className="text-xs font-normal text-[var(--muted)]">({usedPct}%)</span>
+              </div>
+              <div className="text-[11px] font-mono text-[var(--muted)] mt-0.5">
+                Plan used {fmtCredits(periodUsedCredits)} · PAYG spent {fmtCredits(paygSpentInWindow)}
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-[rgba(61,189,132,0.35)] bg-[rgba(61,189,132,0.06)] p-3">
+              <div className="text-[11px] font-sans text-[#5fd19c] font-medium">
+                Remaining Credits
+              </div>
+              <div className="text-lg font-bold font-mono text-[#5fd19c] mt-0.5">
+                {fmtCredits(remainingUserCredits)} cr{' '}
+                <span className="text-xs font-normal text-[var(--text)]">({remainingPct}%)</span>
+              </div>
+              <div className="text-[11px] font-mono text-[var(--muted)] mt-0.5">
+                Plan left {fmtCredits(subRemainingCredits)} · PAYG left {fmtCredits(paygRemainingCredits)}
+              </div>
+            </div>
+          </div>
+
+          {/* Stacked Total vs Remaining Visual Bar */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-mono">
+              <span className="text-[var(--muted)]">Credit Pool Allocation Graph</span>
+              <span className="text-white">
+                <strong className="text-[#5fd19c]">{fmtCredits(remainingUserCredits)}</strong> /{' '}
+                {fmtCredits(totalUserCredits)} credits remaining
+              </span>
+            </div>
+            <div className="h-4 w-full rounded-md bg-slate-800 overflow-hidden flex border border-[var(--border)]">
+              {totalUserCredits > 0 ? (
+                <>
+                  {remainingExactPct > 0 && (
+                    <div
+                      className="h-full bg-[#3dbd84]"
+                      style={{ width: `${remainingExactPct}%` }}
+                      title={`Remaining: ${fmtCredits(remainingUserCredits)} cr (${remainingPct}%)`}
+                    />
+                  )}
+                  {usedExactPct > 0 && (
+                    <div
+                      className="h-full bg-slate-600/75"
+                      style={{ width: `${usedExactPct}%` }}
+                      title={`Used: ${fmtCredits(usedUserCredits)} cr (${usedPct}%)`}
+                    />
+                  )}
+                </>
+              ) : (
+                <div className="h-full w-full flex items-center justify-center text-[11px] text-[var(--muted)] font-sans">
+                  No active subscription or PAYG credits on this account
+                </div>
+              )}
+            </div>
+            <div className="flex items-center gap-4 flex-wrap text-[11px] font-sans text-[var(--muted)]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#3dbd84]" /> Remaining Credits (
+                {fmtCredits(remainingUserCredits)} · {remainingPct}%)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-sm bg-slate-600/75" /> Used Credits (
+                {fmtCredits(usedUserCredits)} · {usedPct}%)
+              </span>
+            </div>
+          </div>
+
+          {/* Actual Past Usage Breakdown by Provider (credits consumed so far) */}
+          {providerBreakdown.length > 0 && (
+            <div className="pt-3 border-t border-[var(--border)] space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs font-sans flex-wrap">
+                <span className="font-semibold text-white">
+                  Credits Used by Upstream Route (In Window)
+                </span>
+                <span className="text-[11px] text-[var(--muted)]">
+                  Remaining credits work across all models and providers
+                </span>
+              </div>
+              <div className="space-y-2">
+                {providerBreakdown.map((p) => {
+                  const sharePct =
+                    totalProviderCredits > 0 ? (p.credits / totalProviderCredits) * 100 : 0
+                  return (
+                    <div key={p.providerCode} className="space-y-1">
+                      <div className="flex items-center justify-between gap-2 text-xs font-mono flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <span className="text-slate-200 font-semibold">{p.providerCode}</span>
+                          <span className="text-[11px] text-[var(--muted)]">
+                            {sharePct.toFixed(1)}% · {p.requests.toLocaleString()} req ·{' '}
+                            {fmtTokens(p.tokens)} tok
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2.5">
+                          <span className="text-white">Used {fmtCredits(p.credits)} cr</span>
+                          <span className="text-amber-300">{fmtUsd(p.usd)}</span>
+                        </div>
+                      </div>
+                      <div className="h-2 w-full rounded bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full rounded bg-[#60a5fa]"
+                          style={{ width: `${Math.max(sharePct > 0 ? 2 : 0, sharePct)}%` }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </Panel>
 
       {/* Daily USD Burn Chart */}
       <Panel

@@ -38,6 +38,8 @@ import type { UsersAnalyticsResponse } from './types'
 
 type UserBurnSortKey =
   | 'realCostUsd_desc'
+  | 'remainingCredits_desc'
+  | 'totalCredits_desc'
   | 'netMargin_asc'
   | 'credits_desc'
   | 'tokens_desc'
@@ -47,12 +49,27 @@ type UserBurnSortKey =
 const USER_SORT_OPTIONS: Array<{
   key: UserBurnSortKey
   label: string
-  sort: 'realCostUsd' | 'netMargin' | 'credits' | 'tokens' | 'cacheHitRate' | 'requests'
+  sort:
+    | 'realCostUsd'
+    | 'remainingCredits'
+    | 'totalCredits'
+    | 'netMargin'
+    | 'credits'
+    | 'tokens'
+    | 'cacheHitRate'
+    | 'requests'
   dir: 'asc' | 'desc'
 }> = [
   { key: 'realCostUsd_desc', label: 'Highest USD Burn', sort: 'realCostUsd', dir: 'desc' },
+  {
+    key: 'remainingCredits_desc',
+    label: 'Most Remaining Credits',
+    sort: 'remainingCredits',
+    dir: 'desc',
+  },
+  { key: 'totalCredits_desc', label: 'Highest Total Credits', sort: 'totalCredits', dir: 'desc' },
   { key: 'netMargin_asc', label: 'Worst Net Margin', sort: 'netMargin', dir: 'asc' },
-  { key: 'credits_desc', label: 'Highest Credits', sort: 'credits', dir: 'desc' },
+  { key: 'credits_desc', label: 'Highest Credits Used', sort: 'credits', dir: 'desc' },
   { key: 'tokens_desc', label: 'Highest Tokens', sort: 'tokens', dir: 'desc' },
   { key: 'cacheHitRate_asc', label: 'Lowest Cache Hit %', sort: 'cacheHitRate', dir: 'asc' },
   { key: 'requests_desc', label: 'Most Requests', sort: 'requests', dir: 'desc' },
@@ -307,6 +324,8 @@ export function UsersBurnTab({
                 className="admin-select w-full py-2 text-[13px] font-sans"
               >
                 <option value="">All Plans</option>
+                <option value="paid">Paid Plans Only (Subscribers + PAYG)</option>
+                <option value="free">Free Plan Only</option>
                 {plans.map((p) => (
                   <option key={p.code} value={p.code}>
                     {p.name} ({p.code})
@@ -353,7 +372,20 @@ export function UsersBurnTab({
         </div>
 
         <div className="flex items-center justify-between gap-3 flex-wrap pt-2 border-t border-[var(--border)]">
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <button
+              type="button"
+              aria-pressed={planCode === 'paid'}
+              onClick={() => setPlanCode((prev) => (prev === 'paid' ? '' : 'paid'))}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-sans border transition-colors cursor-pointer ${
+                planCode === 'paid'
+                  ? 'bg-[rgba(61,189,132,0.14)] text-[#5fd19c] border-[rgba(61,189,132,0.45)] font-semibold'
+                  : 'bg-white/[0.03] text-slate-200 border-white/10 hover:text-white hover:border-white/20'
+              }`}
+            >
+              <span>Paid Plans Only</span>
+            </button>
+
             <button
               type="button"
               aria-pressed={onlyLossMaking}
@@ -394,7 +426,7 @@ export function UsersBurnTab({
             )}
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-sans text-slate-300">
+          <div className="flex items-center gap-3 text-xs font-sans text-slate-300">
             {loading && (
               <span className="inline-flex items-center gap-1 text-slate-300">
                 <RefreshCw size={11} className="animate-spin" />
@@ -403,7 +435,14 @@ export function UsersBurnTab({
             )}
             <span>
               <strong className="text-white">{(data?.total ?? 0).toLocaleString()}</strong> active user
-              {data?.total === 1 ? '' : 's'} in window
+              {data?.total === 1 ? '' : 's'} · Page credits{' '}
+              <strong className="font-mono text-[#5fd19c]">
+                {fmtTokens(items.reduce((sum, u) => sum + (u.remainingCredits ?? u.paygBalanceCredits ?? 0), 0))}
+              </strong>{' '}
+              /{' '}
+              <span className="font-mono text-white">
+                {fmtTokens(items.reduce((sum, u) => sum + (u.totalCredits ?? u.periodAllocatedCredits ?? 0), 0))}
+              </span>
             </span>
           </div>
         </div>
@@ -435,7 +474,8 @@ export function UsersBurnTab({
             Users ({data?.total ?? 0})
           </h3>
           <p className="m-0 mt-0.5 text-xs text-[var(--muted)] font-sans">
-            Click any row to inspect daily usage and per-model breakdown
+            Counts each user’s total credits vs. remaining credits · Click any row for daily
+            breakdown
           </p>
         </div>
 
@@ -455,11 +495,12 @@ export function UsersBurnTab({
                   <tr className="border-b border-[var(--border)] bg-white/[0.02] text-xs font-medium whitespace-nowrap">
                     <th className="py-3 px-3">User</th>
                     <th className="py-3 px-3">Plan</th>
-                    <th className="py-3 px-3">Top model</th>
-                    <th className="py-3 px-3 text-right">Tokens</th>
-                    <th className="py-3 px-3 text-right">Credits</th>
-                    <th className="py-3 px-3 text-right">Provider cost</th>
-                    <th className="py-3 px-3 text-right">Net profit</th>
+                    <th className="py-3 px-3">Top Model Used</th>
+                    <th className="py-3 px-3 text-right">Total Credits</th>
+                    <th className="py-3 px-3 text-right">Remaining Credits</th>
+                    <th className="py-3 px-3 text-right">Used in Window</th>
+                    <th className="py-3 px-3 text-right">Provider Cost</th>
+                    <th className="py-3 px-3 text-right">Net Profit</th>
                     <th className="py-3 px-3 text-right" aria-label="Details" />
                   </tr>
                 </thead>
@@ -512,15 +553,15 @@ export function UsersBurnTab({
                           </div>
                         </td>
 
-                        <td className="py-3 px-3 align-top max-w-[180px]">
+                        <td className="py-3 px-3 align-top max-w-[200px]">
                           {row.topModelCode ? (
                             <>
                               <div className="text-white font-semibold font-mono text-xs truncate">
                                 {row.topModelCode}
                               </div>
-                              <div className="text-xs text-slate-400 mt-0.5">
-                                {fmtPct(row.topModelSharePct)} · {row.distinctModels} model
-                                {row.distinctModels === 1 ? '' : 's'}
+                              <div className="text-xs text-[var(--muted)] mt-0.5 truncate">
+                                {row.topModelSharePct.toFixed(0)}% of spend ·{' '}
+                                {row.distinctModels} model{row.distinctModels === 1 ? '' : 's'}
                               </div>
                             </>
                           ) : (
@@ -530,34 +571,57 @@ export function UsersBurnTab({
 
                         <td className="py-3 px-3 text-right align-top whitespace-nowrap">
                           <div className="text-white font-semibold">
-                            {fmtTokens(row.totalTokens)}
+                            {fmtTokens(row.totalCredits ?? row.periodAllocatedCredits ?? 0)} credits
                           </div>
-                          <div
-                            className={`text-xs mt-0.5 ${
-                              row.cacheHitRatePct >= 50
-                                ? 'text-emerald-300'
-                                : row.cacheHitRatePct >= 25
-                                  ? 'text-sky-300'
-                                  : 'text-slate-400'
-                            }`}
-                          >
-                            {fmtPct(row.cacheHitRatePct)} cached
+                          <div className="text-xs text-[var(--muted)] mt-0.5">
+                            {row.periodAllocatedCredits !== null
+                              ? `Plan ${fmtTokens(row.periodAllocatedCredits)}`
+                              : 'Free'}
+                            {row.paygBalanceCredits > 0
+                              ? ` · PAYG ${fmtTokens(row.paygBalanceCredits)}`
+                              : ''}
                           </div>
                         </td>
 
                         <td className="py-3 px-3 text-right align-top whitespace-nowrap">
+                          {(() => {
+                            const total = row.totalCredits ?? row.periodAllocatedCredits ?? 0
+                            const rem = row.remainingCredits ?? row.paygBalanceCredits ?? 0
+                            const pctLeft = total > 0 ? Math.min(100, Math.round((rem / total) * 100)) : 0
+                            return (
+                              <>
+                                <div className="text-[#5fd19c] font-semibold">
+                                  {fmtTokens(rem)} credits
+                                </div>
+                                <div className="text-xs text-[var(--muted)] mt-0.5">
+                                  {total > 0 ? `${pctLeft}% left` : 'No active quota'}
+                                </div>
+                                {total > 0 && (
+                                  <div className="w-24 ml-auto h-1.5 rounded bg-white/10 overflow-hidden mt-1">
+                                    <div
+                                      className="h-full bg-[#3dbd84] rounded"
+                                      style={{ width: `${pctLeft}%` }}
+                                    />
+                                  </div>
+                                )}
+                              </>
+                            )
+                          })()}
+                        </td>
+
+                        <td className="py-3 px-3 text-right align-top whitespace-nowrap">
                           <div className="text-white font-semibold">
-                            {fmtTokens(row.afterCacheCredits)} cr
+                            {fmtTokens(row.afterCacheCredits)} credits
                           </div>
-                          {row.shortfallCredits > 0 ? (
-                            <div className="text-xs text-rose-300 mt-0.5">
-                              {fmtTokens(row.shortfallCredits)} shortfall
-                            </div>
-                          ) : row.periodAllocatedCredits !== null ? (
-                            <div className="text-xs text-slate-400 mt-0.5">
-                              of {fmtTokens(row.periodAllocatedCredits)} limit
-                            </div>
-                          ) : null}
+                          <div className="text-xs text-[var(--muted)] mt-0.5">
+                            {fmtTokens(row.totalTokens)} tok
+                            {row.shortfallCredits > 0 && (
+                              <span className="text-rose-300">
+                                {' '}
+                                · {fmtTokens(row.shortfallCredits)} short
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         <td className="py-3 px-3 text-right align-top whitespace-nowrap">
