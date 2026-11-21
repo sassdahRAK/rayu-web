@@ -612,9 +612,10 @@ p {
 }
 
 .stat-num {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 2.2rem;
-  font-weight: 800;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.25rem, 1.55vw, 1.65rem);
+  font-weight: 700;
   color: #ffffff;
   letter-spacing: -0.02em;
   margin-bottom: 0.25rem;
@@ -1648,6 +1649,19 @@ input.btn.secondary:focus {
 
 .admin-content {
   padding: 2rem;
+}
+
+.admin-content th {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  letter-spacing: 0.04em;
+}
+
+.admin-content .seg button {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-size: 0.85rem;
+  font-weight: 500;
 }
 
 /* Forms */

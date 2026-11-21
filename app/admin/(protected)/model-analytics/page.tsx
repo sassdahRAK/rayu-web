@@ -102,9 +102,9 @@ export default function ModelAnalyticsPage() {
           <button
             type="button"
             onClick={() => setRefreshTick((t) => t + 1)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-mono font-medium text-[var(--text)] bg-white/5 hover:bg-white/10 border border-[var(--border)] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-[13px] font-sans font-medium text-[var(--text)] bg-white/5 hover:bg-white/10 border border-[var(--border)] transition-colors cursor-pointer"
           >
-            <RefreshCw size={13} />
+            <RefreshCw size={14} />
             <span>Refresh</span>
           </button>
         }
@@ -116,8 +116,8 @@ export default function ModelAnalyticsPage() {
           <div className="flex items-center gap-3 flex-wrap">
             {/* Time Window Presets */}
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-[var(--muted)]">
-                <Calendar size={12} />
+              <span className="inline-flex items-center gap-1.5 text-xs font-sans font-semibold uppercase tracking-wider text-slate-300">
+                <Calendar size={13} />
                 Window
               </span>
               <div className="seg" role="group" aria-label="Time window preset">
@@ -137,7 +137,7 @@ export default function ModelAnalyticsPage() {
 
             {/* Scope Toggle */}
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-[var(--muted)]">
+              <span className="text-xs font-sans font-semibold uppercase tracking-wider text-slate-300">
                 Scope
               </span>
               <div className="seg" role="group" aria-label="Usage scope">
@@ -156,7 +156,7 @@ export default function ModelAnalyticsPage() {
             </div>
 
             {/* Include Media Toggle */}
-            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg3)] text-xs font-mono text-slate-200 cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg3)] text-[13px] font-sans text-slate-200 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={includeMedia}
@@ -168,7 +168,7 @@ export default function ModelAnalyticsPage() {
           </div>
 
           {!isWindowTab && (
-            <span className="text-[11px] font-mono text-[var(--muted)]">
+            <span className="text-xs font-sans text-slate-400">
               {activeTab === 'capacity'
                 ? 'Showing live provider budget cycles'
                 : 'Showing current catalog rates & simulator'}

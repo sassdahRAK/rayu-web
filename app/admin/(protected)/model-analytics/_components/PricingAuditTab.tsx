@@ -673,9 +673,9 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
         ) : (
           <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] overflow-hidden">
             <TableScroll>
-              <table className="w-full text-left text-[13px] font-sans tabular-nums m-0 border-0 bg-transparent">
+              <table className="w-full text-left text-sm font-sans tabular-nums m-0 border-0 bg-transparent">
                 <thead>
-                  <tr className="border-b border-[var(--border)] bg-white/[0.02] text-[11px] font-semibold tracking-wider uppercase text-[var(--muted)] whitespace-nowrap">
+                  <tr className="border-b border-[var(--border)] bg-white/[0.02] text-xs font-semibold tracking-wider uppercase text-slate-300 whitespace-nowrap">
                     <th className="py-2.5 px-1.5 w-7" aria-label="Expand routes" />
                     <th className="py-2.5 px-2">Model</th>
                     <th className="py-2.5 px-2">Provider</th>
