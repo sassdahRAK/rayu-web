@@ -36,11 +36,12 @@ const CANONICAL_FACTS = `CANONICAL FACTS (stable and safe to state):
 - Install (Windows PowerShell): irm https://rayucode.com/install.ps1 | iex
 - Legacy Node v2 CLI installer: curl -fsSL https://rayucode.com/install-rayu-legacy.sh | bash (Windows: irm https://rayucode.com/install-rayu-legacy.ps1 | iex). Upgrading from legacy Node v2 automatically renames the old binary to rayu-legacy and offers to remove it.
 - VS Code extension id: RayuCode.rayucode (code --install-extension RayuCode.rayucode)
-- Two ways the CLI reaches models: a Rayu account (hosted, /login) or your own provider key (BYOK, /connect).
-- A Rayu API key is NOT a provider key. It calls Rayu-hosted models from your own code, starts with rayu_sk_live_, and is sent as "Authorization: Bearer rayu_sk_live_..." or "x-api-key". Never tell a user to paste it into /connect, and never tell them to buy an Anthropic/OpenAI key to use the Rayu API.
+- Two ways the CLI reaches models: a Rayu account (hosted, rayu login or /login) or a Rayu API key in RAYU_API_KEY. Public release builds are Rayu-only; bring-your-own provider keys (Anthropic, OpenAI, etc.) need a build configured with ENABLE_OTHER_PROVIDER=true and then rayu login <provider> or rayu provider add.
+- A Rayu API key is NOT a provider key. It calls Rayu-hosted models from your own code, starts with rayu_sk_live_, and is sent as "Authorization: Bearer rayu_sk_live_..." or "x-api-key". Never tell a user to paste it into a provider login, and never tell them to buy an Anthropic/OpenAI key to use the Rayu API.
 - Model API base URL: https://gateway.rayucode.com. Send model traffic there. https://api.rayucode.com/api is the accounts API (dashboard, billing, key management) and does not serve /v1 models.
 - Endpoints: POST /v1/chat/completions (OpenAI format), POST /v1/messages and POST /anthropic/v1/messages (Anthropic format), POST /v1/messages/count_tokens, GET /v1/models, GET /v1/credits.
-- The same key also serves POST /v1/images/generations, /v1/videos/generations, /v1/audio/transcriptions, /v1/audio/speech and /v1/ocr when the plan enables those features; GET /v1/models?modality=image|video|audio|ocr lists them.
+- The same key also serves POST /v1/images/generations, /v1/videos/generations, /v1/audio/transcriptions, /v1/audio/speech and /v1/ocr when the plan enables those features; GET /v1/models?modality=image|video|audio|ocr lists them. These are gateway API endpoints only: the v3 CLI has no image or video generation command or tool.
+- Headless CLI: rayu run "<message>" for one shot, rayu run --json for a single JSON result, rayu run --ndjson to stream events. -p is --provider, not --print.
 - ONE KEY, MANY MODELS: there is no per-model key and no per-model endpoint. A single key reaches every model the plan allows; choose the model per request with the "model" field.
 - GET /v1/models returns exactly what the calling key may use: the plan catalog narrowed by the key's own allowlist. A model outside the plan or the allowlist returns 403, even with a valid key.
 - API access is a paid-plan feature: Pro, Plus, Max, and every team plan (Team, Team Plus, Team Max). Free and Basic cannot create API keys.

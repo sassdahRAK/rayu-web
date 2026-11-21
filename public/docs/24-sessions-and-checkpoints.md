@@ -1,100 +1,164 @@
 # 24. Sessions & checkpoints
 
-A session is one conversation plus the edits it made, saved as you go. This page
-covers where sessions live, how to continue them, how to branch or rewind, and
-how to work in a git worktree.
+A session is one conversation plus the work it did, saved continuously. This page
+covers where sessions live, how to resume and fork them, and how to get back to an
+earlier point.
 
 ## Where sessions live
 
-Every session is appended to a transcript of JSON lines under
-`~/.rayu/projects/<project>/<session-id>.jsonl`, where `<project>` is derived
-from the working directory. Subagent transcripts sit under
-`<session-id>/subagents/`, and plan files under `~/.rayu/plans/`. Setting
-`RAYU_CONFIG_DIR` moves the whole tree.
+Every session is one JSON file under `~/.rayu/sessions/`:
 
-- Transcripts are kept for `cleanupPeriodDays` (default 30 days; `0` disables
-  saving).
-- `--no-session-persistence` with `-p` saves nothing.
-- Sessions are per project: `rayu` in the same directory sees the same history;
-  another directory has its own.
+```text
+~/.rayu/sessions/session_fox_1795191775193_b3fe756d07741edb.json
+```
 
-## Continue & resume
+Each file carries the transcript, the working directory, the provider and model,
+the short name, and status metadata. `RAYU_HOME` or `RAYU_CONFIG_DIR` relocates
+the whole tree.
+
+Because the working directory is recorded with the session, sessions are
+effectively **per project**: `rayu --resume` opens with the sessions for where you
+are, and the picker can search across all of them.
+
+## Resume
 
 | How | What it does |
 |-----|--------------|
-| `rayu -c` | Continue the most recent session in this directory. |
-| `rayu -r` | Open the session picker. |
-| `rayu -r <id\|term>` | Resume by session id or search term. |
-| `/resume [id or term]` | Same, from inside a session (alias `/continue`). |
-| `--from-pr [pr\|term]` | Resume the session linked to a PR (number or URL). |
-| `-n, --name <name>` | Name a new session up front. |
-| `--session-id <uuid>` | Use a specific id (must not already exist). |
-| `--fork-session` | Create a new id when resuming instead of reusing the old one. |
+| `rayu --resume` | Open the session picker |
+| `rayu --resume <id>` | Resume one session by id |
+| `/resume` (aliases `/sessions`, `/session`) | The same picker, from inside a session |
+| `/active` | Live sessions: which are working, which are ready |
+| `/catchup` | Jump into sessions that finished while you were away |
+| `/back` | Return to the session you came from |
+| `/save [label]` | Bookmark the session so it sorts to the top |
+| `/unsave` | Remove the bookmark |
+| `/rename <name>` | Give the session a memorable name |
+| `rayu session rename <id> <name>` | The same, from the shell |
 
-The picker searches titles and conversation text. For scripts, `rayu -c -p
-"…"` resumes the last session and prints the answer.
+The picker searches session names **and** transcript text, so "the one where we
+fixed the auth bug" is a usable query.
 
-## Rename & branch
-
-`/rename [name]` sets the title shown in `/resume` and in the terminal title.
-`/branch [name]` (alias `/fork`) copies the conversation at the current point
-into a new session and leaves the original intact — useful for trying two
-approaches from the same context.
-
-## Checkpoints & rewind
-
-Rayu saves checkpoints of its edits as it works. `/rewind` (alias
-`/checkpoint`) opens the message selector:
-
-1. Choose the message you want to return to.
-2. Choose what to restore: **Restore code and conversation**, **Restore
-   conversation**, or **Restore code**.
-
-Restoring the code rewinds the files Rayu changed after that message; restoring
-the conversation removes the later turns so you can ask again with different
-context. Choosing both is the usual way to back out of a turn that went wrong.
-
-## Review pending edits
-
-Every edit is shown as a diff when it happens, and Rayu keeps a record of it so
-you can keep or undo it later.
+## Fork and transfer
 
 | Command | What it does |
 |---------|--------------|
-| `/diff` | Uncommitted changes and per-turn diffs. |
-| `/review_detail [file]` | Detailed diff of one pending Rayu change. |
-| `/keep [file]` | Keep pending Rayu file changes. |
-| `/undo [file\|all]` | Undo pending Rayu changes (`all` undoes everything). |
-| `/files` | List the files currently in context. |
+| `/fork [prompt]` (alias `/split`) | Open the current conversation in a new window, leaving this one untouched |
+| `/transfer` | Open a fresh session with only the compacted context and a copy of the open todos |
+| `rayu cloud fork` | Fork into a child session and move the child to a cloud host |
 
-These commands work on the edits Rayu made. Use git for the rest of the working
-tree and for the final commit.
+`/fork` is how you explore two approaches from the same starting point. `/transfer`
+is how you shed history debt without losing the plan.
 
-## Export & copy
+## Rewind
 
-- `/export [filename]` writes the conversation to a file, or to the clipboard
-  when you leave the filename out.
-- `/copy [N]` copies Rayu's last response, or the Nth-latest.
+`/rewind` is the checkpoint mechanism.
 
-Both are handy for pasting a review into a PR or a chat without retyping it.
+```text
+/rewind          # show numbered history
+/rewind 4        # rewind to message 4, dropping everything after it
+/rewind undo     # restore the messages the last rewind removed
+```
 
-## Git worktrees
+Rewinding drops messages from the conversation and resets the provider's session
+state, so the model no longer sees what came after. `undo` puts it back.
 
-`rayu -w [name]` starts the session in a fresh git worktree, created from your
-repository, so the work happens on its own branch without touching your main
-checkout. The name may also be a PR reference — `#123` or a GitHub PR URL — to
-base the worktree on that pull request.
+`Esc` on an empty prompt opens the same message selector.
 
-- `--tmux` creates a tmux session for the worktree. It requires `-w`, is not
-  available on Windows, and uses iTerm2 native panes when it can;
-  `--tmux=classic` forces plain tmux.
-- `worktree.symlinkDirectories` and `worktree.sparsePaths` in settings keep big
-  directories such as `node_modules` out of the copy.
-- `/resume` finds sessions across worktrees of the same repository.
+## Compaction
 
-## See also
+Long conversations eventually crowd the model's context window. Compaction
+summarizes older messages into a smaller record so work can continue.
 
-- [Keyboard & input](./22-keyboard-and-input.md)
-- [Permissions & plan mode](./23-permissions-and-plan-mode.md)
-- [Configuration](./05-configuration.md)
-- [CLI reference](./06-cli-reference.md)
+```text
+/compact                     # compact now
+/compact mode                # show the current compaction mode
+/compact mode proactive      # switch mode for this session
+```
+
+Modes are `reactive` (compact at a fixed threshold), `proactive` (compact when the
+projected growth says you will hit the threshold soon) and `semantic` (compact at
+topic shifts). Configure defaults in `config.toml`:
+
+```toml
+[compaction]
+mode = "reactive"              # reactive | proactive | semantic
+reactive_threshold = 0.80       # context fraction that starts compaction
+reactive_threshold_tokens = 400000   # 0 disables the token alternative
+lookahead_turns = 15            # proactive projection window
+```
+
+`/clear` starts a brand-new conversation. `/cls` only clears the rendered view and
+keeps the context.
+
+## Context inspection
+
+```text
+/context
+```
+
+prints the assembled system prompt sections, the effective tool list, the active
+messages, and how much of the window is used. This is the honest answer to "why is
+the model behaving like that", and it costs nothing: it does not run inference or
+consume a pending memory.
+
+`/info` shows the shorter version: session id, model, provider, account, and token
+counters.
+
+## Server and client
+
+v3 separates the **client** (your terminal UI) from the **server** (the daemon that
+owns agent state). That is what lets several windows share sessions, and what lets
+an update replace the binary without killing your work.
+
+```bash
+rayu server start
+rayu server reload          # hand live sessions to a newer binary
+rayu server reload --force
+rayu server stop --force    # only for a wedged daemon
+```
+
+`reload` preserves headless runs and swarm workers. `stop` drops them, which is
+why it demands `--force`.
+
+Idle clients release memory instead of staying resident. Configure it in
+`config.toml`:
+
+```toml
+[session]
+hibernation_idle_secs = 1800   # 0 disables
+hibernation_mode = "caches"    # caches | transcript | exit
+```
+
+`caches` is instant and lossless; `transcript` also frees the in-memory
+conversation and reloads it on wake; `exit` leaves a tiny waiter that resumes on
+the next key press.
+
+## Replay
+
+```bash
+rayu replay <session>                # replay in the TUI
+rayu replay <session> --swarm        # replay swarm sessions in sync
+rayu replay <session> --export       # export the timeline as JSON
+rayu replay <session> --auto-edit    # compress tool waits and prompt gaps
+rayu replay <session> --video out.mp4
+```
+
+## Cloud sessions
+
+`rayu cloud` moves a live session to a remote host and brings it back.
+
+```bash
+rayu cloud move --session <id> --host <ssh-alias> --attach
+rayu cloud return --session <id>
+rayu cloud where
+rayu cloud status --session <id>
+rayu cloud doctor
+```
+
+Local files stay editable while the cloud side works; git reconciles on return
+with a normal 3-way merge. See the command table in
+[CLI reference → rayu cloud](./06-cli-reference.md#rayu-cloud).
+
+## Next
+
+Next: [Memory & project instructions →](./25-memory-and-project-instructions.md)

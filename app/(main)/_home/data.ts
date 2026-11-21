@@ -60,7 +60,7 @@ export const DEFAULT_MODELS: HomeModel[] = [
 
 const FEATURES: Record<string, string[]> = {
   free: ['Your own keys for 30+ providers', 'Full agent: files, shell, MCP', 'CLI and VS Code'],
-  basic: ['All hosted models', 'Orchestrator and subagent models', 'Image and video generation'],
+  basic: ['All hosted models', 'Swarm workers and per-role models', 'Image and video generation'],
   pro: ['Everything in Basic', 'API access', 'Top up any time'],
   pro_plus: ['Everything in Pro', 'Higher weekly limit'],
   max: ['Everything in Pro', 'Highest weekly limit'],
@@ -202,7 +202,7 @@ const PREFERRED_SUBAGENT = [
 export interface AgentRoles {
   /** The model that plans and reviews — `/model`. */
   main: HomeModel
-  /** The model the spawned agents run on — `/subagent_model`. */
+  /** The model the spawned swarm workers run on — `/agents swarm`. */
   subagent: HomeModel
 }
 

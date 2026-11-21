@@ -26,7 +26,7 @@ type Line =
   | { k: 'handoff'; id: string }
   | { k: 'receipt'; plan: number; edit: number; all: number; planner: string; editor: string }
 
-const PROMPT = '/orchestrator add rate limiting to the API and cover it with tests'
+const PROMPT = '/swarm add rate limiting to the API and cover it with tests'
 
 export default function LiveSession({ models }: { models: HomeModel[] }) {
   const { main, subagent } = pickAgentRoles(models)
@@ -115,7 +115,7 @@ export default function LiveSession({ models }: { models: HomeModel[] }) {
   )
 
   return (
-    <div className="app" aria-label={`A Rayu Code session in Orchestrator mode: ${main.name} plans, cheaper subagents do the edits, and a receipt shows the cost`}>
+    <div className="app" aria-label={`A Rayu Code swarm session: ${main.name} plans, cheaper workers do the edits, and a receipt shows the cost`}>
       <div className="app-top">
         <i /><i /><i /><span className="ttl">Rayu Code · shop-api</span>
         <button className="replay" type="button" onClick={() => void play(editId)}>
@@ -210,14 +210,14 @@ function SessionLine({ line, bars }: { line: Line; bars: boolean }) {
         </ol>
       )
     case 'handoff':
-      return <div className="handoff"><span>/subagent_model {line.id}</span><i /><b>3 subagents</b></div>
+      return <div className="handoff"><span>/agents swarm {line.id}</span><i /><b>3 workers</b></div>
     case 'receipt': {
       const total = line.plan + line.edit
       const saved = Math.max(0, 1 - total / line.all)
       return (
         <div className="receipt">
           <div className="rl"><span>Plan · {line.planner}</span><span>{fmt(line.plan)} cr</span></div>
-          <div className="rl"><span>Subagents · {line.editor}</span><span>{fmt(line.edit)} cr</span></div>
+          <div className="rl"><span>Workers · {line.editor}</span><span>{fmt(line.edit)} cr</span></div>
           <div className="rl tot"><span>This session</span><span>{fmt(total)} cr</span></div>
           <div className="cmp you"><span>Your mix</span><span className="tr"><i style={{ width: bars ? `${(total / line.all) * 100}%` : 0 }} /></span><span>{fmt(total)}</span></div>
           <div className="cmp"><span>All on {line.planner}</span><span className="tr"><i style={{ width: bars ? '100%' : 0 }} /></span><span>{fmt(line.all)}</span></div>

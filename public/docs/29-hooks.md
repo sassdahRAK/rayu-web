@@ -1,159 +1,295 @@
 # 29. Hooks
 
-Hooks run **your own commands** at fixed points in a Rayu session — before a
-tool call, after an edit, when a turn ends. Use them for rules the model should
-not have to remember: block a dangerous command, format every edited file, ping
-you when approval is needed. You never invoke a hook; Rayu does.
+Hooks run **your own commands** at fixed points in a session: when a turn starts,
+when a tool is about to run, after an edit, when a session closes. Use them for
+rules the model should not have to remember and that must be enforced the same way
+every time.
+
+You never invoke a hook. Rayu does, and the exit code decides what happens next.
 
 ## Where they live
 
-Hooks are a `"hooks"` key in any `settings.json`:
+Hooks are a `[hooks]` table in `~/.rayu/config.toml`:
 
-| File | Scope |
-|------|-------|
-| `~/.rayu/settings.json` | You, in every project |
-| `.rayu/settings.json` | The project, checked in for the team |
-| `.rayu/settings.local.json` | The project, personal and gitignored |
-
-Hooks from all scopes merge and run. In an interactive session **every hook
-needs an accepted workspace-trust dialog first**, because any of them can run
-arbitrary code. If Rayu skips your hooks, check trust first.
-
-## Anatomy of a hook
-
-An event maps to matchers; a matcher maps to hook actions:
-
-```json
-{
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          { "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.rayu/hooks/guard-bash.sh", "timeout": 10 }
-        ]
-      }
-    ]
-  }
-}
+```toml
+[hooks]
+turn_start    = "~/bin/rayu-turn-busy"       # observer
+turn_end      = "~/bin/rayu-turn-notify"     # observer
+session_start = ""                            # observer
+session_end   = ""                            # observer
+pre_tool      = "~/bin/rayu-tool-policy"     # gate
+post_tool     = ""                            # observer
+post_tool_feedback = "~/bin/rayu-vale"       # feeds output back to the model
+pre_tool_timeout_ms = 5000
+post_tool_feedback_timeout_ms = 10000
 ```
 
-The **event** is the lifecycle point. The optional **matcher** is a tool name
-(`Bash`), `A|B` alternatives, or a regex; omit it to match everything the event
-fires for. The **action** is normally `"type": "command"` running a shell
-command with the event JSON on stdin; `prompt` (model check), `agent` (agentic
-verifier), and `http` (POST the JSON) also exist. Action fields include
-`timeout` (seconds), `statusMessage`, `once`, `async`, `asyncRewake` (background,
-but wake the model on exit 2), and `shell` (`bash` or `powershell`). A command
-hook can set `if` with permission-rule syntax — `"Bash(git *)"`.
+Every command key accepts either a string or an array, so independent scripts can
+share an event without a dispatcher:
+
+```toml
+[hooks]
+turn_end = ["~/bin/rayu-turn-notify", "~/bin/rayu-event-log"]
+pre_tool = ["~/bin/rayu-tool-policy", "~/bin/rayu-audit-policy"]
+```
+
+Empty or whitespace-only commands are skipped. Observers are spawned in
+declaration order but run independently. Gates, transformers and feedback hooks
+run sequentially in declaration order; the first blocking gate result wins.
+
+There is no per-hook approval dialog, so a hook is a trust boundary: only add one
+whose script you have read.
+
+## The hook contract
+
+| Rule | Detail |
+|------|--------|
+| Parsing | The command line is split shell-style (quotes and backslashes work) but executed directly, not through a shell. |
+| `~` | A leading `~/` in the program path is expanded. |
+| Working directory | The session's working directory when known. |
+| stdout | Used by `post_tool_feedback` and by JSON gate output; ignored elsewhere. |
+| stderr | Used by `pre_tool` exit 2 as the block reason; discarded otherwise. |
+| Failure | Observers log and continue; gates fail open. |
+
+Every hook receives:
+
+| Variable | Meaning |
+|----------|---------|
+| `RAYU_HOOK_EVENT` | `turn_start`, `turn_end`, `session_start`, `session_end`, `pre_tool`, `post_tool`, `post_tool_feedback`, `pre_tool_transform` |
+| `RAYU_HOOK_SESSION_ID` | Session the event belongs to |
+| `RAYU_HOOK_CWD` | Session working directory |
+| `RAYU_HOOK_PAYLOAD` | The whole event as JSON, capped at 16 KB |
+| `RAYU_HOOKS_DISABLED` | Always `1`; suppresses hooks in nested `rayu` calls (recursion guard) |
+
+The recursion guard means a hook can safely call `rayu` without re-triggering
+itself.
 
 ## Events
 
-The common subset, and what the matcher matches:
+### `turn_start`
 
-| Event | Fires | Matcher matches |
-|-------|-------|-----------------|
-| `PreToolUse` | Before a tool call | `tool_name` |
-| `PostToolUse` | After a tool succeeds | `tool_name` |
-| `UserPromptSubmit` | You submit a prompt | none |
-| `Notification` | A notice is shown | `notification_type` |
-| `SessionStart` | Session opens or resumes | `source` |
-| `SessionEnd` | Session exits | `reason` |
-| `Stop` | Rayu is about to end its turn | none |
-| `SubagentStop` | A subagent concludes | `agent_type` |
-| `PreCompact` / `PostCompact` | Around context compaction | `trigger` |
-| `PermissionRequest` | A permission dialog opens | `tool_name` |
+Fires after your message is added and before the model generates, on the
+interactive streaming loop and the one-shot `run` path. Extra fields:
+`RAYU_HOOK_MODEL` and `RAYU_HOOK_SOURCE` (`chat` or `run`).
 
-## Hook input
+Use it to set a status flag, start a timer, or light up a terminal badge:
 
-A command hook receives one JSON object on **stdin**: `session_id`,
-`transcript_path`, `cwd`, `permission_mode`, `hook_event_name`, plus event
-fields. `PreToolUse` adds `tool_name`, `tool_input`, and `tool_use_id`;
-`PostToolUse` also adds `tool_response`; `UserPromptSubmit` adds `prompt`;
-`Stop` adds `stop_hook_active`. Command hooks get `$CLAUDE_PROJECT_DIR`, the
-repository root.
+```bash
+#!/usr/bin/env bash
+# ~/bin/rayu-turn-busy
+tmux set -g status-right "rayu ⏳ ${RAYU_HOOK_SESSION_ID:0:8}"
+```
 
-## Hook output
+### `turn_end`
 
-The exit code decides what happens next:
+Fires when a turn completes: TUI, desktop, swarm workers, headless sessions, and
+one-shot `rayu run`.
 
-| Exit | Meaning |
-|------|---------|
-| `0` | Success; stdout is passed to Rayu where the event uses it |
-| `2` | Blocking; stderr goes to the model. Blocks the tool call, erases the prompt, continues the turn, cancels compaction, or refuses a completion |
-| other | Non-blocking error; stderr is shown to you, work continues |
+| Variable | Meaning |
+|----------|---------|
+| `RAYU_HOOK_STATUS` | `ok` or `error` |
+| `RAYU_HOOK_DURATION_MS` | Turn duration |
+| `RAYU_HOOK_MODEL` | Model used |
+| `RAYU_HOOK_LAST_ASSISTANT_TEXT` | Final assistant text, first 4000 chars |
+| `RAYU_HOOK_PROMPT_TOKENS` | Provider-reported full prompt size |
+| `RAYU_HOOK_INPUT_TOKENS` / `RAYU_HOOK_OUTPUT_TOKENS` | Raw provider counts |
+| `RAYU_HOOK_CACHE_READ_TOKENS` / `RAYU_HOOK_CACHE_WRITE_TOKENS` | Cache metrics, omitted when the provider does not report them |
+| `RAYU_HOOK_ERROR` | Error message on failure |
 
-A hook can print JSON instead. The object must start at the first byte of
-stdout; anything else is plain text:
+Token fields are summed from the turn's assistant messages and are **not**
+normalized across providers: cached input may be inside the OpenAI input count and
+reported separately by Anthropic.
+
+```bash
+#!/usr/bin/env bash
+# ~/bin/rayu-turn-notify
+if [ "$RAYU_HOOK_STATUS" = ok ]; then icon=✅; else icon=❌; fi
+tmux display-message "rayu $icon ${RAYU_HOOK_SESSION_ID:0:12}" 2>/dev/null
+notify-send "rayu turn $RAYU_HOOK_STATUS" \
+  "${RAYU_HOOK_LAST_ASSISTANT_TEXT:0:120}" 2>/dev/null
+exit 0
+```
+
+### `session_start` / `session_end`
+
+`session_start` fires when a session becomes active, with `RAYU_HOOK_SOURCE` set
+to `create` (new), `attach` (existing session object attached) or `resume`
+(restored by id). `session_end` fires on normal close with
+`RAYU_HOOK_SOURCE=close`.
+
+### `post_tool`
+
+Fires after every tool call. Extra fields:
+
+| Variable | Meaning |
+|----------|---------|
+| `RAYU_HOOK_TOOL_NAME` | Resolved tool name |
+| `RAYU_HOOK_TOOL_CALL_ID` | Provider tool call id |
+| `RAYU_HOOK_TOOL_INPUT` | Tool input JSON, capped at 16 KB |
+| `RAYU_HOOK_TOUCHED_PATHS` | Newline-separated absolute paths named by the input |
+| `RAYU_HOOK_STATUS` | `ok` or `error` |
+| `RAYU_HOOK_DURATION_MS` | Tool execution time |
+| `RAYU_HOOK_OUTPUT_BYTES` | Output size on success |
+| `RAYU_HOOK_ERROR` | Error message on failure |
+
+`RAYU_HOOK_TOUCHED_PATHS` is derived from the input (`file_path`, `path`,
+`paths`, `apply_patch` headers), so it lists what a tool was **asked** to touch.
+It does not see files a `bash` command happened to modify.
+
+## `post_tool_feedback` — send linter output back to the model
+
+Runs synchronously after every successful tool call and appends its stdout to the
+tool result the model sees.
+
+- Trimmed stdout is appended under a `[post_tool_feedback]` marker, capped at 8 KB
+  per hook. Empty stdout adds nothing.
+- The exit code is ignored, because linters exit non-zero when they find
+  something. stderr is discarded.
+- Timeouts (`post_tool_feedback_timeout_ms`, default 10s) and spawn failures add
+  nothing and are logged.
+- Several hooks run in order and their output is concatenated.
+
+Keep it fast and filter first: it runs on every tool call, including reads.
+
+```bash
+#!/usr/bin/env bash
+# ~/bin/rayu-vale: lint prose the agent just wrote
+case "$RAYU_HOOK_TOOL_NAME" in
+  write|edit|multiedit|apply_patch) ;;
+  *) exit 0 ;;
+esac
+while IFS= read -r path; do
+  case "$path" in
+    *.md|*.mdx|*.txt|*.rst) [ -f "$path" ] && vale --output=line "$path" ;;
+  esac
+done <<<"$RAYU_HOOK_TOUCHED_PATHS"
+exit 0
+```
+
+## `pre_tool` — gate every tool call
+
+Runs synchronously before every tool call. The full tool input JSON arrives on
+**stdin**, and `RAYU_HOOK_TOOL_NAME` is in the environment.
+
+| Exit code | Result |
+|-----------|--------|
+| `0` | Allow the call |
+| `2` | **Block**. Trimmed stderr, capped at 2000 chars, becomes the tool error the model sees, so it can adapt |
+| anything else | Fail open with a logged warning |
+
+Timeouts (`pre_tool_timeout_ms`, default 5000), a missing binary and spawn errors
+also fail open. That is deliberate: a broken policy script should degrade to "no
+policy" rather than brick every session. If you need fail-closed behaviour, the
+hook is your trust boundary, so make the script itself robust.
+
+### JSON output on stdout
+
+On exit 0 a gate may print one JSON object. Non-JSON stdout is ignored, so plain
+exit-code scripts keep working.
 
 ```json
 {
   "hookSpecificOutput": {
-    "hookEventName": "PreToolUse",
     "permissionDecision": "deny",
-    "permissionDecisionReason": "Use the project's make lint target."
-  }
+    "permissionDecisionReason": "rm -rf is not allowed",
+    "updatedInput": { "command": "ls" },
+    "additionalContext": "note shown to the model"
+  },
+  "systemMessage": "also shown to the model"
 }
 ```
 
-Top-level fields are `decision` (`approve` or `block`), `reason`, `continue`,
-`stopReason`, and `systemMessage`. In `hookSpecificOutput`, `PreToolUse` accepts
-`permissionDecision` (`allow`, `deny`, `ask`), `permissionDecisionReason`,
-`updatedInput`, and `additionalContext`; other events use `additionalContext`.
-`SessionStart` can also set `initialUserMessage`, and `PermissionRequest` replies
-with `hookSpecificOutput.decision.behavior: "allow"` or `"deny"`.
+| Field | Effect |
+|-------|--------|
+| `permissionDecision: "deny"` | Blocks the call with the given reason. The legacy top-level `"decision": "block"` plus `reason` also works. |
+| `permissionDecision: "ask"` | Also blocks, with a "requires user approval" reason. Rayu has no interactive approval prompt for hooks. |
+| `updatedInput` | Replaces the tool input. With several gates, later gates see the rewritten input; a block discards rewrites. |
+| `additionalContext`, `systemMessage` | Appended under a `[pre_tool context]` marker. |
 
-## Examples
-
-**Block dangerous shell commands.** Point the config above at this script and
-make it executable:
+### Example policy
 
 ```bash
 #!/usr/bin/env bash
-# .rayu/hooks/guard-bash.sh
+# ~/bin/rayu-tool-policy
+# stdin: tool input JSON. Env: RAYU_HOOK_TOOL_NAME, RAYU_HOOK_SESSION_ID, ...
 input=$(cat)
-cmd=$(printf '%s' "$input" | jq -r '.tool_input.command // ""')
-if printf '%s' "$cmd" | grep -Eq 'rm -[a-z]*r[a-z]*f|git push .*--force|git reset --hard'; then
-  echo "Blocked destructive command: $cmd" >&2
-  exit 2
-fi
+
+case "$RAYU_HOOK_TOOL_NAME" in
+  bash)
+    if grep -qE 'rm -rf /([^a-zA-Z]|$)|mkfs|dd if=' <<<"$input"; then
+      echo "blocked: destructive shell command" >&2
+      exit 2
+    fi
+    ;;
+  write|edit)
+    if grep -q '"file_path":"/etc/' <<<"$input"; then
+      echo "blocked: writes to /etc are not allowed" >&2
+      exit 2
+    fi
+    ;;
+esac
 exit 0
 ```
 
-Exit 2 refuses the call and tells the model why, so it can pick a safer command.
+Remember that Rayu already has a built-in destructive-command gate; a `pre_tool`
+hook is for policy specific to you or your repository. See
+[Permissions & safety](./23-permissions-and-plan-mode.md).
 
-**Format every edited file.** `PostToolUse` carries the file path:
+## `pre_tool_transform` — rewrite tool input
 
-```json
-{
-  "hooks": {
-    "PostToolUse": [{ "matcher": "Edit|Write", "hooks": [
-      { "type": "command", "command": "jq -r '.tool_input.file_path' | xargs -r npx prettier --write" }
-    ]}]
-  }
-}
+Transformers replace a tool's JSON input before it is validated and executed. Each
+receives the current complete input on stdin plus `RAYU_HOOK_TOOL_NAME`,
+`RAYU_HOOK_SESSION_ID` and `RAYU_HOOK_CWD`, and may print a replacement JSON
+object.
+
+```toml
+[hooks]
+pre_tool_transform = ["~/.rayu/plugins/rtk-transform"]
+pre_tool_transform_timeout_ms = 500
 ```
 
-**Notify when approval is needed.** Use a `Notification` event with matcher
-`permission_prompt` and `notify-send Rayu 'Waiting for approval'` (or `osascript`).
+Empty stdout, invalid JSON, a non-zero exit, a spawn error or a timeout leaves the
+input unchanged. Transformers compose in configuration order and run **before**
+`pre_tool`, so policies evaluate the final input. Keep them small and
+tool-specific: a transformer that rewrites everything is a bug waiting to happen.
 
-## /hooks and disabling
+## Environment overrides
 
-`/hooks` is a read-only browser: pick an event, then a matcher, then a hook to
-see its command. Edit the settings file to change one. `"disableAllHooks": true`
-turns user and project hooks off; managed hooks still run unless managed
-settings disables them. `"allowManagedHooksOnly": true` ignores every other hook.
+Every command has an env override, and the override wins over the config file. An
+empty value disables a configured hook, which is how you turn one off for a single
+run.
 
-## Security
+| Variable | Overrides |
+|----------|-----------|
+| `RAYU_HOOK_TURN_START` | `turn_start` |
+| `RAYU_HOOK_TURN_END` | `turn_end` |
+| `RAYU_HOOK_SESSION_START` | `session_start` |
+| `RAYU_HOOK_SESSION_END` | `session_end` |
+| `RAYU_HOOK_PRE_TOOL` | `pre_tool` |
+| `RAYU_HOOK_POST_TOOL` | `post_tool` |
+| `RAYU_HOOK_POST_TOOL_FEEDBACK` | `post_tool_feedback` |
+| `RAYU_HOOK_PRE_TOOL_TRANSFORM` | `pre_tool_transform` |
+| `RAYU_HOOK_PRE_TOOL_TIMEOUT_MS` | `pre_tool_timeout_ms` |
+| `RAYU_HOOK_POST_TOOL_FEEDBACK_TIMEOUT_MS` | `post_tool_feedback_timeout_ms` |
+| `RAYU_HOOK_PRE_TOOL_TRANSFORM_TIMEOUT_MS` | `pre_tool_transform_timeout_ms` |
 
-Hooks run arbitrary commands with **your** environment — credentials, network,
-files. Review a project's `.rayu/settings.json` before trusting the workspace.
-Never put secrets in a hook command; interpolate only `allowedEnvVars` in `http`.
+Command overrides accept a TOML array string:
 
-## See also
+```bash
+RAYU_HOOK_TURN_END='["notify-one", "notify-two"]' rayu run "run the tests"
+```
 
-- [Permissions & plan mode](./23-permissions-and-plan-mode.md) — rules, not code
-- [Configuration](./05-configuration.md) — where settings files live and merge
-- [Subagents & orchestrator](./28-subagents-and-orchestrator.md) — agent
-  definitions can carry their own hooks
-- [Troubleshooting](./10-troubleshooting.md) — when a hook does not run
+## Debugging hooks
+
+- Run the script by hand with the same env and stdin. `RAYU_HOOK_PAYLOAD` gives
+  you the whole event to replay.
+- Hooks are re-read on config reload, so you can add or change one without
+  restarting the session.
+- Unconfigured hooks cost almost nothing: the hot paths check whether a hook
+  exists before building any payload.
+- A gate that never blocks is usually failing open. Check for a missing shebang,
+  a non-executable file, or a timeout on a slow first run.
+
+## Next
+
+Next: [Headless & CI →](./30-headless-and-ci.md)

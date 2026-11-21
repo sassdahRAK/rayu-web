@@ -1,160 +1,140 @@
 # 27. MCP servers
 
-The Model Context Protocol (MCP) connects Rayu to external tool servers: an
-issue tracker, a database, a design tool, a browser. Each server publishes
-tools, resources, and prompts.
+The **Model Context Protocol** connects Rayu to external tool servers: an issue
+tracker, a database, a design tool, a browser. Each server publishes tools,
+resources, and prompts that the agent can call.
 
-## What MCP adds
+v3 loads MCP configuration but has no `rayu mcp add` command. You declare servers
+in JSON, and the CLI manages connections, auth, and testing.
 
-- **Tools** — callable functions such as `mcp__github__create_issue`, loaded on
-  demand: Rayu fetches the schema with `ToolSearch` before calling.
-- **Resources** — documents the model reads with `ListMcpResources` and
-  `ReadMcpResource`.
-- **Prompts and skills** — server prompt templates become commands named
-  `mcp__<server>__<prompt>`; published skills are named `<server>:<skill>`.
+## Where server definitions load from
 
-Server names are normalized in tool names — `my.db` exposes `mcp__my_db__*`.
+| Order | File | Scope |
+|-------|------|-------|
+| 1 | `~/.rayu/config.json` → `mcpServers` | Legacy Node v2 config, read-only fallback |
+| 2 | `~/.rayu/mcp.json` | Global |
+| 3 | `~/.claude.json` → `mcpServers` and per-project entries | Claude Code, live source |
+| 4 | `~/.claude/mcp.json` | Older Claude Code, live source |
+| 5 | `./.mcp.json` | This project, checked in |
+| 6 | `./.rayu/mcp.json` | This project, Rayu-specific |
 
-## Add a stdio server
+Later sources win for a server of the same name. The canonical key is
+`mcpServers`; Rayu also accepts its historical `servers` key. `${VAR}` and
+`${VAR:-default}` references in a command, argument, env value, URL, or header
+expand from the environment **after** the merge.
+
+Set `RAYU_DISABLE_CLAUDE_MCP=1` to stop reading the Claude Code sources.
+
+## Declaring a server
 
 A stdio server is a local process Rayu starts and talks to over stdin/stdout:
 
-```bash
-rayu mcp add filesystem -- npx -y @modelcontextprotocol/server-filesystem ./docs
-```
-
-Everything after `--` belongs to the server, so Rayu's flags cannot collide with
-its arguments. Without `--transport` the server is stdio; the scope defaults to
-`local`, private to you in this project.
-
-| Option | Meaning |
-|--------|---------|
-| `-s, --scope <scope>` | `local` (default), `user`, or `project` |
-| `-t, --transport <t>` | `stdio` (default), `sse`, or `http` |
-| `-e, --env <KEY=value...>` | Environment variables for a stdio server |
-| `-H, --header <"Name: value">` | HTTP headers for HTTP/SSE servers |
-
-Pre-registered OAuth clients can pass `--client-id`, `--client-name`,
-`--client-secret`, and `--callback-port`; `rayu mcp add-json <name> '<json>'`
-adds a server from a raw JSON object.
-
-## Add an HTTP or SSE server
-
-Remote servers take a URL and an explicit transport:
-
-```bash
-rayu mcp add --transport http sentry https://mcp.sentry.dev/mcp
-rayu mcp add --transport sse linear https://mcp.linear.app/sse \
-  -H "Authorization: Bearer $LINEAR_TOKEN"
-```
-
-If the server uses OAuth, add it first, then open `/mcp`, select the server, and
-choose **Authenticate**. Rayu opens a browser and caches the tokens; use
-**Re-authenticate** when they expire.
-
-## Scopes: where servers are stored
-
-Rayu has three writable scopes plus an organization-managed one:
-
-| Scope | Where it is stored | Visibility |
-|-------|--------------------|------------|
-| `local` (default) | `~/.rayu/config.json`, under `projects["<project root>"].mcpServers` | You, in this project |
-| `user` | `~/.rayu/config.json`, top-level `mcpServers` | You, in every project |
-| `project` | `.mcp.json` at the project root | Anyone who checks out the repo, after approval |
-| `enterprise` | A managed config file from your organization | Everyone it reaches; when present, it controls MCP exclusively |
-
-The project key is the canonical git root, so worktrees share `local` servers.
-`RAYU_CONFIG_DIR` relocates `~/.rayu`, including `config.json`.
-
-**Claude Code compatibility:** Rayu also reads MCP servers from Claude Code's
-`~/.claude.json` (top-level `mcpServers` and `projects[<cwd>].mcpServers`) and
-from `.claude/settings.json`. It reads **only** those `mcpServers` objects —
-never auth, models, or other Claude settings — as a lowest-priority fallback.
-A Rayu-defined server of the same name wins.
-
-## Project `.mcp.json` and approval
-
-A checked-in `.mcp.json` shares servers with the team. Rayu reads it from the
-current directory and its ancestors, with the nearest file winning:
-
 ```json
 {
-  "mcpServers": {
-    "github": {
-      "type": "http",
-      "url": "https://api.githubcopilot.com/mcp/",
-      "headers": { "Authorization": "Bearer ${GITHUB_TOKEN}" }
+  "servers": {
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "./docs"]
     }
   }
 }
 ```
 
-`${VAR}` and `${VAR:-default}` expand from your environment, so secrets stay
-out of the repo.
+A remote server is reached over Streamable HTTP (falling back to legacy SSE), or
+SSE directly:
 
-Because the file can start local processes, Rayu asks you to approve or reject
-its servers on first use. Choices are saved in settings as
-`enabledMcpjsonServers` and `disabledMcpjsonServers`; `enableAllProjectMcpServers:
-true` approves all. To start over, run `rayu mcp reset-project-choices`.
-
-In `-p`/SDK runs there is no dialog: project servers are approved when project
-settings are enabled — use `-p` only in directories you trust.
-
-## Manage servers
-
-```bash
-rayu mcp list            # configured servers and a health check
-rayu mcp get filesystem  # one server's details and scope
-rayu mcp remove filesystem
+```json
+{
+  "servers": {
+    "github": {
+      "type": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": { "Authorization": "Bearer ${GITHUB_TOKEN}" }
+    },
+    "legacy": {
+      "type": "sse",
+      "url": "https://example.com/sse"
+    }
+  }
+}
 ```
 
-`list` and `get` health-check servers, which **spawns** stdio servers from
-`.mcp.json`; run them only in trusted directories. `remove` auto-detects scope.
+| Field | Meaning |
+|-------|---------|
+| `command` | Executable for a stdio server |
+| `args` | Argument list |
+| `env` | Environment variables for the child process |
+| `type` | `stdio` (default), `http` / `streamable-http`, or `sse` |
+| `url` | Endpoint for a remote server; a `url` with no `command` implies `http` |
+| `headers` | Static headers sent with every request |
+| `shared` | Whether one instance can serve several sessions (default `true`). Set `false` for stateful servers such as a browser. |
+| `enabled` | Set `false` to keep the definition but not connect |
+| `disabled` | Claude Code style; wins over `enabled` when both are present |
+| `timeout_secs` | Per-request reply timeout in seconds (default 30); raise it for slow tools |
 
-## In-session /mcp
+OAuth is separate from static headers: when a remote server has no `Authorization`
+header, Rayu uses tokens obtained with `rayu mcp login`.
 
-`/mcp` opens the server manager — status, capabilities, authentication, and
-project-server approval — and accepts arguments:
-
-| Command | Effect |
-|---------|--------|
-| `/mcp enable [server]` | Enable one server, or every disabled server |
-| `/mcp disable [server]` | Disable one server, or every enabled server |
-| `/mcp reconnect <server>` | Reconnect after changing a config or token |
-
-Enable/disable toggles are remembered per project in Rayu's config, so a noisy
-server can stay off in one repo without affecting the others.
-
-## Ad-hoc configs and CI
-
-Pass servers for one run with `--mcp-config`, which accepts file paths or inline
-JSON, space-separated:
+## Managing servers
 
 ```bash
-rayu --mcp-config ./ci-mcp.json -p "run the release check"
+rayu mcp list              # configured servers and local auth state, no connection
+rayu mcp test github       # connect once, list info and tools, disconnect
+rayu mcp login github      # OAuth sign-in for a remote server
+rayu mcp logout github     # forget local OAuth credentials
 ```
 
-`--strict-mcp-config` ignores every source except `--mcp-config`, making a CI
-run reproducible. It cannot be combined with an enterprise MCP config, which
-already has exclusive control.
+`rayu mcp logout` forgets the local credential. It does not revoke the token on the
+server and does not remove a static header from the config.
 
-## Rayu as an MCP server
+`rayu mcp test` never starts OAuth, so it is safe in a script.
 
-The direction reverses too: `rayu mcp serve` starts Rayu as an MCP server on
-stdio (`-d, --debug` for diagnostics). To wire it into Claude Code or Codex:
+## How tools appear
 
-```bash
-/rayu-plugin install claude-code
-/rayu-plugin install codex --project
-/rayu-plugin status
+Each server's tools enter the model's tool set, namespaced as
+`mcp__<server>__<tool>`. A server named `my.db` produces `mcp__my_db__*`.
+
+Exposure is controlled by `[tools] mcp_tools`, or `--mcp-tools`:
+
+| Mode | Behaviour |
+|------|-----------|
+| `auto` (default) | Keep the cached tool list stable. Providers with native deferred loading get MCP tools as deferred definitions; others get a fixed `mcp` search/call surface, with newly added tools described in the transcript. |
+| `eager` | Advertise every MCP tool as a top-level definition in the first request. Costs prompt tokens, and adding a server mid-session invalidates the prompt cache. |
+| `deferred` | Alias for `auto`, kept for existing configs. |
+
+```toml
+[tools]
+mcp_tools = "auto"
 ```
 
-`/rayu-plugin` takes `install`, `uninstall`, or `status` (the default), an
-optional host (`claude-code`, `codex`, `all`), `--project` to write project
-config instead of user config, and `--no-skills` to skip Rayu's skill files.
+Tool schemas are captured when a session starts. Adding a server mid-session means
+restarting the session for its tools to appear, even after `/refresh-model-list`.
 
-## See also
+## In a headless run
 
-- [CLI reference](./06-cli-reference.md) — every `rayu mcp` subcommand and flag
-- [Skills & plugins](./26-skills-and-plugins.md) — plugins can bundle MCP servers
-- [Headless & CI](./30-headless-and-ci.md) — `--mcp-config` in scripted runs
+`rayu run` loads `~/.rayu/mcp.json` like the TUI does, so the same `mcp__*` tools
+are available in scripts. Server registration is non-blocking: cached schemas are
+advertised synchronously and the connection happens on the first tool call. When a
+server has never been used before, `rayu run` briefly waits for that first
+connection so the model actually sees the tools in a single-turn run.
+
+## MCP prompts and resources
+
+Beyond tools, some servers publish:
+
+- **Resources** — documents the model can list and read.
+- **Prompts** — templates that become commands.
+- **Skills** — published as `<server>:<skill>`.
+
+Availability depends on the server.
+
+## Security
+
+- A server process inherits the environment you give it and nothing more.
+- Remote servers receive only the headers you configure plus their OAuth token.
+- `shared: false` for stateful servers prevents two sessions from interleaving
+  calls into one browser or REPL.
+- Treat a third-party MCP server as code you are running. Read the command before
+  you add it, and prefer pinned versions.
+
+Next: [Subagents & the swarm →](./28-subagents-and-orchestrator.md)

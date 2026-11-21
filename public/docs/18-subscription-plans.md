@@ -17,13 +17,14 @@ You can run Rayu in two modes, in either the [CLI](./02-quickstart.md) or the
 
 | | **Rayu account (hosted)** | **Bring your own key (BYOK)** |
 |---|---|---|
-| What it is | Sign in with a Rayu account (`/login`). Model requests go to a curated set of models hosted by Rayu. | You connect your own provider API keys (`/connect`). Requests go straight from your machine to the provider. |
+| What it is | Sign in with a Rayu account. Model requests go to a curated set of models hosted by Rayu. | You add your own provider API keys (`rayu login <provider>`, or `rayu provider add`). Requests go straight from your machine to the provider. |
 | Billing | In **credits**, drawn from your plan's monthly allowance (plus an optional pay-as-you-go wallet). BYOK traffic is not metered by Rayu — you pay your provider. | Nothing to Rayu. |
 | Works on | Any paid plan, or a seat on a team with a live team plan. | **Every plan, including Free** — Free is BYOK-first. |
-| Extras | Daily-turn caps don't apply on paid plans; features like Telegram, Orchestrator mode, and image/video generation unlock with the plan. | The full tool set of the agent itself (files, shell, MCP, skills) is yours on every plan. |
+| Available in | Every build. | Only in builds compiled with `ENABLE_OTHER_PROVIDER=true`. Public release binaries are Rayu-only. |
+| Extras | Daily-turn caps don't apply on paid plans; features like Telegram and swarm workers unlock with the plan. | The full tool set of the agent itself (files, shell, MCP, skills) is yours on every plan. |
 
-You can switch between the two at any time with `/model` — nothing about your
-account prevents you from using your own keys.
+You can switch models at any time with `/model`. On a Rayu-only build, provider
+keys are unavailable, so the hosted path is the only one.
 
 ## The plan ladder
 
@@ -83,7 +84,7 @@ How to read the pacing columns:
 | Members | n/a | Unlimited — the pool is the only limit |
 | Per-person ceiling | n/a | Each member gets an even split by default; the admin can set anyone's quota |
 | Renewal | Manual (see [When a team plan ends](#when-a-team-plan-ends)) | Manual, by the team admin |
-| Where to buy | `/billing` or [rayucode.com/plans](https://rayucode.com/plans) | Your team's dashboard page |
+| Where to buy | [rayucode.com/plans](https://rayucode.com/plans) or `/account rayu manage` | Your team's dashboard page |
 
 A team **member** can hold a personal plan and a team seat at the same time;
 their personal plan is a floor, and the team plan can add to it. For the team
@@ -152,10 +153,10 @@ and models, even if their own plan is Free.**
   drop back to their own plan immediately.
 
 Today every team tier ships with every catalog feature enabled, the same set a
-Pro subscriber gets: Telegram, Orchestrator mode, subagent model routing, image
-and video generation, multiple API keys, OCR, audio, and **API access**. An
-administrator can turn a feature off per tier, but the inheritance rule means a
-team tier can never have less than the tier below it.
+Pro subscriber gets: Telegram, swarm workers, per-role model routing, image and
+video generation **through the Rayu API**, multiple API keys, OCR, audio, and
+**API access**. An administrator can turn a feature off per tier, but the
+inheritance rule means a team tier can never have less than the tier below it.
 
 - A **Free user on a team can create API keys**, even though Free alone cannot.
 - A key created this way bills the **team's credits**, and stops working if the
@@ -299,11 +300,11 @@ Rayu unlocks a number of features with your plan. Current defaults:
 | Gated feature | What it is | Free | Basic | Pro | Plus | Max | Team tiers |
 |---|---|---|---|---|---|---|---|
 | Telegram bot | Drive sessions from Telegram | off | on | on | on | on | on |
-| Orchestrator mode | Multi-agent delegation | off | on | on | on | on | on |
-| Delegated-worker model override | Model choice for delegated background workers | off | on | on | on | on | on |
-| Model per subagent | Route subagents to a different model/provider | off | on | on | on | on | on |
-| Image generation | Native image tool | off* | on | on | on | on | on |
-| Video generation | Native video tool | off* | on | on | on | on | on |
+| Swarm workers | Parallel todo-lane agents in one session | off | on | on | on | on | on |
+| Delegated-worker model override | Model choice for spawned workers | off | on | on | on | on | on |
+| Model per role | Route swarm, review, judge, memory, or ambient to a different model | off | on | on | on | on | on |
+| Image generation (API) | Hosted image models through the Rayu API | off* | on | on | on | on | on |
+| Video generation (API) | Hosted video models through the Rayu API | off* | on | on | on | on | on |
 | Multiple API keys | Several keys per provider with failover | off | on | on | on | on | on |
 | API access | Programmatic keys for hosted models (OpenAI- and Anthropic-compatible) | off | **off** | on | on | on | on |
 | OCR (document scanning) | Scan documents with a hosted model | off | on | on | on | on | on |
@@ -311,10 +312,11 @@ Rayu unlocks a number of features with your plan. Current defaults:
 
 Notes:
 
-- \* Image and video can also be paid for **from a funded pay-as-you-go
-  balance** even when your plan does not grant them — so you can pay per use
-  without subscribing, where top-ups are available. Every other gated feature
-  needs the plan.
+- \* Image and video are reached through `POST /v1/images/generations` and
+  `POST /v1/videos/generations` from your own code. The v3 CLI has no image or
+  video command or tool, so this gate is about API access, not the terminal. They
+  can also be paid for **from a funded pay-as-you-go balance** even when your
+  plan does not grant them. Every other gated feature needs the plan.
 - Basic deliberately keeps **API access off** (every other feature is on with
   Basic).
 - **Team tiers ship with every feature on**, because they sit above Max on the
@@ -369,31 +371,33 @@ long sessions — on DeepSeek V4 Pro a cached input token costs a tenth of an
 uncached one, and agentic loops hit cache for most of the prompt.
 
 > **Note:** these are current default rates. Plans, prices, model availability,
-> and every rate can change. For live values check `/billing` or `/usage` in the
-> CLI/extension, or [rayucode.com/plans](https://rayucode.com/plans).
+> and every rate can change. For live values check `/account rayu status` or
+> `/usage` in the CLI, or [rayucode.com/plans](https://rayucode.com/plans).
 
 ## Which providers exist per path
 
 | Path | Providers |
 |---|---|
 | Hosted (Rayu account) | The curated catalog above — models hosted by Rayu. The exact set follows what Rayu offers at the time. |
-| BYOK (`/connect`) | Any of the ~30 provider presets regardless of plan — Anthropic, OpenAI, NVIDIA, DeepSeek, Kimi, Gemini, Bedrock, Azure, Vertex, Copilot, Kiro, OpenRouter, Fireworks, Together, Cerebras, DeepInfra, HuggingFace, xAI, Groq, MiniMax, LongCat, local OpenAI-compatible servers, and custom endpoints. See [Providers](./03-providers.md). |
+| BYOK ([Providers](./03-providers.md)) | Any of the ~30 provider presets regardless of plan — Anthropic, OpenAI, NVIDIA, DeepSeek, Kimi, Gemini, Bedrock, Azure, Vertex, Copilot, OpenRouter, Fireworks, Together, Cerebras, DeepInfra, HuggingFace, xAI, Groq, MiniMax, local OpenAI-compatible servers, and custom endpoints. Requires a build with `ENABLE_OTHER_PROVIDER=true`. |
 
-A single session can mix them: main agent on a hosted model, a subagent on your
-own provider key (paid plans include per-subagent model routing).
+A single session can mix them: main agent on a hosted model, a swarm worker on
+your own provider key (paid plans include per-role model routing).
 
 ## Top-ups and pay-as-you-go
 
-Beyond your plan allowance, you can buy **pay-as-you-go (PAYG) credits**:
+Beyond your plan allowance, you can buy **pay-as-you-go (PAYG) credits** from the
+dashboard:
 
-- In the terminal or the extension: `/topup [credits]` (alias `/buy-credits`) —
-  shows the live price quote and a payment flow (card or QR).
-- In the dashboard: [rayucode.com](https://rayucode.com) → billing.
+- Open [rayucode.com](https://rayucode.com) → billing, or run `/account rayu
+  manage` in the CLI to open the dashboard in your browser.
 - For a **team**: the team page has its own "Buy credits" panel. Team PAYG goes
   into the team's pool (optionally earmarked for one member) and never expires.
-- Top-up availability and the credit-per-dollar rate can change; if purchasing
-  is unavailable, `/topup` tells you. The minimum top-up is $1. Paid plans
-  (Basic and up) include top-up spending.
+- Top-up availability and the credit-per-dollar rate can change. The minimum
+  top-up is $1. Paid plans (Basic and up) include top-up spending.
+
+There is no `/topup` or `/buy-credits` command in v3: purchasing is a dashboard
+flow, and the CLI only reports the balance.
 
 Your personal PAYG and a team's PAYG are **separate balances**: personal top-ups
 fund your own requests, team top-ups fund the team's pool. A member on "My own
@@ -429,17 +433,17 @@ Two important properties:
 | Command / page | What you see |
 |---|---|
 | `/login` (and `/logout`) | Sign in or out of the Rayu account that carries your plan. |
-| `/billing` | Your current plan, and a link to upgrade on the web. |
-| `/usage` | Plan allowance plus hosted-model usage: what you have spent and what is left. |
-| `/topup` | Buy PAYG credits at the live rate. |
-| `/stats` | Your local session usage statistics and activity. |
-| `/insights` | A generated report analyzing your Rayu sessions. |
-| Dashboard | [rayucode.com](https://rayucode.com) — plan, invoices, credit balance, and plan changes in the browser. |
+| `/account` | Account picker. `/account rayu status` shows plan, credits and usage. |
+| `/account rayu manage` | Opens the Rayu dashboard in your browser, where the plan and invoices live. |
+| `/usage` | Usage limits for the connected providers. |
+| `/productivity` (alias `/wrapped`) | Your usage report. |
+| `rayu account status` | The same plan and credit status, from the shell. |
+| Dashboard | [rayucode.com](https://rayucode.com) — plan, invoices, credit balance, top-ups, and plan changes in the browser. |
 | Team page | [rayucode.com/dashboard/team](https://rayucode.com/dashboard/team) — the shared pool and how much is left, the member roster with each person's quota, who pays for your requests, members' usage, buy/renew the team plan, buy team credits, the join link, and (for the owner) delete. |
 
-Billing commands require a Rayu account sign-in. Upgrades and downgrades
-(prorated) are handled on the dashboard; the plan change takes effect for the
-CLI and extension automatically — no reinstall.
+Billing views require a Rayu account sign-in. Upgrades and downgrades (prorated)
+are handled on the dashboard, and the plan change applies to the CLI
+automatically with no reinstall.
 
 The CLI reports the **personal** side. A team member's pool balance and quota are
 on the team page, because the pool belongs to the organisation rather than to

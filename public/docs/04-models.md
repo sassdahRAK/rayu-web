@@ -1,129 +1,146 @@
 # 4. Models
 
-Rayu can have several providers connected at once; this page is about choosing
-which model answers — for the main session and for subagents.
+RayuCode v3 reads its model catalog **live** from the provider. With a Rayu
+credential, that catalog is whatever your account or key may use: labels,
+descriptions, context windows, thinking support and vision support all come from
+the server, so a new model appears without updating `rayu`.
 
-## Selecting a model: `/model`
+The authoritative list for your account is in the picker and at
+<https://rayucode.com/models>. Model ids and availability change; treat any id in
+these docs as an example.
 
-In a session:
+## Choosing a model
+
+In a session, type:
 
 ```text
 /model
 ```
 
-With the Rayu hosted catalog, an OpenAI-compatible endpoint, Bedrock, Vertex,
-or any other multi-model connection, this opens a **searchable picker**:
+The picker:
 
-- **Type to filter** — matches against both the **model id** and the
-  **provider** (e.g. `llama`, `deepseek`, or `nvidia deepseek` to narrow by
-  both).
-- **↑ / ↓** move, **Enter** selects, **Esc** cancels.
-- The list aggregates models from **all connected providers** (the Rayu hosted
-  catalog pinned at the top when you are signed in), so with many providers you
-  can find a model fast instead of scrolling.
+- filters by typing, matching the model id,
+- moves with `↑` / `↓`, selects with `Enter`, closes with `Esc`,
+- shows the context window and capability badges for each entry.
 
-Selecting a model from another provider switches the active provider to match.
-The choice persists across restarts.
+`Ctrl+N` toggles a favorite, `Ctrl+O` sets the session default, and `Shift+Tab`
+cycles favorites without opening the picker.
 
-Shortcuts:
+Set a model without the picker:
 
 ```text
-/model deepseek-chat        # set directly without opening the picker
-/model sonnet               # or an alias (below)
-/model show                 # just print the current model and exit
+/model deepseek-v4.1-flash-cloud
 ```
+
+or at launch:
 
 ```bash
-rayu --model deepseek-chat  # or at launch
+rayu --model deepseek-v4.1-flash-cloud
+rayu model list                # every id you can pass to --model
+rayu model list --json
+rayu model list --verbose      # include the provider selection summary
 ```
 
-**Aliases.** For Claude-family models Rayu understands shorthand names:
-`sonnet`, `opus`, `haiku`, `best`, `opusplan`, and the `opus[1m]` /
-`sonnet[1m]` long-context variants. On hosted and other providers the picker
-shows plain model ids instead.
+Your choice persists across sessions and is written to `[provider]` in
+`~/.rayu/config.toml`.
 
-## The hosted model catalog
+## Model ids vs labels
 
-When you are signed in, hosted models come from **Rayu's live catalog** — the
-model list, display names, descriptions, capabilities and context windows are
-all refreshed when you open `/model`, so a new or renamed model shows up
-without any CLI update. The authoritative list is at
-<https://rayucode.com/models>; the catalog **may change at any time**.
-Your plan determines which models you can use — see
-[Subscription plans](./18-subscription-plans.md).
+Use the **id** anywhere Rayu takes a model: `--model`, `/model`, the `"model"`
+field of a Rayu API request, and `[provider] default_model`. The label in the
+picker is display only.
 
-## Hosted model ids (DeepSeek, Qwen, Kimi, and more)
+Example ids from a real catalog (yours may differ):
 
-Use a model **id** wherever Rayu accepts a model: `rayu --model deepseek-v4-flash`
-at launch, `/model deepseek-v4-flash` in a session or the extension composer,
-the `"model"` setting in `~/.rayu/settings.json`, and the `model` field in a
-[programmatic API](./15-api-keys.md) request. The label is only for display;
-the id is what Rayu sends.
+| Id | Notes |
+|----|-------|
+| `deepseek-v4.1-flash-cloud` | fast, 1M context, thinking |
+| `deepseek-v4.1-flash-1017-cloud` | pinned build of the same family |
+| `longcat-2.5` | long context |
+| `kimi-k3.1-pro` | code-oriented |
+| `glm-5.3-flash-cloud` | thinking |
+| `claude-sonnet-5.5` | thinking, vision |
+| `claude-opus-5.5` | strongest Claude route |
+| `claude-haiku-5.5` | fastest Claude route |
+| `gpt-6-astra` | thinking, vision |
+| `grok-4.7` | thinking |
+| `minimax-m3.1-flash-cloud` | thinking |
+| `qwen4-max-preview` | long context |
 
-For orientation, here is a snapshot of the hosted catalog (the picker and the
-website are authoritative):
+Aliases like `sonnet`, `opus` and `haiku` resolve to the Claude routes when the
+catalog carries them.
 
-| Model id | Label | Context | Thinking | Images |
-|----------|-------|---------|----------|--------|
-| `deepseek-v4-flash` | DeepSeek V4 Flash | 1M | yes | no |
-| `deepseek-v4-pro` | DeepSeek V4 Pro | 1M | yes | no |
-| `longcat-2` | LongCat 2.0 | 1M | yes | no |
-| `glm-5.2` | GLM-5.2 (Ollama Cloud) | 1M | yes | no |
-| `kimi-k2.7` | Kimi K2.7 Code (Ollama Cloud) | 256K | yes | no |
-| `qwen3.5-397b` | Qwen3.5 397B (Ollama Cloud) | 256K | yes | no |
-| `qwen3.5-122b` | Qwen3.5 122B (Ollama Cloud) | 256K | yes | no |
-| `gpt-oss-120b` | GPT-OSS 120B (Ollama Cloud) | 128K | yes | no |
-| `minimax-m3` | MiniMax M3 (Ollama Cloud) | 128K | yes | no |
-| `llama-4` | Llama 4 (Ollama Cloud) | 128K | no | yes |
+## Reasoning effort
 
-Credit rates per model live in [Subscription plans](./18-subscription-plans.md).
+Reasoning-capable models expose an effort level. Higher effort spends more
+reasoning tokens; it is not free.
 
-## Choose a chat model
+```text
+/effort none
+/effort minimal
+/effort low
+/effort medium
+/effort high
+/effort xhigh
+/effort max
+/effort swarm
+```
 
-Pick instruction/chat models. Non-chat models (base, code-completion,
-embedding, OCR) will fail with `404` on the chat endpoint. Examples:
+`swarm` runs the turn in swarm mode (see
+[Subagents & the swarm](./28-subagents-and-orchestrator.md)). The current level
+is shown in `/info`, and `Alt+Left` / `Alt+Right` cycles it.
 
-| Use | Avoid |
-|-----|-------|
-| `meta/llama-3.3-70b-instruct` | `google/codegemma-7b` |
-| `deepseek-chat`, `deepseek-reasoner` | `*-embedding`, `bge-*` |
-| `deepseek-ai/deepseek-v4-pro` | `*-ocr`, `deplot`, `*-parse` |
-| `kimi-k2-*`, `qwen3-*-instruct` | `starcoder2-*`, `*-rerank`, `*-guard` |
+Fast mode is separate: `/fast` toggles a provider priority tier when the model
+and account support one.
 
-Rayu skips non-chat ids when choosing a default model.
+## Context windows
 
-### Vision (image) models
+`/context` prints the session's assembled system prompt sections, the effective
+tool list, the active messages, and how much of the context window is used.
+`/compact` summarizes older messages to free room; `/clear` starts a new
+conversation.
 
-Pasted images and images returned by tools are sent to the provider, so any
-**vision-capable** model can see them. The hosted catalog publishes which
-models do; sending an image to a text-only model fails with a clear error. For
-a custom BYOK provider, set image support when you configure it.
+The header shows a live context meter. When it approaches the model's limit,
+Rayu compacts automatically according to `[compaction]`.
 
-### Reasoning models
+## Vision and file attachments
 
-Models that emit hidden reasoning (DeepSeek's `reasoning_content`, MiniMax/GLM
-native thinking, Qwen/`gpt-oss`, o-series) surface their thinking as a separate
-block. Reasoning is spent from the same output budget, so give them room.
-OpenAI `o1`/`o3`/`o4`/`gpt-5` are handled automatically
-(`max_completion_tokens`, no `temperature`).
+Paste an image into the prompt, or reference one, and any vision-capable model
+sees it. The picker marks which models accept images. Sending an image to a
+text-only model fails with a clear error.
 
-## Per-agent model routing
+Images that tools return (screenshots, rendered diagrams, PDFs) also render
+inline in the transcript.
 
-The main model answers you; Rayu also spawns **subagents** (background workers
-and reviewers). You can route them elsewhere:
+## Per-role models
 
-- **`/subagent_models [AGENT]`** — set the model for **all** spawned agents, or
-  for one named agent (`/model_subagent` and `/subagent_model` remain aliases;
-  `/subagent_models show` lists current choices, `/subagent_models default`
-  resets). By default each agent uses its built-in model. This is a paid-plan
-  feature — Free users get an upgrade notice.
-- **`/webfetch_model`** — set the model that summarizes pages fetched with
-  WebFetch (defaults to the active provider's model).
+Rayu uses more than one model: the main conversation, spawned swarm workers,
+the automatic reviewer, the automatic judge, and memory extraction.
 
-When you pick a subagent model from another provider, the selection **pins
-that provider to the model**: subagents then talk directly to their provider
-while your main session talks to its own — multiple providers in one session,
-concurrently. You never type the prefix yourself; the picker encodes it, and
-`/subagent_models show` displays it as `model · provider`.
+```text
+/agents
+```
+
+`/agents` shows the configured roles and lets you set a model per role. Global
+defaults live in `config.toml`:
+
+```toml
+[agents]
+swarm_model = "deepseek-v4.1-flash-cloud"   # spawned workers
+swarm_effort = "low"
+memory_model = "deepseek-v4.1-flash-cloud"
+autoselect = true                            # or false to always inherit
+
+[autoreview]
+enabled = false
+
+[autojudge]
+enabled = false
+```
+
+`/subagent-model` shows or changes the worker policy for this session, and
+`/autoreview` / `/autojudge` toggle the end-of-turn review and judge passes.
+
+## Next
 
 Next: [Configuration →](./05-configuration.md)

@@ -1,162 +1,154 @@
-# 23. Permissions & plan mode
+# 23. Permissions & safety
 
-Every tool that can change your machine asks first, unless a mode or a rule
-says it may not. This page covers prompts, the seven permission modes, plan
-mode, rule files and the bash sandbox.
+RayuCode v3 does **not** show a per-tool approval prompt during an interactive
+session. The model reads, edits and runs commands without asking. What protects
+you instead is a small set of deterministic gates, plus the fact that every
+change is visible in the transcript and reversible through git.
 
-## How prompts work
+This page explains what actually runs, and what to do when you want stricter
+control.
 
-When the model calls a tool that is not read-only — editing a file, running a
-shell command, fetching a URL — Rayu shows a permission request. It names the
-tool, shows the exact input (the diff, the command) and offers:
+## What asks, and what does not
 
-- **Yes** — run this once.
-- **Yes, and don't ask again** — add an allow rule for this tool or command and
-  run it.
-- **No** — refuse; the model sees the denial and can try another way.
+| Action | Behaviour in v3 |
+|--------|-----------------|
+| Reading files, searching, listing | Runs immediately |
+| Editing or writing files | Runs immediately, diff shown inline |
+| Running a shell command | Runs immediately, unless the destructive-command gate stops it |
+| Fetching a URL or searching the web | Runs immediately |
+| Calling an MCP tool | Runs immediately |
+| Ambient-mode actions that leave the sandbox | Requires approval (`rayu permissions`) |
+| Telegram remote tool approvals | Cards in the chat, when configured |
 
-Use `y` or `Enter` to allow, `n` or `Esc` to deny, and `Ctrl+E` to toggle an
-explanation of why Rayu is asking. Read-only tools — reading files, searching,
-listing — run without a prompt. In the VS Code extension and from Telegram the
-same prompts appear as cards with the same choices.
+There is no `default` / `acceptEdits` / `plan` / `bypassPermissions` mode cycle
+and no `--permission-mode` flag. `Shift+Tab` cycles favorite models.
 
-## Permission modes
+## The destructive-command gate
 
-Seven modes set the baseline. Most still apply deny rules, ask rules and safety
-checks on top; Full Manage and Orchestrator skip them for the tools they run.
+Before `bash` runs, Rayu classifies the command by **blast radius**, not by name:
+what it would destroy, and whether that can be undone.
 
-| Mode | What it does |
-|------|--------------|
-| `default` | Asks before any tool that changes files or runs commands. |
-| `acceptEdits` | Accepts file edits; shell commands and other tools still ask. |
-| `plan` | Runs read-only tools and commands without asking, but refuses changes to the project. |
-| `dontAsk` | Never asks: anything that would prompt is denied instead. |
-| `bypassPermissions` | Runs tools without asking, except deny rules, explicit ask rules and safety checks. |
-| `fullManage` | Allows every tool without checks, except tools that need your input. |
-| `orchestrator` | The main agent delegates; workers get full tool access. Paid plans. |
+| Risk | Example | Result |
+|------|---------|--------|
+| Safe | `ls`, `cargo test`, `git status` | Runs immediately |
+| Low | A destructive command confined to the working directory or a temp dir | Runs, logged |
+| Confirm | Destructive target cannot be determined statically | Held until the model re-justifies it against your actual request |
+| Catastrophic | `rm -rf ~`, `/`, device nodes, credential stores | **Never runs**, no justification unlocks it |
 
-`dontAsk` and `bypassPermissions` look alike but are opposites when a prompt
-would appear: `dontAsk` refuses, `bypassPermissions` allows. Use `dontAsk` for
-unattended runs that must stay inside what you pre-approved, and
-`bypassPermissions` only in a sandbox. `fullManage` is stronger still — it skips
-even your deny rules, so keep it for isolated environments.
+The model has a `justification` field on the `bash` tool for the Confirm tier.
+If it cannot give a reason tied to your request, the command does not run. That
+is why you may see the model restate why a command is safe before it fires.
 
-## Switching modes
+This is defence in depth, not a sandbox. A deliberately obfuscated command
+(`sh -c "$(printf …)"`) can defeat any static parser, which is why the gate is a
+reflection prompt in the middle tier and a hard deny only for the small, absolute,
+path-based catastrophic tier.
 
-`Shift+Tab` cycles:
+## Making it stricter: the `pre_tool` hook
 
-default → Accept edits → Plan → Full Manage → Orchestrator → default
+A `pre_tool` hook is the general-purpose gate. It runs before every tool call
+with the tool name and input, and its exit code decides:
 
-When bypass is available it slots in after Plan. Bypass is available when you
-start in bypass, Full Manage or Orchestrator, or pass
-`--allow-dangerously-skip-permissions` or `--dangerously-skip-permissions`. The
-mode is shown in the prompt footer.
+| Exit code | Effect |
+|-----------|--------|
+| `0` | Allow |
+| `2` | Block; stderr is fed back to the model |
+| anything else | Fail open (the tool runs) |
 
-- `--permission-mode <mode>` starts a session in any mode, including `dontAsk`.
-- `/plan …` enters plan mode; `/normal` leaves Orchestrator mode.
-- `dontAsk` is not in the Tab cycle — choose it with the flag or with
-  `permissions.defaultMode`.
-
-## Plan mode
-
-Plan mode is for deciding before doing. Rayu investigates: it reads, searches,
-runs tests, builds and other read-only commands, and asks questions — all
-without approval prompts. What it may not do is change the project:
-
-- `Edit`, `Write` and notebook edits are refused, except writes to the session
-  plan file.
-- Shell commands that plainly change files or the repository are refused: `rm`,
-  `mv`, `cp`, `mkdir`, `touch`, in-place `sed`/`perl`, output redirected into a
-  file, `find -delete`, git commands that write (`add`, `commit`, `checkout`,
-  `rebase`, …), and package installs that add or remove dependencies.
-
-The refusal tells the model to put the change in the plan instead; subagents
-started while planning inherit the restriction.
-
-When the plan is ready, Rayu asks you to approve it. Approving exits plan mode
-and begins the work; rejecting keeps you in plan mode to refine it. `/plan open`
-shows the current plan file at any time.
-
-> **Note:** Plan mode is not "no execution". Commands that change nothing —
-> `git status`, `grep`, `npm test` — run freely.
-
-## Allow & deny rules
-
-Rules live in settings and apply wherever a mode still consults them. Write them
-as `Tool` or `Tool(content)`:
-
-| Rule | Meaning |
-|------|---------|
-| `Bash(git:*)` | Any command starting with `git`. |
-| `Bash(npm run test:*)` | Any `npm run test…` command. |
-| `Edit` | The edit tool, for any file. |
-| `Read(~/**)` | Reads anywhere under your home directory. |
-| `mcp__github__create_issue` | One MCP tool. |
-| `Agent(Explore)` | The built-in Explore subagent. |
-
-Put them under `permissions.allow`, `permissions.deny` or `permissions.ask` in
-`~/.rayu/settings.json`, `.rayu/settings.json` (team) or
-`.rayu/settings.local.json` (just you). Deny wins over allow; `ask` forces a
-prompt even in a mode that would otherwise allow the tool.
-
-```json
-{
-  "permissions": {
-    "allow": ["Bash(git status:*)", "Bash(npm run test:*)"],
-    "ask": ["Bash(git push:*)"],
-    "deny": ["Bash(rm:*)"]
-  }
-}
+```toml
+# ~/.rayu/config.toml
+[hooks]
+pre_tool = "~/bin/rayu-tool-policy"
 ```
 
-`/permissions` (alias `/allowed-tools`) lists and edits the rules without
-opening the file.
-
-## Default mode & settings
-
-Set the starting mode once in settings with `permissions.defaultMode` (any mode
-name from the table, e.g. `"acceptEdits"`); `--permission-mode` overrides it for
-one run. `permissions.additionalDirectories` widens the file scope, and
-`permissions.disableBypassPermissionsMode: "disable"` removes bypass entirely —
-useful in a managed repository.
-
-## Bypass mode
-
-`--dangerously-skip-permissions` starts in bypass;
-`--allow-dangerously-skip-permissions` only makes bypass selectable, so you can
-still Tab into it deliberately. The first time you enter bypass mode, Rayu shows
-a one-time acknowledgment dialog you must accept before it proceeds; that
-acceptance is remembered for later sessions.
-
-Bypass does not ignore everything: explicit deny rules, content-specific ask
-rules such as `Bash(npm publish:*)`, and safety checks on protected paths
-(`.git/`, `.rayu/`, shell configs) still stop the call. Only use bypass in a
-container or VM with no internet access.
-
-## Bash sandbox
-
-The sandbox runs shell commands with restricted filesystem and network access,
-so ordinary commands can be approved automatically. `/sandbox` shows the current
-state and opens the configuration; `/sandbox exclude "pattern"` edits the
-exclusion list. Settings live under the top-level `sandbox` key:
-
-```json
-{
-  "sandbox": {
-    "enabled": true,
-    "autoAllowBashIfSandboxed": true,
-    "excludedCommands": ["git"],
-    "network": { "allowedDomains": ["registry.npmjs.org"] }
-  }
-}
+```bash
+#!/usr/bin/env bash
+# ~/bin/rayu-tool-policy
+case "$RAYU_HOOK_TOOL_NAME" in
+  bash)
+    case "$(jq -r .command)" in
+      *"git push --force"*|*"rm -rf /"*)
+        echo "Blocked: destructive git/rm command" >&2
+        exit 2
+        ;;
+    esac
+    ;;
+esac
+exit 0
 ```
 
-With `autoAllowBashIfSandboxed`, sandboxed commands skip the prompt; commands in
-`excludedCommands` run outside the sandbox and are prompted normally. `/sandbox`
-appears only on supported platforms.
+The hook receives the tool input JSON on **stdin** as well as in
+`RAYU_HOOK_TOOL_INPUT`, which is why the snippet above reads `jq` from stdin.
 
-## See also
+See [Hooks](./29-hooks.md) for the full variable list and the transform and
+feedback hooks.
 
-- [Keyboard & input](./22-keyboard-and-input.md)
-- [Sessions & checkpoints](./24-sessions-and-checkpoints.md)
-- [Configuration](./05-configuration.md)
+## Narrowing the tool set
+
+You can remove tools entirely instead of gating them:
+
+```bash
+rayu --tool-profile minimal                 # a small read/edit/run set
+rayu --tools read,agentgrep,edit            # explicit allow-list
+rayu --disabled-tools bash,write            # hide specific tools
+rayu --disable-base-tools                   # nothing unless opted back in
+```
+
+The same settings persist in `[tools]`:
+
+```toml
+[tools]
+profile = "minimal"
+disabled = ["bash"]
+```
+
+A session with no `bash` tool cannot run shell commands at all. That is stronger
+than any prompt.
+
+## Plan-first work
+
+`/plan [goal]` asks the model for a plan-only proposal rendered as a plan card,
+with no edits. Once you approve it, work proceeds normally. `/effort swarm`
+additionally spreads implementation across workers.
+
+Because there is no "plan mode" gate on the tools themselves, `/plan` is a
+request, not an enforcement boundary. If you need enforcement, use `[tools]`
+profiles or a `pre_tool` hook.
+
+## Ambient mode approvals
+
+Ambient mode is the one place v3 asks for permission. An ambient agent that wants
+to do anything that communicates with another human or leaves the local sandbox
+calls `request_permission` and waits.
+
+Review those requests:
+
+```bash
+rayu permissions
+```
+
+Inside a session, the pending request appears in the TUI review panel. Approve,
+deny, or answer the question. The agent proceeds or moves on based on your answer.
+
+The rules: anything that sends a message, opens a PR, pushes, or otherwise
+leaves a trace outside your checkout needs approval. Anything local and
+reversible does not.
+
+## Telegram approvals
+
+If you drive a session from Telegram, tool use that needs a decision can arrive
+as a card with inline buttons, mirroring what the terminal would ask. The
+transport is the same engine, so the answer applies to the running session. See
+[Telegram bot](./16-telegram.md).
+
+## Working safely
+
+- Keep the repository under version control. `git diff` is the real audit trail.
+- Review edits as they stream; the diff is inline by default
+  (`[display] diff_mode`).
+- Use `[tools]` profiles in untrusted repositories rather than relying on
+  judgement.
+- Add a `pre_tool` hook when a project has commands that must never run.
+- Run untrusted code in a container. No in-process gate substitutes for that.
+
+Next: [Sessions & checkpoints →](./24-sessions-and-checkpoints.md)

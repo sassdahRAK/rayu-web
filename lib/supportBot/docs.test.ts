@@ -20,7 +20,9 @@ describe('retrieveDocs', () => {
   })
 
   it('finds the models doc for a model id', () => {
-    const chunks = retrieveDocs('deepseek-v4-flash')
+    // A bare model id that only the models page documents. Ids that also have a
+    // per-model API example in 15-api-keys legitimately rank that page first.
+    const chunks = retrieveDocs('grok-4.7')
     expect(chunks.length).toBeGreaterThan(0)
     expect(chunks[0].slug).toBe('04-models')
   })

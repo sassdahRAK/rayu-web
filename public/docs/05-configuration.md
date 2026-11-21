@@ -1,110 +1,226 @@
 # 5. Configuration
 
-Rayu is configured from three places, roughly in order of "how you touch them":
+RayuCode v3 is configured in **TOML** at `~/.rayu/config.toml`. There is one file,
+not a JSON settings hierarchy, and no `settings.json` merge chain.
 
-1. **`/config`** — the in-session settings panel (easiest).
-2. **Settings files** — JSON files that merge in a fixed hierarchy (below).
-3. **Memory files** — `RAYU.md` / `AGENTS.md` instructions the model reads.
+Three ways to change it:
 
-## Where Rayu stores your settings
+1. **In a session** — `/config` shows the active configuration, `/config init`
+   creates the default file, `/config edit` opens it in `$EDITOR`.
+2. **By editing `~/.rayu/config.toml`** — every key below is optional.
+3. **Per run, with flags** — `--model`, `--provider`, `--tool-profile`,
+   `--tools`, `--disabled-tools`, `--mcp-tools`, `--no-update`.
 
-All user state lives in **`~/.rayu`**:
+Environment overrides exist for the settings you would normally script:
+`RAYU_TOOL_PROFILE`, `RAYU_TOOLS`, `RAYU_DISABLED_TOOLS`, `RAYU_WAKE_MODE`,
+`RAYU_BROWSER_HANDOFF`, `RAYU_HOOK_*`, and the keybinding keys. Environment wins
+over the file.
+
+## Where Rayu stores state
+
+Everything user-level lives under `~/.rayu`, unless `RAYU_HOME` or
+`RAYU_CONFIG_DIR` redirects it.
 
 | Path | Purpose |
 |------|---------|
-| `settings.json` | Your user settings — see below |
-| `config.json` | App state Rayu manages for you (UI preferences, MCP server toggles, subagent model selections) — normally edited only via commands like `/mcp` and `/subagent_models` |
-| `plans/` | Session plan files (`plansDirectory` to relocate) |
-| `projects/` | Per-project session transcripts — retention: `cleanupPeriodDays` (default 30) |
-| `skills/`, `agents/` | User skills and agent definitions |
+| `config.toml` | The configuration file described on this page |
+| `sessions/` | Session transcripts, one JSON file per session |
+| `rayu-auth.json` | Rayu account session (tokens refresh automatically) |
+| `providers.json` | Provider/credential metadata |
+| `mcp.json` | Global MCP server definitions |
+| `skills/` | Global skills (`<name>/SKILL.md`) |
+| `agents/` | Imported agent profiles |
+| `memory/` | Auto-memory store |
+| `plans/` | Saved plans |
+| `plugins/` | Plugin and marketplace cache |
+| `logs/` | Debug and trace logs |
+| `state/` | Durable coordination state (swarm plans, member records) |
+| `device.json`, `devices.json` | Paired devices for the iOS/web client |
 
-## Settings file hierarchy
+Provider API keys for third-party providers live one directory over, in
+`~/.config/rayucode/<provider>.env`. When `RAYU_HOME` is set, that becomes
+`$RAYU_HOME/config/rayucode`.
 
-Settings are JSON files merged in this order — **later sources override
-earlier ones per key** (permission rule and allowlist arrays merge instead of
-replacing):
+## The file, section by section
 
-| # | File | Scope | Notes |
-|---|------|-------|-------|
-| 1 | `~/.rayu/settings.json` | User (all projects) | created by `/config` |
-| 2 | `.rayu/settings.json` | Project (checked in) | team-shared; applies once you trust the folder |
-| 3 | `.rayu/settings.local.json` | Project-local (personal) | your overrides for this repo; add to `.gitignore` |
+```toml
+[cloud]
+local_access_seconds = 86400
 
-Two escape hatches for the hierarchy: `rayu --settings <file-or-json>` layers
-extra settings onto one run, and `rayu --setting-sources user,project,local`
-restricts which files load at all.
+[session]
+hibernation_idle_secs = 1800     # 0 disables idle hibernation
+hibernation_mode = "caches"      # caches | transcript | exit
 
-## Key settings in `settings.json`
+[server]
+wake_mode = "internal"           # internal | external
+mobile_push = true               # send mobile push when an account key exists
 
-Every key is optional; unknown or invalid keys are ignored (and kept in the
-file so you can fix them). Commonly used keys:
+[features]
+check_updates = true
+memory = true
+swarm = true
+mermaid = true
+auto_poke = true
+message_timestamps = true
+kv_cache_miss_notices = true
+update_channel = "stable"         # stable | preview
 
-| Key | Type | Meaning |
-|-----|------|---------|
-| `model` | string | Default model for sessions. |
-| `availableModels` | string[] | Allowlist of selectable models. |
-| `permissions.allow` / `.deny` / `.ask` | rule[] | Tool permission rules, e.g. `"Bash(git:*)"`, `"Edit(~/.rayu/**)"`. |
-| `permissions.defaultMode` | enum | Starting permission mode: `default`, `acceptEdits`, `plan`, `dontAsk`, `bypassPermissions`, `fullManage`, `orchestrator`. |
-| `permissions.additionalDirectories` | string[] | Extra directories inside permission scope. |
-| `hooks` | object | Commands/scripts to run before or after tool events (`/hooks` to inspect). |
-| `env` | object | Environment variables to set inside Rayu sessions. |
-| `statusLine` | object | Custom status line: `{ "type": "command", "command": "..." }` (`/statusline`). |
-| `outputStyle` | string | Output style for responses (`/config` preferred). |
-| `language` | string | Preferred response language, e.g. `"spanish"`. |
-| `sandbox` | object | Bash sandboxing policy (`/sandbox`). |
-| `worktree.symlinkDirectories` / `.sparsePaths` | string[] | Symlink big dirs (e.g. `node_modules`) into worktrees; sparse-checkout monorepos (`-w`). |
-| `otelHeadersHelper` | string | Script that outputs OpenTelemetry headers. |
-| `enabledPlugins` | object | Enabled plugins, keyed `plugin@marketplace`. |
-| `apiKeyHelper` | string | Script that outputs an auth value. |
-| `attribution` | object | Custom commit/PR attribution text. |
-| `cleanupPeriodDays` | number | Transcript retention (default 30; `0` disables persistence). |
-| `plansDirectory` | string | Where plan files are saved (default `~/.rayu/plans/`). |
-| `effortLevel` | enum | Persisted effort: `low`, `medium`, `high`. |
-| `alwaysThinkingEnabled` | boolean | Master switch for model thinking. |
-| `agent` | string | Run the main thread as a named agent. |
-| `autoMemoryEnabled` / `autoMemoryDirectory` | bool / string | Cross-session auto memory. |
-| `claudeMdExcludes` | string[] | Glob/path patterns of memory files to skip loading. |
-| `brandGlyph` / `spinnerStyle` | string | Brand mark glyph and spinner animation (`/brandmark`). |
-| `respectGitignore` | boolean | Whether the `@` file picker honors `.gitignore` (default true). |
-
-Example:
-
-```json
-{
-  "model": "deepseek-v4-flash",
-  "permissions": {
-    "allow": ["Bash(git:*)", "Read(./docs/**)"],
-    "deny": ["Read(./.env)", "Read(./secrets/**)"],
-    "defaultMode": "acceptEdits"
-  },
-  "hooks": {},
-  "cleanupPeriodDays": 90
-}
+[provider]
+default_model = "deepseek-v4.1-flash-cloud"
+default_provider = "rayu"
+stream_idle_timeout_secs = 180
+max_retries = 8
+retry_backoff_cap_secs = 30
+cross_provider_failover = "ask"
 ```
 
-Permission rules and modes are covered in depth in
-[Permissions & plan mode](./23-permissions-and-plan-mode.md), hook commands and
-events in [Hooks](./29-hooks.md), and remapping keys in
-`~/.rayu/keybindings.json` in [Keyboard & input](./22-keyboard-and-input.md).
+### `[display]`
 
-## Memory files: `RAYU.md` & `AGENTS.md`
+The TUI look and interaction defaults. Most of these have a slash command that
+writes the same key.
 
-Memory files are standing instructions the model reads at startup. Rayu
-collects them in this order (later = higher priority):
+| Key | Meaning |
+|-----|---------|
+| `diff_mode` | `off`, `inline`, `full-inline` (default `inline`). `/diff` cycles it. |
+| `queue_mode` | Send without interrupting the running turn (default `false`). `Ctrl+Tab`. |
+| `auto_server_reload` | Reload the shared server when a newer binary appears. |
+| `mouse_capture` | Mouse wheel scroll and click (default `true`). Disable to keep native text selection. |
+| `debug_socket` | Enable the debug socket. |
+| `emoji` | Render emoji. |
+| `centered` | Center the conversation column. `/alignment`. |
+| `show_thinking` | Show reasoning by default. `/thinking-display`. |
+| `compact_thinking` | Drop blank rows before thinking. |
+| `diagram_mode` | `none`, `margin`, `pinned`. |
+| `markdown_spacing` | `compact` or `document`. |
+| `show_link_urls` | Append link destinations after labels. |
+| `latex_rendering` | `image`, `unicode`, or `none`. `/latex`. |
+| `pin_images` | Pin read images to the side pane. |
+| `pin_todos` | Pin the todo list. |
 
-| Tier | Location | Use |
-|------|----------|-----|
-| User | `~/.rayu/RAYU.md` | Your private instructions across all projects |
-| Project | `RAYU.md`, `AGENTS.md`, `CLAUDE.md`, `.rayu/RAYU.md`, `.rayu/rules/*.md` — searched from the current directory up to the root | Checked-in team conventions |
-| Local | `RAYU.local.md` | Your private per-project notes (keep it out of git) |
+### `[tools]`
 
-- When project `RAYU.md` and `AGENTS.md` conflict, `RAYU.md` takes precedence.
-- Any memory file can pull in others with `@path` includes
-  (`@./file`, `@~/file`, `@/abs/path`).
-- `/init` generates a starter project `RAYU.md`; `/memory` opens the memory
-  files for editing; `claudeMdExcludes` in settings skips specific files.
-- `--bare` disables memory-file discovery entirely.
-- The full precedence chain, `@path` imports, and auto-memory are covered in
-  [Memory & project instructions](./25-memory-and-project-instructions.md).
+Controls which tools the model can see.
+
+```toml
+[tools]
+profile = "full"          # full | acp | minimal | lite | none
+enabled = []              # explicit allow-list; [] means the profile decides
+disabled = []             # remove these after the profile is applied
+disable_base_tools = false
+mcp_tools = "auto"        # auto | eager | deferred
+codemode = true
+browser_handoff = false
+auto_background_timeout_ms = 3000
+```
+
+The same keys map to CLI flags: `--tool-profile`, `--tools`,
+`--disabled-tools`, `--disable-base-tools`, `--mcp-tools`. `mcp_tools = "auto"`
+advertises MCP tool names up front and loads schemas on demand; `eager` sends
+every schema immediately; `deferred` fetches schemas with a tool search first.
+
+### `[agents]`
+
+Model policy for spawned work.
+
+```toml
+[agents]
+swarm_model = "deepseek-v4.1-flash-cloud"  # omit/"inherit" to follow the parent
+swarm_model_selection = false              # allow the agent to choose worker models
+swarm_model_allowlist = []                 # strict allowlist when selection is on
+swarm_model_autoselect = true
+swarm_effort = "low"
+profile_setup_hint = true
+
+[[agents.profiles]]
+name = "fast-edit"
+model = "deepseek-v4.1-flash-cloud"
+notes = "Mechanical multi-file edits"
+```
+
+### `[hooks]`
+
+External commands at fixed lifecycle points. See [Hooks](./29-hooks.md) for the
+contract, the variables, and the exit-code rules.
+
+```toml
+[hooks]
+turn_start = "~/bin/rayu-turn-busy"
+turn_end = "~/bin/rayu-turn-notify"
+session_start = ""
+session_end = ""
+pre_tool = "~/bin/rayu-tool-policy"          # exit 2 blocks the tool
+post_tool = ""
+post_tool_feedback = ""                       # stdout is fed back to the model
+pre_tool_transform = ""
+pre_tool_timeout_ms = 5000
+post_tool_feedback_timeout_ms = 10000
+pre_tool_transform_timeout_ms = 500
+```
+
+Every key accepts a string or an array of strings, and every key has an
+environment override (`RAYU_HOOK_TURN_START`, `RAYU_HOOK_PRE_TOOL`, …).
+
+### `[ambient]`
+
+See [CLI reference → Ambient mode](./06-cli-reference.md#ambient-mode).
+
+### `[providers.<name>]`
+
+Named OpenAI-compatible profiles, created by `rayu provider add`:
+
+```toml
+[providers.my-gateway]
+type = "openai-compatible"
+base_url = "https://llm.example.com/v1"
+api_key_env = "MY_GATEWAY_API_KEY"
+default_model = "qwen3-coder"
+```
+
+Use with `--provider-profile my-gateway`.
+
+### Keybindings, dictation, power, notifications
+
+```toml
+[keybindings]
+side_panel_toggle = "alt+m"
+new_terminal = "alt+shift+;"
+voice_input = "ctrl+space"
+
+[dictation]
+command = ""
+mode = "send"
+key = "off"
+timeout_secs = 90
+
+[power]
+prevent_sleep_while_streaming = true
+```
+
+Run `/keys` to see which bindings collide with your terminal and OS, and
+`/terminal-setup` to fix `Shift+Enter` in terminals that need it.
+
+## Project-level configuration
+
+`~/.rayu/config.toml` is user-level. Project-level instructions are markdown,
+not config: `AGENTS.md`, `RAYU.md`, `.rayu/RAYU.md`, `RAYU.local.md`, and the
+optional `.rayu/prompt-overlay.md`. MCP servers can be project-scoped in
+`./.mcp.json` or `./.rayu/mcp.json`. See
+[Memory & project instructions](./25-memory-and-project-instructions.md).
+
+Legacy `~/.rayu/settings.json` and `.rayu/settings.json` from the Node v2 CLI are
+still **read** for compatibility (plans directory, extra skill dirs, effort
+level, fast mode, and similar), but v3 never writes them. New settings belong in
+`config.toml`.
+
+## Migrating from Node v2
+
+When v3 first starts after an upgrade it:
+
+- reads `~/.rayu/settings.json` read-only if it exists,
+- reads legacy credentials from `~/.rayu/providers.json`,
+- imports known provider keys from the environment,
+- keeps your sessions and `~/.rayu` intact.
+
+Nothing in `~/.rayu` is deleted by the upgrade.
 
 Next: [CLI Reference →](./06-cli-reference.md)
