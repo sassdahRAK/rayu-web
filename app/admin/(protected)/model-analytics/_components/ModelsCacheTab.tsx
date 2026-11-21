@@ -17,18 +17,17 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react'
-import { HBar } from '@/components/Charts'
 import {
   Badge,
   CardSkeleton,
   EmptyState,
-  Panel,
   StatCard,
   StatGrid,
   TableScroll,
   errorText,
 } from '@/components/admin/ui'
 import { useAdmin } from '../../../AdminProvider'
+import { ModelProfitChart, ProviderSpendDonutAndCache } from './AnalyticsGraphs'
 import { AnalyticsFilterBar, type WindowTabFilterProps } from './FilterBar'
 import {
   buildAnalyticsQuery,
@@ -71,10 +70,6 @@ const MODALITY_TONE: Record<UsageModality, 'info' | 'purple' | 'warn' | 'default
   video: 'warn',
   audio: 'default',
 }
-
-// Scale sub-dollar USD values into 1e-4 dollar units so HBar's Math.max(1, ...) floor
-// never collapses low-spend dev/staging bars against a $1 minimum track.
-const HBAR_USD_SCALE = 1e4
 
 function fmtSignedCredits(n: number): string {
   if (!Number.isFinite(n)) return '—'
@@ -402,30 +397,6 @@ export function ModelsCacheTab({
     })
   }, [data, sortKey, sortDir])
 
-  const topActualSpendBars = useMemo(() => {
-    if (!data) return []
-    return [...data.models]
-      .filter((m) => m.afterCacheUsd > 0)
-      .sort((a, b) => b.afterCacheUsd - a.afterCacheUsd)
-      .slice(0, 8)
-      .map((m) => ({
-        label: m.modelCode,
-        value: m.afterCacheUsd * HBAR_USD_SCALE,
-      }))
-  }, [data])
-
-  const topCacheSavedBars = useMemo(() => {
-    if (!data) return []
-    return [...data.models]
-      .filter((m) => m.costKnown && m.cacheSavedUsd !== null && m.cacheSavedUsd > 0)
-      .sort((a, b) => (b.cacheSavedUsd ?? 0) - (a.cacheSavedUsd ?? 0))
-      .slice(0, 8)
-      .map((m) => ({
-        label: m.modelCode,
-        value: (m.cacheSavedUsd ?? 0) * HBAR_USD_SCALE,
-      }))
-  }, [data])
-
   const issueCounts = useMemo(() => {
     const models = data?.models ?? []
     return {
@@ -451,12 +422,6 @@ export function ModelsCacheTab({
       return true
     })
   }, [sortedModels, issueFilter, modelSearch])
-
-  const negativeCacheModelsCount = useMemo(() => {
-    if (!data) return 0
-    return data.models.filter((m) => m.costKnown && m.cacheSavedUsd !== null && m.cacheSavedUsd < 0)
-      .length
-  }, [data])
 
   function handleSort(key: ModelSortKey) {
     if (sortKey === key) {
@@ -636,43 +601,10 @@ export function ModelsCacheTab({
         </div>
       )}
 
-      {/* Visual Comparison Row */}
+      {/* Cost & Profit Visual Graphs */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <Panel
-          title="Top models by provider spend"
-          subtitle="Actual USD paid after prompt cache savings"
-          className="hover:!transform-none"
-        >
-          {topActualSpendBars.length > 0 ? (
-            <HBar
-              data={topActualSpendBars}
-              color="#60a5fa"
-              valueFormat={(v) => fmtUsd(v / HBAR_USD_SCALE)}
-            />
-          ) : (
-            <EmptyState>No upstream USD spend recorded in this window.</EmptyState>
-          )}
-        </Panel>
-
-        <Panel
-          title="Top models by cache savings"
-          subtitle="Upstream USD avoided through cache hits"
-          className="hover:!transform-none"
-        >
-          {topCacheSavedBars.length > 0 ? (
-            <HBar
-              data={topCacheSavedBars}
-              color="#3dbd84"
-              valueFormat={(v) => fmtUsd(v / HBAR_USD_SCALE)}
-            />
-          ) : (
-            <EmptyState>
-              {negativeCacheModelsCount > 0
-                ? `No positive cache savings (${negativeCacheModelsCount} model${negativeCacheModelsCount === 1 ? '' : 's'} had net negative cache-write overhead).`
-                : 'No positive cache USD savings recorded in this window.'}
-            </EmptyState>
-          )}
-        </Panel>
+        <ModelProfitChart models={data.models} />
+        <ProviderSpendDonutAndCache models={data.models} summary={summary} />
       </div>
 
       {/* Per-Model Breakdown Table */}

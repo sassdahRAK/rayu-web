@@ -16,19 +16,19 @@ import {
 } from './_components/format'
 
 const ANALYTICS_TABS = [
+  { id: 'capacity', label: 'Stock Forecast' },
+  { id: 'users', label: 'Users & Credits' },
   { id: 'models', label: 'Spend & Cache' },
-  { id: 'users', label: 'Users & Profit' },
-  { id: 'capacity', label: 'Provider Stock' },
   { id: 'pricing', label: 'Pricing Check' },
 ] as const
 
 const TAB_GUIDES: Record<(typeof ANALYTICS_TABS)[number]['id'], string> = {
-  models:
-    'See how much upstream providers cost, how much prompt caching saves, and click any model row to inspect its failover routes.',
-  users:
-    'Find users costing more than they pay. Filter by "Loss-Making Only" and click any row for daily spend and model details.',
   capacity:
-    'Track remaining token quotas or USD balances per provider, and see which active providers do not have a stock limit yet.',
+    'See user total credits, remaining credits, and which provider you need to buy stock from next month.',
+  users:
+    'Check each user’s total credit, remaining credit, and providers used. Filter to Paid Plans Only or Loss-Making Only.',
+  models:
+    'Compare revenue vs. upstream provider cost per model, and see how much prompt caching saves.',
   pricing:
     'Verify that customer credit prices cover provider costs, spot inverted cache rates, and simulate any token mix.',
 }
@@ -41,7 +41,7 @@ function utcDateDaysAgo(daysAgo: number): string {
 }
 
 export default function ModelAnalyticsPage() {
-  const [activeTab, setActiveTab] = useState<AnalyticsTabId>('models')
+  const [activeTab, setActiveTab] = useState<AnalyticsTabId>('capacity')
 
   const [preset, setPreset] = useState<PresetKey>('30d')
   const [customFrom, setCustomFrom] = useState<string>(() => utcDateDaysAgo(30))
