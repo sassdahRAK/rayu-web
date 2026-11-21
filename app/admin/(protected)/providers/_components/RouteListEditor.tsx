@@ -1,9 +1,16 @@
 'use client'
 
-import { ArrowDown, ArrowUp, Play, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Play, Plus, Sparkles, Trash2 } from 'lucide-react'
 import type { HostedModelRoute, Provider, ProviderTestResult } from '../../../types'
-import { MAX_MODEL_ROUTES, blankRoute } from '../../../modelRoutes'
-import { CostMicroInput, TestLine } from './fields'
+import {
+  MAX_MODEL_ROUTES,
+  blankRoute,
+  calculateSafeCreditsFromRoutes,
+  computeRouteEconomics,
+  routeHasCreditOverride,
+  type ModelCreditPrice,
+} from '../../../modelRoutes'
+import { CostMicroInput, CreditOverrideInput, TestLine } from './fields'
 
 /**
  * Ordered, declarative route list: array order is priority (1 = primary).
@@ -17,6 +24,10 @@ import { CostMicroInput, TestLine } from './fields'
 export function RouteListEditor({
   routes,
   providers,
+  modelCredits,
+  creditsPerDollar = 0,
+  baselineCreditsPer1M = 1000,
+  targetMarginPct = 50,
   onChange,
   onTestRoute,
   routeBusy,
@@ -25,6 +36,12 @@ export function RouteListEditor({
 }: {
   routes: HostedModelRoute[]
   providers: Provider[]
+  /** Model-level customer credit prices, used to compute live per-route margin & placeholders. */
+  modelCredits?: ModelCreditPrice
+  /** Credits per $1 USD (from AppSettings), used for live route margin preview. */
+  creditsPerDollar?: number
+  baselineCreditsPer1M?: number
+  targetMarginPct?: number
   onChange: (routes: HostedModelRoute[]) => void
   /** Probes ONE route with that provider's own upstream model id. */
   onTestRoute?: (route: HostedModelRoute, priority: number) => void
@@ -61,6 +78,22 @@ export function RouteListEditor({
     emit([...routes, blankRoute(last?.providerId ?? providers[0]?.id ?? 0)])
   }
 
+  function autoPriceRoute(index: number, r: HostedModelRoute) {
+    if (creditsPerDollar <= 0) return
+    const calc = calculateSafeCreditsFromRoutes([r], {
+      creditsPerDollar,
+      targetMarginPct,
+      basis: 'primary',
+    })
+    if (!calc) return
+    patchAt(index, {
+      inputCreditsPer1M: calc.inputCreditsPer1M,
+      outputCreditsPer1M: calc.outputCreditsPer1M,
+      cacheReadCreditsPer1M: calc.cacheReadCreditsPer1M,
+      cacheWriteCreditsPer1M: calc.cacheWriteCreditsPer1M,
+    })
+  }
+
   return (
     <div className="space-y-3">
       {routes.map((r, i) => {
@@ -70,6 +103,10 @@ export function RouteListEditor({
         const test = r.id > 0 ? routeTests?.[busyKey] : undefined
         const testing = routeBusy?.[busyKey]
         const canTest = !!onTestRoute && r.id > 0 && r.enabled && r.providerId > 0
+        const econ = modelCredits
+          ? computeRouteEconomics(r, modelCredits, creditsPerDollar, baselineCreditsPer1M)
+          : null
+        const hasOverride = routeHasCreditOverride(r)
         return (
           <div
             key={`${r.id > 0 ? `route-${r.id}` : 'new'}-${i}`}
@@ -85,6 +122,41 @@ export function RouteListEditor({
               >
                 {i === 0 ? 'Primary' : `Fallback ${i}`}
               </span>
+
+              {econ && (
+                <span
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-mono border ${
+                    !econ.costKnown
+                      ? 'bg-white/5 text-slate-400 border-white/10'
+                      : econ.refTurnMarginPct === null
+                        ? 'bg-white/5 text-slate-400 border-white/10'
+                        : econ.refTurnMarginPct < 0
+                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30 font-bold'
+                          : econ.refTurnMarginPct < 20
+                            ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                            : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
+                  }`}
+                  title={
+                    !econ.costKnown
+                      ? 'Enter provider USD costs below to preview route margin'
+                      : econ.refTurnCostUsd !== null && econ.refTurnRevenueUsd !== null
+                        ? `Ref turn (20K fresh + 80K cached + 2K out): Rayu pays $${econ.refTurnCostUsd.toFixed(4)} vs charges $${econ.refTurnRevenueUsd.toFixed(4)} (${econ.refTurnCredits.toFixed(2)} cr)`
+                        : `Ref turn: ${econ.refTurnCredits.toFixed(2)} cr`
+                  }
+                >
+                  {!econ.costKnown
+                    ? 'Cost unknown'
+                    : econ.refTurnMarginPct === null
+                      ? `Ref cost $${(econ.refTurnCostUsd ?? 0).toFixed(4)}`
+                      : `${econ.refTurnMarginPct >= 0 ? '+' : ''}${econ.refTurnMarginPct.toFixed(1)}% margin ($${(econ.refTurnCostUsd ?? 0).toFixed(4)}/turn)`}
+                </span>
+              )}
+
+              {hasOverride && (
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                  Route credit override
+                </span>
+              )}
 
               <div className="flex items-center gap-0.5 ml-auto">
                 {onTestRoute && (
@@ -190,40 +262,110 @@ export function RouteListEditor({
               </label>
             </div>
 
-            <div className="flex items-end justify-between gap-3 flex-wrap">
-              <div className="flex items-center gap-2 flex-wrap">
-                <CostMicroInput
-                  label="In $/1M"
-                  value={r.inputCostMicroCentsPer1M}
-                  onChange={(v) => patchAt(i, { inputCostMicroCentsPer1M: v })}
-                />
-                <CostMicroInput
-                  label="Out $/1M"
-                  value={r.outputCostMicroCentsPer1M}
-                  onChange={(v) => patchAt(i, { outputCostMicroCentsPer1M: v })}
-                />
-                <CostMicroInput
-                  label="Cache read $/1M"
-                  value={r.cacheReadCostMicroCentsPer1M}
-                  onChange={(v) => patchAt(i, { cacheReadCostMicroCentsPer1M: v })}
-                />
-                <CostMicroInput
-                  label="Cache write $/1M"
-                  value={r.cacheWriteCostMicroCentsPer1M}
-                  onChange={(v) => patchAt(i, { cacheWriteCostMicroCentsPer1M: v })}
-                />
+            <div className="space-y-2">
+              <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500">
+                Upstream Provider Cost (what Rayu pays · USD / 1M tokens)
               </div>
+              <div className="flex items-end justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <CostMicroInput
+                    label="In $/1M"
+                    value={r.inputCostMicroCentsPer1M}
+                    onChange={(v) => patchAt(i, { inputCostMicroCentsPer1M: v })}
+                  />
+                  <CostMicroInput
+                    label="Out $/1M"
+                    value={r.outputCostMicroCentsPer1M}
+                    onChange={(v) => patchAt(i, { outputCostMicroCentsPer1M: v })}
+                  />
+                  <CostMicroInput
+                    label="Cache read $/1M"
+                    value={r.cacheReadCostMicroCentsPer1M}
+                    onChange={(v) => patchAt(i, { cacheReadCostMicroCentsPer1M: v })}
+                  />
+                  <CostMicroInput
+                    label="Cache write $/1M"
+                    value={r.cacheWriteCostMicroCentsPer1M}
+                    onChange={(v) => patchAt(i, { cacheWriteCostMicroCentsPer1M: v })}
+                  />
+                </div>
 
-              <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-400 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
-                  checked={r.enabled}
-                  onChange={(e) => patchAt(i, { enabled: e.target.checked })}
-                />
-                enabled
-              </label>
+                <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-400 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                    checked={r.enabled}
+                    onChange={(e) => patchAt(i, { enabled: e.target.checked })}
+                  />
+                  enabled
+                </label>
+              </div>
             </div>
+
+            {modelCredits && (
+              <div className="pt-2 border-t border-white/5 space-y-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[10px] font-mono uppercase tracking-wider text-slate-500">
+                    Customer Credit Rate on Failover (Credits / 1M · blank = inherit model price)
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {creditsPerDollar > 0 && econ?.costKnown && (
+                      <button
+                        type="button"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/25 transition-colors"
+                        onClick={() => autoPriceRoute(i, r)}
+                        title={`Set this route's customer credit price to achieve ${targetMarginPct}% margin on this provider's USD cost`}
+                      >
+                        <Sparkles className="w-2.5 h-2.5" />
+                        Auto-price route ({targetMarginPct}% margin)
+                      </button>
+                    )}
+                    {hasOverride && (
+                      <button
+                        type="button"
+                        className="px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 hover:bg-white/10 text-slate-400 border border-white/10"
+                        onClick={() =>
+                          patchAt(i, {
+                            inputCreditsPer1M: null,
+                            outputCreditsPer1M: null,
+                            cacheReadCreditsPer1M: null,
+                            cacheWriteCreditsPer1M: null,
+                          })
+                        }
+                      >
+                        Reset to model price
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <CreditOverrideInput
+                    label="In cr/1M"
+                    placeholder={String(modelCredits.inputCreditsPer1M)}
+                    value={r.inputCreditsPer1M}
+                    onChange={(v) => patchAt(i, { inputCreditsPer1M: v })}
+                  />
+                  <CreditOverrideInput
+                    label="Out cr/1M"
+                    placeholder={String(modelCredits.outputCreditsPer1M)}
+                    value={r.outputCreditsPer1M}
+                    onChange={(v) => patchAt(i, { outputCreditsPer1M: v })}
+                  />
+                  <CreditOverrideInput
+                    label="Cache read cr/1M"
+                    placeholder={String(modelCredits.cacheReadCreditsPer1M)}
+                    value={r.cacheReadCreditsPer1M}
+                    onChange={(v) => patchAt(i, { cacheReadCreditsPer1M: v })}
+                  />
+                  <CreditOverrideInput
+                    label="Cache write cr/1M"
+                    placeholder={String(modelCredits.cacheWriteCreditsPer1M)}
+                    value={r.cacheWriteCreditsPer1M}
+                    onChange={(v) => patchAt(i, { cacheWriteCreditsPer1M: v })}
+                  />
+                </div>
+              </div>
+            )}
 
             <TestLine result={test} />
           </div>

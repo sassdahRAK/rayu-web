@@ -612,9 +612,10 @@ p {
 }
 
 .stat-num {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 2.2rem;
-  font-weight: 800;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.25rem, 1.55vw, 1.65rem);
+  font-weight: 700;
   color: #ffffff;
   letter-spacing: -0.02em;
   margin-bottom: 0.25rem;
@@ -1650,6 +1651,19 @@ input.btn.secondary:focus {
   padding: 2rem;
 }
 
+.admin-content th {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-size: 0.78rem;
+  color: #cbd5e1;
+  letter-spacing: 0.04em;
+}
+
+.admin-content .seg button {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
 /* Forms */
 .admin-input,
 .admin-select {
@@ -2229,4 +2243,95 @@ input.btn.secondary:focus {
   .pricing-card:hover {
     transform: none !important;
   }
+}
+
+/* ============================================================
+   Model & Cost Analytics (.ma-page) — warm graphite FinOps scope
+   Harmonizes with DESIGN.md surfaces while keeping tabular clarity.
+   ============================================================ */
+.ma-page {
+  --bg: #11110e;
+  --bg2: #161613;
+  --bg3: #1d1d19;
+  --border: #2a2924;
+  --border-bright: #3d3b33;
+  --green: #3dbd84;
+  --green-dim: #2b9c6a;
+  --muted: #9b978c;
+  --text: #eceae3;
+  --red: #f46b7d;
+  color: var(--text);
+}
+
+.ma-page .card {
+  background: var(--bg2);
+  border-color: var(--border);
+}
+
+.ma-page .card:hover {
+  box-shadow: none;
+}
+
+.ma-page .stat-cell {
+  background: var(--bg2);
+  border-color: var(--border);
+}
+
+.ma-page .stat-cell::before {
+  display: none;
+}
+
+.ma-page .stat-cell:hover {
+  transform: none;
+  border-color: var(--border-bright);
+  box-shadow: none !important;
+}
+
+.ma-page .stat-label {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+
+.ma-page .stat-num {
+  font-size: clamp(1.3rem, 1.55vw, 1.65rem);
+  color: #f4f2ec;
+}
+
+.ma-page th {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-size: 0.78rem;
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.ma-page td {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-size: 0.875rem;
+  color: var(--text);
+  border-bottom-color: var(--border);
+}
+
+.ma-page .seg {
+  background: var(--bg3);
+  border-color: var(--border);
+}
+
+.ma-page .seg button {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.ma-page .seg button.active {
+  background: rgba(61, 189, 132, 0.14);
+  color: #5fd19c;
+  border-color: rgba(61, 189, 132, 0.35);
 }

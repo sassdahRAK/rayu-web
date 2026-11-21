@@ -1,7 +1,7 @@
 'use client'
 
-import { useRef, useState } from 'react'
-import { AlertTriangle, Layers, Trash2, Wallet, X } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { AlertTriangle, Layers, Sparkles, Trash2, Wallet, X } from 'lucide-react'
 import type { HostedModel, Provider, ProviderTestResult } from '../../../types'
 import { nameLeaksProvider } from '../../../providerName'
 import { ContextInput, InlineMsg, LabeledField, NumInput, type MsgTone } from './fields'
@@ -9,10 +9,13 @@ import { TIER_BADGE_CLASS, type SubagentTier } from './ModelTable'
 import { RouteListEditor } from './RouteListEditor'
 import { useOverlayDismiss } from './useOverlayDismiss'
 import {
+  calculateSafeCreditsFromRoutes,
+  computeRouteEconomics,
   draftCode,
   duplicateUpstreamIds,
   modelRoutes,
   primaryUpstreamId,
+  resolveModelCreditPrice,
   type ModelDraft,
 } from '../../../modelRoutes'
 import type { HostedModelRoute } from '../../../types'
@@ -42,6 +45,8 @@ export function ModelEditor({
   onTestRoute,
   routeBusy,
   routeTests,
+  creditsPerDollar = 0,
+  baselineCreditsPer1M = 1000,
 }: {
   mode: 'create' | 'edit'
   draft: ModelDraft
@@ -59,9 +64,63 @@ export function ModelEditor({
   onTestRoute?: (route: HostedModelRoute, priority: number) => void
   routeBusy?: Record<string, boolean>
   routeTests?: Record<string, ProviderTestResult>
+  creditsPerDollar?: number
+  baselineCreditsPer1M?: number
 }) {
   const panelRef = useRef<HTMLDivElement>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
+  const [targetMarginPct, setTargetMarginPct] = useState(50)
+
+  const modelCredits = useMemo(
+    () => ({
+      inputCreditsPer1M: draft.inputCreditsPer1M,
+      outputCreditsPer1M: draft.outputCreditsPer1M,
+      cacheReadCreditsPer1M: draft.cacheReadCreditsPer1M,
+      cacheWriteCreditsPer1M: draft.cacheWriteCreditsPer1M,
+    }),
+    [
+      draft.inputCreditsPer1M,
+      draft.outputCreditsPer1M,
+      draft.cacheReadCreditsPer1M,
+      draft.cacheWriteCreditsPer1M,
+    ],
+  )
+
+  const routePreviews = useMemo(
+    () =>
+      draft.routes.map((r, i) => ({
+        route: r,
+        index: i,
+        providerName:
+          providers.find((p) => p.id === r.providerId)?.label ||
+          providers.find((p) => p.id === r.providerId)?.name ||
+          r.providerLabel ||
+          r.providerName ||
+          `Route #${i + 1}`,
+        econ: computeRouteEconomics(r, modelCredits, creditsPerDollar, baselineCreditsPer1M),
+      })),
+    [draft.routes, providers, modelCredits, creditsPerDollar, baselineCreditsPer1M],
+  )
+
+  const losingRoutes = useMemo(
+    () =>
+      routePreviews.filter(
+        (p) =>
+          p.route.enabled &&
+          p.econ.costKnown &&
+          p.econ.refTurnMarginPct !== null &&
+          p.econ.refTurnMarginPct < 0,
+      ),
+    [routePreviews],
+  )
+
+  const hasAnyPricedRoute = useMemo(
+    () =>
+      draft.routes.some(
+        (r) => r.inputCostMicroCentsPer1M != null || r.outputCostMicroCentsPer1M != null,
+      ),
+    [draft.routes],
+  )
 
   // Esc and backdrop close; focus enters the drawer once and stays in the field
   // the admin is typing in (see useOverlayDismiss for the render-loop bug this
@@ -236,31 +295,115 @@ export function ModelEditor({
           <section className="space-y-3">
             <SectionTitle
               icon={<Wallet className="w-4 h-4 text-emerald-400" />}
-              title="Customer price"
-              hint="Credits charged per 1M tokens. Model-level: it does not change per route."
+              title="Customer price (Credits / 1M tokens)"
+              hint="Default credits charged per 1M tokens across all routes unless a route defines its own failover credit override below."
             />
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <ChargeField
-                label="Input"
-                value={draft.creditMultiplier}
-                onChange={(v) => onChange({ ...draft, creditMultiplier: v })}
+                label="Input (cr / 1M)"
+                value={draft.inputCreditsPer1M}
+                onChange={(v) => onChange({ ...draft, inputCreditsPer1M: v })}
               />
               <ChargeField
-                label="Output"
-                value={draft.outputCreditMultiplier}
-                onChange={(v) => onChange({ ...draft, outputCreditMultiplier: v })}
+                label="Output (cr / 1M)"
+                value={draft.outputCreditsPer1M}
+                onChange={(v) => onChange({ ...draft, outputCreditsPer1M: v })}
               />
               <ChargeField
-                label="Cache read"
-                value={draft.cacheReadCreditMultiplier}
-                onChange={(v) => onChange({ ...draft, cacheReadCreditMultiplier: v })}
+                label="Cache read (cr / 1M)"
+                value={draft.cacheReadCreditsPer1M}
+                onChange={(v) => onChange({ ...draft, cacheReadCreditsPer1M: v })}
               />
               <ChargeField
-                label="Cache write"
-                value={draft.cacheWriteCreditMultiplier}
-                onChange={(v) => onChange({ ...draft, cacheWriteCreditMultiplier: v })}
+                label="Cache write (cr / 1M)"
+                value={draft.cacheWriteCreditsPer1M}
+                onChange={(v) => onChange({ ...draft, cacheWriteCreditsPer1M: v })}
               />
             </div>
+
+            {draft.cacheReadCreditsPer1M > draft.inputCreditsPer1M && (
+              <div className="p-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-[11px] font-mono text-rose-300">
+                Cache read ({draft.cacheReadCreditsPer1M} cr/1M) cannot exceed Input (
+                {draft.inputCreditsPer1M} cr/1M) — a cache hit must not cost more than a cache miss.
+              </div>
+            )}
+
+            {creditsPerDollar > 0 && hasAnyPricedRoute && (
+              <div className="p-3 rounded-xl border border-white/10 bg-black/30 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-[11px] font-mono text-slate-300 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                    Auto-calculate safe customer credits ({creditsPerDollar.toLocaleString()} cr = $1.00)
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-400">
+                    <span>Target margin %</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={95}
+                      step={5}
+                      className="admin-input font-mono text-xs"
+                      style={{ width: 64 }}
+                      value={targetMarginPct}
+                      onChange={(e) =>
+                        setTargetMarginPct(Math.min(95, Math.max(0, Number(e.target.value) || 0)))
+                      }
+                    />
+                  </label>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors"
+                    onClick={() => {
+                      const safe = calculateSafeCreditsFromRoutes(draft.routes, {
+                        creditsPerDollar,
+                        targetMarginPct,
+                        basis: 'worst',
+                      })
+                      if (safe) onChange({ ...draft, ...safe })
+                    }}
+                  >
+                    Price from Worst Enabled Route ({targetMarginPct}% margin)
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-colors"
+                    onClick={() => {
+                      const safe = calculateSafeCreditsFromRoutes(draft.routes, {
+                        creditsPerDollar,
+                        targetMarginPct,
+                        basis: 'primary',
+                      })
+                      if (safe) onChange({ ...draft, ...safe })
+                    }}
+                  >
+                    Price from Primary Route ({targetMarginPct}% margin)
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {losingRoutes.length > 0 && (
+              <div className="p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs text-rose-200 space-y-1">
+                <div className="font-mono font-bold text-rose-300 flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 text-rose-400 flex-shrink-0" />
+                  Failover Margin Loss Warning ({losingRoutes.length}{' '}
+                  {losingRoutes.length === 1 ? 'route loses' : 'routes lose'} money!)
+                </div>
+                <p className="text-[11px] text-rose-200/90 m-0">
+                  {losingRoutes
+                    .map(
+                      (p) =>
+                        `${p.providerName} (#${p.index + 1}: ${p.econ.refTurnMarginPct?.toFixed(1)}% margin)`,
+                    )
+                    .join(', ')}{' '}
+                  costs more in upstream USD than the credits charged. Either click{' '}
+                  <strong>Price from Worst Enabled Route</strong> above or set a per-route{' '}
+                  <strong>Auto-price route</strong> credit override on the expensive fallback route below.
+                </p>
+              </div>
+            )}
           </section>
 
           {/* --- Routes --- */}
@@ -284,6 +427,10 @@ export function ModelEditor({
             <RouteListEditor
               routes={draft.routes}
               providers={providers}
+              modelCredits={modelCredits}
+              creditsPerDollar={creditsPerDollar}
+              baselineCreditsPer1M={baselineCreditsPer1M}
+              targetMarginPct={targetMarginPct}
               onChange={(routes) => onChange({ ...draft, routes })}
               onTestRoute={onTestRoute}
               routeBusy={routeBusy}
@@ -441,7 +588,11 @@ function Capability({
 }
 
 /** Converts an API model into the editor's editable draft. */
-export function draftFromModel(m: HostedModel): ModelDraft {
+export function draftFromModel(
+  m: HostedModel,
+  baselineCreditsPer1M = 1000,
+): ModelDraft {
+  const credits = resolveModelCreditPrice(m, baselineCreditsPer1M)
   return {
     routes: modelRoutes(m),
     errorMessage: m.errorMessage ?? '',
@@ -450,10 +601,10 @@ export function draftFromModel(m: HostedModel): ModelDraft {
     label: m.label,
     description: m.description ?? '',
     contextWindow: m.contextWindow,
-    creditMultiplier: m.creditMultiplier,
-    outputCreditMultiplier: m.outputCreditMultiplier,
-    cacheReadCreditMultiplier: m.cacheReadCreditMultiplier ?? 0,
-    cacheWriteCreditMultiplier: m.cacheWriteCreditMultiplier ?? 0,
+    inputCreditsPer1M: credits.inputCreditsPer1M,
+    outputCreditsPer1M: credits.outputCreditsPer1M,
+    cacheReadCreditsPer1M: credits.cacheReadCreditsPer1M,
+    cacheWriteCreditsPer1M: credits.cacheWriteCreditsPer1M,
     supportsReasoning: m.supportsReasoning,
     supportsImage: m.supportsImage,
     supportsTools: m.supportsTools,

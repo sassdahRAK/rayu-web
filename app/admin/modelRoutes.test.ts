@@ -1,5 +1,7 @@
 import {
   MAX_MODEL_ROUTES,
+  calculateSafeCreditsFromRoutes,
+  computeRouteEconomics,
   duplicateUpstreamIds,
   blankRoute,
   codeFromModelId,
@@ -7,6 +9,7 @@ import {
   modelRoutes,
   modelsServedBy,
   primaryProviderId,
+  resolveModelCreditPrice,
   routesPayload,
   routesUsingProvider,
   usdTextToMicroCents,
@@ -84,6 +87,10 @@ describe('routesPayload', () => {
         outputCostMicroCentsPer1M: null,
         cacheReadCostMicroCentsPer1M: null,
         cacheWriteCostMicroCentsPer1M: null,
+        inputCreditsPer1M: null,
+        outputCreditsPer1M: null,
+        cacheReadCreditsPer1M: null,
+        cacheWriteCreditsPer1M: null,
         enabled: true,
       },
       {
@@ -93,6 +100,10 @@ describe('routesPayload', () => {
         outputCostMicroCentsPer1M: null,
         cacheReadCostMicroCentsPer1M: null,
         cacheWriteCostMicroCentsPer1M: null,
+        inputCreditsPer1M: null,
+        outputCreditsPer1M: null,
+        cacheReadCreditsPer1M: null,
+        cacheWriteCreditsPer1M: null,
         enabled: true,
       },
     ])
@@ -259,8 +270,110 @@ describe('blankRoute', () => {
       outputCostMicroCentsPer1M: null,
       cacheReadCostMicroCentsPer1M: null,
       cacheWriteCostMicroCentsPer1M: null,
+      inputCreditsPer1M: null,
+      outputCreditsPer1M: null,
+      cacheReadCreditsPer1M: null,
+      cacheWriteCreditsPer1M: null,
       priority: 1,
       enabled: true,
+    })
+  })
+})
+
+describe('multi-provider credit pricing & failover economics', () => {
+  test('resolveModelCreditPrice prefers authoritative *CreditsPer1M over legacy multipliers', () => {
+    const resolved = resolveModelCreditPrice(
+      model({
+        code: 'deepseek-v4',
+        inputCreditsPer1M: 2500,
+        outputCreditsPer1M: 5000,
+        cacheReadCreditsPer1M: 250,
+        cacheWriteCreditsPer1M: 2500,
+        // Stale legacy multiplier that used to overwrite inputCreditsPer1M on save!
+        creditMultiplier: 1,
+        outputCreditMultiplier: 1,
+      }),
+      1000,
+    )
+    expect(resolved).toEqual({
+      inputCreditsPer1M: 2500,
+      outputCreditsPer1M: 5000,
+      cacheReadCreditsPer1M: 250,
+      cacheWriteCreditsPer1M: 2500,
+    })
+  })
+
+  test('computeRouteEconomics detects negative margin on an expensive fallback route and positive margin with a route override', () => {
+    const modelCredits = {
+      inputCreditsPer1M: 1000,
+      outputCreditsPer1M: 2000,
+      cacheReadCreditsPer1M: 100,
+      cacheWriteCreditsPer1M: 1000,
+    }
+    // Primary route: $0.27 in / $1.10 out / $0.07 cache read
+    const primary = route({
+      providerId: 1,
+      inputCostMicroCentsPer1M: 27_000_000,
+      outputCostMicroCentsPer1M: 110_000_000,
+      cacheReadCostMicroCentsPer1M: 7_000_000,
+    })
+    // Expensive fallback route: $1.50 in / $3.00 out / $1.50 cache read
+    const fallbackLoss = route({
+      providerId: 2,
+      priority: 2,
+      inputCostMicroCentsPer1M: 150_000_000,
+      outputCostMicroCentsPer1M: 300_000_000,
+      cacheReadCostMicroCentsPer1M: 150_000_000,
+    })
+
+    // At 1000 credits = $1.00
+    const primaryEcon = computeRouteEconomics(primary, modelCredits, 1000, 1000)
+    const fallbackEcon = computeRouteEconomics(fallbackLoss, modelCredits, 1000, 1000)
+
+    expect(primaryEcon.costKnown).toBe(true)
+    expect(primaryEcon.refTurnMarginPct).toBeGreaterThan(50)
+    expect(fallbackEcon.costKnown).toBe(true)
+    expect(fallbackEcon.refTurnMarginPct).toBeLessThan(0)
+
+    // Now add a per-route credit override on the expensive fallback route
+    const fallbackWithOverride = {
+      ...fallbackLoss,
+      inputCreditsPer1M: 3000,
+      outputCreditsPer1M: 6000,
+      cacheReadCreditsPer1M: 3000,
+      cacheWriteCreditsPer1M: 3000,
+    }
+    const overriddenEcon = computeRouteEconomics(fallbackWithOverride, modelCredits, 1000, 1000)
+    expect(overriddenEcon.hasCreditOverride).toBe(true)
+    expect(overriddenEcon.refTurnMarginPct).toBeCloseTo(50, 1)
+  })
+
+  test('calculateSafeCreditsFromRoutes computes safe 4-bucket credits from the worst enabled route', () => {
+    const r1 = route({
+      providerId: 1,
+      priority: 1,
+      inputCostMicroCentsPer1M: 40_000_000, // $0.40/1M
+      outputCostMicroCentsPer1M: 100_000_000, // $1.00/1M
+      cacheReadCostMicroCentsPer1M: 4_000_000, // $0.04/1M
+    })
+    const r2 = route({
+      providerId: 2,
+      priority: 2,
+      inputCostMicroCentsPer1M: 120_000_000, // $1.20/1M
+      outputCostMicroCentsPer1M: 240_000_000, // $2.40/1M
+      cacheReadCostMicroCentsPer1M: 12_000_000, // $0.12/1M
+    })
+    const safeWorst = calculateSafeCreditsFromRoutes([r1, r2], {
+      creditsPerDollar: 1000,
+      targetMarginPct: 50,
+      basis: 'worst',
+    })
+    // At 50% margin and 1000 cr/$, $1.20 cost requires $2.40 revenue = 2400 credits/1M
+    expect(safeWorst).toEqual({
+      inputCreditsPer1M: 2400,
+      outputCreditsPer1M: 4800,
+      cacheReadCreditsPer1M: 240,
+      cacheWriteCreditsPer1M: 2400,
     })
   })
 })

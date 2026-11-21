@@ -11,7 +11,21 @@ import type { HostedModel, HostedModelRoute, Provider } from './types'
 /** A model may have at most this many routes (mirrors the backend limit). */
 export const MAX_MODEL_ROUTES = 8
 
-export interface ModelDraft {
+/** The reference agentic turn used by the backend/gateway pricing reconciliation surface. */
+export const REF_FRESH_TOKENS = 20_000
+export const REF_CACHE_HIT_TOKENS = 80_000
+export const REF_OUTPUT_TOKENS = 2_000
+export const SEED_BASELINE_CREDITS_PER_1M = 1_000
+export const DEFAULT_CACHE_READ_RATIO = 0.1
+
+export interface ModelCreditPrice {
+  inputCreditsPer1M: number
+  outputCreditsPer1M: number
+  cacheReadCreditsPer1M: number
+  cacheWriteCreditsPer1M: number
+}
+
+export interface ModelDraft extends ModelCreditPrice {
   routes: HostedModelRoute[]
   errorMessage: string
   code: string
@@ -19,10 +33,6 @@ export interface ModelDraft {
   label: string
   description: string
   contextWindow: number | null
-  creditMultiplier: number
-  outputCreditMultiplier: number
-  cacheReadCreditMultiplier: number
-  cacheWriteCreditMultiplier: number
   supportsReasoning: boolean
   supportsImage: boolean
   supportsTools: boolean
@@ -38,6 +48,10 @@ export function blankRoute(providerId: number): HostedModelRoute {
     outputCostMicroCentsPer1M: null,
     cacheReadCostMicroCentsPer1M: null,
     cacheWriteCostMicroCentsPer1M: null,
+    inputCreditsPer1M: null,
+    outputCreditsPer1M: null,
+    cacheReadCreditsPer1M: null,
+    cacheWriteCreditsPer1M: null,
     priority: 1,
     enabled: true,
   }
@@ -52,14 +66,78 @@ export function blankModel(p?: Provider): ModelDraft {
     label: '',
     description: '',
     contextWindow: null,
-    creditMultiplier: 1,
-    outputCreditMultiplier: 1,
-    cacheReadCreditMultiplier: 0.1,
-    cacheWriteCreditMultiplier: 1,
+    inputCreditsPer1M: 1000,
+    outputCreditsPer1M: 1000,
+    cacheReadCreditsPer1M: 100,
+    cacheWriteCreditsPer1M: 1000,
     supportsReasoning: p?.supportsReasoning ?? false,
     supportsImage: p?.supportsImage ?? false,
     supportsTools: true,
     subagentTiers: [],
+  }
+}
+
+/**
+ * Resolves a model's authoritative 4-bucket customer credit price (credits per 1M),
+ * preferring the two-layer `*CreditsPer1M` columns and falling back to legacy
+ * `*CreditMultiplier * baseline` only when the two-layer columns are absent.
+ */
+export function resolveModelCreditPrice(
+  m: Pick<
+    HostedModel,
+    | 'inputCreditsPer1M'
+    | 'outputCreditsPer1M'
+    | 'cacheReadCreditsPer1M'
+    | 'cacheWriteCreditsPer1M'
+    | 'creditMultiplier'
+    | 'outputCreditMultiplier'
+    | 'cacheReadCreditMultiplier'
+    | 'cacheWriteCreditMultiplier'
+  >,
+  baselineCreditsPer1M = SEED_BASELINE_CREDITS_PER_1M,
+): ModelCreditPrice {
+  const b = baselineCreditsPer1M > 0 ? baselineCreditsPer1M : SEED_BASELINE_CREDITS_PER_1M
+  const hasTwoLayer =
+    typeof m.inputCreditsPer1M === 'number' &&
+    Number.isFinite(m.inputCreditsPer1M) &&
+    m.inputCreditsPer1M > 0
+  if (hasTwoLayer) {
+    const input = m.inputCreditsPer1M!
+    const output =
+      typeof m.outputCreditsPer1M === 'number' && m.outputCreditsPer1M > 0
+        ? m.outputCreditsPer1M
+        : input
+    const cacheRead =
+      typeof m.cacheReadCreditsPer1M === 'number' && m.cacheReadCreditsPer1M >= 0
+        ? m.cacheReadCreditsPer1M
+        : input * DEFAULT_CACHE_READ_RATIO
+    const cacheWrite =
+      typeof m.cacheWriteCreditsPer1M === 'number' && m.cacheWriteCreditsPer1M > 0
+        ? m.cacheWriteCreditsPer1M
+        : input
+    return {
+      inputCreditsPer1M: input,
+      outputCreditsPer1M: output,
+      cacheReadCreditsPer1M: cacheRead,
+      cacheWriteCreditsPer1M: cacheWrite,
+    }
+  }
+  const input = Math.max(0, (m.creditMultiplier ?? 1) * b)
+  const output =
+    (m.outputCreditMultiplier ?? 0) > 0 ? (m.outputCreditMultiplier ?? 1) * b : input
+  const cacheRead =
+    m.cacheReadCreditMultiplier != null && m.cacheReadCreditMultiplier >= 0
+      ? m.cacheReadCreditMultiplier * b
+      : input * DEFAULT_CACHE_READ_RATIO
+  const cacheWrite =
+    m.cacheWriteCreditMultiplier != null && m.cacheWriteCreditMultiplier > 0
+      ? m.cacheWriteCreditMultiplier * b
+      : input
+  return {
+    inputCreditsPer1M: input,
+    outputCreditsPer1M: output,
+    cacheReadCreditsPer1M: cacheRead,
+    cacheWriteCreditsPer1M: cacheWrite,
   }
 }
 
@@ -85,10 +163,16 @@ export function toCost(v: unknown): number | null {
 export function normalizeRoute(r: HostedModelRoute): HostedModelRoute {
   return {
     ...r,
+    providerName: r.providerName ?? r.provider?.name,
+    providerLabel: r.providerLabel ?? r.provider?.label,
     inputCostMicroCentsPer1M: toCost(r.inputCostMicroCentsPer1M),
     outputCostMicroCentsPer1M: toCost(r.outputCostMicroCentsPer1M),
     cacheReadCostMicroCentsPer1M: toCost(r.cacheReadCostMicroCentsPer1M),
     cacheWriteCostMicroCentsPer1M: toCost(r.cacheWriteCostMicroCentsPer1M),
+    inputCreditsPer1M: toCost(r.inputCreditsPer1M),
+    outputCreditsPer1M: toCost(r.outputCreditsPer1M),
+    cacheReadCreditsPer1M: toCost(r.cacheReadCreditsPer1M),
+    cacheWriteCreditsPer1M: toCost(r.cacheWriteCreditsPer1M),
   }
 }
 
@@ -112,13 +196,19 @@ export function modelRoutes(m: HostedModel): HostedModelRoute[] {
       providerName: m.provider?.name,
       providerLabel: m.provider?.label,
       upstreamModelId: m.upstreamModelId,
-      // Same rule as the migration backfill: legacy cents 0 means "never entered".
+      // Prefer micro-cents columns when present; otherwise legacy cents 0 means "never entered".
       inputCostMicroCentsPer1M:
-        m.inputPricePer1MCents > 0 ? m.inputPricePer1MCents * 1_000_000 : null,
+        toCost(m.inputCostMicroCentsPer1M) ??
+        (m.inputPricePer1MCents > 0 ? m.inputPricePer1MCents * 1_000_000 : null),
       outputCostMicroCentsPer1M:
-        m.outputPricePer1MCents > 0 ? m.outputPricePer1MCents * 1_000_000 : null,
-      cacheReadCostMicroCentsPer1M: null,
-      cacheWriteCostMicroCentsPer1M: null,
+        toCost(m.outputCostMicroCentsPer1M) ??
+        (m.outputPricePer1MCents > 0 ? m.outputPricePer1MCents * 1_000_000 : null),
+      cacheReadCostMicroCentsPer1M: toCost(m.cacheReadCostMicroCentsPer1M),
+      cacheWriteCostMicroCentsPer1M: toCost(m.cacheWriteCostMicroCentsPer1M),
+      inputCreditsPer1M: null,
+      outputCreditsPer1M: null,
+      cacheReadCreditsPer1M: null,
+      cacheWriteCreditsPer1M: null,
       priority: 1,
       enabled: true,
     },
@@ -149,6 +239,10 @@ export function routesPayload(routes: HostedModelRoute[]) {
       r.cacheReadCostMicroCentsPer1M == null ? null : Math.round(r.cacheReadCostMicroCentsPer1M),
     cacheWriteCostMicroCentsPer1M:
       r.cacheWriteCostMicroCentsPer1M == null ? null : Math.round(r.cacheWriteCostMicroCentsPer1M),
+    inputCreditsPer1M: r.inputCreditsPer1M == null ? null : r.inputCreditsPer1M,
+    outputCreditsPer1M: r.outputCreditsPer1M == null ? null : r.outputCreditsPer1M,
+    cacheReadCreditsPer1M: r.cacheReadCreditsPer1M == null ? null : r.cacheReadCreditsPer1M,
+    cacheWriteCreditsPer1M: r.cacheWriteCreditsPer1M == null ? null : r.cacheWriteCreditsPer1M,
     enabled: r.enabled,
   }))
 }
@@ -169,11 +263,227 @@ export function validateRoutes(
     const key = `${r.providerId}::${upstream}`
     if (seen.has(key)) return 'Each provider and upstream model id pair can appear only once.'
     seen.add(key)
+    if (
+      r.cacheReadCreditsPer1M != null &&
+      r.inputCreditsPer1M != null &&
+      r.cacheReadCreditsPer1M > r.inputCreditsPer1M
+    ) {
+      return `Route ${r.priority || 1}: cache-read credits (${r.cacheReadCreditsPer1M}) cannot exceed input credits (${r.inputCreditsPer1M}).`
+    }
   }
   if (modelEnabled && !routes.some((r) => r.enabled)) {
     return 'An enabled model needs at least one enabled route.'
   }
   return null
+}
+
+/** Whether a route defines its own per-route customer credit price override. */
+export function routeHasCreditOverride(r: HostedModelRoute): boolean {
+  return (
+    r.inputCreditsPer1M != null ||
+    r.outputCreditsPer1M != null ||
+    r.cacheReadCreditsPer1M != null ||
+    r.cacheWriteCreditsPer1M != null
+  )
+}
+
+/** Effective 4-bucket customer credit price for a route (override or inherited model credits). */
+export function resolveRouteCreditPrice(
+  r: HostedModelRoute,
+  modelPrice: ModelCreditPrice,
+): ModelCreditPrice & { hasOverride: boolean } {
+  const hasOverride = routeHasCreditOverride(r)
+  if (!hasOverride) {
+    return { ...modelPrice, hasOverride: false }
+  }
+  const input = r.inputCreditsPer1M ?? modelPrice.inputCreditsPer1M
+  const output = r.outputCreditsPer1M ?? modelPrice.outputCreditsPer1M
+  const cacheRead =
+    r.cacheReadCreditsPer1M ??
+    (r.inputCreditsPer1M != null
+      ? Math.round(r.inputCreditsPer1M * DEFAULT_CACHE_READ_RATIO * 100) / 100
+      : modelPrice.cacheReadCreditsPer1M)
+  const cacheWrite = r.cacheWriteCreditsPer1M ?? modelPrice.cacheWriteCreditsPer1M
+  return {
+    inputCreditsPer1M: input,
+    outputCreditsPer1M: output,
+    cacheReadCreditsPer1M: cacheRead,
+    cacheWriteCreditsPer1M: cacheWrite,
+    hasOverride: true,
+  }
+}
+
+export interface RouteEconomicsPreview {
+  costKnown: boolean
+  hasCreditOverride: boolean
+  effectiveCredits: ModelCreditPrice
+  inputUsdPer1M: number | null
+  outputUsdPer1M: number | null
+  cacheReadUsdPer1M: number | null
+  cacheWriteUsdPer1M: number | null
+  refTurnCredits: number
+  refTurnRevenueUsd: number | null
+  refTurnCostUsd: number | null
+  refTurnMarginUsd: number | null
+  refTurnMarginPct: number | null
+}
+
+/**
+ * Computes exact reference-turn (20K fresh + 80K cached + 2K output) economics
+ * for ONE route, mirroring the backend's `referenceTurnEconomics` in `admin.service.ts`.
+ *
+ * Unknown cache-read / cache-write costs fall back pessimistically to the input cost
+ * (the exact gateway `ProviderCost::cache_read_or_input` rule).
+ */
+export function computeRouteEconomics(
+  route: HostedModelRoute,
+  modelPrice: ModelCreditPrice,
+  creditsPerDollar: number,
+  baselineCreditsPer1M = SEED_BASELINE_CREDITS_PER_1M,
+): RouteEconomicsPreview {
+  const eff = resolveRouteCreditPrice(route, modelPrice)
+  const b = baselineCreditsPer1M > 0 ? baselineCreditsPer1M : SEED_BASELINE_CREDITS_PER_1M
+  const tpc = b > 0 ? Math.round(1_000_000 / b) : 1_000
+  const billableTokens = Math.round(
+    REF_FRESH_TOKENS * (eff.inputCreditsPer1M / b) +
+      REF_CACHE_HIT_TOKENS * (eff.cacheReadCreditsPer1M / b) +
+      REF_OUTPUT_TOKENS * (eff.outputCreditsPer1M / b),
+  )
+  const refTurnCredits = tpc > 0 ? billableTokens / tpc : billableTokens
+  const refTurnRevenueUsd = creditsPerDollar > 0 ? refTurnCredits / creditsPerDollar : null
+
+  const inMicro = route.inputCostMicroCentsPer1M
+  const outMicro = route.outputCostMicroCentsPer1M
+  const crMicro = route.cacheReadCostMicroCentsPer1M
+  const cwMicro = route.cacheWriteCostMicroCentsPer1M
+  const costKnown = inMicro != null || outMicro != null
+
+  if (!costKnown) {
+    return {
+      costKnown: false,
+      hasCreditOverride: eff.hasOverride,
+      effectiveCredits: eff,
+      inputUsdPer1M: null,
+      outputUsdPer1M: null,
+      cacheReadUsdPer1M: null,
+      cacheWriteUsdPer1M: null,
+      refTurnCredits,
+      refTurnRevenueUsd,
+      refTurnCostUsd: null,
+      refTurnMarginUsd: null,
+      refTurnMarginPct: null,
+    }
+  }
+
+  const effInMicro = inMicro ?? 0
+  const effOutMicro = outMicro ?? 0
+  const effCrMicro = crMicro ?? effInMicro
+  const effCwMicro = cwMicro ?? effInMicro
+
+  const costMicroCents =
+    (REF_FRESH_TOKENS / 1e6) * effInMicro +
+    (REF_CACHE_HIT_TOKENS / 1e6) * effCrMicro +
+    (REF_OUTPUT_TOKENS / 1e6) * effOutMicro
+  const refTurnCostUsd = costMicroCents / MICRO_CENTS_PER_USD
+  const refTurnMarginUsd =
+    refTurnRevenueUsd !== null ? refTurnRevenueUsd - refTurnCostUsd : null
+  const refTurnMarginPct =
+    refTurnRevenueUsd !== null && refTurnRevenueUsd > 0
+      ? ((refTurnRevenueUsd - refTurnCostUsd) / refTurnRevenueUsd) * 100
+      : null
+
+  return {
+    costKnown: true,
+    hasCreditOverride: eff.hasOverride,
+    effectiveCredits: eff,
+    inputUsdPer1M: inMicro != null ? inMicro / MICRO_CENTS_PER_USD : null,
+    outputUsdPer1M: outMicro != null ? outMicro / MICRO_CENTS_PER_USD : null,
+    cacheReadUsdPer1M: crMicro != null ? crMicro / MICRO_CENTS_PER_USD : null,
+    cacheWriteUsdPer1M: cwMicro != null ? cwMicro / MICRO_CENTS_PER_USD : null,
+    refTurnCredits,
+    refTurnRevenueUsd,
+    refTurnCostUsd,
+    refTurnMarginUsd,
+    refTurnMarginPct,
+  }
+}
+
+/**
+ * Calculates the 4-bucket customer credit price (credits per 1M tokens) needed to
+ * achieve `targetMarginPct` (e.g. 50% margin -> revenue = cost / (1 - 0.50)) against
+ * either the worst enabled route (most expensive bucket-by-bucket) or the primary route.
+ */
+export function calculateSafeCreditsFromRoutes(
+  routes: HostedModelRoute[],
+  opts: {
+    creditsPerDollar: number
+    targetMarginPct: number
+    basis: 'worst' | 'primary'
+  },
+): ModelCreditPrice | null {
+  const { creditsPerDollar, targetMarginPct, basis } = opts
+  if (creditsPerDollar <= 0) return null
+  const clampedMargin = Math.min(95, Math.max(0, targetMarginPct))
+  const marginDivisor = 1 - clampedMargin / 100
+
+  const candidates =
+    basis === 'primary'
+      ? [orderedRoutes(routes).find((r) => r.enabled) ?? orderedRoutes(routes)[0]].filter(
+          (r): r is HostedModelRoute => Boolean(r),
+        )
+      : routes.filter((r) => r.enabled)
+
+  const priced = candidates.filter(
+    (r) => r.inputCostMicroCentsPer1M != null || r.outputCostMicroCentsPer1M != null,
+  )
+  if (priced.length === 0) return null
+
+  let maxInMicro = 0
+  let maxOutMicro = 0
+  let maxCrMicro: number | null = null
+  let maxCwMicro: number | null = null
+
+  for (const r of priced) {
+    const inM = r.inputCostMicroCentsPer1M ?? 0
+    const outM = r.outputCostMicroCentsPer1M ?? inM
+    if (inM > maxInMicro) maxInMicro = inM
+    if (outM > maxOutMicro) maxOutMicro = outM
+    if (r.cacheReadCostMicroCentsPer1M != null) {
+      maxCrMicro =
+        maxCrMicro == null
+          ? r.cacheReadCostMicroCentsPer1M
+          : Math.max(maxCrMicro, r.cacheReadCostMicroCentsPer1M)
+    }
+    if (r.cacheWriteCostMicroCentsPer1M != null) {
+      maxCwMicro =
+        maxCwMicro == null
+          ? r.cacheWriteCostMicroCentsPer1M
+          : Math.max(maxCwMicro, r.cacheWriteCostMicroCentsPer1M)
+    }
+  }
+
+  const microToCredits = (micro: number) => {
+    const usd = micro / MICRO_CENTS_PER_USD
+    const targetRevenueUsd = usd / marginDivisor
+    return Math.ceil(targetRevenueUsd * creditsPerDollar)
+  }
+
+  const inputCreditsPer1M = Math.max(1, microToCredits(maxInMicro))
+  const outputCreditsPer1M = Math.max(1, microToCredits(maxOutMicro))
+  const rawCacheRead =
+    maxCrMicro != null
+      ? microToCredits(maxCrMicro)
+      : Math.round(inputCreditsPer1M * DEFAULT_CACHE_READ_RATIO)
+  const cacheReadCreditsPer1M = Math.min(inputCreditsPer1M, Math.max(0, rawCacheRead))
+  const cacheWriteCreditsPer1M =
+    maxCwMicro != null ? Math.max(1, microToCredits(maxCwMicro)) : inputCreditsPer1M
+
+  return {
+    inputCreditsPer1M,
+    outputCreditsPer1M,
+    cacheReadCreditsPer1M,
+    cacheWriteCreditsPer1M,
+  }
 }
 
 export function codeFromModelId(modelId: string): string {

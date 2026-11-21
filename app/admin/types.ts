@@ -1325,12 +1325,19 @@ export interface HostedModelRoute {
   /** Present when the API returns the route's provider row attached. */
   providerName?: string
   providerLabel?: string
+  /** Present when Prisma joins `route.provider`. */
+  provider?: Pick<Provider, 'id' | 'name' | 'label' | 'format' | 'enabled'>
   upstreamModelId: string
   /** null = unknown (never "free"); the backend keeps it NULL. */
   inputCostMicroCentsPer1M: number | null
   outputCostMicroCentsPer1M: number | null
   cacheReadCostMicroCentsPer1M: number | null
   cacheWriteCostMicroCentsPer1M: number | null
+  /** Optional per-route customer credit price override (credits per 1M). null = inherit model credits. */
+  inputCreditsPer1M?: number | null
+  outputCreditsPer1M?: number | null
+  cacheReadCreditsPer1M?: number | null
+  cacheWriteCreditsPer1M?: number | null
   /** 1 = primary, 2 = first fallback, and so on. */
   priority: number
   enabled: boolean
@@ -1347,9 +1354,19 @@ export interface HostedModel {
   upstreamModelId: string
   inputPricePer1MCents: number
   outputPricePer1MCents: number
-  /** INPUT credit charge (credits per 1M tokens). Name kept: it is what the CLI sees. */
+  inputCostMicroCentsPer1M?: number | string | null
+  outputCostMicroCentsPer1M?: number | string | null
+  cacheReadCostMicroCentsPer1M?: number | string | null
+  cacheWriteCostMicroCentsPer1M?: number | string | null
+  /** Authoritative 4-bucket customer credit price (credits per 1M tokens). */
+  inputCreditsPer1M?: number
+  outputCreditsPer1M?: number
+  cacheReadCreditsPer1M?: number | null
+  cacheWriteCreditsPer1M?: number | null
+  pricingVersion?: number
+  /** DEPRECATED legacy multiplier mirror (creditsPer1M / 1000). */
   creditMultiplier: number
-  /** OUTPUT credit charge (credits per 1M tokens). */
+  /** DEPRECATED legacy output multiplier mirror. */
   outputCreditMultiplier: number
   cacheReadCreditMultiplier: number | null
   cacheWriteCreditMultiplier: number | null
