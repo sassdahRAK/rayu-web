@@ -154,6 +154,52 @@ export function CostMicroInput({
   )
 }
 
+/**
+ * Optional per-route customer credit price input (credits per 1M tokens).
+ * Blank means "inherit the model's credit price" (null).
+ */
+export function CreditOverrideInput({
+  label,
+  placeholder,
+  value,
+  onChange,
+}: {
+  label: string
+  placeholder: string
+  value: number | null | undefined
+  onChange: (v: number | null) => void
+}) {
+  const [text, setText] = useState<string | null>(null)
+  const shown = text ?? (value == null ? '' : String(value))
+  return (
+    <label className="flex items-center gap-1.5 text-[11px] font-mono text-slate-400">
+      <span className="whitespace-nowrap">{label}</span>
+      <input
+        type="number"
+        min={0}
+        step="any"
+        className="admin-input font-mono text-xs"
+        style={{ width: 88 }}
+        placeholder={placeholder}
+        aria-label={label}
+        title="Optional per-route customer credit rate (credits per 1M tokens). Leave blank to inherit the model credit rate."
+        value={shown}
+        onChange={(e) => {
+          setText(e.target.value)
+          const trimmed = e.target.value.trim()
+          if (trimmed === '') {
+            onChange(null)
+            return
+          }
+          const n = Number(trimmed)
+          onChange(Number.isFinite(n) && n >= 0 ? n : null)
+        }}
+        onBlur={() => setText(null)}
+      />
+    </label>
+  )
+}
+
 /** Toggleable capability pill. */
 export function Chip({
   on,

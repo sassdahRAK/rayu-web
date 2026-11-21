@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowDown, ArrowUp, Search } from 'lucide-react'
 import { CardSkeleton, ConfirmDialog, EmptyState, SectionHeader } from '@/components/admin/ui'
 import { useAdmin } from '../../AdminProvider'
 import { failedTestResult, requestProviderTest, type TestSubject } from '../../providerTest'
-import type { HostedModel, Provider, ProviderTestResult } from '../../types'
+import type { AppSettings, HostedModel, Provider, ProviderTestResult } from '../../types'
 import {
   modelRoutes,
   primaryProviderId,
@@ -48,6 +48,7 @@ export default function ModelsPage() {
   const { apiFetch, token } = useAdmin()
   const [models, setModels] = useState<HostedModel[]>([])
   const [providers, setProviders] = useState<Provider[]>([])
+  const [settings, setSettings] = useState<AppSettings | null>(null)
   const [loaded, setLoaded] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [msg, setMsg] = useState<Record<string, Note>>({})
@@ -61,9 +62,10 @@ export default function ModelsPage() {
   const [delModel, setDelModel] = useState<HostedModel | null>(null)
 
   const reload = useCallback(async (): Promise<HostedModel[]> => {
-    const [mRes, pRes] = await Promise.all([
+    const [mRes, pRes, sRes] = await Promise.all([
       apiFetch('/admin/models'),
       apiFetch('/admin/providers'),
+      apiFetch('/admin/credit-settings'),
     ])
     let fetched: HostedModel[] = []
     if (mRes.ok) {
@@ -73,6 +75,9 @@ export default function ModelsPage() {
     if (pRes.ok) {
       setProviders((await pRes.json()) as Provider[])
       setLoadError('')
+    }
+    if (sRes.ok) {
+      setSettings((await sRes.json()) as AppSettings)
     }
     setLoaded(true)
     return fetched
@@ -257,18 +262,28 @@ export default function ModelsPage() {
           models={visible}
           providers={providers}
           showProviderColumn
+          creditsPerDollar={settings?.creditsPerDollar ?? 0}
+          baselineCreditsPer1M={settings?.baselineCreditsPer1M ?? 1000}
           busy={busy}
           tests={tests}
           subagentTiers={subagentTiers}
           onEdit={(m) => {
             setEditModel(m)
-            setEditDraft(draftFromModel(m))
+            setEditDraft(draftFromModel(m, settings?.baselineCreditsPer1M ?? 1000))
             setEditEnabled(m.enabled)
           }}
           onTest={(m) => {
             void runTest(`model:${m.code}`, {
               providerId: primaryProviderId(m),
               modelCode: m.code,
+            })
+          }}
+          onTestRoute={(m, r) => {
+            if (r.id <= 0) return
+            void runTest(`route:${r.id}`, {
+              providerId: r.providerId,
+              modelCode: m.code,
+              routeId: r.id,
             })
           }}
           onDelete={(m) => setDelModel(m)}
@@ -313,6 +328,8 @@ export default function ModelsPage() {
           draft={editDraft}
           enabled={editEnabled}
           providers={llmProviders.length > 0 ? llmProviders : providers}
+          creditsPerDollar={settings?.creditsPerDollar ?? 0}
+          baselineCreditsPer1M={settings?.baselineCreditsPer1M ?? 1000}
           busy={busy[`model:${editModel.code}`]}
           message={msg[`model:${editModel.code}`]?.text}
           messageTone={msg[`model:${editModel.code}`]?.tone ?? 'ok'}

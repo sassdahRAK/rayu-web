@@ -88,13 +88,13 @@ export function StatCard({
           </div>
         )}
       </div>
-      <div className="stat-num text-2xl sm:text-3xl font-bold font-mono tracking-tight text-white mb-1.5">
+      <div className="stat-num font-bold font-sans tabular-nums tracking-tight text-white mb-1.5 break-all">
         {value}
       </div>
-      <div className="flex items-center gap-2 flex-wrap text-xs">
+      <div className="flex items-center gap-2 flex-wrap text-[13px]">
         {trend && (
           <span
-            className={`inline-flex items-center px-1.5 py-0.5 rounded font-mono font-medium ${
+            className={`inline-flex items-center px-2 py-0.5 rounded font-sans font-medium ${
               trend.positive
                 ? 'text-[var(--green)] bg-[rgba(0,255,136,0.1)]'
                 : 'text-[var(--red)] bg-[rgba(255,51,102,0.1)]'
@@ -104,7 +104,7 @@ export function StatCard({
             {trend.value}
           </span>
         )}
-        {hint && <span className="opacity-55 text-[var(--text)]">{hint}</span>}
+        {hint && <span className="text-slate-400">{hint}</span>}
       </div>
     </div>
   )
@@ -149,12 +149,12 @@ export function Panel({
         <div className="flex items-start justify-between gap-3 mb-4 pb-3 border-b border-[var(--border)]">
           <div>
             {title && (
-              <h3 className="m-0 text-xs uppercase tracking-wider font-mono font-semibold text-[var(--text)]">
+              <h3 className="m-0 text-sm uppercase tracking-wider font-sans font-semibold text-white">
                 {title}
               </h3>
             )}
             {subtitle && (
-              <p className="m-0 mt-0.5 text-xs text-[var(--muted)] font-sans">{subtitle}</p>
+              <p className="m-0 mt-0.5 text-[13px] text-slate-400 font-sans">{subtitle}</p>
             )}
           </div>
           {right && <div className="flex items-center gap-2">{right}</div>}
@@ -189,7 +189,7 @@ export function Badge({
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-mono font-medium border ${cls}`}
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-sans font-semibold tracking-wide border whitespace-nowrap ${cls}`}
     >
       {dot && <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />}
       {children}
@@ -355,10 +355,10 @@ export function Tabs({
             role="tab"
             aria-selected={selected}
             onClick={() => onChange(t.id)}
-            className={`flex items-center gap-2 px-4 py-2.5 text-xs font-mono font-medium transition-all border-b-2 -mb-[1px] cursor-pointer ${
+            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-sans font-medium transition-all border-b-2 -mb-[1px] cursor-pointer ${
               selected
-                ? 'border-[var(--green)] text-[var(--green)] bg-emerald-500/[0.08] font-bold shadow-[inset_0_-2px_0_var(--green)]'
-                : 'border-transparent text-slate-400 hover:text-slate-200 hover:border-white/20'
+                ? 'border-[var(--green)] text-[var(--green)] bg-emerald-500/[0.08] font-semibold shadow-[inset_0_-2px_0_var(--green)]'
+                : 'border-transparent text-slate-300 hover:text-white hover:border-white/20'
             }`}
           >
             <span>{t.label}</span>

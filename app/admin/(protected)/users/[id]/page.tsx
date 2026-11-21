@@ -31,6 +31,7 @@ import {
 } from 'lucide-react'
 import { AuditTable } from '@/components/admin/AuditTable'
 import { UserCreditsPanel } from '@/components/admin/UserCreditsPanel'
+import { UserModelUsagePanel } from '@/components/admin/UserModelUsagePanel'
 import { UserBillingPanel } from '@/components/admin/UserBillingPanel'
 import { UserAccessPanel } from '@/components/admin/UserAccessPanel'
 import { UserActivityPanel } from '@/components/admin/UserActivityPanel'
@@ -74,6 +75,7 @@ import {
 const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'credits', label: 'Credits' },
+  { id: 'model-usage', label: 'Model Usage' },
   { id: 'billing', label: 'Billing' },
   { id: 'access', label: 'Access' },
   { id: 'activity', label: 'Activity' },
@@ -684,6 +686,8 @@ export default function UserDetailPage() {
           setAdjustError('')
         }}
       />
+
+      {tab === 'model-usage' && <UserModelUsagePanel userId={Number(id)} />}
 
       {tab === 'access' && access && (
         <UserAccessPanel
