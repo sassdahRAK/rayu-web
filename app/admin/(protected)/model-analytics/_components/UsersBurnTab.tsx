@@ -24,7 +24,7 @@ import {
   statusTone,
 } from '@/components/admin/ui'
 import { useAdmin } from '../../../AdminProvider'
-import { type HostedModel, readPlanList } from '../../../types'
+import type { HostedModel } from '../../../types'
 import { AnalyticsFilterBar, type WindowTabFilterProps } from './FilterBar'
 import {
   buildAnalyticsQuery,
@@ -94,12 +94,10 @@ export function UsersBurnTab({
 
   const [searchInput, setSearchInput] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [planCode, setPlanCode] = useState('')
   const [modelCode, setModelCode] = useState('')
   const [onlyLossMaking, setOnlyLossMaking] = useState(false)
   const [sortOptionKey, setSortOptionKey] = useState<UserBurnSortKey>('realCostUsd_desc')
 
-  const [plans, setPlans] = useState<Array<{ code: string; name: string }>>([])
   const [models, setModels] = useState<HostedModel[]>([])
 
   const [data, setData] = useState<UsersAnalyticsResponse | null>(null)
@@ -125,7 +123,7 @@ export function UsersBurnTab({
   }, [searchInput, debouncedSearch])
 
   const baseFilterQuery = useMemo(() => buildAnalyticsQuery(filters), [filters])
-  const filterKey = `${baseFilterQuery}|${debouncedSearch}|${planCode}|${modelCode}|${onlyLossMaking}|${sortOptionKey}`
+  const filterKey = `${baseFilterQuery}|${debouncedSearch}|${modelCode}|${onlyLossMaking}|${sortOptionKey}`
 
   // Key page state to active filterKey so any filter change lands on page 1 on the same render.
   const [pageState, setPageState] = useState<{ key: string; page: number }>({
@@ -145,36 +143,22 @@ export function UsersBurnTab({
         page,
         pageSize: PAGE_SIZE,
         search: debouncedSearch || undefined,
-        planCode: planCode || undefined,
         modelCode: modelCode || undefined,
         onlyLossMaking: onlyLossMaking ? 'true' : undefined,
         sort: activeSort.sort,
         dir: activeSort.dir,
       }),
-    [filters, page, debouncedSearch, planCode, modelCode, onlyLossMaking, activeSort],
+    [filters, page, debouncedSearch, modelCode, onlyLossMaking, activeSort],
   )
 
-  // Load plan & model dropdown metadata once on mount
+  // Load model dropdown metadata once on mount.
   useEffect(() => {
     if (!token) return
     let cancelled = false
     void (async () => {
       try {
-        const [plansRes, modelsRes] = await Promise.all([
-          apiFetch('/admin/plans', { cache: 'no-store' }),
-          apiFetch('/admin/models', { cache: 'no-store' }),
-        ])
+        const modelsRes = await apiFetch('/admin/models', { cache: 'no-store' })
         if (cancelled) return
-        if (plansRes.ok) {
-          const list = readPlanList(await plansRes.json()).map((p) => ({
-            code: p.code,
-            name: p.name,
-          }))
-          if (!list.some((p) => p.code === 'free')) {
-            list.unshift({ code: 'free', name: 'Free' })
-          }
-          setPlans(list)
-        }
         if (modelsRes.ok) {
           const modelList = (await modelsRes.json()) as HostedModel[]
           setModels([...modelList].sort((a, b) => a.code.localeCompare(b.code)))
@@ -280,7 +264,7 @@ export function UsersBurnTab({
       {/* User Search & Filters */}
       <div className="card p-4 rounded-xl border border-[var(--border)] bg-[var(--bg2)] space-y-3.5">
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-3 items-end">
-          <div className="xl:col-span-4">
+          <div className="xl:col-span-6">
             <Field label="Search User">
               <div className="relative">
                 <Search
@@ -312,26 +296,6 @@ export function UsersBurnTab({
                   </button>
                 )}
               </div>
-            </Field>
-          </div>
-
-          <div className="xl:col-span-2">
-            <Field label="Plan">
-              <select
-                value={planCode}
-                onChange={(e) => setPlanCode(e.target.value)}
-                aria-label="Filter by plan"
-                className="admin-select w-full py-2 text-[13px] font-sans"
-              >
-                <option value="">All Plans</option>
-                <option value="paid">Paid Plans Only (Subscribers + PAYG)</option>
-                <option value="free">Free Plan Only</option>
-                {plans.map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {p.name} ({p.code})
-                  </option>
-                ))}
-              </select>
             </Field>
           </div>
 
@@ -375,19 +339,6 @@ export function UsersBurnTab({
           <div className="flex items-center gap-2.5 flex-wrap">
             <button
               type="button"
-              aria-pressed={planCode === 'paid'}
-              onClick={() => setPlanCode((prev) => (prev === 'paid' ? '' : 'paid'))}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-sans border transition-colors cursor-pointer ${
-                planCode === 'paid'
-                  ? 'bg-[rgba(61,189,132,0.14)] text-[#5fd19c] border-[rgba(61,189,132,0.45)] font-semibold'
-                  : 'bg-white/[0.03] text-slate-200 border-white/10 hover:text-white hover:border-white/20'
-              }`}
-            >
-              <span>Paid Plans Only</span>
-            </button>
-
-            <button
-              type="button"
               aria-pressed={onlyLossMaking}
               onClick={() => setOnlyLossMaking((v) => !v)}
               className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] font-sans border transition-colors cursor-pointer ${
@@ -409,13 +360,12 @@ export function UsersBurnTab({
               </span>
             </button>
 
-            {(debouncedSearch || planCode || modelCode || onlyLossMaking) && (
+            {(debouncedSearch || modelCode || onlyLossMaking) && (
               <button
                 type="button"
                 onClick={() => {
                   setSearchInput('')
                   setDebouncedSearch('')
-                  setPlanCode('')
                   setModelCode('')
                   setOnlyLossMaking(false)
                 }}
@@ -434,8 +384,8 @@ export function UsersBurnTab({
               </span>
             )}
             <span>
-              <strong className="text-white">{(data?.total ?? 0).toLocaleString()}</strong> active user
-              {data?.total === 1 ? '' : 's'} · Page credits{' '}
+              <strong className="text-white">{(data?.total ?? 0).toLocaleString()}</strong>{' '}
+              {data?.total === 1 ? 'user' : 'users'} with usage · Personal credits on this page{' '}
               <strong className="font-mono text-[#5fd19c]">
                 {fmtTokens(items.reduce((sum, u) => sum + (u.remainingCredits ?? u.paygBalanceCredits ?? 0), 0))}
               </strong>{' '}
@@ -611,7 +561,7 @@ export function UsersBurnTab({
 
                         <td className="py-3 px-3 text-right align-top whitespace-nowrap">
                           <div className="text-white font-semibold">
-                            {fmtTokens(row.afterCacheCredits)} credits
+                            {fmtCredits(row.creditsDeducted)} deducted
                           </div>
                           <div className="text-xs text-[var(--muted)] mt-0.5">
                             {fmtTokens(row.totalTokens)} tok

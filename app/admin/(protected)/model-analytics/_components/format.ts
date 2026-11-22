@@ -1,5 +1,6 @@
 export type PresetKey = '24h' | '7d' | '30d' | '90d' | 'all' | 'custom'
 export type ScopeKey = 'all' | 'personal' | 'team'
+export type CohortKey = 'all' | 'paid' | 'free' | 'subscriber' | 'payg' | 'unknown'
 
 export interface AnalyticsFilterState {
   preset: PresetKey
@@ -7,6 +8,8 @@ export interface AnalyticsFilterState {
   to?: string
   scope: ScopeKey
   includeMedia: boolean
+  cohort?: CohortKey
+  billingPlan?: string
 }
 
 export function fmtUsd(n: number | null | undefined): string {
@@ -216,10 +219,21 @@ export function buildAnalyticsQuery(
   }
   sp.set('scope', f.scope)
   sp.set('includeMedia', String(f.includeMedia))
+  if (f.cohort && f.cohort !== 'all') sp.set('cohort', f.cohort)
+  if (f.billingPlan) sp.set('billingPlan', f.billingPlan)
   if (extra) {
     for (const [k, v] of Object.entries(extra)) {
       if (v !== undefined && v !== '') sp.set(k, String(v))
     }
   }
   return sp.toString()
+}
+
+export function buildBillingQuery(f: AnalyticsFilterState): string {
+  const params = new URLSearchParams(buildAnalyticsQuery(f))
+  params.delete('preset')
+  params.delete('from')
+  params.delete('to')
+  params.delete('includeMedia')
+  return params.toString()
 }

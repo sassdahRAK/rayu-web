@@ -1,32 +1,38 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import { SectionHeader, Tabs } from '@/components/admin/ui'
+import { useAdmin } from '../../AdminProvider'
+import { readPlanList } from '../../types'
 import { CapacityTab } from './_components/CapacityTab'
 import type { WindowTabFilterProps } from './_components/FilterBar'
 import { ModelsCacheTab } from './_components/ModelsCacheTab'
+import { OverviewTab } from './_components/OverviewTab'
 import { PricingAuditTab } from './_components/PricingAuditTab'
 import { UsersBurnTab } from './_components/UsersBurnTab'
 import {
   type AnalyticsFilterState,
+  type CohortKey,
   type PresetKey,
   type ScopeKey,
   isCustomDateRangeValid,
 } from './_components/format'
 
 const ANALYTICS_TABS = [
-  { id: 'capacity', label: 'Stock Forecast' },
+  { id: 'overview', label: 'Overview' },
+  { id: 'capacity', label: 'Provider Budgets' },
   { id: 'users', label: 'Users & Credits' },
   { id: 'models', label: 'Spend & Cache' },
   { id: 'pricing', label: 'Pricing Check' },
 ] as const
 
 const TAB_GUIDES: Record<(typeof ANALYTICS_TABS)[number]['id'], string> = {
+  overview: 'Track model usage, current credit balances, and provider capacity.',
   capacity:
-    'See user total credits, remaining credits, and which provider you need to buy stock from next month.',
+    'Manage the provider wallets and token quotas used in the stock outlook.',
   users:
-    'Check each user’s total credit, remaining credit, and providers used. Filter to Paid Plans Only or Loss-Making Only.',
+    'Inspect individual usage, provider costs, and personal credit balances.',
   models:
     'Compare revenue vs. upstream provider cost per model, and see how much prompt caching saves.',
   pricing:
@@ -41,9 +47,10 @@ function utcDateDaysAgo(daysAgo: number): string {
 }
 
 export default function ModelAnalyticsPage() {
-  const [activeTab, setActiveTab] = useState<AnalyticsTabId>('capacity')
+  const { apiFetch, token } = useAdmin()
+  const [activeTab, setActiveTab] = useState<AnalyticsTabId>('overview')
 
-  const [preset, setPreset] = useState<PresetKey>('30d')
+  const [preset, setPreset] = useState<PresetKey>('24h')
   const [customFrom, setCustomFrom] = useState<string>(() => utcDateDaysAgo(30))
   const [customTo, setCustomTo] = useState<string>(() => utcDateDaysAgo(0))
   const [committedRange, setCommittedRange] = useState<{ from: string; to: string }>(() => ({
@@ -52,8 +59,27 @@ export default function ModelAnalyticsPage() {
   }))
 
   const [scope, setScope] = useState<ScopeKey>('all')
+  const [cohort, setCohort] = useState<CohortKey>('all')
+  const [billingPlan, setBillingPlan] = useState('')
+  const [plans, setPlans] = useState<Array<{ code: string; name: string }>>([])
   const [includeMedia, setIncludeMedia] = useState(false)
   const [refreshTick, setRefreshTick] = useState(0)
+
+  useEffect(() => {
+    if (!token) return
+    const controller = new AbortController()
+    void (async () => {
+      try {
+        const res = await apiFetch('/admin/plans', { cache: 'no-store', signal: controller.signal })
+        if (!res.ok) return
+        const list = readPlanList(await res.json())
+        if (!controller.signal.aborted) setPlans(list)
+      } catch {
+        // The cohort filters and the reports can still be used while plans are unavailable.
+      }
+    })()
+    return () => controller.abort()
+  }, [apiFetch, token, refreshTick])
 
   function handleCustomFromChange(nextFrom: string) {
     setCustomFrom(nextFrom)
@@ -70,21 +96,15 @@ export default function ModelAnalyticsPage() {
   }
 
   const effectiveFilters = useMemo<AnalyticsFilterState>(
-    () =>
-      preset === 'custom'
-        ? {
-            preset: 'custom',
-            from: committedRange.from,
-            to: committedRange.to,
-            scope,
-            includeMedia,
-          }
-        : {
-            preset,
-            scope,
-            includeMedia,
-          },
-    [preset, committedRange.from, committedRange.to, scope, includeMedia],
+    () => ({
+      preset,
+      ...(preset === 'custom' ? committedRange : {}),
+      scope,
+      includeMedia,
+      cohort,
+      billingPlan,
+    }),
+    [preset, committedRange, scope, includeMedia, cohort, billingPlan],
   )
 
   const filterBarProps: WindowTabFilterProps = {
@@ -99,6 +119,11 @@ export default function ModelAnalyticsPage() {
     onScopeChange: setScope,
     includeMedia,
     onIncludeMediaChange: setIncludeMedia,
+    cohort,
+    onCohortChange: setCohort,
+    billingPlan,
+    onBillingPlanChange: setBillingPlan,
+    plans,
   }
 
   return (
@@ -129,6 +154,10 @@ export default function ModelAnalyticsPage() {
         </p>
       </div>
 
+      {activeTab === 'overview' && (
+        <OverviewTab filterBar={filterBarProps} refreshTick={refreshTick}
+          openBudgets={() => setActiveTab('capacity')} />
+      )}
       {activeTab === 'models' && (
         <ModelsCacheTab filterBar={filterBarProps} refreshTick={refreshTick} />
       )}
