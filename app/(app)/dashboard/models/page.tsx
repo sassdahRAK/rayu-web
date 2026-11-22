@@ -32,6 +32,8 @@ interface AllowedModel extends ModelAvailabilityFields {
     cacheWrite: number
   }
   contextWindow: number | null
+  maxInputTokens?: number | null
+  maxOutputTokens?: number | null
   supportsReasoning: boolean
   supportsImage: boolean
   supportsTools: boolean
@@ -256,6 +258,16 @@ export default function ModelsPage() {
                   {m.contextWindow != null && (
                     <span className="rounded border border-[var(--hairline)] px-2 py-1">
                       {compact(m.contextWindow)} context
+                    </span>
+                  )}
+                  {m.maxInputTokens != null && m.maxInputTokens !== m.contextWindow && (
+                    <span className="rounded border border-[var(--hairline)] px-2 py-1">
+                      {compact(m.maxInputTokens)} max in
+                    </span>
+                  )}
+                  {m.maxOutputTokens != null && (
+                    <span className="rounded border border-[var(--hairline)] px-2 py-1">
+                      {compact(m.maxOutputTokens)} max out
                     </span>
                   )}
                   {m.supportsReasoning && (

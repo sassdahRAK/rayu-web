@@ -32,6 +32,25 @@ describe('public model catalog contract', () => {
     expect(result.models[0]?.contextWindow).toBeNull()
   })
 
+  test('accepts optional maxInputTokens and maxOutputTokens', () => {
+    const result = parsePublicModelCatalog({
+      models: [
+        { ...MODEL, maxInputTokens: 180_000, maxOutputTokens: 64_000 },
+        { ...MODEL, id: 'rayu-code-2', maxInputTokens: null, maxOutputTokens: null },
+      ],
+    })
+    expect(result.models[0]?.maxInputTokens).toBe(180_000)
+    expect(result.models[0]?.maxOutputTokens).toBe(64_000)
+    expect(result.models[1]?.maxInputTokens).toBeNull()
+    expect(result.models[1]?.maxOutputTokens).toBeNull()
+
+    expect(() =>
+      parsePublicModelCatalog({
+        models: [{ ...MODEL, maxOutputTokens: '64000' }],
+      }),
+    ).toThrow('Invalid model catalog entry')
+  })
+
   test('drops a model the payload marks disabled, keeping backend order', () => {
     const result = parsePublicModelCatalog({
       models: [

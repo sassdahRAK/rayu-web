@@ -28,6 +28,8 @@ function body(input: ModelPayloadInput) {
     routes: routesPayload(draft.routes),
     errorMessage: errorMessage || null,
     contextWindow: draft.contextWindow,
+    maxInputTokens: draft.maxInputTokens,
+    maxOutputTokens: draft.maxOutputTokens,
     inputCreditsPer1M: draft.inputCreditsPer1M,
     outputCreditsPer1M: draft.outputCreditsPer1M,
     cacheReadCreditsPer1M: draft.cacheReadCreditsPer1M,

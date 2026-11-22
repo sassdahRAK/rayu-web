@@ -1377,6 +1377,16 @@ export interface HostedModel {
    * warnings against this, so it is admin-owned.
    */
   contextWindow: number | null
+  /**
+   * Optional max input tokens per request (e.g. 272K for GPT-5 inside 400K context,
+   * or a lower cost cap on a 1M model). Null inherits contextWindow.
+   */
+  maxInputTokens?: number | null
+  /**
+   * Optional max output tokens per response (e.g. 8K, 16K, 64K, 128K). Authoritative
+   * on the gateway request path and advertised to clients; null uses gateway default.
+   */
+  maxOutputTokens?: number | null
   supportsReasoning: boolean
   supportsImage: boolean
   /** Whether tool/function calling may be sent to this model. */
