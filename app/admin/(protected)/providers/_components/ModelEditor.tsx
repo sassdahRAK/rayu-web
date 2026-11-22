@@ -4,7 +4,15 @@ import { useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Layers, Sparkles, Trash2, Wallet, X } from 'lucide-react'
 import type { HostedModel, Provider, ProviderTestResult } from '../../../types'
 import { nameLeaksProvider } from '../../../providerName'
-import { ContextInput, InlineMsg, LabeledField, NumInput, type MsgTone } from './fields'
+import {
+  ContextInput,
+  InlineMsg,
+  LabeledField,
+  NumInput,
+  TokenLimitInput,
+  TokenPresets,
+  type MsgTone,
+} from './fields'
 import { TIER_BADGE_CLASS, type SubagentTier } from './ModelTable'
 import { RouteListEditor } from './RouteListEditor'
 import { useOverlayDismiss } from './useOverlayDismiss'
@@ -16,6 +24,7 @@ import {
   modelRoutes,
   primaryUpstreamId,
   resolveModelCreditPrice,
+  validateTokenLimits,
   type ModelDraft,
 } from '../../../modelRoutes'
 import type { HostedModelRoute } from '../../../types'
@@ -134,6 +143,7 @@ export function ModelEditor({
   const leaks = primaryProvider
     ? nameLeaksProvider(draft.label || code, primaryProvider.name)
     : false
+  const tokenLimits = validateTokenLimits(draft)
 
   return (
     <div
@@ -219,13 +229,69 @@ export function ModelEditor({
               {draft.description.length}/500
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <LabeledField label="Context window" hint="Accepts 200K, 1M, or a raw token count.">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <LabeledField
+                label="Context window"
+                hint="Total window (200K, 1M, or raw tokens)."
+                error={tokenLimits.contextError}
+                footer={
+                  <TokenPresets
+                    tokens={draft.contextWindow}
+                    presets={[128_000, 200_000, 400_000, 1_000_000]}
+                    onChange={(tokens) => onChange({ ...draft, contextWindow: tokens })}
+                  />
+                }
+              >
                 <ContextInput
                   tokens={draft.contextWindow}
                   onChange={(tokens) => onChange({ ...draft, contextWindow: tokens })}
                 />
               </LabeledField>
+
+              <LabeledField
+                label="Max input"
+                hint="Optional; blank inherits context window."
+                error={tokenLimits.maxInputError}
+                footer={
+                  <TokenPresets
+                    tokens={draft.maxInputTokens}
+                    presets={[128_000, 200_000, 272_000, 1_000_000]}
+                    onChange={(tokens) => onChange({ ...draft, maxInputTokens: tokens })}
+                  />
+                }
+              >
+                <TokenLimitInput
+                  tokens={draft.maxInputTokens}
+                  placeholder="Same as ctx"
+                  ariaLabel="Max input tokens"
+                  title="Optional max input tokens per request (e.g. 272K for GPT-5 or 200K cap). Blank = inherits context window."
+                  onChange={(tokens) => onChange({ ...draft, maxInputTokens: tokens })}
+                />
+              </LabeledField>
+
+              <LabeledField
+                label="Max output"
+                hint="Optional; blank uses gateway default."
+                error={tokenLimits.maxOutputError}
+                footer={
+                  <TokenPresets
+                    tokens={draft.maxOutputTokens}
+                    presets={[8_192, 16_384, 32_768, 64_000, 128_000]}
+                    onChange={(tokens) => onChange({ ...draft, maxOutputTokens: tokens })}
+                  />
+                }
+              >
+                <TokenLimitInput
+                  tokens={draft.maxOutputTokens}
+                  placeholder="Auto"
+                  ariaLabel="Max output tokens"
+                  title="Optional max output tokens per response (e.g. 8K, 16K, 64K, 128K). Clamped by gateway and published to clients."
+                  onChange={(tokens) => onChange({ ...draft, maxOutputTokens: tokens })}
+                />
+              </LabeledField>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
               <div className="space-y-2">
                 <span className="admin-field-label block">Capabilities</span>
@@ -483,7 +549,11 @@ export function ModelEditor({
 
         {/* Sticky footer */}
         <div className="sticky bottom-0 bg-[var(--bg2)]/95 backdrop-blur border-t border-white/10 px-6 py-4 flex items-center gap-3 flex-wrap">
-          <button className="btn-primary text-xs py-2 px-4" disabled={busy} onClick={onSave}>
+          <button
+            className="btn-primary text-xs py-2 px-4 disabled:opacity-50"
+            disabled={busy || Boolean(tokenLimits.error)}
+            onClick={onSave}
+          >
             {busy ? 'Saving…' : mode === 'create' ? 'Add model & test' : 'Save changes'}
           </button>
           <button className="btn-ghost text-xs py-2 px-4" onClick={onClose}>
@@ -601,6 +671,8 @@ export function draftFromModel(
     label: m.label,
     description: m.description ?? '',
     contextWindow: m.contextWindow,
+    maxInputTokens: m.maxInputTokens ?? null,
+    maxOutputTokens: m.maxOutputTokens ?? null,
     inputCreditsPer1M: credits.inputCreditsPer1M,
     outputCreditsPer1M: credits.outputCreditsPer1M,
     cacheReadCreditsPer1M: credits.cacheReadCreditsPer1M,

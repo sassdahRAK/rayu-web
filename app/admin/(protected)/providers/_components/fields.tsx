@@ -31,28 +31,33 @@ export function InlineMsg({ text, tone = 'ok' }: { text?: string; tone?: MsgTone
   )
 }
 
-/** A labelled form field with an optional hint and counter, used by the drawer forms. */
+/** A labelled form field with an optional hint, error, and non-label footer controls. */
 export function LabeledField({
   label,
   hint,
   error,
+  footer,
   children,
 }: {
   label: string
   hint?: string
   error?: string | null
+  footer?: React.ReactNode
   children: React.ReactNode
 }) {
   return (
-    <label className="block">
-      <span className="admin-field-label block mb-1">{label}</span>
-      {children}
+    <div className="block">
+      <label className="block">
+        <span className="admin-field-label block mb-1">{label}</span>
+        {children}
+      </label>
+      {footer}
       {error ? (
         <span className="block mt-1 text-[11px] font-mono text-rose-400">{error}</span>
       ) : hint ? (
         <span className="block mt-1 text-[11px] text-slate-500">{hint}</span>
       ) : null}
-    </label>
+    </div>
   )
 }
 
@@ -81,6 +86,78 @@ export function NumInput({
   )
 }
 
+/**
+ * Token-count input accepting operator shorthand (8K, 64K, 200K, 1M).
+ */
+export function TokenLimitInput({
+  tokens,
+  onChange,
+  placeholder = '200K',
+  ariaLabel = 'Token limit',
+  title = 'Tokens (accepts 8K, 64K, 200K, 1M, or a raw count; blank = default)',
+  width = '100%',
+}: {
+  tokens: number | null
+  onChange: (tokens: number | null) => void
+  placeholder?: string
+  ariaLabel?: string
+  title?: string
+  width?: number | string
+}) {
+  // Keep the raw text while typing: converting every keystroke would eat "1." or "200K".
+  const [text, setText] = useState<string | null>(null)
+  const shown = text ?? formatContextWindow(tokens)
+  return (
+    <input
+      className="admin-input font-mono text-sm w-full"
+      style={{ width }}
+      placeholder={placeholder}
+      aria-label={ariaLabel}
+      title={title}
+      value={shown}
+      onChange={(e) => {
+        setText(e.target.value)
+        onChange(parseContextWindow(e.target.value))
+      }}
+      onBlur={() => setText(null)}
+    />
+  )
+}
+
+/** One-click token preset pills rendered outside <label> for valid HTML semantics. */
+export function TokenPresets({
+  tokens,
+  presets,
+  onChange,
+}: {
+  tokens: number | null
+  presets: readonly number[]
+  onChange: (tokens: number | null) => void
+}) {
+  return (
+    <div className="flex items-center gap-1 flex-wrap mt-1.5">
+      {presets.map((preset) => {
+        const active = tokens === preset
+        return (
+          <button
+            key={preset}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onChange(active ? null : preset)}
+            className={`px-1.5 py-0.5 rounded text-[10px] font-mono border transition cursor-pointer ${
+              active
+                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                : 'bg-white/5 text-slate-400 border-white/10 hover:border-white/20 hover:text-slate-200'
+            }`}
+          >
+            {formatContextWindow(preset)}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 /** Context window in tokens, accepting the operator shorthand (200K, 1M). */
 export function ContextInput({
   tokens,
@@ -91,22 +168,14 @@ export function ContextInput({
   onChange: (tokens: number | null) => void
   width?: number | string
 }) {
-  // Keep the raw text while typing: converting every keystroke would eat "1." or "200K".
-  const [text, setText] = useState<string | null>(null)
-  const shown = text ?? formatContextWindow(tokens)
   return (
-    <input
-      className="admin-input font-mono text-sm w-full"
-      style={{ width }}
+    <TokenLimitInput
+      tokens={tokens}
+      onChange={onChange}
       placeholder="200K"
-      aria-label="Context window in tokens"
+      ariaLabel="Context window in tokens"
       title="Tokens (accepts 200K, 1M, or a raw count; blank = unknown)"
-      value={shown}
-      onChange={(e) => {
-        setText(e.target.value)
-        onChange(parseContextWindow(e.target.value))
-      }}
-      onBlur={() => setText(null)}
+      width={width}
     />
   )
 }

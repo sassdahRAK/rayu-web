@@ -9,6 +9,8 @@ export interface PublicHostedModel extends ModelAvailabilityFields {
   creditChargePer1M: { input: number; output: number; cacheRead: number; cacheWrite: number }
   pricingVersion: number
   contextWindow: number | null
+  maxInputTokens?: number | null
+  maxOutputTokens?: number | null
   capabilities: { reasoning: boolean; image: boolean; tools: boolean }
 }
 
@@ -40,6 +42,16 @@ function parseModel(value: unknown): PublicHostedModel | null {
     !isFiniteNumber(charges.cacheWrite) ||
     !isFiniteNumber(value.pricingVersion) ||
     !(value.contextWindow === null || isFiniteNumber(value.contextWindow)) ||
+    !(
+      value.maxInputTokens === undefined ||
+      value.maxInputTokens === null ||
+      isFiniteNumber(value.maxInputTokens)
+    ) ||
+    !(
+      value.maxOutputTokens === undefined ||
+      value.maxOutputTokens === null ||
+      isFiniteNumber(value.maxOutputTokens)
+    ) ||
     !isRecord(capabilities) ||
     typeof capabilities.reasoning !== 'boolean' ||
     typeof capabilities.image !== 'boolean' ||

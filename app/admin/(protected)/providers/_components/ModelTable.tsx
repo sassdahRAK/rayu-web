@@ -141,9 +141,9 @@ export function ModelTable({
               </span>
             </th>
             <th className="py-2.5 px-3 text-right">
-              Context
+              Limits
               <span className="block text-[9px] normal-case text-slate-500 font-normal">
-                tokens
+                ctx / out
               </span>
             </th>
             {showProviderColumn && (
@@ -285,8 +285,24 @@ export function ModelTable({
                     )}
                   </td>
 
-                  <td className="py-2.5 px-3 text-right font-mono text-slate-400">
-                    {m.contextWindow ? formatContextWindow(m.contextWindow) : '—'}
+                  <td className="py-2.5 px-3 text-right font-mono text-slate-400 whitespace-nowrap">
+                    <div>{m.contextWindow ? formatContextWindow(m.contextWindow) : '—'}</div>
+                    {(m.maxOutputTokens != null ||
+                      (m.maxInputTokens != null && m.maxInputTokens !== m.contextWindow)) && (
+                      <div className="text-[10px] text-slate-500 mt-0.5">
+                        {m.maxInputTokens != null && m.maxInputTokens !== m.contextWindow
+                          ? `${formatContextWindow(m.maxInputTokens)} in`
+                          : null}
+                        {m.maxInputTokens != null &&
+                        m.maxInputTokens !== m.contextWindow &&
+                        m.maxOutputTokens != null
+                          ? ' · '
+                          : null}
+                        {m.maxOutputTokens != null
+                          ? `${formatContextWindow(m.maxOutputTokens)} out`
+                          : null}
+                      </div>
+                    )}
                   </td>
 
                   {showProviderColumn && (

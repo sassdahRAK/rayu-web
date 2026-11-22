@@ -14,6 +14,7 @@ import {
   routesUsingProvider,
   usdTextToMicroCents,
   validateRoutes,
+  validateTokenLimits,
 } from './modelRoutes'
 import type { HostedModel, HostedModelRoute } from './types'
 import { formatTestReport } from './providerTest'
@@ -455,5 +456,55 @@ describe('formatTestReport', () => {
     expect(text).toContain('PASSED')
     expect(text).toContain('Model id accepted:     yes')
     expect(text).not.toContain('Fix:')
+  })
+})
+
+describe('validateTokenLimits', () => {
+  test('allows blank limits and valid asymmetric or shared limits', () => {
+    expect(
+      validateTokenLimits({ contextWindow: null, maxInputTokens: null, maxOutputTokens: null })
+        .error,
+    ).toBeNull()
+    expect(
+      validateTokenLimits({
+        contextWindow: 400_000,
+        maxInputTokens: 272_000,
+        maxOutputTokens: 128_000,
+      }).error,
+    ).toBeNull()
+    expect(
+      validateTokenLimits({
+        contextWindow: 1_000_000,
+        maxInputTokens: 1_000_000,
+        maxOutputTokens: 64_000,
+      }).error,
+    ).toBeNull()
+  })
+
+  test('rejects maxInputTokens or maxOutputTokens exceeding contextWindow or out of bounds', () => {
+    const tooLargeOut = validateTokenLimits({
+      contextWindow: 128_000,
+      maxInputTokens: null,
+      maxOutputTokens: 200_000,
+    })
+    expect(tooLargeOut.maxOutputError).toMatch(/cannot exceed context window/i)
+    expect(tooLargeOut.error).toBe(tooLargeOut.maxOutputError)
+
+    const tooLargeIn = validateTokenLimits({
+      contextWindow: 128_000,
+      maxInputTokens: 256_000,
+      maxOutputTokens: 16_384,
+    })
+    expect(tooLargeIn.maxInputError).toMatch(/cannot exceed context window/i)
+    expect(tooLargeIn.error).toBe(tooLargeIn.maxInputError)
+
+    expect(
+      validateTokenLimits({ contextWindow: 500, maxInputTokens: null, maxOutputTokens: null })
+        .contextError,
+    ).toMatch(/1K and 20M/i)
+    expect(
+      validateTokenLimits({ contextWindow: 128_000, maxInputTokens: null, maxOutputTokens: 100 })
+        .maxOutputError,
+    ).toMatch(/256 and 2M/i)
   })
 })

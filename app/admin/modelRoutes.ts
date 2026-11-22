@@ -33,6 +33,8 @@ export interface ModelDraft extends ModelCreditPrice {
   label: string
   description: string
   contextWindow: number | null
+  maxInputTokens: number | null
+  maxOutputTokens: number | null
   supportsReasoning: boolean
   supportsImage: boolean
   supportsTools: boolean
@@ -66,6 +68,8 @@ export function blankModel(p?: Provider): ModelDraft {
     label: '',
     description: '',
     contextWindow: null,
+    maxInputTokens: null,
+    maxOutputTokens: null,
     inputCreditsPer1M: 1000,
     outputCreditsPer1M: 1000,
     cacheReadCreditsPer1M: 100,
@@ -275,6 +279,53 @@ export function validateRoutes(
     return 'An enabled model needs at least one enabled route.'
   }
   return null
+}
+
+export interface TokenLimitValidation {
+  contextError: string | null
+  maxInputError: string | null
+  maxOutputError: string | null
+  error: string | null
+}
+
+/**
+ * Mirrors backend token-limit bounds and cross-field rules so the editor gives
+ * immediate feedback before calling POST/PATCH /admin/models.
+ */
+export function validateTokenLimits(limits: {
+  contextWindow: number | null
+  maxInputTokens: number | null
+  maxOutputTokens: number | null
+}): TokenLimitValidation {
+  const { contextWindow, maxInputTokens, maxOutputTokens } = limits
+  let contextError: string | null = null
+  let maxInputError: string | null = null
+  let maxOutputError: string | null = null
+
+  if (contextWindow != null && (contextWindow < 1000 || contextWindow > 20_000_000)) {
+    contextError = 'Must be between 1K and 20M tokens.'
+  }
+  if (maxInputTokens != null) {
+    if (maxInputTokens < 1000 || maxInputTokens > 20_000_000) {
+      maxInputError = 'Must be between 1K and 20M tokens.'
+    } else if (contextWindow != null && maxInputTokens > contextWindow) {
+      maxInputError = 'Cannot exceed context window.'
+    }
+  }
+  if (maxOutputTokens != null) {
+    if (maxOutputTokens < 256 || maxOutputTokens > 2_000_000) {
+      maxOutputError = 'Must be between 256 and 2M tokens.'
+    } else if (contextWindow != null && maxOutputTokens > contextWindow) {
+      maxOutputError = 'Cannot exceed context window.'
+    }
+  }
+
+  return {
+    contextError,
+    maxInputError,
+    maxOutputError,
+    error: contextError ?? maxInputError ?? maxOutputError,
+  }
 }
 
 /** Whether a route defines its own per-route customer credit price override. */

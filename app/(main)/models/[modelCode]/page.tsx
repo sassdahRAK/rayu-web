@@ -110,6 +110,12 @@ export default async function ModelPage({ params }: Props) {
               <h2 id="m-caps">Capabilities</h2>
               <div className={s.facts}>
                 <div className={s.fact}><span>Context window</span><b>{model.contextWindow ? `${model.contextWindow.toLocaleString()} tokens` : 'Unspecified'}</b></div>
+                {model.maxInputTokens != null && model.maxInputTokens !== model.contextWindow && (
+                  <div className={s.fact}><span>Max input</span><b>{model.maxInputTokens.toLocaleString()} tokens</b></div>
+                )}
+                {model.maxOutputTokens != null && (
+                  <div className={s.fact}><span>Max output</span><b>{model.maxOutputTokens.toLocaleString()} tokens</b></div>
+                )}
                 <div className={s.fact}>
                   <span>Supports</span>
                   <span className={s.capList}>{capabilities.length ? capabilities.map((c) => <span className="tag" key={c as string}>{c}</span>) : <span className="tag">Text generation</span>}</span>
