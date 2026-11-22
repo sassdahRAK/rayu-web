@@ -107,6 +107,7 @@ export interface RouteAnalyticsRow extends BeforeAfterMetrics {
   requests: number
   failures: number
   distinctUsers: number
+  creditsDeducted: number
   costKnown: boolean
   usedFallbackRates: boolean
   impliedRevenueUsd: number | null
@@ -126,6 +127,7 @@ export interface ModelAnalyticsRow extends BeforeAfterMetrics {
   modelLabel: string
   modality: UsageModality
   requests: number
+  creditsDeducted: number
   failures: number
   errorRatePct: number
   impliedRevenueUsd: number | null
@@ -150,6 +152,7 @@ export interface ModelsAnalyticsSummary {
   cacheHitRatePct: number
   beforeCacheCredits: number
   afterCacheCredits: number
+  creditsDeducted: number
   cacheSavedCredits: number
   beforeCacheUsd: number | null
   afterCacheUsd: number
@@ -164,8 +167,49 @@ export interface ModelsAnalyticsResponse {
   models: ModelAnalyticsRow[]
 }
 
+export interface CurrentBalancesResponse {
+  asOf: string
+  registeredUsers: number
+  matchingUsers: number
+  paidUsers: number
+  walletsWithCredits: number
+  teamWalletsWithCredits: number
+  personalPlanCredits: number
+  personalPaygCredits: number
+  teamCredits: number
+  totalCredits: number
+}
+
+export interface ProviderStockRow {
+  providerName: string
+  providerLabel: string
+  budgetId: number | null
+  budgetLabel: string | null
+  modelCode: string | null
+  unit: 'usd' | 'tokens'
+  stock: number | null
+  dailyBurn: number | null
+  activityDays: number
+  daysLeft: number | null
+  expectedDemand: number | null
+  balanceCoverage: number | null
+  recommendedBuy: number | null
+  status: 'stock_unknown' | 'insufficient_history' | 'overlapping_budgets' | 'ready'
+  resetAt: string | null
+  expiresAt: string | null
+  budgetUpdatedAt: string | null
+}
+
+export interface ProviderStockResponse {
+  asOf: string
+  lookbackDays: number
+  horizonDays: 7 | 30
+  providers: ProviderStockRow[]
+}
+
 export interface UserBurnRow extends BeforeAfterMetrics {
   userId: number
+  creditsDeducted: number
   email: string | null
   displayName: string | null
   status: string
@@ -199,84 +243,6 @@ export interface UserBurnRow extends BeforeAfterMetrics {
 }
 
 export type ProviderStockAction = 'buy_usd' | 'buy_tokens' | 'covered'
-
-export interface ProviderStockForecastRow {
-  providerId: number | null
-  providerName: string
-  providerLabel: string
-  enabled: boolean
-  costKnown: boolean
-  trafficSharePct: number
-  credits30d: number
-  tokens30d: number
-  realCostUsd30d: number
-  projectedCreditsNeeded: number
-  projectedTokensNeeded: number
-  projectedUsdNeeded: number | null
-  currentStockCredits: number
-  currentStockTokens: number
-  currentStockUsd: number
-  recommendedBuyCredits: number
-  recommendedBuyTokens: number
-  recommendedBuyUsd: number | null
-  action: ProviderStockAction
-}
-
-export interface ForecastPlanBreakdownRow {
-  planCode: string
-  planName: string
-  isPaid: boolean
-  planPriceUsd: number
-  userCount: number
-  totalCredits: number
-  remainingCredits: number
-  usedCredits: number
-  estimatedValueUsd: number
-}
-
-export interface ForecastCreditHolderRow {
-  userId: number
-  email: string | null
-  displayName: string | null
-  planCode: string
-  planName: string
-  planPriceUsd: number
-  isPaid: boolean
-  totalCredits: number
-  remainingCredits: number
-  subRemainingCredits: number
-  paygRemainingCredits: number
-  primaryProvider: string | null
-  primaryProviderSharePct: number
-  providers: Array<{ providerCode: string; sharePct: number }>
-}
-
-export interface StockPurchaseForecastResponse {
-  appliedFilter: {
-    planScope: 'all' | 'paid' | 'free'
-    planCode: string | null
-  }
-  summary: {
-    totalUsersWithRemainingCredits: number
-    totalUserCredits: number
-    totalRemainingUserCredits: number
-    totalEstimatedValueUsd: number
-    totalProjectedUsdNeeded: number
-    totalRecommendedBuyUsd: number
-    providersNeedingCostCount: number
-    topRecommendedProviders: Array<{
-      providerName: string
-      providerLabel: string
-      trafficSharePct: number
-      recommendedBuyTokens: number
-      recommendedBuyUsd: number | null
-      costKnown: boolean
-    }>
-  }
-  byPlan: ForecastPlanBreakdownRow[]
-  providers: ProviderStockForecastRow[]
-  creditHolders: ForecastCreditHolderRow[]
-}
 
 export interface UsersAnalyticsResponse {
   window: AnalyticsWindowInfo

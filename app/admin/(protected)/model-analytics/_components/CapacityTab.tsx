@@ -21,7 +21,6 @@ import {
 } from '@/components/admin/ui'
 import { useAdmin } from '../../../AdminProvider'
 import type { HostedModel, Provider } from '../../../types'
-import { MoneyAndPlanComparisonChart, ProviderForecastGraph } from './AnalyticsGraphs'
 import { BudgetDialog } from './BudgetDialog'
 import { fmtCredits, fmtPct, fmtTokens, fmtUsd } from './format'
 import type {
@@ -29,7 +28,6 @@ import type {
   CapacityOverview,
   ProviderBudgetItem,
   ResetCycle,
-  StockPurchaseForecastResponse,
 } from './types'
 
 const RESET_CYCLE_LABELS: Record<ResetCycle, string> = {
@@ -74,19 +72,14 @@ function progressToneClass(usedPct: number): string {
 }
 
 /**
- * Tab 1 (Capacity & Budgets): Displays upstream provider/model capacity vs. active user
- * credit liability, highlights unbudgeted active LLM providers, and provides full CRUD
+ * Displays upstream provider and model capacity, highlights unbudgeted providers,
+ * and provides management
  * management of USD budgets and flat-rate token quotas.
  */
 export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
   const { apiFetch, token } = useAdmin()
 
   const [overview, setOverview] = useState<CapacityOverview | null>(null)
-  const [forecast, setForecast] = useState<StockPurchaseForecastResponse | null>(null)
-  const [planScope, setPlanScope] = useState<'paid' | 'all' | 'free'>('paid')
-  const [planCode, setPlanCode] = useState('')
-  const [planSearch, setPlanSearch] = useState('')
-  const [forecastLoading, setForecastLoading] = useState(false)
   const [providers, setProviders] = useState<Provider[]>([])
   const [models, setModels] = useState<HostedModel[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -103,15 +96,9 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
 
   const load = useCallback(async () => {
     setError(null)
-    setForecastLoading(true)
     try {
-      const sp = new URLSearchParams()
-      sp.set('planScope', planScope)
-      if (planCode.trim()) sp.set('planCode', planCode.trim())
-
-      const [capRes, forecastRes, provRes, modRes] = await Promise.all([
+      const [capRes, provRes, modRes] = await Promise.all([
         apiFetch('/admin/model-analytics/capacity', { cache: 'no-store' }),
-        apiFetch(`/admin/model-analytics/forecast?${sp.toString()}`, { cache: 'no-store' }),
         apiFetch('/admin/providers', { cache: 'no-store' }),
         apiFetch('/admin/models', { cache: 'no-store' }),
       ])
@@ -121,10 +108,6 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
       }
       const capData = (await capRes.json()) as CapacityOverview
       setOverview(capData)
-
-      if (forecastRes.ok) {
-        setForecast((await forecastRes.json()) as StockPurchaseForecastResponse)
-      }
 
       if (provRes.ok) {
         setProviders((await provRes.json()) as Provider[])
@@ -141,9 +124,8 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
       setError(err instanceof Error ? err.message : 'Failed to load capacity overview')
     } finally {
       setLoaded(true)
-      setForecastLoading(false)
     }
-  }, [apiFetch, planScope, planCode])
+  }, [apiFetch])
 
   useEffect(() => {
     if (token) void load()
@@ -241,23 +223,7 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
 
   if (!overview) return null
 
-  const { totals, budgets, unbudgetedProviders } = overview
-
-  const totalUserCredits = forecast?.summary.totalUserCredits ?? totals.activeUserCreditLiability.totalCredits
-  const remainingUserCredits =
-    forecast?.summary.totalRemainingUserCredits ?? totals.activeUserCreditLiability.totalCredits
-  const usedUserCredits = Math.max(0, totalUserCredits - remainingUserCredits)
-  const remainingPct =
-    totalUserCredits > 0 ? Math.min(100, Math.round((remainingUserCredits / totalUserCredits) * 100)) : 0
-  const top1Provider = forecast?.summary.topRecommendedProviders[0] ?? null
-  const top2Provider = forecast?.summary.topRecommendedProviders[1] ?? null
-  const scopeLabel = planCode
-    ? `${planCode} users`
-    : planScope === 'paid'
-      ? 'paid / PAYG users'
-      : planScope === 'free'
-        ? 'free users'
-        : 'all users'
+  const { budgets, unbudgetedProviders } = overview
 
   return (
     <div className="space-y-5">
@@ -280,324 +246,6 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
           >
             Dismiss
           </button>
-        </div>
-      )}
-
-      {/* Compact Top Filter Bar */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] px-4 py-2.5 flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <span className="text-xs font-sans font-medium text-[var(--muted)]">
-            Count credits from
-          </span>
-          <div className="seg" role="group" aria-label="Forecast plan scope">
-            {(
-              [
-                { id: 'paid', label: 'Paid Plans Only' },
-                { id: 'all', label: 'All Plans' },
-                { id: 'free', label: 'Free Only' },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={planScope === opt.id}
-                className={planScope === opt.id ? 'active' : ''}
-                onClick={() => {
-                  setPlanScope(opt.id)
-                  setPlanCode('')
-                  setPlanSearch('')
-                }}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <select
-            value={planCode}
-            onChange={(e) => {
-              const val = e.target.value
-              setPlanCode(val)
-              setPlanSearch('')
-              if (val && forecast) {
-                const matched = forecast.byPlan.find(
-                  (p) => p.planCode.toLowerCase() === val.toLowerCase(),
-                )
-                if (matched) setPlanScope(matched.isPaid ? 'paid' : 'free')
-              }
-            }}
-            aria-label="Filter forecast by specific plan"
-            className="admin-select py-1.5 px-2.5 text-xs font-sans max-w-[185px]"
-          >
-            <option value="">All matching plans</option>
-            {(forecast?.byPlan ?? []).map((p) => (
-              <option key={p.planCode} value={p.planCode}>
-                {p.planName} ({p.isPaid ? 'Paid' : 'Free'} · {p.userCount.toLocaleString()} users)
-              </option>
-            ))}
-          </select>
-
-          <input
-            type="text"
-            value={planSearch}
-            onChange={(e) => {
-              const raw = e.target.value
-              setPlanSearch(raw)
-              const q = raw.trim().toLowerCase()
-              if (!q) {
-                setPlanCode('')
-                return
-              }
-              if (q === 'only pay' || q === 'only paid' || q === 'paid') {
-                setPlanScope('paid')
-                setPlanCode('')
-                return
-              }
-              if (q === 'free' || q === 'only free') {
-                setPlanScope('free')
-                setPlanCode('')
-                return
-              }
-              const match = forecast?.byPlan.find(
-                (p) =>
-                  p.planName.toLowerCase().includes(q) || p.planCode.toLowerCase().includes(q),
-              )
-              if (match) {
-                setPlanScope(match.isPaid ? 'paid' : 'free')
-                setPlanCode(match.planCode)
-              }
-            }}
-            placeholder="Type plan (e.g. only pay, Pro)…"
-            aria-label="Type plan name or only pay to filter forecast"
-            className="admin-input py-1.5 px-2.5 text-xs font-sans w-40"
-          />
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          {forecastLoading && (
-            <span className="inline-flex items-center gap-1 text-xs font-sans text-[var(--muted)]">
-              <RefreshCw size={12} className="animate-spin" />
-              Updating…
-            </span>
-          )}
-          <button
-            type="button"
-            className="btn-primary inline-flex items-center gap-1.5 text-xs py-1.5 px-3"
-            onClick={() => openCreate(null, 'token_quota')}
-          >
-            <Plus size={13} />
-            <span>Add Stock Limit</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Above-the-Fold 3 Clear Answers */}
-      {forecast && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-4 space-y-1.5">
-              <div className="text-xs font-sans font-medium text-sky-300">
-                User Total Credits
-              </div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-bold font-mono text-white">
-                  {fmtTokens(totalUserCredits)}
-                </span>
-                <span className="text-xs font-sans text-[var(--muted)]">credits</span>
-              </div>
-              <div className="text-xs font-sans text-[var(--muted)]">
-                <strong className="font-mono text-[var(--text)]">
-                  {forecast.summary.totalUsersWithRemainingCredits.toLocaleString()}
-                </strong>{' '}
-                {scopeLabel} ·{' '}
-                <span className="font-mono text-sky-300">
-                  {fmtUsd(forecast.summary.totalEstimatedValueUsd)}
-                </span>{' '}
-                collected value
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] p-4 space-y-1.5">
-              <div className="text-xs font-sans font-medium text-[#5fd19c]">
-                User Remaining Credits
-              </div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-2xl font-bold font-mono text-[#5fd19c]">
-                  {fmtTokens(remainingUserCredits)}
-                </span>
-                <span className="text-xs font-sans text-[var(--muted)]">credits</span>
-              </div>
-              <div className="text-xs font-sans text-[var(--muted)]">
-                <strong className="font-mono text-[var(--text)]">{remainingPct}%</strong> left to
-                serve · <span className="font-mono">{fmtTokens(usedUserCredits)}</span> used
-              </div>
-            </div>
-
-            <div className="rounded-xl border border-[rgba(61,189,132,0.35)] bg-[rgba(61,189,132,0.06)] p-4 space-y-1.5">
-              <div className="text-xs font-sans font-medium text-[#5fd19c]">
-                Buy Stock Next Month From
-              </div>
-              {top1Provider ? (
-                <>
-                  <div className="flex items-baseline justify-between gap-2 flex-wrap">
-                    <span className="text-xl font-bold font-sans text-white truncate">
-                      #1 {top1Provider.providerLabel}
-                    </span>
-                    <span className="text-sm font-bold font-mono text-[#5fd19c]">
-                      {top1Provider.recommendedBuyUsd !== null
-                        ? fmtUsd(top1Provider.recommendedBuyUsd)
-                        : `${fmtTokens(top1Provider.recommendedBuyTokens)} tok`}
-                    </span>
-                  </div>
-                  <div className="text-xs font-sans text-[var(--muted)] truncate">
-                    {forecast.summary.totalRecommendedBuyUsd > 0 ? (
-                      <>
-                        Total shortfall{' '}
-                        <strong className="font-mono text-white">
-                          {fmtUsd(forecast.summary.totalRecommendedBuyUsd)}
-                        </strong>
-                      </>
-                    ) : (
-                      <span>{fmtTokens(top1Provider.recommendedBuyTokens)} tok needed</span>
-                    )}
-                    {top2Provider && (
-                      <>
-                        {' '}
-                        · #2 <span className="text-[var(--text)]">{top2Provider.providerLabel}</span>{' '}
-                        (
-                        <span className="font-mono">
-                          {top2Provider.recommendedBuyUsd !== null
-                            ? fmtUsd(top2Provider.recommendedBuyUsd)
-                            : `${fmtTokens(top2Provider.recommendedBuyTokens)} tok`}
-                        </span>
-                        )
-                      </>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="text-xl font-bold font-sans text-white">No shortfall</div>
-                  <div className="text-xs font-sans text-[var(--muted)]">
-                    Switch to All Plans or wait for active usage
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Full-Width Single-Column Graphs (plenty of room for text) */}
-          <div className="space-y-5">
-            <ProviderForecastGraph providers={forecast.providers} />
-            <MoneyAndPlanComparisonChart
-              forecast={forecast}
-              currentTotalStockUsd={totals.remainingUsd}
-              selectedPlanCode={planCode}
-              onSelectPlanCode={(code) => {
-                setPlanCode(code)
-                if (code) {
-                  const matched = forecast.byPlan.find(
-                    (p) => p.planCode.toLowerCase() === code.toLowerCase(),
-                  )
-                  if (matched) setPlanScope(matched.isPaid ? 'paid' : 'free')
-                }
-              }}
-            />
-          </div>
-
-          {forecast.providers.length > 0 && (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--bg2)] overflow-hidden">
-              <TableScroll>
-                <table className="w-full text-left text-sm font-sans tabular-nums m-0 border-0 bg-transparent">
-                  <thead>
-                    <tr className="border-b border-[var(--border)] bg-white/[0.02] text-xs font-medium whitespace-nowrap">
-                      <th className="py-2.5 px-3">Provider</th>
-                      <th className="py-2.5 px-3 text-right">User Share</th>
-                      <th className="py-2.5 px-3 text-right">Projected Need</th>
-                      <th className="py-2.5 px-3 text-right">Current Stock</th>
-                      <th className="py-2.5 px-3 text-right">Recommended to Buy</th>
-                      <th className="py-2.5 px-3 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--border)]">
-                    {forecast.providers.map((p) => {
-                      const isCovered = p.action === 'covered'
-                      return (
-                        <tr key={p.providerName} className="hover:bg-white/[0.02]">
-                          <td className="py-2.5 px-3">
-                            <div className="text-white font-semibold">{p.providerLabel}</div>
-                            <div className="text-xs font-mono text-[var(--muted)]">
-                              {p.providerName}
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-slate-200">
-                            {p.trafficSharePct.toFixed(1)}%
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            <div className="text-white font-semibold font-mono">
-                              {p.projectedUsdNeeded !== null
-                                ? fmtUsd(p.projectedUsdNeeded)
-                                : `${fmtTokens(p.projectedTokensNeeded)} tok`}
-                            </div>
-                            <div className="text-xs text-[var(--muted)] font-mono">
-                              {fmtTokens(p.projectedCreditsNeeded)} cr ·{' '}
-                              {fmtTokens(p.projectedTokensNeeded)} tok
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            <div className="text-[#5fd19c] font-mono font-semibold">
-                              {p.currentStockUsd > 0
-                                ? fmtUsd(p.currentStockUsd)
-                                : `${fmtTokens(p.currentStockTokens)} tok`}
-                            </div>
-                            <div className="text-xs text-[var(--muted)] font-mono">
-                              {fmtTokens(p.currentStockCredits)} cr covered
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            {isCovered ? (
-                              <Badge tone="active">Covered</Badge>
-                            ) : (
-                              <div>
-                                <div
-                                  className={`font-mono font-semibold ${
-                                    p.costKnown ? 'text-rose-300' : 'text-amber-300'
-                                  }`}
-                                >
-                                  {p.recommendedBuyUsd !== null
-                                    ? fmtUsd(p.recommendedBuyUsd)
-                                    : `${fmtTokens(p.recommendedBuyTokens)} tokens`}
-                                </div>
-                                <div className="text-xs text-[var(--muted)] font-mono">
-                                  {p.costKnown
-                                    ? `${fmtTokens(p.recommendedBuyTokens)} tok`
-                                    : 'No $/1M · Token Quota ready'}
-                                </div>
-                              </div>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            {p.providerId !== null && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  openCreate(p.providerId, p.costKnown ? 'usd_budget' : 'token_quota')
-                                }
-                                className="btn-ghost inline-flex items-center gap-1 text-xs py-1 px-2.5"
-                              >
-                                <Plus size={12} />
-                                <span>Add Stock</span>
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </TableScroll>
-            </div>
-          )}
         </div>
       )}
 
@@ -666,6 +314,10 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
           <h3 className="m-0 text-base font-sans font-semibold text-white">
             Configured Stock &amp; Budgets ({budgets.length})
           </h3>
+          <button type="button" onClick={() => openCreate()}
+            className="btn-ghost inline-flex items-center gap-1.5 text-xs py-1.5 px-3">
+            <Plus size={14} /> Add budget
+          </button>
         </div>
 
         {budgets.length === 0 ? (

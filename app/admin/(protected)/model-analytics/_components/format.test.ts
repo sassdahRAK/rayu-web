@@ -1,5 +1,6 @@
 import {
   buildAnalyticsQuery,
+  buildBillingQuery,
   describeUpstreamUsd,
   fmtCredits,
   fmtPct,
@@ -51,6 +52,12 @@ describe('model-analytics format helpers', () => {
         includeMedia: true,
       }),
     ).toBe('from=2026-11-01T00%3A00%3A00.000Z&to=2026-11-20T23%3A59%3A59.999Z&scope=team&includeMedia=true')
+  })
+
+  it('carries Paid and the selected plan into usage and balances, with a window only for usage', () => {
+    const filter = { preset: '24h', scope: 'team', includeMedia: true, cohort: 'paid', billingPlan: 'pro' } as const
+    expect(buildAnalyticsQuery(filter)).toBe('preset=24h&scope=team&includeMedia=true&cohort=paid&billingPlan=pro')
+    expect(buildBillingQuery(filter)).toBe('scope=team&cohort=paid&billingPlan=pro')
   })
 
   it('never classifies unknown cost with zero actual USD as known $0.00', () => {

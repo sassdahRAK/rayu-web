@@ -3,6 +3,7 @@
 import { Calendar } from 'lucide-react'
 import {
   type AnalyticsFilterState,
+  type CohortKey,
   type PresetKey,
   type ScopeKey,
   isCustomDateRangeValid,
@@ -23,6 +24,15 @@ const SCOPE_OPTIONS: Array<{ value: ScopeKey; label: string }> = [
   { value: 'team', label: 'Team' },
 ]
 
+const COHORT_OPTIONS: Array<{ value: CohortKey; label: string }> = [
+  { value: 'all', label: 'All customers' },
+  { value: 'paid', label: 'Paid' },
+  { value: 'free', label: 'Free' },
+  { value: 'subscriber', label: 'Subscribers' },
+  { value: 'payg', label: 'PAYG buyers' },
+  { value: 'unknown', label: 'Unknown' },
+]
+
 export interface AnalyticsFilterBarProps {
   preset: PresetKey
   onPresetChange: (preset: PresetKey) => void
@@ -34,6 +44,11 @@ export interface AnalyticsFilterBarProps {
   onScopeChange: (scope: ScopeKey) => void
   includeMedia: boolean
   onIncludeMediaChange: (includeMedia: boolean) => void
+  cohort: CohortKey
+  onCohortChange: (cohort: CohortKey) => void
+  billingPlan: string
+  onBillingPlanChange: (plan: string) => void
+  plans: Array<{ code: string; name: string }>
 }
 
 /**
@@ -51,6 +66,11 @@ export function AnalyticsFilterBar({
   onScopeChange,
   includeMedia,
   onIncludeMediaChange,
+  cohort,
+  onCohortChange,
+  billingPlan,
+  onBillingPlanChange,
+  plans,
 }: AnalyticsFilterBarProps) {
   const customRangeValid = isCustomDateRangeValid(customFrom, customTo)
 
@@ -94,6 +114,24 @@ export function AnalyticsFilterBar({
               ))}
             </div>
           </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-xs text-[var(--muted)]">
+            Customer
+            <select value={cohort} onChange={(e) => onCohortChange(e.target.value as CohortKey)}
+              className="admin-select py-1.5 text-xs">
+              {COHORT_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-xs text-[var(--muted)]">
+            Plan
+            <select value={billingPlan} onChange={(e) => onBillingPlanChange(e.target.value)}
+              className="admin-select py-1.5 text-xs">
+              <option value="">All plans</option>
+              {plans.map((plan) => <option key={plan.code} value={plan.code}>{plan.name}</option>)}
+            </select>
+          </label>
         </div>
 
         <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg3)] text-xs font-sans text-[var(--text)] cursor-pointer select-none">
