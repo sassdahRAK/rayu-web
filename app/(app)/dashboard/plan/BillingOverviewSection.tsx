@@ -168,6 +168,20 @@ export default function BillingOverviewSection({
         <div className="rounded border border-red-500/40 bg-red-500/10 p-3 text-sm">{error}</div>
       )}
 
+      {/* A team buyer's PERSONAL subscription below stays Free by design — the
+          team plan is what they hold and what the gateway bills. Without this
+          banner the page read "Free" to someone who just paid for Team Max. */}
+      {overview.team && (
+        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-sm text-[var(--primary-text)]">
+          <strong>{overview.team.planName}</strong> is active via your team
+          {overview.team.periodEnd
+            ? ` until ${new Date(overview.team.periodEnd).toLocaleDateString()}`
+            : ''}
+          . Hosted usage is billed to the team&apos;s shared pool; the personal
+          subscription below is separate.
+        </div>
+      )}
+
       <SubscriptionPanel
         overview={overview}
         busy={busy}

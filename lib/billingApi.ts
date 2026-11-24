@@ -61,6 +61,18 @@ export interface BillingOverview {
   /** 'legacy' | 'shadow' | 'v2' — which engine produced these numbers. */
   authority: string
   /**
+   * The member's TEAM plan, present only when it outranks their personal one.
+   * `subscription` stays PERSONAL (a team purchase never touches it), so this is
+   * what a Team Max buyer with a Free personal plan should be shown. Optional
+   * because an older backend does not send it.
+   */
+  team?: {
+    organizationId: number
+    planCode: string
+    planName: string
+    periodEnd: string | null
+  } | null
+  /**
    * How this account's allowance is PACED.
    *
    * `'gated'` — the plan releases credits through a rolling session window and a

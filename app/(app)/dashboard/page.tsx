@@ -56,6 +56,18 @@ import {
 /** GET /me/entitlements — only the fields this page surfaces. */
 interface Entitlements {
   plan: { code: string; name: string; priceCents: number; currentPeriodEnd: string | null }
+  /**
+   * The EFFECTIVE plan: the team's tier when it outranks the member's personal
+   * one (`viaTeam: true`). Optional so an older backend payload still renders.
+   */
+  effectivePlan?: {
+    code: string
+    name: string
+    priceCents: number
+    tier: number
+    viaTeam: boolean
+    currentPeriodEnd: string | null
+  }
   creditAllowance: { creditsPerPeriod: number | null; topUpEnabled: boolean }
   creditConfig: { baselineCreditsPer1M: number; tokensPerCredit: number }
   maxDailyTurns: number | null
@@ -274,12 +286,14 @@ export default function DashboardOverviewPage() {
   const closeInvite = useCallback(() => setInviteVisible(false), [])
 
   // Prefer the gateway's live (period-accurate) figures; fall back to the v2
-  // billing overview, then to entitlements.
-  const planCode = usage?.plan ?? overview?.subscription.planCode ?? ent?.plan.code
+  // billing overview's TEAM block (a team buyer's personal subscription is Free
+  // by design), then the personal subscription, then entitlements' effective plan.
+  const planCode =
+    usage?.plan ?? overview?.team?.planCode ?? overview?.subscription.planCode ?? ent?.effectivePlan?.code ?? ent?.plan.code
   const planName =
-    usage?.planName ?? overview?.subscription.planName ?? ent?.plan.name ?? 'Free plan'
+    usage?.planName ?? overview?.team?.planName ?? overview?.subscription.planName ?? ent?.effectivePlan?.name ?? ent?.plan.name ?? 'Free plan'
   const periodEnd =
-    usage?.periodEnd ?? overview?.subscription.periodEnd ?? ent?.plan.currentPeriodEnd ?? null
+    usage?.periodEnd ?? overview?.team?.periodEnd ?? overview?.subscription.periodEnd ?? ent?.effectivePlan?.currentPeriodEnd ?? ent?.plan.currentPeriodEnd ?? null
   const creditsPerPeriod =
     usage?.creditsPerPeriod ?? ent?.creditAllowance.creditsPerPeriod ?? overview?.credits.subscriptionAllocated ?? null
   const usedCredits = usage?.usedCredits ?? overview?.credits.subscriptionUsed ?? 0

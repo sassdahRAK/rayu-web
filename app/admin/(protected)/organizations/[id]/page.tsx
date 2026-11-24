@@ -63,6 +63,16 @@ interface AdminTeamDetail extends Team {
 
 type PendingAction = 'suspend' | 'resume' | 'renew' | null
 
+/** A credit movement awaiting confirmation. Pool-level or one member's seat. */
+interface CreditAdjust {
+  kind: 'grant' | 'deduct' | 'seat-deduct'
+  /** Only for 'seat-deduct'. */
+  memberUserId?: number
+  memberLabel?: string
+  credits: string
+  reason: string
+}
+
 export default function AdminOrganizationDetailPage() {
   const params = useParams<{ id: string }>()
   const id = params.id
@@ -74,6 +84,10 @@ export default function AdminOrganizationDetailPage() {
   const [busy, setBusy] = useState(false)
   /** The buyable team tiers, for the admin plan override. */
   const [tiers, setTiers] = useState<Array<{ code: string; name: string }>>([])
+  /** Team credit adjustment form (pool grant/deduct) + per-seat deduction. */
+  const [adjust, setAdjust] = useState<CreditAdjust | null>(null)
+  const [adjustBusy, setAdjustBusy] = useState(false)
+  const [adjustError, setAdjustError] = useState('')
 
   const load = useCallback(async () => {
     const res = await apiFetch(`/admin/organizations/${id}`)
@@ -150,6 +164,65 @@ export default function AdminOrganizationDetailPage() {
 
   const pool = org?.creditPool ?? null
   const activeMembers = (org?.members ?? []).filter((m) => m.status === 'active')
+
+  /**
+   * Submit a team credit movement. All three kinds share the backend's
+   * guardrails (mandatory reason, per-action cap, audited in-transaction), so
+   * the error body is surfaced verbatim — a refusal here is usually "over the
+   * cap" or "adjustment disabled", both actionable by the operator.
+   */
+  async function submitAdjust() {
+    if (!adjust) return
+    const credits = Number.parseInt(adjust.credits, 10)
+    if (!Number.isInteger(credits) || credits <= 0) {
+      setAdjustError('Credits must be a positive whole number.')
+      return
+    }
+    if (!adjust.reason.trim()) {
+      setAdjustError('A reason is required for every credit movement.')
+      return
+    }
+    setAdjustBusy(true)
+    setAdjustError('')
+    try {
+      const path =
+        adjust.kind === 'seat-deduct'
+          ? `/admin/organizations/${id}/members/${adjust.memberUserId}/credits/deduct`
+          : `/admin/organizations/${id}/credits/${adjust.kind}`
+      const res = await apiFetch(path, {
+        method: 'POST',
+        body: JSON.stringify({ credits, reason: adjust.reason.trim() }),
+      })
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { message?: string | string[] }
+        const msg = Array.isArray(body.message) ? body.message.join(', ') : body.message
+        setAdjustError(msg ?? `Adjustment failed (${res.status})`)
+        return
+      }
+      const result = (await res.json()) as {
+        appliedCredits: number
+        clamped?: boolean
+        poolRemainingAfter?: number
+        bucketCreditsAfter?: number
+      }
+      const applied = result.appliedCredits
+      setNotice(
+        `${applied > 0 ? '+' : ''}${applied.toLocaleString()} credits applied${
+          adjust.kind === 'seat-deduct' ? ` to ${adjust.memberLabel ?? 'member'}` : ' to the team pool'
+        }. ${
+          result.poolRemainingAfter != null
+            ? `Pool remaining: ${result.poolRemainingAfter.toLocaleString()}.`
+            : result.bucketCreditsAfter != null
+              ? `Seat remaining: ${result.bucketCreditsAfter.toLocaleString()}.`
+              : ''
+        }${result.clamped ? ' (clamped to the available balance)' : ''}`,
+      )
+      setAdjust(null)
+      await load()
+    } finally {
+      setAdjustBusy(false)
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -319,6 +392,58 @@ export default function AdminOrganizationDetailPage() {
             </div>
           </div>
 
+          {/* Team credit adjustment: pool grant/deduct. The personal user-page
+              adjustment moves credit_topups, which a team never spends from —
+              this is the operator's handle on the shared pool itself. */}
+          <div className="p-6 rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-white/10">
+              <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200">
+                <DollarSign className="w-4 h-4 text-emerald-400" />
+                <span>Team Credit Pool</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors disabled:opacity-50"
+                  disabled={busy || adjustBusy}
+                  onClick={() => { setAdjustError(''); setAdjust({ kind: 'grant', credits: '', reason: '' }) }}
+                >
+                  Grant Credits
+                </button>
+                <button
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 transition-colors disabled:opacity-50"
+                  disabled={busy || adjustBusy}
+                  onClick={() => { setAdjustError(''); setAdjust({ kind: 'deduct', credits: '', reason: '' }) }}
+                >
+                  Deduct Credits
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-mono">
+              <div className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
+                <span className="text-slate-400 text-[11px] uppercase">Plan Allowance</span>
+                <div className="text-slate-200">{(pool?.totalCredits ?? 0).toLocaleString()}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
+                <span className="text-slate-400 text-[11px] uppercase">Used</span>
+                <div className="text-slate-200">{(pool?.usedCredits ?? 0).toLocaleString()}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
+                <span className="text-slate-400 text-[11px] uppercase">Purchased (PAYG)</span>
+                <div className="text-slate-200">{(pool?.extraCredits ?? 0).toLocaleString()}</div>
+              </div>
+              <div className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
+                <span className="text-slate-400 text-[11px] uppercase">Remaining</span>
+                <div className="text-emerald-400 font-semibold">{(pool?.remainingCredits ?? 0).toLocaleString()}</div>
+              </div>
+            </div>
+            <p className="m-0 text-[11px] font-mono text-slate-400 leading-snug">
+              Deductions take purchased credits first, then the plan allowance (never below what
+              was already spent). Every movement is capped by maxAdminCreditGrant and written to
+              the audit trail with your reason. Owner-funded teams have no pool — adjust the
+              owner&apos;s personal credits instead.
+            </p>
+          </div>
+
           {/* Members Table */}
           <div className="p-6 rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-white/10">
@@ -365,9 +490,30 @@ export default function AdminOrganizationDetailPage() {
                           {fmtDate(m.joinedAt)}
                         </td>
                         <td className="py-2.5 px-3 text-right">
-                          <Badge tone={statusTone(m.status === 'active' ? 'active' : 'warn')}>
-                            {m.status}
-                          </Badge>
+                          <div className="flex items-center justify-end gap-2">
+                            <Badge tone={statusTone(m.status === 'active' ? 'active' : 'warn')}>
+                              {m.status}
+                            </Badge>
+                            {m.status === 'active' && m.bucketCredits > 0 && (
+                              <button
+                                className="px-2 py-1 rounded-md text-[10px] font-mono bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/25 transition-colors disabled:opacity-50"
+                                disabled={busy || adjustBusy}
+                                title="Deduct credits from this member's seat quota"
+                                onClick={() => {
+                                  setAdjustError('')
+                                  setAdjust({
+                                    kind: 'seat-deduct',
+                                    memberUserId: m.userId,
+                                    memberLabel: m.displayName || m.email || `User #${m.userId}`,
+                                    credits: '',
+                                    reason: '',
+                                  })
+                                }}
+                              >
+                                Deduct
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -489,6 +635,69 @@ export default function AdminOrganizationDetailPage() {
         onConfirm={() => run('resume')}
         onCancel={() => setPending(null)}
       />
+
+      {/* Credit adjustment dialog: amount + mandatory audited reason. Uses the
+          same overlay pattern as ConfirmDialog but needs inputs, so it is
+          rendered inline rather than through the message-only helper. */}
+      {adjust && (
+        <div className="dialog-overlay" onClick={() => !adjustBusy && setAdjust(null)}>
+          <div className="dialog" onClick={(e) => e.stopPropagation()}>
+            <h3 style={{ marginTop: 0 }}>
+              {adjust.kind === 'grant'
+                ? 'Grant credits to team pool'
+                : adjust.kind === 'deduct'
+                  ? 'Deduct credits from team pool'
+                  : `Deduct seat credits — ${adjust.memberLabel}`}
+            </h3>
+            <p style={{ opacity: 0.75, fontSize: '0.92rem' }}>
+              {adjust.kind === 'grant'
+                ? 'Adds permanent purchased credits to the shared pool. Audited with your reason.'
+                : adjust.kind === 'deduct'
+                  ? 'Takes purchased credits first, then the plan allowance. Clamped to what is left; never leaves a hidden debt.'
+                  : 'Lowers this member\u2019s seat quota and remaining credits. The team pool is untouched. Clamped to their remaining bucket.'}
+            </p>
+            <div className="space-y-3">
+              <Field label="Credits (positive whole number)">
+                <input
+                  className="admin-input w-full text-sm font-mono"
+                  inputMode="numeric"
+                  placeholder="e.g. 500"
+                  value={adjust.credits}
+                  onChange={(e) => setAdjust({ ...adjust, credits: e.target.value })}
+                  disabled={adjustBusy}
+                />
+              </Field>
+              <Field label="Audited reason (required)">
+                <input
+                  className="admin-input w-full text-sm"
+                  placeholder="e.g. Clawback of duplicate goodwill grant"
+                  value={adjust.reason}
+                  onChange={(e) => setAdjust({ ...adjust, reason: e.target.value })}
+                  disabled={adjustBusy}
+                />
+              </Field>
+              {adjustError && (
+                <div className="p-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-300 text-xs">
+                  {adjustError}
+                </div>
+              )}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '1.25rem' }}>
+              <button className="btn-ghost" disabled={adjustBusy} onClick={() => setAdjust(null)}>
+                Cancel
+              </button>
+              <button
+                className="btn-primary"
+                style={adjust.kind !== 'grant' ? { background: 'var(--red)', boxShadow: 'none', color: '#fff' } : undefined}
+                disabled={adjustBusy || !adjust.credits || !adjust.reason.trim()}
+                onClick={() => void submitAdjust()}
+              >
+                {adjustBusy ? 'Applying…' : adjust.kind === 'grant' ? 'Grant' : 'Deduct'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
