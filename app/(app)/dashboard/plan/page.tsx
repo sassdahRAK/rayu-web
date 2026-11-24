@@ -98,6 +98,15 @@ interface PaymentHistoryItem {
 
 interface Entitlements {
   plan: { code: string; name: string; priceCents: number; currentPeriodEnd: string | null }
+  /** The EFFECTIVE plan — the team tier when it outranks the personal one. */
+  effectivePlan?: {
+    code: string
+    name: string
+    priceCents: number
+    tier: number
+    viaTeam: boolean
+    currentPeriodEnd: string | null
+  }
   creditAllowance: { creditsPerPeriod: number | null; topUpEnabled: boolean }
   topupBalance: number
 }
@@ -619,12 +628,33 @@ export default function PlanPage() {
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="text-lg font-semibold text-[var(--ink-strong)]">{me.plan.name}</div>
+              {/* The EFFECTIVE plan: a team buyer's personal subscription stays
+                  Free by design, so showing me.plan alone told a Team Max buyer
+                  they were on Free. The team tier is what they actually hold. */}
+              <div className="text-lg font-semibold text-[var(--ink-strong)]">
+                {me.effectivePlan?.viaTeam ? me.effectivePlan.name : me.plan.name}
+                {me.effectivePlan?.viaTeam && (
+                  <span className="ml-2 align-middle text-xs font-medium text-[var(--primary)]">
+                    via team
+                  </span>
+                )}
+              </div>
               <div className="mt-0.5 text-sm text-[var(--body)]">
-                {me.plan.currentPeriodEnd
-                  ? `Active until ${new Date(me.plan.currentPeriodEnd).toLocaleDateString()}`
+                {(me.effectivePlan?.viaTeam
+                  ? me.effectivePlan.currentPeriodEnd
+                  : me.plan.currentPeriodEnd)
+                  ? `Active until ${new Date(
+                      (me.effectivePlan?.viaTeam
+                        ? me.effectivePlan.currentPeriodEnd
+                        : me.plan.currentPeriodEnd)!,
+                    ).toLocaleDateString()}`
                   : 'No active paid period'}
               </div>
+              {me.effectivePlan?.viaTeam && me.plan.code === 'free' && (
+                <div className="mt-0.5 text-xs text-[var(--mute)]">
+                  Personal plan: Free — your team plan pays for hosted usage.
+                </div>
+              )}
             </div>
             <div className="text-right">
               <div className="font-mono text-sm text-[var(--ink)]">
