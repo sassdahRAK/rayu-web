@@ -12,6 +12,7 @@
 
 /* Side-by-side 2-column layout on desktop to prevent excessive scrolling */
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin-top:44px;align-items:stretch}
+.desktopWrap{margin-top:24px;height:auto}
 
 .grid2 > section:nth-child(1){
   animation:cardSlideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;

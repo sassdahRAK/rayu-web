@@ -86,6 +86,6 @@ export const config = {
   // Spelled out one path at a time — Next's matcher parser rejects capturing
   // groups, so `install(\.sh|\.ps1)?$` is not allowed here.
   matcher: [
-    '/((?!_next/static|healthz$|favicon.ico|robots\\.txt|sitemap\\.xml|install$|install\\.sh$|install\\.ps1$|.*\\.png$).*)',
+    '/((?!_next/static|healthz$|favicon.ico|robots\\.txt|sitemap\\.xml|install$|install\\.sh$|install\\.ps1$|install-rayu-legacy\\.sh$|install-rayu-legacy\\.ps1$|desktop$|desktop\\.sh$|desktop\\.ps1$|install-desktop$|install-desktop\\.sh$|install-desktop\\.ps1$|.*\\.png$).*)',
   ],
 }
