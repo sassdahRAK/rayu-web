@@ -4,7 +4,13 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Glyph from "../_home/Glyph";
 import s from "./download.module.css";
-import { CodeXml, History, SquareTerminal, Sparkles } from "lucide-react";
+import {
+  CodeXml,
+  History,
+  Monitor,
+  SquareTerminal,
+  Sparkles,
+} from "lucide-react";
 import InstallVideoAnimation from "./InstallVideoAnimation";
 import VSCodeVideoAnimation from "./VSCodeVideoAnimation";
 import {
@@ -15,6 +21,11 @@ import {
   type CliChannel,
   type CliOs,
 } from "@/lib/cliInstallers";
+import {
+  DESKTOP_OS_ORDER,
+  DESKTOP_RELEASES_URL,
+  getDesktopInstallOption,
+} from "@/lib/desktopInstallers";
 
 /**
  * /download — Rayu Code installation page.
@@ -104,6 +115,7 @@ export default function DownloadPage() {
 
   const channelMeta = CLI_CHANNEL_META[channel];
   const tab = getCliInstallOption(channel, os);
+  const desktopTab = getDesktopInstallOption(os);
 
   /**
    * Helper component to render a styled terminal command with a Copy button.
@@ -138,8 +150,8 @@ export default function DownloadPage() {
             Install Rayu Code in <em className="s">one</em> command.
           </h1>
           <p className="lead">
-            The CLI runs in any terminal. The VS Code extension runs the same
-            engine inside your editor. Install either one, or both.
+            Run the CLI in your terminal, open the Desktop app on macOS, Linux,
+            or Windows, or use the VS Code extension inside your editor.
           </p>
         </header>
 
@@ -488,6 +500,124 @@ export default function DownloadPage() {
             </p>
           </section>
         </div>
+
+        {/* ── Section 2b: RayuCode Desktop App (macOS, Linux, Windows) ── */}
+        <section
+          className={`${s.block} ${s.desktopWrap}`}
+          id="desktop"
+          aria-labelledby="dl-desktop"
+        >
+          <div className={s.blockHead}>
+            <div className={s.blockTitle}>
+              <span className={s.icon} aria-hidden="true">
+                <Monitor size={20} strokeWidth={1.6} />
+              </span>
+              <div>
+                <h2 className="t-md" id="dl-desktop">
+                  RayuCode Desktop
+                </h2>
+                <p>Desktop app · {desktopTab.formats}</p>
+              </div>
+            </div>
+
+            <div
+              className={s.seg}
+              role="tablist"
+              aria-label="Desktop operating system"
+            >
+              {DESKTOP_OS_ORDER.map((osId) => {
+                const opt = getDesktopInstallOption(osId);
+                return (
+                  <button
+                    key={osId}
+                    type="button"
+                    role="tab"
+                    id={`desktop-os-${osId}`}
+                    aria-selected={os === osId}
+                    tabIndex={os === osId ? 0 : -1}
+                    onKeyDown={(e) =>
+                      handleTabKeyDown(
+                        e,
+                        DESKTOP_OS_ORDER,
+                        os,
+                        (next) => {
+                          setOs(next);
+                          setCopiedKey(null);
+                        },
+                        "desktop-os-",
+                      )
+                    }
+                    onClick={() => {
+                      setOs(osId);
+                      setCopiedKey(null);
+                    }}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <p className={s.blockBody}>
+            Standalone Electron workspace backed by the verified Rust{" "}
+            <code>rayu</code> engine — no separate Node.js or engine setup
+            required.
+          </p>
+
+          <div
+            id="desktop-os-panel"
+            role="tabpanel"
+            aria-labelledby={`desktop-os-${desktopTab.os}`}
+          >
+            {cmd(
+              desktopTab.cmd,
+              `desktop-${desktopTab.os}`,
+              `Copy RayuCode Desktop ${desktopTab.label} install command`,
+            )}
+
+            <div className={s.meta}>
+              <span className="small">
+                <span className={s.dotOk} aria-hidden="true" />
+                {desktopTab.note}
+              </span>
+              <a className="small" href={desktopTab.scriptPath}>
+                Read {desktopTab.scriptLabel} first
+              </a>
+            </div>
+          </div>
+
+          <div className={s.actions}>
+            <a
+              className="hbtn hbtn-white"
+              href={DESKTOP_RELEASES_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              All installers on GitHub Releases <Glyph />
+            </a>
+          </div>
+
+          <p className={`small ${s.cardFooterNote}`}>
+            Direct installer scripts:{" "}
+            <a
+              href="/install-desktop.sh"
+              style={{ textDecoration: "underline" }}
+            >
+              install-desktop.sh
+            </a>{" "}
+            (macOS/Linux) ·{" "}
+            <a
+              href="/install-desktop.ps1"
+              style={{ textDecoration: "underline" }}
+            >
+              install-desktop.ps1
+            </a>{" "}
+            (Windows). For <code>.dmg</code>, <code>.deb</code>,{" "}
+            <code>.rpm</code>, or <code>.appx</code> packages, open GitHub
+            Releases.
+          </p>
+        </section>
 
         {/* ── Section 3: What's Next (First run, Auth, Pick a model) ── */}
         <section

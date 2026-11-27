@@ -8,6 +8,7 @@ const nextConfig = {
   },
   outputFileTracingIncludes: {
     '/install': ['./public/install.sh', './public/install.ps1'],
+    '/desktop': ['./public/install-desktop.sh', './public/install-desktop.ps1'],
     '/api/support-chat': ['./public/docs/**/*.md'],
   },
   async redirects() {
@@ -34,6 +35,10 @@ const nextConfig = {
       // Typo-tolerant aliases for legacy installer scripts.
       { source: '/install-rayu-lagacy.sh', destination: '/install-rayu-legacy.sh', permanent: true },
       { source: '/install-rayu-lagacy.ps1', destination: '/install-rayu-legacy.ps1', permanent: true },
+      // Desktop installer script aliases.
+      { source: '/desktop.sh', destination: '/install-desktop.sh', permanent: true },
+      { source: '/desktop.ps1', destination: '/install-desktop.ps1', permanent: true },
+      { source: '/install-desktop', destination: '/desktop', permanent: true },
     ];
   },
   async headers() {
@@ -41,6 +46,14 @@ const nextConfig = {
       {
         // Installer scripts are readable, short-lived cacheable text responses.
         source: '/install.:ext(sh|ps1)',
+        headers: [
+          { key: 'Content-Type', value: 'text/plain; charset=utf-8' },
+          { key: 'Cache-Control', value: 'public, max-age=300, must-revalidate' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+        ],
+      },
+      {
+        source: '/install-desktop.:ext(sh|ps1)',
         headers: [
           { key: 'Content-Type', value: 'text/plain; charset=utf-8' },
           { key: 'Cache-Control', value: 'public, max-age=300, must-revalidate' },

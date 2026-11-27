@@ -182,6 +182,36 @@ installs into `~/.rayu/bin`. It is also available from npm
 v3 installer, upgrades a legacy install to v3 and keeps the old binary as
 `rayu-legacy`.
 
+## Desktop app
+
+Install the standalone **RayuCode Desktop** application (backed by the Rust `rayu` engine) with one command:
+
+**macOS / Linux**
+
+```bash
+curl -fsSL https://rayucode.com/desktop | bash
+```
+
+**Windows (PowerShell)**
+
+```powershell
+irm https://rayucode.com/install-desktop.ps1 | iex
+```
+
+Direct auditable script URLs: <https://rayucode.com/install-desktop.sh> (macOS/Linux) and <https://rayucode.com/install-desktop.ps1> (Windows).
+
+On Linux, the default install downloads a verified `.AppImage` into `~/.local/share/rayucode` with a launcher at `~/.local/bin/rayucode-desktop` (no `sudo`). To install a system `.deb` or `.rpm` package instead, pass `--format deb` or `--format rpm` after `-s --`:
+
+```bash
+curl -fsSL https://rayucode.com/desktop | bash -s -- --format deb
+```
+
+To uninstall a macOS `.app` or Linux AppImage install (preserving `~/.rayu`):
+
+```bash
+curl -fsSL https://rayucode.com/desktop | bash -s -- --uninstall
+```
+
 ## Next
 
 Start with the [Quickstart](./02-quickstart.md), or read

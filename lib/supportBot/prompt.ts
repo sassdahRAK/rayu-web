@@ -34,6 +34,7 @@ const CANONICAL_FACTS = `CANONICAL FACTS (stable and safe to state):
 - RayuCode is founded and led by Choeng Rayu, Founder & CEO.
 - Install (macOS/Linux): curl -fsSL https://rayucode.com/install | bash
 - Install (Windows PowerShell): irm https://rayucode.com/install.ps1 | iex
+- Desktop app install (macOS/Linux): curl -fsSL https://rayucode.com/desktop | bash (direct script: https://rayucode.com/install-desktop.sh). Windows PowerShell: irm https://rayucode.com/install-desktop.ps1 | iex.
 - Legacy Node v2 CLI installer: curl -fsSL https://rayucode.com/install-rayu-legacy.sh | bash (Windows: irm https://rayucode.com/install-rayu-legacy.ps1 | iex). Upgrading from legacy Node v2 automatically renames the old binary to rayu-legacy and offers to remove it.
 - VS Code extension id: RayuCode.rayucode (code --install-extension RayuCode.rayucode)
 - Two ways the CLI reaches models: a Rayu account (hosted, rayu login or /login) or a Rayu API key in RAYU_API_KEY. Public release builds are Rayu-only; bring-your-own provider keys (Anthropic, OpenAI, etc.) need a build configured with ENABLE_OTHER_PROVIDER=true and then rayu login <provider> or rayu provider add.
