@@ -20,11 +20,14 @@ describe("desktopInstallers", () => {
     const linux = getDesktopInstallOption("linux");
     expect(linux.cmd).toBe("curl -fsSL https://rayucode.com/desktop | bash");
     expect(linux.scriptPath).toBe("/install-desktop.sh");
-    expect(linux.note).toContain("--format deb");
+    expect(linux.note).toContain("--format tar.gz, deb, or rpm");
+    expect(linux.formats).toContain(".tar.gz");
 
     const win = getDesktopInstallOption("windows");
     expect(win.cmd).toBe("irm https://rayucode.com/install-desktop.ps1 | iex");
     expect(win.scriptPath).toBe("/install-desktop.ps1");
+    expect(win.note).toContain("-Portable");
+    expect(win.formats).toContain("Portable .zip");
     expect(Object.keys(DESKTOP_INSTALL_OPTIONS)).toEqual([
       "macos",
       "linux",

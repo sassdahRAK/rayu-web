@@ -613,9 +613,9 @@ export default function DownloadPage() {
             >
               install-desktop.ps1
             </a>{" "}
-            (Windows). For <code>.dmg</code>, <code>.deb</code>,{" "}
-            <code>.rpm</code>, or <code>.appx</code> packages, open GitHub
-            Releases.
+            (Windows). For <code>.dmg</code>, <code>.tar.gz</code>,{" "}
+            portable <code>.zip</code>, <code>.deb</code>, <code>.rpm</code>, or{" "}
+            <code>.appx</code> binary packages, open GitHub Releases.
           </p>
         </section>
 

@@ -200,13 +200,19 @@ irm https://rayucode.com/install-desktop.ps1 | iex
 
 Direct auditable script URLs: <https://rayucode.com/install-desktop.sh> (macOS/Linux) and <https://rayucode.com/install-desktop.ps1> (Windows).
 
-On Linux, the default install downloads a verified `.AppImage` into `~/.local/share/rayucode` with a launcher at `~/.local/bin/rayucode-desktop` (no `sudo`). To install a system `.deb` or `.rpm` package instead, pass `--format deb` or `--format rpm` after `-s --`:
+On Linux, the default install downloads a verified `.AppImage` into `~/.local/share/rayucode` with a launcher at `~/.local/bin/rayucode-desktop` (no `sudo`). For a compiled portable `.tar.gz` binary archive or native system package, pass `--format tar.gz`, `--format deb`, or `--format rpm` after `-s --`:
 
 ```bash
-curl -fsSL https://rayucode.com/desktop | bash -s -- --format deb
+curl -fsSL https://rayucode.com/desktop | bash -s -- --format tar.gz
 ```
 
-To uninstall a macOS `.app` or Linux AppImage install (preserving `~/.rayu`):
+On Windows, pass `-Portable` to extract the compiled `.zip` binary archive to `%LOCALAPPDATA%\RayuCode` instead of launching the setup `.exe`:
+
+```powershell
+& ([scriptblock]::Create((irm https://rayucode.com/install-desktop.ps1))) -Portable
+```
+
+To uninstall a macOS `.app` or Linux AppImage / `.tar.gz` install (preserving `~/.rayu`):
 
 ```bash
 curl -fsSL https://rayucode.com/desktop | bash -s -- --uninstall
