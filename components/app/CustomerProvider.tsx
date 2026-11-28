@@ -13,8 +13,9 @@
  * lib/useCustomer.ts as a plain hook; it is unchanged in behaviour, only in
  * position: a provider body instead of a per-page hook.
  */
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { apiUrl } from '@/lib/config'
+import { clearReadCache } from '@/lib/clientReadCache'
 import { signOutToLanding } from '@/lib/homeNavigation'
 import {
   CustomerSessionContext,
@@ -48,6 +49,24 @@ export default function CustomerProvider({ children }: { children: ReactNode }) 
   const tokenRef = useRef<string | null>(token)
   tokenRef.current = token
 
+  /**
+   * The tab-local read cache (lib/clientReadCache.ts) keys on the URL only, so
+   * the bearer is not part of it. This is what keeps ownership straight: every
+   * real change of the resolved token drops everything the previous one read, so
+   * a sign-in, sign-out or account switch can never surface another account's
+   * cached rollups.
+   *
+   * The first run is the mount, not a change, so it is skipped: the cache starts
+   * empty, and child effects (which fire before this provider's) are what kick
+   * off the first reads — clearing here would race them.
+   */
+  const cacheTokenRef = useRef<string | null>(token)
+  useEffect(() => {
+    if (cacheTokenRef.current === token) return
+    cacheTokenRef.current = token
+    clearReadCache()
+  }, [token])
+
   // Mirrors app/admin/AdminProvider.tsx apiFetch: apiUrl(path), Bearer from a
   // ref (so the callback stays stable), JSON content-type when a body is set.
   const apiFetch = useCallback(async (path: string, init?: RequestInit): Promise<Response> => {
@@ -62,12 +81,17 @@ export default function CustomerProvider({ children }: { children: ReactNode }) 
 
   const logout = useCallback(() => {
     setOverride(null)
+    // Never leave one account's rows readable by whatever renders next.
+    clearReadCache()
     // Clears localStorage['rayu_session'] and the NextAuth cookie, then lands on
     // the marketing page itself instead of trusting NEXTAUTH_URL (see the helper).
     void signOutToLanding()
   }, [])
 
   const refresh = useCallback(() => {
+    // A re-read can land on a different token (another tab signed in or out), so
+    // the cached reads must not outlive it.
+    clearReadCache()
     if (typeof window === 'undefined') return
     const raw = localStorage.getItem(RAYU_SESSION_KEY)
     if (!raw) {

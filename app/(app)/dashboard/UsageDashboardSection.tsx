@@ -23,9 +23,19 @@ import {
   type UsageSummaryV2,
   type GatewayProductSummary,
 } from '@/lib/billingApi'
+import { clearReadCache } from '@/lib/clientReadCache'
 import { Calendar, Activity, ChevronDown, RefreshCw, AlertCircle } from 'lucide-react'
 
 const WINDOWS = [7, 30, 90] as const
+
+/**
+ * Rollups over a fixed window tolerate a few seconds of staleness, so they are
+ * read through the tab-local cache (lib/clientReadCache.ts) instead of
+ * re-firing all six requests every time this tab is re-entered inside the
+ * Router Cache window. The request log stays uncached: it is fetched on demand
+ * and is the one view a user opens expecting live rows.
+ */
+const ROLLUP_TTL_MS = 20_000
 
 export default function UsageDashboardSection({ token }: { token: string | null }) {
   const [days, setDays] = useState<number>(30)
@@ -41,17 +51,20 @@ export default function UsageDashboardSection({ token }: { token: string | null 
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(
-    async (signal?: AbortSignal) => {
+    async (signal?: AbortSignal, { fresh = false }: { fresh?: boolean } = {}) => {
       if (!token) return
+      // An explicit Refresh must actually go to the server, so it drops the
+      // cached rollups first; the refetched values then repopulate them.
+      if (fresh) clearReadCache()
       setLoading(true)
       try {
         const [s, d, m, p, k, products] = await Promise.all([
-          usageApi.summary(token, days, signal),
-          usageApi.daily(token, days, signal),
-          usageApi.byModel(token, days, signal),
-          usageApi.byProvider(token, days, signal),
-          usageApi.byApiKey(token, days, signal),
-          usageApi.byProduct(token, days, signal),
+          usageApi.summary(token, days, signal, ROLLUP_TTL_MS),
+          usageApi.daily(token, days, signal, ROLLUP_TTL_MS),
+          usageApi.byModel(token, days, signal, ROLLUP_TTL_MS),
+          usageApi.byProvider(token, days, signal, ROLLUP_TTL_MS),
+          usageApi.byApiKey(token, days, signal, ROLLUP_TTL_MS),
+          usageApi.byProduct(token, days, signal, ROLLUP_TTL_MS),
         ])
         setSummary(s)
         setDaily(d)
@@ -134,7 +147,7 @@ export default function UsageDashboardSection({ token }: { token: string | null 
 
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => void load(undefined, { fresh: true })}
             disabled={loading}
             className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 font-mono text-xs font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] disabled:opacity-50"
           >
@@ -152,7 +165,7 @@ export default function UsageDashboardSection({ token }: { token: string | null 
           </div>
           <button
             type="button"
-            onClick={() => void load()}
+            onClick={() => void load(undefined, { fresh: true })}
             className="font-mono text-xs text-[var(--ink)] underline hover:text-[var(--primary-text)]"
           >
             Retry

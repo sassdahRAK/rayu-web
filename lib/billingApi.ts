@@ -17,6 +17,7 @@
  * survive `JSON.stringify` and the UI has no reason to know.
  */
 import { apiUrl } from './config'
+import { cachedJson } from './clientReadCache'
 
 // ---------------------------------------------------------------------------
 // Wire types — these mirror the backend responses field for field.
@@ -564,6 +565,24 @@ async function get<T>(path: string, token: string, signal?: AbortSignal): Promis
   return (await res.json()) as T
 }
 
+/**
+ * Opt-in tab-local read cache for a rollup GET.
+ *
+ * Only used when a caller passes a `ttlMs`, and only from the `usageApi` readers
+ * below: aggregates over a fixed window are the one thing here that tolerates a
+ * few seconds of staleness. `get` above stays the default so billing balances,
+ * invoices, plans and payments keep `cache: 'no-store'` and always hit the
+ * network. The cache itself is `lib/clientReadCache.ts` — in memory, per tab,
+ * dropped on token change.
+ */
+function getCached<T>(path: string, token: string, signal: AbortSignal | undefined, ttlMs: number): Promise<T> {
+  return cachedJson<T>(
+    apiUrl(path),
+    { headers: { authorization: `Bearer ${token}` }, cache: 'no-store', signal },
+    ttlMs,
+  )
+}
+
 async function send<T>(
   method: 'POST' | 'PUT' | 'DELETE',
   path: string,
@@ -704,37 +723,64 @@ export async function downloadInvoicePdf(token: string, id: number): Promise<Blo
 }
 
 export const usageApi = {
-  summary: (token: string, days = 30, signal?: AbortSignal) => {
+  /**
+   * The rollup readers take an optional trailing `ttlMs`. Omitted (the default),
+   * they call `get` exactly as before: no cache, always the network. A caller
+   * that passes one opts that read into the tab-local cache for that long.
+   */
+  summary: (token: string, days = 30, signal?: AbortSignal, ttlMs?: number) => {
     const to = new Date()
+    // The cache key is the URL, and `to` would otherwise differ on every call,
+    // so an opted-in read snaps the window end to the TTL grid. Worst-case
+    // staleness is then one bucket plus one TTL; the default path keeps the
+    // exact millisecond and is never bucketed.
+    if (ttlMs) to.setTime(Math.floor(to.getTime() / ttlMs) * ttlMs)
     const from = new Date(to.getTime() - days * 86_400_000)
-    return get<UsageSummaryV2>(
-      `/usage/v2/summary?from=${from.toISOString()}&to=${to.toISOString()}`,
-      token,
-      signal,
-    )
+    const path = `/usage/v2/summary?from=${from.toISOString()}&to=${to.toISOString()}`
+    return ttlMs
+      ? getCached<UsageSummaryV2>(path, token, signal, ttlMs)
+      : get<UsageSummaryV2>(path, token, signal)
   },
 
-  daily: (token: string, days = 30, signal?: AbortSignal) =>
-    get<DailyPointV2[]>(`/usage/v2/daily?days=${days}`, token, signal),
+  daily: (token: string, days = 30, signal?: AbortSignal, ttlMs?: number) => {
+    const path = `/usage/v2/daily?days=${days}`
+    return ttlMs ? getCached<DailyPointV2[]>(path, token, signal, ttlMs) : get<DailyPointV2[]>(path, token, signal)
+  },
 
-  byModel: (token: string, days = 30, signal?: AbortSignal) =>
-    get<BreakdownRowV2[]>(`/usage/v2/by-model?days=${days}`, token, signal),
+  byModel: (token: string, days = 30, signal?: AbortSignal, ttlMs?: number) => {
+    const path = `/usage/v2/by-model?days=${days}`
+    return ttlMs
+      ? getCached<BreakdownRowV2[]>(path, token, signal, ttlMs)
+      : get<BreakdownRowV2[]>(path, token, signal)
+  },
 
-  byProvider: (token: string, days = 30, signal?: AbortSignal) =>
-    get<BreakdownRowV2[]>(`/usage/v2/by-provider?days=${days}`, token, signal),
+  byProvider: (token: string, days = 30, signal?: AbortSignal, ttlMs?: number) => {
+    const path = `/usage/v2/by-provider?days=${days}`
+    return ttlMs
+      ? getCached<BreakdownRowV2[]>(path, token, signal, ttlMs)
+      : get<BreakdownRowV2[]>(path, token, signal)
+  },
 
-  byApiKey: (token: string, days = 30, signal?: AbortSignal) =>
-    get<ApiKeyUsageRow[]>(`/usage/v2/by-api-key?days=${days}`, token, signal),
+  byApiKey: (token: string, days = 30, signal?: AbortSignal, ttlMs?: number) => {
+    const path = `/usage/v2/by-api-key?days=${days}`
+    return ttlMs
+      ? getCached<ApiKeyUsageRow[]>(path, token, signal, ttlMs)
+      : get<ApiKeyUsageRow[]>(path, token, signal)
+  },
 
-  byProduct: (token: string, days = 30, signal?: AbortSignal) =>
-    get<GatewayProductSummary>(`/usage/v2/by-product?days=${days}`, token, signal),
+  byProduct: (token: string, days = 30, signal?: AbortSignal, ttlMs?: number) => {
+    const path = `/usage/v2/by-product?days=${days}`
+    return ttlMs
+      ? getCached<GatewayProductSummary>(path, token, signal, ttlMs)
+      : get<GatewayProductSummary>(path, token, signal)
+  },
 
-  records: (token: string, take = 50, skip = 0, signal?: AbortSignal) =>
-    get<{ total: number; rows: UsageRecordRow[] }>(
-      `/usage/v2/records?take=${take}&skip=${skip}`,
-      token,
-      signal,
-    ),
+  records: (token: string, take = 50, skip = 0, signal?: AbortSignal, ttlMs?: number) => {
+    const path = `/usage/v2/records?take=${take}&skip=${skip}`
+    return ttlMs
+      ? getCached<{ total: number; rows: UsageRecordRow[] }>(path, token, signal, ttlMs)
+      : get<{ total: number; rows: UsageRecordRow[] }>(path, token, signal)
+  },
 
   teamByMember: (token: string, organizationId: number, days = 30, signal?: AbortSignal) =>
     get<Array<BreakdownRowV2 & { memberUserId: number }>>(
