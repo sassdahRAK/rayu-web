@@ -60,7 +60,8 @@ function parseCredits(raw: string): number | null {
 }
 
 export default function AdminReferralsPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canEditReferrals = can('referrals.edit')
   const [settings, setSettings] = useState<ReferralSettings | null>(null)
   const [draft, setDraft] = useState<SettingsDraft | null>(null)
   const [planInputs, setPlanInputs] = useState<Record<string, string>>({})
@@ -223,17 +224,19 @@ export default function AdminReferralsPage() {
               <p className="text-xs text-slate-400 font-sans mt-0.5 m-0">Global rules governing credits and caps.</p>
             </div>
           </div>
-          <button
-            className="btn-primary text-xs py-2 px-4"
-            disabled={savingSettings || !draft}
-            onClick={saveSettings}
-          >
-            {savingSettings ? 'Saving…' : 'Save Rules'}
-          </button>
+          {canEditReferrals && (
+            <button
+              className="btn-primary text-xs py-2 px-4"
+              disabled={savingSettings || !draft}
+              onClick={saveSettings}
+            >
+              {savingSettings ? 'Saving…' : 'Save Rules'}
+            </button>
+          )}
         </div>
 
         {draft && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <fieldset disabled={!canEditReferrals} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 border-0 p-0 m-0 disabled:opacity-80">
             <Field label="Referrals State">
               <label className="flex items-center gap-2.5 cursor-pointer h-10 text-xs font-mono text-slate-200">
                 <input
@@ -278,7 +281,7 @@ export default function AdminReferralsPage() {
                 onChange={(e) => setDraft({ ...draft, maxRewardedReferralsPerUser: e.target.value })}
               />
             </Field>
-          </div>
+          </fieldset>
         )}
 
         {settingsMsg && (
@@ -310,13 +313,15 @@ export default function AdminReferralsPage() {
               </p>
             </div>
           </div>
-          <button
-            className="btn-primary text-xs py-2 px-4"
-            disabled={savingPlans || !settings}
-            onClick={savePlanRewards}
-          >
-            {savingPlans ? 'Saving…' : 'Save Plan Rewards'}
-          </button>
+          {canEditReferrals && (
+            <button
+              className="btn-primary text-xs py-2 px-4"
+              disabled={savingPlans || !settings}
+              onClick={savePlanRewards}
+            >
+              {savingPlans ? 'Saving…' : 'Save Plan Rewards'}
+            </button>
+          )}
         </div>
 
         {settings && settings.plans.length > 0 ? (
@@ -346,7 +351,8 @@ export default function AdminReferralsPage() {
                           type="number"
                           min={0}
                           step={1}
-                          className="admin-input font-mono text-xs w-48"
+                          disabled={!canEditReferrals}
+                          className="admin-input font-mono text-xs w-48 disabled:opacity-60"
                           placeholder={`${settings.defaultReferrerRewardCredits} (default)`}
                           value={planInputs[p.code] ?? ''}
                           onChange={(e) => setPlanInputs((prev) => ({ ...prev, [p.code]: e.target.value }))}

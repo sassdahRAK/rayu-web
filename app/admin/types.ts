@@ -421,6 +421,15 @@ export interface AdminAnalytics {
   }
   creditsByModel: Array<{ modelCode: string; credits: number; costCents: number }>
   topUsers: Array<{ id: number; email: string | null; displayName: string | null; count: number }>
+  topComputeUsers?: Array<{
+    id: number
+    email: string | null
+    displayName: string | null
+    requests: number
+    totalTokens: number
+    credits: number
+    realCostUsd: number
+  }>
   canceledSubscriptions: number
 }
 
@@ -583,6 +592,9 @@ export const AUDIT_ACTION_GROUPS = [
   { value: 'pop_message', label: 'Pop messages' },
   { value: 'settings', label: 'Settings' },
   { value: 'referral_settings', label: 'Referral settings' },
+  { value: 'admin_staff', label: 'Admin staff & access' },
+  { value: 'admin_role', label: 'Admin roles' },
+  { value: 'admin_superadmin', label: 'Super Admin transfer' },
 ] as const
 
 /**
@@ -601,6 +613,10 @@ export const AUDIT_SENSITIVE_ACTIONS = new Set([
   'user.delete.anonymize',
   'user.delete.hard',
   'user.status.bulk',
+  'admin_staff.kick',
+  'admin_staff.remove',
+  'admin_staff.reset_2fa',
+  'admin_superadmin.transfer',
 ])
 
 // --- Per-user credits (GET /admin/users/:id/credits) -------------------------

@@ -67,7 +67,15 @@ const AUTHORITY_COPY: Record<BillingAuthority, { label: string; detail: string }
   },
 }
 
-export function ParityPanel({ token }: { token: string | null }) {
+export function ParityPanel({
+  token,
+  apiFetch,
+  canSwitchAuthority = true,
+}: {
+  token: string | null
+  apiFetch?: (path: string, init?: RequestInit) => Promise<Response>
+  canSwitchAuthority?: boolean
+}) {
   const [report, setReport] = useState<ParityReport | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -78,14 +86,19 @@ export function ParityPanel({ token }: { token: string | null }) {
 
   const call = useCallback(
     async <T,>(path: string, init?: RequestInit): Promise<T> => {
-      const res = await fetch(apiUrl(path), {
-        ...init,
-        headers: {
-          authorization: `Bearer ${token}`,
-          ...(init?.body ? { 'content-type': 'application/json' } : {}),
-        },
-        cache: 'no-store',
-      })
+      const res = apiFetch
+        ? await apiFetch(path, {
+            ...init,
+            cache: 'no-store',
+          })
+        : await fetch(apiUrl(path), {
+            ...init,
+            headers: {
+              authorization: `Bearer ${token}`,
+              ...(init?.body ? { 'content-type': 'application/json' } : {}),
+            },
+            cache: 'no-store',
+          })
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as { message?: string | string[] }
         const msg = Array.isArray(body.message) ? body.message.join(', ') : body.message
@@ -93,7 +106,7 @@ export function ParityPanel({ token }: { token: string | null }) {
       }
       return (await res.json()) as T
     },
-    [token],
+    [apiFetch, token],
   )
 
   const load = useCallback(async () => {
@@ -299,63 +312,65 @@ export function ParityPanel({ token }: { token: string | null }) {
             </div>
           )}
 
-          {/* --- The controls ----------------------------------------------- */}
-          <div className="mt-6 border-t border-[var(--hairline)] pt-4">
-            <h3 className="text-sm font-medium">Move the authority</h3>
-            <div className="mt-3 flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                onClick={() => void setAuthority('legacy')}
-                disabled={busy || current === 'legacy'}
-                className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 text-sm disabled:opacity-40"
-              >
-                Legacy
-              </button>
-              <button
-                type="button"
-                onClick={() => void setAuthority('shadow')}
-                disabled={busy || current === 'shadow'}
-                className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 text-sm disabled:opacity-40"
-              >
-                Shadow
-              </button>
-              <button
-                type="button"
-                onClick={() => void setAuthority('v2')}
-                disabled={busy || current === 'v2' || !canPromote}
-                title={
-                  canPromote
-                    ? 'Make the new engine authoritative'
-                    : 'Blocked while differences are unexplained'
-                }
-                className="rounded-md bg-[var(--primary)] px-3 py-1.5 text-sm font-semibold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:opacity-40"
-              >
-                {busy ? 'Working…' : 'Promote the new engine'}
-              </button>
+          {/* --- The controls (Super Admin / billing.authority.manage only) --- */}
+          {canSwitchAuthority && (
+            <div className="mt-6 border-t border-[var(--hairline)] pt-4">
+              <h3 className="text-sm font-medium">Move the authority</h3>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => void setAuthority('legacy')}
+                  disabled={busy || current === 'legacy'}
+                  className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 text-sm disabled:opacity-40"
+                >
+                  Legacy
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void setAuthority('shadow')}
+                  disabled={busy || current === 'shadow'}
+                  className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-1.5 text-sm disabled:opacity-40"
+                >
+                  Shadow
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void setAuthority('v2')}
+                  disabled={busy || current === 'v2' || !canPromote}
+                  title={
+                    canPromote
+                      ? 'Make the new engine authoritative'
+                      : 'Blocked while differences are unexplained'
+                  }
+                  className="rounded-md bg-[var(--primary)] px-3 py-1.5 text-sm font-semibold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:opacity-40"
+                >
+                  {busy ? 'Working…' : 'Promote the new engine'}
+                </button>
+              </div>
+
+              {!report.readyToCutOver && (
+                <label className="mt-3 flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={force}
+                    onChange={(e) => setForce(e.target.checked)}
+                    className="mt-1"
+                  />
+                  <span className="opacity-80">
+                    Override the blockers. Only do this when you know the cause of every
+                    difference above and have decided it is acceptable — the report cannot
+                    see what you know.
+                  </span>
+                </label>
+              )}
+
+              <p className="mt-3 text-sm opacity-60">
+                Rolling back to the legacy engine is never blocked, so promoting is
+                reversible. What is <em>not</em> reversible is consumption charged while the
+                new engine was authoritative.
+              </p>
             </div>
-
-            {!report.readyToCutOver && (
-              <label className="mt-3 flex items-start gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={force}
-                  onChange={(e) => setForce(e.target.checked)}
-                  className="mt-1"
-                />
-                <span className="opacity-80">
-                  Override the blockers. Only do this when you know the cause of every
-                  difference above and have decided it is acceptable — the report cannot
-                  see what you know.
-                </span>
-              </label>
-            )}
-
-            <p className="mt-3 text-sm opacity-60">
-              Rolling back to the legacy engine is never blocked, so promoting is
-              reversible. What is <em>not</em> reversible is consumption charged while the
-              new engine was authoritative.
-            </p>
-          </div>
+          )}
         </>
       )}
     </section>

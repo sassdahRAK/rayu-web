@@ -417,7 +417,9 @@ function PromoFields({
 }
 
 export default function PromoCodesPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canEditPromo = can('promo.edit')
+  const canViewPlans = can('plans.view')
   const [promos, setPromos] = useState<PromoCode[]>([])
   const [loaded, setLoaded] = useState(false)
   const [draft, setDraft] = useState<Editable>(EMPTY_DRAFT)
@@ -447,10 +449,10 @@ export default function PromoCodesPage() {
   const reload = useCallback(async () => {
     const [res, plansRes] = await Promise.all([
       apiFetch('/admin/promo-codes'),
-      apiFetch('/admin/plans'),
+      canViewPlans ? apiFetch('/admin/plans') : Promise.resolve(null),
     ])
     if (res.ok) setPromos((await res.json()) as PromoCode[])
-    if (plansRes.ok) {
+    if (plansRes?.ok) {
       // Ladder order: the backend sorts by tier, but fall back to price for an
       // older payload that has no tier.
       const plans = readPlanList(await plansRes.json())
@@ -464,7 +466,7 @@ export default function PromoCodesPage() {
       setPlanOptions(plans.map((p) => p.code))
     }
     setLoaded(true)
-  }, [apiFetch])
+  }, [apiFetch, canViewPlans])
 
   useEffect(() => {
     if (token) void reload()
@@ -592,6 +594,7 @@ export default function PromoCodesPage() {
       </StatGrid>
 
       {/* Create Promo Card */}
+      {canEditPromo && (
       <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md p-6 space-y-4 shadow-sm">
         <div className="flex items-center gap-3 pb-3 border-b border-white/10">
           <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400">
@@ -633,6 +636,7 @@ export default function PromoCodesPage() {
           )}
         </div>
       </div>
+      )}
 
       {/* Promo List */}
       <div className="space-y-4">
@@ -724,36 +728,38 @@ export default function PromoCodesPage() {
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
-                        promo.active
-                          ? 'bg-amber-500/10 text-amber-300 border-amber-500/20 hover:bg-amber-500/20'
-                          : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20 hover:bg-emerald-500/20'
-                      }`}
-                      onClick={() => setActive(promo, !promo.active)}
-                    >
-                      {promo.active ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                      <span>{promo.active ? 'Halt Campaign' : 'Activate Campaign'}</span>
-                    </button>
+                  {canEditPromo && (
+                    <div className="flex items-center gap-2">
+                      <button
+                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
+                          promo.active
+                            ? 'bg-amber-500/10 text-amber-300 border-amber-500/20 hover:bg-amber-500/20'
+                            : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20 hover:bg-emerald-500/20'
+                        }`}
+                        onClick={() => setActive(promo, !promo.active)}
+                      >
+                        {promo.active ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                        <span>{promo.active ? 'Halt Campaign' : 'Activate Campaign'}</span>
+                      </button>
 
-                    <button
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
-                      disabled={savingId === promo.id}
-                      onClick={() => save(promo)}
-                    >
-                      <Check className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>{savingId === promo.id ? 'Saving…' : 'Save Changes'}</span>
-                    </button>
+                      <button
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
+                        disabled={savingId === promo.id}
+                        onClick={() => save(promo)}
+                      >
+                        <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>{savingId === promo.id ? 'Saving…' : 'Save Changes'}</span>
+                      </button>
 
-                    <button
-                      className="p-1.5 rounded-lg text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-colors"
-                      onClick={() => setConfirmDelete(promo)}
-                      title="Delete code"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                      <button
+                        className="p-1.5 rounded-lg text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-colors"
+                        onClick={() => setConfirmDelete(promo)}
+                        title="Delete code"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {/* Share link */}
@@ -788,13 +794,15 @@ export default function PromoCodesPage() {
                 )}
 
                 {/* Form Fields */}
-                <PromoFields
-                  draft={promo}
-                  owner={promo.owner}
-                  apiFetch={apiFetch}
-                  planOptions={planOptions}
-                  onChange={(patch) => patchLocal(promo.id, patch)}
-                />
+                <fieldset disabled={!canEditPromo} className="border-0 p-0 m-0 disabled:opacity-80">
+                  <PromoFields
+                    draft={promo}
+                    owner={promo.owner}
+                    apiFetch={apiFetch}
+                    planOptions={planOptions}
+                    onChange={(patch) => patchLocal(promo.id, patch)}
+                  />
+                </fieldset>
 
                 {/* Active Window */}
                 <div className="text-xs font-mono text-slate-400 pt-1 flex items-center gap-2">

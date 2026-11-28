@@ -75,6 +75,51 @@ describe('classifyAdminLoginResponse', () => {
     expect(classifyAdminLoginResponse(null).kind).toBe('error')
     expect(classifyAdminLoginResponse({}).kind).toBe('error')
   })
+
+  it('classifies a twoFactorSetupRequired frame as a first-login setup wizard', () => {
+    const result = classifyAdminLoginResponse({
+      twoFactorSetupRequired: true,
+      setupToken: 'setup_tok_123',
+      botUsername: 'RayuAdmin2FABot',
+      deepLinkUrl: 'https://t.me/RayuAdmin2FABot?start=rayu2fa_abcdef',
+      pairingCode: 'rayu2fa_abcdef',
+      expiresAt: 1_700_000_600_000,
+    })
+    expect(result.kind).toBe('twoFactorSetup')
+    if (result.kind !== 'twoFactorSetup') throw new Error('expected twoFactorSetup')
+    expect(result.setup.setupToken).toBe('setup_tok_123')
+    expect(result.setup.botUsername).toBe('RayuAdmin2FABot')
+    expect(result.setup.pairingCode).toBe('rayu2fa_abcdef')
+  })
+
+  it('treats a twoFactorSetupRequired frame missing setupToken as an error', () => {
+    const result = classifyAdminLoginResponse({
+      twoFactorSetupRequired: true,
+      pairingCode: 'rayu2fa_abcdef',
+    })
+    expect(result.kind).toBe('error')
+  })
+
+  it('preserves adminAccess summary when returned alongside tokens', () => {
+    const result = classifyAdminLoginResponse({
+      accessToken: 'at_super',
+      refreshToken: 'rt_super',
+      expiresAt: 1_700_000_000_000,
+      user: { id: 1, email: 'super@rayucode.com', displayName: 'Super', role: 'superadmin' },
+      adminAccess: {
+        isSuperAdmin: true,
+        roleSlug: 'superadmin',
+        roleName: 'Super Admin',
+        permissions: ['overview.view', 'admin_staff.manage'],
+        twoFactorLinked: true,
+        mustChangePassword: false,
+      },
+    })
+    expect(result.kind).toBe('tokens')
+    if (result.kind !== 'tokens') throw new Error('expected tokens')
+    expect(result.tokens.adminAccess?.isSuperAdmin).toBe(true)
+    expect(result.tokens.adminAccess?.permissions).toContain('admin_staff.manage')
+  })
 })
 
 describe('isAdminRole', () => {

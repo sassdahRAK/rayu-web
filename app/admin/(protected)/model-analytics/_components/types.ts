@@ -1,7 +1,17 @@
 export type BudgetType = 'usd_budget' | 'token_quota'
 export type ResetCycle = 'none' | 'daily' | 'monthly'
 export type UsageModality = 'llm' | 'ocr' | 'image' | 'video' | 'audio'
-export type AnalyticsPreset = '24h' | '7d' | '30d' | '90d' | 'all' | 'custom'
+export type AnalyticsPreset =
+  | 'today'
+  | '24h'
+  | 'yesterday'
+  | '7d'
+  | 'mtd'
+  | '30d'
+  | 'last_month'
+  | '90d'
+  | 'all'
+  | 'custom'
 export type PriceSource = 'creditsPer1M' | 'legacyMultiplier'
 
 export interface AnalyticsWindowInfo {
@@ -9,6 +19,7 @@ export interface AnalyticsWindowInfo {
   from: string | null
   to: string
   windowDays: number | null
+  tz?: string
 }
 
 export interface BudgetModelCapacityView {
@@ -167,6 +178,22 @@ export interface ModelsAnalyticsResponse {
   models: ModelAnalyticsRow[]
 }
 
+export interface BalancePlanBreakdownRow {
+  planCode: string
+  planName: string
+  isPaid: boolean
+  planPriceUsd: number
+  walletCount: number
+  walletsWithCredits: number
+  allocatedCredits: number
+  usedCredits: number
+  remainingCredits: number
+  planRemainingCredits: number
+  paygRemainingCredits: number
+  utilizationPct: number
+  mrrUsd: number
+}
+
 export interface CurrentBalancesResponse {
   asOf: string
   registeredUsers: number
@@ -177,7 +204,13 @@ export interface CurrentBalancesResponse {
   personalPlanCredits: number
   personalPaygCredits: number
   teamCredits: number
+  teamPlanCredits?: number
+  teamPaygCredits?: number
+  expiringWithin7dCredits?: number
+  expiringWithin30dCredits?: number
+  nonExpiringCredits?: number
   totalCredits: number
+  byPlan?: BalancePlanBreakdownRow[]
 }
 
 export interface ProviderStockRow {
@@ -244,12 +277,23 @@ export interface UserBurnRow extends BeforeAfterMetrics {
 
 export type ProviderStockAction = 'buy_usd' | 'buy_tokens' | 'covered'
 
+export interface UsersAnalyticsTotals {
+  requests: number
+  totalTokens: number
+  creditsDeducted: number
+  afterCacheCredits: number
+  afterCacheUsd: number
+  remainingCredits: number
+  totalCredits: number
+}
+
 export interface UsersAnalyticsResponse {
   window: AnalyticsWindowInfo
   total: number
   page: number
   pageSize: number
   lossMakingCount: number
+  totals?: UsersAnalyticsTotals
   items: UserBurnRow[]
 }
 
@@ -268,6 +312,25 @@ export interface UserDetailDailyPoint {
   tokens: number
   credits: number
   realCostUsd: number
+  effectiveCostUsd?: number
+  hasEstimatedCost?: boolean
+}
+
+export interface UserDetailDailyModelRow {
+  day: string
+  modelCode: string
+  modelLabel: string
+  providerCode: string
+  requests: number
+  inputTokens: number
+  outputTokens: number
+  cachedReadTokens: number
+  totalTokens: number
+  credits: number
+  realCostUsd: number
+  effectiveCostUsd: number
+  hasEstimatedCost: boolean
+  costKnown?: boolean
 }
 
 export interface UserModelDetailResponse {
@@ -296,6 +359,302 @@ export interface UserModelDetailResponse {
   }
   models: UserDetailModelRow[]
   daily: UserDetailDailyPoint[]
+  dailyByModel?: UserDetailDailyModelRow[]
+}
+
+// ---- Daily Compute Breakdown & Next-Month Stock Forecast ----
+
+export interface DailyRouteSlice {
+  providerCode: string
+  providerLabel: string
+  modality: UsageModality
+  requests: number
+  failures: number
+  inputTokens: number
+  outputTokens: number
+  cachedReadTokens: number
+  cacheWriteTokens: number
+  totalTokens: number
+  creditsBilled: number
+  creditsDeducted: number
+  recordedCostUsd: number
+  effectiveCostUsd: number
+  hasEstimatedCost: boolean
+  costKnown: boolean
+}
+
+export interface DailyModelBreakdownRow {
+  modelCode: string
+  modelLabel: string
+  modality: UsageModality
+  requests: number
+  failures: number
+  freshInputTokens: number
+  cachedReadTokens: number
+  cacheWriteTokens: number
+  inputTokens: number
+  outputTokens: number
+  totalTokens: number
+  cacheHitRatePct: number
+  creditsBilled: number
+  creditsDeducted: number
+  recordedCostUsd: number
+  effectiveCostUsd: number
+  hasEstimatedCost: boolean
+  costKnown: boolean
+  routes: DailyRouteSlice[]
+}
+
+export interface DailyProviderBreakdownRow {
+  providerCode: string
+  providerLabel: string
+  modelCount: number
+  requests: number
+  failures: number
+  inputTokens: number
+  outputTokens: number
+  cachedReadTokens: number
+  cacheWriteTokens: number
+  totalTokens: number
+  cacheHitRatePct: number
+  creditsBilled: number
+  creditsDeducted: number
+  recordedCostUsd: number
+  effectiveCostUsd: number
+  hasEstimatedCost: boolean
+  costKnown: boolean
+}
+
+export interface DailyBucketRow {
+  day: string
+  activeUsers: number
+  requests: number
+  failures: number
+  freshInputTokens: number
+  cachedReadTokens: number
+  cacheWriteTokens: number
+  inputTokens: number
+  outputTokens: number
+  totalTokens: number
+  cacheHitRatePct: number
+  creditsBilled: number
+  creditsDeducted: number
+  recordedCostUsd: number
+  effectiveCostUsd: number
+  hasEstimatedCost: boolean
+  models: DailyModelBreakdownRow[]
+  providers: DailyProviderBreakdownRow[]
+}
+
+export interface DailyAnalyticsResponse {
+  window: AnalyticsWindowInfo
+  totals: {
+    requests: number
+    failures: number
+    activeUsers: number
+    freshInputTokens: number
+    cachedReadTokens: number
+    cacheWriteTokens: number
+    inputTokens: number
+    outputTokens: number
+    totalTokens: number
+    cacheHitRatePct: number
+    creditsBilled: number
+    creditsDeducted: number
+    recordedCostUsd: number
+    effectiveCostUsd: number
+    hasEstimatedCost: boolean
+    daysCount: number
+    activeDaysCount: number
+    avgDailyCostUsd: number
+    avgDailyTokens: number
+    avgDailyCredits: number
+  }
+  comparison: {
+    latestDay: string
+    previousDay: string
+    costDeltaPct: number | null
+    tokensDeltaPct: number | null
+    creditsDeltaPct: number | null
+  } | null
+  days: DailyBucketRow[]
+  modelTotals: DailyModelBreakdownRow[]
+  providerTotals: DailyProviderBreakdownRow[]
+}
+
+export interface ModelCreditStockRow {
+  modelCode: string
+  modelLabel: string
+  primaryProviderCode: string
+  primaryProviderLabel: string
+  mixSharePct: number
+  allocatedCredits: number
+  observedTokensPerCredit: number
+  observedUsdPerCredit: number | null
+  rateSource: 'observed' | 'catalog_fallback'
+  costSource: 'recorded' | 'estimated' | 'catalog' | 'unknown'
+  estimatedMixTokens: number
+  estimatedInputTokens: number
+  estimatedCachedReadTokens: number
+  estimatedOutputTokens: number
+  estimatedMixUsd: number | null
+  singleModelCeilingTokens: number
+  singleModelCeilingUsd: number | null
+  lookbackTokens: number
+  lookbackCredits: number
+  lookbackEffectiveUsd: number
+  routes: Array<{
+    providerCode: string
+    providerLabel: string
+    sharePct: number
+    estimatedTokens: number
+    estimatedUsd: number | null
+  }>
+}
+
+export interface ProviderCreditStockRow {
+  providerName: string
+  providerLabel: string
+  mixSharePct: number
+  allocatedCredits: number
+  estimatedTokensNeeded: number
+  estimatedUsdNeeded: number | null
+  currentBudgetUsd: number | null
+  currentBudgetTokens: number | null
+  hasActiveBudget: boolean
+  recommendedTopUpUsd: number | null
+  recommendedTopUpTokens: number | null
+  action: 'covered' | 'buy_usd' | 'buy_tokens' | 'set_cost'
+  modelCount: number
+}
+
+export interface CreditStockPlanData {
+  usableCreditsTotal: number
+  effectiveCreditsPlanned: number
+  utilizationPct: number
+  lookbackDays: number
+  assumedInputRatio: number
+  summary: {
+    totalEstimatedTokensNeeded: number
+    totalEstimatedUsdNeeded: number | null
+    modelsWithUsage: number
+    modelsMissingCost: number
+    providersNeedingTopUp: number
+    totalRecommendedTopUpUsd: number
+    blendedTokensPerCredit: number
+    blendedUsdPerCredit: number | null
+  }
+  models: ModelCreditStockRow[]
+  providers: ProviderCreditStockRow[]
+}
+
+export interface CreditStockPlanResponse {
+  asOf: string
+  filter: {
+    scope: string
+    cohort: string
+    billingPlan: string | null
+    excludeFreePlan: boolean
+    lookbackDays: number
+  }
+  balances: CurrentBalancesResponse
+  plan: CreditStockPlanData
+}
+
+export interface ForecastScenario {
+  label: string
+  description: string
+  tokens: number
+  credits: number
+  costUsd: number | null
+  grossMarginUsd: number | null
+  grossMarginPct: number | null
+}
+
+export interface NextMonthModelPrediction {
+  modelCode: string
+  modelLabel: string
+  primaryProviderCode: string
+  primaryProviderLabel: string
+  last30dTokens: number
+  last30dCostUsd: number | null
+  dailyAvgTokens: number
+  dailyAvgCostUsd: number | null
+  trendPct: number | null
+  predictedNextMonthTokens: number
+  predictedNextMonthCostUsd: number | null
+  ceilingTokens: number
+  ceilingCostUsd: number | null
+  costConfidence: 'recorded' | 'estimated' | 'missing'
+}
+
+export interface NextMonthProviderPrep {
+  providerName: string
+  providerLabel: string
+  hasActiveBudget: boolean
+  currentStockUsd: number | null
+  currentStockTokens: number | null
+  dailyBurnUsd: number | null
+  dailyBurnTokens: number
+  runwayDays: number | null
+  predictedNextMonthUsd: number | null
+  predictedNextMonthTokens: number
+  liabilityCoverageUsd: number | null
+  liabilityCoverageTokens: number
+  recommendedTopUpUsd: number | null
+  recommendedTopUpTokens: number | null
+  alertLevel: 'critical' | 'warning' | 'healthy' | 'unconfigured'
+}
+
+export interface ForecastTrajectoryPoint {
+  day: string
+  kind: 'actual' | 'forecast'
+  costUsd: number
+  tokens: number
+  lowCostUsd?: number
+  highCostUsd?: number
+  lowTokens?: number
+  highTokens?: number
+}
+
+export interface NextMonthForecastResponse {
+  filter: CreditStockPlanResponse['filter']
+  balances: CurrentBalancesResponse
+  creditStockPlan: CreditStockPlanData
+  forecast: {
+    asOf: string
+    horizonDays: number
+    lookbackDays: number
+    activeDaysInLookback: number
+    confidence: 'high' | 'medium' | 'low'
+    momentumFactor: number
+    trendPct: number
+    renewals: {
+      activePaidSubscriptions: number
+      activeTeamSubscriptions: number
+      projectedRenewalCredits: number
+      activePaidMrrUsd: number
+      recent30dPaygRevenueUsd: number
+      observedPlanUtilizationPct: number | null
+    }
+    unitEconomics: {
+      projectedRevenueUsd: number
+      projectedAiCostUsd: number | null
+      projectedGrossProfitUsd: number | null
+      projectedGrossMarginPct: number | null
+      activePaidMrrUsd: number
+      recent30dPaygRevenueUsd: number
+    }
+    scenarios: {
+      conservative: ForecastScenario
+      expected: ForecastScenario
+      ceiling: ForecastScenario
+    }
+    models: NextMonthModelPrediction[]
+    providers: NextMonthProviderPrep[]
+    trajectory: ForecastTrajectoryPoint[]
+    warnings: string[]
+  }
 }
 
 export interface BucketFigures {

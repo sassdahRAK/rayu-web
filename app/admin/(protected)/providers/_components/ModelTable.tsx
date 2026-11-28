@@ -100,7 +100,7 @@ export function ModelTable({
   tests?: Record<string, ProviderTestResult>
   /** Which model each subagent tier resolves to, for the tier pill on each row. */
   subagentTiers?: SubagentTierCodes
-  onEdit: (m: HostedModel) => void
+  onEdit?: (m: HostedModel) => void
   onTest?: (m: HostedModel) => void
   onTestRoute?: (m: HostedModel, r: HostedModelRoute) => void
   onDelete?: (m: HostedModel) => void
@@ -187,8 +187,8 @@ export function ModelTable({
             return (
               <Fragment key={m.code}>
                 <tr
-                  className="hover:bg-white/[0.03] transition-colors cursor-pointer"
-                  onClick={() => onEdit(m)}
+                  className={`hover:bg-white/[0.03] transition-colors ${onEdit ? 'cursor-pointer' : ''}`}
+                  onClick={onEdit ? () => onEdit(m) : undefined}
                 >
                   <td className="py-2.5 px-3">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -316,14 +316,16 @@ export function ModelTable({
                       className="flex items-center justify-end gap-1.5"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <button
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
-                        onClick={() => onEdit(m)}
-                        aria-label={`Edit model ${m.code}`}
-                      >
-                        <Pencil className="w-3 h-3" />
-                        Edit
-                      </button>
+                      {onEdit && (
+                        <button
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
+                          onClick={() => onEdit(m)}
+                          aria-label={`Edit model ${m.code}`}
+                        >
+                          <Pencil className="w-3 h-3" />
+                          Edit
+                        </button>
+                      )}
                       {onTest && (
                         <button
                           className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-40"

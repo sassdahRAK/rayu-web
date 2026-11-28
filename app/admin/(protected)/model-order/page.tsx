@@ -24,7 +24,9 @@ import {
 } from 'lucide-react'
 
 export default function ModelOrderPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canEditModels = can('models.edit')
+  const canViewProviders = can('providers.view')
   const [models, setModels] = useState<HostedModel[]>([])
   const [providers, setProviders] = useState<Provider[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -39,12 +41,12 @@ export default function ModelOrderPage() {
   const load = useCallback(async () => {
     const [mRes, pRes] = await Promise.all([
       apiFetch('/admin/models'),
-      apiFetch('/admin/providers'),
+      canViewProviders ? apiFetch('/admin/providers') : Promise.resolve(null),
     ])
     if (mRes.ok) setModels(await mRes.json())
-    if (pRes.ok) setProviders(await pRes.json())
+    if (pRes?.ok) setProviders(await pRes.json())
     setLoaded(true)
-  }, [apiFetch])
+  }, [apiFetch, canViewProviders])
 
   // Compute tier→model from per-model subagentTiers tags.
   const subagentTiers: SubagentTierCodes = useMemo(() => {
@@ -179,12 +181,14 @@ export default function ModelOrderPage() {
               return (
                 <div
                   key={m.code}
-                  draggable
-                  onDragStart={(e) => handleDragStart(e, idx)}
-                  onDragEnd={handleDragEnd}
-                  onDragOver={(e) => handleDragOver(e, idx)}
-                  onDrop={(e) => handleDrop(e, idx)}
-                  className={`flex items-center gap-3.5 p-3.5 rounded-xl border transition-all select-none cursor-grab active:cursor-grabbing ${
+                  draggable={canEditModels}
+                  onDragStart={canEditModels ? (e) => handleDragStart(e, idx) : undefined}
+                  onDragEnd={canEditModels ? handleDragEnd : undefined}
+                  onDragOver={canEditModels ? (e) => handleDragOver(e, idx) : undefined}
+                  onDrop={canEditModels ? (e) => handleDrop(e, idx) : undefined}
+                  className={`flex items-center gap-3.5 p-3.5 rounded-xl border transition-all select-none ${
+                    canEditModels ? 'cursor-grab active:cursor-grabbing' : ''
+                  } ${
                     isDragging
                       ? 'bg-emerald-500/10 border-emerald-500/40 opacity-50'
                       : isOver
@@ -193,9 +197,11 @@ export default function ModelOrderPage() {
                   }`}
                 >
                   {/* Drag Handle */}
-                  <div className="text-slate-400 hover:text-white transition-colors cursor-grab">
-                    <GripVertical className="w-4 h-4" />
-                  </div>
+                  {canEditModels && (
+                    <div className="text-slate-400 hover:text-white transition-colors cursor-grab">
+                      <GripVertical className="w-4 h-4" />
+                    </div>
+                  )}
 
                   {/* Rank Badge */}
                   <div
@@ -258,26 +264,28 @@ export default function ModelOrderPage() {
                   <SubagentTierBadges code={m.code} tiers={subagentTiers} />
 
                   {/* Move Buttons */}
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors disabled:opacity-30 disabled:pointer-events-none"
-                      disabled={idx === 0}
-                      onClick={() => moveByOffset(idx, -1)}
-                      title="Move up"
-                    >
-                      <ArrowUp className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors disabled:opacity-30 disabled:pointer-events-none"
-                      disabled={idx === models.length - 1}
-                      onClick={() => moveByOffset(idx, 1)}
-                      title="Move down"
-                    >
-                      <ArrowDown className="w-4 h-4" />
-                    </button>
-                  </div>
+                  {canEditModels && (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                        disabled={idx === 0}
+                        onClick={() => moveByOffset(idx, -1)}
+                        title="Move up"
+                      >
+                        <ArrowUp className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        className="p-1 rounded hover:bg-white/10 text-slate-400 hover:text-white transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                        disabled={idx === models.length - 1}
+                        onClick={() => moveByOffset(idx, 1)}
+                        title="Move down"
+                      >
+                        <ArrowDown className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
                 </div>
               )
             })}

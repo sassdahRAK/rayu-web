@@ -156,7 +156,8 @@ function TestimonialFields({
 }
 
 export default function TestimonialsPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canEditTestimonials = can('testimonials.edit')
   const [items, setItems] = useState<LandingTestimonial[]>([])
   const [loaded, setLoaded] = useState(false)
   const [draft, setDraft] = useState<Editable>(EMPTY_DRAFT)
@@ -259,6 +260,7 @@ export default function TestimonialsPage() {
       />
 
       {/* Create Testimonial Card */}
+      {canEditTestimonials && (
       <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md p-6 space-y-4 shadow-sm">
         <div className="flex items-center gap-3 pb-3 border-b border-white/10">
           <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-emerald-400">
@@ -296,6 +298,7 @@ export default function TestimonialsPage() {
           )}
         </div>
       </div>
+      )}
 
       {/* Testimonial List */}
       <div className="space-y-4">
@@ -341,43 +344,47 @@ export default function TestimonialsPage() {
                   <span className="text-[11px] font-mono text-slate-500">sort {t.sortOrder}</span>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
-                      t.active
-                        ? 'bg-amber-500/10 text-amber-300 border-amber-500/20 hover:bg-amber-500/20'
-                        : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20 hover:bg-emerald-500/20'
-                    }`}
-                    onClick={() => setActive(t, !t.active)}
-                  >
-                    {t.active ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                    <span>{t.active ? 'Deactivate' : 'Activate'}</span>
-                  </button>
+                {canEditTestimonials && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
+                        t.active
+                          ? 'bg-amber-500/10 text-amber-300 border-amber-500/20 hover:bg-amber-500/20'
+                          : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20 hover:bg-emerald-500/20'
+                      }`}
+                      onClick={() => setActive(t, !t.active)}
+                    >
+                      {t.active ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      <span>{t.active ? 'Deactivate' : 'Activate'}</span>
+                    </button>
 
-                  <button
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                    disabled={savingId === t.id || !t.quote.trim() || !t.authorName.trim()}
-                    onClick={() => save(t)}
-                  >
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>{savingId === t.id ? 'Saving…' : 'Save Changes'}</span>
-                  </button>
+                    <button
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                      disabled={savingId === t.id || !t.quote.trim() || !t.authorName.trim()}
+                      onClick={() => save(t)}
+                    >
+                      <Check className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>{savingId === t.id ? 'Saving…' : 'Save Changes'}</span>
+                    </button>
 
-                  <button
-                    className="p-1.5 rounded-lg text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-colors"
-                    onClick={() => setConfirmDelete(t)}
-                    title="Delete testimonial"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                    <button
+                      className="p-1.5 rounded-lg text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-colors"
+                      onClick={() => setConfirmDelete(t)}
+                      title="Delete testimonial"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* Form Fields */}
-              <TestimonialFields
-                draft={t}
-                onChange={(patch) => patchLocal(t.id, patch)}
-              />
+              <fieldset disabled={!canEditTestimonials} className="border-0 p-0 m-0 disabled:opacity-80">
+                <TestimonialFields
+                  draft={t}
+                  onChange={(patch) => patchLocal(t.id, patch)}
+                />
+              </fieldset>
 
               {msg[t.id] && (
                 <div>

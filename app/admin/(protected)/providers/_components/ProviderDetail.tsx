@@ -49,6 +49,9 @@ export function ProviderDetail({
   onDeleteModel,
   creditsPerDollar = 0,
   baselineCreditsPer1M = 1000,
+  canEditProviders = true,
+  canManageKeys = true,
+  canEditModels = true,
 }: {
   provider: Provider
   allProviders: Provider[]
@@ -74,6 +77,9 @@ export function ProviderDetail({
   onDeleteModel: (m: HostedModel) => void
   creditsPerDollar?: number
   baselineCreditsPer1M?: number
+  canEditProviders?: boolean
+  canManageKeys?: boolean
+  canEditModels?: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const kind = providerKind(provider)
@@ -128,26 +134,30 @@ export function ProviderDetail({
               <Play className="w-3.5 h-3.5 text-emerald-400" />
               {busy[`prov:${provider.id}`] ? 'Testing…' : 'Test connection'}
             </button>
-            <button
-              className="btn-ghost inline-flex items-center gap-1.5 text-xs py-1.5 px-3"
-              onClick={() => setEditing(true)}
-            >
-              <Pencil className="w-3.5 h-3.5" />
-              Edit
-            </button>
-            <button
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-mono text-rose-400 border border-rose-500/20 hover:bg-rose-500/10 disabled:opacity-40 disabled:pointer-events-none"
-              disabled={deleteBlocked}
-              onClick={onDelete}
-              title={
-                deleteBlocked
-                  ? `Used by ${routeCount} model route${routeCount > 1 ? 's' : ''} — remove those first`
-                  : 'Delete this provider'
-              }
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              Delete
-            </button>
+            {canEditProviders && (
+              <>
+                <button
+                  className="btn-ghost inline-flex items-center gap-1.5 text-xs py-1.5 px-3"
+                  onClick={() => setEditing(true)}
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Edit
+                </button>
+                <button
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-mono text-rose-400 border border-rose-500/20 hover:bg-rose-500/10 disabled:opacity-40 disabled:pointer-events-none"
+                  disabled={deleteBlocked}
+                  onClick={onDelete}
+                  title={
+                    deleteBlocked
+                      ? `Used by ${routeCount} model route${routeCount > 1 ? 's' : ''} — remove those first`
+                      : 'Delete this provider'
+                  }
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -195,19 +205,21 @@ export function ProviderDetail({
         </dl>
       )}
 
-      <ProviderKeys
-        provider={provider}
-        keys={keys}
-        health={health}
-        busy={busy}
-        msg={msg}
-        tests={tests}
-        onAdd={onAddKey}
-        onTest={onTest}
-        onReplace={onReplaceKey}
-        onToggle={onToggleKey}
-        onDelete={onDeleteKey}
-      />
+      {canManageKeys && (
+        <ProviderKeys
+          provider={provider}
+          keys={keys}
+          health={health}
+          busy={busy}
+          msg={msg}
+          tests={tests}
+          onAdd={onAddKey}
+          onTest={onTest}
+          onReplace={onReplaceKey}
+          onToggle={onToggleKey}
+          onDelete={onDeleteKey}
+        />
+      )}
 
       {/* Models */}
       <div className="space-y-3">
@@ -223,7 +235,7 @@ export function ProviderDetail({
             >
               All models
             </Link>
-            {kind === 'llm' && (
+            {kind === 'llm' && canEditModels && (
               <button className="btn-primary text-xs py-1.5 px-3" onClick={onAddModel}>
                 Add model
               </button>
@@ -255,7 +267,7 @@ export function ProviderDetail({
             baselineCreditsPer1M={baselineCreditsPer1M}
             busy={busy}
             tests={tests}
-            onEdit={onEditModel}
+            onEdit={canEditModels ? onEditModel : undefined}
             onTest={onTestModel}
             onTestRoute={(m, r) => {
               if (r.id <= 0) return
@@ -265,7 +277,7 @@ export function ProviderDetail({
                 routeId: r.id,
               })
             }}
-            onDelete={onDeleteModel}
+            onDelete={canEditModels ? onDeleteModel : undefined}
           />
         )}
       </div>

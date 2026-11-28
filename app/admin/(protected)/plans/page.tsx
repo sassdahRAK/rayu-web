@@ -80,7 +80,8 @@ function inheritedModelFrom(
 }
 
 export default function PlansAndCreditsPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canEditPlans = can('plans.edit')
   const [catalog, setCatalog] = useState<FeatureCatalogItem[]>([])
   const [models, setModels] = useState<PlanModelOption[]>([])
   const [plans, setPlans] = useState<PlanAdminView[]>([])
@@ -93,8 +94,10 @@ export default function PlansAndCreditsPage() {
   const [loaded, setLoaded] = useState(false)
 
   const reload = useCallback(
-    async (reason: ConfigChangeReason = 'manual') => {
-      await notifyGatewayConfigChanged(token, reason)
+    async (reason?: ConfigChangeReason) => {
+      if (reason) {
+        await notifyGatewayConfigChanged(token, reason)
+      }
 
       const [pr, sr, cp] = await Promise.all([
         apiFetch('/admin/plans'),
@@ -304,7 +307,8 @@ export default function PlansAndCreditsPage() {
     <input
       type="number"
       min={min}
-      className="admin-input w-full font-mono text-xs"
+      disabled={!canEditPlans}
+      className="admin-input w-full font-mono text-xs disabled:opacity-60"
       value={settings[key] as number}
       onChange={(e) =>
         patchSettings({ [key]: Math.max(min, Math.round(Number(e.target.value))) } as Partial<AppSettings>)
@@ -442,16 +446,18 @@ export default function PlansAndCreditsPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 ml-auto">
-                  <button
-                    className="btn-primary inline-flex items-center gap-2 text-xs py-2 px-4"
-                    disabled={savingCode === selected.code}
-                    onClick={() => void savePlan(selected)}
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    <span>{savingCode === selected.code ? 'Saving…' : 'Save Tier'}</span>
-                  </button>
-                </div>
+                {canEditPlans && (
+                  <div className="flex items-center gap-3 ml-auto">
+                    <button
+                      className="btn-primary inline-flex items-center gap-2 text-xs py-2 px-4"
+                      disabled={savingCode === selected.code}
+                      onClick={() => void savePlan(selected)}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                      <span>{savingCode === selected.code ? 'Saving…' : 'Save Tier'}</span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {msg[selected.code] && (
@@ -682,14 +688,16 @@ export default function PlansAndCreditsPage() {
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
                       <span className="admin-field-label">Benefits</span>
-                      <button
-                        type="button"
-                        className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors"
-                        onClick={() => addBenefit(selected.code)}
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>Add benefit</span>
-                      </button>
+                      {canEditPlans && (
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors"
+                          onClick={() => addBenefit(selected.code)}
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Add benefit</span>
+                        </button>
+                      )}
                     </div>
 
                     {selectedBenefits.length === 0 ? (
@@ -718,32 +726,36 @@ export default function PlansAndCreditsPage() {
                               value={b.text}
                               onChange={(e) => patchBenefit(selected.code, i, { text: e.target.value })}
                             />
-                            <button
-                              type="button"
-                              className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                              disabled={i === 0}
-                              onClick={() => moveBenefit(selected.code, i, -1)}
-                              title="Move up"
-                            >
-                              <ChevronUp className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                              disabled={i === arr.length - 1}
-                              onClick={() => moveBenefit(selected.code, i, 1)}
-                              title="Move down"
-                            >
-                              <ChevronDown className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
-                              onClick={() => removeBenefit(selected.code, i)}
-                              title="Remove benefit"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {canEditPlans && (
+                              <>
+                                <button
+                                  type="button"
+                                  className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                                  disabled={i === 0}
+                                  onClick={() => moveBenefit(selected.code, i, -1)}
+                                  title="Move up"
+                                >
+                                  <ChevronUp className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                                  disabled={i === arr.length - 1}
+                                  onClick={() => moveBenefit(selected.code, i, 1)}
+                                  title="Move down"
+                                >
+                                  <ChevronDown className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="p-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
+                                  onClick={() => removeBenefit(selected.code, i)}
+                                  title="Remove benefit"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
                           </div>
                         ))}
                       </div>
@@ -859,7 +871,7 @@ export default function PlansAndCreditsPage() {
                             <span className="text-xs font-mono font-bold text-slate-200 uppercase tracking-wider">
                               {provider}
                             </span>
-                            {editable.length > 0 && (
+                            {canEditPlans && editable.length > 0 && (
                               <button
                                 type="button"
                                 className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors"
@@ -951,9 +963,11 @@ export default function PlansAndCreditsPage() {
               </p>
             </div>
           </div>
-          <button className="btn-primary text-xs py-2 px-4" onClick={saveSettings}>
-            Save Top-Up Settings
-          </button>
+          {canEditPlans && (
+            <button className="btn-primary text-xs py-2 px-4" onClick={saveSettings}>
+              Save Top-Up Settings
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1224,11 +1238,13 @@ export default function PlansAndCreditsPage() {
               )}
             </div>
 
-            <div className="flex items-center gap-3 pt-3">
-              <button className="btn-primary text-xs py-2 px-5" onClick={saveSettings}>
-                Save Global Limits &amp; Projections
-              </button>
-            </div>
+            {canEditPlans && (
+              <div className="flex items-center gap-3 pt-3">
+                <button className="btn-primary text-xs py-2 px-5" onClick={saveSettings}>
+                  Save Global Limits &amp; Projections
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

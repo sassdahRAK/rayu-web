@@ -327,7 +327,10 @@ function videoToDraft(m: VideoModel): VideoDraft {
 }
 
 export default function MediaPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canEditMedia = can('media.edit')
+  const canViewProviders = can('providers.view')
+  const canViewPlans = can('plans.view')
   const [tab, setTab] = useState<TabId>('images')
   const [providers, setProviders] = useState<Provider[]>([])
   const [images, setImages] = useState<ImageModel[]>([])
@@ -349,19 +352,21 @@ export default function MediaPage() {
 
   const refresh = useCallback(async () => {
     const [pRes, iRes, vRes, plRes] = await Promise.all([
-      apiFetch('/admin/providers'),
+      canViewProviders ? apiFetch('/admin/providers') : Promise.resolve(null),
       apiFetch('/admin/image-models'),
       apiFetch('/admin/video-models'),
-      apiFetch('/admin/plans'),
+      canViewPlans ? apiFetch('/admin/plans') : Promise.resolve(null),
     ])
     const errors: string[] = []
-    if (pRes.ok) setProviders((await pRes.json()) as Provider[])
-    else errors.push(`providers: ${await errorText(pRes)}`)
+    if (pRes) {
+      if (pRes.ok) setProviders((await pRes.json()) as Provider[])
+      else errors.push(`providers: ${await errorText(pRes)}`)
+    }
     if (iRes.ok) setImages((await iRes.json()) as ImageModel[])
     else errors.push(`image models: ${await errorText(iRes)}`)
     if (vRes.ok) setVideos((await vRes.json()) as VideoModel[])
     else errors.push(`video models: ${await errorText(vRes)}`)
-    if (plRes.ok) {
+    if (plRes?.ok) {
       const plans = readPlanList(await plRes.json())
       plans.sort((a, b) => {
         const aTier = Number.isFinite(a.tier)
@@ -374,7 +379,7 @@ export default function MediaPage() {
     }
     setLoadError(errors.length ? `Failed to load ${errors.join(' / ')}` : '')
     setLoaded(true)
-  }, [apiFetch])
+  }, [apiFetch, canViewProviders, canViewPlans])
 
   useEffect(() => {
     if (token) void refresh()
@@ -529,6 +534,7 @@ export default function MediaPage() {
           providers={imageProviders}
           msg={msg}
           busy={busy}
+          canEdit={canEditMedia}
           onCreate={() => setImageDialog({ draft: BLANK_IMAGE, editing: null })}
           onEdit={(m) => setImageDialog({ draft: imageToDraft(m), editing: m })}
           onDelete={(m) => setDelImage(m)}
@@ -541,6 +547,7 @@ export default function MediaPage() {
           providers={videoProviders}
           msg={msg}
           busy={busy}
+          canEdit={canEditMedia}
           onCreate={() => setVideoDialog({ draft: BLANK_VIDEO, editing: null })}
           onEdit={(m) => setVideoDialog({ draft: videoToDraft(m), editing: m })}
           onDelete={(m) => setDelVideo(m)}
@@ -999,6 +1006,7 @@ function ImageCatalogTab({
   providers,
   msg,
   busy,
+  canEdit,
   onCreate,
   onEdit,
   onDelete,
@@ -1009,6 +1017,7 @@ function ImageCatalogTab({
   providers: Provider[]
   msg: Record<string, string>
   busy: Record<string, boolean>
+  canEdit: boolean
   onCreate: () => void
   onEdit: (m: ImageModel) => void
   onDelete: (m: ImageModel) => void
@@ -1020,13 +1029,15 @@ function ImageCatalogTab({
       title="Image Models"
       subtitle="Billed per generated image at POST /v1/images/generations. Credits/image is what the customer pays."
       right={
-        <button
-          className="btn-primary inline-flex items-center gap-1.5 text-xs py-2 px-3.5"
-          onClick={onCreate}
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Add Image Model</span>
-        </button>
+        canEdit ? (
+          <button
+            className="btn-primary inline-flex items-center gap-1.5 text-xs py-2 px-3.5"
+            onClick={onCreate}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Image Model</span>
+          </button>
+        ) : undefined
       }
     >
       <div className="mb-3 flex items-center gap-2 flex-wrap text-xs text-slate-400 font-mono">
@@ -1065,7 +1076,7 @@ function ImageCatalogTab({
               {images.map((m) => (
                 <tr key={m.code} className="hover:bg-white/[0.02] transition-colors align-top">
                   <td className="py-2 px-3 text-center">
-                    <EnabledToggle on={m.enabled} disabled={!!busy[`img:${m.code}`]} onChange={() => onToggle(m)} />
+                    <EnabledToggle on={m.enabled} disabled={!canEdit || !!busy[`img:${m.code}`]} onChange={() => onToggle(m)} />
                   </td>
                   <td className="py-2 px-3">
                     <div className="font-mono text-emerald-400 font-semibold">{m.code}</div>
@@ -1102,21 +1113,25 @@ function ImageCatalogTab({
                         <Play className="w-3 h-3" />
                         <span>{busy[`test:${m.code}`] ? 'Testing…' : 'Test'}</span>
                       </button>
-                      <button
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
-                        onClick={() => onEdit(m)}
-                        title="Edit"
-                      >
-                        <Pencil className="w-3 h-3" />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
-                        onClick={() => onDelete(m)}
-                        title="Delete"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
+                      {canEdit && (
+                        <>
+                          <button
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
+                            onClick={() => onEdit(m)}
+                            title="Edit"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
+                            onClick={() => onDelete(m)}
+                            title="Delete"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </>
+                      )}
                     </div>
                     <MsgLine text={msg[`img:${m.code}`]} block />
                     <MsgLine text={msg[`test:${m.code}`]} block />
@@ -1140,6 +1155,7 @@ function VideoCatalogTab({
   providers,
   msg,
   busy,
+  canEdit,
   onCreate,
   onEdit,
   onDelete,
@@ -1150,6 +1166,7 @@ function VideoCatalogTab({
   providers: Provider[]
   msg: Record<string, string>
   busy: Record<string, boolean>
+  canEdit: boolean
   onCreate: () => void
   onEdit: (m: VideoModel) => void
   onDelete: (m: VideoModel) => void
@@ -1161,13 +1178,15 @@ function VideoCatalogTab({
       title="Video Models"
       subtitle="Async submit-and-poll tasks billed per generated SECOND. One row per resolution tier (480P/720P/1080P)."
       right={
-        <button
-          className="btn-primary inline-flex items-center gap-1.5 text-xs py-2 px-3.5"
-          onClick={onCreate}
-        >
-          <Plus className="w-3.5 h-3.5" />
-          <span>Add Video Model</span>
-        </button>
+        canEdit ? (
+          <button
+            className="btn-primary inline-flex items-center gap-1.5 text-xs py-2 px-3.5"
+            onClick={onCreate}
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Add Video Model</span>
+          </button>
+        ) : undefined
       }
     >
       <div className="mb-3 flex items-center gap-2 flex-wrap text-xs text-slate-400 font-mono">
@@ -1207,7 +1226,7 @@ function VideoCatalogTab({
               {videos.map((m) => (
                 <tr key={m.code} className="hover:bg-white/[0.02] transition-colors align-top">
                   <td className="py-2 px-3 text-center">
-                    <EnabledToggle on={m.enabled} disabled={!!busy[`vid:${m.code}`]} onChange={() => onToggle(m)} />
+                    <EnabledToggle on={m.enabled} disabled={!canEdit || !!busy[`vid:${m.code}`]} onChange={() => onToggle(m)} />
                   </td>
                   <td className="py-2 px-3">
                     <div className="font-mono text-emerald-400 font-semibold">{m.code}</div>
@@ -1254,21 +1273,25 @@ function VideoCatalogTab({
                         <Play className="w-3 h-3" />
                         <span>{busy[`test:${m.code}`] ? 'Rendering…' : 'Test'}</span>
                       </button>
-                      <button
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
-                        onClick={() => onEdit(m)}
-                        title="Edit"
-                      >
-                        <Pencil className="w-3 h-3" />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
-                        onClick={() => onDelete(m)}
-                        title="Delete"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
+                      {canEdit && (
+                        <>
+                          <button
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
+                            onClick={() => onEdit(m)}
+                            title="Edit"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
+                            onClick={() => onDelete(m)}
+                            title="Delete"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </>
+                      )}
                     </div>
                     <MsgLine text={msg[`vid:${m.code}`]} block />
                     <MsgLine text={msg[`test:${m.code}`]} block />

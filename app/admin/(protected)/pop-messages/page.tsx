@@ -336,7 +336,8 @@ function RecipientPicker({
 }
 
 export default function PopMessagesPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canEditPopMessages = can('pop_messages.edit')
 
   const [rows, setRows] = useState<PopMessageRow[]>([])
   const [total, setTotal] = useState(0)
@@ -516,6 +517,7 @@ export default function PopMessagesPage() {
       />
 
       {/* Create / edit form — one form, keyed by editingId */}
+      {canEditPopMessages && (
       <div
         ref={formRef}
         className="rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md p-6 space-y-4 shadow-sm scroll-mt-6"
@@ -711,6 +713,7 @@ export default function PopMessagesPage() {
           )}
         </div>
       </div>
+      )}
 
       {/* Filters */}
       <div className="card p-5 space-y-4 rounded-xl border border-[var(--border)] bg-[var(--bg2)] shadow-sm">
@@ -832,9 +835,11 @@ export default function PopMessagesPage() {
                     <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
                       Updated
                     </th>
-                    <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">
-                      Actions
-                    </th>
+                    {canEditPopMessages && (
+                      <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider text-right">
+                        Actions
+                      </th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border)]">
@@ -883,39 +888,41 @@ export default function PopMessagesPage() {
                         <td className="py-3 px-4 font-mono text-xs text-[var(--muted)]">
                           {fmtDateTime(r.updatedAt)}
                         </td>
-                        <td className="py-3 px-4">
-                          <div className="flex items-center justify-end gap-2">
-                            <button
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono text-[var(--text)] bg-white/5 hover:bg-white/10 hover:text-[var(--green)] border border-[var(--border)] transition-colors disabled:opacity-40"
-                              disabled={busy}
-                              onClick={() => edit(r)}
-                              title="Edit message"
-                            >
-                              <Pencil size={12} />
-                              <span>Edit</span>
-                            </button>
-                            <button
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono border transition-colors disabled:opacity-40 ${
-                                r.active
-                                  ? 'bg-amber-500/10 text-amber-300 border-amber-500/20 hover:bg-amber-500/20'
-                                  : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20 hover:bg-emerald-500/20'
-                              }`}
-                              disabled={busy}
-                              onClick={() => toggleActive(r)}
-                            >
-                              {r.active ? <Pause size={12} /> : <Play size={12} />}
-                              <span>{r.active ? 'Pause' : 'Activate'}</span>
-                            </button>
-                            <button
-                              className="p-1.5 rounded-lg text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-colors disabled:opacity-40"
-                              disabled={busy}
-                              onClick={() => setConfirmDelete(r)}
-                              title="Delete message"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
+                        {canEditPopMessages && (
+                          <td className="py-3 px-4">
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono text-[var(--text)] bg-white/5 hover:bg-white/10 hover:text-[var(--green)] border border-[var(--border)] transition-colors disabled:opacity-40"
+                                disabled={busy}
+                                onClick={() => edit(r)}
+                                title="Edit message"
+                              >
+                                <Pencil size={12} />
+                                <span>Edit</span>
+                              </button>
+                              <button
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono border transition-colors disabled:opacity-40 ${
+                                  r.active
+                                    ? 'bg-amber-500/10 text-amber-300 border-amber-500/20 hover:bg-amber-500/20'
+                                    : 'bg-emerald-500/10 text-emerald-300 border-emerald-500/20 hover:bg-emerald-500/20'
+                                }`}
+                                disabled={busy}
+                                onClick={() => toggleActive(r)}
+                              >
+                                {r.active ? <Pause size={12} /> : <Play size={12} />}
+                                <span>{r.active ? 'Pause' : 'Activate'}</span>
+                              </button>
+                              <button
+                                className="p-1.5 rounded-lg text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-colors disabled:opacity-40"
+                                disabled={busy}
+                                onClick={() => setConfirmDelete(r)}
+                                title="Delete message"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     )
                   })}

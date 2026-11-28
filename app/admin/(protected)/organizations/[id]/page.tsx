@@ -76,7 +76,10 @@ interface CreditAdjust {
 export default function AdminOrganizationDetailPage() {
   const params = useParams<{ id: string }>()
   const id = params.id
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canManageOrg = can('organizations.manage')
+  const canManageCredits = can('credits.manage')
+  const canViewPlans = can('plans.view')
   const [org, setOrg] = useState<AdminTeamDetail | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -104,7 +107,7 @@ export default function AdminOrganizationDetailPage() {
   }, [token, load])
 
   useEffect(() => {
-    if (!token) return
+    if (!token || !canManageOrg || !canViewPlans) return
     void apiFetch('/admin/plans')
       .then(async (res) =>
         res.ok
@@ -115,7 +118,7 @@ export default function AdminOrganizationDetailPage() {
       )
       .then(setTiers)
       .catch(() => {})
-  }, [apiFetch, token])
+  }, [apiFetch, token, canManageOrg, canViewPlans])
 
   async function changePlan(planCode: string) {
     if (!planCode) return
@@ -239,33 +242,37 @@ export default function AdminOrganizationDetailPage() {
               <span>All Teams</span>
             </Link>
 
-            <button
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-colors"
-              disabled={busy}
-              onClick={() => setPending('renew')}
-            >
-              <RefreshCw className="w-3.5 h-3.5 text-sky-400" />
-              <span>Renew Period</span>
-            </button>
+            {canManageOrg && (
+              <>
+                <button
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-colors"
+                  disabled={busy}
+                  onClick={() => setPending('renew')}
+                >
+                  <RefreshCw className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Renew Period</span>
+                </button>
 
-            {org?.status === 'suspended' ? (
-              <button
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors"
-                disabled={busy}
-                onClick={() => setPending('resume')}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Resume Team</span>
-              </button>
-            ) : (
-              <button
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 transition-colors"
-                disabled={busy}
-                onClick={() => setPending('suspend')}
-              >
-                <ShieldAlert className="w-3.5 h-3.5" />
-                <span>Suspend Team</span>
-              </button>
+                {org?.status === 'suspended' ? (
+                  <button
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors"
+                    disabled={busy}
+                    onClick={() => setPending('resume')}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Resume Team</span>
+                  </button>
+                ) : (
+                  <button
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 transition-colors"
+                    disabled={busy}
+                    onClick={() => setPending('suspend')}
+                  >
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                    <span>Suspend Team</span>
+                  </button>
+                )}
+              </>
             )}
           </div>
         }
@@ -327,27 +334,29 @@ export default function AdminOrganizationDetailPage() {
             </h3>
 
             {/* The team equivalent of the personal plan override on the user page. */}
-            <Field label="Subscription plan (starting a new period)">
-              <select
-                className="admin-select w-full text-sm max-w-sm"
-                value={org.plan?.code ?? ''}
-                disabled={busy || tiers.length === 0}
-                onChange={(e) => void changePlan(e.target.value)}
-              >
-                {org.plan?.code && !tiers.some((t) => t.code === org.plan?.code) && (
-                  <option value={org.plan.code}>{org.plan.code}</option>
-                )}
-                {tiers.map((t) => (
-                  <option key={t.code} value={t.code}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-              <div className="mt-1.5 text-[11px] font-mono text-slate-400 leading-snug">
-                Changes the tier and reseeds the pool with that tier&apos;s allowance. Unused
-                plan credit carries; purchased credit keeps what is left.
-              </div>
-            </Field>
+            {canManageOrg && (
+              <Field label="Subscription plan (starting a new period)">
+                <select
+                  className="admin-select w-full text-sm max-w-sm"
+                  value={org.plan?.code ?? ''}
+                  disabled={busy || tiers.length === 0}
+                  onChange={(e) => void changePlan(e.target.value)}
+                >
+                  {org.plan?.code && !tiers.some((t) => t.code === org.plan?.code) && (
+                    <option value={org.plan.code}>{org.plan.code}</option>
+                  )}
+                  {tiers.map((t) => (
+                    <option key={t.code} value={t.code}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+                <div className="mt-1.5 text-[11px] font-mono text-slate-400 leading-snug">
+                  Changes the tier and reseeds the pool with that tier&apos;s allowance. Unused
+                  plan credit carries; purchased credit keeps what is left.
+                </div>
+              </Field>
+            )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs font-mono">
               <div className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
@@ -401,22 +410,24 @@ export default function AdminOrganizationDetailPage() {
                 <DollarSign className="w-4 h-4 text-emerald-400" />
                 <span>Team Credit Pool</span>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors disabled:opacity-50"
-                  disabled={busy || adjustBusy}
-                  onClick={() => { setAdjustError(''); setAdjust({ kind: 'grant', credits: '', reason: '' }) }}
-                >
-                  Grant Credits
-                </button>
-                <button
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 transition-colors disabled:opacity-50"
-                  disabled={busy || adjustBusy}
-                  onClick={() => { setAdjustError(''); setAdjust({ kind: 'deduct', credits: '', reason: '' }) }}
-                >
-                  Deduct Credits
-                </button>
-              </div>
+              {canManageCredits && (
+                <div className="flex items-center gap-2">
+                  <button
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors disabled:opacity-50"
+                    disabled={busy || adjustBusy}
+                    onClick={() => { setAdjustError(''); setAdjust({ kind: 'grant', credits: '', reason: '' }) }}
+                  >
+                    Grant Credits
+                  </button>
+                  <button
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 transition-colors disabled:opacity-50"
+                    disabled={busy || adjustBusy}
+                    onClick={() => { setAdjustError(''); setAdjust({ kind: 'deduct', credits: '', reason: '' }) }}
+                  >
+                    Deduct Credits
+                  </button>
+                </div>
+              )}
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-mono">
               <div className="p-3 rounded-xl bg-black/40 border border-white/5 space-y-1">
@@ -494,7 +505,7 @@ export default function AdminOrganizationDetailPage() {
                             <Badge tone={statusTone(m.status === 'active' ? 'active' : 'warn')}>
                               {m.status}
                             </Badge>
-                            {m.status === 'active' && m.bucketCredits > 0 && (
+                            {canManageCredits && m.status === 'active' && m.bucketCredits > 0 && (
                               <button
                                 className="px-2 py-1 rounded-md text-[10px] font-mono bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/25 transition-colors disabled:opacity-50"
                                 disabled={busy || adjustBusy}

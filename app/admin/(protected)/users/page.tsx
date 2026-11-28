@@ -41,7 +41,9 @@ const PAYING = [
 ] as const
 
 export default function UsersPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canExport = can('users.export')
+  const canBulkStatus = can('users.delete')
   const [data, setData] = useState<UserList | null>(null)
   const [planCodes, setPlanCodes] = useState<string[]>([])
   const [search, setSearch] = useState('')
@@ -152,19 +154,21 @@ export default function UsersPage() {
         title="User Management"
         subtitle="Search, moderate, inspect developer accounts, and review billing telemetry."
         actions={
-          <button
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-medium text-[var(--text)] bg-white/5 hover:bg-white/10 border border-[var(--border)] transition-colors cursor-pointer disabled:opacity-50"
-            onClick={exportCsv}
-            disabled={exporting}
-            title="Exports the current filter set as CSV"
-          >
-            {exporting ? (
-              <Loader2 size={13} className="animate-spin" />
-            ) : (
-              <Download size={13} />
-            )}
-            <span>{exporting ? 'Exporting…' : 'Export CSV'}</span>
-          </button>
+          canExport ? (
+            <button
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-medium text-[var(--text)] bg-white/5 hover:bg-white/10 border border-[var(--border)] transition-colors cursor-pointer disabled:opacity-50"
+              onClick={exportCsv}
+              disabled={exporting}
+              title="Exports the current filter set as CSV"
+            >
+              {exporting ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Download size={13} />
+              )}
+              <span>{exporting ? 'Exporting…' : 'Export CSV'}</span>
+            </button>
+          ) : undefined
         }
       />
 
@@ -299,7 +303,7 @@ export default function UsersPage() {
       )}
 
       {/* Bulk action toolbar */}
-      {selected.size > 0 && (
+      {canBulkStatus && selected.size > 0 && (
         <div className="p-3 px-4 rounded-xl border border-[rgba(0,255,136,0.25)] bg-[rgba(0,255,136,0.05)] backdrop-blur-md flex items-center justify-between gap-4 flex-wrap shadow-lg">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[var(--green)] animate-pulse" />
@@ -348,14 +352,16 @@ export default function UsersPage() {
             <table className="w-full text-left border-collapse text-sm m-0 border-0 bg-transparent">
               <thead>
                 <tr className="border-b border-[var(--border)] bg-white/[0.03]">
-                  <th className="py-3 px-4 w-10">
-                    <input
-                      type="checkbox"
-                      className="cursor-pointer"
-                      checked={selected.size === visible.length && visible.length > 0}
-                      onChange={toggleAll}
-                    />
-                  </th>
+                  {canBulkStatus && (
+                    <th className="py-3 px-4 w-10">
+                      <input
+                        type="checkbox"
+                        className="cursor-pointer"
+                        checked={selected.size === visible.length && visible.length > 0}
+                        onChange={toggleAll}
+                      />
+                    </th>
+                  )}
                   <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--muted)] uppercase tracking-wider">
                     User Account
                   </th>
@@ -395,14 +401,16 @@ export default function UsersPage() {
                         isSelected ? 'bg-[rgba(0,255,136,0.03)]' : ''
                       }`}
                     >
-                      <td className="py-3 px-4">
-                        <input
-                          type="checkbox"
-                          className="cursor-pointer"
-                          checked={isSelected}
-                          onChange={() => toggle(u.id)}
-                        />
-                      </td>
+                      {canBulkStatus && (
+                        <td className="py-3 px-4">
+                          <input
+                            type="checkbox"
+                            className="cursor-pointer"
+                            checked={isSelected}
+                            onChange={() => toggle(u.id)}
+                          />
+                        </td>
+                      )}
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2.5">
                           <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[rgba(0,255,136,0.15)] to-white/5 border border-[var(--border)] flex items-center justify-center text-xs font-mono font-bold text-[var(--green)] shrink-0">

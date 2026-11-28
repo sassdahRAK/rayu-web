@@ -45,7 +45,10 @@ interface Note {
  * keys; this page is the catalog view, and it owns the global CLI picker order.
  */
 export default function ModelsPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canEditModels = can('models.edit')
+  const canViewProviders = can('providers.view')
+  const canViewPlans = can('plans.view')
   const [models, setModels] = useState<HostedModel[]>([])
   const [providers, setProviders] = useState<Provider[]>([])
   const [settings, setSettings] = useState<AppSettings | null>(null)
@@ -64,24 +67,24 @@ export default function ModelsPage() {
   const reload = useCallback(async (): Promise<HostedModel[]> => {
     const [mRes, pRes, sRes] = await Promise.all([
       apiFetch('/admin/models'),
-      apiFetch('/admin/providers'),
-      apiFetch('/admin/credit-settings'),
+      canViewProviders ? apiFetch('/admin/providers') : Promise.resolve(null),
+      canViewPlans ? apiFetch('/admin/credit-settings') : Promise.resolve(null),
     ])
     let fetched: HostedModel[] = []
     if (mRes.ok) {
       fetched = (await mRes.json()) as HostedModel[]
       setModels(fetched)
-    } else setLoadError(await errorText(mRes))
-    if (pRes.ok) {
-      setProviders((await pRes.json()) as Provider[])
       setLoadError('')
+    } else setLoadError(await errorText(mRes))
+    if (pRes?.ok) {
+      setProviders((await pRes.json()) as Provider[])
     }
-    if (sRes.ok) {
+    if (sRes?.ok) {
       setSettings((await sRes.json()) as AppSettings)
     }
     setLoaded(true)
     return fetched
-  }, [apiFetch])
+  }, [apiFetch, canViewProviders, canViewPlans])
 
   // Compute tier→model from per-model subagentTiers tags. First enabled match wins.
   const subagentTiers: SubagentTierCodes = useMemo(() => {
@@ -267,11 +270,15 @@ export default function ModelsPage() {
           busy={busy}
           tests={tests}
           subagentTiers={subagentTiers}
-          onEdit={(m) => {
-            setEditModel(m)
-            setEditDraft(draftFromModel(m, settings?.baselineCreditsPer1M ?? 1000))
-            setEditEnabled(m.enabled)
-          }}
+          onEdit={
+            canEditModels
+              ? (m) => {
+                  setEditModel(m)
+                  setEditDraft(draftFromModel(m, settings?.baselineCreditsPer1M ?? 1000))
+                  setEditEnabled(m.enabled)
+                }
+              : undefined
+          }
           onTest={(m) => {
             void runTest(`model:${m.code}`, {
               providerId: primaryProviderId(m),
@@ -286,11 +293,11 @@ export default function ModelsPage() {
               routeId: r.id,
             })
           }}
-          onDelete={(m) => setDelModel(m)}
+          onDelete={canEditModels ? (m) => setDelModel(m) : undefined}
         />
       )}
 
-      {models.length > 1 && (
+      {canEditModels && models.length > 1 && (
         <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
           <div className="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-2">
             CLI picker order
