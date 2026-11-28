@@ -1413,6 +1413,11 @@ export interface HostedModel {
   /** Whether tool/function calling may be sent to this model. */
   supportsTools: boolean
   enabled: boolean
+  /** Visibility mode: 'public' (default, plan/PAYG rules) or 'restricted' (assigned users only). */
+  accessMode?: 'public' | 'restricted'
+  /** Active non-expired per-user override counts returned by GET /admin/models. */
+  activeGrantCount?: number
+  activeDenyCount?: number
   /**
    * Ordered failover routes. Older backends omit this; an empty/absent list is
    * synthesized from the legacy providerId/upstreamModelId/cost fields for display.

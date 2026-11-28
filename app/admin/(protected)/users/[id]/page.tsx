@@ -34,6 +34,7 @@ import { UserCreditsPanel } from '@/components/admin/UserCreditsPanel'
 import { UserModelUsagePanel } from '@/components/admin/UserModelUsagePanel'
 import { UserBillingPanel } from '@/components/admin/UserBillingPanel'
 import { UserAccessPanel } from '@/components/admin/UserAccessPanel'
+import { UserModelAccessPanel } from '@/components/admin/UserModelAccessPanel'
 import { UserActivityPanel } from '@/components/admin/UserActivityPanel'
 import {
   CreditAdjustDialog,
@@ -76,6 +77,7 @@ const TABS = [
   { id: 'overview', label: 'Overview' },
   { id: 'credits', label: 'Credits' },
   { id: 'model-usage', label: 'Model Usage' },
+  { id: 'model-access', label: 'Model Assignment' },
   { id: 'billing', label: 'Billing' },
   { id: 'access', label: 'Access' },
   { id: 'activity', label: 'Activity' },
@@ -714,6 +716,10 @@ export default function UserDetailPage() {
       />
 
       {tab === 'model-usage' && <UserModelUsagePanel userId={Number(id)} />}
+
+      {tab === 'model-access' && (
+        <UserModelAccessPanel userId={Number(id)} onChanged={() => void load()} />
+      )}
 
       {tab === 'access' && access && (
         <UserAccessPanel

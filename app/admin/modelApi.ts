@@ -37,6 +37,7 @@ function body(input: ModelPayloadInput) {
     supportsReasoning: draft.supportsReasoning,
     supportsImage: draft.supportsImage,
     supportsTools: draft.supportsTools,
+    accessMode: draft.accessMode ?? 'public',
     subagentTiers: draft.subagentTiers.length > 0 ? draft.subagentTiers : null,
     enabled,
   }
