@@ -298,6 +298,12 @@ export default function DownloadPage() {
 
   /** Copy the visible command, then explain what to do with it. */
   function startInstall() {
+    // Studio's command runs inside an existing CLI/VS Code session, so there is
+    // no installer to walk through: just copy it.
+    if (product === "studio") {
+      void copy(command, installKey);
+      return;
+    }
     void copy(command, installKey).then((ok) => {
       setTerminalOpen(true);
       setTerminalCopied(ok);
