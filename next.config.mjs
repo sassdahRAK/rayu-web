@@ -7,6 +7,12 @@ const nextConfig = {
     cpus: 1,
     proxyClientMaxBodySize: '64kb',
     webpackMemoryOptimizations: true,
+    // Dynamic routes (every console page is `force-dynamic`) are NOT cached in
+    // the browser's Router Cache by default since Next 15: `staleTimes.dynamic`
+    // defaults to 0, so re-visiting a sidebar section you just left re-renders
+    // from the server. 30s makes a fast tab round-trip an in-memory hit while a
+    // refresh or an explicit router.refresh() still goes to the server.
+    staleTimes: { dynamic: 30 },
   },
   outputFileTracingIncludes: {
     '/install': ['./public/install.sh', './public/install.ps1'],

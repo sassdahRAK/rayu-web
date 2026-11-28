@@ -4,7 +4,7 @@ import path from 'node:path'
 // cannot pass against a copy of the policy that the build does not use.
 const cachePolicy = require('../cachePolicy.js')
 
-const { PUBLIC_HTML_CACHE_CONTROL, PRIVATE_CACHE_CONTROL, cacheControlFor } = cachePolicy
+const { PUBLIC_HTML_CACHE_CONTROL, PRIVATE_CACHE_CONTROL, CONSOLE_CACHE_CONTROL, cacheControlFor } = cachePolicy
 const { buildCacheHeaderRoutes } = cachePolicy
 
 /**
@@ -48,13 +48,9 @@ describe('Cache-Control policy', () => {
 
     it('gives per-user and session-bearing routes an explicit private policy', () => {
       const paths = [
-        '/dashboard',
-        '/dashboard/plan',
-        '/dashboard/team/demo/invite/token',
         '/admin',
         '/admin/plans',
         '/admin/sign-in',
-        '/miniapp',
         '/sign-in',
         '/sign-up',
         '/cli-login',
@@ -72,6 +68,21 @@ describe('Cache-Control policy', () => {
       }
     })
 
+    it('gives the console trees a bfcache-friendly private policy', () => {
+      // Same privacy as tier 2, but not `no-store`: that directive also evicts
+      // the page from Chrome's back/forward cache.
+      const paths = [
+        '/dashboard',
+        '/dashboard/plan',
+        '/dashboard/team/demo/invite/token',
+        '/miniapp',
+      ]
+      for (const pathname of paths) {
+        expect({ pathname, policy: cacheControlFor(pathname, 'rayucode.com') })
+          .toEqual({ pathname, policy: CONSOLE_CACHE_CONTROL })
+      }
+    })
+
     it('never shares public HTML on the admin domain', () => {
       // The admin host rewrites `/plans` to `/admin/plans`, but headers() sees
       // the original path. Without the host guards `/plans` would be public here.
@@ -79,6 +90,11 @@ describe('Cache-Control policy', () => {
       expect(cacheControlFor('/', 'admin.rayucode.com')).toBe(PRIVATE_CACHE_CONTROL)
       expect(cacheControlFor('/download', 'admin.rayucode.com')).toBe(PRIVATE_CACHE_CONTROL)
       expect(cacheControlFor('/admin/sign-in', 'admin.rayucode.com')).toBe(PRIVATE_CACHE_CONTROL)
+      // The console tier is guarded by PUBLIC_HOST too, so the admin host's
+      // catch-all still wins for these paths.
+      expect(cacheControlFor('/dashboard', 'admin.rayucode.com')).toBe(PRIVATE_CACHE_CONTROL)
+      expect(cacheControlFor('/dashboard/plan', 'admin.rayucode.com')).toBe(PRIVATE_CACHE_CONTROL)
+      expect(cacheControlFor('/miniapp', 'admin.rayucode.com')).toBe(PRIVATE_CACHE_CONTROL)
       // Hashed assets are excluded from the admin catch-all so they keep their
       // immutable caching from Next's static handler.
       expect(cacheControlFor('/_next/static/chunk.js', 'admin.rayucode.com')).toBeUndefined()
@@ -123,6 +139,14 @@ describe('Cache-Control policy', () => {
         expect({ source, policy: cacheControlFor(sample, 'admin.rayucode.com') })
           .toEqual({ source, policy: PRIVATE_CACHE_CONTROL })
       }
+      for (const source of cachePolicy.CONSOLE_SOURCES) {
+        const sample = source.replace('/:path*', '/sample')
+        const policy = cacheControlFor(sample, 'rayucode.com')
+        expect({ source, policy }).toEqual({ source, policy: CONSOLE_CACHE_CONTROL })
+        // The admin host catch-all is `no-store` and must keep winning here.
+        expect({ source, policy: cacheControlFor(sample, 'admin.rayucode.com') })
+          .toEqual({ source, policy: PRIVATE_CACHE_CONTROL })
+      }
     })
   })
 
@@ -161,7 +185,11 @@ describe('Cache-Control policy', () => {
       const uncovered = appRoutes().filter((route) => {
         if (SELF_MANAGED.has(route)) return false
         const policy = cacheControlFor(route, 'rayucode.com')
-        return policy !== PUBLIC_HTML_CACHE_CONTROL && policy !== PRIVATE_CACHE_CONTROL
+        return (
+          policy !== PUBLIC_HTML_CACHE_CONTROL &&
+          policy !== PRIVATE_CACHE_CONTROL &&
+          policy !== CONSOLE_CACHE_CONTROL
+        )
       })
       expect(uncovered).toEqual([])
     })
