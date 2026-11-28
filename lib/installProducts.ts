@@ -57,6 +57,8 @@ interface ProductBase {
 export interface DesktopProduct extends ProductBase {
   id: "desktop";
   osDependent: true;
+  /** Desktop release version, shown as a chip next to the OS picker. */
+  version: string;
   releasesUrl: string;
   byOs: Record<InstallOs, DesktopInstallOption>;
 }
@@ -112,6 +114,7 @@ const desktop: DesktopProduct = {
   platforms: "macOS · Linux · Windows",
   icon: "desktop",
   osDependent: true,
+  version: "1.0.0",
   releasesUrl: DESKTOP_RELEASES_URL,
   byOs: {
     macos: getDesktopInstallOption("macos"),

@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import {
+  ChevronRight,
   CodeXml,
+  Copy,
   ExternalLink,
   Globe,
   History,
@@ -12,12 +14,15 @@ import {
   SquareTerminal,
 } from "lucide-react";
 import Glyph from "../_home/Glyph";
+import GuidedTerminal from "./GuidedTerminal";
 import InstallVideoAnimation from "./InstallVideoAnimation";
 import VSCodeVideoAnimation from "./VSCodeVideoAnimation";
 import s from "./download.module.css";
 import {
+  CLI_CHANNEL_META,
   resolveInitialCliChannel,
   type CliChannel,
+  type CliChannelMeta,
 } from "@/lib/cliInstallers";
 import {
   INSTALL_OS_LABEL,
@@ -26,7 +31,6 @@ import {
 } from "@/lib/installOs";
 import {
   PRODUCTS,
-  PRODUCT_ORDER,
   installCommandFor,
   promptFor,
   shellLabel,
@@ -35,19 +39,37 @@ import {
 import { useInstallOs } from "@/lib/useInstallOs";
 
 /**
- * /download — every Rayu surface on one page.
+ * /download, one product at a time.
  *
- * Desktop app, CLI (v3 Rust and legacy v2 Node) and the VS Code extension all
- * ship an OS-specific install command, so the page detects the visitor's OS and
- * pre-selects that tab. The manual switcher always wins and is remembered in
- * localStorage (`lib/useInstallOs.ts`). Studio needs no install at all and is
- * shown as its own surface.
+ * A rail picks the surface, the card on the right shows exactly one install
+ * command for the visitor's OS, and the Install button copies that command and
+ * opens a dialog explaining what to type in a real terminal. The page never
+ * claims to install anything itself: browsers cannot run local commands.
  *
  * Commands are never written here: they come from `lib/installProducts.ts`,
  * which delegates to `lib/cliInstallers.ts` and `lib/desktopInstallers.ts`.
  */
 
-/** Roving-tabindex keyboard handling shared by every tablist on the page. */
+/** Rail order: the CLI is the recommended surface, so it leads. */
+const RAIL_ORDER: ProductId[] = ["cli", "desktop", "vscode", "studio"];
+
+/** Rail labels, short enough to stay on one line on narrow screens. */
+const RAIL_LABEL: Record<ProductId, string> = {
+  cli: "CLI / Terminal",
+  desktop: "Desktop App",
+  vscode: "VS Code extension",
+  studio: "Website",
+};
+
+/** Mono sub-line under the card title. */
+const CARD_SUB: Record<ProductId, string> = {
+  cli: "Install via CLI / Terminal",
+  desktop: "Install via CLI / Terminal",
+  vscode: "Install from the Marketplace or a terminal",
+  studio: "Runs in your browser, nothing to install",
+};
+
+/** Roving-tabindex keyboard handling shared by every list on the page. */
 function handleTabKeyDown<T extends string>(
   e: KeyboardEvent<HTMLElement>,
   items: readonly T[],
@@ -57,10 +79,15 @@ function handleTabKeyDown<T extends string>(
 ) {
   const idx = items.indexOf(current);
   let nextIdx = -1;
-  if (e.key === "ArrowRight") nextIdx = (idx + 1) % items.length;
-  else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + items.length) % items.length;
-  else if (e.key === "Home") nextIdx = 0;
-  else if (e.key === "End") nextIdx = items.length - 1;
+  if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+    nextIdx = (idx + 1) % items.length;
+  } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+    nextIdx = (idx - 1 + items.length) % items.length;
+  } else if (e.key === "Home") {
+    nextIdx = 0;
+  } else if (e.key === "End") {
+    nextIdx = items.length - 1;
+  }
   if (nextIdx === -1) return;
   e.preventDefault();
   const next = items[nextIdx];
@@ -68,7 +95,7 @@ function handleTabKeyDown<T extends string>(
   document.getElementById(`${idPrefix}${next}`)?.focus();
 }
 
-/** Icon per product, kept outside the page so the switcher stays declarative. */
+/** Icon per product, kept outside the page so the rail stays declarative. */
 function ProductGlyph({ id, size = 20 }: { id: ProductId; size?: number }) {
   switch (id) {
     case "desktop":
@@ -80,6 +107,61 @@ function ProductGlyph({ id, size = 20 }: { id: ProductId; size?: number }) {
     case "studio":
       return <Globe size={size} strokeWidth={1.6} aria-hidden="true" />;
   }
+}
+
+/** Inline OS marks for the picker; decorative, so each one is aria-hidden. */
+function OsIcon({ id }: { id: InstallOs }) {
+  switch (id) {
+    case "windows":
+      return (
+        <svg
+          width={18}
+          height={18}
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M3 5.6 11 4.5v7H3zM12 4.4 21 3.2v8.3h-9zM3 12.6h8v7L3 18.5zM12 12.6h9v8.3l-9-1.2z" />
+        </svg>
+      );
+    case "macos":
+      return (
+        <svg
+          width={18}
+          height={18}
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M12.15 6.9c-.95 0-2.42-1.08-3.96-1.04-2.04.03-3.91 1.18-4.96 3.01-2.12 3.68-.55 9.1 1.52 12.09 1.01 1.45 2.21 3.09 3.79 3.04 1.52-.07 2.09-.99 3.94-.99 1.83 0 2.35.99 3.96.95 1.64-.03 2.68-1.48 3.68-2.95 1.16-1.69 1.64-3.33 1.66-3.42-.04-.01-3.18-1.22-3.22-4.86-.03-3.04 2.48-4.49 2.6-4.56-1.43-2.09-3.62-2.32-4.39-2.38-2-.16-3.68 1.09-4.61 1.09Zm3.38-3.07c.84-1.01 1.4-2.43 1.25-3.83-1.21.05-2.66.81-3.53 1.82-.78.9-1.45 2.34-1.27 3.71 1.34.11 2.72-.69 3.56-1.7Z" />
+        </svg>
+      );
+    case "linux":
+      return (
+        <svg
+          width={18}
+          height={18}
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path d="M12 2.4a3 3 0 0 0-3 3c0 .8.2 1.4.5 2-1.3 1.8-2.7 4-3.1 6-.3 1.5 0 2.6.9 3.3-.8.5-1.3 1.2-1.3 1.9 0 1.4 2.3 2.4 5 2.4h2c2.7 0 5-1 5-2.4 0-.7-.5-1.4-1.3-1.9.9-.7 1.2-1.8.9-3.3-.4-2-1.8-4.2-3.1-6 .3-.6.5-1.2.5-2a3 3 0 0 0-3-3Z" />
+          <path d="M9.1 19.3c-.6.4-.9 1-.9 1.6 0 .9 1.7 1.6 3.8 1.6s3.8-.7 3.8-1.6c0-.6-.3-1.2-.9-1.6-.7.4-1.8.6-2.9.6s-2.2-.2-2.9-.6Z" />
+        </svg>
+      );
+  }
+}
+
+/** Short OS tag shown next to the icon inside the picker. */
+const OS_SHORT: Record<InstallOs, string> = {
+  macos: "mac",
+  linux: "Linux",
+  windows: "win",
+};
+
+/** "v3 · Rust" -> "v3"; "Legacy · Node v2" -> "Legacy". */
+function channelName(meta: CliChannelMeta): string {
+  return meta.shortLabel.split("·")[0].trim();
 }
 
 /** Last-resort clipboard write for insecure contexts (plain http, older Safari). */
@@ -105,13 +187,13 @@ function fallbackCopy(text: string): boolean {
 export default function DownloadPage() {
   const { os, setOs } = useInstallOs();
 
-  // Product panel shown. CLI opens first: it is the recommended surface and it
-  // demonstrates the OS detection the visitor came for.
-  const [product, setProduct] = useState<ProductId>("cli");
+  // Desktop leads: it is the least technical surface to install.
+  const [product, setProduct] = useState<ProductId>("desktop");
   const [channel, setChannel] = useState<CliChannel>("v3");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [terminalOpen, setTerminalOpen] = useState(false);
+  const [terminalCopied, setTerminalCopied] = useState(false);
 
-  const panelRef = useRef<HTMLElement | null>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Commands need a concrete OS before detection lands; macOS is the documented
@@ -119,12 +201,16 @@ export default function DownloadPage() {
   const currentOs: InstallOs = os === "unknown" ? "macos" : os;
   const prompt = promptFor(currentOs);
 
+  const active = PRODUCTS[product];
+  const command = installCommandFor(product, currentOs, channel);
+  const installKey = `install-${product}-${currentOs}-${channel}`;
+
   // Deep links: #desktop / #cli / #vscode / #studio, plus the legacy aliases
   // (#legacy, ?version=legacy) that open the CLI on the legacy channel.
   useEffect(() => {
     const apply = () => {
       const hash = window.location.hash.replace(/^#/, "").trim().toLowerCase();
-      if ((PRODUCT_ORDER as readonly string[]).includes(hash)) {
+      if ((RAIL_ORDER as readonly string[]).includes(hash)) {
         setProduct(hash as ProductId);
         setCopiedKey(null);
       }
@@ -145,7 +231,8 @@ export default function DownloadPage() {
     [],
   );
 
-  const copy = useCallback(async (text: string, key: string) => {
+  /** Copy helper: resolves to whether the command actually reached the clipboard. */
+  const copy = useCallback(async (text: string, key: string): Promise<boolean> => {
     let ok = false;
     try {
       if (navigator.clipboard?.writeText) {
@@ -157,46 +244,43 @@ export default function DownloadPage() {
       ok = false;
     }
     if (!ok) ok = fallbackCopy(text);
-    if (!ok) return;
+    if (!ok) return false;
 
     if (copyTimer.current) clearTimeout(copyTimer.current);
     setCopiedKey(key);
     copyTimer.current = setTimeout(() => setCopiedKey(null), 2200);
+    return true;
   }, []);
 
-  const revealPanel = useCallback(() => {
-    // Wait for the panel to re-render (product switch changes its height) before
-    // measuring where to scroll.
-    requestAnimationFrame(() => {
-      const el = panelRef.current;
-      if (!el) return;
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-    });
+  const goToProduct = useCallback((next: ProductId) => {
+    setProduct(next);
+    setCopiedKey(null);
+    setTerminalOpen(false);
+    try {
+      window.history.replaceState(null, "", `${window.location.pathname}#${next}`);
+    } catch {
+      // replaceState is blocked in some embedded webviews; the rail still changes.
+    }
   }, []);
-
-  const goToProduct = useCallback(
-    (next: ProductId) => {
-      setProduct(next);
-      setCopiedKey(null);
-      try {
-        window.history.replaceState(null, "", `${window.location.pathname}#${next}`);
-      } catch {
-        // replaceState is blocked in some embedded webviews; the tab still changes.
-      }
-      revealPanel();
-    },
-    [revealPanel],
-  );
 
   function selectOs(next: InstallOs) {
     setOs(next);
     setCopiedKey(null);
+    setTerminalOpen(false);
   }
 
   function selectChannel(next: CliChannel) {
     setChannel(next);
     setCopiedKey(null);
+    setTerminalOpen(false);
+  }
+
+  /** Copy the visible command, then explain what to do with it. */
+  function startInstall() {
+    void copy(command, installKey).then((ok) => {
+      setTerminalOpen(true);
+      setTerminalCopied(ok);
+    });
   }
 
   /** Terminal command row with its own Copy button and prompt character. */
@@ -218,62 +302,17 @@ export default function DownloadPage() {
     </span>
   );
 
-  /** OS segmented control, reused by the detection card and every OS product. */
-  function osSeg(scope: string, label: string, panelId?: string) {
-    return (
-      <div className={s.seg} role="tablist" aria-label={label}>
-        {INSTALL_OS_ORDER.map((osId) => (
-          <button
-            key={osId}
-            type="button"
-            role="tab"
-            id={`${scope}-os-${osId}`}
-            aria-selected={currentOs === osId}
-            aria-controls={panelId}
-            tabIndex={currentOs === osId ? 0 : -1}
-            onKeyDown={(e) =>
-              handleTabKeyDown(e, INSTALL_OS_ORDER, currentOs, selectOs, `${scope}-os-`)
-            }
-            onClick={() => selectOs(osId)}
-          >
-            {INSTALL_OS_LABEL[osId]}
-          </button>
-        ))}
-      </div>
-    );
-  }
-
   function renderDesktop() {
     const p = PRODUCTS.desktop;
     const opt = p.byOs[currentOs];
     return (
       <>
-        <p className={s.blockBody}>{p.blurb}</p>
-
-        <div className={s.controls}>
-          <div className={s.controlGroup}>
-            <span className={s.controlLabel}>Platform</span>
-            {osSeg("desktop", "Desktop operating system", "desktop-cmd")}
-          </div>
-        </div>
-
-        <div id="desktop-cmd" role="tabpanel" aria-labelledby={`desktop-os-${currentOs}`}>
-          {cmdBox(
-            opt.cmd,
-            `desktop-${opt.os}`,
-            `Copy RayuCode Desktop ${opt.label} install command`,
-          )}
-
-          <div className={s.meta}>
-            <span className="small">
-              <span className={s.dotOk} aria-hidden="true" />
-              {opt.note}
-            </span>
-            <a className="small" href={opt.scriptPath}>
-              Read {opt.scriptLabel} first
-            </a>
-          </div>
-        </div>
+        <p className={s.note}>
+          {opt.note}{" "}
+          <a className={s.inlineLink} href={opt.scriptPath}>
+            Read {opt.scriptLabel} first
+          </a>
+        </p>
 
         <div className={s.actions}>
           <a
@@ -286,15 +325,20 @@ export default function DownloadPage() {
           </a>
         </div>
 
-        <p className={`small ${s.extras}`}>
-          <span className={s.extrasKey}>{opt.label} packages</span> {opt.formats}.{" "}
-          <span className={s.extrasKey}>Uninstall</span>{" "}
-          {currentOs === "windows" ? (
-            opt.uninstallCmd
-          ) : (
-            <code>{opt.uninstallCmd}</code>
-          )}
-        </p>
+        <details className={s.details}>
+          <summary>Uninstall</summary>
+          <div className={s.detailsBody}>
+            {currentOs === "windows" ? (
+              <code>{opt.uninstallCmd}</code>
+            ) : (
+              cmdBox(
+                opt.uninstallCmd,
+                `desktop-uninstall-${opt.os}`,
+                `Copy the RayuCode Desktop ${opt.label} uninstall command`,
+              )
+            )}
+          </div>
+        </details>
       </>
     );
   }
@@ -307,52 +351,6 @@ export default function DownloadPage() {
 
     return (
       <>
-        <p className={s.blockBody}>{p.blurb}</p>
-
-        <div className={s.controls}>
-          <div className={s.controlGroup}>
-            <span className={s.controlLabel}>Platform</span>
-            {osSeg("cli", "CLI operating system", "cli-cmd")}
-          </div>
-          <div className={s.controlGroup}>
-            <span className={s.controlLabel}>Version</span>
-            <div className={s.channelSeg} role="tablist" aria-label="CLI version">
-              {(["v3", "legacy"] as const).map((ch) => (
-                <button
-                  key={ch}
-                  type="button"
-                  role="tab"
-                  id={`cli-channel-${ch}`}
-                  aria-selected={channel === ch}
-                  aria-controls="cli-cmd"
-                  tabIndex={channel === ch ? 0 : -1}
-                  onKeyDown={(e) =>
-                    handleTabKeyDown(
-                      e,
-                      ["v3", "legacy"] as const,
-                      channel,
-                      selectChannel,
-                      "cli-channel-",
-                    )
-                  }
-                  onClick={() => selectChannel(ch)}
-                >
-                  <span>{p.channels[ch].meta.shortLabel}</span>
-                  <span
-                    className={
-                      ch === "legacy"
-                        ? `${s.channelPill} ${s.channelPillLegacy}`
-                        : s.channelPill
-                    }
-                  >
-                    {p.channels[ch].meta.badge}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
         {legacy && (
           <div className={s.legacyBanner} role="note">
             <div className={s.legacyBannerTop}>
@@ -372,127 +370,69 @@ export default function DownloadPage() {
           </div>
         )}
 
-        <div id="cli-cmd" role="tabpanel" aria-labelledby={`cli-os-${currentOs}`}>
-          {cmdBox(
-            opt.cmd,
-            `cli-${channel}-${opt.os}`,
-            `Copy ${entry.meta.label} ${opt.label} install command`,
-          )}
+        <p className={s.note}>
+          {opt.note}{" "}
+          <a className={s.inlineLink} href={opt.scriptPath}>
+            Read {opt.scriptLabel} first
+          </a>
+        </p>
 
-          <div className={s.meta}>
-            <span className="small">
-              <span className={s.dotOk} aria-hidden="true" />
-              {opt.note}
-            </span>
-            <a className="small" href={opt.scriptPath}>
-              Read {opt.scriptLabel} first
-            </a>
-          </div>
-
-          {legacy ? (
-            <details className={s.legacyDetails}>
-              <summary>Legacy npm install &amp; uninstall options</summary>
-              <div className={s.legacyDetailsBody}>
-                <div>
-                  <span className={s.legacySubLabel}>
-                    Alternative: install legacy via npm (Node &ge; 18)
-                  </span>
-                  {cmdBox(
-                    entry.meta.npmFallbackCmd ?? "",
-                    "legacy-npm",
-                    "Copy legacy npm install command",
-                  )}
-                </div>
-                <div>
-                  <span className={s.legacySubLabel}>
-                    Uninstall legacy / rayu-legacy ({opt.label})
-                  </span>
-                  {cmdBox(
-                    opt.uninstallCmd,
-                    `legacy-uninstall-${opt.os}`,
-                    `Copy legacy ${opt.label} uninstall command`,
-                  )}
-                </div>
+        <details className={s.details}>
+          <summary>Update &amp; uninstall</summary>
+          <div className={s.detailsBody}>
+            {legacy ? (
+              <div>
+                <span className={s.detailsLabel}>
+                  Alternative: install legacy via npm (Node ≥ 18)
+                </span>
+                {cmdBox(
+                  entry.meta.npmFallbackCmd ?? "",
+                  "legacy-npm",
+                  "Copy the legacy npm install command",
+                )}
               </div>
-            </details>
-          ) : (
-            <details className={s.legacyDetails}>
-              <summary>Update &amp; uninstall</summary>
-              <div className={s.legacyDetailsBody}>
-                <div>
-                  <span className={s.legacySubLabel}>
-                    Update to the latest v3 release
-                  </span>
-                  {cmdBox(
-                    "rayu update",
-                    "cli-update",
-                    "Copy the Rayu CLI update command",
-                  )}
-                </div>
-                <div>
-                  <span className={s.legacySubLabel}>
-                    Uninstall ({opt.label}) — installed binaries only, your data
-                    stays in ~/.rayu
-                  </span>
-                  {cmdBox(
-                    opt.uninstallCmd,
-                    `uninstall-${opt.os}`,
-                    `Copy Rayu CLI ${opt.label} uninstall command`,
-                  )}
-                </div>
+            ) : (
+              <div>
+                <span className={s.detailsLabel}>Update to the latest v3 release</span>
+                {cmdBox(
+                  "rayu update",
+                  "cli-update",
+                  "Copy the Rayu CLI update command",
+                )}
               </div>
-            </details>
-          )}
-        </div>
-
-        <div className={s.walk}>
-          <div className={s.walkHead}>
-            <span className={s.walkTitle}>
-              <Sparkles size={14} aria-hidden="true" />
-              Interactive terminal walkthrough
-            </span>
-            <span className="small">
-              {entry.meta.shortLabel} · {opt.label}
-            </span>
+            )}
+            <div>
+              <span className={s.detailsLabel}>
+                Uninstall ({opt.label}), then remove {opt.installDir} if you want
+                your data gone too
+              </span>
+              {cmdBox(
+                opt.uninstallCmd,
+                `uninstall-${channel}-${opt.os}`,
+                `Copy the ${entry.meta.label} ${opt.label} uninstall command`,
+              )}
+            </div>
           </div>
-          <InstallVideoAnimation os={currentOs} channel={channel} onSelectOs={setOs} />
-        </div>
+        </details>
 
         <p className={`small ${s.cardFooterNote}`}>
+          Then open a new terminal and run <code>rayu</code>.{" "}
           {legacy ? (
-            <>
-              Then open a new terminal and run <code>rayu</code>. Direct legacy
-              scripts:{" "}
-              <a className={s.inlineLink} href="/install-rayu-legacy.sh">
-                install-rayu-legacy.sh
-              </a>{" "}
-              (macOS/Linux) ·{" "}
-              <a className={s.inlineLink} href="/install-rayu-legacy.ps1">
-                install-rayu-legacy.ps1
-              </a>{" "}
-              (Windows).{" "}
-              <button
-                type="button"
-                className={s.legacySwitchBtn}
-                onClick={() => selectChannel("v3")}
-              >
-                Switch to v3 (Rust) →
-              </button>
-            </>
+            <button
+              type="button"
+              className={s.legacySwitchBtn}
+              onClick={() => selectChannel("v3")}
+            >
+              Switch to v3 (Rust) →
+            </button>
           ) : (
-            <>
-              Then open a new terminal and run <code>rayu</code>. Already using the
-              older Node CLI? <code>rayu update</code> upgrades to v3, renames the
-              old binary to <code>rayu-legacy</code>, and asks whether to remove
-              it.{" "}
-              <button
-                type="button"
-                className={s.legacySwitchBtn}
-                onClick={() => selectChannel("legacy")}
-              >
-                Need the legacy Node v2 installer?
-              </button>
-            </>
+            <button
+              type="button"
+              className={s.legacySwitchBtn}
+              onClick={() => selectChannel("legacy")}
+            >
+              Need the legacy Node v2 installer?
+            </button>
           )}
         </p>
       </>
@@ -503,8 +443,6 @@ export default function DownloadPage() {
     const p = PRODUCTS.vscode;
     return (
       <>
-        <p className={s.blockBody}>{p.blurb}</p>
-
         <div className={s.actions}>
           <a className="hbtn hbtn-primary" href={p.protocolUrl}>
             Install in VS Code <Glyph />
@@ -520,25 +458,8 @@ export default function DownloadPage() {
         </div>
 
         <p className={`small ${s.orLine}`}>
-          Opens VS Code with the install prompt ready. Or from a terminal in{" "}
-          {INSTALL_OS_LABEL[currentOs]} ({shellLabel(currentOs)}):
-        </p>
-
-        {cmdBox(p.installCommand, "vscode-cli", "Copy VS Code install command")}
-
-        <div className={s.walk}>
-          <div className={s.walkHead}>
-            <span className={s.walkTitle}>
-              <Sparkles size={14} aria-hidden="true" />
-              Interactive VS Code walkthrough
-            </span>
-            <span className="small">Marketplace &amp; in-editor demo</span>
-          </div>
-          <VSCodeVideoAnimation />
-        </div>
-
-        <p className={`small ${s.cardFooterNote}`}>
-          The extension signs in separately from the CLI. See the{" "}
+          Or run the command above in {INSTALL_OS_LABEL[currentOs]} (
+          {shellLabel(currentOs)}). Full walkthrough in the{" "}
           <Link className={s.inlineLink} href={p.docsPath}>
             extension guide
           </Link>
@@ -552,11 +473,6 @@ export default function DownloadPage() {
     const p = PRODUCTS.studio;
     return (
       <>
-        <p className={`t-md ${s.studioLead}`}>
-          Runs in your browser. Nothing to install.
-        </p>
-        <p className={s.blockBody}>{p.blurb}</p>
-
         <div className={s.actions}>
           <a
             className="hbtn hbtn-primary"
@@ -567,21 +483,6 @@ export default function DownloadPage() {
             Open Rayu Studio <ExternalLink size={14} aria-hidden="true" />
           </a>
         </div>
-
-        <p className={`small ${s.orLine}`}>
-          Then, inside a Rayu session you already have running:
-        </p>
-
-        {cmdBox(
-          p.webBridgeCommand,
-          "studio-bridge",
-          "Copy the /web-bridge command",
-          "› ",
-        )}
-
-        <p className={`small ${s.bridgeNote}`}>
-          Run this inside a CLI or VS Code session to connect it to Studio.
-        </p>
 
         <ul className={s.facts}>
           {p.facts.map((fact) => (
@@ -594,149 +495,197 @@ export default function DownloadPage() {
     );
   }
 
-  const active = PRODUCTS[product];
+  /** Small caption on the right of the walkthrough heading. */
+  function demoCaption(): string {
+    switch (product) {
+      case "desktop":
+        return `${INSTALL_OS_LABEL[currentOs]} · v${PRODUCTS.desktop.version}`;
+      case "cli":
+        return `${PRODUCTS.cli.channels[channel].meta.shortLabel} · ${INSTALL_OS_LABEL[currentOs]}`;
+      case "vscode":
+        return "Marketplace and in-editor demo";
+      case "studio":
+        return "Browser, no install";
+    }
+  }
 
   return (
     <main className={s.page}>
       <div className="c">
-        {/* ── Hero ────────────────────────────────────────────────── */}
-        <header className={s.hero}>
-          <div className={s.heroCopy}>
-            <span className="label">
-              <Glyph />
-              Install
-            </span>
-            <h1 className="d-lg">
-              Every Rayu surface, <em className="s">one</em> install away.
-            </h1>
-            <p className="lead">
-              The desktop app, the CLI and the VS Code extension on macOS, Linux
-              and Windows, plus Rayu Studio in the browser. Pick a surface below:
-              the commands follow the OS you are on.
-            </p>
-          </div>
-        </header>
-
-        {/* ── Sticky product switcher ─────────────────────────────── */}
-        <div className={s.switcher}>
-          <div className={s.switcherInner} role="tablist" aria-label="Rayu products">
-            {PRODUCT_ORDER.map((id) => {
-              const p = PRODUCTS[id];
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  id={`product-tab-${id}`}
-                  aria-selected={product === id}
-                  aria-controls="install-panel"
-                  tabIndex={product === id ? 0 : -1}
-                  className={s.switchBtn}
-                  onKeyDown={(e) =>
-                    handleTabKeyDown(
-                      e,
-                      PRODUCT_ORDER,
-                      product,
-                      goToProduct,
-                      "product-tab-",
-                    )
-                  }
-                  onClick={() => goToProduct(id)}
-                >
-                  <span className={s.switchIcon} aria-hidden="true">
-                    <ProductGlyph id={id} size={17} />
-                  </span>
-                  <span className={s.switchText}>
-                    <span className={s.switchName}>{p.name}</span>
-                    <span className={s.switchSub}>{p.shortLabel}</span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        {/* ── Compact head ────────────────────────────────────────── */}
+        <div className={s.pageHead}>
+          <span className="label">
+            <Glyph />
+            Install
+          </span>
+          <h1 className="d-sm">Install Rayu</h1>
+          <p className="small">
+            Pick a surface, copy one command, and it installs on macOS, Linux or
+            Windows.
+          </p>
         </div>
 
-        {/* ── The selected product ────────────────────────────────── */}
-        <section
-          ref={panelRef}
-          key={product}
-          id="install-panel"
-          className={s.panel}
-          role="tabpanel"
-          aria-labelledby={`product-tab-${product}`}
-        >
-          <div className={s.panelHead}>
-            <span className={s.icon} aria-hidden="true">
-              <ProductGlyph id={product} />
-            </span>
-            <div className={s.panelTitleText}>
-              <h2 className="t-md">{active.name}</h2>
-              <p className={s.eyebrow}>{active.eyebrow}</p>
+        {/* ── Rail + install card ─────────────────────────────────── */}
+        <div className={s.installer}>
+          <nav
+            className={s.rail}
+            role="tablist"
+            aria-orientation="vertical"
+            aria-label="Rayu products"
+          >
+            {RAIL_ORDER.map((id) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`product-tab-${id}`}
+                aria-selected={product === id}
+                aria-controls="install-panel"
+                tabIndex={product === id ? 0 : -1}
+                className={s.railItem}
+                onKeyDown={(e) =>
+                  handleTabKeyDown(e, RAIL_ORDER, product, goToProduct, "product-tab-")
+                }
+                onClick={() => goToProduct(id)}
+              >
+                <span className={s.railIcon} aria-hidden="true">
+                  <ProductGlyph id={id} size={18} />
+                </span>
+                <span className={s.railLabel}>{RAIL_LABEL[id]}</span>
+                <span className={s.railChevron} aria-hidden="true">
+                  <ChevronRight size={15} />
+                </span>
+              </button>
+            ))}
+          </nav>
+
+          <section
+            key={product}
+            id="install-panel"
+            className={s.card}
+            role="tabpanel"
+            aria-labelledby={`product-tab-${product}`}
+          >
+            <div className={s.cardHead}>
+              <span className={s.cardIcon} aria-hidden="true">
+                <ProductGlyph id={product} size={22} />
+              </span>
+              <div className={s.cardTitles}>
+                <h2>{active.name}</h2>
+                <p className={s.cardSub}>{CARD_SUB[product]}</p>
+              </div>
+
+              <div className={s.cardControls}>
+                {product === "cli" ? (
+                  <label className={s.versionControl}>
+                    <span className="sr-only">Version</span>
+                    <select
+                      className={s.versionSelect}
+                      value={channel}
+                      onChange={(e) => selectChannel(e.target.value as CliChannel)}
+                    >
+                      {(["v3", "legacy"] as const).map((ch) => (
+                        <option key={ch} value={ch}>
+                          {channelName(CLI_CHANNEL_META[ch])} ·{" "}
+                          {CLI_CHANNEL_META[ch].version}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <span className={s.versionChip}>
+                    {product === "desktop"
+                      ? PRODUCTS.desktop.version
+                      : product === "vscode"
+                        ? "Marketplace"
+                        : "Browser"}
+                  </span>
+                )}
+
+                <div className={s.osPicker} role="group" aria-label="Operating system">
+                  {INSTALL_OS_ORDER.map((osId) => (
+                    <button
+                      key={osId}
+                      type="button"
+                      aria-pressed={currentOs === osId}
+                      aria-label={INSTALL_OS_LABEL[osId]}
+                      title={INSTALL_OS_LABEL[osId]}
+                      onClick={() => selectOs(osId)}
+                    >
+                      <OsIcon id={osId} />
+                      <span className={s.osLabel}>{OS_SHORT[osId]}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-            {active.badge && <span className="tag g">{active.badge}</span>}
-            {product === "vscode" && (
-              <span className="tag">{PRODUCTS.vscode.requirement}</span>
-            )}
-          </div>
 
-          {product === "desktop" && renderDesktop()}
-          {product === "cli" && renderCli()}
-          {product === "vscode" && renderVscode()}
-          {product === "studio" && renderStudio()}
-        </section>
+            <div className={s.cmdBar}>
+              <button
+                type="button"
+                className={s.installBtn}
+                data-copied={copiedKey === installKey}
+                onClick={startInstall}
+              >
+                {copiedKey === installKey
+                  ? "Copied"
+                  : product === "studio"
+                    ? "Copy"
+                    : "Install"}
+              </button>
+              <code className={s.cmdText}>{command}</code>
+              <button
+                type="button"
+                className={s.cmdCopyBtn}
+                aria-label={`Copy the ${RAIL_LABEL[product]} command`}
+                onClick={() => void copy(command, installKey)}
+              >
+                <Copy size={15} aria-hidden="true" />
+              </button>
+            </div>
 
-        {/* ── Every surface at a glance ───────────────────────────── */}
-        <section className={s.surfacesSec} aria-labelledby="surfaces-title">
-          <div className={s.surfacesHead}>
-            <span className="label">
-              <Glyph kind="cross" />
-              All surfaces
-            </span>
-            <h2 className="d-lg" id="surfaces-title">
-              Pick the <em className="s">surface</em> that fits.
-            </h2>
-            <p className="lead">
-              Four ways to run the same agent. Choose one to open its install
-              steps above.
+            <p className={s.cmdHint} aria-live="polite">
+              {product === "studio"
+                ? "Copies the command to run inside a CLI or VS Code session."
+                : "Copies the command and shows exactly what to press."}
+              <span className="sr-only">
+                {copiedKey === installKey ? `${active.name} command copied.` : ""}
+              </span>
             </p>
-          </div>
 
-          <div className={s.surfaces}>
-            {PRODUCT_ORDER.map((id) => {
-              const p = PRODUCTS[id];
-              const isActive = product === id;
-              return (
-                <article
-                  key={id}
-                  className={`${s.surface}${isActive ? ` ${s.surfaceOn}` : ""}`}
-                >
-                  <div className={s.surfaceHead}>
-                    <span className={s.surfaceIcon} aria-hidden="true">
-                      <ProductGlyph id={id} size={16} />
-                    </span>
-                    <h3>{p.name}</h3>
-                    {isActive && <span className="tag g">Showing</span>}
-                  </div>
-                  <p className={s.surfaceLine}>{p.oneLiner}</p>
-                  <p className={s.osHint}>{p.platforms}</p>
-                  {p.osDependent && (
-                    <p className={s.osHint}>
-                      {INSTALL_OS_LABEL[currentOs]}:{" "}
-                      {installCommandFor(id, currentOs, channel)}
-                    </p>
-                  )}
-                  <button
-                    type="button"
-                    className={s.surfacePick}
-                    onClick={() => goToProduct(id)}
-                  >
-                    {isActive ? "Steps shown above" : `Show ${p.name} steps`}
-                    <span className={s.surfacePickText} aria-hidden="true"> →</span>
-                  </button>
-                </article>
-              );
-            })}
+            {product === "desktop" && renderDesktop()}
+            {product === "cli" && renderCli()}
+            {product === "vscode" && renderVscode()}
+            {product === "studio" && renderStudio()}
+          </section>
+        </div>
+
+        {/* ── Walkthrough ─────────────────────────────────────────── */}
+        <section className={s.demo} aria-label="Install walkthrough">
+          <div className={s.demoHead}>
+            <span className={s.demoTitle}>
+              <Sparkles size={14} aria-hidden="true" />
+              Interactive walkthrough
+            </span>
+            <span className="small">{demoCaption()}</span>
           </div>
+          {product === "vscode" && <VSCodeVideoAnimation />}
+          {product === "desktop" && (
+            <InstallVideoAnimation os={currentOs} channel="v3" onSelectOs={setOs} />
+          )}
+          {product === "cli" && (
+            <InstallVideoAnimation
+              os={currentOs}
+              channel={channel}
+              onSelectOs={setOs}
+            />
+          )}
+          {product === "studio" && (
+            <p className={s.demoCard}>
+              Rayu Studio runs in the browser. Connect a running CLI or VS Code
+              session with <code>/web-bridge</code>.
+            </p>
+          )}
         </section>
 
         {/* ── What's next ─────────────────────────────────────────── */}
@@ -839,6 +788,15 @@ export default function DownloadPage() {
           </p>
         </section>
       </div>
+
+      <GuidedTerminal
+        open={terminalOpen}
+        onClose={() => setTerminalOpen(false)}
+        command={command}
+        os={currentOs}
+        productName={active.name}
+        copied={terminalCopied}
+      />
     </main>
   );
 }
