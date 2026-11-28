@@ -103,14 +103,13 @@ function fallbackCopy(text: string): boolean {
 }
 
 export default function DownloadPage() {
-  const { os, detected, userPinned, setOs } = useInstallOs();
+  const { os, setOs } = useInstallOs();
 
   // Product panel shown. CLI opens first: it is the recommended surface and it
   // demonstrates the OS detection the visitor came for.
   const [product, setProduct] = useState<ProductId>("cli");
   const [channel, setChannel] = useState<CliChannel>("v3");
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [hydrated, setHydrated] = useState(false);
 
   const panelRef = useRef<HTMLElement | null>(null);
   const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -119,10 +118,6 @@ export default function DownloadPage() {
   // fallback and matches what the server renders (no hydration mismatch).
   const currentOs: InstallOs = os === "unknown" ? "macos" : os;
   const prompt = promptFor(currentOs);
-
-  useEffect(() => {
-    setHydrated(true);
-  }, []);
 
   // Deep links: #desktop / #cli / #vscode / #studio, plus the legacy aliases
   // (#legacy, ?version=legacy) that open the CLI on the legacy channel.
@@ -600,18 +595,11 @@ export default function DownloadPage() {
   }
 
   const active = PRODUCTS[product];
-  const detectText = userPinned
-    ? `Install target: ${INSTALL_OS_LABEL[currentOs]}`
-    : detected
-      ? `Detected: ${INSTALL_OS_LABEL[detected]}`
-      : hydrated
-        ? "We couldn't detect your OS — pick one."
-        : "Detecting your OS…";
 
   return (
     <main className={s.page}>
       <div className="c">
-        {/* ── Hero + detected-OS card ─────────────────────────────── */}
+        {/* ── Hero ────────────────────────────────────────────────── */}
         <header className={s.hero}>
           <div className={s.heroCopy}>
             <span className="label">
@@ -627,23 +615,6 @@ export default function DownloadPage() {
               the commands follow the OS you are on.
             </p>
           </div>
-
-          <aside className={s.detect} aria-label="Install target">
-            <div className={s.detectTop}>
-              <span className={s.detectIcon} aria-hidden="true">
-                <Monitor size={16} strokeWidth={1.6} />
-              </span>
-              <span className={s.detectLabel}>Your OS</span>
-            </div>
-            <p className={s.detectText} aria-live="polite">
-              {detectText}
-            </p>
-            <p className={s.detectHint}>
-              Commands below use <b>{shellLabel(currentOs)}</b>
-              {userPinned ? " · saved choice" : ""}
-            </p>
-            {osSeg("detect", "Choose your operating system")}
-          </aside>
         </header>
 
         {/* ── Sticky product switcher ─────────────────────────────── */}
