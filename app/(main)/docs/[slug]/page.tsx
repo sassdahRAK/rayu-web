@@ -5,7 +5,6 @@ import DocsLayout, { extractHeadings } from '../DocsLayout'
 import DocsRenderer from '../DocsRenderer'
 import { getDocs, getDocContent, getSearchIndex } from '../getDocs'
 import { docGroup, docTitle } from '../docsNav'
-import { getLatestChangelogVersion } from '@/lib/version'
 
 interface PageProps {
   params: Promise<{
@@ -60,7 +59,7 @@ export default async function DocSlugPage({ params }: PageProps) {
   const index = getSearchIndex(docs, docTitle, docGroup, extractHeadings)
 
   return (
-    <DocsLayout docs={docs} activeSlug={slug} content={content} index={index} version={getLatestChangelogVersion()}>
+    <DocsLayout docs={docs} activeSlug={slug} content={content} index={index}>
       {/* The page header shows the title, so the markdown's own H1 is hidden. */}
       <DocsRenderer content={content} hideTitle />
     </DocsLayout>

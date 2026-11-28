@@ -542,8 +542,9 @@ export default function PlanPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          title="Plan & Billing"
-          description="Manage your subscription, promo codes, and payment history."
+          eyebrow="Workspace"
+          title="Plan"
+          description="Subscription, billing, promo codes, and payment history."
         />
         <Skeleton h={160} />
         <Skeleton h={220} />
@@ -554,7 +555,7 @@ export default function PlanPage() {
   if (authError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Plan & Billing" />
+        <PageHeader eyebrow="Workspace" title="Plan" />
         <Surface>
           <p className="text-sm text-[var(--danger)]">{authError}</p>
         </Surface>
@@ -565,7 +566,7 @@ export default function PlanPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Plan & Billing" />
+        <PageHeader eyebrow="Workspace" title="Plan" />
         <Surface>
           <p className="text-sm text-[var(--body)]">Please sign in to upgrade your plan.</p>
         </Surface>
@@ -601,8 +602,9 @@ export default function PlanPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Plan & Billing"
-        description="Pay securely with ABA. Each plan purchase starts a fresh 30-day period."
+        eyebrow="Workspace"
+        title="Plan"
+        description="Subscription, billing, promo codes, and payment history."
       />
 
       {/* A member of a team with a live plan sees which plan they actually get. */}

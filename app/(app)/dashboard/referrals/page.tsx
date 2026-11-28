@@ -153,7 +153,11 @@ export default function ReferralsPage() {
   if (status === 'loading' && !token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Referrals & Promo Codes" description="Invite friends, earn credits." />
+        <PageHeader
+          eyebrow="Develop"
+          title="Referrals"
+          description="Invite friends for free credits, earn on their first plan, and track promo codes."
+        />
         <Skeleton h={90} />
         <Skeleton h={160} />
       </div>
@@ -162,7 +166,11 @@ export default function ReferralsPage() {
   if (authError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Referrals & Promo Codes" />
+        <PageHeader
+          eyebrow="Develop"
+          title="Referrals"
+          description="Invite friends for free credits, earn on their first plan, and track promo codes."
+        />
         <Surface>
           <p className="text-sm text-[var(--danger)]">{authError}</p>
         </Surface>
@@ -172,7 +180,11 @@ export default function ReferralsPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Referrals & Promo Codes" />
+        <PageHeader
+          eyebrow="Develop"
+          title="Referrals"
+          description="Invite friends for free credits, earn on their first plan, and track promo codes."
+        />
         <Surface>
           <p className="text-sm text-[var(--body)]">Please sign in to view your referrals.</p>
         </Surface>
@@ -185,14 +197,15 @@ export default function ReferralsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Referrals & Promo Codes"
+        eyebrow="Develop"
+        title="Referrals"
         description={
           // Only promise credits once the program is known to be live.
           !data || enabled
-            ? `Share your personal link — your friend gets ${(
+            ? `Invite friends for ${(
                 data?.refereeSignupCredits ?? 0
-              ).toLocaleString()} free credits instantly when they sign up, and you earn credits when they make their first plan purchase.`
-            : 'Your invite link, your earned credits, and the promo codes issued to your account.'
+              ).toLocaleString()} free credits, earn on their first plan, and track promo codes.`
+            : 'Your invite link, earned credits, and promo codes.'
         }
       />
 

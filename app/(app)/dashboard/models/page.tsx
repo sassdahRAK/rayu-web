@@ -113,7 +113,11 @@ export default function ModelsPage() {
   if (!ready) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Models" description="Hosted models available on your plan." />
+        <PageHeader
+          eyebrow="Develop"
+          title="Models"
+          description="Upstream foundation models ready to invoke."
+        />
         <Skeleton h={40} />
         <Skeleton h={240} />
       </div>
@@ -123,7 +127,7 @@ export default function ModelsPage() {
   if (authError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Models" />
+        <PageHeader eyebrow="Develop" title="Models" />
         <Surface>
           <p className="text-sm text-[var(--danger)]">{authError}</p>
         </Surface>
@@ -134,7 +138,7 @@ export default function ModelsPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Models" />
+        <PageHeader eyebrow="Develop" title="Models" />
         <Surface>
           <p className="text-sm text-[var(--body)]">Please sign in to view the model catalog.</p>
         </Surface>
@@ -147,10 +151,11 @@ export default function ModelsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Develop"
         title="Models"
         description={
           tokensPerCredit > 0
-            ? `Upstream foundation models ready to invoke. 1 credit ≈ ${compact(tokensPerCredit)} tokens at 1.0×.`
+            ? `Upstream foundation models, 1 credit ≈ ${compact(tokensPerCredit)} tokens at 1.0×.`
             : 'Upstream foundation models ready to invoke.'
         }
         actions={

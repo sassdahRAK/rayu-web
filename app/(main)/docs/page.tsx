@@ -4,7 +4,6 @@ import DocsLayout, { extractHeadings } from './DocsLayout'
 import { getDocs, getSearchIndex } from './getDocs'
 import { buildNav, docGroup, docTitle } from './docsNav'
 import { slugify } from './DocsLayout'
-import { getLatestChangelogVersion } from '@/lib/version'
 import s from './docs.module.css'
 
 /** Docs home: what Rayu is, then one card per sidebar group linking to its pages. */
@@ -17,7 +16,7 @@ export default function DocsPage() {
   const toc = nav.map((g, i) => ({ id: slugify(g.label), text: g.label, depth: 2, line: i }))
 
   return (
-    <DocsLayout docs={docs} activeSlug="" index={index} version={getLatestChangelogVersion()} toc={toc}>
+    <DocsLayout docs={docs} activeSlug="" index={index} toc={toc}>
       <p className={s.lede}>
         Rayu Code v3 is a native terminal AI coding agent: one binary, no runtime to
         install. Sign in once to use hosted models on one credit balance, narrow the

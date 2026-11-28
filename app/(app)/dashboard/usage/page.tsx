@@ -18,8 +18,9 @@ export default function UsagePage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Workspace"
         title="Usage"
-        description="Token execution, model routing, and credit consumption across CLI, Studio, and API keys."
+        description="Token execution, model routing, and credit spend across CLI, Studio, and API keys."
       />
       <UsageDashboardSection token={token} />
     </div>

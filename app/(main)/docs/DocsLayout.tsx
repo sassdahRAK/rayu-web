@@ -123,7 +123,6 @@ export default function DocsLayout({
   activeSlug,
   content = '',
   index,
-  version,
   toc: tocItems,
 }: {
   children: React.ReactNode
@@ -133,7 +132,6 @@ export default function DocsLayout({
   /** Raw markdown of the current doc; used for the "On this page" list and copy page. */
   content?: string
   index: SearchEntry[]
-  version: string
   /** Rail items for pages without markdown (the docs home); defaults to the content's h2/h3. */
   toc?: Heading[]
 }) {
@@ -152,8 +150,8 @@ export default function DocsLayout({
       <aside className={s.sidebar} aria-label="Documentation">
         <div className={s.sideTop}>
           <Link href="/?stay=1" className={s.brand} aria-label="Rayu Code home">
-            <Image src="/rayu-fox.png" width={28} height={28} alt="" priority />
-            <span className={s.brandText}>Rayu Code<small>Docs · {version}</small></span>
+            <Image src="/rayu-fox.png" width={24} height={24} alt="" priority />
+            <span className={s.brandText}>Rayu Code<small>Docs</small></span>
           </Link>
         </div>
         <nav className={s.sideNav} aria-label="Docs pages" data-docs-sidenav>

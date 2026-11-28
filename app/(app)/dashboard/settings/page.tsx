@@ -93,7 +93,11 @@ export default function SettingsPage() {
   if (!ready) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Settings" description="Your account at a glance." />
+        <PageHeader
+          eyebrow="Account"
+          title="Settings"
+          description="Your profile, current plan, and session details, read-only."
+        />
         <Skeleton h={160} />
         <Skeleton h={160} />
         <Skeleton h={120} />
@@ -104,8 +108,9 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Account"
         title="Settings"
-        description="Profile, current plan, and session details. Everything here is read-only."
+        description="Your profile, current plan, and session details, read-only."
       />
 
       {/* ------------------------------------------------------------------ profile */}

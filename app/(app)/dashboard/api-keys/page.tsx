@@ -18,8 +18,9 @@ export default function ApiKeysPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Develop"
         title="API Keys"
-        description="Provision and rotate secret keys to connect autonomous agents, CI runners, and custom apps to Rayu-hosted models."
+        description="Secret keys for CI runners, agents, and apps calling Rayu-hosted models."
         actions={
           <Link
             href="/docs/15-api-keys"

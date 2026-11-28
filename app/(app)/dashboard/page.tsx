@@ -337,7 +337,11 @@ export default function DashboardOverviewPage() {
   if (status === 'loading' && !token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Overview" description="Plan, credits, and activity at a glance." />
+        <PageHeader
+          eyebrow="Workspace"
+          title="Overview"
+          description="Plan, credits, and recent activity at a glance."
+        />
         <Skeleton h={140} />
         <Skeleton h={96} />
         <Skeleton h={200} />
@@ -348,7 +352,7 @@ export default function DashboardOverviewPage() {
   if (authError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Overview" />
+        <PageHeader eyebrow="Workspace" title="Overview" />
         <Surface>
           <p className="text-sm text-[var(--danger)]">{authError}</p>
           <Link
@@ -365,7 +369,7 @@ export default function DashboardOverviewPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Overview" />
+        <PageHeader eyebrow="Workspace" title="Overview" />
         <Surface>
           <p className="text-sm text-[var(--body)]">
             Please sign in to view your plan, credits, and activity.
@@ -398,8 +402,9 @@ export default function DashboardOverviewPage() {
       )}
 
       <PageHeader
+        eyebrow="Workspace"
         title="Overview"
-        description="Plan, credits, and recent activity at a glance. Everything lives in the sidebar."
+        description="Plan, credits, and recent activity at a glance."
         actions={
           <>
             {/* Only while the program is live — otherwise this leads to a page

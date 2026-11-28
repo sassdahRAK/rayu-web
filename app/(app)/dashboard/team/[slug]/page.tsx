@@ -748,7 +748,7 @@ export default function TeamDetailPage() {
   if (status === 'loading' && !token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Team" description="Loading…" />
+        <PageHeader eyebrow="Organization" title="Team" description="Loading…" />
         <Skeleton h={140} />
         <Skeleton h={220} />
       </div>
@@ -758,7 +758,7 @@ export default function TeamDetailPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Team" />
+        <PageHeader eyebrow="Organization" title="Team" />
         <p className="text-sm text-[var(--body)]">Please sign in to view this team.</p>
       </div>
     )
@@ -812,6 +812,7 @@ export default function TeamDetailPage() {
   return (
     <div className="space-y-5">
       <PageHeader
+        eyebrow="Organization"
         title={team?.name ?? slug}
         description={`/${slug}${
           team?.ssoDomain ? ` · auto-join ${team.ssoDomain}` : ' · invite only'

@@ -329,7 +329,11 @@ export default function CreditsPage() {
   if (!ready) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Credits" description="Pay-as-you-go balance, top-up, and credit history." />
+        <PageHeader
+          eyebrow="Workspace"
+          title="Credits"
+          description="Pay-as-you-go balance, top-ups, and credit history, separate from subscription credits."
+        />
         <Skeleton h={120} />
         <Skeleton h={240} />
       </div>
@@ -339,7 +343,7 @@ export default function CreditsPage() {
   if (authError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Credits" />
+        <PageHeader eyebrow="Workspace" title="Credits" />
         <Surface>
           <p className="text-sm text-[var(--danger)]">{authError}</p>
         </Surface>
@@ -350,7 +354,7 @@ export default function CreditsPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Credits" />
+        <PageHeader eyebrow="Workspace" title="Credits" />
         <Surface>
           <p className="text-sm text-[var(--body)]">Please sign in to view your credits.</p>
         </Surface>
@@ -361,8 +365,9 @@ export default function CreditsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Workspace"
         title="Credits"
-        description="Pay-as-you-go credits never expire, survive cancellations and plan changes, and are spent only once subscription credits run out."
+        description="Pay-as-you-go balance, top-ups, and credit history, separate from subscription credits."
         actions={<Pill tone={topUpEnabled ? 'positive' : 'default'} dot>{topUpEnabled ? 'Top-up enabled' : 'Top-up disabled'}</Pill>}
       />
 

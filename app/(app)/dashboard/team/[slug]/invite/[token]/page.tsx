@@ -62,7 +62,7 @@ export default function AcceptInvitePage() {
 
   return (
     <div className="mx-auto max-w-[620px] space-y-6">
-      <PageHeader title={`Join ${slug}`} description="Team invite" />
+      <PageHeader eyebrow="Organization" title={`Join ${slug}`} description="Team invite" />
 
       {/* This pair is correct here, not the B-1 defect: the gate is
           `status === 'unauthenticated' AND !token`, so a Rayu-token holder (an

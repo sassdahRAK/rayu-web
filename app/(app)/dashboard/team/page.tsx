@@ -61,8 +61,9 @@ export default function TeamPage() {
     return (
       <div className="space-y-6">
         <PageHeader
+          eyebrow="Organization"
           title="Team"
-          description="One payment, many people: a team buys a single plan and shares its credit pool."
+          description="One plan, one shared credit pool, and automatic joins via your company domain."
         />
         <Skeleton h={140} />
       </div>
@@ -72,7 +73,7 @@ export default function TeamPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Team" />
+        <PageHeader eyebrow="Organization" title="Team" />
         <Surface>
           <p className="text-sm text-[var(--body)]">Please sign in to manage a team.</p>
         </Surface>
@@ -83,8 +84,9 @@ export default function TeamPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Organization"
         title="Team"
-        description="Members sign in with their company Google account and join automatically. One payment, many people: a team buys a single plan and shares its credit pool."
+        description="One plan, one shared credit pool, and automatic joins via your company domain."
         actions={
           <Link
             href="/dashboard/team/new"

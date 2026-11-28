@@ -80,7 +80,7 @@ export default function InvoiceDetailPage() {
         <Link href="/dashboard/plan" className="mb-3 inline-block text-sm text-[var(--primary)] hover:underline">
           ← Back to plan
         </Link>
-        <PageHeader title="Invoice" description={subtitle} />
+        <PageHeader eyebrow="Workspace" title="Invoice" description={subtitle} />
       </div>
 
       {!ready && <Skeleton h={160} />}

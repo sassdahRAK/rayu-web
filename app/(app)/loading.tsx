@@ -15,10 +15,11 @@ import { Skeleton, Surface } from '@/components/app/ui'
 export default function AppLoading() {
   return (
     <div className="space-y-6" aria-busy="true">
-      <div className="mb-8">
-        <Skeleton h={32} w={220} />
-        <div className="mt-3">
-          <Skeleton h={16} w={420} />
+      <div className="mb-7">
+        <Skeleton h={10} w={64} className="mb-2" />
+        <Skeleton h={26} w={220} />
+        <div className="mt-2.5">
+          <Skeleton h={14} w={420} />
         </div>
       </div>
       <Surface>

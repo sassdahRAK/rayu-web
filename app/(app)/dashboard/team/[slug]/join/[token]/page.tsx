@@ -101,6 +101,7 @@ export default function RequestToJoinPage() {
   return (
     <div className="mx-auto max-w-[620px] space-y-6">
       <PageHeader
+        eyebrow="Organization"
         title={`Join ${teamName}`}
         description={
           preview

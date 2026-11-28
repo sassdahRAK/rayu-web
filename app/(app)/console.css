@@ -14,7 +14,7 @@
  *   --on-primary                text on the primary fill
  *   --warn/-tint/-line          pacing/caution state (was hardcoded #ffbd2e)
  *   --danger-tint/-line         error fills/borders (was hardcoded rgba(255,77,94,*))
- *   --glass-top                 translucent topbar fill
+ *   --glass-top                 translucent sticky console header fill
  *   --overlay                   dialog/drawer scrim
  *   --sh                        rgb triplet for soft shadows
  *   --font-display              re-aimed at Inter (DESIGN.md: one family in product UI)
@@ -38,6 +38,7 @@
 
   --hairline: #e6e5e0;
   --hairline-soft: #cfcdc4;
+  --hairline-strong: #cfcdc4;
 
   --ink: #26251e;
   --ink-strong: #1c1b14;
@@ -102,6 +103,7 @@
 
   --hairline: #2a2924;
   --hairline-soft: #3a3832;
+  --hairline-strong: #3a3832;
 
   --ink: #eceae3;
   --ink-strong: #f4f3ec;
@@ -171,7 +173,7 @@ html:has(.rc) body::after {
 }
 .rc .gate::before {
   content: '';
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: -1;
   background:
@@ -240,7 +242,9 @@ html:has(.rc) ::-webkit-scrollbar-thumb:hover {
 
 /* ---------------------------------------------------------------------------
    Theme switch (sidebar footer): light / dark / system segmented control,
-   sharing the site-wide `rayu-theme` key. Markup lives in CustomerShell.
+   sharing the site-wide `rayu-theme` key. Sits inline beside its THEME label in
+   the footer row, so it stays compact rather than stretching full width.
+   Markup lives in CustomerShell.
 --------------------------------------------------------------------------- */
 
 .rc .tseg {
@@ -252,8 +256,8 @@ html:has(.rc) ::-webkit-scrollbar-thumb:hover {
   background: var(--canvas);
 }
 .rc .tseg button {
-  width: 32px;
-  height: 26px;
+  width: 28px;
+  height: 24px;
   display: grid;
   place-items: center;
   border-radius: 8px;

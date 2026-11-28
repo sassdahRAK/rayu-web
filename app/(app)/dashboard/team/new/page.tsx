@@ -452,7 +452,7 @@ export default function NewTeamPage() {
   if (status === 'loading' && !token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Create a team" />
+        <PageHeader eyebrow="Organization" title="Create a team" />
         <Skeleton h={280} />
       </div>
     )
@@ -461,7 +461,7 @@ export default function NewTeamPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Create a team" />
+        <PageHeader eyebrow="Organization" title="Create a team" />
         <Surface>
           <p className="text-sm text-[var(--body)]">Please sign in first.</p>
         </Surface>
@@ -476,6 +476,7 @@ export default function NewTeamPage() {
     return (
       <div className="space-y-6">
         <PageHeader
+          eyebrow="Organization"
           title="Team plan"
           description={
             membershipCheck === 'has_team'
@@ -504,11 +505,12 @@ export default function NewTeamPage() {
   return (
     <div className="mx-auto max-w-[680px] space-y-6">
       <PageHeader
+        eyebrow="Organization"
         title="Create a team"
         description={
           planSelected
-            ? `Pay for ${teamPlan!.name}, then create the team. The plan's credits go into the team's shared pool the moment it exists.`
-            : 'You become the team admin. Creating a team is free, but it cannot spend anything until you buy a team plan. Buying one moves your remaining personal plan and PAYG credit into the team pool.'
+            ? `Pay for ${teamPlan!.name}, then its credits join the team's shared pool.`
+            : 'Free to create, but it spends only once a team plan moves your credits into its pool.'
         }
       />
 
