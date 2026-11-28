@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, ArrowDown, ArrowUp, Search } from 'lucide-react'
 import { CardSkeleton, ConfirmDialog, EmptyState, SectionHeader } from '@/components/admin/ui'
+import { ModelAssignmentsDrawer } from '@/components/admin/ModelAssignmentsDrawer'
 import { useAdmin } from '../../AdminProvider'
 import { failedTestResult, requestProviderTest, type TestSubject } from '../../providerTest'
 import type { AppSettings, HostedModel, Provider, ProviderTestResult } from '../../types'
@@ -63,6 +64,7 @@ export default function ModelsPage() {
   const [editDraft, setEditDraft] = useState<ModelDraft | null>(null)
   const [editEnabled, setEditEnabled] = useState(true)
   const [delModel, setDelModel] = useState<HostedModel | null>(null)
+  const [assignModel, setAssignModel] = useState<HostedModel | null>(null)
 
   const reload = useCallback(async (): Promise<HostedModel[]> => {
     const [mRes, pRes, sRes] = await Promise.all([
@@ -270,6 +272,7 @@ export default function ModelsPage() {
           busy={busy}
           tests={tests}
           subagentTiers={subagentTiers}
+          onManageUsers={(m) => setAssignModel(m)}
           onEdit={
             canEditModels
               ? (m) => {
@@ -358,6 +361,14 @@ export default function ModelsPage() {
           }}
           onSave={() => void save(editModel, editDraft, editEnabled)}
           onDelete={() => setDelModel(editModel)}
+        />
+      )}
+
+      {assignModel && (
+        <ModelAssignmentsDrawer
+          model={assignModel}
+          onClose={() => setAssignModel(null)}
+          onChanged={() => void reload()}
         />
       )}
 
