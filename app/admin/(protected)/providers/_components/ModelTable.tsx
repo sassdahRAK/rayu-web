@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useState } from 'react'
-import { ChevronDown, ChevronRight, Pencil, Play, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Pencil, Play, Trash2, Users } from 'lucide-react'
 import type { HostedModel, HostedModelRoute, Provider, ProviderTestResult } from '../../../types'
 import { formatContextWindow } from '../../../contextWindow'
 import {
@@ -83,6 +83,7 @@ export function ModelTable({
   tests,
   subagentTiers,
   onEdit,
+  onManageUsers,
   onTest,
   onTestRoute,
   onDelete,
@@ -101,6 +102,7 @@ export function ModelTable({
   /** Which model each subagent tier resolves to, for the tier pill on each row. */
   subagentTiers?: SubagentTierCodes
   onEdit?: (m: HostedModel) => void
+  onManageUsers?: (m: HostedModel) => void
   onTest?: (m: HostedModel) => void
   onTestRoute?: (m: HostedModel, r: HostedModelRoute) => void
   onDelete?: (m: HostedModel) => void
@@ -216,6 +218,30 @@ export function ModelTable({
                       {m.label && m.label !== m.code && (
                         <span className="text-slate-500">{m.label}</span>
                       )}
+                      {m.accessMode === 'restricted' && (
+                        <span
+                          className="text-[10px] font-mono px-1.5 py-0.5 rounded-full border bg-amber-500/15 text-amber-300 border-amber-500/35"
+                          title="Assigned users only — hidden from public catalogs and unassigned users"
+                        >
+                          assigned only
+                        </span>
+                      )}
+                      {(m.activeGrantCount ?? 0) > 0 && (
+                        <span
+                          className="text-[10px] font-mono px-1.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
+                          title={`${m.activeGrantCount} active user grant override(s)`}
+                        >
+                          +{m.activeGrantCount} user{m.activeGrantCount === 1 ? '' : 's'}
+                        </span>
+                      )}
+                      {(m.activeDenyCount ?? 0) > 0 && (
+                        <span
+                          className="text-[10px] font-mono px-1.5 py-0.5 rounded-full border bg-rose-500/15 text-rose-300 border-rose-500/30"
+                          title={`${m.activeDenyCount} active user deny override(s)`}
+                        >
+                          -{m.activeDenyCount} denied
+                        </span>
+                      )}
                       <SubagentTierBadges code={m.code} tiers={subagentTiers} />
                     </div>
                     {m.description && (
@@ -316,6 +342,17 @@ export function ModelTable({
                       className="flex items-center justify-end gap-1.5"
                       onClick={(e) => e.stopPropagation()}
                     >
+                      {onManageUsers && (
+                        <button
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
+                          onClick={() => onManageUsers(m)}
+                          aria-label={`Manage assigned users for ${m.code}`}
+                          title="Assign or restrict specific users for this model"
+                        >
+                          <Users className="w-3 h-3 text-emerald-400" />
+                          Users
+                        </button>
+                      )}
                       {onEdit && (
                         <button
                           className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"

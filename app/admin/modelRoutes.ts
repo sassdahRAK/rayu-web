@@ -38,6 +38,7 @@ export interface ModelDraft extends ModelCreditPrice {
   supportsReasoning: boolean
   supportsImage: boolean
   supportsTools: boolean
+  accessMode: 'public' | 'restricted'
   subagentTiers: string[]
 }
 
@@ -77,6 +78,7 @@ export function blankModel(p?: Provider): ModelDraft {
     supportsReasoning: p?.supportsReasoning ?? false,
     supportsImage: p?.supportsImage ?? false,
     supportsTools: true,
+    accessMode: 'public',
     subagentTiers: [],
   }
 }

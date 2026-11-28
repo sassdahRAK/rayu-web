@@ -355,6 +355,39 @@ export function ModelEditor({
               />
               Enabled — users can select this model
             </label>
+
+            <div className="space-y-1.5 pt-1">
+              <span className="admin-field-label block">Release Visibility</span>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...draft, accessMode: 'public' })}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
+                    (draft.accessMode ?? 'public') === 'public'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                      : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-slate-200'
+                  }`}
+                >
+                  Public (Subscription / PAYG)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...draft, accessMode: 'restricted' })}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
+                    draft.accessMode === 'restricted'
+                      ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                      : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-slate-200'
+                  }`}
+                >
+                  Assigned Users Only (Restricted)
+                </button>
+              </div>
+              <p className="text-[11px] text-slate-500 m-0">
+                {draft.accessMode === 'restricted'
+                  ? 'Hidden from public catalogs and unassigned users (even with PAYG). Only users explicitly granted access can see or use this model.'
+                  : 'Standard release governed by plan eligibility, PAYG balance, and optional per-user Grant/Deny overrides.'}
+              </p>
+            </div>
           </section>
 
           {/* --- Pricing --- */}
@@ -680,6 +713,7 @@ export function draftFromModel(
     supportsReasoning: m.supportsReasoning,
     supportsImage: m.supportsImage,
     supportsTools: m.supportsTools,
+    accessMode: m.accessMode === 'restricted' ? 'restricted' : 'public',
     subagentTiers: Array.isArray(m.subagentTiers) ? m.subagentTiers : [],
   }
 }
