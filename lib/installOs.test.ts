@@ -86,7 +86,7 @@ describe("detectOs", () => {
   });
 
   it("exposes labels, order, storage key and a narrow guard", () => {
-    expect(INSTALL_OS_ORDER).toEqual(["macos", "linux", "windows"]);
+    expect(INSTALL_OS_ORDER).toEqual(["windows", "linux", "macos"]);
     expect(INSTALL_OS_LABEL).toEqual({
       macos: "macOS",
       linux: "Linux",

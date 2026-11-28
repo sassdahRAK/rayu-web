@@ -72,6 +72,7 @@
 }
 .osPicker button:hover{color:var(--ink)}
 .osPicker button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(var(--sh),.08),0 0 0 1px var(--hairline)}
+.osIcon{display:grid;place-items:center;flex:none;line-height:0}
 .osLabel{font:500 11.5px/1 var(--mono);letter-spacing:.02em}
 
 /* ── Dark command bar ────────────────────────────────────── */

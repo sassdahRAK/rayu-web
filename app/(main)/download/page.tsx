@@ -109,44 +109,65 @@ function ProductGlyph({ id, size = 20 }: { id: ProductId; size?: number }) {
   }
 }
 
-/** Inline OS marks for the picker; decorative, so each one is aria-hidden. */
+/**
+ * Gradient id for the macOS mark.
+ *
+ * The picker renders this mark once per page, so a module-level id is unique
+ * enough and lets `OsIcon` stay a plain stateless switch (no `useId` hook).
+ */
+const MACOS_GRADIENT_ID = "rayu-os-macos-bands";
+
+/**
+ * Inline OS marks for the picker, each in its own brand colors at 18px.
+ *
+ * Decorative, so every SVG is aria-hidden: the button carries the accessible
+ * name. The marks use explicit fills instead of `currentColor` so the pressed
+ * state never recolors them.
+ */
 function OsIcon({ id }: { id: InstallOs }) {
   switch (id) {
     case "windows":
       return (
-        <svg
-          width={18}
-          height={18}
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          <path d="M3 5.6 11 4.5v7H3zM12 4.4 21 3.2v8.3h-9zM3 12.6h8v7L3 18.5zM12 12.6h9v8.3l-9-1.2z" />
-        </svg>
-      );
-    case "macos":
-      return (
-        <svg
-          width={18}
-          height={18}
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          <path d="M12.15 6.9c-.95 0-2.42-1.08-3.96-1.04-2.04.03-3.91 1.18-4.96 3.01-2.12 3.68-.55 9.1 1.52 12.09 1.01 1.45 2.21 3.09 3.79 3.04 1.52-.07 2.09-.99 3.94-.99 1.83 0 2.35.99 3.96.95 1.64-.03 2.68-1.48 3.68-2.95 1.16-1.69 1.64-3.33 1.66-3.42-.04-.01-3.18-1.22-3.22-4.86-.03-3.04 2.48-4.49 2.6-4.56-1.43-2.09-3.62-2.32-4.39-2.38-2-.16-3.68 1.09-4.61 1.09Zm3.38-3.07c.84-1.01 1.4-2.43 1.25-3.83-1.21.05-2.66.81-3.53 1.82-.78.9-1.45 2.34-1.27 3.71 1.34.11 2.72-.69 3.56-1.7Z" />
+        <svg width={18} height={18} viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#0078D4" d="M3 5.5 11 4.4v7.1H3z" />
+          <path fill="#0078D4" d="M12 4.25 21 3v8.5h-9z" />
+          <path fill="#0078D4" d="M3 12.6h8v7.1L3 18.6z" />
+          <path fill="#0078D4" d="M12 12.6h9V21l-9-1.25z" />
         </svg>
       );
     case "linux":
       return (
-        <svg
-          width={18}
-          height={18}
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          <path d="M12 2.4a3 3 0 0 0-3 3c0 .8.2 1.4.5 2-1.3 1.8-2.7 4-3.1 6-.3 1.5 0 2.6.9 3.3-.8.5-1.3 1.2-1.3 1.9 0 1.4 2.3 2.4 5 2.4h2c2.7 0 5-1 5-2.4 0-.7-.5-1.4-1.3-1.9.9-.7 1.2-1.8.9-3.3-.4-2-1.8-4.2-3.1-6 .3-.6.5-1.2.5-2a3 3 0 0 0-3-3Z" />
-          <path d="M9.1 19.3c-.6.4-.9 1-.9 1.6 0 .9 1.7 1.6 3.8 1.6s3.8-.7 3.8-1.6c0-.6-.3-1.2-.9-1.6-.7.4-1.8.6-2.9.6s-2.2-.2-2.9-.6Z" />
+        <svg width={18} height={18} viewBox="0 0 24 24" aria-hidden="true">
+          {/* Tux body, then the yellow beak and feet, then white eyes. */}
+          <path
+            fill="#1c1c1c"
+            d="M12 2.4a3 3 0 0 0-3 3c0 .8.2 1.4.5 2-1.3 1.8-2.7 4-3.1 6-.3 1.5 0 2.6.9 3.3-.8.5-1.3 1.2-1.3 1.9 0 1.4 2.3 2.4 5 2.4h2c2.7 0 5-1 5-2.4 0-.7-.5-1.4-1.3-1.9.9-.7 1.2-1.8.9-3.3-.4-2-1.8-4.2-3.1-6 .3-.6.5-1.2.5-2a3 3 0 0 0-3-3Z"
+          />
+          <path fill="#F5C518" d="M9.3 6.3 7.6 6.9l1.7.7z" />
+          <ellipse cx="8.7" cy="21.1" rx="1.6" ry="0.85" fill="#F5C518" />
+          <ellipse cx="15.3" cy="21.1" rx="1.6" ry="0.85" fill="#F5C518" />
+          <circle cx="10.6" cy="5.6" r="0.55" fill="#fff" />
+          <circle cx="13.4" cy="5.6" r="0.55" fill="#fff" />
+        </svg>
+      );
+    case "macos":
+      return (
+        <svg width={18} height={18} viewBox="0 0 24 24" aria-hidden="true">
+          {/* Vertical rainbow banding, the classic colorful Apple mark. */}
+          <defs>
+            <linearGradient id={MACOS_GRADIENT_ID} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#61bb46" />
+              <stop offset="20%" stopColor="#fdb827" />
+              <stop offset="40%" stopColor="#f5821f" />
+              <stop offset="60%" stopColor="#e03a3e" />
+              <stop offset="80%" stopColor="#963d97" />
+              <stop offset="100%" stopColor="#009ddc" />
+            </linearGradient>
+          </defs>
+          <path
+            fill={`url(#${MACOS_GRADIENT_ID})`}
+            d="M12.15 6.9c-.95 0-2.42-1.08-3.96-1.04-2.04.03-3.91 1.18-4.96 3.01-2.12 3.68-.55 9.1 1.52 12.09 1.01 1.45 2.21 3.09 3.79 3.04 1.52-.07 2.09-.99 3.94-.99 1.83 0 2.35.99 3.96.95 1.64-.03 2.68-1.48 3.68-2.95 1.16-1.69 1.64-3.33 1.66-3.42-.04-.01-3.18-1.22-3.22-4.86-.03-3.04 2.48-4.49 2.6-4.56-1.43-2.09-3.62-2.32-4.39-2.38-2-.16-3.68 1.09-4.61 1.09Zm3.38-3.07c.84-1.01 1.4-2.43 1.25-3.83-1.21.05-2.66.81-3.53 1.82-.78.9-1.45 2.34-1.27 3.71 1.34.11 2.72-.69 3.56-1.7Z"
+          />
         </svg>
       );
   }
@@ -612,7 +633,9 @@ export default function DownloadPage() {
                       title={INSTALL_OS_LABEL[osId]}
                       onClick={() => selectOs(osId)}
                     >
-                      <OsIcon id={osId} />
+                      <span className={s.osIcon}>
+                        <OsIcon id={osId} />
+                      </span>
                       <span className={s.osLabel}>{OS_SHORT[osId]}</span>
                     </button>
                   ))}
