@@ -1,4 +1,14 @@
-export type PresetKey = '24h' | '7d' | '30d' | '90d' | 'all' | 'custom'
+export type PresetKey =
+  | 'today'
+  | '24h'
+  | 'yesterday'
+  | '7d'
+  | 'mtd'
+  | '30d'
+  | 'last_month'
+  | '90d'
+  | 'all'
+  | 'custom'
 export type ScopeKey = 'all' | 'personal' | 'team'
 export type CohortKey = 'all' | 'paid' | 'free' | 'subscriber' | 'payg' | 'unknown'
 
@@ -6,10 +16,66 @@ export interface AnalyticsFilterState {
   preset: PresetKey
   from?: string
   to?: string
+  tz?: string
   scope: ScopeKey
   includeMedia: boolean
   cohort?: CohortKey
   billingPlan?: string
+  excludeFreePlan?: boolean
+}
+
+export function detectBrowserTimezone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+  } catch {
+    return 'UTC'
+  }
+}
+
+export function fmtDeltaPct(pct: number | null | undefined): string | null {
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) return null
+  const sign = pct > 0 ? '+' : ''
+  return `${sign}${pct.toFixed(1)}%`
+}
+
+export function escapeCsvCell(value: string | number | null | undefined): string {
+  if (value === null || value === undefined) return ''
+  let text = String(value)
+  // Neutralize spreadsheet formula injection when exported to Excel/Sheets.
+  if (/^[=+\-@\t\r]/.test(text)) {
+    text = `'${text}`
+  }
+  if (/[",\r\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`
+  }
+  return text
+}
+
+export function buildCsvContent(
+  headers: string[],
+  rows: Array<Array<string | number | null | undefined>>,
+): string {
+  return [
+    headers.map(escapeCsvCell).join(','),
+    ...rows.map((row) => row.map(escapeCsvCell).join(',')),
+  ].join('\r\n')
+}
+
+export function downloadCsv(
+  filename: string,
+  headers: string[],
+  rows: Array<Array<string | number | null | undefined>>,
+): void {
+  const csv = buildCsvContent(headers, rows)
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  URL.revokeObjectURL(url)
 }
 
 export function fmtUsd(n: number | null | undefined): string {
@@ -212,8 +278,13 @@ export function buildAnalyticsQuery(
 ): string {
   const sp = new URLSearchParams()
   if (f.preset === 'custom' && f.from && f.to) {
-    sp.set('from', `${f.from}T00:00:00.000Z`)
-    sp.set('to', `${f.to}T23:59:59.999Z`)
+    if (f.tz && f.tz !== 'UTC') {
+      sp.set('from', f.from)
+      sp.set('to', f.to)
+    } else {
+      sp.set('from', `${f.from}T00:00:00.000Z`)
+      sp.set('to', `${f.to}T23:59:59.999Z`)
+    }
   } else {
     sp.set('preset', f.preset === 'custom' ? '30d' : f.preset)
   }
@@ -221,6 +292,8 @@ export function buildAnalyticsQuery(
   sp.set('includeMedia', String(f.includeMedia))
   if (f.cohort && f.cohort !== 'all') sp.set('cohort', f.cohort)
   if (f.billingPlan) sp.set('billingPlan', f.billingPlan)
+  if (f.excludeFreePlan) sp.set('excludeFreePlan', 'true')
+  if (f.tz && f.tz !== 'UTC') sp.set('tz', f.tz)
   if (extra) {
     for (const [k, v] of Object.entries(extra)) {
       if (v !== undefined && v !== '') sp.set(k, String(v))
@@ -235,5 +308,6 @@ export function buildBillingQuery(f: AnalyticsFilterState): string {
   params.delete('from')
   params.delete('to')
   params.delete('includeMedia')
+  params.delete('tz')
   return params.toString()
 }

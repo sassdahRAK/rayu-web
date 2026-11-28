@@ -1,8 +1,11 @@
 import {
   buildAnalyticsQuery,
   buildBillingQuery,
+  buildCsvContent,
   describeUpstreamUsd,
+  escapeCsvCell,
   fmtCredits,
+  fmtDeltaPct,
   fmtPct,
   fmtSignedCredits,
   fmtTokens,
@@ -228,5 +231,38 @@ describe('model-analytics format helpers', () => {
       providerLabel: 'p1',
       unknownCount: 1,
     })
+  })
+
+  it('serializes today, tz, and excludeFreePlan filters and protects CSV exports against formula injection', () => {
+    expect(
+      buildAnalyticsQuery({
+        preset: 'today',
+        scope: 'all',
+        includeMedia: false,
+        tz: 'Asia/Phnom_Penh',
+        excludeFreePlan: true,
+      }),
+    ).toBe('preset=today&scope=all&includeMedia=false&excludeFreePlan=true&tz=Asia%2FPhnom_Penh')
+
+    expect(
+      buildBillingQuery({
+        preset: 'today',
+        scope: 'personal',
+        includeMedia: false,
+        cohort: 'paid',
+        excludeFreePlan: true,
+        tz: 'Asia/Phnom_Penh',
+      }),
+    ).toBe('scope=personal&cohort=paid&excludeFreePlan=true')
+
+    expect(fmtDeltaPct(14.25)).toBe('+14.3%')
+    expect(fmtDeltaPct(-3.1)).toBe('-3.1%')
+    expect(fmtDeltaPct(null)).toBeNull()
+
+    expect(escapeCsvCell('=CMD()')).toBe("'=CMD()")
+    expect(escapeCsvCell('DeepSeek, "V4"')).toBe('"DeepSeek, ""V4"""')
+    expect(buildCsvContent(['Model', 'Cost'], [['deepseek-v4', 1.25]])).toBe(
+      'Model,Cost\r\ndeepseek-v4,1.25',
+    )
   })
 })

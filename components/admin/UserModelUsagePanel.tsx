@@ -46,9 +46,10 @@ import {
   errorText,
 } from './ui'
 
-type LocalPreset = '7d' | '30d' | '90d' | 'all'
+type LocalPreset = 'today' | '7d' | '30d' | '90d' | 'all'
 
 const LOCAL_PRESETS: Array<{ value: LocalPreset; label: string }> = [
+  { value: 'today', label: 'Today (24h)' },
   { value: '7d', label: '7d' },
   { value: '30d', label: '30d' },
   { value: '90d', label: '90d' },
@@ -239,6 +240,7 @@ export function UserModelUsagePanel({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const [dailyMetric, setDailyMetric] = useState<'usd' | 'tokens' | 'credits'>('usd')
 
   const reqSeqRef = useRef(0)
 
@@ -338,7 +340,7 @@ export function UserModelUsagePanel({
 
   if (!activeData) return null
 
-  const { user, summary, models, daily, window: win } = activeData
+  const { user, summary, models, daily, dailyByModel = [], window: win } = activeData
   const emptyWindow = summary.requests === 0
   const allActualCostUnknown = hasAllActualCostUnknown({
     requests: summary.requests,
@@ -358,11 +360,23 @@ export function UserModelUsagePanel({
 
   const chartData = daily.map((d) => ({
     label: d.day.slice(5),
-    value: d.realCostUsd * USD_CHART_SCALE,
+    value:
+      dailyMetric === 'tokens'
+        ? d.tokens
+        : dailyMetric === 'credits'
+          ? Math.round(d.credits * 100)
+          : (d.effectiveCostUsd ?? d.realCostUsd) * USD_CHART_SCALE,
   }))
 
   const peakDay = daily.reduce<(typeof daily)[number] | null>(
-    (best, cur) => (!best || cur.realCostUsd > best.realCostUsd ? cur : best),
+    (best, cur) => {
+      if (!best) return cur
+      if (dailyMetric === 'tokens') return cur.tokens > best.tokens ? cur : best
+      if (dailyMetric === 'credits') return cur.credits > best.credits ? cur : best
+      return (cur.effectiveCostUsd ?? cur.realCostUsd) > (best.effectiveCostUsd ?? best.realCostUsd)
+        ? cur
+        : best
+    },
     null,
   )
 
@@ -770,20 +784,47 @@ export function UserModelUsagePanel({
         </div>
       </Panel>
 
-      {/* Daily USD Burn Chart */}
+      {/* Daily Compute & Burn Chart */}
       <Panel
-        title="Daily Upstream USD Burn"
+        title="Daily Compute & Upstream Burn"
         subtitle={
           daily.length > 0
-            ? `After-cache upstream spend across ${daily.length} active day${daily.length === 1 ? '' : 's'} (UTC)`
-            : 'After-cache upstream spend over selected window (UTC)'
+            ? `Across ${daily.length} active day${daily.length === 1 ? '' : 's'} (${win.tz ?? 'UTC'})`
+            : `Over selected window (${win.tz ?? 'UTC'})`
         }
         right={
-          peakDay && !allActualCostUnknown ? (
-            <span className="text-xs font-mono text-[var(--muted)]">
-              Peak: <strong className="text-white">{peakDay.day}</strong> ({fmtUsd(peakDay.realCostUsd)})
-            </span>
-          ) : undefined
+          <div className="flex items-center gap-3 flex-wrap">
+            {peakDay && (dailyMetric !== 'usd' || !allActualCostUnknown) && (
+              <span className="text-xs font-mono text-[var(--muted)]">
+                Peak: <strong className="text-white">{peakDay.day}</strong> (
+                {dailyMetric === 'tokens'
+                  ? fmtTokens(peakDay.tokens)
+                  : dailyMetric === 'credits'
+                    ? `${fmtCredits(peakDay.credits)} cr`
+                    : fmtUsd(peakDay.effectiveCostUsd ?? peakDay.realCostUsd)}
+                )
+              </span>
+            )}
+            <div className="seg" role="group" aria-label="User daily chart metric">
+              {(
+                [
+                  { id: 'usd', label: 'Cost ($)' },
+                  { id: 'tokens', label: 'Tokens' },
+                  { id: 'credits', label: 'Credits' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={dailyMetric === opt.id}
+                  className={dailyMetric === opt.id ? 'active' : ''}
+                  onClick={() => setDailyMetric(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
         }
         className="hover:!transform-none"
       >
@@ -791,17 +832,31 @@ export function UserModelUsagePanel({
           <EmptyState>No daily usage recorded in this window.</EmptyState>
         ) : (
           <div className="space-y-3">
-            {allActualCostUnknown && (
+            {dailyMetric === 'usd' && allActualCostUnknown && (
               <div className="rounded-lg border border-amber-500/30 bg-amber-500/[0.06] px-3 py-2 text-xs font-mono text-amber-200">
                 Upstream provider cost is not configured for this user&apos;s models in this window,
-                so daily USD burn is recorded as $0.00.
+                so daily USD burn is recorded as $0.00. Switch to Tokens or Credits to inspect daily volume.
               </div>
             )}
             <BarChart
               data={chartData}
               height={190}
-              color={summary.isLossMaking && !allActualCostUnknown ? '#FF3366' : '#00FF88'}
-              valueFormat={(v) => fmtUsd(v / USD_CHART_SCALE)}
+              color={
+                dailyMetric === 'tokens'
+                  ? '#36c5ff'
+                  : dailyMetric === 'credits'
+                    ? '#a78bfa'
+                    : summary.isLossMaking && !allActualCostUnknown
+                      ? '#FF3366'
+                      : '#00FF88'
+              }
+              valueFormat={(v) =>
+                dailyMetric === 'tokens'
+                  ? fmtTokens(v)
+                  : dailyMetric === 'credits'
+                    ? fmtCredits(v / 100)
+                    : fmtUsd(v / USD_CHART_SCALE)
+              }
             />
             <div className="flex items-center justify-between gap-3 flex-wrap text-xs font-mono text-[var(--muted)] pt-1 border-t border-[var(--border)]">
               <span>
@@ -815,6 +870,71 @@ export function UserModelUsagePanel({
           </div>
         )}
       </Panel>
+
+      {/* Daily x Model Compute Breakdown */}
+      {dailyByModel.length > 0 && (
+        <Panel
+          title={`Daily Usage by Model (${dailyByModel.length} rows)`}
+          subtitle={`Per-day breakdown showing exactly which models & providers this user ran (${win.tz ?? 'UTC'})`}
+          className="hover:!transform-none"
+        >
+          <TableScroll>
+            <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[rgba(3,5,7,0.5)] max-h-[340px] overflow-y-auto">
+              <table className="w-full text-left text-xs font-mono tabular-nums m-0 border-0 bg-transparent">
+                <thead className="sticky top-0 bg-[var(--bg2)] z-10">
+                  <tr className="border-b border-[var(--border)] text-[11px] uppercase text-[var(--muted)]">
+                    <th scope="col" className="py-2 px-3">Date</th>
+                    <th scope="col" className="py-2 px-3">Model &amp; Provider</th>
+                    <th scope="col" className="py-2 px-3 text-right">Requests</th>
+                    <th scope="col" className="py-2 px-3 text-right">Tokens (In / Cache / Out)</th>
+                    <th scope="col" className="py-2 px-3 text-right">Credits</th>
+                    <th scope="col" className="py-2 px-3 text-right">Cost</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--border)]">
+                  {dailyByModel.map((row) => (
+                    <tr
+                      key={`${row.day}:${row.modelCode}:${row.providerCode}`}
+                      className="hover:bg-white/[0.02]"
+                    >
+                      <td className="py-2 px-3 text-slate-300 whitespace-nowrap">{row.day}</td>
+                      <td className="py-2 px-3">
+                        <div className="text-white font-sans font-medium">{row.modelLabel}</div>
+                        <div className="text-[11px] text-[var(--muted)]">
+                          {row.modelCode} · {row.providerCode}
+                        </div>
+                      </td>
+                      <td className="py-2 px-3 text-right text-slate-200">
+                        {row.requests.toLocaleString()}
+                      </td>
+                      <td className="py-2 px-3 text-right whitespace-nowrap">
+                        <div className="text-white font-semibold">{fmtTokens(row.totalTokens)}</div>
+                        <div className="text-[11px] text-[var(--muted)]">
+                          In {fmtTokens(row.inputTokens)} · R {fmtTokens(row.cachedReadTokens)} · Out{' '}
+                          {fmtTokens(row.outputTokens)}
+                        </div>
+                      </td>
+                      <td className="py-2 px-3 text-right text-[var(--green)] font-semibold">
+                        {fmtCredits(row.credits)}
+                      </td>
+                      <td className="py-2 px-3 text-right whitespace-nowrap">
+                        {row.costKnown === false && row.effectiveCostUsd === 0 ? (
+                          <span className="text-amber-300">Cost unknown</span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-white">
+                            <span>{fmtUsd(row.effectiveCostUsd)}</span>
+                            {row.hasEstimatedCost && <Badge tone="warn">Est.</Badge>}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </TableScroll>
+        </Panel>
+      )}
 
       {/* Per-Model Breakdown Table */}
       <Panel

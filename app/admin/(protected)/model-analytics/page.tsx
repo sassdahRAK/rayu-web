@@ -6,7 +6,9 @@ import { SectionHeader, Tabs } from '@/components/admin/ui'
 import { useAdmin } from '../../AdminProvider'
 import { readPlanList } from '../../types'
 import { CapacityTab } from './_components/CapacityTab'
+import { DailyBreakdownTab } from './_components/DailyBreakdownTab'
 import type { WindowTabFilterProps } from './_components/FilterBar'
+import { ForecastTab } from './_components/ForecastTab'
 import { ModelsCacheTab } from './_components/ModelsCacheTab'
 import { OverviewTab } from './_components/OverviewTab'
 import { PricingAuditTab } from './_components/PricingAuditTab'
@@ -16,27 +18,35 @@ import {
   type CohortKey,
   type PresetKey,
   type ScopeKey,
+  detectBrowserTimezone,
   isCustomDateRangeValid,
 } from './_components/format'
 
 const ANALYTICS_TABS = [
   { id: 'overview', label: 'Overview' },
-  { id: 'capacity', label: 'Provider Budgets' },
+  { id: 'daily', label: 'Daily Cost' },
+  { id: 'forecast', label: 'Forecast & Stock' },
   { id: 'users', label: 'Users & Credits' },
   { id: 'models', label: 'Spend & Cache' },
+  { id: 'capacity', label: 'Provider Budgets' },
   { id: 'pricing', label: 'Pricing Check' },
 ] as const
 
 const TAB_GUIDES: Record<(typeof ANALYTICS_TABS)[number]['id'], string> = {
-  overview: 'Track model usage, current credit balances, and provider capacity.',
-  capacity:
-    'Manage the provider wallets and token quotas used in the stock outlook.',
+  overview:
+    'Live pulse of model & provider compute, top users, current usable credits, and daily burn trends.',
+  daily:
+    'Day-by-day compute cost, tokens, and credits broken down by model, provider, and top active users.',
+  forecast:
+    'Combine total usable remaining credits (with Paid / Exclude Free filtering), estimate tokens needed per model, and predict next-month upstream costs.',
   users:
-    'Inspect individual usage, provider costs, and personal credit balances.',
+    'Inspect individual user compute, provider costs, daily model usage, and credit balances.',
   models:
-    'Compare revenue vs. upstream provider cost per model, and see how much prompt caching saves.',
+    'Compare implied revenue vs. upstream provider cost per model, and measure prompt-cache savings.',
+  capacity:
+    'Manage upstream provider USD wallets and flat-rate token quotas used in runway & stock alerts.',
   pricing:
-    'Verify that customer credit prices cover provider costs, spot inverted cache rates, and simulate any token mix.',
+    'Verify customer credit prices cover provider costs, spot inverted cache rates, and simulate any token mix.',
 }
 
 type AnalyticsTabId = (typeof ANALYTICS_TABS)[number]['id']
@@ -49,8 +59,10 @@ function utcDateDaysAgo(daysAgo: number): string {
 export default function ModelAnalyticsPage() {
   const { apiFetch, token } = useAdmin()
   const [activeTab, setActiveTab] = useState<AnalyticsTabId>('overview')
+  const [focusedDailyDay, setFocusedDailyDay] = useState<string | null>(null)
 
-  const [preset, setPreset] = useState<PresetKey>('24h')
+  // Default to Today (24h) so opening the dashboard immediately answers today's compute & top users.
+  const [preset, setPreset] = useState<PresetKey>('today')
   const [customFrom, setCustomFrom] = useState<string>(() => utcDateDaysAgo(30))
   const [customTo, setCustomTo] = useState<string>(() => utcDateDaysAgo(0))
   const [committedRange, setCommittedRange] = useState<{ from: string; to: string }>(() => ({
@@ -58,9 +70,19 @@ export default function ModelAnalyticsPage() {
     to: utcDateDaysAgo(0),
   }))
 
+  // Hydration-safe browser timezone detection: start at UTC on server, adopt local zone on client.
+  const [localTz, setLocalTz] = useState<string>('UTC')
+  const [tz, setTz] = useState<string>('UTC')
+  useEffect(() => {
+    const detected = detectBrowserTimezone()
+    setLocalTz(detected)
+    setTz(detected)
+  }, [])
+
   const [scope, setScope] = useState<ScopeKey>('all')
   const [cohort, setCohort] = useState<CohortKey>('all')
   const [billingPlan, setBillingPlan] = useState('')
+  const [excludeFreePlan, setExcludeFreePlan] = useState(false)
   const [plans, setPlans] = useState<Array<{ code: string; name: string }>>([])
   const [includeMedia, setIncludeMedia] = useState(false)
   const [refreshTick, setRefreshTick] = useState(0)
@@ -75,7 +97,7 @@ export default function ModelAnalyticsPage() {
         const list = readPlanList(await res.json())
         if (!controller.signal.aborted) setPlans(list)
       } catch {
-        // The cohort filters and the reports can still be used while plans are unavailable.
+        // Cohort filters and reports remain usable even if plans fail to load.
       }
     })()
     return () => controller.abort()
@@ -99,12 +121,14 @@ export default function ModelAnalyticsPage() {
     () => ({
       preset,
       ...(preset === 'custom' ? committedRange : {}),
+      tz,
       scope,
       includeMedia,
       cohort,
       billingPlan,
+      excludeFreePlan,
     }),
-    [preset, committedRange, scope, includeMedia, cohort, billingPlan],
+    [preset, committedRange, tz, scope, includeMedia, cohort, billingPlan, excludeFreePlan],
   )
 
   const filterBarProps: WindowTabFilterProps = {
@@ -115,6 +139,9 @@ export default function ModelAnalyticsPage() {
     customTo,
     onCustomFromChange: handleCustomFromChange,
     onCustomToChange: handleCustomToChange,
+    tz,
+    localTz,
+    onTzChange: setTz,
     scope,
     onScopeChange: setScope,
     includeMedia,
@@ -123,6 +150,8 @@ export default function ModelAnalyticsPage() {
     onCohortChange: setCohort,
     billingPlan,
     onBillingPlanChange: setBillingPlan,
+    excludeFreePlan,
+    onExcludeFreePlanChange: setExcludeFreePlan,
     plans,
   }
 
@@ -130,7 +159,7 @@ export default function ModelAnalyticsPage() {
     <div className="ma-page space-y-5">
       <SectionHeader
         title="Model & Cost Analytics"
-        subtitle="Check provider costs, find unprofitable users, monitor remaining token stock, and verify model pricing."
+        subtitle="Track daily model & provider compute, inspect top users, estimate per-model token stock from remaining credits, and predict next-month costs."
         actions={
           <button
             type="button"
@@ -147,16 +176,44 @@ export default function ModelAnalyticsPage() {
         <Tabs
           tabs={ANALYTICS_TABS.map((t) => ({ ...t }))}
           active={activeTab}
-          onChange={(id) => setActiveTab(id as AnalyticsTabId)}
+          onChange={(id) => {
+            setFocusedDailyDay(null)
+            setActiveTab(id as AnalyticsTabId)
+          }}
         />
-        <p className="m-0 text-sm text-[var(--muted)] font-sans">
-          {TAB_GUIDES[activeTab]}
-        </p>
+        <p className="m-0 text-sm text-[var(--muted)] font-sans">{TAB_GUIDES[activeTab]}</p>
       </div>
 
       {activeTab === 'overview' && (
-        <OverviewTab filterBar={filterBarProps} refreshTick={refreshTick}
-          openBudgets={() => setActiveTab('capacity')} />
+        <OverviewTab
+          filterBar={filterBarProps}
+          refreshTick={refreshTick}
+          openBudgets={() => setActiveTab('capacity')}
+          openForecast={() => setActiveTab('forecast')}
+          openUsers={() => setActiveTab('users')}
+          openDaily={(day) => {
+            setFocusedDailyDay(day ?? null)
+            if (preset === 'today' || preset === '24h' || preset === 'yesterday') {
+              setPreset('30d')
+            }
+            setActiveTab('daily')
+          }}
+        />
+      )}
+      {activeTab === 'daily' && (
+        <DailyBreakdownTab
+          filterBar={filterBarProps}
+          refreshTick={refreshTick}
+          initialSelectedDay={focusedDailyDay}
+        />
+      )}
+      {activeTab === 'forecast' && (
+        <ForecastTab
+          plans={plans}
+          tz={tz}
+          refreshTick={refreshTick}
+          openBudgets={() => setActiveTab('capacity')}
+        />
       )}
       {activeTab === 'models' && (
         <ModelsCacheTab filterBar={filterBarProps} refreshTick={refreshTick} />

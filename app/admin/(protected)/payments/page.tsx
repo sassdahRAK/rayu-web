@@ -52,7 +52,8 @@ interface PaymentList {
 }
 
 export default function PaymentsPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canRefund = can('refunds.manage')
   const [data, setData] = useState<PaymentList | null>(null)
   const [page, setPage] = useState(1)
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('all')
@@ -357,8 +358,9 @@ export default function PaymentsPage() {
                         {/* ABA/Stripe: paid individual top-ups only (local clawback).
                             Dodo: any paid payment — the refund is a full processor
                             refund, so plan and team rows qualify too. */}
-                        {(p.status === 'paid' && p.planCode == null && !p.isTeamPlan) ||
-                        (p.provider === 'dodo' && p.status === 'paid') ? (
+                        {canRefund &&
+                        ((p.status === 'paid' && p.planCode == null && !p.isTeamPlan) ||
+                          (p.provider === 'dodo' && p.status === 'paid')) ? (
                           <button
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-mono text-[var(--red)] bg-[rgba(255,51,102,0.08)] hover:bg-[rgba(255,51,102,0.18)] border border-[rgba(255,51,102,0.25)] transition-colors cursor-pointer"
                             onClick={() =>

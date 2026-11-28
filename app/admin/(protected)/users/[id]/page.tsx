@@ -86,7 +86,14 @@ const TABS = [
 type TabId = (typeof TABS)[number]['id']
 
 export default function UserDetailPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canModerate = can('users.moderate')
+  const canDelete = can('users.delete')
+  const canCredits = can('credits.manage')
+  const canRefunds = can('refunds.manage')
+  const canAudit = can('audit.view')
+  const canStudio = can('studio.view')
+  const canPlans = can('plans.view')
   const params = useParams<{ id: string }>()
   const id = params.id
   const [detail, setDetail] = useState<UserDetail | null>(null)
@@ -132,24 +139,24 @@ export default function UserDetailPage() {
     const [d, p, plans, a, c, s, b, ac, act] = await Promise.all([
       apiFetch(`/admin/users/${id}`),
       apiFetch(`/admin/users/${id}/payments`),
-      apiFetch('/admin/plans'),
-      apiFetch(`/admin/users/${id}/audit?pageSize=25`),
+      canPlans ? apiFetch('/admin/plans') : Promise.resolve(null),
+      canAudit ? apiFetch(`/admin/users/${id}/audit?pageSize=25`) : Promise.resolve(null),
       apiFetch(`/admin/users/${id}/credits`),
-      apiFetch('/admin/credit-settings'),
+      canPlans ? apiFetch('/admin/credit-settings') : Promise.resolve(null),
       apiFetch(`/admin/users/${id}/billing`),
       apiFetch(`/admin/users/${id}/access`),
       apiFetch(`/admin/users/${id}/activity?days=30`),
     ])
     if (d.ok) setDetail((await d.json()) as UserDetail)
     if (p.ok) setPayments(((await p.json()) as { items: PaymentItem[] }).items)
-    if (plans.ok) setPlanCodes(readPlanList(await plans.json()).map((x) => x.code))
-    if (a.ok) setAudit((await a.json()) as AuditList)
+    if (plans?.ok) setPlanCodes(readPlanList(await plans.json()).map((x) => x.code))
+    if (a?.ok) setAudit((await a.json()) as AuditList)
     if (c.ok) setCredits((await c.json()) as UserCredits)
-    if (s.ok) setSettings((await s.json()) as AppSettings)
+    if (s?.ok) setSettings((await s.json()) as AppSettings)
     if (b.ok) setBilling((await b.json()) as UserBilling)
     if (ac.ok) setAccess((await ac.json()) as UserAccess)
     if (act.ok) setActivity((await act.json()) as UserActivity)
-  }, [apiFetch, id])
+  }, [apiFetch, id, canAudit, canPlans])
 
   useEffect(() => {
     if (token) void load()
@@ -573,32 +580,44 @@ export default function UserDetailPage() {
           remains relevant whichever section is open, and re-reading it after every
           tab switch is what makes a tabbed console tiring to use. */}
       <Tabs
-        tabs={TABS.map((t) => ({ ...t }))}
+        tabs={TABS.filter((t) => {
+          if (t.id === 'audit') return canAudit
+          if (t.id === 'studio') return canStudio
+          return true
+        }).map((t) => ({ ...t }))}
         active={tab}
         onChange={(id) => setTab(id as TabId)}
       />
 
       {msg && <p style={{ color: msg.startsWith('Error') ? 'var(--red)' : msg.includes('initiated') ? '#ffbd2e' : 'var(--green)', fontSize: '0.9rem' }}>{msg}</p>}
-      {tab === 'studio' && <StudioManagement userId={id} />}
+      {tab === 'studio' && canStudio && <StudioManagement userId={id} />}
 
       {tab === 'overview' && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
-          <Panel title="Change plan (admin override)">
-            <Field label="Plan">
-              <select className="admin-select" defaultValue={detail.plan?.code ?? 'free'} onChange={(e) => changePlan(e.target.value)} style={{ width: '100%' }}>
-                {planCodes.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </Field>
-          </Panel>
+        canModerate ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+            <Panel title="Change plan (admin override)">
+              <Field label="Plan">
+                <select className="admin-select" defaultValue={detail.plan?.code ?? 'free'} onChange={(e) => changePlan(e.target.value)} style={{ width: '100%' }}>
+                  {planCodes.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </Field>
+            </Panel>
 
-          <Panel title="Moderation">
-            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-              <button className="btn-ghost" onClick={() => changeStatus('active')}>Activate</button>
-              <button className="btn-ghost" style={{ color: '#ffbd2e', borderColor: 'rgba(255,189,46,0.3)' }} onClick={() => changeStatus('suspended')}>Suspend</button>
-              <button className="btn-ghost" style={{ color: 'var(--red)', borderColor: 'rgba(255,51,102,0.3)' }} onClick={() => changeStatus('banned')}>Ban</button>
-            </div>
+            <Panel title="Moderation">
+              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <button className="btn-ghost" onClick={() => changeStatus('active')}>Activate</button>
+                <button className="btn-ghost" style={{ color: '#ffbd2e', borderColor: 'rgba(255,189,46,0.3)' }} onClick={() => changeStatus('suspended')}>Suspend</button>
+                <button className="btn-ghost" style={{ color: 'var(--red)', borderColor: 'rgba(255,51,102,0.3)' }} onClick={() => changeStatus('banned')}>Ban</button>
+              </div>
+            </Panel>
+          </div>
+        ) : (
+          <Panel title="Account Overview (Read-Only)">
+            <p className="m-0 text-xs text-[var(--muted)] font-mono">
+              You have read-only visibility into this account. Moderation controls require the <code>users.moderate</code> permission.
+            </p>
           </Panel>
-        </div>
+        )
       )}
 
       {/* The full billing surface replaces the old five-column payment table:
@@ -608,17 +627,19 @@ export default function UserDetailPage() {
         <UserBillingPanel
           billing={billing}
           payments={payments}
-          onRefundTopup={(paymentId, amountCents) => {
-            // The panel callback carries only id + amount; look the rail up so the
-            // dialog and submit can branch on Dodo vs the local-only clawback.
-            const payment = payments.find((p) => p.id === paymentId)
-            setRefund({
-              paymentId,
-              amountCents,
-              userEmail: detail.user.email,
-              provider: payment?.provider,
-            })
-          }}
+          onRefundTopup={
+            canRefunds
+              ? (paymentId, amountCents) => {
+                  const payment = payments.find((p) => p.id === paymentId)
+                  setRefund({
+                    paymentId,
+                    amountCents,
+                    userEmail: detail.user.email,
+                    provider: payment?.provider,
+                  })
+                }
+              : undefined
+          }
         />
       )}
 
@@ -646,31 +667,36 @@ export default function UserDetailPage() {
         <UserCreditsPanel
           credits={credits}
           actions={
-            <div style={{ display: 'flex', gap: '0.4rem' }}>
-              <button
-                className="btn-ghost"
-                style={{ padding: '4px 12px', fontSize: '0.8rem' }}
-                onClick={() => setAdjust({ kind: 'grant' })}
-              >
-                Grant
-              </button>
-              <button
-                className="btn-ghost"
-                style={{
-                  padding: '4px 12px',
-                  fontSize: '0.8rem',
-                  color: 'var(--red)',
-                  borderColor: 'rgba(255,51,102,0.3)',
-                }}
-                onClick={() => setAdjust({ kind: 'deduct' })}
-              >
-                Deduct
-              </button>
-            </div>
+            canCredits ? (
+              <div style={{ display: 'flex', gap: '0.4rem' }}>
+                <button
+                  className="btn-ghost"
+                  style={{ padding: '4px 12px', fontSize: '0.8rem' }}
+                  onClick={() => setAdjust({ kind: 'grant' })}
+                >
+                  Grant
+                </button>
+                <button
+                  className="btn-ghost"
+                  style={{
+                    padding: '4px 12px',
+                    fontSize: '0.8rem',
+                    color: 'var(--red)',
+                    borderColor: 'rgba(255,51,102,0.3)',
+                  }}
+                  onClick={() => setAdjust({ kind: 'deduct' })}
+                >
+                  Deduct
+                </button>
+              </div>
+            ) : undefined
           }
-          onVoidTopup={(topupId) => setAdjust({ kind: 'void', topupId })}
-          onCompensate={(creditLedgerId, amount) =>
-            setAdjust({ kind: 'compensate', creditLedgerId, credits: amount })
+          onVoidTopup={canCredits ? (topupId) => setAdjust({ kind: 'void', topupId }) : undefined}
+          onCompensate={
+            canCredits
+              ? (creditLedgerId, amount) =>
+                  setAdjust({ kind: 'compensate', creditLedgerId, credits: amount })
+              : undefined
           }
         />
       )}
@@ -693,38 +719,8 @@ export default function UserDetailPage() {
         <UserAccessPanel
           access={access}
           actions={
-            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-              <button
-                className="btn-ghost"
-                style={{
-                  padding: '4px 12px',
-                  fontSize: '0.8rem',
-                  color: 'var(--red)',
-                  borderColor: 'rgba(255,51,102,0.3)',
-                }}
-                onClick={() => setLifecycle({ kind: 'force-logout' })}
-              >
-                Sign out everywhere
-              </button>
-              <button
-                className="btn-ghost"
-                style={{ padding: '4px 12px', fontSize: '0.8rem' }}
-                onClick={() =>
-                  setLifecycle({
-                    kind: access.identity.emailVerified
-                      ? 'unverify-email'
-                      : 'verify-email',
-                  })
-                }
-              >
-                {access.identity.emailVerified
-                  ? 'Mark unverified'
-                  : 'Mark verified'}
-              </button>
-              {/* Only offered when a password login exists — the backend rejects
-                  a reset on an OAuth-only account, because it would ADD a login
-                  method rather than restore one. */}
-              {access.identity.hasPassword && (
+            canModerate ? (
+              <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
                 <button
                   className="btn-ghost"
                   style={{
@@ -733,19 +729,51 @@ export default function UserDetailPage() {
                     color: 'var(--red)',
                     borderColor: 'rgba(255,51,102,0.3)',
                   }}
-                  onClick={() => setLifecycle({ kind: 'password-reset' })}
+                  onClick={() => setLifecycle({ kind: 'force-logout' })}
                 >
-                  Reset password
+                  Sign out everywhere
                 </button>
-              )}
-            </div>
+                <button
+                  className="btn-ghost"
+                  style={{ padding: '4px 12px', fontSize: '0.8rem' }}
+                  onClick={() =>
+                    setLifecycle({
+                      kind: access.identity.emailVerified
+                        ? 'unverify-email'
+                        : 'verify-email',
+                    })
+                  }
+                >
+                  {access.identity.emailVerified
+                    ? 'Mark unverified'
+                    : 'Mark verified'}
+                </button>
+                {access.identity.hasPassword && (
+                  <button
+                    className="btn-ghost"
+                    style={{
+                      padding: '4px 12px',
+                      fontSize: '0.8rem',
+                      color: 'var(--red)',
+                      borderColor: 'rgba(255,51,102,0.3)',
+                    }}
+                    onClick={() => setLifecycle({ kind: 'password-reset' })}
+                  >
+                    Reset password
+                  </button>
+                )}
+              </div>
+            ) : undefined
           }
-          onRevokeKey={(keyId, name) =>
-            setLifecycle({
-              kind: 'revoke-key',
-              keyId,
-              label: `Key "${name}" (#${keyId})`,
-            })
+          onRevokeKey={
+            canModerate
+              ? (keyId, name) =>
+                  setLifecycle({
+                    kind: 'revoke-key',
+                    keyId,
+                    label: `Key "${name}" (#${keyId})`,
+                  })
+              : undefined
           }
         />
       )}
@@ -767,7 +795,7 @@ export default function UserDetailPage() {
         onClose={() => setTempPassword(null)}
       />
 
-      {tab === 'audit' && (
+      {tab === 'audit' && canAudit && (
         <Panel title="Admin activity on this account">
           {/* Target column omitted: every row here has the same target. */}
           <AuditTable items={audit?.items ?? []} showTarget={false} />
@@ -777,7 +805,7 @@ export default function UserDetailPage() {
       {/* Placed last, and visually separated, because it is the only control on
           this page with an irreversible variant. Kept on the Overview tab so it is
           not stumbled upon while reading billing or usage data. */}
-      {tab === 'overview' && (
+      {tab === 'overview' && canDelete && (
         <Panel
           title="Danger zone"
           style={{ borderColor: 'rgba(255,51,102,0.25)' }}

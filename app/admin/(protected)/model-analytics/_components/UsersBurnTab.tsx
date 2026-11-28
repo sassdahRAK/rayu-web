@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowUpRight,
+  Download,
   Eye,
   Flame,
   RefreshCw,
@@ -18,7 +19,6 @@ import {
   EmptyState,
   Field,
   Pagination,
-  Panel,
   TableScroll,
   errorText,
   statusTone,
@@ -28,8 +28,8 @@ import type { HostedModel } from '../../../types'
 import { AnalyticsFilterBar, type WindowTabFilterProps } from './FilterBar'
 import {
   buildAnalyticsQuery,
+  downloadCsv,
   fmtCredits,
-  fmtPct,
   fmtTokens,
   fmtUsd,
   resolveUserMarginDisplay,
@@ -376,7 +376,7 @@ export function UsersBurnTab({
             )}
           </div>
 
-          <div className="flex items-center gap-3 text-xs font-sans text-slate-300">
+          <div className="flex items-center gap-3 text-xs font-sans text-slate-300 flex-wrap">
             {loading && (
               <span className="inline-flex items-center gap-1 text-slate-300">
                 <RefreshCw size={11} className="animate-spin" />
@@ -385,15 +385,77 @@ export function UsersBurnTab({
             )}
             <span>
               <strong className="text-white">{(data?.total ?? 0).toLocaleString()}</strong>{' '}
-              {data?.total === 1 ? 'user' : 'users'} with usage · Personal credits on this page{' '}
+              {data?.total === 1 ? 'user' : 'users'} ·{' '}
+              <span className="text-[var(--muted)]">
+                {data?.totals ? 'All matching' : 'On this page'}:
+              </span>{' '}
               <strong className="font-mono text-[#5fd19c]">
-                {fmtTokens(items.reduce((sum, u) => sum + (u.remainingCredits ?? u.paygBalanceCredits ?? 0), 0))}
+                {fmtTokens(
+                  data?.totals?.remainingCredits ??
+                    items.reduce((sum, u) => sum + (u.remainingCredits ?? u.paygBalanceCredits ?? 0), 0),
+                )}
               </strong>{' '}
               /{' '}
               <span className="font-mono text-white">
-                {fmtTokens(items.reduce((sum, u) => sum + (u.totalCredits ?? u.periodAllocatedCredits ?? 0), 0))}
-              </span>
+                {fmtTokens(
+                  data?.totals?.totalCredits ??
+                    items.reduce((sum, u) => sum + (u.totalCredits ?? u.periodAllocatedCredits ?? 0), 0),
+                )}
+              </span>{' '}
+              cr left
+              {data?.totals && (
+                <>
+                  {' · '}
+                  <strong className="font-mono text-white">
+                    {fmtTokens(data.totals.totalTokens)}
+                  </strong>{' '}
+                  tok ·{' '}
+                  <strong className="font-mono text-amber-300">
+                    {fmtUsd(data.totals.afterCacheUsd)}
+                  </strong>
+                </>
+              )}
             </span>
+            <button
+              type="button"
+              onClick={() => {
+                downloadCsv(
+                  `rayu-users-compute-${filters.preset}.csv`,
+                  [
+                    'User ID',
+                    'Display Name',
+                    'Email',
+                    'Plan',
+                    'Top Model',
+                    'Requests',
+                    'Total Tokens',
+                    'Credits Deducted',
+                    'Remaining Credits',
+                    'Total Credits',
+                    'Provider Cost USD',
+                    'Net Margin USD',
+                  ],
+                  items.map((u) => [
+                    u.userId,
+                    u.displayName ?? '',
+                    u.email ?? '',
+                    u.planName,
+                    u.topModelCode ?? '',
+                    u.requests,
+                    u.totalTokens,
+                    Number(u.creditsDeducted.toFixed(4)),
+                    Number((u.remainingCredits ?? 0).toFixed(4)),
+                    Number((u.totalCredits ?? 0).toFixed(4)),
+                    Number(u.afterCacheUsd.toFixed(4)),
+                    Number(u.netMarginVsPlanUsd.toFixed(4)),
+                  ]),
+                )
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-sans text-slate-200 bg-white/5 hover:bg-white/10 border border-[var(--border)] cursor-pointer"
+            >
+              <Download size={12} aria-hidden="true" />
+              <span>CSV</span>
+            </button>
           </div>
         </div>
       </div>

@@ -25,7 +25,8 @@ function draftFromSettings(s: InvoiceSettings): InvoiceSettings {
 }
 
 export default function InvoiceSettingsPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canEdit = can('plans.edit')
   // Null until the GET succeeds. A failed load must NOT arm a blank draft: the
   // PATCH sends every field, so a save on top of a half-typed empty form would
   // wipe the five fields the operator never saw.
@@ -109,16 +110,18 @@ export default function InvoiceSettingsPage() {
               </p>
             </div>
           </div>
-          <button
-            className="btn-primary text-xs py-2 px-4"
-            disabled={saving || !draft}
-            onClick={save}
-          >
-            {saving ? 'Saving…' : 'Save Settings'}
-          </button>
+          {canEdit && (
+            <button
+              className="btn-primary text-xs py-2 px-4"
+              disabled={saving || !draft}
+              onClick={save}
+            >
+              {saving ? 'Saving…' : 'Save Settings'}
+            </button>
+          )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <fieldset disabled={!canEdit} className="grid grid-cols-1 md:grid-cols-2 gap-4 border-0 p-0 m-0 disabled:opacity-80">
           <Field label="Legal Name">
             <input
               className="admin-input w-full font-mono text-xs"
@@ -182,7 +185,7 @@ export default function InvoiceSettingsPage() {
               />
             </Field>
           </div>
-        </div>
+        </fieldset>
 
         <div className="flex items-start gap-2 text-xs font-mono text-slate-400 pt-1">
           <Info className="w-3.5 h-3.5 text-sky-400 shrink-0 mt-0.5" />

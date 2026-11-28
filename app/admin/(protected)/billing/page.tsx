@@ -71,7 +71,9 @@ interface StuckEvent {
 }
 
 export default function AdminBillingPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canAdjustCredits = can('credits.manage')
+  const canSwitchAuthority = can('billing.authority.manage')
   const [limits, setLimits] = useState<Limits | null>(null)
   const [report, setReport] = useState<ReconciliationReport | null>(null)
   const [stuck, setStuck] = useState<StuckEvent[]>([])
@@ -185,7 +187,11 @@ export default function AdminBillingPage() {
       )}
 
       {/* Cutover Parity Panel */}
-      <ParityPanel token={token} />
+      <ParityPanel
+        token={token}
+        apiFetch={apiFetch}
+        canSwitchAuthority={canSwitchAuthority}
+      />
 
       {/* Integrity & Reconciliation */}
       <Panel
@@ -326,7 +332,8 @@ export default function AdminBillingPage() {
         )}
       </Panel>
 
-      {/* Manual Credit Adjustment */}
+      {/* Manual Credit Adjustment (Super Admin / credits.manage only) */}
+      {canAdjustCredits && (
       <Panel
         title="Manual Credit Adjustment"
         subtitle="Audited ledger intervention for customer support & goodwill credits"
@@ -406,6 +413,7 @@ export default function AdminBillingPage() {
           </div>
         )}
       </Panel>
+      )}
 
       {/* Lifecycle Configuration */}
       {limits && (

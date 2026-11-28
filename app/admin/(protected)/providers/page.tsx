@@ -69,7 +69,12 @@ interface Note {
  * same URLs, methods and bodies. Only the presentation moved out.
  */
 export default function ProvidersPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canEditProviders = can('providers.edit')
+  const canManageKeys = can('provider_keys.manage')
+  const canEditModels = can('models.edit')
+  const canViewModels = can('models.view')
+  const canViewPlans = can('plans.view')
   const [providers, setProviders] = useState<Provider[]>([])
   const [keys, setKeys] = useState<Record<number, ProviderKeyView[]>>({})
   const [models, setModels] = useState<HostedModel[]>([])
@@ -98,13 +103,15 @@ export default function ProvidersPage() {
   const [delModel, setDelModel] = useState<HostedModel | null>(null)
 
   const reload = useCallback(
-    async (reason: ConfigChangeReason = 'manual'): Promise<HostedModel[]> => {
-      await notifyGatewayConfigChanged(token, reason)
+    async (reason?: ConfigChangeReason): Promise<HostedModel[]> => {
+      if (reason) {
+        await notifyGatewayConfigChanged(token, reason)
+      }
 
       const [pRes, mRes, sRes] = await Promise.all([
         apiFetch('/admin/providers'),
-        apiFetch('/admin/models'),
-        apiFetch('/admin/credit-settings'),
+        canViewModels ? apiFetch('/admin/models') : Promise.resolve(null),
+        canViewPlans ? apiFetch('/admin/credit-settings') : Promise.resolve(null),
       ])
       let list: Provider[] = []
       if (pRes.ok) {
@@ -115,22 +122,26 @@ export default function ProvidersPage() {
         setLoadError(await errorText(pRes))
       }
       let fetched: HostedModel[] = []
-      if (mRes.ok) {
+      if (mRes?.ok) {
         fetched = (await mRes.json()) as HostedModel[]
         setModels(fetched)
       }
-      if (sRes.ok) {
+      if (sRes?.ok) {
         setSettings((await sRes.json()) as AppSettings)
       }
       setLoaded(true)
 
-      const entries = await Promise.all(
-        list.map(async (p) => {
-          const res = await apiFetch(`/admin/providers/${p.name}/keys`)
-          return [p.id, res.ok ? ((await res.json()) as ProviderKeyView[]) : []] as const
-        }),
-      )
-      setKeys(Object.fromEntries(entries))
+      if (canManageKeys) {
+        const entries = await Promise.all(
+          list.map(async (p) => {
+            const res = await apiFetch(`/admin/providers/${p.name}/keys`)
+            return [p.id, res.ok ? ((await res.json()) as ProviderKeyView[]) : []] as const
+          }),
+        )
+        setKeys(Object.fromEntries(entries))
+      } else {
+        setKeys({})
+      }
 
       if (!token) return fetched
       try {
@@ -149,7 +160,7 @@ export default function ProvidersPage() {
       }
       return fetched
     },
-    [apiFetch, token],
+    [apiFetch, token, canManageKeys, canViewModels, canViewPlans],
   )
 
   useEffect(() => {
@@ -470,13 +481,15 @@ export default function ProvidersPage() {
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
-            <button
-              className="btn-primary inline-flex items-center gap-1.5 text-xs py-2 px-3"
-              onClick={() => setWizardOpen(true)}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Add
-            </button>
+            {canEditProviders && (
+              <button
+                className="btn-primary inline-flex items-center gap-1.5 text-xs py-2 px-3"
+                onClick={() => setWizardOpen(true)}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add
+              </button>
+            )}
           </div>
 
           {visibleProviders.length === 0 ? (
@@ -561,6 +574,9 @@ export default function ProvidersPage() {
               busy={busy}
               msg={msg}
               tests={tests}
+              canEditProviders={canEditProviders}
+              canManageKeys={canManageKeys}
+              canEditModels={canEditModels}
               onBack={() => setSelected(null)}
               onSave={saveProvider}
               onDelete={() => setDelProvider(active)}

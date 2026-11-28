@@ -77,7 +77,10 @@ function progressToneClass(usedPct: number): string {
  * management of USD budgets and flat-rate token quotas.
  */
 export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canEditBudgets = can('model_analytics.budgets.edit')
+  const canViewProviders = can('providers.view')
+  const canViewModels = can('models.view')
 
   const [overview, setOverview] = useState<CapacityOverview | null>(null)
   const [providers, setProviders] = useState<Provider[]>([])
@@ -99,8 +102,12 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
     try {
       const [capRes, provRes, modRes] = await Promise.all([
         apiFetch('/admin/model-analytics/capacity', { cache: 'no-store' }),
-        apiFetch('/admin/providers', { cache: 'no-store' }),
-        apiFetch('/admin/models', { cache: 'no-store' }),
+        canEditBudgets || canViewProviders
+          ? apiFetch('/admin/providers', { cache: 'no-store' })
+          : Promise.resolve(null),
+        canEditBudgets || canViewModels
+          ? apiFetch('/admin/models', { cache: 'no-store' })
+          : Promise.resolve(null),
       ])
       if (!capRes.ok) {
         setError(await errorText(capRes))
@@ -109,23 +116,27 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
       const capData = (await capRes.json()) as CapacityOverview
       setOverview(capData)
 
-      if (provRes.ok) {
-        setProviders((await provRes.json()) as Provider[])
-      } else {
-        setActionError(`Failed to load providers: ${await errorText(provRes)}`)
+      if (provRes) {
+        if (provRes.ok) {
+          setProviders((await provRes.json()) as Provider[])
+        } else {
+          setActionError(`Failed to load providers: ${await errorText(provRes)}`)
+        }
       }
-      if (modRes.ok) {
-        setModels((await modRes.json()) as HostedModel[])
-      } else {
-        const modErr = await errorText(modRes)
-        setActionError((prev) => prev ?? `Failed to load models: ${modErr}`)
+      if (modRes) {
+        if (modRes.ok) {
+          setModels((await modRes.json()) as HostedModel[])
+        } else {
+          const modErr = await errorText(modRes)
+          setActionError((prev) => prev ?? `Failed to load models: ${modErr}`)
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load capacity overview')
     } finally {
       setLoaded(true)
     }
-  }, [apiFetch])
+  }, [apiFetch, canEditBudgets, canViewProviders, canViewModels])
 
   useEffect(() => {
     if (token) void load()
@@ -291,16 +302,18 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
                       )}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openCreate(p.providerId, tokenQuotaOnly ? 'token_quota' : 'usd_budget')
-                    }
-                    className="btn-ghost shrink-0 inline-flex items-center gap-1 text-xs py-1.5 px-3 border-amber-500/30 text-amber-200 hover:bg-amber-500/15 hover:border-amber-400/50"
-                  >
-                    <Plus size={13} />
-                    <span>Add Stock</span>
-                  </button>
+                  {canEditBudgets && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openCreate(p.providerId, tokenQuotaOnly ? 'token_quota' : 'usd_budget')
+                      }
+                      className="btn-ghost shrink-0 inline-flex items-center gap-1 text-xs py-1.5 px-3 border-amber-500/30 text-amber-200 hover:bg-amber-500/15 hover:border-amber-400/50"
+                    >
+                      <Plus size={13} />
+                      <span>Add Stock</span>
+                    </button>
+                  )}
                 </div>
               )
             })}
@@ -314,10 +327,12 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
           <h3 className="m-0 text-base font-sans font-semibold text-white">
             Configured Stock &amp; Budgets ({budgets.length})
           </h3>
-          <button type="button" onClick={() => openCreate()}
-            className="btn-ghost inline-flex items-center gap-1.5 text-xs py-1.5 px-3">
-            <Plus size={14} /> Add budget
-          </button>
+          {canEditBudgets && (
+            <button type="button" onClick={() => openCreate()}
+              className="btn-ghost inline-flex items-center gap-1.5 text-xs py-1.5 px-3">
+              <Plus size={14} /> Add budget
+            </button>
+          )}
         </div>
 
         {budgets.length === 0 ? (
@@ -327,14 +342,16 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
                 <p className="m-0 text-sm text-slate-300 font-sans">
                   No upstream provider budgets configured yet.
                 </p>
-                <button
-                  type="button"
-                  className="btn-primary inline-flex items-center gap-1.5 text-xs py-2 px-4"
-                  onClick={() => openCreate(null)}
-                >
-                  <Plus size={14} />
-                  <span>Add First Budget</span>
-                </button>
+                {canEditBudgets && (
+                  <button
+                    type="button"
+                    className="btn-primary inline-flex items-center gap-1.5 text-xs py-2 px-4"
+                    onClick={() => openCreate(null)}
+                  >
+                    <Plus size={14} />
+                    <span>Add First Budget</span>
+                  </button>
+                )}
               </div>
             </EmptyState>
           </Panel>
@@ -391,24 +408,26 @@ export function CapacityTab({ refreshTick = 0 }: { refreshTick?: number }) {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(b)}
-                        className="btn-ghost inline-flex items-center gap-1.5 text-xs py-1.5 px-3"
-                      >
-                        <Edit3 size={13} />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(b)}
-                        className="btn-ghost inline-flex items-center gap-1.5 text-xs py-1.5 px-3 text-rose-300 hover:text-rose-200 hover:border-rose-500/40"
-                      >
-                        <Trash2 size={13} />
-                        <span>Delete</span>
-                      </button>
-                    </div>
+                    {canEditBudgets && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(b)}
+                          className="btn-ghost inline-flex items-center gap-1.5 text-xs py-1.5 px-3"
+                        >
+                          <Edit3 size={13} />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(b)}
+                          className="btn-ghost inline-flex items-center gap-1.5 text-xs py-1.5 px-3 text-rose-300 hover:text-rose-200 hover:border-rose-500/40"
+                        >
+                          <Trash2 size={13} />
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   {/* Utilization Progress & Summary */}
