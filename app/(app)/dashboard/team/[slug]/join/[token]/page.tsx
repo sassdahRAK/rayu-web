@@ -8,25 +8,27 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { joinBlockedReason, type JoinLinkPreview } from '@/lib/team'
 import { useCustomer } from '@/lib/useCustomer'
-import { PageHeader, Surface } from '@/components/app/ui'
+import { PageHeader } from '@/components/app/ui'
 
+const cardClass = 'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
 const primaryBtnClass =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--canvas)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex h-9 items-center justify-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50'
 const ghostBtnClass =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)] disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex h-9 items-center justify-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)] disabled:cursor-not-allowed disabled:opacity-50'
 const inputClass =
-  'w-full rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2 text-sm text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]'
+  'h-9 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 text-[13px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--mute)] focus:border-[var(--primary)]'
 
 /**
  * Request-to-join landing page (/dashboard/team/<slug>/join/<token>).
  *
  * This is the shareable half of team onboarding, and it is deliberately NOT the
- * accept-invite page: an email invite is an entitlement (open it and you are in),
- * while a join link is meant to be forwarded, so holding it only lets someone ASK.
- * Nothing here creates a seat — it files a request, and a team admin approves it.
+ * accept-invite page: an email invite grants a seat (open it and you are in),
+ * while a join link is meant to be forwarded, so holding it only lets someone
+ * ASK. Nothing here creates a seat. It files a request, and a team admin
+ * approves it.
  *
  * The visitor must be signed in first, so the request carries a real account
- * rather than a typed-in address: that is what makes the admin's "approve" click
+ * rather than a typed-in address. That is what makes the admin's approve click
  * unambiguous about who they are letting in.
  */
 export default function RequestToJoinPage() {
@@ -116,20 +118,20 @@ export default function RequestToJoinPage() {
           `status === 'unauthenticated' AND !token`, so a Rayu-token holder (an
           email/password user) is never told to sign in. */}
       {status === 'unauthenticated' && !token && (
-        <Surface>
-          <p className="m-0 text-sm leading-6 text-[var(--body)]">
-            Sign in first — your request is sent to the team admin from your account, so they
+        <div className={cardClass}>
+          <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
+            Sign in first. Your request is sent to the team admin from your own account, so they
             know exactly who they are approving.
           </p>
           <button className={`${primaryBtnClass} mt-4`} onClick={() => void signIn('google')}>
             Sign in to continue
           </button>
-        </Surface>
+        </div>
       )}
 
       {error && (
         <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4">
-          <p className="m-0 mb-4 text-sm text-[var(--danger)]">{error}</p>
+          <p className="m-0 mb-4 text-[13px] leading-[1.5] text-[var(--danger)]">{error}</p>
           <Link href="/dashboard/team" className={ghostBtnClass}>
             Back to teams
           </Link>
@@ -137,17 +139,17 @@ export default function RequestToJoinPage() {
       )}
 
       {notice && !error && (
-        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-sm text-[var(--primary-text)]">
+        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-[13px] text-[var(--primary-text)]">
           {notice}
         </div>
       )}
 
       {preview && !error && (
-        <Surface>
+        <div className={cardClass}>
           {isMember ? (
             <>
-              <p className="m-0 text-sm leading-6 text-[var(--body)]">
-                You&apos;re already on this team.
+              <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
+                You are already on this team.
               </p>
               <button
                 className={`${primaryBtnClass} mt-4`}
@@ -158,11 +160,11 @@ export default function RequestToJoinPage() {
             </>
           ) : pending ? (
             <>
-              <p className="m-0 text-sm leading-6 text-[var(--body)]">
-                Your request is in. A team admin has to approve it before you get a seat —
-                you&apos;ll see the team on your dashboard once they do.
+              <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
+                Your request is in. A team admin has to approve it before you get a seat. You will
+                see the team on your dashboard once they do.
               </p>
-              <p className="mt-2 text-xs text-[var(--mute)]">
+              <p className="mt-2 text-[12px] text-[var(--mute)]">
                 Asked {new Date(preview.request!.createdAt).toLocaleString()}
               </p>
               <button
@@ -175,24 +177,27 @@ export default function RequestToJoinPage() {
             </>
           ) : blocked ? (
             <>
-              <p className="m-0 text-sm leading-6 text-[var(--body)]">{blocked}</p>
+              <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">{blocked}</p>
               <Link href="/dashboard/team" className={`${ghostBtnClass} mt-4`}>
                 Back to teams
               </Link>
             </>
           ) : (
             <>
-              <p className="m-0 text-sm leading-6 text-[var(--body)]">
+              <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
                 This link lets you ask to join. A team admin approves requests, so you are not a
-                member — and cannot spend the team&apos;s credits — until they do.
+                member and cannot spend the team&apos;s credits until they do.
               </p>
               {preview.request?.status === 'rejected' && (
-                <p className="mt-3 text-sm text-[var(--warn)]">
+                <p className="mt-3 text-[13px] text-[var(--warn)]">
                   A previous request of yours was declined. You can ask again, and the admin will
                   see that this is a second ask.
                 </p>
               )}
-              <label htmlFor="join-message" className="mt-4 mb-1.5 block text-sm text-[var(--mute)]">
+              <label
+                htmlFor="join-message"
+                className="mb-1.5 mt-4 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]"
+              >
                 Add a note for the admin (optional)
               </label>
               <input
@@ -206,13 +211,13 @@ export default function RequestToJoinPage() {
               <button
                 className={`${primaryBtnClass} mt-4`}
                 disabled={busy}
-                onClick={() => void send('request', 'Request sent — waiting for an admin')}
+                onClick={() => void send('request', 'Request sent. Waiting for an admin.')}
               >
                 {busy ? 'Sending…' : 'Ask to join'}
               </button>
             </>
           )}
-        </Surface>
+        </div>
       )}
     </div>
   )

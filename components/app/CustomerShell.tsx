@@ -5,7 +5,7 @@
  *
  * ONE console-native chrome: no marketing nav is mounted here. A fixed 264px
  * sidebar (lg and up) and a sticky 64px content header share a single hairline
- * grid — the sidebar brand row and the header are both exactly `h-16` with a
+ * grid. The sidebar brand row and the header are both exactly `h-16` with a
  * `border-b`, so the two horizontal rules meet at the vertical border instead
  * of stacking a marketing bar above a separate rail. Below 1024px the sidebar
  * is a slide-over drawer driven by the hamburger in that same header, so there
@@ -18,7 +18,7 @@
  * Auth gating lives here (not in each page): the shell renders a skeleton
  * while the session resolves, a "Sign in to continue" surface when there is
  * no token, and an error surface when the Rayu exchange failed. It never
- * auto-redirects — /sign-in always returns to /dashboard, and an automatic
+ * auto-redirects: /sign-in always returns to /dashboard, and an automatic
  * redirect here would loop. Never gate on NextAuth status: an email/password
  * user holds a Rayu token with no NextAuth cookie.
  */
@@ -490,7 +490,7 @@ function SessionPreview() {
   ]
   const steps = [
     { label: 'Thinking', tint: 'var(--pk-think)', ink: 'var(--pf-think)' },
-    { label: 'Grepping', tint: 'var(--pk-grep)', ink: 'var(--pf-grep)' },
+    { label: 'Searching', tint: 'var(--pk-grep)', ink: 'var(--pf-grep)' },
     { label: 'Reading', tint: 'var(--pk-read)', ink: 'var(--pf-read)' },
     { label: 'Editing', tint: 'var(--pk-edit)', ink: 'var(--pf-edit)' },
     { label: 'Done', tint: 'var(--pk-done)', ink: 'var(--pf-done)' },
@@ -506,7 +506,7 @@ function SessionPreview() {
       </div>
 
       <div className="flex min-h-[300px]">
-        {/* Sidebar — the same brand row, grouped rail, and footer the console
+        {/* Sidebar: the same brand row, grouped rail, and footer the console
             renders for real, at mock scale. */}
         <div className="flex w-[172px] shrink-0 flex-col border-r border-[var(--hairline)]">
           <div className="flex h-10 items-center gap-2 border-b border-[var(--hairline)] px-2.5">
@@ -584,8 +584,8 @@ function SessionPreview() {
               ))}
             </div>
             <div className="mt-3 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2 font-mono text-[11px] leading-[1.7] text-[var(--mute)]">
-              <span className="text-[var(--primary-text)]">$ rayu</span> — plan, credits, usage, keys,
-              and team start here.
+              <span className="text-[var(--primary-text)]">$ rayu</span> opens plan, credits, usage,
+              keys and team.
             </div>
           </div>
         </div>
@@ -724,6 +724,7 @@ export default function CustomerShell({ children }: { children: ReactNode }) {
             <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
               <Link
                 href="/docs"
+                aria-label="Docs"
                 className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-2.5 text-[12.5px] font-medium text-[var(--body)] transition-colors hover:bg-[var(--canvas-3)] hover:text-[var(--ink-strong)]"
               >
                 <BookOpen size={15} aria-hidden />

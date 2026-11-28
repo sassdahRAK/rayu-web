@@ -2,21 +2,21 @@
 export const dynamic = 'force-dynamic'
 
 /**
- * Overview — the landing surface of the console.
+ * Overview is the landing surface of the console.
  *
  * Replaces the old tabbed dashboard: the horizontal tab bar is gone, every
  * former tab lives at its own route now (usage, credits, plan, api-keys,
- * models, referrals, team). This page shows the plan/credit state at a glance,
- * four KPIs, quick actions, and the last ten ledger rows.
+ * models, referrals, team). This page shows the plan and credit state at a
+ * glance, four KPIs, quick actions, and the last ten activity rows.
  *
  * Data (the same reads the old page already performed, no new endpoints):
- *  - GET /me/entitlements  — plan fallback, credit config, daily-turn cap
- *  - GET /billing/overview — subscription status, period, credit balances
- *  - gateway GET /v1/credits — live (period-accurate) counters and reset ETA
- *  - GET /usage/v2/summary   — request count for the KPI row
- *  - GET /me/credit-history?limit=10 — the recent-activity ledger rows
+ *  - GET /me/entitlements: plan fallback, credit config, daily-turn cap
+ *  - GET /billing/overview: subscription status, period, credit balances
+ *  - gateway GET /v1/credits: live counters and reset ETA
+ *  - GET /usage/v2/summary: request count for the KPI row
+ *  - GET /me/credit-history?limit=10: the recent-activity rows
  *
- * Pacing (the Credit-pacing switch): the mode and its lock come from the
+ * Pacing (the credit pacing switch): the mode and its lock come from the
  * BACKEND via /me/entitlements (which owns `users.limit_mode`), and the live
  * window counters come from the GATEWAY via /v1/credits (the same source the
  * CLI's /usage reads). Both are read in the same `loadAll` batch, so the
@@ -25,12 +25,12 @@ export const dynamic = 'force-dynamic'
  * Every section stands on its own: a failed fetch hides that section, never
  * the page. Auth is a valid `rayu_session` in localStorage (see
  * lib/useRayuToken): an email/password user has one but no NextAuth cookie,
- * so NextAuth's `unauthenticated` status must NOT gate this page — only
+ * so NextAuth's `unauthenticated` status must NOT gate this page. Only
  * `!token` does.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, RefreshCw } from 'lucide-react'
+import { ArrowRight, RefreshCw, UserPlus } from 'lucide-react'
 import { apiUrl, gatewayUrl } from '@/lib/config'
 import { useCustomer } from '@/lib/useCustomer'
 import { billingApi, usageApi, type BillingOverview, type LimitMode, type UsageSummaryV2 } from '@/lib/billingApi'
@@ -53,7 +53,7 @@ import {
   Surface,
 } from '@/components/app/ui'
 
-/** GET /me/entitlements — only the fields this page surfaces. */
+/** GET /me/entitlements: only the fields this page surfaces. */
 interface Entitlements {
   plan: { code: string; name: string; priceCents: number; currentPeriodEnd: string | null }
   /**
@@ -73,7 +73,7 @@ interface Entitlements {
   maxDailyTurns: number | null
   topupBalance: number
   /**
-   * Pacing mode + lock, owned by the BACKEND (`users.limit_mode`). The live
+   * Pacing mode and lock, owned by the BACKEND (`users.limit_mode`). The live
    * window counters come from the GATEWAY below; both are read in the same
    * `loadAll` batch, so the switch can never disagree with the write path.
    */
@@ -89,7 +89,7 @@ interface Entitlements {
   }
 }
 
-/** gateway GET /v1/credits — the counters the hero, KPIs, and pacing bars read. */
+/** gateway GET /v1/credits: the counters the hero, KPIs, and pacing bars read. */
 interface GatewayCredits {
   plan: string
   planName: string
@@ -119,7 +119,7 @@ const QUICK_ACTIONS = [
   {
     href: '/dashboard/credits',
     title: 'Top up',
-    description: 'Add pay-as-you-go credits with KHQR or card.',
+    description: 'Add pay as you go credits with KHQR or card.',
   },
   {
     href: '/dashboard/plan',
@@ -134,12 +134,12 @@ const QUICK_ACTIONS = [
   {
     href: '/dashboard/usage',
     title: 'View usage',
-    description: 'Telemetry by model, provider, and day.',
+    description: 'Usage by model, provider, and day.',
   },
 ]
 
 function fmtReset(seconds: number): string {
-  if (!seconds || seconds <= 0) return '—'
+  if (!seconds || seconds <= 0) return ''
   const d = Math.floor(seconds / 86400)
   const h = Math.floor((seconds % 86400) / 3600)
   const m = Math.floor((seconds % 3600) / 60)
@@ -154,13 +154,21 @@ function compact(n: number): string {
   return n.toLocaleString()
 }
 
+/** Secondary outline button, shared by the header action and the hero. */
+const OUTLINE_ACTION =
+  'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]'
+
+/** Primary filled button, shared by the hero and the signed-out prompts. */
+const PRIMARY_ACTION =
+  'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]'
+
 export default function DashboardOverviewPage() {
-  // Single shared session instance (CustomerProvider) — the one-shot
+  // Single shared session instance (CustomerProvider). The one-shot
   // referral-claim flag is consumed exactly once per load here.
   const { token, authError, status, referralClaimable } = useCustomer()
 
   // Each section owns its own state. `null` means "not loaded" (never fetched
-  // yet, or the fetch failed), and an un-loaded section renders nothing — a
+  // yet, or the fetch failed), and an un-loaded section renders nothing. A
   // gateway outage must not blank the plan banner, and vice versa.
   const [ent, setEnt] = useState<Entitlements | null>(null)
   const [overview, setOverview] = useState<BillingOverview | null>(null)
@@ -231,7 +239,7 @@ export default function DashboardOverviewPage() {
   }, [loadAll])
 
   // First-run referral state. GET /me/referrals lazily mints the user's code and
-  // answers `isNewCode: true` exactly on the call that minted it — a
+  // answers `isNewCode: true` exactly on the call that minted it. A
   // server-authoritative one-time marker that needs no extra column and works
   // across browsers. Fetching it here (not inside each modal) also guarantees
   // the claim prompt and the invite modal cannot race to consume that flag.
@@ -241,11 +249,11 @@ export default function DashboardOverviewPage() {
 
   // Exactly one request per access token, and its response is NEVER discarded.
   // The server consumes the one-shot `isNewCode` when it mints the code, so a
-  // dropped response (which is what the usual `cancelled` cleanup does — App
-  // Router runs effects twice in development, and an unmount mid-flight also
-  // triggers it) would burn the signal and the modal would never appear. The
-  // ref stops the second StrictMode run from firing a second request, and is
-  // cleared on failure so a later token change can retry.
+  // dropped response (which is what the usual `cancelled` cleanup does, since
+  // App Router runs effects twice in development, and an unmount mid-flight
+  // also triggers it) would burn the signal and the modal would never appear.
+  // The ref stops the second StrictMode run from firing a second request, and
+  // is cleared on failure so a later token change can retry.
   const referralFetchedFor = useRef<string | null>(null)
   useEffect(() => {
     if (!token || referralFetchedFor.current === token) return
@@ -268,7 +276,7 @@ export default function DashboardOverviewPage() {
         )
       } catch {
         referralFetchedFor.current = null
-        // The invite link is a nicety — the referral page still works.
+        // The invite link is a nicety. The referral page still works.
       }
     })()
   }, [token])
@@ -285,9 +293,9 @@ export default function DashboardOverviewPage() {
   const closeClaimPrompt = useCallback(() => setClaimVisible(false), [])
   const closeInvite = useCallback(() => setInviteVisible(false), [])
 
-  // Prefer the gateway's live (period-accurate) figures; fall back to the v2
-  // billing overview's TEAM block (a team buyer's personal subscription is Free
-  // by design), then the personal subscription, then entitlements' effective plan.
+  // Prefer the gateway's live figures; fall back to the v2 billing overview's
+  // TEAM block (a team buyer's personal subscription is Free by design), then
+  // the personal subscription, then entitlements' effective plan.
   const planCode =
     usage?.plan ?? overview?.team?.planCode ?? overview?.subscription.planCode ?? ent?.effectivePlan?.code ?? ent?.plan.code
   const planName =
@@ -316,9 +324,9 @@ export default function DashboardOverviewPage() {
   const usedTokens = usedCredits * tokensPerCredit
 
   // The gateway's live reset ETA (the TTL of the period counter) is authoritative,
-  // but it reads 0 whenever there is no counter — a plan with no period end, or a
+  // but it reads 0 whenever there is no counter: a plan with no period end, or a
   // period the counter has not been seeded for yet. A 0 must not SUPPRESS the
-  // period-end fallback, or a paid plan renders "Resets in —" while `periodEnd`
+  // period-end fallback, or a paid plan renders "Resets soon" while `periodEnd`
   // sits right there in the same payload.
   const period = periodProgress(periodEnd)
   const resetLabel =
@@ -326,7 +334,7 @@ export default function DashboardOverviewPage() {
       ? fmtReset(usage.resetSeconds)
       : period
         ? `${period.daysLeft}d`
-        : '—'
+        : null
 
   const heroLoaded = ent != null || overview != null || usage != null
 
@@ -354,10 +362,10 @@ export default function DashboardOverviewPage() {
       <div className="space-y-6">
         <PageHeader eyebrow="Workspace" title="Overview" />
         <Surface>
-          <p className="text-sm text-[var(--danger)]">{authError}</p>
+          <p className="text-[13px] leading-[1.5] text-[var(--danger)]">{authError}</p>
           <Link
             href="/sign-in"
-            className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[var(--primary)] hover:underline"
+            className="mt-4 inline-flex items-center gap-2 text-[13px] font-medium text-[var(--primary-text)] hover:underline"
           >
             Try signing in again <ArrowRight size={14} aria-hidden />
           </Link>
@@ -371,13 +379,10 @@ export default function DashboardOverviewPage() {
       <div className="space-y-6">
         <PageHeader eyebrow="Workspace" title="Overview" />
         <Surface>
-          <p className="text-sm text-[var(--body)]">
+          <p className="text-[13px] leading-[1.5] text-[var(--body)]">
             Please sign in to view your plan, credits, and activity.
           </p>
-          <Link
-            href="/sign-in"
-            className="mt-4 inline-flex h-10 items-center gap-2 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--canvas)] transition-colors hover:bg-[var(--primary-soft)]"
-          >
+          <Link href="/sign-in" className={`mt-4 ${PRIMARY_ACTION}`}>
             Sign in <ArrowRight size={14} aria-hidden />
           </Link>
         </Surface>
@@ -407,23 +412,26 @@ export default function DashboardOverviewPage() {
         description="Plan, credits, and recent activity at a glance."
         actions={
           <>
-            {/* Only while the program is live — otherwise this leads to a page
-                that just says "referrals are currently unavailable". */}
+            {/* Only while the program is live. Otherwise this leads to a page
+                that just says referrals are currently unavailable. */}
             {referral?.enabled && (
-              <Link
-                href="/dashboard/referrals"
-                className="inline-flex h-10 items-center gap-2 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
-              >
-                Invite friends
+              <Link href="/dashboard/referrals" aria-label="Invite friends" className={OUTLINE_ACTION}>
+                <UserPlus size={14} aria-hidden />
+                <span className="hidden sm:inline">Invite friends</span>
               </Link>
             )}
-            <Button variant="outline" onClick={() => void loadAll()} disabled={refreshing}>
+            <Button
+              variant="outline"
+              onClick={() => void loadAll()}
+              disabled={refreshing}
+              aria-label="Refresh"
+            >
               <RefreshCw
                 size={14}
                 aria-hidden
                 className={refreshing ? 'animate-spin' : undefined}
               />
-              {refreshing ? 'Syncing…' : 'Refresh'}
+              <span className="hidden sm:inline">{refreshing ? 'Syncing…' : 'Refresh'}</span>
             </Button>
           </>
         }
@@ -438,36 +446,30 @@ export default function DashboardOverviewPage() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="font-display text-lg font-bold text-[var(--ink-strong)]">
+                <h2 className="font-display text-[18px] font-semibold tracking-[-0.015em] text-[var(--ink-strong)]">
                   {planName}
                 </h2>
                 <Pill tone={premium ? 'positive' : 'default'} dot>
                   {premium ? 'Paid plan' : 'Free plan'}
                 </Pill>
               </div>
-              <p className="mt-1.5 text-sm leading-6 text-[var(--mute)]">
+              <p className="mt-1.5 text-[12.5px] leading-[1.5] text-[var(--mute)]">
                 {periodEnd
                   ? `Current period ends ${fmtDate(periodEnd)}${
-                      period ? ` · ${period.daysLeft} day${period.daysLeft === 1 ? '' : 's'} remaining` : ''
+                      period ? `, ${period.daysLeft} day${period.daysLeft === 1 ? '' : 's'} left` : ''
                     }`
                   : premium
-                    ? 'Active hosted plan with monthly credit allowance.'
-                    : 'Free community plan. Add pay-as-you-go credits or explore paid plans.'}
+                    ? 'Active paid plan with monthly credits.'
+                    : 'Free community plan. Add pay as you go credits or explore paid plans.'}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               {topUpEnabled && (
-                <Link
-                  href="/dashboard/credits"
-                  className="inline-flex h-10 items-center gap-2 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-sm font-semibold text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
-                >
+                <Link href="/dashboard/credits" className={OUTLINE_ACTION}>
                   Buy credits
                 </Link>
               )}
-              <Link
-                href="/dashboard/plan"
-                className="inline-flex h-10 items-center gap-2 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--canvas)] transition-colors hover:bg-[var(--primary-soft)]"
-              >
+              <Link href="/dashboard/plan" className={PRIMARY_ACTION}>
                 {premium ? 'Manage plan' : 'Upgrade'}
                 <ArrowRight size={14} aria-hidden />
               </Link>
@@ -475,49 +477,58 @@ export default function DashboardOverviewPage() {
           </div>
 
           {creditsPerPeriod != null && (
-            <div className="mt-6 space-y-2 border-t border-[var(--hairline)] pt-6">
-              <div className="flex items-center justify-between font-mono text-xs">
-                <span className="uppercase tracking-[0.06em] text-[var(--mute)]">
-                  Credit allowance this period
+            <div className="mt-5 space-y-2 border-t border-[var(--hairline)] pt-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+                  Monthly credits this period
                 </span>
-                <span className="font-semibold text-[var(--ink-strong)]">
+                <span className="font-mono text-[12px] font-semibold tabular-nums text-[var(--ink-strong)]">
                   {usedCredits.toLocaleString()} / {creditsPerPeriod.toLocaleString()} cr (
                   {usedPct.toFixed(0)}%)
                 </span>
               </div>
               <div
-                className="h-2 overflow-hidden rounded-full bg-[var(--canvas-3)]"
+                className="h-1.5 overflow-hidden rounded-full bg-[var(--canvas-3)]"
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={Math.round(usedPct)}
-                aria-label="Credit allowance used"
+                aria-label="Monthly credits used"
               >
                 <div
                   className="h-full rounded-full transition-all duration-500"
                   style={{ width: `${usedPct}%`, background: meterColor }}
                 />
               </div>
-              <div className="flex items-center justify-between font-mono text-[11px] text-[var(--mute)]">
-                <span className="font-semibold text-[var(--primary)]">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-mono text-[11px] text-[var(--mute)]">
+                <span className="font-semibold text-[var(--primary-text)] tabular-nums">
                   {(remainingCredits ?? 0).toLocaleString()} credits left
                   {tokensPerCredit > 0 && usedCredits > 0
-                    ? ` · ${compact(usedTokens)} tokens burned`
+                    ? `, ${compact(usedTokens)} tokens used`
                     : ''}
                 </span>
-                <span>Resets in {resetLabel}</span>
+                <span className="tabular-nums">
+                  {resetLabel ? `Resets in ${resetLabel}` : 'Resets soon'}
+                </span>
               </div>
             </div>
           )}
 
-          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] pt-5 font-mono text-sm">
-            <span className="text-[var(--mute)]">
-              PAYG balance:{' '}
-              <strong className="text-[var(--ink-strong)]">{topupBalance.toLocaleString()}</strong>{' '}
-              credits
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] pt-4">
+            <span className="font-mono text-[12px] text-[var(--mute)]">
+              <span className="hidden sm:inline">Pay as you go balance: </span>
+              <strong className="font-semibold tabular-nums text-[var(--ink-strong)]">
+                {topupBalance.toLocaleString()}
+              </strong>{' '}
+              <span className="hidden sm:inline">credits</span>
             </span>
-            <Link href="/dashboard/credits" className="text-[var(--primary)] hover:underline">
-              Top up →
+            <Link
+              href="/dashboard/credits"
+              aria-label="Top up"
+              className="inline-flex h-9 items-center gap-1 text-[13px] font-medium text-[var(--primary-text)] hover:underline"
+            >
+              <span className="hidden sm:inline">Top up</span>
+              <ArrowRight size={14} aria-hidden />
             </Link>
           </div>
         </Surface>
@@ -525,7 +536,7 @@ export default function DashboardOverviewPage() {
 
       {/* ------------------------------------------------------- credit pacing */}
       {/* First thing below the hero, matching the old tabbed dashboard: pacing
-          decides how the allowance above can be spent. Renders nothing when
+          decides how the credits above can be spent. Renders nothing when
           the plan sets no window. */}
       <PacingSwitch
         token={token}
@@ -547,40 +558,42 @@ export default function DashboardOverviewPage() {
       {/* --------------------------------------------------------------- KPI row */}
       <StatRow>
         <Stat
-          label="Credits Remaining"
-          value={remainingCredits != null ? remainingCredits.toLocaleString() : '—'}
+          label="Credits remaining"
+          value={remainingCredits != null ? remainingCredits.toLocaleString() : 'None'}
           hint={
             creditsPerPeriod != null
-              ? `of ${creditsPerPeriod.toLocaleString()} allowance · ${resetLabel} left`
-              : 'no plan allowance on this tier'
+              ? `of ${creditsPerPeriod.toLocaleString()} monthly credits${
+                  resetLabel ? `, resets in ${resetLabel}` : ''
+                }`
+              : 'No monthly credits on this plan'
           }
           tone="positive"
         />
         <Stat
-          label="Used This Period"
+          label="Used this period"
           value={usedCredits.toLocaleString()}
           hint={
             tokensPerCredit > 0
-              ? `credits ≈ ${compact(usedTokens)} tokens burned`
-              : 'credits consumed this period'
+              ? `About ${compact(usedTokens)} tokens used`
+              : 'Credits used this period'
           }
         />
         <Stat
-          label="PAYG Balance"
+          label="Pay as you go"
           value={topupBalance.toLocaleString()}
-          hint="credits · never expire"
+          hint="Credits, never expire"
         />
         {cappedTurns ? (
           <Stat
-            label="Daily Turns Left"
+            label="Turns left today"
             value={(turnsRemaining ?? 0).toLocaleString()}
-            hint={`of ${maxDailyTurns?.toLocaleString()} daily quota`}
+            hint={`of ${maxDailyTurns?.toLocaleString()} turns a day`}
           />
         ) : (
           <Stat
-            label="Requests (30 days)"
-            value={summary ? summary.requests.toLocaleString() : '—'}
-            hint={summary ? `${summary.failures.toLocaleString()} failed in the window` : 'usage summary unavailable'}
+            label="Requests, 30 days"
+            value={summary ? summary.requests.toLocaleString() : 'None'}
+            hint={summary ? `${summary.failures.toLocaleString()} failed in 30 days` : 'Usage summary unavailable'}
           />
         )}
       </StatRow>
@@ -591,12 +604,15 @@ export default function DashboardOverviewPage() {
           <Link
             key={q.href}
             href={q.href}
-            className="group rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 no-underline transition-colors hover:border-[var(--hairline-soft)]"
+            className="group rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 no-underline transition-colors hover:border-[var(--hairline-soft)] sm:p-5"
           >
-            <div className="text-sm font-semibold text-[var(--ink-strong)]">{q.title}</div>
-            <div className="mt-1 text-xs leading-5 text-[var(--mute)]">{q.description}</div>
-            <div className="mt-3 inline-flex items-center gap-1 font-mono text-xs text-[var(--primary-soft)]">
-              Open <ArrowRight size={12} aria-hidden />
+            <div className="text-[13px] font-medium text-[var(--ink-strong)]">{q.title}</div>
+            <div className="mt-1 hidden text-[12px] leading-[1.45] text-[var(--mute)] sm:block">
+              {q.description}
+            </div>
+            <div className="mt-3 inline-flex items-center gap-1 font-mono text-[11px] text-[var(--primary-text)]">
+              <span className="hidden sm:inline">Open</span>
+              <ArrowRight size={12} aria-hidden />
             </div>
           </Link>
         ))}
@@ -606,30 +622,37 @@ export default function DashboardOverviewPage() {
       {history != null && (
         <Surface>
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-            <h2 className="font-display text-base font-semibold text-[var(--ink-strong)]">
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
               Recent activity
             </h2>
-            <Link href="/dashboard/usage" className="text-xs text-[var(--primary)] hover:underline">
-              Full usage report →
+            <Link
+              href="/dashboard/usage"
+              className="inline-flex h-9 items-center gap-1 text-[12px] text-[var(--primary-text)] hover:underline"
+            >
+              Full usage report
+              <ArrowRight size={12} aria-hidden />
             </Link>
           </div>
           {history.length === 0 ? (
             <EmptyState
-              title="No inference requests logged yet"
+              title="No requests yet"
               description="Requests through the Rayu gateway appear here as they happen."
             />
           ) : (
-            <DataTable head={['When', 'Model', 'Credits', 'Source']}>
+            <DataTable
+              head={['When', 'Model', 'Credits', 'Source']}
+              columnClass={[undefined, undefined, undefined, 'hidden sm:table-cell']}
+            >
               {history.slice(0, 10).map((r) => (
                 <tr key={r.id}>
-                  <td className="whitespace-nowrap font-mono text-xs text-[var(--mute)]">
+                  <td className="whitespace-nowrap font-mono text-[12px] text-[var(--mute)]">
                     {fmtDateTime(r.createdAt)}
                   </td>
-                  <td className="font-mono text-xs font-medium text-[var(--ink)]">{r.modelCode}</td>
-                  <td className="text-right font-mono text-xs tabular-nums text-[var(--primary)]">
+                  <td className="font-mono font-medium text-[var(--ink)]">{r.modelCode}</td>
+                  <td className="text-right font-mono tabular-nums text-[var(--primary-text)]">
                     {r.credits.toLocaleString()} cr
                   </td>
-                  <td>
+                  <td className="hidden sm:table-cell">
                     <Pill tone="info">{r.source}</Pill>
                   </td>
                 </tr>

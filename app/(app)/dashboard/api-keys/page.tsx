@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * API Keys — the existing ApiKeysManager, unchanged, under the console's
+ * API keys: the existing ApiKeysManager, unchanged, under the console's
  * hairline page chrome. The shell owns the sidebar/header; this route only
  * wraps the component that talks to /me/api-keys.
  */
@@ -19,16 +19,17 @@ export default function ApiKeysPage() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Develop"
-        title="API Keys"
+        title="API keys"
         description="Secret keys for CI runners, agents, and apps calling Rayu-hosted models."
         actions={
           <Link
             href="/docs/15-api-keys"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-10 items-center gap-2 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
+            aria-label="Implementation guide"
+            className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
           >
-            Implementation guide
+            <span className="hidden sm:inline">Implementation guide</span>
             <ExternalLink size={13} aria-hidden className="text-[var(--mute)]" />
           </Link>
         }

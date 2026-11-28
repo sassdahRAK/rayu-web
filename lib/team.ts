@@ -1,9 +1,9 @@
 // Shared types + pure helpers for the Team (organization) dashboard.
 //
 // The types mirror the backend's /organizations responses. The helpers are pure
-// so the numbers the UI shows (pool usage, a member's remaining quota, whether
-// the admin has over-allocated) are unit-testable without rendering anything —
-// billing figures are the last place you want to discover a display bug from a
+// so the numbers the UI shows (credit usage, a member's remaining limit, whether
+// the admin has over-allocated) are unit-testable without rendering anything.
+// Billing figures are the last place you want to discover a display bug from a
 // user's screenshot.
 
 import type { LimitMode } from './billingApi'
@@ -15,10 +15,11 @@ export type OrgStatus = 'active' | 'suspended' | 'deleted'
 /**
  * Who pays for the team's spend.
  *
- * `owner` — the team has no pool of its own; it spends the creator's personal
- * plan allowance and PAYG. The backend fills `plan`, `subscription` and
- * `creditPool` from the owner, so this page renders the owner's live balance.
- * `team` — the legacy behaviour: the team's own `credit_pools` pot.
+ * `owner`: the team has no credits of its own; it spends the creator's personal
+ * plan allowance and pay as you go credits. The backend fills `plan`,
+ * `subscription` and `creditPool` from the owner, so this page renders the
+ * owner's live balance.
+ * `team`: the legacy behaviour, the team's own `credit_pools` balance.
  *
  * Optional because an older payload may not send it; missing is treated as
  * `team` (the only behaviour those servers could have had).
@@ -28,11 +29,11 @@ export type TeamFunding = 'owner' | 'team'
 /**
  * Whose credits pay for this member's OWN requests while they hold a seat.
  *
- * `team` — the team's funding pays: an owner-funded team spends the owner's
- * personal balance, a team-funded team spends the shared pool. This is the
+ * `team`: the team's funding pays. An owner-funded team spends the owner's
+ * personal balance, a team-funded team spends the shared credits. This is the
  * default and the only behaviour an older backend knew.
- * `personal` — the member keeps spending their own plan and PAYG, even though
- * they are on the team. Self-service: every member chooses their own.
+ * `personal`: the member keeps spending their own plan and pay as you go credits,
+ * even though they are on the team. Self-service: every member chooses their own.
  */
 export type BillingSource = 'team' | 'personal'
 
@@ -51,7 +52,7 @@ export interface TeamCreditPool {
   usedCredits: number
   remainingCredits: number
   /**
-   * Permanent PAYG credits the admin bought for the team. Optional because an older backend (or an admin page built before
+   * Permanent pay as you go credits the admin bought for the team. Optional because an older backend (or an admin page built before
    * this shipped) may not send it; absent means the team bought nothing.
    */
   extraCredits?: number
@@ -124,8 +125,8 @@ export type JoinLinkState = 'active' | 'revoked' | 'expired'
 export type JoinRequestStatus = 'pending' | 'approved' | 'rejected' | 'canceled'
 
 /**
- * The team's ONE shareable join link. Only an admin ever receives this — `url`
- * contains the token — and holding it grants nothing but the right to file a
+ * The team's ONE shareable join link. Only an admin ever receives this (`url`
+ * contains the token), and holding it grants nothing but the right to file a
  * TeamJoinRequest, which an admin still has to approve.
  */
 export interface TeamJoinLink {
@@ -221,7 +222,7 @@ export interface TeamMembership {
  * Mirrors the backend field for field. A client must NEVER compute a price from a
  * rate of its own: `amountCents` is what the purchase costs at the admin's
  * current rate. `expiresAt`/`daysLeft` remain nullable for compatibility; new
- * PAYG purchases never expire.
+ * pay as you go purchases never expire.
  */
 export interface TeamTopupQuote {
   enabled: boolean
@@ -263,7 +264,8 @@ export interface TeamTopupCheckout {
 
 /**
  * When purchased credits stop being spendable, phrased for the person about to
- * pay. Empty when there is no period to expire into — nothing to promise.
+ * pay. Empty when there is no period to expire into, so there is nothing to
+ * promise.
  */
 export function creditExpiryLabel(
   expiresAt: string | null,
@@ -281,18 +283,18 @@ export function creditExpiryLabel(
  * warn about.
  *
  * Retained for older servers that issued period-bound team credit. New servers
- * return no warning because team PAYG is permanent.
+ * return no warning because team pay as you go credits are permanent.
  */
 export function purchaseWarning(quote: TeamTopupQuote | null): string | null {
   if (!quote || !quote.enabled) return null
   if (!quote.expiresSoon || quote.daysLeft == null) return null
   if (quote.daysLeft <= 0) {
-    return 'These credits expire today, when the team period ends. Renew the team plan instead — credits bought now would be gone almost immediately.'
+    return 'These credits expire today, when the team period ends. Renew the team plan instead. Credits bought now would be gone almost immediately.'
   }
   return `These credits expire in ${quote.daysLeft} day${quote.daysLeft === 1 ? '' : 's'}, when the team period ends. If you need a lasting increase, renew or upgrade the team plan instead.`
 }
 
-/** Percentage of the shared pool already spent, clamped to 0-100. */
+/** Percentage of the shared credits already spent, clamped to 0-100. */
 export function poolUsedPct(pool: TeamCreditPool | null): number {
   const allowance = teamAllowance(pool)
   if (allowance <= 0) return 0
@@ -302,7 +304,7 @@ export function poolUsedPct(pool: TeamCreditPool | null): number {
 
 /**
  * Everything the team may spend this period: the plan's allowance plus whatever
- * was bought. This is the denominator for every usage figure — showing usage
+ * was bought. This is the denominator for every usage figure. Showing usage
  * against the plan alone would put a topped-up team at "150% used".
  */
 export function teamAllowance(pool: TeamCreditPool | null): number {
@@ -330,9 +332,9 @@ export function allowanceSplit(pool: TeamCreditPool | null): {
 }
 
 /**
- * Sum of the quotas handed out to active members. Shown next to the pool so an
- * admin can see when they have promised more than the team bought — which is
- * allowed (the pool is the real cap) but worth knowing about.
+ * Sum of the limits handed out to active members. Shown next to the credits so
+ * an admin can see when they have promised more than the team bought. That is
+ * allowed (the shared credits are the real cap) but worth knowing about.
  */
 export function allocatedCredits(members: TeamMember[]): number {
   return members
@@ -341,10 +343,11 @@ export function allocatedCredits(members: TeamMember[]): number {
 }
 
 /**
- * True when member quotas add up to more than the team's whole allowance.
+ * True when member limits add up to more than the team's whole allowance.
  *
- * Measured against plan + purchased PAYG, not the plan alone: a topped-up team
- * is not over-allocated just because its quotas exceed the plan's own figure.
+ * Measured against plan plus purchased credits, not the plan alone: a topped-up
+ * team is not over-allocated just because its member limits exceed the plan's
+ * own figure.
  */
 export function isOverAllocated(
   members: TeamMember[],
@@ -356,9 +359,9 @@ export function isOverAllocated(
 }
 
 /**
- * The equal-split quota the backend would default to for N active members:
- * the team's whole allowance divided evenly. Purchased PAYG counts, which is
- * what keeps this matching `defaultSeatQuota` server-side.
+ * The equal-split limit the backend would default to for N active members: the
+ * team's whole allowance divided evenly. Purchased credits count, which is what
+ * keeps this matching `defaultSeatQuota` server-side.
  */
 export function equalSplit(pool: TeamCreditPool | null, memberCount: number): number {
   const allowance = teamAllowance(pool)
@@ -412,48 +415,48 @@ export function bucketUsedPct(member: {
  */
 export function billingStatusLabel(team: Team): string {
   if (team.status === 'deleted') return 'Team deleted'
-  if (team.status === 'suspended') return 'Team suspended — contact support'
+  if (team.status === 'suspended') return 'Team suspended. Contact support.'
   const paygRemaining = team.creditPool?.extraRemaining ?? team.creditPool?.extraCredits ?? 0
   if (team.funding === 'owner') {
     // The API fills `plan`/`subscription`/`creditPool` from the owner, so there is
-    // no "team plan" to transfer here — it is the owner's personal plan that pays.
+    // no team plan to transfer here. It is the owner's personal plan that pays.
     if (!team.subscription || !team.plan) {
       return paygRemaining > 0
-        ? 'Funded by your personal PAYG'
-        : 'No credits yet — your personal plan and PAYG fund this team'
+        ? 'Funded by your pay as you go credits'
+        : 'No credits yet. Your personal plan and pay as you go credits fund this team.'
     }
     if (team.subscription.status === 'past_due') {
-      return 'Payment past due — members cannot spend team credits'
+      return 'Payment is past due. Members cannot spend team credits.'
     }
     if (team.subscription.status === 'canceled') {
-      return 'Personal plan canceled — renew it to restore team access'
+      return 'Personal plan canceled. Renew it to restore team access.'
     }
     const ownerEnd = team.subscription.currentPeriodEnd
     if (ownerEnd && new Date(ownerEnd).getTime() <= Date.now()) {
       return paygRemaining > 0
-        ? 'Personal plan ended — PAYG remains active'
-        : 'Personal plan ended — renew it to restore team access'
+        ? 'Personal plan ended. Pay as you go credits are still active.'
+        : 'Personal plan ended. Renew it to restore team access.'
     }
     return 'Funded by your personal plan'
   }
   if (!team.subscription || !team.plan) {
     return paygRemaining > 0
-      ? 'PAYG active — purchased team credits never expire'
-      : 'No team plan yet — transfer a personal plan, buy a team plan, or add PAYG'
+      ? 'Pay as you go credits are active. Purchased team credits never expire.'
+      : 'No team plan yet. Transfer a personal plan, buy a team plan, or add pay as you go credits.'
   }
   if (team.subscription.status === 'past_due') {
-    return 'Payment past due — members cannot spend team credits'
+    return 'Payment is past due. Members cannot spend team credits.'
   }
   if (team.subscription.status === 'canceled') return 'Team plan canceled'
-  // The purchased period ended (the backend sweep marks it `expired`): both team
-  // rails are one-shot payments, so nothing renews itself — the admin must pay
+  // The purchased period ended (the backend sweep marks it `expired`). Both team
+  // rails are one-shot payments, so nothing renews itself and the admin must pay
   // again, exactly like a personal plan falling back to Free.
   const end = team.subscription.currentPeriodEnd
   const periodOver = Boolean(end && new Date(end).getTime() <= Date.now())
   if (team.subscription.status === 'expired' || periodOver) {
     return paygRemaining > 0
-      ? 'Team plan ended — permanent team PAYG remains active. Buy a plan to add more.'
-      : 'Team plan ended — buy a plan again to restore access'
+      ? 'The team plan ended. Team pay as you go credits remain active, and a new plan adds more.'
+      : 'The team plan ended. Buy a plan again to restore access.'
   }
   return 'Active'
 }
@@ -464,7 +467,7 @@ export function billingStatusLabel(team: Team): string {
  * its own. Missing `funding` is the legacy `team` behaviour.
  */
 export function fundingLabel(team: Pick<Team, 'funding'>): string {
-  return team.funding === 'owner' ? 'Funded by your personal plan' : 'Team credit pool'
+  return team.funding === 'owner' ? 'Funded by your personal plan' : 'Funded by the team'
 }
 
 /**
@@ -473,7 +476,7 @@ export function fundingLabel(team: Pick<Team, 'funding'>): string {
  * is the legacy team-funded pot.
  *
  * Kept pure and pinned in tests because it tells a member whose money is being
- * spent — the last place to let a wording drift.
+ * spent. That is the last place to let a wording drift.
  */
 export function billingSourceLabel(
   source?: BillingSource,
@@ -483,15 +486,15 @@ export function billingSourceLabel(
     return {
       title: 'My own credits',
       detail:
-        'Your requests are billed to your own plan and PAYG, even while you are on this team.',
+        'Your requests are billed to your own plan and pay as you go credits, even while you are on this team.',
     }
   }
   return {
     title: "My team's credits",
     detail:
       funding === 'owner'
-        ? "Your requests are billed to the team's shared balance (funded by the team owner's plan and PAYG)."
-        : "Your requests are billed to the team's shared credit pool.",
+        ? "Your requests are billed to the team's shared credits, funded by the team owner's plan and pay as you go credits."
+        : "Your requests are billed to the team's shared credits.",
   }
 }
 
@@ -499,8 +502,8 @@ export function billingSourceLabel(
  * The sentence shown before buying a team plan, or null when nothing moves.
  *
  * `planName` is null/undefined when the user holds no personal plan to transfer
- * (a Free owner whose PAYG credit still moves). Saying "your plan" there would be
- * wrong, so the source is named explicitly instead.
+ * (a Free owner whose pay as you go credit still moves). Saying "your plan" there
+ * would be wrong, so the source is named explicitly instead.
  *
  * Kept pure and pinned in tests: this tells an owner exactly what leaves their
  * personal balance, which is the last place a wording drift should happen.
@@ -511,7 +514,7 @@ export function teamTransferNotice(
 ): string | null {
   if (!(total > 0)) return null
   const credits = Math.trunc(total).toLocaleString('en-US')
-  const source = planName?.trim() ? `your ${planName.trim()}` : 'your PAYG balance'
+  const source = planName?.trim() ? `your ${planName.trim()}` : 'your pay as you go balance'
   return `${credits} credits from ${source} move into this team and come back if you remove the team plan.`
 }
 
@@ -521,8 +524,9 @@ export function teamTransferNotice(
  * The gateway keeps serving a team whose PLAN has ended while purchased credit
  * is left (`purchased_remaining` in the Rust store), so telling that admin "This
  * team has no credit" would be a money-display lie. Purchased-left uses the same
- * formula as the gateway: `max(0, extraCredits - max(0, usedCredits - totalCredits))`
- * — the plan allowance is consumed first, only the overflow touches PAYG.
+ * formula as the gateway: `max(0, extraCredits - max(0, usedCredits - totalCredits))`,
+ * because the plan allowance is consumed first and only the overflow touches the
+ * purchased credits.
  *
  * A null pool means the page has no figures yet (still loading, or the request
  * failed); that returns null so nothing wrong is claimed.
@@ -535,7 +539,7 @@ export function teamCreditNotice(
   if (!pool) return null
   const purchasedLeft = allowanceSplit(pool).purchased
   if (purchasedLeft > 0) {
-    return `This team's plan has ended. Members can still use the ${purchasedLeft.toLocaleString('en-US')} credits left. Buy a team plan to get a new monthly allowance.`
+    return `This team's plan has ended. Members can still use the ${purchasedLeft.toLocaleString('en-US')} credits left. Buy a team plan to get new monthly credits.`
   }
   return 'This team has no credit until you buy a team plan.'
 }
@@ -556,9 +560,9 @@ export function isTeamBillable(team: Team): boolean {
  * because "revoked" and "expired" need different next actions.
  */
 export function joinLinkLabel(link: TeamJoinLink | null): string {
-  if (!link) return 'No join link yet — create one to share'
-  if (link.state === 'revoked') return 'Turned off — create a new link to share again'
-  if (link.state === 'expired') return 'Expired — create a new link to share again'
+  if (!link) return 'No join link yet. Create one to share.'
+  if (link.state === 'revoked') return 'Turned off. Create a new link to share again.'
+  if (link.state === 'expired') return 'Expired. Create a new link to share again.'
   const expiry = link.expiresAt
     ? `expires ${new Date(link.expiresAt).toLocaleDateString()}`
     : 'never expires'
@@ -566,13 +570,13 @@ export function joinLinkLabel(link: TeamJoinLink | null): string {
     link.useCount === 0
       ? 'not used yet'
       : `${link.useCount} request${link.useCount === 1 ? '' : 's'} so far`
-  return `Live · ${expiry} · ${used}`
+  return `Active, ${expiry}. ${used.charAt(0).toUpperCase()}${used.slice(1)}.`
 }
 
 /**
- * Why this visitor cannot ask to join right now, in their own terms — or null
+ * Why this visitor cannot ask to join right now, in their own terms, or null
  * when the "Ask to join" button should be enabled. The backend enforces every
- * one of these; this exists so the page explains the outcome BEFORE the click
+ * one of these. This exists so the page explains the outcome BEFORE the click
  * instead of after a rejected request.
  */
 export function joinBlockedReason(preview: JoinLinkPreview): string | null {
@@ -585,9 +589,9 @@ export function joinBlockedReason(preview: JoinLinkPreview): string | null {
   if (preview.linkStatus === 'expired') {
     return 'This join link has expired. Ask the team admin for a new one.'
   }
-  if (preview.membership === 'member') return "You're already a member of this team."
+  if (preview.membership === 'member') return 'You are already a member of this team.'
   if (preview.membership === 'other_team') {
-    return `You're already on the team "${preview.otherTeamSlug ?? 'another team'}". Leave it first — one team per account in this version.`
+    return `You are already on the team "${preview.otherTeamSlug ?? 'another team'}". Leave it first, because one team per account is the limit in this version.`
   }
   if (preview.request?.status === 'pending') {
     return 'Your request is waiting for a team admin to approve it.'

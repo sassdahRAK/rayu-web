@@ -2,16 +2,15 @@
 export const dynamic = 'force-dynamic'
 
 /**
- * Referrals & Promo Codes — same page, same endpoint (GET /me/referrals), same
+ * Referrals and promo codes: same page, same endpoint (GET /me/referrals), same
  * one-code-per-account rules; only the chrome moved to the console's hairline
- * primitives. The marketing `.container` layout is gone; the shell's sidebar
- * now frames it.
+ * primitives. The shell's sidebar now frames it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Check, Copy, Share2 } from 'lucide-react'
 import { apiUrl } from '@/lib/config'
 import { useCustomer } from '@/lib/useCustomer'
 import {
-  Button,
   DataTable,
   EmptyState,
   PageHeader,
@@ -19,7 +18,6 @@ import {
   Skeleton,
   Stat,
   StatRow,
-  Surface,
   type PillTone,
 } from '@/components/app/ui'
 
@@ -86,7 +84,16 @@ function promoStatus(p: MyPromoEntry): { label: string; tone: PillTone } {
 }
 
 const readOnlyInputClass =
-  'min-w-0 flex-1 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2 font-mono text-sm text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]'
+  'h-9 min-w-0 flex-1 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 font-mono text-[12px] text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]'
+
+const cardClass = 'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
+const sectionTitle = 'text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]'
+
+/** Text+icon button that keeps its label on desktop and shows the icon on phones. */
+const secondaryBtn =
+  'inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)] disabled:cursor-not-allowed disabled:opacity-50'
+const primaryBtn =
+  'inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50'
 
 export default function ReferralsPage() {
   const { token, authError, status } = useCustomer()
@@ -129,8 +136,8 @@ export default function ReferralsPage() {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      // Clipboard unavailable (permissions/insecure context) — the link stays
-      // selectable in the read-only input.
+      // Clipboard unavailable (permissions or an insecure context). The link
+      // stays selectable in the read-only input.
     }
   }
 
@@ -141,15 +148,15 @@ export default function ReferralsPage() {
       if (promoCopyTimer.current) clearTimeout(promoCopyTimer.current)
       promoCopyTimer.current = setTimeout(() => setPromoCopied(null), 2000)
     } catch {
-      // Clipboard unavailable — the share link stays selectable in the input
-      // and the code is still visible on the card.
+      // Clipboard unavailable. The share link stays selectable in the input and
+      // the code is still visible on the card.
     }
   }
 
   // Authenticate the same way /dashboard does: a valid `rayu_session` in
-  // localStorage is sufficient. NextAuth's `unauthenticated` status must NOT
-  // gate this page — an email/password user holds a Rayu session but has no
-  // NextAuth cookie, and would otherwise be wrongly told to sign in.
+  // localStorage is enough. NextAuth's `unauthenticated` status must NOT gate
+  // this page, because an email/password user holds a Rayu session but has no
+  // NextAuth cookie and would otherwise be wrongly told to sign in.
   if (status === 'loading' && !token) {
     return (
       <div className="space-y-6">
@@ -171,9 +178,9 @@ export default function ReferralsPage() {
           title="Referrals"
           description="Invite friends for free credits, earn on their first plan, and track promo codes."
         />
-        <Surface>
-          <p className="text-sm text-[var(--danger)]">{authError}</p>
-        </Surface>
+        <div className={cardClass}>
+          <p className="text-[13px] leading-[1.5] text-[var(--danger)]">{authError}</p>
+        </div>
       </div>
     )
   }
@@ -185,9 +192,11 @@ export default function ReferralsPage() {
           title="Referrals"
           description="Invite friends for free credits, earn on their first plan, and track promo codes."
         />
-        <Surface>
-          <p className="text-sm text-[var(--body)]">Please sign in to view your referrals.</p>
-        </Surface>
+        <div className={cardClass}>
+          <p className="text-[13px] leading-[1.5] text-[var(--body)]">
+            Please sign in to view your referrals.
+          </p>
+        </div>
       </div>
     )
   }
@@ -210,7 +219,7 @@ export default function ReferralsPage() {
       />
 
       {loadError && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-sm text-[var(--danger)]">
+        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] text-[var(--danger)]">
           {loadError}
         </div>
       )}
@@ -218,10 +227,13 @@ export default function ReferralsPage() {
 
       {/* The user's own code/link is ALWAYS shown when we have it, whether or not
           the program is currently accepting signups: it is their permanent invite
-          handle, and hiding it is exactly why nobody could find their referral. */}
+          handle. */}
       {data && (
-        <Surface>
-          <div className="flex flex-wrap items-center gap-3">
+        <div className={cardClass}>
+          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+            Your invite link
+          </div>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <input
               type="text"
               readOnly
@@ -231,71 +243,80 @@ export default function ReferralsPage() {
               aria-label="Your referral link"
               className={readOnlyInputClass}
             />
-            <Button onClick={() => void copyLink()} disabled={!data.referralLink}>
-              {copied ? 'Copied!' : 'Copy link'}
-            </Button>
+            <button
+              type="button"
+              onClick={() => void copyLink()}
+              disabled={!data.referralLink}
+              aria-label={copied ? 'Link copied' : 'Copy link'}
+              className={primaryBtn}
+            >
+              {copied ? (
+                <Check size={14} aria-hidden />
+              ) : (
+                <Copy size={14} aria-hidden />
+              )}
+              <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy link'}</span>
+            </button>
           </div>
           {data.referralCode && (
-            <div className="mt-2.5 text-xs text-[var(--mute)]">
+            <div className="mt-2.5 text-[12px] text-[var(--mute)]">
               Your code:{' '}
               <span className="font-mono text-[var(--body)]">{data.referralCode}</span>
             </div>
           )}
-        </Surface>
+        </div>
       )}
 
-      {/* Paused notice — says the link works but the bonus is off, instead of
-          hiding the link entirely. */}
+      {/* Paused notice: says the link still works, instead of hiding it. */}
       {data && !enabled && (
-        <Surface>
-          <p className="m-0 text-sm leading-6 text-[var(--body)]">
+        <div className={cardClass}>
+          <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
             <strong className="text-[var(--ink-strong)]">The referral program is paused.</strong>{' '}
-            Your link above still works, but new signups and rewards are not being paid out while
-            it is off.
+            Your link above still works, but new signups and rewards are not being paid while it is
+            off.
           </p>
-          <p className="mt-1.5 text-xs text-[var(--mute)]">This can be switched back on at any time.</p>
-        </Surface>
+          <p className="mt-1.5 text-[12px] text-[var(--mute)]">This can be turned back on at any time.</p>
+        </div>
       )}
 
       {data && enabled && (
         <>
-          {/* STATS */}
           <StatRow>
             <Stat label="Friends invited" value={data.stats.invitedCount.toLocaleString()} />
             <Stat label="Earned rewards" value={data.stats.rewardedCount.toLocaleString()} />
-            <Stat label="Credits earned" value={data.stats.creditsEarned.toLocaleString()} tone="positive" />
+            <Stat
+              label="Credits earned"
+              value={data.stats.creditsEarned.toLocaleString()}
+              tone="positive"
+            />
           </StatRow>
 
-          {/* HOW IT WORKS */}
-          <Surface>
-            <h2 className="font-display text-base font-semibold text-[var(--ink-strong)]">How it works</h2>
-            <ol className="mb-0 mt-3 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-[var(--body)]">
+          <div className={cardClass}>
+            <h2 className={sectionTitle}>How it works</h2>
+            <ol className="mb-0 mt-3 list-decimal space-y-1.5 pl-5 text-[13px] leading-[1.5] text-[var(--body)]">
               <li>Share your link with a friend.</li>
               <li>
-                They sign up and instantly get{' '}
+                They sign up and get{' '}
                 <strong className="text-[var(--ink-strong)]">
                   {data.refereeSignupCredits.toLocaleString()} free credits
                 </strong>
                 .
               </li>
               <li>
-                When they make their first plan purchase, you earn{' '}
+                When they buy their first plan, you earn{' '}
                 <strong className="text-[var(--ink-strong)]">
                   {data.defaultReferrerRewardCredits.toLocaleString()} credits
                 </strong>{' '}
-                (some plans may pay a different reward).
+                (some plans pay a different reward).
               </li>
             </ol>
-          </Surface>
+          </div>
 
-          {/* HISTORY */}
-          <Surface>
+          <div className={cardClass}>
             <div className="mb-4 flex items-baseline justify-between gap-3">
-              <h2 className="font-display text-base font-semibold text-[var(--ink-strong)]">
-                Your referrals
-              </h2>
+              <h2 className={sectionTitle}>Your referrals</h2>
               {data.referrals.length > 0 && (
-                <span className="font-mono text-xs text-[var(--mute)]">
+                <span className="font-mono text-[11px] text-[var(--mute)]">
                   {data.referrals.length} total
                 </span>
               )}
@@ -312,7 +333,7 @@ export default function ReferralsPage() {
                   return (
                     <tr key={r.id}>
                       <td className="text-[var(--ink)]">{r.refereeName}</td>
-                      <td className="font-mono text-xs">
+                      <td className="hidden font-mono text-[12px] sm:table-cell">
                         {new Date(r.createdAt).toLocaleDateString()}
                       </td>
                       <td>
@@ -323,8 +344,8 @@ export default function ReferralsPage() {
                         ) : (
                           <>
                             <Pill tone="info">Signed up</Pill>
-                            <div className="mt-1.5 text-xs text-[var(--mute)]">
-                              Reward when they make their first paid plan purchase.
+                            <div className="mt-1.5 hidden text-[12px] text-[var(--mute)] sm:block">
+                              Reward when they buy their first paid plan.
                             </div>
                           </>
                         )}
@@ -332,32 +353,32 @@ export default function ReferralsPage() {
                       <td className="font-mono">
                         {rewarded && r.referrerRewardCredits != null
                           ? `+${r.referrerRewardCredits.toLocaleString()}`
-                          : '—'}
+                          : 'None'}
                       </td>
                     </tr>
                   )
                 })}
               </DataTable>
             )}
-          </Surface>
+          </div>
         </>
       )}
 
-      {/* PROMO CODES — issued to this account by Rayu. Rendered outside the
-          `enabled` block above: codes are a separate program and keep working
-          while the signup-referral program is paused. Only code/link/counts are
-          shown — never redeemer identities. */}
+      {/* PROMO CODES: issued to this account by Rayu. Rendered outside the
+          `enabled` block above, because codes are a separate program and keep
+          working while the signup-referral program is paused. Only
+          code/link/counts are shown, never redeemer identities. */}
       {data && !!data.promoCodes?.length && (
         <section className="space-y-4">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-display text-lg font-semibold text-[var(--ink-strong)]">
+            <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
               Your promo codes
             </h2>
-            <span className="font-mono text-xs text-[var(--mute)]">
+            <span className="font-mono text-[11px] text-[var(--mute)]">
               {data.promoCodes.length} total
             </span>
           </div>
-          <p className="max-w-2xl text-sm leading-6 text-[var(--mute)]">
+          <p className="hidden max-w-2xl text-[13px] leading-[1.5] text-[var(--mute)] sm:block">
             Codes are issued by Rayu. Buyers get the discount at checkout, and you earn credits
             after a real paid purchase.
           </p>
@@ -374,20 +395,22 @@ export default function ReferralsPage() {
             const linkCopied = promoCopied?.id === p.id && promoCopied.kind === 'link'
             const codeCopied = promoCopied?.id === p.id && promoCopied.kind === 'code'
             return (
-              <Surface key={p.id}>
+              <div key={p.id} className={cardClass}>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-mono text-base font-bold text-[var(--ink-strong)]">
+                  <span className="font-mono text-[15px] font-semibold text-[var(--ink-strong)]">
                     {p.code}
                   </span>
                   <Pill tone={st.tone} dot={st.tone === 'positive'}>
                     {st.label}
                   </Pill>
-                  <span className="text-sm text-[var(--body)]">{discount}</span>
+                  <span className="text-[13px] text-[var(--body)]">{discount}</span>
                 </div>
                 {p.description && (
-                  <p className="mb-0 mt-2 text-sm leading-6 text-[var(--body)]">{p.description}</p>
+                  <p className="mb-0 mt-2 hidden text-[13px] leading-[1.5] text-[var(--body)] sm:block">
+                    {p.description}
+                  </p>
                 )}
-                <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-[var(--mute)]">
+                <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-[12px] text-[var(--mute)]">
                   <span>
                     Usage:{' '}
                     <strong className="font-mono text-[var(--body)]">{usage}</strong>
@@ -399,7 +422,7 @@ export default function ReferralsPage() {
                     </strong>
                   </span>
                 </div>
-                <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                <div className="mt-4 flex flex-wrap items-center gap-2">
                   <input
                     type="text"
                     readOnly
@@ -408,17 +431,26 @@ export default function ReferralsPage() {
                     aria-label={`Share link for promo code ${p.code}`}
                     className={readOnlyInputClass}
                   />
-                  <Button onClick={() => void copyPromo(p.id, 'link', p.shareLink)}>
-                    {linkCopied ? 'Copied!' : 'Copy Link'}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() => void copyPromo(p.id, 'code', p.code)}
+                  <button
+                    type="button"
+                    onClick={() => void copyPromo(p.id, 'link', p.shareLink)}
+                    aria-label={linkCopied ? 'Share link copied' : 'Copy share link'}
+                    className={secondaryBtn}
                   >
-                    {codeCopied ? 'Copied!' : 'Copy Code'}
-                  </Button>
+                    <Share2 size={14} aria-hidden />
+                    <span className="hidden sm:inline">{linkCopied ? 'Copied' : 'Copy link'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void copyPromo(p.id, 'code', p.code)}
+                    aria-label={codeCopied ? 'Code copied' : 'Copy code'}
+                    className={secondaryBtn}
+                  >
+                    <Copy size={14} aria-hidden />
+                    <span className="hidden sm:inline">{codeCopied ? 'Copied' : 'Copy code'}</span>
+                  </button>
                 </div>
-              </Surface>
+              </div>
             )
           })}
         </section>

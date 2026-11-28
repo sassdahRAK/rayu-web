@@ -1,13 +1,13 @@
 'use client'
 
 /**
- * "Pro features via team Acme" — the plan a team member actually gets.
+ * "Pro features via team Acme": the plan a team member actually gets.
  *
- * `/me/entitlements` already resolves the EFFECTIVE features (personal ∪ team
- * plan) and reports `teamPlanCode`, but it does not carry the team's NAME. This
- * reads `GET /organizations/mine` for that, and only renders when the team plan
- * outranks the member's own plan — a Pro member on a Team team does not need to
- * be told their Free seat is irrelevant.
+ * `/me/entitlements` already resolves the EFFECTIVE features (personal union
+ * team plan) and reports `teamPlanCode`, but it does not carry the team's NAME.
+ * This reads `GET /organizations/mine` for that, and only renders when the team
+ * plan outranks the member's own plan. A Pro member on a Team team does not
+ * need to be told their Free seat is irrelevant.
  *
  * Best-effort throughout: any failed read renders nothing rather than guessing
  * which plan is in force.
@@ -96,10 +96,13 @@ export default function TeamFeatureNotice({
         if (!Array.isArray(memberships)) return
         const membership =
           memberships.find((m) => m.organization?.plan?.code === teamCode) ?? memberships[0]
-        const teamName = membership?.organization?.name
+        const teamName = membership?.organization?.name?.trim()
         if (!teamName) return
 
-        const name = membership?.organization?.plan?.name ?? (await planNameFor(teamCode)) ?? teamCode
+        const name =
+          membership?.organization?.plan?.name?.trim() ||
+          (await planNameFor(teamCode)) ||
+          teamCode
         if (!cancelled) setNotice({ planName: name, teamName })
       } catch {
         // Nothing to show; the page's own plan display stands.
@@ -116,11 +119,13 @@ export default function TeamFeatureNotice({
     <div
       className={
         className ??
-        'rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-sm text-[var(--primary-text)]'
+        'rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-[13px] leading-[1.5] sm:p-5'
       }
       role="status"
     >
-      <strong className="font-semibold">{notice.planName} features via team {notice.teamName}</strong>
+      <p className="font-sans font-semibold text-[var(--primary-text)]">
+        You get {notice.planName} features through team {notice.teamName}.
+      </p>
     </div>
   )
 }

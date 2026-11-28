@@ -85,7 +85,7 @@ describe('billingStatusLabel · owner funding', () => {
 
   it('does not suggest transferring a plan when the owner has none', () => {
     expect(billingStatusLabel(team({ funding: 'owner' }))).toBe(
-      'No credits yet — your personal plan and PAYG fund this team',
+      'No credits yet. Your personal plan and pay as you go credits fund this team.',
     )
   })
 
@@ -98,7 +98,7 @@ describe('billingStatusLabel · owner funding', () => {
           subscription: { status: 'past_due', currentPeriodEnd: null },
         }),
       ),
-    ).toBe('Payment past due — members cannot spend team credits')
+    ).toBe('Payment is past due. Members cannot spend team credits.')
   })
 
   it('uses personal wording when the owner plan has ended', () => {
@@ -118,7 +118,7 @@ describe('billingStatusLabel · owner funding', () => {
 
   it('leaves legacy (team-funded) wording untouched', () => {
     expect(billingStatusLabel(team())).toBe(
-      'No team plan yet — transfer a personal plan, buy a team plan, or add PAYG',
+      'No team plan yet. Transfer a personal plan, buy a team plan, or add pay as you go credits.',
     )
   })
 })
@@ -128,26 +128,26 @@ describe('fundingLabel', () => {
     expect(fundingLabel({ funding: 'owner' })).toBe('Funded by your personal plan')
   })
 
-  it('names the team pool for team funding and for legacy payloads', () => {
-    expect(fundingLabel({ funding: 'team' })).toBe('Team credit pool')
-    // Missing `funding` is an older backend — always the team-pool behaviour.
-    expect(fundingLabel({})).toBe('Team credit pool')
+  it('names the team as the funder for team funding and for legacy payloads', () => {
+    expect(fundingLabel({ funding: 'team' })).toBe('Funded by the team')
+    // Missing `funding` is an older backend, always the team-funded behaviour.
+    expect(fundingLabel({})).toBe('Funded by the team')
   })
 })
 
 describe('billingSourceLabel', () => {
-  it('describes the shared balance for an owner-funded team', () => {
+  it('describes the shared credits for an owner-funded team', () => {
     expect(billingSourceLabel('team', 'owner')).toEqual({
       title: "My team's credits",
       detail:
-        "Your requests are billed to the team's shared balance (funded by the team owner's plan and PAYG).",
+        "Your requests are billed to the team's shared credits, funded by the team owner's plan and pay as you go credits.",
     })
   })
 
-  it('describes the shared pool for a team-funded team', () => {
+  it('describes the shared credits for a team-funded team', () => {
     expect(billingSourceLabel('team', 'team')).toEqual({
       title: "My team's credits",
-      detail: "Your requests are billed to the team's shared credit pool.",
+      detail: "Your requests are billed to the team's shared credits.",
     })
   })
 
@@ -155,7 +155,7 @@ describe('billingSourceLabel', () => {
     expect(billingSourceLabel('personal', 'owner')).toEqual({
       title: 'My own credits',
       detail:
-        'Your requests are billed to your own plan and PAYG, even while you are on this team.',
+        'Your requests are billed to your own plan and pay as you go credits, even while you are on this team.',
     })
   })
 
@@ -172,9 +172,9 @@ describe('teamTransferNotice', () => {
     )
   })
 
-  it('says PAYG when only the PAYG balance moves (Free owner)', () => {
+  it('says pay as you go when only that balance moves (Free owner)', () => {
     expect(teamTransferNotice(3_000, null)).toBe(
-      '3,000 credits from your PAYG balance move into this team and come back if you remove the team plan.',
+      '3,000 credits from your pay as you go balance move into this team and come back if you remove the team plan.',
     )
   })
 
@@ -207,7 +207,7 @@ describe('teamCreditNotice', () => {
         periodEnd: null,
       }),
     ).toBe(
-      "This team's plan has ended. Members can still use the 300 credits left. Buy a team plan to get a new monthly allowance.",
+      "This team's plan has ended. Members can still use the 300 credits left. Buy a team plan to get new monthly credits.",
     )
   })
 
@@ -229,7 +229,7 @@ describe('teamCreditNotice', () => {
 })
 
 describe('isTeamBillable · deleted', () => {
-  it('is never billable once deleted, even with PAYG remaining', () => {
+  it('is never billable once deleted, even with purchased credits remaining', () => {
     expect(
       isTeamBillable(
         team({
@@ -247,7 +247,7 @@ describe('isTeamBillable · deleted', () => {
   })
 })
 
-describe('team allowance · purchased PAYG counts', () => {
+describe('team allowance · purchased credits count', () => {
   it('adds extraCredits to the plan allowance', () => {
     expect(
       teamAllowance({

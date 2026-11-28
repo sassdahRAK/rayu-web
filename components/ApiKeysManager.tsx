@@ -19,14 +19,9 @@ import {
   Trash2,
   ShieldCheck,
   Plus,
-  ArrowRight,
   Code2,
-  Clock,
   CheckCircle2,
   AlertCircle,
-  Eye,
-  EyeOff,
-  Sparkles,
 } from 'lucide-react'
 
 type CodeExampleTab = 'python' | 'typescript' | 'curl'
@@ -195,11 +190,13 @@ export default function ApiKeysManager({
 
   // Gate on the Rayu token, NOT NextAuth's `status`: an email/password user
   // holds a `rayu_session` with no NextAuth cookie, so `unauthenticated` does
-  // not mean signed out here — a present token always does the managing.
+  // not mean signed out here. A present token always does the managing.
   if (!token) {
     return (
-      <div className="rounded-xl border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 text-center">
-        <p className="text-sm font-mono text-[var(--mute)] m-0">Please sign in to manage API keys.</p>
+      <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 text-center sm:p-5">
+        <p className="m-0 text-[13px] leading-[1.5] text-[var(--mute)]">
+          Please sign in to manage API keys.
+        </p>
       </div>
     )
   }
@@ -207,8 +204,8 @@ export default function ApiKeysManager({
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="h-10 rounded-xl bg-[var(--canvas-3)] animate-pulse" />
-        <div className="h-32 rounded-xl bg-[var(--canvas-3)] animate-pulse" />
+        <div className="h-10 animate-pulse rounded-lg bg-[var(--canvas-3)]" />
+        <div className="h-32 animate-pulse rounded-lg bg-[var(--canvas-3)]" />
       </div>
     )
   }
@@ -270,54 +267,57 @@ for await (const chunk of stream) {
   return (
     <div className="space-y-6">
       {/* 1. Header Toolbar */}
-      <div className="flex items-center justify-between gap-4 flex-wrap pb-2 border-b border-[var(--hairline)]">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--hairline)] pb-3">
         <div>
           <div className="flex items-center gap-2">
-            <Key size={18} className="text-[var(--primary-text)]" />
-            <h3 className="text-base font-bold font-sans text-[var(--ink-strong)] m-0">Secret API Keys</h3>
-            <span className="text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[var(--canvas-3)] text-[var(--mute)] border border-[var(--hairline)]">
+            <Key size={16} aria-hidden className="text-[var(--primary-text)]" />
+            <h3 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+              Secret API keys
+            </h3>
+            <span className="rounded-full border border-[var(--hairline)] bg-[var(--canvas-3)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
               {keys.length} {keys.length === 1 ? 'key' : 'keys'}
             </span>
           </div>
-          <p className="text-xs text-[var(--mute)] font-sans m-0 mt-0.5">
-            Authenticate programmatic requests to Rayu-hosted foundation models
+          <p className="m-0 mt-1 hidden text-[13px] leading-[1.5] text-[var(--mute)] sm:block">
+            Use these keys to call Rayu-hosted models from your own apps and agents.
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/docs/15-api-keys"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-medium text-[var(--body)] bg-[var(--canvas-3)] hover:border-[var(--hairline-soft)] border border-[var(--hairline)] hover:border-[var(--hairline-soft)] transition-colors"
+            aria-label="Documentation"
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
           >
-            <BookOpen size={13} className="text-[var(--primary-text)]" />
-            <span>Documentation</span>
-            <ExternalLink size={11} className="text-[var(--mute)]" />
+            <BookOpen size={13} aria-hidden className="text-[var(--primary-text)]" />
+            <span className="hidden sm:inline">Documentation</span>
+            <ExternalLink size={11} aria-hidden className="hidden text-[var(--mute)] sm:block" />
           </Link>
 
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)]  transition-all cursor-pointer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
           >
-            <Plus size={14} />
-            <span>Generate API Key</span>
+            <Plus size={14} aria-hidden />
+            <span>Generate API key</span>
           </button>
         </div>
       </div>
 
       {/* Error Alert */}
       {error && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 flex items-center justify-between gap-3 text-sm">
-          <div className="flex items-center gap-2 text-[var(--danger)] font-mono text-xs">
-            <AlertCircle size={15} className="shrink-0" />
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px]">
+          <div className="flex items-center gap-2 text-[var(--danger)]">
+            <AlertCircle size={15} aria-hidden className="shrink-0" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={() => setError(null)}
-            className="text-xs font-mono text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+            className="text-[12px] font-medium text-[var(--mute)] transition-colors hover:text-[var(--ink)]"
           >
             Dismiss
           </button>
@@ -326,21 +326,23 @@ for await (const chunk of stream) {
 
       {/* 2. SUCCESS CARD: Key Plaintext (Shown Once!) */}
       {newKeyPlaintext && (
-        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-6  space-y-5 animate-in fade-in duration-300">
-          <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div className="space-y-5 rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-[var(--primary-tint)] border border-[var(--primary-line)] flex items-center justify-center text-[var(--primary-text)] shrink-0">
-                <ShieldCheck size={20} />
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-[var(--primary-line)] bg-[var(--primary-tint)] text-[var(--primary-text)]">
+                <ShieldCheck size={20} aria-hidden />
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h4 className="text-base font-bold font-sans text-[var(--ink-strong)] m-0">API Key Generated Successfully</h4>
-                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[var(--warn-tint)] text-[var(--warn)] border border-[var(--warn-line)] uppercase tracking-wide">
-                    Shown Only Once
+                <div className="flex flex-wrap items-center gap-2">
+                  <h4 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+                    API key created
+                  </h4>
+                  <span className="rounded-full border border-[var(--warn-line)] bg-[var(--warn-tint)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--warn)]">
+                    Shown once
                   </span>
                 </div>
-                <p className="text-xs text-[var(--mute)] font-sans m-0 mt-0.5">
-                  Copy and store this secret key securely in your environment variables or vault.
+                <p className="m-0 mt-0.5 text-[13px] leading-[1.5] text-[var(--body)]">
+                  Copy this secret key now and store it in your environment variables or vault.
                 </p>
               </div>
             </div>
@@ -348,35 +350,40 @@ for await (const chunk of stream) {
 
           {/* Secret Key Copy Box */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs font-mono text-[var(--mute)]">
-              <span>Secret API Key Token:</span>
-              <span className="text-[var(--primary-text)]">Click copy below</span>
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+                Secret API key
+              </span>
+              <span className="hidden text-[12px] text-[var(--mute)] sm:inline">
+                Use the copy button
+              </span>
             </div>
-            <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[var(--canvas)] border border-[var(--primary-line)] font-mono text-xs text-[var(--primary-text)] overflow-hidden">
+            <div className="flex items-center gap-2 overflow-hidden rounded-[10px] border border-[var(--primary-line)] bg-[var(--canvas)] p-2.5 font-mono text-xs text-[var(--primary-text)]">
               <code className="flex-1 truncate select-all px-1">{newKeyPlaintext}</code>
               <button
                 type="button"
                 onClick={() => copyToClipboard(newKeyPlaintext)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-xs font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer shrink-0"
+                aria-label={copied ? 'Key copied' : 'Copy key'}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--primary)] px-2.5 text-[12px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
               >
-                {copied ? <Check size={13} /> : <Copy size={13} />}
-                <span>{copied ? 'Copied to Clipboard!' : 'Copy Key'}</span>
+                {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
+                <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy key'}</span>
               </button>
             </div>
           </div>
 
-          {/* DOCUMENTATION LINK BANNER (Core User Request!) */}
-          <div className="p-4 rounded-xl bg-[rgba(54,197,255,0.06)] border border-[rgba(54,197,255,0.25)] flex items-center justify-between gap-4 flex-wrap">
+          {/* Documentation link */}
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] p-4">
             <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-lg bg-[rgba(54,197,255,0.12)] border border-[rgba(54,197,255,0.3)] text-[var(--primary-text)] flex items-center justify-center shrink-0">
-                <BookOpen size={18} />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-[var(--primary-line)] bg-[var(--primary-tint)] text-[var(--primary-text)]">
+                <BookOpen size={18} aria-hidden />
               </div>
               <div>
-                <div className="text-xs font-mono font-bold text-[var(--ink-strong)]">
-                  Learn How to Implement with This API Key
+                <div className="text-[13px] font-medium text-[var(--ink-strong)]">
+                  Learn how to use this API key
                 </div>
-                <div className="text-[11px] text-[var(--mute)] font-sans">
-                  Complete documentation covering OpenAI & Anthropic SDK compatibility, endpoints, and token counts.
+                <div className="hidden text-[12px] leading-[1.45] text-[var(--mute)] sm:block">
+                  Docs cover the OpenAI and Anthropic SDKs, endpoints, and token counts.
                 </div>
               </div>
             </div>
@@ -384,19 +391,22 @@ for await (const chunk of stream) {
               href="/docs/15-api-keys"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] transition-all shrink-0 shadow-sm"
+              aria-label="View API docs"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
             >
-              <span>View API Implementation Docs</span>
-              <ExternalLink size={12} />
+              <span className="hidden sm:inline">View API docs</span>
+              <ExternalLink size={12} aria-hidden />
             </Link>
           </div>
 
           {/* Quick Implementation Code Preview */}
-          <div className="space-y-3 rounded-xl border border-[var(--hairline)] bg-[var(--canvas-3)] p-4">
-            <div className="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-[var(--hairline)]">
+          <div className="space-y-3 rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] pb-2">
               <div className="flex items-center gap-2">
-                <Code2 size={15} className="text-[var(--primary-text)]" />
-                <span className="text-xs font-mono font-semibold text-[var(--ink-strong)]">Instant Implementation Snippets</span>
+                <Code2 size={15} aria-hidden className="text-[var(--primary-text)]" />
+                <span className="text-[13px] font-medium text-[var(--ink-strong)]">
+                  Try it right away
+                </span>
               </div>
               <div className="flex items-center gap-1">
                 {(['python', 'typescript', 'curl'] as CodeExampleTab[]).map((tab) => (
@@ -404,10 +414,10 @@ for await (const chunk of stream) {
                     key={tab}
                     type="button"
                     onClick={() => setCodeTab(tab)}
-                    className={`px-2.5 py-1 text-[11px] font-mono rounded transition-all cursor-pointer ${
+                    className={`h-7 rounded-[8px] px-2.5 font-mono text-[11px] transition-colors ${
                       codeTab === tab
-                        ? 'bg-[var(--primary)] text-[var(--on-primary)] font-bold shadow-sm'
-                        : 'text-[var(--mute)] hover:text-[var(--ink)] hover:bg-[var(--canvas-3)]'
+                        ? 'bg-[var(--primary)] font-semibold text-[var(--on-primary)]'
+                        : 'text-[var(--mute)] hover:bg-[var(--canvas-3)] hover:text-[var(--ink)]'
                     }`}
                   >
                     {tab.toUpperCase()}
@@ -417,16 +427,21 @@ for await (const chunk of stream) {
             </div>
 
             <div className="relative">
-              <pre className="m-0 p-3 rounded-lg bg-[var(--canvas)] border border-[var(--hairline)] font-mono text-xs text-[var(--ink)] overflow-x-auto leading-relaxed">
+              <pre className="m-0 overflow-x-auto rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-3)] p-3 font-mono text-xs leading-relaxed text-[var(--ink)]">
                 {snippets[codeTab].code}
               </pre>
               <button
                 type="button"
                 onClick={() => copySnippet(snippets[codeTab].code)}
-                className="absolute top-2 right-2 inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[var(--canvas-3)] hover:border-[var(--hairline-soft)] text-[var(--ink-strong)] font-mono text-[11px] border border-[var(--hairline)] transition-colors cursor-pointer"
+                aria-label={copiedSnippet ? 'Code copied' : 'Copy code'}
+                className="absolute right-2 top-2 inline-flex h-7 items-center gap-1 rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-2.5 font-mono text-[11px] text-[var(--ink-strong)] transition-colors hover:border-[var(--hairline-soft)]"
               >
-                {copiedSnippet ? <Check size={11} className="text-[var(--primary-text)]" /> : <Copy size={11} />}
-                <span>{copiedSnippet ? 'Copied!' : 'Copy Code'}</span>
+                {copiedSnippet ? (
+                  <Check size={11} aria-hidden className="text-[var(--primary-text)]" />
+                ) : (
+                  <Copy size={11} aria-hidden />
+                )}
+                <span className="hidden sm:inline">{copiedSnippet ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
           </div>
@@ -435,10 +450,11 @@ for await (const chunk of stream) {
             <button
               type="button"
               onClick={() => setNewKeyPlaintext(null)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--canvas-3)] hover:border-[var(--hairline-soft)] text-[var(--ink-strong)] border border-[var(--hairline)] transition-colors cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
             >
-              <CheckCircle2 size={13} className="text-[var(--primary-text)]" />
-              <span>I Have Saved My Secret Key</span>
+              <CheckCircle2 size={13} aria-hidden className="text-[var(--primary-text)]" />
+              <span className="hidden sm:inline">I saved my key</span>
+              <span className="sm:hidden">Saved</span>
             </button>
           </div>
         </div>
@@ -446,19 +462,21 @@ for await (const chunk of stream) {
 
       {/* 3. GENERATE KEY FORM MODAL / CARD */}
       {showCreate && (
-        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--canvas-3)] p-6 shadow-xl space-y-4 animate-in fade-in duration-200">
-          <div className="flex items-center gap-2 pb-2 border-b border-[var(--hairline)]">
-            <Key size={16} className="text-[var(--primary-text)]" />
-            <h4 className="text-sm font-bold font-sans text-[var(--ink-strong)] m-0">Generate a New API Key</h4>
+        <div className="space-y-4 rounded-lg border border-[var(--primary-line)] bg-[var(--canvas-soft)] p-4 sm:p-5">
+          <div className="flex items-center gap-2 border-b border-[var(--hairline)] pb-2">
+            <Key size={16} aria-hidden className="text-[var(--primary-text)]" />
+            <h4 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+              Create a new API key
+            </h4>
           </div>
 
-          <p className="text-xs text-[var(--mute)] font-sans m-0">
-            Specify a descriptive identifier for your key to track consumption across different applications or environments.
+          <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
+            Give the key a name so you can tell your apps and environments apart.
           </p>
 
           <div className="space-y-2">
-            <label className="text-xs font-mono uppercase tracking-wider text-[var(--mute)] block">
-              Key Identifier / Name
+            <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+              Key name
             </label>
             <input
               type="text"
@@ -468,12 +486,12 @@ for await (const chunk of stream) {
               onKeyDown={(e) => {
                 if (e.key === 'Enter') void handleCreate()
               }}
-              className="w-full px-3.5 py-2 text-sm font-mono bg-[var(--canvas)] border border-[var(--hairline)] rounded-md text-[var(--ink)] outline-none focus:border-[var(--primary)] transition-all"
+              className="h-9 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 font-mono text-[13px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--mute)] focus:border-[var(--primary)]"
               maxLength={64}
               autoFocus
             />
-            <span className="text-[11px] font-mono text-[var(--mute)]">
-              Secret keys inherit your subscription limits and consume from your credit pool.
+            <span className="block text-[12px] leading-[1.45] text-[var(--mute)]">
+              Each key uses your plan&apos;s limit and spends your credits.
             </span>
           </div>
 
@@ -481,7 +499,7 @@ for await (const chunk of stream) {
             <button
               type="button"
               onClick={() => setShowCreate(false)}
-              className="px-3.5 py-2 rounded-lg font-mono text-xs text-[var(--mute)] hover:text-[var(--ink)] hover:bg-[var(--canvas-3)] transition-colors cursor-pointer"
+              className="inline-flex h-9 items-center rounded-[10px] px-3.5 text-[13px] font-medium text-[var(--mute)] transition-colors hover:text-[var(--ink)]"
             >
               Cancel
             </button>
@@ -489,10 +507,14 @@ for await (const chunk of stream) {
               type="button"
               onClick={() => void handleCreate()}
               disabled={creating || !name.trim()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer disabled:opacity-50 "
+              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {creating ? <RotateCw size={13} className="animate-spin" /> : <Plus size={13} />}
-              <span>{creating ? 'Generating Secret Key…' : 'Create Key'}</span>
+              {creating ? (
+                <RotateCw size={13} aria-hidden className="animate-spin" />
+              ) : (
+                <Plus size={13} aria-hidden />
+              )}
+              <span>{creating ? 'Creating…' : 'Create key'}</span>
             </button>
           </div>
         </div>
@@ -500,34 +522,37 @@ for await (const chunk of stream) {
 
       {/* 4. KEY ROTATION CARD */}
       {rotatingId != null && (
-        <div className="rounded-2xl border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 shadow-xl space-y-4 animate-in fade-in duration-200">
+        <div className="space-y-4 rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
           {rotatedKey ? (
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-[var(--primary-text)]">
-                <CheckCircle2 size={18} />
-                <h4 className="text-base font-bold font-sans text-[var(--ink-strong)] m-0">New Secret Key Issued</h4>
+                <CheckCircle2 size={18} aria-hidden />
+                <h4 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+                  New secret key issued
+                </h4>
               </div>
 
-              <p className="text-xs text-[var(--mute)] font-sans m-0">
-                Copy it now — this is the only time it will be shown.
+              <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
+                Copy it now. This is the only time it will be shown.
               </p>
 
-              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-[var(--canvas)] border border-[var(--primary-line)] font-mono text-xs text-[var(--primary-text)]">
+              <div className="flex items-center gap-2 rounded-[10px] border border-[var(--primary-line)] bg-[var(--canvas)] p-2.5 font-mono text-xs text-[var(--primary-text)]">
                 <code className="flex-1 truncate px-1">{rotatedKey}</code>
                 <button
                   type="button"
                   onClick={() => copyToClipboard(rotatedKey)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg font-mono text-xs font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer"
+                  aria-label={copied ? 'Key copied' : 'Copy key'}
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--primary)] px-2.5 text-[12px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
                 >
-                  {copied ? <Check size={12} /> : <Copy size={12} />}
-                  <span>{copied ? 'Copied!' : 'Copy'}</span>
+                  {copied ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}
+                  <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
 
-              <div className="text-xs font-mono text-[var(--mute)]">
+              <div className="text-[12px] leading-[1.45] text-[var(--mute)]">
                 {graceMinutes > 0
-                  ? `The previous key remains active for ${graceMinutes} more minute(s) before automatic expiration.`
-                  : 'The previous key was revoked immediately.'}
+                  ? `The previous key still works for ${graceMinutes} more minute${graceMinutes === 1 ? '' : 's'}.`
+                  : 'The previous key was revoked right away.'}
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
@@ -537,7 +562,7 @@ for await (const chunk of stream) {
                     setRotatingId(null)
                     setRotatedKey(null)
                   }}
-                  className="px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--canvas-3)] hover:border-[var(--hairline-soft)] text-[var(--ink-strong)] border border-[var(--hairline)] transition-colors cursor-pointer"
+                  className="inline-flex h-9 items-center rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
                 >
                   Done
                 </button>
@@ -546,28 +571,31 @@ for await (const chunk of stream) {
           ) : (
             <div className="space-y-4">
               <div className="flex items-center gap-2">
-                <RotateCw size={16} className="text-[var(--primary-text)]" />
-                <h4 className="text-base font-bold font-sans text-[var(--ink-strong)] m-0">Rotate Secret API Key</h4>
+                <RotateCw size={16} aria-hidden className="text-[var(--primary-text)]" />
+                <h4 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+                  Rotate secret API key
+                </h4>
               </div>
 
-              <p className="text-xs text-[var(--mute)] font-sans m-0">
-                A new key will be generated while maintaining existing attribution and quotas. Setting a grace period prevents downtime on active callers.
+              <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
+                A new key replaces this one and keeps the same name and usage. A grace period
+                keeps the old key working while your apps switch over.
               </p>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-mono text-[var(--mute)] block">
-                  Keep Previous Key Active For:
+                <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+                  Keep the previous key working for
                 </label>
                 <select
                   value={graceMinutes}
                   onChange={(e) => setGraceMinutes(Number(e.target.value))}
-                  className="px-3 py-2 text-xs font-mono bg-[var(--canvas-3)] border border-[var(--hairline)] rounded-lg text-[var(--ink-strong)] outline-none focus:border-[var(--primary)] cursor-pointer"
+                  className="h-9 cursor-pointer rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 font-mono text-[12px] text-[var(--ink-strong)] outline-none focus:border-[var(--primary)]"
                 >
-                  <option value={0}>No overlap (Revoke immediately)</option>
-                  <option value={15}>15 minutes grace window</option>
-                  <option value={60}>1 hour grace window (Recommended)</option>
-                  <option value={1440}>24 hours grace window</option>
-                  <option value={10080}>7 days grace window</option>
+                  <option value={0}>No grace period (revoke right away)</option>
+                  <option value={15}>15 minutes</option>
+                  <option value={60}>1 hour (recommended)</option>
+                  <option value={1440}>24 hours</option>
+                  <option value={10080}>7 days</option>
                 </select>
               </div>
 
@@ -575,7 +603,7 @@ for await (const chunk of stream) {
                 <button
                   type="button"
                   onClick={() => setRotatingId(null)}
-                  className="px-3.5 py-2 rounded-lg font-mono text-xs text-[var(--mute)] hover:text-[var(--ink)] hover:bg-[var(--canvas-3)] transition-colors cursor-pointer"
+                  className="inline-flex h-9 items-center rounded-[10px] px-3.5 text-[13px] font-medium text-[var(--mute)] transition-colors hover:text-[var(--ink)]"
                 >
                   Cancel
                 </button>
@@ -583,10 +611,10 @@ for await (const chunk of stream) {
                   type="button"
                   disabled={rotating}
                   onClick={() => void handleRotate(rotatingId)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer disabled:opacity-50"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {rotating ? <RotateCw size={13} className="animate-spin" /> : <RotateCw size={13} />}
-                  <span>{rotating ? 'Rotating Key…' : 'Confirm Rotation'}</span>
+                  <RotateCw size={13} aria-hidden className={rotating ? 'animate-spin' : undefined} />
+                  <span>{rotating ? 'Rotating…' : 'Rotate key'}</span>
                 </button>
               </div>
             </div>
@@ -596,19 +624,21 @@ for await (const chunk of stream) {
 
       {/* Revocation Confirmation Dialog */}
       {revokingId != null && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--canvas-soft)] p-6 shadow-xl space-y-4">
+        <div className="space-y-4 rounded-lg border border-[var(--danger-line)] bg-[var(--canvas-soft)] p-4 sm:p-5">
           <div className="flex items-center gap-2 text-[var(--danger)]">
-            <Trash2 size={16} />
-            <h4 className="text-base font-bold font-sans text-[var(--ink-strong)] m-0">Revoke API Key</h4>
+            <Trash2 size={16} aria-hidden />
+            <h4 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+              Revoke API key
+            </h4>
           </div>
-          <p className="text-xs text-[var(--mute)] font-sans m-0">
-            Are you sure you want to revoke this API key? Any applications, agents, or CI pipelines using this token will immediately be rejected with HTTP 401 Unauthorized.
+          <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
+            Any app, agent, or CI pipeline using this key will be rejected right away.
           </p>
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={() => setRevokingId(null)}
-              className="px-3.5 py-2 rounded-lg font-mono text-xs text-[var(--mute)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+              className="inline-flex h-9 items-center rounded-[10px] px-3.5 text-[13px] font-medium text-[var(--mute)] transition-colors hover:text-[var(--ink)]"
             >
               Cancel
             </button>
@@ -616,10 +646,14 @@ for await (const chunk of stream) {
               type="button"
               disabled={revoking}
               onClick={() => void handleRevoke(revokingId)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--danger)] text-[var(--on-primary)] hover:bg-[var(--danger)] transition-all cursor-pointer disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--danger-line)] bg-[var(--danger-tint)] px-3 text-[12px] font-medium text-[var(--danger)] transition-colors disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {revoking ? <RotateCw size={13} className="animate-spin" /> : <Trash2 size={13} />}
-              <span>{revoking ? 'Revoking…' : 'Revoke Immediately'}</span>
+              {revoking ? (
+                <RotateCw size={13} aria-hidden className="animate-spin" />
+              ) : (
+                <Trash2 size={13} aria-hidden />
+              )}
+              <span>{revoking ? 'Revoking…' : 'Revoke now'}</span>
             </button>
           </div>
         </div>
@@ -627,52 +661,63 @@ for await (const chunk of stream) {
 
       {/* 5. API KEYS TABLE */}
       {keys.length === 0 ? (
-        <div className="rounded-2xl border border-[var(--hairline)] bg-[var(--canvas-soft)] p-12 text-center shadow-sm space-y-4">
-          <div className="w-12 h-12 rounded-xl bg-[var(--canvas-3)] border border-[var(--hairline)] flex items-center justify-center text-[var(--mute)] mx-auto">
-            <Key size={22} />
+        <div className="space-y-4 rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-8 text-center sm:p-10">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-3)] text-[var(--mute)]">
+            <Key size={20} aria-hidden />
           </div>
           <div className="space-y-1">
-            <h4 className="text-base font-bold font-sans text-[var(--ink-strong)] m-0">No API Keys Generated Yet</h4>
-            <p className="text-xs text-[var(--mute)] font-sans max-w-sm mx-auto">
-              Generate a secret token to call Rayu-hosted foundation models from your custom code or autonomous agents.
+            <h4 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+              No API keys yet
+            </h4>
+            <p className="mx-auto max-w-sm text-[13px] leading-[1.5] text-[var(--mute)]">
+              Create a secret key to call Rayu-hosted models from your own code or agents.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-mono text-xs font-semibold bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] transition-all cursor-pointer "
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
           >
-            <Plus size={14} />
-            <span>Generate First API Key</span>
+            <Plus size={14} aria-hidden />
+            <span>Create API key</span>
           </button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-[var(--hairline)] bg-[rgba(3,5,7,0.4)]">
-          <div className="flex items-center justify-between border-b border-[var(--hairline)] px-4 py-3">
-            <span className="text-xs font-mono text-[var(--mute)]">Rayu API usage by key</span>
-            <select value={usageDays} onChange={(e) => setUsageDays(Number(e.target.value) as 7 | 30 | 90)} className="rounded bg-[var(--canvas)] px-2 py-1 text-xs text-[var(--ink-strong)] border border-[var(--hairline)]">
-              <option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option>
+        <div className="overflow-x-auto rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)]">
+          <div className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] px-4 py-3">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+              Usage by key
+            </span>
+            <select
+              value={usageDays}
+              onChange={(e) => setUsageDays(Number(e.target.value) as 7 | 30 | 90)}
+              aria-label="Usage window"
+              className="h-8 rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] px-2 font-mono text-[11px] text-[var(--ink-strong)] outline-none focus:border-[var(--primary)]"
+            >
+              <option value={7}>7 days</option>
+              <option value={30}>30 days</option>
+              <option value={90}>90 days</option>
             </select>
           </div>
-          <table className="w-full text-left text-sm border-collapse">
+          <table className="w-full border-collapse text-left text-[13px]">
             <thead>
               <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
-                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">
-                  Key Name
+                <th className="px-4 py-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+                  Key
                 </th>
-                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">
-                  Token Identifier
+                <th className="hidden px-4 py-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)] sm:table-cell">
+                  Token
                 </th>
-                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">
+                <th className="px-4 py-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
                   Status
                 </th>
-                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">
-                  Last Invoked
+                <th className="hidden px-4 py-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)] sm:table-cell">
+                  Last used
                 </th>
-                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">
-                  Usage / Top model
+                <th className="hidden px-4 py-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)] md:table-cell">
+                  Usage
                 </th>
-                <th className="py-3 px-4 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">
+                <th className="px-4 py-3 text-right font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
                   Actions
                 </th>
               </tr>
@@ -684,72 +729,89 @@ for await (const chunk of stream) {
                 const isExpired = st === 'expired'
 
                 return (
-                  <tr key={k.id} className="hover:bg-[var(--canvas-3)] transition-colors group">
-                    <td className="py-3.5 px-4">
+                  <tr key={k.id} className="transition-colors hover:bg-[var(--canvas-3)]">
+                    <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-lg bg-[var(--canvas-3)] border border-[var(--hairline)] flex items-center justify-center text-[var(--body)]">
-                          <Key size={13} />
+                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas-3)] text-[var(--body)]">
+                          <Key size={13} aria-hidden />
                         </div>
-                        <div>
-                          <span className="font-mono text-xs font-bold text-[var(--ink-strong)] block">{k.name}</span>
-                          {k.rotatedFromId != null && (
-                            <span className="text-[10px] font-mono text-[var(--mute)] block">
-                              Rolled from #{k.rotatedFromId}
-                            </span>
-                          )}
+                        <div className="min-w-0">
+                          <span className="block font-mono text-[12px] font-semibold text-[var(--ink-strong)]">
+                            {k.name}
+                          </span>
+                          {/* Metadata line: explanatory, phones get the name only. */}
+                          <span className="mt-0.5 hidden font-mono text-[10px] text-[var(--mute)] sm:block">
+                            {k.rotatedFromId != null
+                              ? `Rolled from #${k.rotatedFromId}`
+                              : k.maskedKey}
+                          </span>
                         </div>
                       </div>
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-[var(--body)]">
-                      <code className="bg-[var(--canvas-3)] px-2 py-1 rounded border border-[var(--hairline)]">
+                    <td className="hidden px-4 py-3 font-mono text-[12px] text-[var(--body)] sm:table-cell">
+                      <code className="rounded-[6px] border border-[var(--hairline)] bg-[var(--canvas-3)] px-2 py-1">
                         {k.maskedKey}
                       </code>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="px-4 py-3">
                       <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium border ${
+                        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] ${
                           isActive
-                            ? 'bg-[var(--primary-tint)] text-[var(--primary-text)] border-[var(--primary-line)]'
+                            ? 'border-[var(--primary-line)] bg-[var(--primary-tint)] text-[var(--primary-text)]'
                             : isExpired
-                            ? 'bg-[var(--warn-tint)] text-[var(--warn)] border-[var(--warn-line)]'
-                            : 'bg-[var(--danger-tint)] text-[var(--danger)] border-[var(--danger-line)]'
+                              ? 'border-[var(--warn-line)] bg-[var(--warn-tint)] text-[var(--warn)]'
+                              : 'border-[var(--danger-line)] bg-[var(--danger-tint)] text-[var(--danger)]'
                         }`}
                       >
-                        <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                        {st.toUpperCase()}
+                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                        {st}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-[var(--mute)]">
+                    <td className="hidden px-4 py-3 font-mono text-[12px] text-[var(--mute)] sm:table-cell">
                       {formatLastUsed(k.lastUsedAt)}
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-[var(--mute)]">
-                      {keyUsage[k.id]
-                        ? <><span className="text-[var(--ink-strong)]">{keyUsage[k.id].requests.toLocaleString()} requests · {keyUsage[k.id].credits.toLocaleString()} credits</span><br/><span>{keyUsage[k.id].topModel ?? 'No model yet'} · {(keyUsage[k.id].successRate * 100).toFixed(1)}% success</span></>
-                        : 'No usage in this window'}
+                    <td className="hidden px-4 py-3 font-mono text-[11px] text-[var(--mute)] md:table-cell">
+                      {keyUsage[k.id] ? (
+                        <>
+                          <span className="text-[var(--ink-strong)]">
+                            {keyUsage[k.id].requests.toLocaleString()} requests,{' '}
+                            {keyUsage[k.id].credits.toLocaleString()} credits
+                          </span>
+                          <br />
+                          <span>
+                            {keyUsage[k.id].topModel ?? 'No model yet'},{' '}
+                            {(keyUsage[k.id].successRate * 100).toFixed(1)}% success
+                          </span>
+                        </>
+                      ) : (
+                        'No usage in this window'
+                      )}
                     </td>
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="px-4 py-3 text-right">
                       {isActive && (
-                        <div className="inline-flex items-center gap-2">
+                        <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => {
                               setRotatingId(k.id)
                               setRotatedKey(null)
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--canvas-3)] hover:border-[var(--hairline-soft)] text-xs font-mono text-[var(--primary-text)] hover:text-[var(--ink)] border border-[var(--hairline)] hover:border-[var(--primary-line)] transition-all cursor-pointer"
-                            title="Zero-downtime rotation"
+                            aria-label={`Rotate ${k.name}`}
+                            title="Rotate key"
+                            className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-2 text-[12px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
                           >
-                            <RotateCw size={12} />
-                            <span>Rotate</span>
+                            <RotateCw size={12} aria-hidden />
+                            <span className="hidden sm:inline">Rotate</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => setRevokingId(k.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[var(--canvas-3)] hover:bg-[var(--danger-tint)] text-xs font-mono text-[var(--mute)] hover:text-[var(--danger)] border border-[var(--hairline)] hover:border-[var(--danger-line)] transition-all cursor-pointer"
+                            aria-label={`Revoke ${k.name}`}
                             title="Revoke key"
+                            className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[var(--danger-line)] bg-[var(--danger-tint)] px-2 text-[12px] font-medium text-[var(--danger)] transition-colors"
                           >
-                            <Trash2 size={12} />
-                            <span>Revoke</span>
+                            <Trash2 size={12} aria-hidden />
+                            <span className="hidden sm:inline">Revoke</span>
                           </button>
                         </div>
                       )}
@@ -763,54 +825,76 @@ for await (const chunk of stream) {
       )}
 
       {/* 6. Integration Reference Card (Always Accessible) */}
-      <div className="rounded-2xl border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between gap-4 flex-wrap pb-3 border-b border-[var(--hairline)]">
+      <div className="space-y-4 rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] pb-3">
           <div className="flex items-center gap-2">
-            <Terminal size={16} className="text-[var(--primary-text)]" />
-            <h4 className="text-sm font-bold font-sans text-[var(--ink-strong)] m-0">Connecting to Rayu Gateway</h4>
+            <Terminal size={16} aria-hidden className="text-[var(--primary-text)]" />
+            <h4 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+              Connect to Rayu
+            </h4>
           </div>
           <Link
             href="/docs/15-api-keys"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs font-mono text-[var(--primary-text)] hover:underline inline-flex items-center gap-1"
+            aria-label="Read full API reference"
+            className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--primary-text)] hover:underline"
           >
-            <span>Read full API reference</span>
-            <ExternalLink size={12} />
+            <span className="hidden sm:inline">Read full API reference</span>
+            <span className="sm:hidden">API reference</span>
+            <ExternalLink size={12} aria-hidden />
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
-          <div className="p-3.5 rounded-xl bg-[var(--canvas-3)] border border-[var(--hairline)] space-y-1.5">
-            <div className="text-[var(--mute)] uppercase tracking-wider text-[10px]">Gateway Base URL</div>
-            <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[var(--canvas)] border border-[var(--hairline)] text-[var(--ink-strong)]">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="space-y-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-3)] p-3.5">
+            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+              Gateway base URL
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] p-2 font-mono text-[12px] text-[var(--ink-strong)]">
               <code>https://gateway.rayucode.com/v1</code>
               <button
                 type="button"
                 onClick={copyBaseUrl}
-                className="text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+                aria-label={copiedBaseUrl ? 'Base URL copied' : 'Copy base URL'}
                 title="Copy base URL"
+                className="text-[var(--mute)] transition-colors hover:text-[var(--ink)]"
               >
-                {copiedBaseUrl ? <Check size={12} className="text-[var(--primary-text)]" /> : <Copy size={12} />}
+                {copiedBaseUrl ? (
+                  <Check size={12} aria-hidden className="text-[var(--primary-text)]" />
+                ) : (
+                  <Copy size={12} aria-hidden />
+                )}
               </button>
             </div>
-            <div className="text-[11px] text-[var(--mute)]">Supports /chat/completions and /messages</div>
+            <div className="text-[12px] leading-[1.45] text-[var(--mute)]">
+              Supports /chat/completions and /messages
+            </div>
           </div>
 
-          <div className="p-3.5 rounded-xl bg-[var(--canvas-3)] border border-[var(--hairline)] space-y-1.5">
-            <div className="text-[var(--mute)] uppercase tracking-wider text-[10px]">Header Authentication</div>
-            <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-[var(--canvas)] border border-[var(--hairline)] text-[var(--ink-strong)]">
+          <div className="space-y-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-3)] p-3.5">
+            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+              Header authentication
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] p-2 font-mono text-[12px] text-[var(--ink-strong)]">
               <code>Authorization: Bearer rayu_sk_live_...</code>
               <button
                 type="button"
                 onClick={copyHeader}
-                className="text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
+                aria-label={copiedHeader ? 'Header copied' : 'Copy header'}
                 title="Copy header"
+                className="text-[var(--mute)] transition-colors hover:text-[var(--ink)]"
               >
-                {copiedHeader ? <Check size={12} className="text-[var(--primary-text)]" /> : <Copy size={12} />}
+                {copiedHeader ? (
+                  <Check size={12} aria-hidden className="text-[var(--primary-text)]" />
+                ) : (
+                  <Copy size={12} aria-hidden />
+                )}
               </button>
             </div>
-            <div className="text-[11px] text-[var(--mute)]">Also accepts x-api-key: rayu_sk_live_...</div>
+            <div className="text-[12px] leading-[1.45] text-[var(--mute)]">
+              Also accepts x-api-key: rayu_sk_live_...
+            </div>
           </div>
         </div>
       </div>
