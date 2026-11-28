@@ -760,7 +760,7 @@ export default function DownloadPage() {
                     onClick={() => goToProduct(id)}
                   >
                     {isActive ? "Steps shown above" : `Show ${p.name} steps`}
-                    <span aria-hidden="true"> →</span>
+                    <span className={s.surfacePickText} aria-hidden="true"> →</span>
                   </button>
                 </article>
               );
