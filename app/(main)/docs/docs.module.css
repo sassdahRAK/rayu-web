@@ -185,11 +185,12 @@
 
 /* Breadcrumb: the console's mono eyebrow, a slash, then the page title. */
 .crumbs { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
-.crumbHome {
+/* Two classes: `.rs a { color: inherit }` outranks a single class on the link. */
+.app .crumbHome {
   flex: none; font: 600 10px/1 var(--mono); text-transform: uppercase; letter-spacing: .14em;
   color: var(--muted); transition: color .15s;
 }
-.crumbs .crumbHome:hover { color: var(--ink); }
+.app .crumbHome:hover { color: var(--ink); }
 .crumbSep { flex: none; color: var(--hairline-strong); }
 .crumbNow {
   min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
