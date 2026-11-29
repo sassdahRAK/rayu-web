@@ -162,6 +162,34 @@ html:has(.rc) body::after {
 }
 
 /* ----------------------------------------------------------------------------
+   The site's glass pill bar, hosted above the console rail.
+
+   CustomerShell renders `<div className="rs rsNavHost"><SiteNav /></div>`: `.rs`
+   is required for SiteNav's scoped stylesheet, but `.rs` is also a layout box of
+   its own (min-height:100vh, display:flex, flex-direction:column) because it is
+   the root of every marketing page. Left alone, that wrapper becomes a
+   full-viewport block in normal flow and pushes the whole console down a screen
+   — the exact "pill visible, page blank" symptom.
+
+   Everything SiteNav renders is `position:fixed` inside `.hnav-shell`, so the
+   wrapper has no content to size against: collapse it to a zero-box overlay. It
+   must NOT be `display:none` — that would take the fixed pill with it.
+------------------------------------------------------------------------------ */
+
+.rc .rsNavHost {
+  display: block;
+  min-height: 0;
+  /* `.rs` sets `position: relative; z-index: 1`; leaving it stacked would put the
+     pill's z-index:50 inside a z-index:1 context, below the shell's fixed rail. */
+  position: static;
+  z-index: auto;
+  height: 0;
+  overflow: visible;
+  background: none;
+  color: inherit;
+}
+
+/* ----------------------------------------------------------------------------
    The console gate (signed-out moment) is a designed surface, not a dead end.
    One quiet ambient wash plus a faint architectural grid — both resolved from
    the same tokens the shell uses — so even the gate carries the brand.
