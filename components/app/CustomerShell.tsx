@@ -190,6 +190,55 @@ function NavList({
   )
 }
 
+/* ------------------------------------------------------- mobile nav strip */
+
+/**
+ * Below 1024px there is no rail, so the same NAV_GROUPS items render as one
+ * scroll-snapping chip row under the header. Flattened from NAV_GROUPS so a
+ * label or icon is only ever edited in one place, and hidden at lg where the
+ * desktop sidebar takes over.
+ */
+function MobileNavStrip({ pathname }: { pathname: string }) {
+  const activeRef = useRef<HTMLAnchorElement>(null)
+
+  // Park the active chip in the middle of the strip on mount and on every route
+  // change. Scrolling only the chip into view never moves the page itself.
+  useEffect(() => {
+    const el = activeRef.current
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ inline: 'center', block: 'nearest' })
+    }
+  }, [pathname])
+
+  return (
+    <nav
+      aria-label="Dashboard sections"
+      className="sticky top-16 z-20 flex h-11 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[var(--hairline)] bg-[var(--canvas-soft)] px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:hidden"
+    >
+      {NAV_GROUPS.flatMap((group) => group.items).map((item) => {
+        const active = isActive(pathname, item.href)
+        const Icon = item.icon
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            ref={active ? activeRef : undefined}
+            aria-current={active ? 'page' : undefined}
+            className={
+              active
+                ? 'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-[var(--primary-tint)] px-3 text-[13px] font-medium text-[var(--primary-text)]'
+                : 'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-[13px] text-[var(--body)] transition-colors hover:bg-[var(--canvas-3)]'
+            }
+          >
+            <Icon size={15} aria-hidden />
+            <span className="whitespace-nowrap">{item.label}</span>
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
+
 /* ------------------------------------------------------------------- brand */
 
 function BrandRow({ trailing }: { trailing?: ReactNode }) {
@@ -735,6 +784,8 @@ export default function CustomerShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
+
+        <MobileNavStrip pathname={pathname} />
 
         <main className="mx-auto w-full max-w-[1200px] grow px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
           {content}
