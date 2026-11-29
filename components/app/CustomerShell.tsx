@@ -199,21 +199,30 @@ function NavList({
  * desktop sidebar takes over.
  */
 function MobileNavStrip({ pathname }: { pathname: string }) {
+  const stripRef = useRef<HTMLElement>(null)
   const activeRef = useRef<HTMLAnchorElement>(null)
 
-  // Park the active chip in the middle of the strip on mount and on every route
-  // change. Scrolling only the chip into view never moves the page itself.
+  // Centre the active chip on mount and on every route change. Scrolls the
+  // strip only (never the page) and clamps at both ends, so a deep link opens
+  // with its chip in view instead of off the right edge.
   useEffect(() => {
-    const el = activeRef.current
-    if (el && typeof el.scrollIntoView === 'function') {
-      el.scrollIntoView({ inline: 'center', block: 'nearest' })
-    }
+    const strip = stripRef.current
+    const active = activeRef.current
+    if (!strip || !active) return
+    const frame = requestAnimationFrame(() => {
+      const sr = strip.getBoundingClientRect()
+      const ar = active.getBoundingClientRect()
+      const target = strip.scrollLeft + ar.left - sr.left - (sr.width - ar.width) / 2
+      strip.scrollLeft = Math.max(0, Math.min(target, strip.scrollWidth - strip.clientWidth))
+    })
+    return () => cancelAnimationFrame(frame)
   }, [pathname])
 
   return (
     <nav
+      ref={stripRef}
       aria-label="Dashboard sections"
-      className="sticky top-16 z-20 flex h-11 shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[var(--hairline)] bg-[var(--canvas-soft)] px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:hidden"
+      className="sticky top-16 z-20 flex h-11 shrink-0 snap-x snap-proximity items-center gap-1.5 overflow-x-auto border-b border-[var(--hairline)] bg-[var(--canvas-soft)] px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:hidden"
     >
       {NAV_GROUPS.flatMap((group) => group.items).map((item) => {
         const active = isActive(pathname, item.href)
@@ -226,8 +235,8 @@ function MobileNavStrip({ pathname }: { pathname: string }) {
             aria-current={active ? 'page' : undefined}
             className={
               active
-                ? 'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-[var(--primary-tint)] px-3 text-[13px] font-medium text-[var(--primary-text)]'
-                : 'inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-[13px] text-[var(--body)] transition-colors hover:bg-[var(--canvas-3)]'
+                ? 'inline-flex h-9 shrink-0 snap-center items-center gap-1.5 whitespace-nowrap rounded-[10px] bg-[var(--primary-tint)] px-3 text-[13px] font-medium text-[var(--primary-text)]'
+                : 'inline-flex h-9 shrink-0 snap-center items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 text-[13px] text-[var(--body)] transition-colors hover:bg-[var(--canvas-3)]'
             }
           >
             <Icon size={15} aria-hidden />
