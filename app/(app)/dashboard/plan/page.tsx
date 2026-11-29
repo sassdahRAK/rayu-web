@@ -2,7 +2,7 @@
 export const dynamic = 'force-dynamic'
 
 /**
- * Plan & checkout — ported from `app/(main)/billing/page.tsx`.
+ * Plan and checkout, ported from `app/(main)/billing/page.tsx`.
  *
  * The logic is unchanged: GET /plans, GET /payments/mine, GET /me/entitlements,
  * POST /payments/khqr (KHQR and, via payWithCard, the same endpoint with
@@ -21,6 +21,7 @@ export const dynamic = 'force-dynamic'
  */
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { Download } from 'lucide-react'
 import { apiUrl } from '@/lib/config'
 import { useCustomer } from '@/lib/useCustomer'
 import { usePromoPreview } from '@/lib/usePromoPreview'
@@ -44,15 +45,7 @@ import {
 import { saveBlob } from '@/lib/download'
 import InvoiceDocument from '@/components/billing/InvoiceDocument'
 import BillingOverviewSection from './BillingOverviewSection'
-import {
-  Button,
-  DataTable,
-  money,
-  PageHeader,
-  Pill,
-  Skeleton,
-  Surface,
-} from '@/components/app/ui'
+import { Button, money, PageHeader, Pill, Skeleton, Surface } from '@/components/app/ui'
 
 /** Statuses in which a paid plan still applies, so renewing now forfeits its time. */
 const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period']
@@ -65,6 +58,13 @@ const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period']
  */
 const INVOICE_ID_RETRY_ATTEMPTS = 5
 const INVOICE_ID_RETRY_DELAY_MS = 2000
+
+const CARD_TITLE =
+  'text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]'
+const OVERLINE =
+  'font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]'
+const SUMMARY_LABEL = 'text-[12.5px] text-[var(--mute)]'
+const SUMMARY_VALUE = 'font-mono text-[13px] tabular-nums text-[var(--body)]'
 
 interface KhqrResponse {
   paymentId: number
@@ -98,7 +98,7 @@ interface PaymentHistoryItem {
 
 interface Entitlements {
   plan: { code: string; name: string; priceCents: number; currentPeriodEnd: string | null }
-  /** The EFFECTIVE plan — the team tier when it outranks the personal one. */
+  /** The EFFECTIVE plan, which is the team tier when it outranks the personal one. */
   effectivePlan?: {
     code: string
     name: string
@@ -112,10 +112,10 @@ interface Entitlements {
 }
 
 const inputClass =
-  'min-w-0 flex-1 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2 text-sm text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]'
+  'h-9 min-w-0 flex-1 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3 text-[13px] text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]'
 
 const linkButtonClass =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--canvas)] transition-colors hover:bg-[var(--primary-soft)]'
+  'inline-flex h-9 items-center justify-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]'
 
 export default function PlanPage() {
   const { token, authError, ready } = useCustomer()
@@ -140,7 +140,7 @@ export default function PlanPage() {
     checking: promoChecking,
     revalidate: revalidatePromo,
   } = usePromoPreview({ token, planCode: selectedPlan, code: promoInput })
-  // The $0 claim has its own busy/error state — the hook owns the preview only.
+  // The $0 claim has its own busy/error state. The hook owns the preview only.
   const [claimBusy, setClaimBusy] = useState(false)
   const [claimError, setClaimError] = useState('')
   // Required acceptance for every local payment action in this inline checkout.
@@ -156,9 +156,9 @@ export default function PlanPage() {
   // Guards the bounded retry so a timer that fires after navigation cannot
   // update state on an unmounted page.
   const unmountedRef = useRef(false)
-  // Card rail availability (Stripe + Dodo) + return-poll for a hosted card
-  // checkout in flight. B-1: pass `token` directly — email/password users have
-  // no NextAuth session.
+  // Card rail availability (Stripe + Dodo) plus the return poll for a hosted card
+  // checkout in flight. B-1: pass `token` directly, because email/password users
+  // have no NextAuth session.
   const rails = useCardRailsEnabled(token)
   const cardReturn = useCardReturnPoll(token)
 
@@ -188,8 +188,8 @@ export default function PlanPage() {
   // Pre-select plan from query param (e.g. the dashboard's "Renew Plan" button).
   // The ref marks this as a deep link so the page scrolls to the checkout once it
   // renders, landing the user on the pay button instead of the overview above it.
-  // The code is validated against the CATALOG once it loads — never against a
-  // hard-coded list — so a new personal tier works without a code change.
+  // The code is validated against the CATALOG once it loads, never against a
+  // hard-coded list, so a new personal tier works without a code change.
   const deepLinkedPlan = useRef(false)
   const requestedPlan = useRef('')
   useEffect(() => {
@@ -285,14 +285,15 @@ export default function PlanPage() {
           stopPolling()
           if (status.status === 'paid') {
             setBillingRefreshKey((key) => key + 1)
-            // The status can flip before the invoice row exists; without this
+            // The status can flip before the invoice row exists, so without this
             // the receipt would never load even though the payment settled.
             if (status.invoiceId == null) {
               chaseInvoiceId(status.paymentId, INVOICE_ID_RETRY_ATTEMPTS)
             }
           }
           // Refresh both history and entitlements so the fresh 30-day plan and
-          // full admin-configured allowance appear immediately after settlement.
+          // the full admin-configured monthly credits appear immediately after
+          // settlement.
           const [histRes, entRes] = await Promise.all([
             fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } }),
             fetch(apiUrl('/me/entitlements'), { headers: { Authorization: `Bearer ${token}` } }),
@@ -329,7 +330,7 @@ export default function PlanPage() {
       ])
       // History and entitlements are a best-effort refresh. The paid confirmation
       // below must NOT depend on either succeeding: the webhook already settled the
-      // charge and the return-poll has stopped, so a transient failure here would
+      // charge and the return poll has stopped, so a transient failure here would
       // otherwise hide the success panel and the receipt button for good.
       let planCode = ''
       if (histRes.ok) {
@@ -433,7 +434,7 @@ export default function PlanPage() {
 
   // Card rail: POST /payments/khqr with method:rail and redirect to the hosted
   // checkout page. The promo (non-free) is forwarded so the discounted amount
-  // is what the card is charged. A redirect is not proof of payment —
+  // is what the card is charged. A redirect is not proof of payment, so
   // useCardReturnPoll resumes polling the status endpoint on return.
   async function initiateCardPayment(rail: CardRail = 'stripe') {
     if (!token || !selectedPlan || !acceptedTerms) return
@@ -456,7 +457,7 @@ export default function PlanPage() {
     }
   }
 
-  // Claim a $0 (100%-off) plan — activates immediately, no QR/payment.
+  // Claim a $0 (100% off) plan. Activates immediately, with no QR or payment.
   async function claimFree() {
     if (!token || !selectedPlan || !promo?.isFree || !acceptedTerms) return
     setClaimBusy(true)
@@ -503,8 +504,8 @@ export default function PlanPage() {
   }
 
   // Renew early: preselect the plan the customer already holds and jump to the
-  // checkout that is already on this page. Nothing here touches the subscription —
-  // the backend only starts the new 30-day period once a payment confirms, so an
+  // checkout that is already on this page. Nothing here touches the subscription.
+  // The backend only starts the new 30-day period once a payment confirms, so an
   // abandoned QR or a failed card charge leaves the current plan untouched.
   function renewPlan() {
     const code = overview?.subscription.planCode ?? me?.plan.code ?? ''
@@ -536,14 +537,15 @@ export default function PlanPage() {
   }
 
   // Gating: a valid `rayu_session` in localStorage is the auth truth. Wait for
-  // it to resolve (`ready`), then gate ONLY on the token — never on NextAuth's
+  // it to resolve (`ready`), then gate ONLY on the token, never on NextAuth's
   // `unauthenticated` status, which email/password users always have.
   if (!ready) {
     return (
       <div className="space-y-6">
         <PageHeader
-          title="Plan & Billing"
-          description="Manage your subscription, promo codes, and payment history."
+          eyebrow="Workspace"
+          title="Plan"
+          description="Subscription, billing, promo codes, and payment history."
         />
         <Skeleton h={160} />
         <Skeleton h={220} />
@@ -554,9 +556,9 @@ export default function PlanPage() {
   if (authError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Plan & Billing" />
-        <Surface>
-          <p className="text-sm text-[var(--danger)]">{authError}</p>
+        <PageHeader eyebrow="Workspace" title="Plan" />
+        <Surface className="p-4 sm:p-5">
+          <p className="text-[13px] leading-[1.5] text-[var(--danger)]">{authError}</p>
         </Surface>
       </div>
     )
@@ -565,9 +567,11 @@ export default function PlanPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Plan & Billing" />
-        <Surface>
-          <p className="text-sm text-[var(--body)]">Please sign in to upgrade your plan.</p>
+        <PageHeader eyebrow="Workspace" title="Plan" />
+        <Surface className="p-4 sm:p-5">
+          <p className="text-[13px] leading-[1.5] text-[var(--body)]">
+            Please sign in to upgrade your plan.
+          </p>
         </Surface>
       </div>
     )
@@ -582,13 +586,13 @@ export default function PlanPage() {
     LIVE_SUBSCRIPTION_STATUSES.includes(liveSub.status) &&
     liveSub.planCode !== 'free'
   const remainingPlanCredits = overview?.credits.subscriptionRemaining ?? 0
-  // Buying the plan you already hold is a renewal, not an upgrade — label the
+  // Buying the plan you already hold is a renewal, not an upgrade, so label the
   // checkout so the user knows the click extends the current plan.
   const isRenewal = !!selectedPlan && selectedPlan === currentPlanCode
   const selectedPlanRow = plans.find((p) => p.code === selectedPlan) ?? null
   const selectedPlanName = selectedPlanRow?.name ?? ''
-  // Admin-set card tax (Dodo/Visa only) — display mirror of the server's charge
-  // math, on the AFTER-PROMO subtotal. KHQR/Stripe keep the pre-tax amount; a
+  // Admin-set card tax (Dodo/Visa only), a display mirror of the server's charge
+  // math, on the AFTER-PROMO subtotal. KHQR and Stripe keep the pre-tax amount; a
   // $0 promo claim is never taxed.
   const taxBps = selectedPlanRow?.cardTaxBps ?? 0
   const subtotalCents = promo ? promo.finalCents : selectedPlanRow?.priceCents ?? 0
@@ -597,22 +601,46 @@ export default function PlanPage() {
   const showCardTax = rails.dodo === true && taxBps > 0 && !!selectedPlan && !promo?.isFree
 
   const qrPending = khqr && (!pollStatus || pollStatus.status === 'pending')
+  const cardReturnFailed = ['failed', 'expired', 'canceled', 'refunded'].includes(
+    cardReturn.status ?? '',
+  )
+  // Long labels for desktop; the phone gets a shorter label so the pay button
+  // still fits without dropping the amount.
+  const payVerb = isRenewal ? 'Renew' : 'Pay'
+  const payAmount = money(promo ? promo.finalCents : subtotalCents)
+  const khqrLabel = promo
+    ? `${payVerb} ${money(promo.finalCents)} with Bakong KHQR`
+    : isRenewal
+      ? 'Renew with Bakong KHQR'
+      : 'Pay with Bakong KHQR'
+  const khqrLabelShort = `${payVerb} ${payAmount}`
+  const stripeLabel = promo
+    ? `${payVerb} ${money(promo.finalCents)} with card`
+    : isRenewal
+      ? 'Renew with card'
+      : 'Pay with card'
+  const dodoLabel = showCardTax
+    ? `${payVerb} ${money(totalCents)} with card${rails.stripe ? ' (Dodo)' : ''}`
+    : rails.stripe
+      ? 'Pay with card (Dodo)'
+      : stripeLabel
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Plan & Billing"
-        description="Pay securely with ABA. Each plan purchase starts a fresh 30-day period."
+        eyebrow="Workspace"
+        title="Plan"
+        description="Subscription, billing, promo codes, and payment history."
       />
 
       {/* A member of a team with a live plan sees which plan they actually get. */}
       <TeamFeatureNotice token={token} />
 
       {/*
-        The v2 billing state: subscription, both credit balances, and history. Kept as
-        its own component because everything below it is CHECKOUT (KHQR, Stripe, promo
-        codes), which is a separate concern that should not have to be re-tested to
-        change how a balance is displayed.
+        The billing state: subscription, both credit balances, and history. Kept as
+        its own component because everything below it is CHECKOUT (KHQR, card
+        rails, promo codes), which is a separate concern that should not have to
+        be re-tested to change how a balance is displayed.
       */}
       <BillingOverviewSection
         token={token}
@@ -622,24 +650,22 @@ export default function PlanPage() {
       />
 
       {me && (
-        <Surface>
-          <div className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--mute)]">
-            Current plan
-          </div>
+        <Surface className="p-4 sm:p-5">
+          <div className={OVERLINE}>Current plan</div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
             <div>
               {/* The EFFECTIVE plan: a team buyer's personal subscription stays
                   Free by design, so showing me.plan alone told a Team Max buyer
                   they were on Free. The team tier is what they actually hold. */}
-              <div className="text-lg font-semibold text-[var(--ink-strong)]">
+              <div className={CARD_TITLE}>
                 {me.effectivePlan?.viaTeam ? me.effectivePlan.name : me.plan.name}
                 {me.effectivePlan?.viaTeam && (
-                  <span className="ml-2 align-middle text-xs font-medium text-[var(--primary)]">
+                  <span className="ml-2 align-middle text-[12px] font-medium text-[var(--primary-text)]">
                     via team
                   </span>
                 )}
               </div>
-              <div className="mt-0.5 text-sm text-[var(--body)]">
+              <div className="mt-0.5 text-[13px] leading-[1.5] text-[var(--body)]">
                 {(me.effectivePlan?.viaTeam
                   ? me.effectivePlan.currentPeriodEnd
                   : me.plan.currentPeriodEnd)
@@ -651,17 +677,22 @@ export default function PlanPage() {
                   : 'No active paid period'}
               </div>
               {me.effectivePlan?.viaTeam && me.plan.code === 'free' && (
-                <div className="mt-0.5 text-xs text-[var(--mute)]">
-                  Personal plan: Free — your team plan pays for hosted usage.
+                <div className="mt-0.5 hidden text-[12px] leading-[1.5] text-[var(--mute)] sm:block">
+                  Personal plan: Free. Your team plan pays for hosted usage.
                 </div>
               )}
             </div>
             <div className="text-right">
-              <div className="font-mono text-sm text-[var(--ink)]">
-                Top-up balance: {me.topupBalance.toLocaleString()} credits
+              <div className="font-mono text-[13px] text-[var(--ink)]">
+                Top up balance: {me.topupBalance.toLocaleString()} credits
               </div>
-              <Link href="/dashboard/credits" className="mt-1 inline-block text-sm text-[var(--primary)] hover:underline">
-                View credits &amp; usage →
+              <Link
+                href="/dashboard/credits"
+                aria-label="View credits and usage"
+                className="mt-1 inline-flex h-9 items-center gap-1 text-[13px] font-medium text-[var(--primary-text)] hover:underline"
+              >
+                <span className="hidden sm:inline">View credits &amp; usage</span>
+                <span aria-hidden="true">→</span>
               </Link>
             </div>
           </div>
@@ -669,38 +700,50 @@ export default function PlanPage() {
       )}
 
       {error && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-sm font-medium text-[var(--danger)]">
+        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] font-medium leading-[1.5] text-[var(--danger)]">
           {error}
         </div>
       )}
 
       {/* Success state */}
       {pollStatus?.status === 'paid' && (
-        <Surface className="text-center">
-          <div className="text-lg font-semibold text-[var(--primary)]">Payment Confirmed</div>
-          <p className="mt-2 text-sm text-[var(--body)]">
-            Your <strong className="text-[var(--ink-strong)]">{pollStatus.planCode}</strong> plan has
-            been activated.
+        <Surface className="p-4 text-center sm:p-5">
+          <div className={CARD_TITLE}>Payment confirmed</div>
+          <p className="mt-2 text-[13px] leading-[1.5] text-[var(--body)]">
+            Your <strong className="text-[var(--ink-strong)]">{pollStatus.planCode}</strong> plan
+            is active.
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <Link href="/plans" className={linkButtonClass}>
-              Go to Dashboard
+              Go to dashboard
             </Link>
             {/* Hidden until the settled payload carries an invoice id. Kept as the
                 fallback while the document below is loading or could not be fetched;
                 once it renders, the document carries the same download action. */}
             {pollStatus.invoiceId != null && !invoiceDetail && (
-              <Button variant="outline" onClick={() => void downloadReceipt()} disabled={receiptBusy}>
-                {receiptBusy ? 'Preparing…' : 'Download receipt'}
+              <Button
+                variant="outline"
+                onClick={() => void downloadReceipt()}
+                disabled={receiptBusy}
+                aria-label="Download receipt"
+              >
+                <Download size={15} aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {receiptBusy ? 'Preparing…' : 'Download receipt'}
+                </span>
               </Button>
             )}
           </div>
 
           {pollStatus.invoiceId != null && (
             <div className="mt-8 text-left">
-              {invoiceLoading && <p className="text-sm text-[var(--mute)]">Loading your receipt…</p>}
+              {invoiceLoading && (
+                <p className="text-[13px] leading-[1.5] text-[var(--mute)]">
+                  Loading your receipt…
+                </p>
+              )}
               {invoiceError && (
-                <p className="text-sm text-[var(--danger)]">
+                <p className="text-[13px] leading-[1.5] text-[var(--danger)]">
                   Could not load the receipt ({invoiceError}). You can still download the PDF.
                 </p>
               )}
@@ -718,15 +761,17 @@ export default function PlanPage() {
 
       {/* Failed state */}
       {pollStatus && !['pending', 'paid'].includes(pollStatus.status) && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-6 text-center">
-          <p className="text-sm font-semibold text-[var(--danger)]">Payment failed or expired.</p>
+        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-center sm:p-5">
+          <p className="text-[13px] font-semibold leading-[1.5] text-[var(--danger)]">
+            Payment failed or expired.
+          </p>
           <Button className="mt-4" onClick={retry}>
-            Try Again
+            Try again
           </Button>
         </div>
       )}
 
-      {/* QR state (also while the poll is still pending — same card, same actions) */}
+      {/* QR state (also while the poll is still pending, same card and actions) */}
       {qrPending && (
         <div className="mx-auto max-w-[420px]">
           <KhqrCard
@@ -741,23 +786,28 @@ export default function PlanPage() {
             href="https://t.me/rayucode"
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-md border border-[var(--hairline)] px-4 py-2.5 text-sm text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
+            className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 py-2 text-[13px] leading-[1.5] text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M21.9 4.6c.2-1.1-.8-2-1.9-1.6L2.7 9.7c-1.2.5-1.1 2.2.1 2.6l4.6 1.4 1.7 5.4c.3 1 1.6 1.3 2.3.5l2.4-2.5 4.7 3.5c.9.7 2.2.2 2.4-.9l3-14.9zM8.8 12.7l9.3-5.8-7.5 6.9-.2 3.1-1.6-4.2z" />
             </svg>
-            Already paid but still seeing this? Contact us on Telegram
+            <span className="hidden sm:inline">
+              Already paid but still seeing this? Contact us on Telegram
+            </span>
+            <span className="sm:hidden">Contact us on Telegram</span>
           </a>
         </div>
       )}
 
-      {/* Renew-early warning — only once the user has actually chosen a plan to
+      {/* Renew-early warning: only once the user has actually chosen a plan to
           buy (or arrived pre-selected via ?plan=), never on page load with a
-          merely-active subscription. Hidden during QR/Stripe checkout as before. */}
+          merely active subscription. Hidden during QR/card checkout as before. */}
       {!khqr && !pollStatus && !!selectedPlan && showRenewEarlyWarning && (
-        <div className="rounded-lg border border-[var(--warn-line)] bg-[var(--warn-tint)] p-5 text-sm">
-          <p className="font-semibold text-[var(--warn)]">Renewing early</p>
-          <p className="mt-1 leading-6 text-[var(--body)]">
+        <div className="rounded-lg border border-[var(--warn-line)] bg-[var(--warn-tint)] p-4 text-[13px] sm:p-5">
+          <p className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--warn)]">
+            Renewing early
+          </p>
+          <p className="mt-1 leading-[1.5] text-[var(--body)]">
             Your current plan&rsquo;s remaining days will be removed when the new plan
             activates, but your unused plan credits ({remainingPlanCredits.toLocaleString()})
             will be added to your new plan&rsquo;s credits.
@@ -770,16 +820,20 @@ export default function PlanPage() {
         </div>
       )}
 
-      {/* Plan picker — only show when no active QR */}
+      {/* Plan picker: only show when no active QR */}
       {!khqr && !pollStatus && (
-        <Surface>
+        <Surface className="p-4 sm:p-5">
           <div
             id="plan-checkout"
-            className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--mute)]"
+            className={OVERLINE}
           >
-            {isRenewal ? 'Renew your plan' : 'Select a Plan'}
+            {isRenewal ? 'Renew your plan' : 'Select a plan'}
           </div>
-          {plans.length === 0 && <p className="mt-3 text-sm text-[var(--mute)]">No paid plans are currently available.</p>}
+          {plans.length === 0 && (
+            <p className="mt-3 text-[13px] leading-[1.5] text-[var(--mute)]">
+              No paid plans are available right now.
+            </p>
+          )}
           <div className="mt-4 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
             {plans.map((p) => (
               <button
@@ -788,30 +842,31 @@ export default function PlanPage() {
                 onClick={() => { setSelectedPlan(p.code); setClaimError('') }}
                 aria-pressed={selectedPlan === p.code}
                 className={
-                  'flex flex-col items-start gap-1 rounded-md p-4 text-left transition-colors ' +
+                  'flex h-9 items-center justify-between gap-2 rounded-[10px] border px-3 text-left text-[13px] transition-colors ' +
                   (selectedPlan === p.code
-                    ? 'border border-[var(--primary)] bg-[var(--primary-tint)] text-[var(--ink-strong)]'
-                    : 'border border-[var(--hairline)] bg-[var(--canvas)] text-[var(--ink)] hover:border-[var(--hairline-soft)]')
+                    ? 'border-[var(--primary)] bg-[var(--primary-tint)] text-[var(--ink-strong)]'
+                    : 'border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--ink)] hover:border-[var(--hairline-soft)]')
                 }
               >
-                <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                  {p.name}
+                <span className="flex min-w-0 items-center gap-2">
+                  <span className="truncate font-medium">{p.name}</span>
                   {p.code === currentPlanCode && <Pill tone="positive">Current</Pill>}
                 </span>
-                <span className="font-mono text-xs text-[var(--mute)]">{money(p.priceCents)}/mo</span>
+                <span className="shrink-0 font-mono text-[12px] text-[var(--mute)]">
+                  {money(p.priceCents)}/mo
+                </span>
               </button>
             ))}
           </div>
 
           {/* Promo / discount code */}
           <div className="mt-6">
-            <div className="mb-2 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--mute)]">
-              Promo code (optional)
-            </div>
+            <div className={`mb-2 ${OVERLINE}`}>Promo code (optional)</div>
             <div className="flex flex-wrap gap-2">
               <input
                 value={promoInput}
                 aria-busy={promoChecking}
+                aria-label="Promo code"
                 onChange={(e) => { setPromoInput(e.target.value); setClaimError('') }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
@@ -830,23 +885,33 @@ export default function PlanPage() {
                 {promoChecking ? 'Checking…' : 'Apply'}
               </Button>
             </div>
-            {!selectedPlan && <p className="mt-1.5 text-xs text-[var(--mute)]">Select a plan first.</p>}
+            {!selectedPlan && (
+              <p className="mt-1.5 text-[12px] leading-[1.5] text-[var(--mute)]">
+                Select a plan first.
+              </p>
+            )}
             {(promoError || claimError) && (
-              <p className="mt-1.5 text-xs text-[var(--danger)]">{promoError || claimError}</p>
+              <p className="mt-1.5 text-[12px] leading-[1.5] text-[var(--danger)]">
+                {promoError || claimError}
+              </p>
             )}
             {promo && (
-              <div className="mt-3 max-w-[320px] space-y-1 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-[var(--mute)]">Original</span>
-                  <span className="font-mono text-[var(--body)]">{money(promo.originalCents)}</span>
+              <div className="mt-3 max-w-[320px] space-y-1">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className={SUMMARY_LABEL}>Original</span>
+                  <span className={SUMMARY_VALUE}>{money(promo.originalCents)}</span>
                 </div>
-                <div className="flex justify-between text-[var(--primary)]">
-                  <span>Discount ({promo.code})</span>
-                  <span className="font-mono">−{money(promo.discountCents)}</span>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className={SUMMARY_LABEL}>Discount ({promo.code})</span>
+                  <span className="font-mono text-[13px] tabular-nums text-[var(--primary-text)]">
+                    −{money(promo.discountCents)}
+                  </span>
                 </div>
-                <div className="flex justify-between border-t border-[var(--hairline)] pt-1.5 font-semibold text-[var(--ink-strong)]">
-                  <span>You pay</span>
-                  <span className="font-mono">{promo.isFree ? 'FREE' : money(promo.finalCents)}</span>
+                <div className="flex items-baseline justify-between gap-3 border-t border-[var(--hairline)] pt-1.5">
+                  <span className="text-[12.5px] font-semibold text-[var(--ink-strong)]">You pay</span>
+                  <span className="font-mono text-[13px] font-semibold tabular-nums text-[var(--ink-strong)]">
+                    {promo.isFree ? 'FREE' : money(promo.finalCents)}
+                  </span>
                 </div>
               </div>
             )}
@@ -854,17 +919,17 @@ export default function PlanPage() {
 
           {/* Required acceptance for every local payment action below. The terms
               open in a new tab so the checkout state (plan, promo) is preserved. */}
-          <div className="mt-6 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] p-3">
+          <div className="mt-6 rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-3">
             <label
               htmlFor="billing-accept-local-terms"
-              className="flex cursor-pointer items-start gap-2.5 text-sm leading-6 text-[var(--body)]"
+              className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-[1.5] text-[var(--body)]"
             >
               <input
                 id="billing-accept-local-terms"
                 type="checkbox"
                 checked={acceptedTerms}
                 onChange={(e) => setAcceptedTerms(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--primary)] cursor-pointer"
+                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[var(--primary)]"
               />
               <span>
                 I accept the{' '}
@@ -872,68 +937,79 @@ export default function PlanPage() {
                   href={LOCAL_PAYMENT_TERMS_PATH}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-[var(--primary)] underline decoration-dashed underline-offset-2 hover:opacity-80"
+                  className="text-[var(--primary-text)] underline decoration-dashed underline-offset-2 hover:opacity-80"
                 >
                   Local Payment Terms
                 </a>
               </span>
             </label>
-            <p className="mt-2 pl-[1.6rem] text-xs leading-5 text-[var(--mute)]">
+            <p className="mt-2 hidden pl-[1.6rem] text-[12px] leading-[1.5] text-[var(--mute)] sm:block">
               Your subscription does not renew automatically. Renew manually when you
               wish to continue.
             </p>
           </div>
 
           {showCardTax && (
-            <div className="mt-4 max-w-[320px] space-y-1 text-sm">
-              <div className="flex justify-between">
-                <span className="text-[var(--mute)]">Subtotal</span>
-                <span className="font-mono text-[var(--body)]">{money(subtotalCents)}</span>
+            <div className="mt-4 max-w-[320px] space-y-1">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className={SUMMARY_LABEL}>Subtotal</span>
+                <span className={SUMMARY_VALUE}>{money(subtotalCents)}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--mute)]">Tax ({formatBpsPercent(taxBps)}%)</span>
-                <span className="font-mono text-[var(--body)]">{money(taxCents)}</span>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="whitespace-nowrap text-[12.5px] text-[var(--mute)]">
+                  Tax ({formatBpsPercent(taxBps)}%)
+                </span>
+                <span className={SUMMARY_VALUE}>{money(taxCents)}</span>
               </div>
-              <div className="flex justify-between border-t border-[var(--hairline)] pt-1.5 font-semibold text-[var(--ink-strong)]">
-                <span>Total (card)</span>
-                <span className="font-mono">{money(totalCents)}</span>
+              <div className="flex items-baseline justify-between gap-3 border-t border-[var(--hairline)] pt-1.5">
+                <span className="text-[12.5px] font-semibold text-[var(--ink-strong)]">Total (card)</span>
+                <span className="font-mono text-[13px] font-semibold tabular-nums text-[var(--ink-strong)]">
+                  {money(totalCents)}
+                </span>
               </div>
-              <p className="text-xs leading-5 text-[var(--mute)]">
-                Visa / Mastercard includes tax. ABA KHQR is charged the pre-tax amount.
+              <p className="text-[12px] leading-[1.5] text-[var(--mute)]">
+                Cards include tax. Bakong KHQR is charged the amount before tax.
               </p>
             </div>
           )}
 
-          {/* Action: claim for $0 (100%-off) or pay the (discounted) amount. */}
+          {/* Action: claim for $0 (100% off) or pay the (discounted) amount. */}
           <div className="mt-6">
             {promo?.isFree ? (
               <Button disabled={claimBusy || !acceptedTerms} onClick={() => void claimFree()}>
-                {claimBusy ? 'Claiming…' : 'Claim for $0 & activate →'}
+                {claimBusy ? 'Claiming…' : 'Claim for $0'}
               </Button>
             ) : (
               <div className="flex flex-wrap gap-3">
-                <Button disabled={!selectedPlan || loading || !acceptedTerms} onClick={() => void initiatePayment()}>
-                  {loading
-                    ? 'Generating QR…'
-                    : promo
-                      ? `${isRenewal ? 'Renew' : 'Pay'} ${money(promo.finalCents)} with ABA KHQR`
-                      : isRenewal
-                        ? 'Renew with ABA KHQR'
-                        : 'Pay with ABA KHQR'}
+                <Button
+                  disabled={!selectedPlan || loading || !acceptedTerms}
+                  onClick={() => void initiatePayment()}
+                  aria-label={khqrLabel}
+                >
+                  {loading ? (
+                    'Generating QR…'
+                  ) : (
+                    <>
+                      <span className="hidden sm:inline">{khqrLabel}</span>
+                      <span className="sm:hidden">{khqrLabelShort}</span>
+                    </>
+                  )}
                 </Button>
                 {rails.stripe && (
                   <Button
                     variant="outline"
                     disabled={!selectedPlan || loading || !acceptedTerms}
                     onClick={() => void initiateCardPayment()}
+                    aria-label={stripeLabel}
                   >
-                    {loading
-                      ? 'Redirecting…'
-                      : promo
-                        ? `${isRenewal ? 'Renew' : 'Pay'} ${money(promo.finalCents)} with card`
-                        : isRenewal
-                          ? 'Renew with card'
-                          : 'Pay with card'}
+                    {loading ? (
+                      'Redirecting…'
+                    ) : (
+                      <>
+                        <span className="hidden sm:inline">{stripeLabel}</span>
+                        <span className="sm:hidden">Pay by card</span>
+                      </>
+                    )}
                   </Button>
                 )}
                 {rails.dodo === true && (
@@ -941,24 +1017,22 @@ export default function PlanPage() {
                     variant="outline"
                     disabled={!selectedPlan || loading || !acceptedTerms}
                     onClick={() => void initiateCardPayment('dodo')}
+                    aria-label={dodoLabel}
                   >
-                    {loading
-                      ? 'Redirecting…'
-                      : showCardTax
-                        ? `${isRenewal ? 'Renew' : 'Pay'} ${money(totalCents)} with card${rails.stripe ? ' (Dodo)' : ''}`
-                        : rails.stripe
-                          ? 'Pay with card (Dodo)'
-                          : promo
-                            ? `${isRenewal ? 'Renew' : 'Pay'} ${money(promo.finalCents)} with card`
-                            : isRenewal
-                              ? 'Renew with card'
-                              : 'Pay with card'}
+                    {loading ? (
+                      'Redirecting…'
+                    ) : (
+                      <>
+                        <span className="hidden sm:inline">{dodoLabel}</span>
+                        <span className="sm:hidden">Pay with Dodo</span>
+                      </>
+                    )}
                   </Button>
                 )}
               </div>
             )}
             {isRenewal && !promo?.isFree && (
-              <p className="mt-3 text-sm leading-6 text-[var(--mute)]">
+              <p className="mt-3 hidden text-[13px] leading-[1.5] text-[var(--mute)] sm:block">
                 This starts a fresh 30-day {selectedPlanName} period when the payment confirms.
                 If the payment is not completed, your current plan and credits are unchanged.
               </p>
@@ -967,19 +1041,19 @@ export default function PlanPage() {
         </Surface>
       )}
 
-      {/* Card checkout return (Stripe or Dodo) — confirming the card payment
+      {/* Card checkout return (Stripe or Dodo): confirming the card payment
           that just redirected away and back. A redirect is not proof of
           payment; this polls the status endpoint until the webhook flips the
           row to paid. */}
       {cardReturn.pendingPaymentId != null && cardReturn.status !== 'paid' && (
-        <div className="mx-auto max-w-[420px] rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 text-center">
-          <p className="text-sm font-semibold text-[var(--ink-strong)]">
-            {['failed', 'expired', 'canceled', 'refunded'].includes(cardReturn.status ?? '')
+        <div className="mx-auto max-w-[420px] rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 text-center sm:p-5">
+          <p className="text-[13px] font-semibold leading-[1.5] text-[var(--ink-strong)]">
+            {cardReturnFailed
               ? 'Card payment was not completed.'
               : 'Confirming your card payment…'}
           </p>
-          <p className="mt-1 text-sm text-[var(--mute)]">
-            {['failed', 'expired', 'canceled', 'refunded'].includes(cardReturn.status ?? '')
+          <p className="mt-1 text-[13px] leading-[1.5] text-[var(--mute)]">
+            {cardReturnFailed
               ? 'The checkout expired or was canceled. Try again to start a new one.'
               : 'We are waiting for the card payment to be confirmed. This usually takes a few seconds after you complete the hosted page.'}
           </p>
@@ -988,26 +1062,51 @@ export default function PlanPage() {
 
       {/* Payment history */}
       {history.length > 0 && (
-        <div>
-          <h2 className="mb-4 font-display text-lg font-semibold text-[var(--ink-strong)]">Payment History</h2>
-          <DataTable head={['ID', 'Plan', 'Amount', 'Status', 'Date']}>
-            {history.map((p) => (
-              <tr key={p.id}>
-                <td className="font-mono">{p.id}</td>
-                <td>{p.planCode ?? '—'}</td>
-                <td className="font-mono">
-                  {money(p.amountCents)} {p.currency}
-                </td>
-                <td>
-                  <Pill tone={p.status === 'paid' ? 'positive' : p.status === 'failed' ? 'danger' : 'default'} dot>
-                    {p.status}
-                  </Pill>
-                </td>
-                <td className="font-mono text-xs">{new Date(p.createdAt).toLocaleDateString()}</td>
-              </tr>
-            ))}
-          </DataTable>
-        </div>
+        <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
+          <h2 className={CARD_TITLE}>Payment history</h2>
+          <div className="mt-4 w-full overflow-x-auto rounded-lg border border-[var(--hairline)]">
+            <table className="w-full border-none text-[13px]">
+              <thead>
+                <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
+                  <th className="hidden px-4 py-3 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mute)] sm:table-cell">
+                    ID
+                  </th>
+                  <th className="px-4 py-3 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mute)]">
+                    Plan
+                  </th>
+                  <th className="px-4 py-3 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mute)]">
+                    Amount
+                  </th>
+                  <th className="px-4 py-3 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mute)]">
+                    Status
+                  </th>
+                  <th className="hidden px-4 py-3 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mute)] sm:table-cell">
+                    Date
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="[&_tr]:border-b [&_tr]:border-[var(--hairline)] [&_tr:last-child]:border-b-0 [&_td]:px-4 [&_td]:py-3 [&_td]:text-[color:var(--body)]">
+                {history.map((p) => (
+                  <tr key={p.id}>
+                    <td className="hidden font-mono sm:table-cell">{p.id}</td>
+                    <td>{p.planCode ?? 'None'}</td>
+                    <td className="font-mono tabular-nums">
+                      {money(p.amountCents)} {p.currency}
+                    </td>
+                    <td>
+                      <Pill tone={p.status === 'paid' ? 'positive' : p.status === 'failed' ? 'danger' : 'default'} dot>
+                        {p.status}
+                      </Pill>
+                    </td>
+                    <td className="hidden font-mono text-[12px] sm:table-cell">
+                      {new Date(p.createdAt).toLocaleDateString()}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
       )}
     </div>
   )

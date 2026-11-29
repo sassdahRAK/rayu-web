@@ -9,14 +9,14 @@ export interface ReferralProgram {
   enabled: boolean
   refereeSignupCredits: number
   defaultReferrerRewardCredits: number
-  /** True only on the response that minted the code — the one-time trigger. */
+  /** True only on the response that minted the code, the one-time trigger. */
   isNewCode?: boolean
 }
 
 /**
  * One-time "here is your invite link" modal.
  *
- * Shown by the dashboard when GET /me/referrals reports `isNewCode` — i.e. this
+ * Shown by the dashboard when GET /me/referrals reports `isNewCode`, i.e. this
  * load is the call that minted the account's code. Codes are minted lazily and
  * never rotate, so the flag is true exactly once per account: every existing
  * user sees this on their next dashboard load after the feature ships, and
@@ -47,7 +47,7 @@ export default function ReferralInvitePrompt({
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
-      // Clipboard unavailable (permissions/insecure context) — the link stays
+      // Clipboard unavailable (permissions/insecure context). The link stays
       // selectable in the read-only input.
     }
   }
@@ -69,15 +69,17 @@ export default function ReferralInvitePrompt({
       >
         <div className="flex items-start justify-between gap-4 mb-4">
           <div>
-            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--primary-text)]">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
               Invite friends
             </span>
-            <h3 className="mt-1 text-xl font-semibold text-[var(--ink-strong)]">Your invite link is ready</h3>
+            <h3 className="mt-1 text-[18px] font-semibold tracking-[-0.015em] text-[var(--ink-strong)]">
+              Your invite link is ready
+            </h3>
           </div>
           <button
             onClick={onClose}
             aria-label="Close"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-[var(--hairline)] text-[var(--mute)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink)]"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--mute)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink)]"
           >
             ✕
           </button>
@@ -85,7 +87,7 @@ export default function ReferralInvitePrompt({
 
         {/* Both amounts are admin-configurable and may legitimately be 0, so
             never promise a bonus the program does not actually pay. */}
-        <p className="mb-5 mt-1 text-sm leading-6 text-[var(--body)]">
+        <p className="mb-5 mt-1 text-[13px] leading-[1.5] text-[var(--body)]">
           Share your personal link.{' '}
           {data.refereeSignupCredits > 0 ? (
             <>
@@ -112,12 +114,12 @@ export default function ReferralInvitePrompt({
           value={data.referralLink ?? ''}
           onFocus={(e) => e.currentTarget.select()}
           aria-label="Your referral link"
-          className="mb-2 w-full rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2 font-mono text-sm text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]"
+          className="mb-2 h-9 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 font-mono text-[13px] text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]"
         />
         {data.referralCode && (
-          <div className="mb-4 text-xs text-[var(--mute)]">
+          <div className="mb-4 text-[12px] text-[var(--mute)]">
             Your code:{' '}
-            <span className="font-mono text-sm">{data.referralCode}</span>
+            <span className="font-mono text-[13px] text-[var(--ink)]">{data.referralCode}</span>
           </div>
         )}
 
@@ -126,21 +128,21 @@ export default function ReferralInvitePrompt({
             type="button"
             onClick={() => void copyLink()}
             disabled={!data.referralLink}
-            className="flex-1 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-5 py-2.5 text-sm font-semibold text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="h-9 flex-1 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {copied ? 'Copied!' : 'Copy link'}
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 rounded-md bg-[var(--primary)] px-5 py-2.5 text-sm font-semibold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+            className="h-9 flex-1 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
           >
             Continue
           </button>
         </div>
 
-        <p className="mb-0 mt-4 text-xs text-[var(--mute)]">
-          You can find this link any time in your profile menu → Referrals.
+        <p className="mb-0 mt-4 text-[12px] leading-[1.45] text-[var(--mute)]">
+          You can find this link any time in your profile menu, under Referrals.
         </p>
       </div>
     </div>

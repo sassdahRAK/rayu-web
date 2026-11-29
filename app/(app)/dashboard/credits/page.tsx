@@ -2,24 +2,24 @@
 export const dynamic = 'force-dynamic'
 
 /**
- * Credits — pay-as-you-go balance, history, and top-up.
+ * Credits: pay as you go balance, history, and top up.
  *
  * Composed from the existing surfaces, not copied from the old tabbed
  * dashboard:
  *  - `CreditsPanel`, `LedgerTable`, `PaygHistoryTable` render the v2 billing
  *    reads (`/billing/overview`, `/billing/ledger`, `/billing/payg/history`).
  *  - The top-up rail is the same contract the dashboard's top-up tab used:
- *    POST /payments/topup-khqr with `{ credits, method }` — `'aba'` returns a
+ *    POST /payments/topup-khqr with `{ credits, method }`. `'aba'` returns a
  *    KHQR payload rendered by `KhqrCard`; the card rails reuse the same
  *    endpoint through `payWithCard` (method:'stripe' or 'dodo'). Either way
  *    the page polls GET /payments/:id/status every 3s until a terminal
  *    status, then refreshes the balances.
  *  - The rate row ($ per credits, minimum) comes from the gateway's live
  *    /v1/credits when reachable, falling back to GET /me/entitlements for the
- *    balance and allowance config.
+ *    balance and monthly credit config.
  *
  * Auth: gate on `!token` only. `useCardRailsEnabled`/`useCardReturnPoll`
- * receive `token` directly (defect B-1 — the old pages passed
+ * receive `token` directly (defect B-1: the old pages passed
  * `status === 'authenticated' ? token : null`, which is always null for
  * email/password users and silently disabled the card rail).
  */
@@ -52,7 +52,7 @@ import {
   Surface,
 } from '@/components/app/ui'
 
-/** POST /payments/topup-khqr (method 'aba') — same shape the dashboard tab parsed. */
+/** POST /payments/topup-khqr (method 'aba'): same shape the dashboard tab parsed. */
 interface TopupKhqr {
   paymentId: number
   credits: number
@@ -62,7 +62,7 @@ interface TopupKhqr {
   md5: string
 }
 
-/** GET /me/entitlements — only the credit fields this page surfaces. */
+/** GET /me/entitlements: only the credit fields this page surfaces. */
 interface Entitlements {
   plan: { code: string; name: string }
   creditAllowance: { creditsPerPeriod: number | null; topUpEnabled: boolean }
@@ -70,7 +70,7 @@ interface Entitlements {
   topupBalance: number
 }
 
-/** Gateway /v1/credits — only the pricing/balance fields this page needs. */
+/** Gateway /v1/credits: only the pricing/balance fields this page needs. */
 interface GatewayPricing {
   topupBalance: number
   topUpEnabled: boolean
@@ -78,13 +78,17 @@ interface GatewayPricing {
   minTopupCents: number
 }
 
-/** GET /payments/:id/status — only what the poll branches on. */
+/** GET /payments/:id/status: only what the poll branches on. */
 interface PaymentStatus {
   status: 'pending' | 'paid' | 'failed' | 'expired' | 'canceled' | 'refunded'
 }
 
 const PRESET_DOLLARS = [5, 10, 25, 50]
 const FAILED_STATUSES = ['failed', 'expired', 'canceled', 'refunded']
+
+const CARD_TITLE =
+  'text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]'
+const BODY = 'text-[13px] leading-[1.5] text-[var(--body)]'
 
 export default function CreditsPage() {
   const { token, ready, authError } = useCustomer()
@@ -114,11 +118,11 @@ export default function CreditsPage() {
   const rails = useCardRailsEnabled(token)
   const cardReturn = useCardReturnPoll(token)
 
-  // The tax rate lives in the backend's top-up quote — the gateway /v1/credits
-  // does not carry it — so read it from the quote whenever the Dodo rail is on,
-  // including when gateway pricing succeeded in loadBalances. Best-effort: a
-  // failed read just leaves the pre-tax display (and the server still charges
-  // the correct total at checkout).
+  // The tax rate lives in the backend's top-up quote (the gateway /v1/credits
+  // does not carry it), so read it from the quote whenever the Dodo rail is on,
+  // including when gateway pricing succeeded in loadBalances. Best effort: a
+  // failed read just leaves the pre-tax display, and the server still charges
+  // the correct total at checkout.
   useEffect(() => {
     if (!token || rails.dodo !== true) return
     let alive = true
@@ -137,7 +141,7 @@ export default function CreditsPage() {
           )
         }
       } catch {
-        /* display-only — no tax line without a confirmed rate */
+        /* display only: no tax line without a confirmed rate */
       }
     })()
     return () => {
@@ -148,7 +152,7 @@ export default function CreditsPage() {
   const loadBalances = useCallback(async () => {
     if (!token) return
     const auth = { headers: { Authorization: `Bearer ${token}` } }
-    // Best-effort refresh: each source stands on its own so one flaky endpoint
+    // Best effort refresh: each source stands on its own so one flaky endpoint
     // cannot blank the rest of the page.
     try {
       const [o, l, p] = await Promise.all([
@@ -171,10 +175,10 @@ export default function CreditsPage() {
         setEnt(entData)
       }
     } catch {
-      /* silent — balances above already render */
+      /* silent: the balances above already render */
     }
     // Pricing: prefer the gateway's live rate. When it is unreachable (dev
-    // without it, or an outage) fall back to the backend-owned top-up quote so
+    // without it, or an outage) fall back to the backend owned top-up quote so
     // the pay buttons stay usable instead of disabling the whole top-up flow.
     let priced = false
     try {
@@ -190,7 +194,7 @@ export default function CreditsPage() {
         priced = true
       }
     } catch {
-      /* gateway unreachable — fall back to the backend quote below */
+      /* gateway unreachable: fall back to the backend quote below */
     }
     if (!priced) {
       try {
@@ -235,7 +239,7 @@ export default function CreditsPage() {
   }
   useEffect(() => () => stopPolling(), [])
 
-  // Card redirect return (Stripe or Dodo): the shared return-poll resolves the
+  // Card redirect return (Stripe or Dodo): the shared return poll resolves the
   // stashed paymentId on this page too. Confirm and refresh like the QR path does.
   useEffect(() => {
     if (cardReturn.status === 'paid') {
@@ -254,12 +258,17 @@ export default function CreditsPage() {
   const topupCredits = Math.floor(dollars * creditsPerDollar)
   const topupBalance = pricing?.topupBalance ?? ent?.topupBalance ?? 0
   const topUpEnabled = pricing?.topUpEnabled ?? ent?.creditAllowance.topUpEnabled ?? false
-  // Card-tax display math — same formula the server charges on the Dodo rail.
+  // Card tax display math: the same formula the server charges on the Dodo rail.
   // KHQR (and Stripe) keep the pre-tax amount.
   const topupSubtotalCents = Math.round(dollars * 100)
   const topupTaxCents = cardTaxCents(topupSubtotalCents, cardTaxBps)
   const topupTotalCents = topupSubtotalCents + topupTaxCents
   const showCardTax = rails.dodo === true && cardTaxBps > 0
+  const dodoLabel = showCardTax
+    ? `Pay $${(topupTotalCents / 100).toFixed(2)} with card${rails.stripe ? ' (Dodo)' : ''}`
+    : rails.stripe
+      ? 'Pay with card (Dodo)'
+      : 'Pay with card'
 
   function resetCheckout() {
     setError('')
@@ -303,7 +312,7 @@ export default function CreditsPage() {
             setError(`Payment ${s.status}. Please start a new ABA payment.`)
           }
         } catch {
-          /* transient — keep polling */
+          /* transient: keep polling */
         }
       }, 3000)
     } catch (err) {
@@ -329,7 +338,11 @@ export default function CreditsPage() {
   if (!ready) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Credits" description="Pay-as-you-go balance, top-up, and credit history." />
+        <PageHeader
+          eyebrow="Workspace"
+          title="Credits"
+          description="Pay as you go balance, top ups, and credit history, separate from your plan credits."
+        />
         <Skeleton h={120} />
         <Skeleton h={240} />
       </div>
@@ -339,9 +352,9 @@ export default function CreditsPage() {
   if (authError) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Credits" />
-        <Surface>
-          <p className="text-sm text-[var(--danger)]">{authError}</p>
+        <PageHeader eyebrow="Workspace" title="Credits" />
+        <Surface className="p-4 sm:p-5">
+          <p className="text-[13px] leading-[1.5] text-[var(--danger)]">{authError}</p>
         </Surface>
       </div>
     )
@@ -350,9 +363,9 @@ export default function CreditsPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Credits" />
-        <Surface>
-          <p className="text-sm text-[var(--body)]">Please sign in to view your credits.</p>
+        <PageHeader eyebrow="Workspace" title="Credits" />
+        <Surface className="p-4 sm:p-5">
+          <p className={BODY}>Please sign in to view your credits.</p>
         </Surface>
       </div>
     )
@@ -361,49 +374,48 @@ export default function CreditsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Workspace"
         title="Credits"
-        description="Pay-as-you-go credits never expire, survive cancellations and plan changes, and are spent only once subscription credits run out."
-        actions={<Pill tone={topUpEnabled ? 'positive' : 'default'} dot>{topUpEnabled ? 'Top-up enabled' : 'Top-up disabled'}</Pill>}
+        description="Pay as you go balance, top ups, and credit history, separate from your plan credits."
+        actions={<Pill tone={topUpEnabled ? 'positive' : 'default'} dot>{topUpEnabled ? 'Top up enabled' : 'Top up disabled'}</Pill>}
       />
 
       <StatRow>
-        <Stat label="PAYG Balance" value={topupBalance.toLocaleString()} hint="credits" tone="positive" />
+        <Stat label="Pay as you go balance" value={topupBalance.toLocaleString()} hint="credits" tone="positive" />
         <Stat
           label="Rate"
-          value={creditsPerDollar > 0 ? creditsPerDollar.toLocaleString() : '—'}
-          hint={creditsPerDollar > 0 ? `credits per $1 (min ${minDollars.toFixed(2)})` : 'pricing unavailable'}
+          value={creditsPerDollar > 0 ? creditsPerDollar.toLocaleString() : 'None'}
+          hint={creditsPerDollar > 0 ? `credits per $1 (min $${minDollars.toFixed(2)})` : 'Pricing unavailable'}
         />
         <Stat
-          label="Plan Allowance"
-          value={ent?.creditAllowance.creditsPerPeriod?.toLocaleString() ?? '—'}
+          label="Monthly credits"
+          value={ent?.creditAllowance.creditsPerPeriod?.toLocaleString() ?? 'None'}
           hint="credits per period"
         />
         {ent && (
           <Stat
-            label="Credit Config"
-            value={`${ent.creditConfig.tokensPerCredit.toLocaleString()} tok`}
-            hint={`per credit · ${ent.creditConfig.baselineCreditsPer1M.toLocaleString()} cr / 1M baseline`}
+            label="Credit size"
+            value={`${ent.creditConfig.tokensPerCredit.toLocaleString()} tokens`}
+            hint="per credit"
           />
         )}
       </StatRow>
 
-      {/* ------------------------------------------------------------------ top-up */}
+      {/* ------------------------------------------------------------------ top up */}
       {topUpEnabled && (
-        <Surface>
-          <h2 className="font-display text-base font-semibold text-[var(--ink-strong)]">
-            Add Pay-As-You-Go Credits
-          </h2>
-          <p className="mt-1 text-sm leading-6 text-[var(--mute)]">
-            Deposit compute credits with KHQR or card. Your subscription is untouched.
+        <Surface className="p-4 sm:p-5">
+          <h2 className={CARD_TITLE}>Top up credits</h2>
+          <p className="mt-1 text-[13px] leading-[1.5] text-[var(--mute)]">
+            Add credits with Bakong KHQR or a card. Your plan is not affected.
           </p>
 
           {paid && (
-            <div className="mt-4 rounded-md border border-[var(--primary-line)] bg-[var(--primary-tint)] p-3 text-sm text-[var(--primary-text)]">
-              Payment confirmed — your credits have been added.
+            <div className="mt-4 rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-3 text-[13px] leading-[1.5] text-[var(--primary-text)]">
+              Payment confirmed. Your credits have been added.
             </div>
           )}
           {error && (
-            <div className="mt-4 rounded-md border border-[var(--danger-line)] bg-[var(--danger-tint)] p-3 text-sm text-[var(--danger)]">
+            <div className="mt-4 rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-3 text-[13px] leading-[1.5] text-[var(--danger)]">
               {error}
             </div>
           )}
@@ -416,62 +428,86 @@ export default function CreditsPage() {
                 onClick={() => setDollars(v)}
                 aria-pressed={dollars === v}
                 className={
-                  'rounded-md border px-4 py-2 text-center font-mono text-sm transition-colors ' +
+                  'h-9 rounded-[10px] border px-3 text-center font-mono text-[13px] font-medium transition-colors ' +
                   (dollars === v
                     ? 'border-[var(--primary)] bg-[var(--primary-tint)] text-[var(--ink-strong)]'
-                    : 'border-[var(--hairline)] bg-[var(--canvas)] text-[var(--body)] hover:border-[var(--hairline-soft)]')
+                    : 'border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--body)] hover:border-[var(--hairline-soft)]')
                 }
               >
                 ${v}
                 {creditsPerDollar > 0 && (
-                  <span className="ml-1.5 text-xs text-[var(--mute)]">
+                  <span className="ml-1.5 hidden text-[12px] font-normal text-[var(--mute)] sm:inline">
                     = {(v * creditsPerDollar).toLocaleString()} cr
                   </span>
                 )}
               </button>
             ))}
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs text-[var(--mute)]">Custom:</span>
+              <span className="font-mono text-[12px] text-[var(--mute)]">Custom</span>
               <div className="relative">
-                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-xs text-[var(--mute)]">$</span>
+                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-[12px] text-[var(--mute)]">$</span>
                 <input
                   type="number"
                   min={minDollars}
                   step={1}
                   value={dollars}
+                  aria-label="Custom top up amount in dollars"
                   onChange={(e) => setDollars(Math.max(minDollars, Number(e.target.value) || 0))}
-                  className="w-28 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] py-2 pl-6 pr-2 font-mono text-sm text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]"
+                  className="h-9 w-24 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] pl-6 pr-2 font-mono text-[13px] text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]"
                 />
               </div>
             </div>
             {creditsPerDollar > 0 && (
-              <span className="font-mono text-sm text-[var(--ink)]">= {topupCredits.toLocaleString()} credits</span>
+              <span className="font-mono text-[13px] tabular-nums text-[var(--ink)]">
+                = {topupCredits.toLocaleString()} credits
+              </span>
             )}
           </div>
 
           {showCardTax && (
-            <div className="mt-4 max-w-[320px] space-y-1 text-sm">
-              <div className="flex justify-between">
-                <span className="text-[var(--mute)]">Subtotal</span>
-                <span className="font-mono text-[var(--body)]">${(topupSubtotalCents / 100).toFixed(2)}</span>
+            <div className="mt-4 max-w-[320px] space-y-1">
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="whitespace-nowrap text-[12.5px] text-[var(--mute)]">Subtotal</span>
+                <span className="font-mono text-[13px] tabular-nums text-[var(--body)]">
+                  ${(topupSubtotalCents / 100).toFixed(2)}
+                </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-[var(--mute)]">Tax ({formatBpsPercent(cardTaxBps)}%)</span>
-                <span className="font-mono text-[var(--body)]">${(topupTaxCents / 100).toFixed(2)}</span>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="whitespace-nowrap text-[12.5px] text-[var(--mute)]">
+                  Tax ({formatBpsPercent(cardTaxBps)}%)
+                </span>
+                <span className="font-mono text-[13px] tabular-nums text-[var(--body)]">
+                  ${(topupTaxCents / 100).toFixed(2)}
+                </span>
               </div>
-              <div className="flex justify-between border-t border-[var(--hairline)] pt-1.5 font-semibold text-[var(--ink-strong)]">
-                <span>Total (card)</span>
-                <span className="font-mono">${(topupTotalCents / 100).toFixed(2)}</span>
+              <div className="flex items-baseline justify-between gap-3 border-t border-[var(--hairline)] pt-1.5">
+                <span className="text-[12.5px] font-semibold text-[var(--ink-strong)]">Total (card)</span>
+                <span className="font-mono text-[13px] font-semibold tabular-nums text-[var(--ink-strong)]">
+                  ${(topupTotalCents / 100).toFixed(2)}
+                </span>
               </div>
-              <p className="text-xs leading-5 text-[var(--mute)]">
-                Visa / Mastercard includes tax. ABA KHQR is charged the pre-tax amount.
+              <p className="text-[12px] leading-[1.5] text-[var(--mute)]">
+                Cards include tax. Bakong KHQR is charged the amount before tax.
               </p>
             </div>
           )}
 
           <div className="mt-5 flex flex-wrap gap-3">
-            <Button onClick={() => void buyCreditsKhqr()} disabled={busy || creditsPerDollar <= 0 || topupCredits <= 0}>
-              {busy ? 'Working…' : `Pay with ABA KHQR ($${dollars.toFixed(2)})`}
+            <Button
+              onClick={() => void buyCreditsKhqr()}
+              disabled={busy || creditsPerDollar <= 0 || topupCredits <= 0}
+              aria-label={`Pay with Bakong KHQR ($${dollars.toFixed(2)})`}
+            >
+              {busy ? (
+                'Working…'
+              ) : (
+                <>
+                  <span className="hidden sm:inline">
+                    Pay with Bakong KHQR (${dollars.toFixed(2)})
+                  </span>
+                  <span className="sm:hidden">Pay ${dollars.toFixed(2)}</span>
+                </>
+              )}
             </Button>
             {rails.stripe && (
               <Button
@@ -479,7 +515,7 @@ export default function CreditsPage() {
                 onClick={() => void buyCreditsCard()}
                 disabled={busy || creditsPerDollar <= 0 || topupCredits <= 0}
               >
-                Pay with Card
+                Pay with card
               </Button>
             )}
             {rails.dodo === true && (
@@ -487,6 +523,7 @@ export default function CreditsPage() {
                 variant="outline"
                 onClick={() => void buyCreditsCard('dodo')}
                 disabled={busy || creditsPerDollar <= 0 || topupCredits <= 0}
+                aria-label={dodoLabel}
               >
                 <span className="inline-flex items-center gap-2">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -494,24 +531,20 @@ export default function CreditsPage() {
                     <path d="M2 9.5h20" stroke="currentColor" strokeWidth="1.6" />
                     <path d="M6 15h4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
                   </svg>
-                  {showCardTax
-                    ? `Pay $${(topupTotalCents / 100).toFixed(2)} with Visa / Mastercard${rails.stripe ? ' (Dodo)' : ''}`
-                    : rails.stripe
-                      ? 'Pay with Visa / Mastercard (Dodo)'
-                      : 'Pay with Visa / Mastercard'}
+                  <span className="hidden sm:inline">{dodoLabel}</span>
                 </span>
               </Button>
             )}
             {cardReturn.pendingPaymentId != null && cardReturn.status !== 'paid' && !khqr && (
-              <p className="flex items-center text-sm text-[var(--mute)]">
+              <p className="flex items-center text-[13px] text-[var(--mute)]">
                 {FAILED_STATUSES.includes(cardReturn.status ?? '')
                   ? 'Card payment was not completed.'
                   : 'Confirming your card payment…'}
               </p>
             )}
             {creditsPerDollar <= 0 && (
-              <p className="flex items-center text-sm text-[var(--mute)]">
-                Pricing is unavailable right now — top-up will resume once the rate is reachable.
+              <p className="flex items-center text-[13px] text-[var(--mute)]">
+                Pricing is unavailable right now. Top up will resume when the rate is reachable.
               </p>
             )}
           </div>
@@ -538,8 +571,10 @@ export default function CreditsPage() {
       {overview ? (
         <CreditsPanel credits={overview.credits} />
       ) : billingError ? (
-        <Surface>
-          <p className="text-sm text-[var(--danger)]">Could not load billing: {billingError}</p>
+        <Surface className="p-4 sm:p-5">
+          <p className="text-[13px] leading-[1.5] text-[var(--danger)]">
+            Could not load billing: {billingError}
+          </p>
           <Button variant="outline" className="mt-3" onClick={() => void loadBalances()}>
             Try again
           </Button>
@@ -549,22 +584,22 @@ export default function CreditsPage() {
       )}
 
       {/* ----------------------------------------------------------------- history */}
-      <Surface>
-        <h2 className="font-display text-base font-semibold text-[var(--ink-strong)]">Credit Activity</h2>
+      <Surface className="p-4 sm:p-5">
+        <h2 className={CARD_TITLE}>Credit activity</h2>
         <div className="mt-4">
           {ledger.length === 0 ? (
-            <EmptyState title="No credit activity yet" description="Grants, consumption, and top-ups appear here." />
+            <EmptyState title="No credit activity yet" description="Grants, usage, and top ups appear here." />
           ) : (
             <LedgerTable rows={ledger} />
           )}
         </div>
       </Surface>
 
-      <Surface>
-        <h2 className="font-display text-base font-semibold text-[var(--ink-strong)]">Purchases</h2>
+      <Surface className="p-4 sm:p-5">
+        <h2 className={CARD_TITLE}>Purchases</h2>
         <div className="mt-4">
           {purchases.length === 0 ? (
-            <EmptyState title="No purchases yet" description="Top-ups and bonus credits appear here." />
+            <EmptyState title="No purchases yet" description="Top ups and bonus credits appear here." />
           ) : (
             <PaygHistoryTable rows={purchases} />
           )}

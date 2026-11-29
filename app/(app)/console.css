@@ -14,7 +14,7 @@
  *   --on-primary                text on the primary fill
  *   --warn/-tint/-line          pacing/caution state (was hardcoded #ffbd2e)
  *   --danger-tint/-line         error fills/borders (was hardcoded rgba(255,77,94,*))
- *   --glass-top                 translucent topbar fill
+ *   --glass-top                 translucent sticky console header fill
  *   --overlay                   dialog/drawer scrim
  *   --sh                        rgb triplet for soft shadows
  *   --font-display              re-aimed at Inter (DESIGN.md: one family in product UI)
@@ -38,6 +38,7 @@
 
   --hairline: #e6e5e0;
   --hairline-soft: #cfcdc4;
+  --hairline-strong: #cfcdc4;
 
   --ink: #26251e;
   --ink-strong: #1c1b14;
@@ -47,6 +48,7 @@
   --danger: #cf2d56;
   --danger-tint: rgba(207, 45, 86, 0.07);
   --danger-line: rgba(207, 45, 86, 0.4);
+  --on-danger: #ffffff;
   --warn: #8a6a02;
   --warn-tint: rgba(154, 114, 0, 0.1);
   --warn-line: rgba(154, 114, 0, 0.45);
@@ -55,6 +57,19 @@
   --overlay: rgba(38, 37, 30, 0.45);
   --sh: 38, 37, 30;
   --rc-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  /* The marketing pill bar's geometry, single-sourced for the console.
+     `site.css` owns the bar itself (`.hnav-shell` is fixed at top:12px around a
+     56px `.hnav` plus 1px borders = 58px tall), but the console has to reserve
+     that space in three other places: the content column's top padding, the
+     rail's top offset, and the sticky chip strip's `top`. Keeping the numbers
+     here is what stops those three from drifting apart.
+
+       12 (bar top) + 56 (bar height) + 2 (borders) = 70  -> pill bottom
+       70 + 14 (gutter)                             = 84  -> rail + content top */
+  --rc-pill-bottom: 70px;
+  --rc-pill-gutter: 14px;
+  --rc-pill-offset: calc(var(--rc-pill-bottom) + var(--rc-pill-gutter));
 
   /* The orchestrator step pills (Thinking / Grepping / Reading / Editing /
      Done) — only ever used inside product UI, never as actions. */
@@ -102,6 +117,7 @@
 
   --hairline: #2a2924;
   --hairline-soft: #3a3832;
+  --hairline-strong: #3a3832;
 
   --ink: #eceae3;
   --ink-strong: #f4f3ec;
@@ -111,6 +127,9 @@
   --danger: #f47b97;
   --danger-tint: rgba(244, 123, 151, 0.13);
   --danger-line: rgba(244, 123, 151, 0.45);
+  /* Dark theme's --danger is a light pink; white on it is 3.0:1, so the label
+     takes a very dark red instead (6.5:1). Mirrors --on-primary above. */
+  --on-danger: #3d0713;
   --warn: #f0b64e;
   --warn-tint: rgba(240, 182, 78, 0.13);
   --warn-line: rgba(240, 182, 78, 0.45);
@@ -160,6 +179,34 @@ html:has(.rc) body::after {
 }
 
 /* ----------------------------------------------------------------------------
+   The site's glass pill bar, hosted above the console rail.
+
+   CustomerShell renders `<div className="rs rsNavHost"><SiteNav /></div>`: `.rs`
+   is required for SiteNav's scoped stylesheet, but `.rs` is also a layout box of
+   its own (min-height:100vh, display:flex, flex-direction:column) because it is
+   the root of every marketing page. Left alone, that wrapper becomes a
+   full-viewport block in normal flow and pushes the whole console down a screen
+   — the exact "pill visible, page blank" symptom.
+
+   Everything SiteNav renders is `position:fixed` inside `.hnav-shell`, so the
+   wrapper has no content to size against: collapse it to a zero-box overlay. It
+   must NOT be `display:none` — that would take the fixed pill with it.
+------------------------------------------------------------------------------ */
+
+.rc .rsNavHost {
+  display: block;
+  min-height: 0;
+  /* `.rs` sets `position: relative; z-index: 1`; leaving it stacked would put the
+     pill's z-index:50 inside a z-index:1 context, below the shell's fixed rail. */
+  position: static;
+  z-index: auto;
+  height: 0;
+  overflow: visible;
+  background: none;
+  color: inherit;
+}
+
+/* ----------------------------------------------------------------------------
    The console gate (signed-out moment) is a designed surface, not a dead end.
    One quiet ambient wash plus a faint architectural grid — both resolved from
    the same tokens the shell uses — so even the gate carries the brand.
@@ -171,7 +218,7 @@ html:has(.rc) body::after {
 }
 .rc .gate::before {
   content: '';
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: -1;
   background:
@@ -221,6 +268,22 @@ html:has(.rc) ::-webkit-scrollbar-thumb:hover {
   background: rgba(120, 117, 105, 0.65);
 }
 
+/* The desktop rail is chrome, not content, so it carries no visible scrollbar.
+   It still scrolls: `overflow-y: auto` stays on the aside AND on the nav inside
+   it, because at short viewport heights the nav is the element that actually
+   overflows (the aside has a min-h-0 flex child that absorbs it), and hiding
+   overflow would trap the last links below the fold. A permanent ~6px track
+   just competes with the 1px hairline that already separates the rail from the
+   page. `.rc-rail` is only ever applied inside `.rc`, and its own
+   `::-webkit-scrollbar` beats the palette rule above for this element only. */
+.rc-rail {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* legacy Edge */
+}
+.rc-rail::-webkit-scrollbar {
+  display: none; /* Chrome/Safari */
+}
+
 /* ---------------------------------------------------------------------------
    DESIGN.md geometry, scoped: buttons/inputs 10px, cards 12px. The console
    pages already express these two intents with the stock rounded-md/lg
@@ -240,7 +303,9 @@ html:has(.rc) ::-webkit-scrollbar-thumb:hover {
 
 /* ---------------------------------------------------------------------------
    Theme switch (sidebar footer): light / dark / system segmented control,
-   sharing the site-wide `rayu-theme` key. Markup lives in CustomerShell.
+   sharing the site-wide `rayu-theme` key. Sits inline beside its THEME label in
+   the footer row, so it stays compact rather than stretching full width.
+   Markup lives in CustomerShell.
 --------------------------------------------------------------------------- */
 
 .rc .tseg {
@@ -252,8 +317,8 @@ html:has(.rc) ::-webkit-scrollbar-thumb:hover {
   background: var(--canvas);
 }
 .rc .tseg button {
-  width: 32px;
-  height: 26px;
+  width: 28px;
+  height: 24px;
   display: grid;
   place-items: center;
   border-radius: 8px;

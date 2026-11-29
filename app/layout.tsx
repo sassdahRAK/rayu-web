@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { Space_Grotesk, Inter, JetBrains_Mono, Instrument_Serif } from 'next/font/google'
+import InlineScript from './InlineScript'
 import './globals.css'
 
 /**
@@ -43,6 +44,20 @@ const serif = Instrument_Serif({
 
 // Runs before first paint so the home page never flashes the wrong theme:
 // saved choice first, then the OS setting. Only the home page reads it today.
+//
+// WHY NOT `next/script`: this must EXECUTE during HTML parse, before hydration
+// and before the first paint. `next/script` with `strategy="beforeInteractive"`
+// is NOT that — measured on the served HTML, it emits nothing inline in <head>;
+// it queues the body into the client loader
+// (`(self.__next_s=self.__next_s||[]).push([0,{"children":"..."}])`) near the
+// end of <body> and runs it after the document loads. With a stored `dark`
+// preference that rendered the page light through parse, DOMContentLoaded and
+// two animation frames, then flipped to dark at `load` — the exact flash this
+// script exists to prevent. The docs agree, and route the theme case to
+// `useServerInsertedHTML` instead: the script is server-inlined before
+// `</head>` and React never sees a <script> in its own tree, so there is no
+// "Encountered a script tag while rendering React component" warning either.
+// See `app/InlineScript.tsx` for the mechanism.
 const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("rayu-theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}})()`
 
 export const metadata: Metadata = {
@@ -69,7 +84,7 @@ export default function WebLayout({
   return (
     <html lang="en" data-theme="light" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <InlineScript html={THEME_SCRIPT} />
       </head>
       <body className={`${display.variable} ${sans.variable} ${mono.variable} ${serif.variable}`}>{children}</body>
     </html>

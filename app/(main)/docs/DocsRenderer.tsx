@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { createSlugger, extractHeadings } from './DocsLayout'
+import { createSlugger, extractHeadings } from './docText'
 import BrandMark from '../components/BrandMark'
 import { brandLogo } from '@/lib/brandLogo'
 import { codeLangLabel, extractCodeGroups, type DocCodeBlock } from '@/lib/docsCodeGroups'
@@ -127,7 +127,12 @@ function CodeTabs({ blocks }: { blocks: DocCodeBlock[] }) {
         <pre tabIndex={0}>
           <code className={`language-${current.lang}`}>{current.code}</code>
         </pre>
-        <CopyButton text={current.code} />
+        {/* Same rail as the plain block: one element so the label and Copy cannot
+            straddle scrolled text, opaque so nothing shows through. */}
+        <div className={s.codeTools}>
+          <span className={s.lang}>{codeLangLabel(current.lang)}</span>
+          <CopyButton text={current.code} />
+        </div>
       </div>
     </div>
   )
@@ -212,11 +217,17 @@ function buildComponents(variant: 'docs' | 'changelog', content: string): Compon
       const code = toText(props.children).replace(/\n$/, '')
       return (
         <div className={s.codeBlock}>
-          {lang && <span className={s.lang}>{lang}</span>}
           <pre tabIndex={0}>
             <code className={props.className}>{code}</code>
           </pre>
-          <CopyButton text={code} />
+          {/* The language label and Copy are ONE element so they can never
+              straddle scrolled text (see `.codeTools`): at wide widths it is an
+              opaque rail over the block's right edge, and at <=640 it becomes a
+              strip above the code. */}
+          <div className={s.codeTools}>
+            {lang && <span className={s.lang}>{lang}</span>}
+            <CopyButton text={code} />
+          </div>
         </div>
       )
     },

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AlignLeft } from 'lucide-react'
-import type { Heading } from './DocsLayout'
+import type { Heading } from './docText'
 import s from './docs.module.css'
 
 /** Rail x position (in the 24px-wide svg) for each heading depth. */

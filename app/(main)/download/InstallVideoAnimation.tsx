@@ -9,8 +9,10 @@ import {
   Monitor,
   Apple,
   Zap,
+  type LucideIcon,
 } from "lucide-react";
 import { getCliInstallOption, type CliChannel, type CliOs } from "@/lib/cliInstallers";
+import { INSTALL_OS_ORDER, INSTALL_OS_LABEL, type InstallOs } from "@/lib/installOs";
 
 /**
  * Operating system target type for the CLI terminal simulation.
@@ -33,6 +35,23 @@ interface InstallVideoAnimationProps {
  * Total virtual duration in milliseconds for one complete video playback loop (14 seconds).
  */
 const TOTAL_DURATION = 14000;
+
+/**
+ * Icon shown in the video header's OS switcher, one per install target.
+ * Keyed by `InstallOs` so a missing OS is a compile error.
+ */
+const OS_ICON: Record<InstallOs, LucideIcon> = {
+  macos: Apple,
+  linux: Terminal,
+  windows: Monitor,
+};
+
+/** Tooltip for each header switcher button, one per install target. */
+const OS_TITLE: Record<InstallOs, string> = {
+  macos: "Preview macOS installation",
+  linux: "Preview Linux installation",
+  windows: "Preview Windows installation",
+};
 
 /**
  * InstallVideoAnimation
@@ -232,36 +251,22 @@ export default function InstallVideoAnimation({
 
           {/* Direct OS Switcher in video header (synced with page tab) */}
           <div className={s.osSwitch} role="tablist" aria-label="Target OS">
-            <button
-              type="button"
-              className={s.osBtn}
-              data-active={os === "macos"}
-              onClick={() => onSelectOs?.("macos")}
-              title="Preview macOS installation"
-            >
-              <Apple size={13} />
-              <span>macOS</span>
-            </button>
-            <button
-              type="button"
-              className={s.osBtn}
-              data-active={os === "linux"}
-              onClick={() => onSelectOs?.("linux")}
-              title="Preview Linux installation"
-            >
-              <Terminal size={13} />
-              <span>Linux</span>
-            </button>
-            <button
-              type="button"
-              className={s.osBtn}
-              data-active={os === "windows"}
-              onClick={() => onSelectOs?.("windows")}
-              title="Preview Windows installation"
-            >
-              <Monitor size={13} />
-              <span>Windows</span>
-            </button>
+            {INSTALL_OS_ORDER.map((osId) => {
+              const Icon = OS_ICON[osId];
+              return (
+                <button
+                  key={osId}
+                  type="button"
+                  className={s.osBtn}
+                  data-active={os === osId}
+                  onClick={() => onSelectOs?.(osId)}
+                  title={OS_TITLE[osId]}
+                >
+                  <Icon size={13} />
+                  <span>{INSTALL_OS_LABEL[osId]}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>

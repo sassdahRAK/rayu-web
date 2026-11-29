@@ -2,11 +2,11 @@
 export const dynamic = 'force-dynamic'
 
 /**
- * Usage — the v2 rollup telemetry surface.
+ * Usage page.
  *
- * `UsageDashboardSection` (owned by the overview's packet) is rendered
- * unchanged: it fetches `/usage/v2/*` itself and already handles loading,
- * error, and the signed-out state. This page only adds the shell chrome.
+ * `UsageDashboardSection` owns the data reads (it fetches the usage endpoints
+ * itself and handles loading, error, and the signed-out state). This page only
+ * adds the shell chrome.
  */
 import UsageDashboardSection from '../UsageDashboardSection'
 import { useCustomer } from '@/lib/useCustomer'
@@ -18,8 +18,9 @@ export default function UsagePage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Workspace"
         title="Usage"
-        description="Token execution, model routing, and credit consumption across CLI, Studio, and API keys."
+        description="Requests, model routing, and credit spend across the CLI, Studio, and API keys."
       />
       <UsageDashboardSection token={token} />
     </div>

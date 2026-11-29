@@ -5,7 +5,6 @@ import { SupportChatProvider } from './components/SupportChatProvider'
 import { Providers } from '../providers'
 import { PopMessages } from '@/components/pop/PopMessages'
 import { getOrganizationSchema, getWebsiteSchema } from '@/lib/structured-data'
-import { getLatestChangelogVersion } from '@/lib/version'
 
 export const metadata: Metadata = {
   robots: {
@@ -66,7 +65,6 @@ export default function MainLayout({
 }) {
   const organizationJson = JSON.stringify(getOrganizationSchema())
   const websiteJson = JSON.stringify(getWebsiteSchema())
-  const version = getLatestChangelogVersion()
 
   return (
     <Providers>
@@ -84,7 +82,7 @@ export default function MainLayout({
           and the full /chatbot page share one conversation instead of starting
           over when the visitor expands it. */}
       <SupportChatProvider>
-        <SiteChrome version={version}>{children}</SiteChrome>
+        <SiteChrome>{children}</SiteChrome>
         {/* Admin-authored announcements; resolves its own identity from storage. */}
         <PopMessages />
       </SupportChatProvider>

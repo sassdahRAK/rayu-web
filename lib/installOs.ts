@@ -62,8 +62,15 @@ export const INSTALL_OS_LABEL: Record<InstallOs, string> = {
   windows: "Windows",
 };
 
-/** Tab order shared by every OS switcher on the install page. */
-export const INSTALL_OS_ORDER: InstallOs[] = ["macos", "linux", "windows"];
+/**
+ * Tab order shared by every OS switcher on the install page.
+ *
+ * Windows, Linux, macOS on purpose: it matches the reading order of the OS
+ * picker in the install card, where the first tab should be the widest-audience
+ * desktop target rather than the OS the maintainers happen to use. This is the
+ * display order only; `detectOs` still ranks Windows first for matching.
+ */
+export const INSTALL_OS_ORDER: InstallOs[] = ["windows", "linux", "macos"];
 
 /** localStorage key holding a manually pinned OS choice. */
 export const INSTALL_OS_STORAGE_KEY = "rayu-install-os";

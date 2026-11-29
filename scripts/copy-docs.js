@@ -24,3 +24,19 @@ if (process.env.SYNC_CHANGELOG === '1' && fs.existsSync(cliChangelog)) {
 }
 
 console.log('Docs copy task complete.');
+
+// The docs search index is a build artifact, not a source file: it is derived
+// from the markdown that was just validated above. Regenerating it here means
+// `dev` and `build` can never serve an index older than the corpus.
+const { execFileSync } = require('child_process');
+try {
+  const out = execFileSync(process.execPath, [path.join(__dirname, 'build-search-index.mjs')], {
+    cwd: path.join(__dirname, '..'),
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  process.stdout.write(out);
+} catch (err) {
+  // A stale/missing index only disables search, so fail loudly but do not block dev.
+  console.error('Could not build the docs search index:', err.message);
+}

@@ -11,8 +11,8 @@ export const dynamic = 'force-dynamic'
  * that has to know about auth, and the browser already holds a token scoped to
  * exactly these endpoints.
  *
- * Packet C: only the chrome moved to the console's hairline primitives — the
- * fetch, the auth gating, and every link are unchanged.
+ * Only the chrome uses the console's hairline primitives here. The fetch, the
+ * auth gating, and every link are unchanged.
  */
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
@@ -24,9 +24,12 @@ import {
   type TeamMembership,
 } from '@/lib/team'
 import { useCustomer } from '@/lib/useCustomer'
-import { PageHeader, Pill, Skeleton, Surface } from '@/components/app/ui'
+import { PageHeader, Pill, Skeleton } from '@/components/app/ui'
 
-const cardClass = 'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6'
+const cardClass = 'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
+const cardTitle = 'text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]'
+const overline =
+  'font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]'
 
 export default function TeamPage() {
   const { token, authError, status } = useCustomer()
@@ -61,8 +64,9 @@ export default function TeamPage() {
     return (
       <div className="space-y-6">
         <PageHeader
+          eyebrow="Organization"
           title="Team"
-          description="One payment, many people: a team buys a single plan and shares its credit pool."
+          description="One plan, shared credits, and automatic joins through your company domain."
         />
         <Skeleton h={140} />
       </div>
@@ -72,10 +76,12 @@ export default function TeamPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Team" />
-        <Surface>
-          <p className="text-sm text-[var(--body)]">Please sign in to manage a team.</p>
-        </Surface>
+        <PageHeader eyebrow="Organization" title="Team" />
+        <div className={cardClass}>
+          <p className="text-[13px] leading-[1.5] text-[var(--body)]">
+            Please sign in to manage a team.
+          </p>
+        </div>
       </div>
     )
   }
@@ -83,12 +89,13 @@ export default function TeamPage() {
   return (
     <div className="space-y-6">
       <PageHeader
+        eyebrow="Organization"
         title="Team"
-        description="Members sign in with their company Google account and join automatically. One payment, many people: a team buys a single plan and shares its credit pool."
+        description="One plan, shared credits, and automatic joins through your company domain."
         actions={
           <Link
             href="/dashboard/team/new"
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--canvas)] transition-colors hover:bg-[var(--primary-soft)]"
+            className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
           >
             Create a team
           </Link>
@@ -96,7 +103,7 @@ export default function TeamPage() {
       />
 
       {(error || authError) && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-sm text-[var(--danger)]">
+        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] text-[var(--danger)]">
           {error || authError}
         </div>
       )}
@@ -104,26 +111,24 @@ export default function TeamPage() {
       {teams == null ? (
         <Skeleton h={140} />
       ) : teams.length === 0 ? (
-        <Surface className={cardClass}>
-          <h2 className="font-display text-base font-semibold text-[var(--ink-strong)]">
-            Create a team
-          </h2>
-          <ul className="mb-0 mt-3 list-disc space-y-1.5 pl-5 text-sm leading-6 text-[var(--body)]">
-            <li>You pay once for a team plan and become its admin</li>
-            <li>Invite as many people as you like — the credit pool is the only limit</li>
-            <li>Set a per-person credit quota, or let the pool split equally</li>
+        <section className={cardClass}>
+          <h2 className={cardTitle}>Create a team</h2>
+          <ul className="mb-0 mt-3 list-disc space-y-1.5 pl-5 text-[13px] leading-[1.5] text-[var(--body)]">
+            <li>You pay once for a team plan and become its admin.</li>
+            <li>Invite as many people as you like. The shared credits are the only limit.</li>
+            <li>Set a credit limit per person, or let everyone split the credits equally.</li>
             <li>
-              With Google Workspace, anyone signing in with your company domain joins
-              automatically — no invite needed
+              With Google Workspace, anyone who signs in with your company domain joins
+              automatically, with no invite needed.
             </li>
           </ul>
           <Link
             href="/dashboard/team/new"
-            className="mt-5 inline-flex h-10 items-center gap-2 rounded-md bg-[var(--primary)] px-4 text-sm font-semibold text-[var(--canvas)] transition-colors hover:bg-[var(--primary-soft)]"
+            className="mt-5 inline-flex h-9 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
           >
             Create a team
           </Link>
-        </Surface>
+        </section>
       ) : (
         <div className="grid gap-4">
           {teams.map((m) => {
@@ -134,35 +139,37 @@ export default function TeamPage() {
               <Link
                 key={org.id}
                 href={`/dashboard/team/${org.slug}`}
-                className={`block text-inherit no-underline transition-colors hover:border-[var(--hairline-soft)] ${cardClass}`}
+                className={`${cardClass} block text-inherit no-underline transition-colors hover:border-[var(--hairline-soft)]`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-display text-base font-bold text-[var(--ink-strong)]">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
                         {org.name}
                       </span>
                       <Pill tone="info">{m.role}</Pill>
                     </div>
-                    <div className="mt-1 text-xs text-[var(--mute)]">
+                    <div className="mt-1 font-mono text-[11px] text-[var(--mute)]">
                       /{org.slug}
-                      {org.ssoDomain ? ` · auto-join ${org.ssoDomain}` : ' · invite only'}
+                      {org.ssoDomain
+                        ? ` · automatic join for ${org.ssoDomain}`
+                        : ' · invite only'}
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-mono text-sm text-[var(--ink)]">
-                      {/* Denominator is the whole allowance (plan + purchased
-                          PAYG): against the plan alone a topped-up team would read
-                          e.g. "12,000 / 10,000". */}
+                    <div className="font-mono text-[13px] text-[var(--ink)]">
+                      {/* Denominator is the whole allowance (plan plus purchased
+                          credits): against the plan alone a topped-up team would
+                          read e.g. "12,000 / 10,000". */}
                       {pool
                         ? `${pool.remainingCredits.toLocaleString()} / ${teamAllowance(pool).toLocaleString()}`
-                        : '—'}
+                        : 'None'}
                     </div>
-                    <div className="text-xs text-[var(--mute)]">team credits left</div>
+                    <div className={overline}>Team credits left</div>
                   </div>
                 </div>
                 {pool && teamAllowance(pool) > 0 && (
-                  <div className="mt-3.5 h-1.5 overflow-hidden rounded bg-[var(--canvas-3)]">
+                  <div className="mt-3.5 h-1.5 overflow-hidden rounded-full bg-[var(--canvas-3)]">
                     <div
                       className="h-full"
                       style={{
@@ -173,11 +180,11 @@ export default function TeamPage() {
                     />
                   </div>
                 )}
-                <div className="mt-2 text-xs text-[var(--mute)]">{billingStatusLabel(org)}</div>
+                <div className="mt-2 text-[12px] text-[var(--mute)]">{billingStatusLabel(org)}</div>
               </Link>
             )
           })}
-          <p className="m-0 text-xs text-[var(--mute)]">
+          <p className="m-0 text-[12px] text-[var(--mute)]">
             One team per account in this version. Leave your current team before creating another.
           </p>
         </div>

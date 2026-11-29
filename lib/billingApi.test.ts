@@ -405,3 +405,30 @@ describe('usageApi · windows', () => {
     expect(spanDays).toBeCloseTo(7, 1)
   })
 })
+
+describe('usageApi · opt-in cache', () => {
+  it('defaults to an uncached request, exactly as before', async () => {
+    mockFetch({ json: async () => ({}) })
+    await usageApi.daily('tok', 7)
+    expect(calls).toHaveLength(1)
+  })
+
+  it('reuses one response when a ttl is passed', async () => {
+    // The cache is client-only, so the test installs a fake window for this one
+    // file's already-imported module copy. `jest.resetModules` gives the cache
+    // map a clean start so the assertion does not depend on other files.
+    const globals = globalThis as { window?: unknown }
+    globals.window = {}
+    jest.resetModules()
+    const fresh = require('./billingApi') as typeof import('./billingApi')
+    const { clearReadCache } = require('./clientReadCache') as typeof import('./clientReadCache')
+    clearReadCache()
+
+    mockFetch({ json: async () => ({ points: [] }) })
+    await fresh.usageApi.daily('tok', 7, undefined, 20_000)
+    await fresh.usageApi.daily('tok', 7, undefined, 20_000)
+
+    expect(calls).toHaveLength(1)
+    delete globals.window
+  })
+})

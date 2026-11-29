@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import type { Session } from 'next-auth'
 import { ChevronDown, CreditCard, Globe, KeyRound, LayoutDashboard, LogOut, Users } from 'lucide-react'
 import { signOutToLanding } from '@/lib/homeNavigation'
+import { useConfirmSignOut } from '@/components/app/ConfirmSignOut'
 
 /**
  * The signed-in account button and its menu, shared by the site nav and the
@@ -15,6 +16,10 @@ export default function AccountMenu({ user, className = '' }: { user: NonNullabl
   const [open, setOpen] = useState(false)
   const wrap = useRef<HTMLDivElement>(null)
   const pathname = usePathname()
+  // Close the menu first, THEN show the confirm, so the two overlays are never
+  // on screen together. The dialog portals to <body>, so its clicks are not
+  // "outside the menu" in any meaningful sense once the menu is gone.
+  const { requestSignOut, signOutDialog } = useConfirmSignOut(signOutToLanding)
 
   useEffect(() => { setOpen(false) }, [pathname])
 
@@ -50,9 +55,10 @@ export default function AccountMenu({ user, className = '' }: { user: NonNullabl
           <Link role="menuitem" href="/dashboard/team"><Users size={15} strokeWidth={1.6} aria-hidden="true" />Team</Link>
           <Link role="menuitem" href="/dashboard/plan"><CreditCard size={15} strokeWidth={1.6} aria-hidden="true" />Plan and billing</Link>
           <a role="menuitem" href="https://studio.rayucode.com"><Globe size={15} strokeWidth={1.6} aria-hidden="true" />Rayu Studio</a>
-          <button role="menuitem" type="button" onClick={() => void signOutToLanding()}><LogOut size={15} strokeWidth={1.6} aria-hidden="true" />Sign out</button>
+          <button role="menuitem" type="button" onClick={() => { setOpen(false); requestSignOut() }}><LogOut size={15} strokeWidth={1.6} aria-hidden="true" />Sign out</button>
         </div>
       )}
+      {signOutDialog}
     </div>
   )
 }

@@ -23,6 +23,8 @@ export interface CliInstallOption {
 export interface CliChannelMeta {
   id: CliChannel;
   label: string;
+  /** Release version of the channel, shown in the version picker. */
+  version: string;
   shortLabel: string;
   badge: string;
   subtitle: string;
@@ -34,6 +36,7 @@ export const CLI_CHANNEL_META: Record<CliChannel, CliChannelMeta> = {
   v3: {
     id: "v3",
     label: "RayuCode v3 (Rust)",
+    version: "3.0.0",
     shortLabel: "v3 · Rust",
     badge: "Recommended",
     subtitle: "rayu · standalone Rust binary · macOS, Linux, Windows",
@@ -43,6 +46,7 @@ export const CLI_CHANNEL_META: Record<CliChannel, CliChannelMeta> = {
   legacy: {
     id: "legacy",
     label: "Legacy v2 (Node.js)",
+    version: "2.5.3",
     shortLabel: "Legacy · Node v2",
     badge: "Legacy",
     subtitle: "rayu · legacy Node.js CLI · macOS, Linux, Windows",

@@ -6,82 +6,28 @@ import DocsSearch from './DocsSearch'
 import CopyPage from './CopyPage'
 import DocsToc from './DocsToc'
 import DocsAccount from './DocsAccount'
+import PillThemeToggle from './PillThemeToggle'
+import DocsPill from './DocsPill'
 import SidebarFocus from './SidebarFocus'
 import ThemeSwitch from './ThemeSwitch'
-import { buildNav, docGroup, docTitle, readingOrder, type NavGroup, type SearchEntry } from './docsNav'
+import { buildNav, docGroup, docTitle, readingOrder, type NavGroup } from './docsNav'
 import { ICONS } from './docIcons'
+import { SITE_NAV, isNavActive } from '@/lib/siteNav'
 import s from './docs.module.css'
 
-export interface DocItem {
-  slug: string
-  filename: string
-  title: string
-}
-
-export interface Heading {
-  id: string
-  text: string
-  depth: number
-  /** 1-based source line, used to match the rendered heading node. */
-  line: number
-}
-
-/** GitHub-style heading slug, so in-page links written for GitHub keep working. */
-export function slugify(text: string): string {
-  return text
-    .toLowerCase()
-    .trim()
-    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
-    .replace(/\s/g, '-')
-}
-
-/** Returns a slugger that de-duplicates ids the way GitHub does (`x`, `x-1`, `x-2`). */
-export function createSlugger() {
-  const seen = new Map<string, number>()
-  return (text: string) => {
-    const base = slugify(text) || 'section'
-    const n = seen.get(base) ?? 0
-    seen.set(base, n + 1)
-    return n === 0 ? base : `${base}-${n}`
-  }
-}
-
-/** Plain text of a markdown heading line (drops code ticks, emphasis and link targets). */
-function headingText(raw: string): string {
-  return raw
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/`([^`]*)`/g, '$1')
-    .replace(/(\*\*|__|\*|_|~~)(.+?)\1/g, '$2')
-    .replace(/\s+#+\s*$/, '')
-    .trim()
-}
-
 /**
- * Collects every ATX heading outside code fences, in document order, using the
- * same slugger as DocsRenderer so the ids match.
+ * The docs text helpers and their types live in `./docText` (a module with no
+ * React or Next imports) so client components can use them without pulling this
+ * layout — and its siblings — into the browser bundle. Re-exported here for
+ * existing server-side call sites.
+ *
+ * The explicit imports below are REQUIRED, not redundant: a re-export does not
+ * put a name in this file's own scope, and this component uses all three.
  */
-export function extractHeadings(markdown: string): Heading[] {
-  const slug = createSlugger()
-  const out: Heading[] = []
-  let fence: string | null = null
-  const lines = markdown.split('\n')
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]
-    const f = /^\s{0,3}(`{3,}|~{3,})/.exec(line)
-    if (f) {
-      if (!fence) fence = f[1][0]
-      else if (f[1][0] === fence) fence = null
-      continue
-    }
-    if (fence) continue
-    const m = /^\s{0,3}(#{1,6})\s+(.+)$/.exec(line)
-    if (!m) continue
-    const text = headingText(m[2])
-    out.push({ id: slug(text), text, depth: m[1].length, line: i + 1 })
-  }
-  return out
-}
-
+export type { DocItem, Heading } from './docText'
+export { slugify, createSlugger, extractHeadings } from './docText'
+import type { DocItem, Heading } from './docText'
+import { extractHeadings } from './docText'
 
 function NavGroups({ nav, activeSlug }: { nav: NavGroup[]; activeSlug: string }) {
   return (
@@ -115,15 +61,13 @@ function NavGroups({ nav, activeSlug }: { nav: NavGroup[]; activeSlug: string })
 /**
  * Full-screen docs shell (SiteChrome renders no site nav or footer under /docs):
  * a fixed sidebar with brand and grouped pages, a sticky glass bar with the
- * centred search and the reader's account, the article column, and an "On this page" rail.
+ * Docs breadcrumb, search and the reader's account, the article column, and an "On this page" rail.
  */
 export default function DocsLayout({
   children,
   docs,
   activeSlug,
   content = '',
-  index,
-  version,
   toc: tocItems,
 }: {
   children: React.ReactNode
@@ -132,8 +76,6 @@ export default function DocsLayout({
   activeSlug: string
   /** Raw markdown of the current doc; used for the "On this page" list and copy page. */
   content?: string
-  index: SearchEntry[]
-  version: string
   /** Rail items for pages without markdown (the docs home); defaults to the content's h2/h3. */
   toc?: Heading[]
 }) {
@@ -146,46 +88,116 @@ export default function DocsLayout({
   const toc = tocItems ?? extractHeadings(content).filter((h) => h.depth === 2 || h.depth === 3)
   const label = activeSlug ? docGroup(activeSlug) : 'Start here'
   const title = activeSlug ? titleOf(activeSlug) : 'Rayu Code documentation'
+  /**
+   * The current path, derived from the route instead of `usePathname()`. This is a
+   * SERVER component, so it cannot call that hook, and it does not need to: the
+   * only routes that render this layout are `/docs` and `/docs/<slug>`. That makes
+   * "Docs" the current item and every other marketing link not-current, which is
+   * exactly what `isNavActive` would compute on the client.
+   */
+  const atPath = activeSlug ? `/docs/${activeSlug}` : '/docs'
 
   return (
     <div className={s.app}>
       <aside className={s.sidebar} aria-label="Documentation">
-        <div className={s.sideTop}>
-          <Link href="/?stay=1" className={s.brand} aria-label="Rayu Code home">
-            <Image src="/rayu-fox.png" width={28} height={28} alt="" priority />
-            <span className={s.brandText}>Rayu Code<small>Docs · {version}</small></span>
-          </Link>
-        </div>
         <nav className={s.sideNav} aria-label="Docs pages" data-docs-sidenav>
           <NavGroups nav={nav} activeSlug={activeSlug} />
         </nav>
         <SidebarFocus slug={activeSlug} />
         <div className={s.sideFoot}>
           <div className={s.sideLinks}>
-            <Link href="/?stay=1">Home</Link><Link href="/plans">Pricing</Link><Link href="/changelog">Changelog</Link>
+            <Link href="/?stay=1">Home</Link><Link href="/changelog">Changelog</Link>
           </div>
+          {/* The marketing links, re-hosted here for the widths where the pill
+              cannot hold them (<=1240). Hidden above that, where the pill shows
+              them, so the same four links never appear twice on one screen. This
+              is what keeps `/plans` and `/about` reachable at 960-1240, where the
+              sidebar is still visible but the pill's row is too narrow. */}
+          <nav className={s.sideSiteLinks} aria-label="Main">
+            {SITE_NAV.map((n) => (
+              <Link key={n.label} href={n.href} aria-current={isNavActive(atPath, n.href) ? 'page' : undefined}>
+                {n.label}
+              </Link>
+            ))}
+          </nav>
           <div className={s.sideRow}><span>Theme</span><ThemeSwitch /></div>
           <Link href="/download" className={`hbtn hbtn-primary ${s.sideCta}`}>Install Rayu</Link>
         </div>
       </aside>
 
       <div className={s.body}>
-        <header className={s.topbar}>
-          <details className={s.mobileNav} key={activeSlug}>
-            <summary>
-              <span className={s.mobileTitle}>{title}</span>
-              <ChevronDown size={16} strokeWidth={1.75} className={s.chev} aria-hidden="true" />
-            </summary>
-            <div className={s.mobileSheet}>
-              <nav aria-label="Docs pages">
-                <NavGroups nav={nav} activeSlug={activeSlug} />
+        <DocsPill>
+          {/* The brand lives in the pill, over the sidebar column, so the logo
+              and the rail hairline read as one continuous top edge. */}
+          <div className={s.brandCell}>
+            <Link href="/?stay=1" className={s.brand} aria-label="Rayu Code home">
+              {/* 28x28, the same intrinsic size the dashboard's mark uses: the CSS
+                  sizes the rendered logo to 28px, and leaving the props at 24 would
+                  put a 24x24 intrinsic box behind a 28px paint for no reason. */}
+              <Image src="/rayu-fox.png" width={28} height={28} alt="" priority />
+              <span className={s.brandText}>Rayu Code</span>
+            </Link>
+          </div>
+          <div className={s.pillTrack}>
+            <div className={s.topInner}>
+              <div className={s.topLead}>
+                <details className={s.mobileNav} key={activeSlug}>
+                  <summary>
+                    <span className={s.mobileTitle}>{activeSlug ? title : 'Documentation'}</span>
+                    <ChevronDown size={16} strokeWidth={1.75} className={s.chev} aria-hidden="true" />
+                  </summary>
+                  <div className={s.mobileSheet}>
+                    <nav aria-label="Docs pages">
+                      <NavGroups nav={nav} activeSlug={activeSlug} />
+                    </nav>
+                    {/* Below 960 the sidebar is gone, so this sheet is the only
+                        nav left and it has to carry the four marketing links too —
+                        otherwise `/plans` and `/about` would be unreachable on a
+                        phone, which is a real navigation loss, not a cosmetic one. */}
+                    <div className={s.mobileSite}>
+                      {SITE_NAV.map((n) => (
+                        <Link key={n.label} href={n.href} aria-current={isNavActive(atPath, n.href) ? 'page' : undefined}>
+                          {n.label}
+                        </Link>
+                      ))}
+                    </div>
+                    <div className={s.mobileTheme}><span>Theme</span><ThemeSwitch /></div>
+                  </div>
+                </details>
+                <div className={s.topSearch}><DocsSearch /></div>
+              </div>
+              {/* The same four links the marketing/dashboard bar renders, from the
+                  same list (`lib/siteNav`) so the bars cannot drift, and with the
+                  same `margin: 0 auto` centring. It sits BETWEEN the search and the
+                  tools cluster so both of those stay `flex: none` and the nav's auto
+                  margins get real free space to split — see the CSS note.
+
+                  `aria-current` uses a pathname derived from the route rather than
+                  `usePathname`, because this is a server component; on every route
+                  that renders this pill the path is `/docs` or `/docs/<slug>`, so
+                  "Docs" is current and the anchor link never is. */}
+              <nav className={s.pillNav} aria-label="Main">
+                {SITE_NAV.map((n) => (
+                  <Link
+                    key={n.label}
+                    href={n.href}
+                    aria-current={isNavActive(atPath, n.href) ? 'page' : undefined}
+                  >
+                    {n.label}
+                  </Link>
+                ))}
               </nav>
-              <div className={s.mobileTheme}><span>Theme</span><ThemeSwitch /></div>
+              <div className={s.topTools}>
+                {/* Order matches the marketing pill: theme toggle, then the
+                    account control. No vertical rule between them — the docs
+                    bar was asked to drop it, and the 1px hairline was reading
+                    as a stray mark against the glass rather than a separator. */}
+                <PillThemeToggle />
+                <DocsAccount />
+              </div>
             </div>
-          </details>
-          <div className={s.topSearch}><DocsSearch index={index} /></div>
-          <DocsAccount />
-        </header>
+          </div>
+        </DocsPill>
 
         <div className={s.columns}>
           <main className={s.article} data-docs-article>

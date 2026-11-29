@@ -1,6 +1,16 @@
 'use client'
 
+/**
+ * The ABA KHQR card, shown while a QR payment is pending.
+ *
+ * The teal header, red KHQR strip and white QR body are the bank's own payment
+ * branding, so they keep their brand colors (a QR also has to sit on white to
+ * scan in dark mode). Everything around them (type, spacing, buttons, radii)
+ * uses the console tokens like the rest of the customer UI.
+ */
+import { useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
+import { Copy } from 'lucide-react'
 
 interface KhqrCardProps {
   /** Merchant / receiver name */
@@ -22,6 +32,8 @@ interface KhqrCardProps {
   status?: 'pending' | 'paid' | 'failed'
 }
 
+const BAND = '#0a5c6e'
+
 export default function KhqrCard({
   merchant,
   amount,
@@ -34,191 +46,80 @@ export default function KhqrCard({
   onRetry,
   status = 'pending',
 }: KhqrCardProps) {
+  const [copied, setCopied] = useState(false)
+
+  async function copyAmount() {
+    try {
+      await navigator.clipboard.writeText(amount)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1500)
+    } catch {
+      // Clipboard is unavailable (insecure context); the amount stays readable.
+    }
+  }
+
   return (
-    <div style={{ maxWidth: 380, margin: '0 auto' }}>
-      {/* Top dark header bar */}
-      <div
-        style={{
-          background: '#0a5c6e',
-          padding: '16px 20px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          borderTopLeftRadius: 12,
-          borderTopRightRadius: 12,
-        }}
-      >
-        <span
-          style={{
-            fontFamily: 'Inter, sans-serif',
-            fontWeight: 700,
-            fontSize: '0.9rem',
-            letterSpacing: '0.08em',
-            color: '#ffffff',
-            textTransform: 'uppercase',
-          }}
-        >
+    <div className="mx-auto w-full max-w-[380px] overflow-hidden rounded-lg border border-[var(--hairline)]">
+      {/* Top brand header bar */}
+      <div className="flex items-center justify-between px-5 py-4" style={{ background: BAND }}>
+        <span className="font-sans text-[0.9rem] font-bold uppercase tracking-[0.08em] text-white">
           {bankName}
         </span>
-        <span
-          style={{
-            fontFamily: 'Inter, sans-serif',
-            fontSize: '0.75rem',
-            color: 'rgba(255,255,255,0.7)',
-          }}
-        >
-          KHQR Payment
-        </span>
+        <span className="font-sans text-[0.75rem] text-white/70">KHQR Payment</span>
       </div>
 
-      {/* Red label */}
-      <div
-        style={{
-          background: '#e31c25',
-          padding: '10px 20px',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-        }}
-      >
-        <span
-          style={{
-            fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
-            fontWeight: 700,
-            fontSize: '0.95rem',
-            color: '#ffffff',
-            letterSpacing: '0.06em',
-            textTransform: 'uppercase',
-          }}
-        >
+      {/* Red label strip */}
+      <div className="flex items-center gap-2 bg-[#e31c25] px-5 py-2.5">
+        <span className="font-mono text-[0.95rem] font-bold uppercase tracking-[0.06em] text-white">
           KHQR
         </span>
       </div>
 
-      {/* White card body */}
-      <div
-        style={{
-          background: '#ffffff',
-          padding: '28px 24px',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-        }}
-      >
-        {/* Merchant name */}
-        <div
-          style={{
-            fontFamily: 'Inter, sans-serif',
-            fontSize: '1rem',
-            fontWeight: 600,
-            color: '#1a1a2e',
-            textTransform: 'uppercase',
-            letterSpacing: '0.04em',
-            marginBottom: 20,
-          }}
-        >
+      {/* White card body. White is deliberate: a QR must scan in dark mode too. */}
+      <div className="flex flex-col items-center bg-white px-6 py-7">
+        <div className="mb-5 text-center font-sans text-base font-semibold uppercase tracking-[0.04em] text-[#1a1a2e]">
           {merchant}
         </div>
 
-        {/* Dashed line */}
-        <div
-          style={{
-            width: '100%',
-            borderBottom: '1px dashed #c0c0c0',
-            marginBottom: 20,
-          }}
-        />
+        <div className="mb-5 w-full border-b border-dashed border-[#c0c0c0]" />
 
-        {/* QR Code */}
-        <div
-          style={{
-            padding: '16px',
-            background: '#ffffff',
-            border: '1px solid #e5e5e5',
-            borderRadius: 8,
-            marginBottom: 20,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
+        <div className="mb-5 flex items-center justify-center rounded-lg border border-[#e5e5e5] bg-white p-4">
           <QRCodeSVG value={qrValue} size={qrSize} />
         </div>
 
-        {/* Dashed line */}
-        <div
-          style={{
-            width: '100%',
-            borderBottom: '1px dashed #c0c0c0',
-            marginBottom: 20,
-          }}
-        />
+        <div className="mb-5 w-full border-b border-dashed border-[#c0c0c0]" />
 
-        {/* Amount */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            fontFamily: 'DM Mono, monospace',
-            fontSize: '1.1rem',
-            fontWeight: 500,
-            color: '#1a1a2e',
-          }}
-        >
-          <span style={{ fontSize: '0.85rem' }}>$</span>
-          <span>{amount}</span>
-          <span style={{ fontSize: '0.85rem' }}>{currency}</span>
+        <div className="flex items-center gap-2 font-mono text-[1.1rem] font-medium text-[#1a1a2e]">
+          <span className="text-[0.85rem]">$</span>
+          <span className="tabular-nums">{amount}</span>
+          <span className="text-[0.85rem]">{currency}</span>
+          <button
+            type="button"
+            onClick={() => void copyAmount()}
+            aria-label="Copy amount"
+            className="ml-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] border border-[#ddd] bg-[#f8f8f8] px-3 text-[13px] font-medium text-[#555] transition-colors hover:bg-[#eee]"
+          >
+            <Copy size={14} aria-hidden="true" />
+            <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
+          </button>
         </div>
 
-        {/* Account number */}
         {accountNumber && (
-          <div
-            style={{
-              marginTop: 12,
-              fontFamily: 'DM Mono, monospace',
-              fontSize: '0.82rem',
-              color: '#555',
-            }}
-          >
-            Account: {accountNumber}
-          </div>
+          <div className="mt-3 font-mono text-[0.82rem] text-[#555]">Account: {accountNumber}</div>
         )}
 
         {/* Status / actions */}
-        <div style={{ marginTop: 22, width: '100%' }}>
+        <div className="mt-5 w-full">
           {status === 'pending' && (
             <>
-              <p
-                style={{
-                  textAlign: 'center',
-                  fontSize: '0.85rem',
-                  color: '#888',
-                  marginBottom: 14,
-                }}
-              >
+              <p className="mb-3.5 hidden text-center text-[13px] leading-[1.5] text-[#888] sm:block">
                 Waiting for payment confirmation...
               </p>
               {onCancel && (
                 <button
+                  type="button"
                   onClick={onCancel}
-                  style={{
-                    width: '100%',
-                    padding: '10px',
-                    border: '1px solid #ddd',
-                    borderRadius: 6,
-                    background: '#f8f8f8',
-                    color: '#555',
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = '#eee'
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = '#f8f8f8'
-                  }}
+                  className="inline-flex h-9 w-full items-center justify-center rounded-[10px] border border-[#ddd] bg-[#f8f8f8] px-3.5 text-[13px] font-medium text-[#555] transition-colors hover:bg-[#eee]"
                 >
                   Cancel
                 </button>
@@ -227,33 +128,18 @@ export default function KhqrCard({
           )}
 
           {status === 'paid' && (
-            <div style={{ textAlign: 'center' }}>
-              <div
-                style={{
-                  fontSize: '1.2rem',
-                  fontWeight: 700,
-                  color: '#27c93f',
-                  marginBottom: 8,
-                }}
-              >
-                Payment Confirmed
+            <div className="text-center">
+              <div className="mb-2 text-[1.2rem] font-bold text-[var(--primary-text)]">
+                Payment confirmed
               </div>
-              <p style={{ fontSize: '0.85rem', color: '#666', marginBottom: 14 }}>
+              <p className="mb-3.5 hidden text-[13px] leading-[1.5] text-[#666] sm:block">
                 Thank you for your payment.
               </p>
               {onRetry && (
                 <button
+                  type="button"
                   onClick={onRetry}
-                  style={{
-                    padding: '10px 24px',
-                    border: 'none',
-                    borderRadius: 6,
-                    background: '#27c93f',
-                    color: '#fff',
-                    fontSize: '0.9rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
+                  className="inline-flex h-9 items-center justify-center rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
                 >
                   Done
                 </button>
@@ -262,35 +148,20 @@ export default function KhqrCard({
           )}
 
           {status === 'failed' && (
-            <div style={{ textAlign: 'center' }}>
-              <div
-                style={{
-                  fontSize: '1.1rem',
-                  fontWeight: 600,
-                  color: '#e31c25',
-                  marginBottom: 8,
-                }}
-              >
-                Payment Failed
+            <div className="text-center">
+              <div className="mb-2 text-[1.1rem] font-semibold text-[var(--danger)]">
+                Payment failed
               </div>
-              <p style={{ fontSize: '0.85rem', color: '#666', marginBottom: 14 }}>
+              <p className="mb-3.5 hidden text-[13px] leading-[1.5] text-[#666] sm:block">
                 Something went wrong. Please try again.
               </p>
               {onRetry && (
                 <button
+                  type="button"
                   onClick={onRetry}
-                  style={{
-                    padding: '10px 24px',
-                    border: 'none',
-                    borderRadius: 6,
-                    background: '#e31c25',
-                    color: '#fff',
-                    fontSize: '0.9rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
+                  className="inline-flex h-9 items-center justify-center rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
                 >
-                  Try Again
+                  Try again
                 </button>
               )}
             </div>
@@ -298,34 +169,15 @@ export default function KhqrCard({
         </div>
       </div>
 
-      {/* Bottom dark footer */}
+      {/* Bottom brand footer */}
       <div
-        style={{
-          background: '#0a5c6e',
-          padding: '12px 20px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          borderBottomLeftRadius: 12,
-          borderBottomRightRadius: 12,
-        }}
+        className="flex items-center justify-center gap-2 px-5 py-3"
+        style={{ background: BAND }}
       >
-        <span
-          style={{
-            fontFamily: 'Inter, sans-serif',
-            fontWeight: 700,
-            fontSize: '0.8rem',
-            letterSpacing: '0.1em',
-            color: '#ffffff',
-            textTransform: 'uppercase',
-          }}
-        >
+        <span className="font-sans text-[0.8rem] font-bold uppercase tracking-[0.1em] text-white">
           {bankName}
         </span>
-        <span style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.75rem' }}>
-          SECURE PAYMENT
-        </span>
+        <span className="font-sans text-[0.75rem] text-white/50">SECURE PAYMENT</span>
       </div>
     </div>
   )

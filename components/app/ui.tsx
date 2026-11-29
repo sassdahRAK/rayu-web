@@ -17,19 +17,29 @@ export function PageHeader({
   title,
   description,
   actions,
+  eyebrow,
 }: {
   title: ReactNode
   description?: ReactNode
   actions?: ReactNode
+  /** Optional 10px mono overline that mirrors the console breadcrumb. */
+  eyebrow?: ReactNode
 }) {
   return (
-    <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
+    <header className="mb-7 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
-        <h1 className="font-display text-2xl font-bold leading-8 tracking-[-0.02em] text-[var(--ink-strong)]">
+        {eyebrow ? (
+          <div className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+            {eyebrow}
+          </div>
+        ) : null}
+        <h1 className="font-display text-[22px] font-semibold leading-7 tracking-[-0.022em] text-[var(--ink-strong)]">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-[var(--body)]">{description}</p>
+          <p className="mt-1.5 max-w-2xl text-[13.5px] leading-[1.55] text-[var(--body)]">
+            {description}
+          </p>
         ) : null}
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
@@ -44,14 +54,14 @@ export function Surface({
 }: {
   children: ReactNode
   className?: string
-  /** 24px interior padding (DESIGN.md card chrome); off for dense tables. */
+  /** Card padding: 16px on phones, 20px from sm up. Off for dense tables. */
   padded?: boolean
 }) {
   return (
     <section
       className={cn(
-        'rc-card-shadow rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)]',
-        padded && 'p-6',
+        'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)]',
+        padded && 'p-4 sm:p-5',
         className,
       )}
     >
@@ -83,14 +93,19 @@ export function Stat({
   tone?: Tone
 }) {
   return (
-    <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5">
-      <div className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--mute)]">
+    <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4">
+      <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
         {label}
       </div>
-      <div className={cn('mt-2 font-mono text-2xl font-semibold leading-8', STAT_TONE_TEXT[tone])}>
+      <div
+        className={cn(
+          'mt-2 font-mono text-[20px] font-semibold leading-6 tabular-nums',
+          STAT_TONE_TEXT[tone],
+        )}
+      >
         {value}
       </div>
-      {hint ? <div className="mt-1 text-xs leading-5 text-[var(--mute)]">{hint}</div> : null}
+      {hint ? <div className="mt-1 text-[11.5px] leading-4 text-[var(--mute)]">{hint}</div> : null}
     </div>
   )
 }
@@ -142,7 +157,7 @@ export function Pill({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 font-mono text-xs font-medium',
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium',
         s.wrap,
       )}
     >
@@ -158,23 +173,35 @@ export function Pill({
  * Hairline data table. `head` is the column-header row; `children` are the
  * `<tr>` body rows. The wrapper scrolls horizontally on narrow screens.
  */
-export function DataTable({ head, children }: { head: ReactNode[]; children: ReactNode }) {
+export function DataTable({
+  head,
+  columnClass,
+  children,
+}: {
+  head: ReactNode[]
+  /** Optional per-column class for the header cell, e.g. `hidden sm:table-cell`. */
+  columnClass?: (string | undefined)[]
+  children: ReactNode
+}) {
   return (
     <div className="w-full overflow-x-auto rounded-lg border border-[var(--hairline)]">
-      <table className="m-0 w-full border-none bg-transparent text-sm">
+      <table className="m-0 w-full border-none bg-transparent text-[13px]">
         <thead>
           <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
             {head.map((col, i) => (
               <th
                 key={i}
-                className="border-none bg-transparent px-4 py-3 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mute)]"
+                className={cn(
+                  'border-none bg-transparent px-3.5 py-2.5 text-left font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]',
+                  columnClass?.[i],
+                )}
               >
                 {col}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody className="[&_tr]:border-b [&_tr]:border-[var(--hairline)] [&_tr:last-child]:border-b-0 [&_td]:border-none [&_td]:bg-transparent [&_td]:px-4 [&_td]:py-3 [&_td]:text-[color:var(--body)]">
+        <tbody className="[&_tr]:border-b [&_tr]:border-[var(--hairline)] [&_tr:last-child]:border-b-0 [&_td]:border-none [&_td]:bg-transparent [&_td]:px-3.5 [&_td]:py-2.5 [&_td]:text-[13px] [&_td]:text-[color:var(--body)]">
           {children}
         </tbody>
       </table>
@@ -194,10 +221,10 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[var(--hairline)] px-6 py-14 text-center">
-      <div className="text-sm font-semibold text-[var(--ink)]">{title}</div>
+    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[var(--hairline)] px-6 py-10 text-center">
+      <div className="text-[13.5px] font-medium text-[var(--ink)]">{title}</div>
       {description ? (
-        <p className="mt-1.5 max-w-md text-sm leading-6 text-[var(--mute)]">{description}</p>
+        <p className="mt-1.5 max-w-md text-[13px] leading-[1.5] text-[var(--mute)]">{description}</p>
       ) : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
@@ -213,7 +240,7 @@ export function Skeleton({
 }: {
   /** Height in px. */
   h?: number
-  /** Width — number (px) or any CSS width, e.g. '60%'. */
+  /** Width as a number (px) or any CSS width, e.g. '60%'. */
   w?: number | string
   className?: string
 }) {
@@ -238,7 +265,7 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
     'bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] disabled:hover:bg-[var(--primary)]',
   // DESIGN.md button-outline: hairline border on the canvas.
   outline:
-    'border border-[var(--hairline)] bg-[var(--canvas)] text-[var(--ink)] hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]',
+    'border border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--ink)] hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]',
   // DESIGN.md button-ghost-green: borderless green label.
   ghost: 'bg-transparent text-[var(--primary-text)] hover:bg-[var(--primary-tint)]',
   // Destructive action, kept in the hairline language (tinted, not glowing).
@@ -247,8 +274,8 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
 }
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: 'h-8 gap-1.5 px-3 text-xs',
-  md: 'h-10 gap-2 px-4 text-sm',
+  sm: 'h-8 gap-1.5 px-3 text-[12px]',
+  md: 'h-9 gap-2 px-3.5 text-[13px]',
 }
 
 export function Button({
@@ -265,7 +292,7 @@ export function Button({
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center whitespace-nowrap rounded-md font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+        'inline-flex items-center justify-center whitespace-nowrap rounded-[10px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
         BUTTON_VARIANTS[variant],
         BUTTON_SIZES[size],
         className,
@@ -377,14 +404,14 @@ function toDate(value: string | number | Date | null | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-/** "Oct 28, 2026" — or an em dash for null/invalid input. */
+/** "Oct 28, 2026", or "None" for null or invalid input. */
 export function fmtDate(value: string | number | Date | null | undefined): string {
   const d = toDate(value)
-  return d ? DAY.format(d) : '—'
+  return d ? DAY.format(d) : 'None'
 }
 
-/** "Oct 28, 2026, 3:04 PM" — or an em dash for null/invalid input. */
+/** "Oct 28, 2026, 3:04 PM", or "None" for null or invalid input. */
 export function fmtDateTime(value: string | number | Date | null | undefined): string {
   const d = toDate(value)
-  return d ? DATETIME.format(d) : '—'
+  return d ? DATETIME.format(d) : 'None'
 }

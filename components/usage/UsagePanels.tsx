@@ -15,6 +15,13 @@ import type {
 import { authMethodLabel, productLabel } from '@/lib/gatewayAttribution'
 import { CheckCircle2, XCircle } from 'lucide-react'
 
+/** One panel header: overline label plus an optional right-hand hint. */
+const OVERLINE =
+  'font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]'
+const PANEL = 'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
+const PANEL_HEAD =
+  'mb-3 flex items-center justify-between gap-2 border-b border-[var(--hairline)] pb-2'
+
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
 const int = (n: number) => n.toLocaleString()
 /** Compact token counts: a dashboard showing "12,481,203" teaches nothing. */
@@ -37,21 +44,24 @@ export function UsageTotals({ summary }: { summary: UsageSummaryV2 }) {
       value: `${cacheRate.toFixed(0)}%`,
       hint: `${compact(summary.cachedReadTokens)} cached tokens`,
     },
-    { label: 'Avg latency', value: summary.avgLatencyMs != null ? `${int(summary.avgLatencyMs)} ms` : '—' },
+    { label: 'Average latency', value: summary.avgLatencyMs != null ? `${int(summary.avgLatencyMs)} ms` : 'None' },
   ]
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
       {cards.map((c) => (
-        <div
-          key={c.label}
-          className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 "
-        >
-          <p className="text-[11px] font-mono uppercase tracking-wider text-[var(--mute)] m-0">{c.label}</p>
-          <p className={`mt-1.5 text-2xl font-bold font-mono tabular-nums m-0 ${c.accent ? 'text-[var(--primary-text)]' : 'text-[var(--ink-strong)]'}`}>
+        <div key={c.label} className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4">
+          <p className={`m-0 ${OVERLINE}`}>{c.label}</p>
+          <p
+            className={`m-0 mt-2 font-mono text-[20px] font-semibold leading-6 tabular-nums ${
+              c.accent ? 'text-[var(--primary-text)]' : 'text-[var(--ink-strong)]'
+            }`}
+          >
             {c.value}
           </p>
-          {c.hint && <p className="mt-1 text-xs text-[var(--mute)] font-sans m-0">{c.hint}</p>}
+          {c.hint && (
+            <p className="m-0 mt-1 text-[11.5px] leading-4 text-[var(--mute)]">{c.hint}</p>
+          )}
         </div>
       ))}
     </div>
@@ -62,10 +72,10 @@ export function UsageTotals({ summary }: { summary: UsageSummaryV2 }) {
 export function DailyCreditsChart({ series }: { series: DailyPointV2[] }) {
   const data = series.map((p) => ({ label: p.day.slice(5), value: p.credits }))
   return (
-    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 ">
-      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--hairline)]">
-        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ink-strong)] m-0">Credits per day</h3>
-        <span className="text-[11px] font-mono text-[var(--mute)]">Compute consumed</span>
+    <section className={PANEL}>
+      <div className={PANEL_HEAD}>
+        <h3 className={`m-0 ${OVERLINE}`}>Credits per day</h3>
+        <span className="font-mono text-[11px] text-[var(--mute)]">Credits used</span>
       </div>
       <div>
         <BarChart data={data} valueFormat={fmt} color="var(--primary)" />
@@ -74,14 +84,14 @@ export function DailyCreditsChart({ series }: { series: DailyPointV2[] }) {
   )
 }
 
-/** Requests per day, as a trend rather than bars — volume reads better as a line. */
+/** Requests per day, as a trend rather than bars, because volume reads better as a line. */
 export function DailyRequestsChart({ series }: { series: DailyPointV2[] }) {
   const data = series.map((p) => ({ label: p.day.slice(5), value: p.requests }))
   return (
-    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 ">
-      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--hairline)]">
-        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ink-strong)] m-0">Requests per day</h3>
-        <span className="text-[11px] font-mono text-[var(--mute)]">Inference volume</span>
+    <section className={PANEL}>
+      <div className={PANEL_HEAD}>
+        <h3 className={`m-0 ${OVERLINE}`}>Requests per day</h3>
+        <span className="font-mono text-[11px] text-[var(--mute)]">Requests</span>
       </div>
       <div>
         <LineChart data={data} color="var(--primary-text)" />
@@ -96,25 +106,27 @@ export function DailyRequestsChart({ series }: { series: DailyPointV2[] }) {
 export function SubscriptionVsPaygChart({ summary }: { summary: UsageSummaryV2 }) {
   const slices: Slice[] = [
     { label: 'Plan credits', value: summary.subscriptionCredits, color: 'var(--primary)' },
-    { label: 'Pay-as-you-go', value: summary.paygCredits, color: 'var(--warn)' },
+    { label: 'Pay as you go', value: summary.paygCredits, color: 'var(--warn)' },
     ...(summary.teamPoolCredits > 0
-      ? [{ label: 'Team pool', value: summary.teamPoolCredits, color: '#9b8cff' }]
+      ? [{ label: 'Team pool', value: summary.teamPoolCredits, color: 'var(--primary-soft)' }]
       : []),
   ]
   const total = slices.reduce((s, d) => s + d.value, 0)
 
   return (
-    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 ">
-      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--hairline)]">
-        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ink-strong)] m-0">Credit Source Split</h3>
-        <span className="text-[11px] font-mono text-[var(--mute)]">Plan vs Top-Up</span>
+    <section className={PANEL}>
+      <div className={PANEL_HEAD}>
+        <h3 className={`m-0 ${OVERLINE}`}>Credits by source</h3>
+        <span className="font-mono text-[11px] text-[var(--mute)]">Plan and top up</span>
       </div>
       {total === 0 ? (
-        <p className="mt-3 text-sm text-[var(--mute)] font-mono">No usage recorded in this period yet.</p>
+        <p className="mt-3 text-[13px] leading-[1.5] text-[var(--mute)]">
+          No usage recorded in this period yet.
+        </p>
       ) : (
         <div className="mt-3 flex flex-wrap items-center gap-6">
           <Donut data={slices} size={150} />
-          <ul className="space-y-1.5 text-sm list-none p-0 m-0">
+          <ul className="m-0 list-none space-y-1.5 p-0 text-[13px]">
             {slices.map((s) => (
               <li key={s.label} className="flex items-center gap-2">
                 <span
@@ -122,9 +134,11 @@ export function SubscriptionVsPaygChart({ summary }: { summary: UsageSummaryV2 }
                   className="inline-block h-2.5 w-2.5 rounded-sm"
                   style={{ background: s.color }}
                 />
-                <span className="text-[var(--body)] font-sans">{s.label}:</span>
-                <span className="font-mono text-[var(--ink-strong)] font-semibold">{fmt(s.value)} cr</span>
-                <span className="text-[var(--mute)] font-mono text-xs">
+                <span className="text-[var(--body)]">{s.label}:</span>
+                <span className="font-mono font-semibold tabular-nums text-[var(--ink-strong)]">
+                  {fmt(s.value)} cr
+                </span>
+                <span className="font-mono text-[11px] text-[var(--mute)]">
                   ({((s.value / total) * 100).toFixed(0)}%)
                 </span>
               </li>
@@ -147,14 +161,14 @@ export function BreakdownPanel({
 }) {
   const data = rows.slice(0, 10).map((r) => ({ label: r.key, value: r.credits }))
   return (
-    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 ">
-      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--hairline)]">
-        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ink-strong)] m-0">{title}</h3>
-        <span className="text-[11px] font-mono text-[var(--mute)]">Top consumption</span>
+    <section className={PANEL}>
+      <div className={PANEL_HEAD}>
+        <h3 className={`m-0 ${OVERLINE}`}>{title}</h3>
+        <span className="font-mono text-[11px] text-[var(--mute)]">Most used</span>
       </div>
       <div className="mt-2">
         {data.length === 0 ? (
-          <p className="text-sm text-[var(--mute)] font-mono">{emptyLabel}</p>
+          <p className="text-[13px] leading-[1.5] text-[var(--mute)]">{emptyLabel}</p>
         ) : (
           <HBar data={data} valueFormat={fmt} color="var(--primary-text)" />
         )}
@@ -163,26 +177,29 @@ export function BreakdownPanel({
   )
 }
 
+const TH =
+  'px-3 py-2.5 text-left font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]'
+
 export function ApiKeyUsagePanel({ rows }: { rows: ApiKeyUsageRow[] }) {
   return (
-    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 ">
-      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--hairline)]">
-        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ink-strong)] m-0">Usage by API Key</h3>
-        <span className="text-[11px] font-mono text-[var(--mute)]">Active secrets</span>
+    <section className={PANEL}>
+      <div className={PANEL_HEAD}>
+        <h3 className={`m-0 ${OVERLINE}`}>Usage by API key</h3>
+        <span className="font-mono text-[11px] text-[var(--mute)]">Active keys</span>
       </div>
       {rows.length === 0 ? (
-        <p className="mt-3 text-sm text-[var(--mute)] font-mono">
+        <p className="mt-3 text-[13px] leading-[1.5] text-[var(--mute)]">
           No API key traffic yet. Keys you create appear here once invoked.
         </p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="mt-2 w-full text-left text-sm border-collapse">
+          <table className="mt-2 w-full border-collapse text-left text-[13px]">
             <thead>
               <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
-                <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">Key</th>
-                <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">Requests</th>
-                <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">Credits</th>
-                <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">Status</th>
+                <th className={TH}>Key</th>
+                <th className={`${TH} text-right`}>Requests</th>
+                <th className={`${TH} text-right`}>Credits</th>
+                <th className={TH}>Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--hairline)]">
@@ -190,21 +207,25 @@ export function ApiKeyUsagePanel({ rows }: { rows: ApiKeyUsageRow[] }) {
                 const isActive = r.status === 'active'
                 const isDeleted = r.status === 'deleted'
                 return (
-                  <tr key={r.apiKeyId} className="hover:bg-[var(--canvas-3)] transition-colors">
-                    <td className="py-2.5 px-3 font-mono text-xs text-[var(--ink)]">{r.name}</td>
-                    <td className="py-2.5 px-3 text-right font-mono text-[var(--ink)] tabular-nums text-xs">{int(r.requests)}</td>
-                    <td className="py-2.5 px-3 text-right font-mono text-[var(--primary-text)] tabular-nums text-xs font-semibold">{fmt(r.credits)}</td>
-                    <td className="py-2.5 px-3">
+                  <tr key={r.apiKeyId} className="transition-colors hover:bg-[var(--canvas-3)]">
+                    <td className="px-3 py-2.5 font-mono text-xs text-[var(--ink)]">{r.name}</td>
+                    <td className="px-3 py-2.5 text-right font-mono text-xs tabular-nums text-[var(--ink)]">
+                      {int(r.requests)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-mono text-xs font-semibold tabular-nums text-[var(--primary-text)]">
+                      {fmt(r.credits)}
+                    </td>
+                    <td className="px-3 py-2.5">
                       <span
-                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono font-medium border ${
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 font-mono text-[11px] font-medium capitalize ${
                           isActive
-                            ? 'bg-[rgba(0,255,136,0.1)] text-[var(--primary-text)] border-[rgba(0,255,136,0.25)]'
+                            ? 'border-[var(--primary-line)] bg-[var(--primary-tint)] text-[var(--primary-text)]'
                             : isDeleted
-                            ? 'bg-[var(--canvas-3)] text-[var(--mute)] border-[var(--hairline)]'
-                            : 'bg-[rgba(255,189,46,0.1)] text-[#ffbd2e] border-[rgba(255,189,46,0.25)]'
+                              ? 'border-[var(--hairline)] bg-[var(--canvas-3)] text-[var(--mute)]'
+                              : 'border-[var(--warn-line)] bg-[var(--warn-tint)] text-[var(--warn)]'
                         }`}
                       >
-                        <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
                         {r.status}
                       </span>
                     </td>
@@ -225,28 +246,35 @@ export function ProductUsagePanel({ summary }: { summary: GatewayProductSummary 
     value: row.requests,
   }))
   return (
-    <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 ">
-      <div className="flex items-center justify-between gap-2 mb-3 pb-2 border-b border-[var(--hairline)]">
-        <h3 className="text-xs font-mono uppercase tracking-wider font-semibold text-[var(--ink-strong)] m-0">Usage by Rayu Product</h3>
-        <span className="text-[11px] font-mono text-[var(--mute)]">
+    <section className={PANEL}>
+      <div className={PANEL_HEAD}>
+        <h3 className={`m-0 ${OVERLINE}`}>Usage by product</h3>
+        <span className="font-mono text-[11px] text-[var(--mute)]">
           {summary.mostUsedProduct
             ? `Most used: ${productLabel(summary.mostUsedProduct.product)}`
             : 'No gateway requests'}
         </span>
       </div>
       {requestData.length === 0 ? (
-        <p className="text-sm text-[var(--mute)] font-mono">No product-attributed requests in this period.</p>
+        <p className="text-[13px] leading-[1.5] text-[var(--mute)]">
+          No product-attributed requests in this period.
+        </p>
       ) : (
         <div className="grid gap-5 lg:grid-cols-2">
           <HBar data={requestData} valueFormat={int} color="var(--primary)" />
           <div className="space-y-2">
             {summary.combinations.map((row) => (
-              <div key={`${row.product}:${row.authMethod}:${row.routeMode}`} className="flex items-center justify-between gap-3 rounded-lg border border-[var(--hairline)] bg-[var(--canvas-3)] px-3 py-2">
+              <div
+                key={`${row.product}:${row.authMethod}:${row.routeMode}`}
+                className="flex items-center justify-between gap-3 rounded-lg border border-[var(--hairline)] bg-[var(--canvas-3)] px-3 py-2"
+              >
                 <span className="text-xs font-mono text-[var(--body)]">
                   {productLabel(row.product)} · {authMethodLabel(row.authMethod)}
                   {row.routeMode === 'byo' ? ' · BYO' : ''}
                 </span>
-                <span className="text-xs font-mono font-semibold text-[var(--ink-strong)] tabular-nums">{int(row.requests)}</span>
+                <span className="text-xs font-mono font-semibold tabular-nums text-[var(--ink-strong)]">
+                  {int(row.requests)}
+                </span>
               </div>
             ))}
           </div>
@@ -258,67 +286,89 @@ export function ProductUsagePanel({ summary }: { summary: GatewayProductSummary 
 
 /** The per-request detail table. */
 export function UsageRecordsTable({ rows }: { rows: UsageRecordRow[] }) {
-  if (rows.length === 0) return <p className="text-sm text-[var(--mute)] font-mono">No requests recorded yet.</p>
+  if (rows.length === 0)
+    return <p className="text-[13px] leading-[1.5] text-[var(--mute)]">No requests recorded yet.</p>
+  // Ten columns do not fit a phone. When, Model, Credits and Status stay; the
+  // rest reappear at sm. Both the header cell and the body cell carry the class.
+  const OPT = 'hidden sm:table-cell'
   return (
     <div className="overflow-x-auto rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)]">
-      <table className="w-full text-left text-sm border-collapse">
+      <table className="w-full border-collapse text-left text-[13px]">
         <thead>
           <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">When</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">Model</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">Product</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">Authentication</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">In</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">Out</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">Cached</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">Credits</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider text-right">Latency</th>
-            <th className="py-2.5 px-3 text-xs font-mono font-medium text-[var(--mute)] uppercase tracking-wider">Result</th>
+            <th className={TH}>When</th>
+            <th className={TH}>Model</th>
+            <th className={`${TH} ${OPT}`}>Product</th>
+            <th className={`${TH} ${OPT}`}>Auth</th>
+            <th className={`${TH} ${OPT} text-right`}>In</th>
+            <th className={`${TH} ${OPT} text-right`}>Out</th>
+            <th className={`${TH} ${OPT} text-right`}>Cached</th>
+            <th className={`${TH} text-right`}>Credits</th>
+            <th className={`${TH} ${OPT} text-right`}>Latency</th>
+            <th className={TH}>Status</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[var(--hairline)]">
           {rows.map((r) => (
-            <tr key={r.requestId} className="hover:bg-[var(--canvas-3)] transition-colors">
-              <td className="py-2.5 px-3 whitespace-nowrap text-xs font-mono text-[var(--mute)]">
+            <tr key={r.requestId} className="transition-colors hover:bg-[var(--canvas-3)]">
+              <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs text-[var(--mute)]">
                 {new Date(r.createdAt).toLocaleString()}
               </td>
-              <td className="py-2.5 px-3 text-xs">
-                <span className="font-mono text-[var(--ink-strong)] font-medium">{r.modelCode}</span>
-                <span className="ml-1.5 px-1.5 py-0.2 rounded text-[10px] font-mono bg-[var(--canvas-3)] text-[var(--mute)] border border-[var(--hairline)]">
+              <td className="px-3 py-2.5">
+                <span className="font-mono text-xs font-medium text-[var(--ink-strong)]">
+                  {r.modelCode}
+                </span>
+                <span className="ml-1.5 rounded border border-[var(--hairline)] bg-[var(--canvas-3)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--mute)]">
                   {r.providerCode === 'byo' ? 'BYO' : 'Rayu'}
                 </span>
               </td>
-              <td className="py-2.5 px-3 text-xs font-mono text-[var(--body)] whitespace-nowrap">
+              <td className={`whitespace-nowrap px-3 py-2.5 font-mono text-xs text-[var(--body)] ${OPT}`}>
                 {productLabel(r.product)}
               </td>
-              <td className="py-2.5 px-3 text-xs font-mono text-[var(--mute)] whitespace-nowrap">
-                {authMethodLabel(r.authMethod)}{r.routeMode === 'byo' ? ' · BYO' : ''}
+              <td className={`whitespace-nowrap px-3 py-2.5 font-mono text-xs text-[var(--mute)] ${OPT}`}>
+                {authMethodLabel(r.authMethod)}
+                {r.routeMode === 'byo' ? ' · BYO' : ''}
               </td>
-              <td className="py-2.5 px-3 text-right font-mono text-xs text-[var(--body)] tabular-nums">{compact(r.inputTokens)}</td>
-              <td className="py-2.5 px-3 text-right font-mono text-xs text-[var(--body)] tabular-nums">{compact(r.outputTokens)}</td>
-              <td className="py-2.5 px-3 text-right font-mono text-xs text-[var(--mute)] tabular-nums">
+              <td
+                className={`px-3 py-2.5 text-right font-mono text-xs tabular-nums text-[var(--body)] ${OPT}`}
+              >
+                {compact(r.inputTokens)}
+              </td>
+              <td
+                className={`px-3 py-2.5 text-right font-mono text-xs tabular-nums text-[var(--body)] ${OPT}`}
+              >
+                {compact(r.outputTokens)}
+              </td>
+              <td
+                className={`px-3 py-2.5 text-right font-mono text-xs tabular-nums text-[var(--mute)] ${OPT}`}
+              >
                 {compact(r.cachedReadTokens)}
               </td>
-              <td className="py-2.5 px-3 text-right font-mono text-xs text-[var(--primary-text)] font-semibold tabular-nums">
+              <td className="px-3 py-2.5 text-right font-mono text-xs font-semibold tabular-nums text-[var(--primary-text)]">
                 {fmt(r.credits)}
                 {r.subscriptionCredits > 0 && r.paygCredits > 0 && (
-                  <span className="ml-1 text-[10px] text-[var(--mute)] font-normal block">
+                  <span className="ml-1 block text-[10px] font-normal text-[var(--mute)]">
                     ({fmt(r.subscriptionCredits)} plan + {fmt(r.paygCredits)} payg)
                   </span>
                 )}
               </td>
-              <td className="py-2.5 px-3 text-right font-mono text-xs text-[var(--mute)] tabular-nums">
-                {r.latencyMs != null ? `${int(r.latencyMs)}ms` : '—'}
+              <td
+                className={`px-3 py-2.5 text-right font-mono text-xs tabular-nums text-[var(--mute)] ${OPT}`}
+              >
+                {r.latencyMs != null ? `${int(r.latencyMs)}ms` : 'None'}
               </td>
-              <td className="py-2.5 px-3">
+              <td className="px-3 py-2.5">
                 {r.success ? (
-                  <span className="inline-flex items-center gap-1 text-xs font-mono text-[var(--primary-text)]">
-                    <CheckCircle2 size={12} />
+                  <span className="inline-flex items-center gap-1 font-mono text-xs text-[var(--primary-text)]">
+                    <CheckCircle2 size={12} aria-hidden="true" />
                     <span>ok</span>
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-xs font-mono text-[var(--danger)]" title={r.errorCode ?? undefined}>
-                    <XCircle size={12} />
+                  <span
+                    className="inline-flex items-center gap-1 font-mono text-xs text-[var(--danger)]"
+                    title={r.errorCode ?? undefined}
+                  >
+                    <XCircle size={12} aria-hidden="true" />
                     <span>{r.errorCode ?? 'failed'}</span>
                   </span>
                 )}

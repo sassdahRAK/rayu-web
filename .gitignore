@@ -12,4 +12,12 @@ rayu-web/.env
 .vercel
 .turbo/
 
+# Derived from public/docs/*.md at predev/prebuild by scripts/build-search-index.mjs.
+# The markdown is the source of truth, so the 90KB index is never committed.
+public/docs/search-index.json
+
+# Local verification artefacts (CDP probe scripts, screenshots, captured sessions).
+# Never commit: these can capture live credentials.
+.rayu-scratch/
+
 CLAUDE.md

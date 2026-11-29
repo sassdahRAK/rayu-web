@@ -3,104 +3,137 @@
 .page{padding:56px 0 0}
 .page :global(.c){max-width:1240px}
 
-/* ── Hero: copy + detected-OS card ─────────────────────────── */
-.hero{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:56px;align-items:start}
-.heroCopy{max-width:660px}
-.heroCopy h1{margin-top:16px}
-.heroCopy :global(.lead){margin-top:16px;max-width:560px}
+/* ── Compact page head ────────────────────────────────────── */
+.pageHead h1{margin-top:14px}
+.pageHead :global(.small){margin-top:10px;max-width:60ch;line-height:1.55}
 
-.detect{
-  position:relative;
-  margin-top:8px;
-  padding:18px;
-  border-radius:16px;
-  background:var(--card);
-  border:1px solid var(--hairline);
-  box-shadow:0 12px 30px -22px rgba(var(--sh),var(--sh-a));
-}
-.detectTop{display:flex;align-items:center;gap:10px}
-.detectIcon{width:32px;height:32px;flex:none;border-radius:9px;display:grid;place-items:center;background:var(--canvas-soft);border:1px solid var(--hairline);color:var(--body)}
-.detectLabel{font:500 11.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.detectText{margin-top:12px;font-size:16px;font-weight:500;color:var(--ink);letter-spacing:-.01em}
-.detectHint{margin-top:4px;font:400 12.5px/1.5 var(--mono);color:var(--muted)}
-.detectHint b{color:var(--body);font-weight:500}
-.detect .seg{margin-top:14px;width:100%}
-.detect .seg button{flex:1}
+/* ── Rail + install card ──────────────────────────────────── */
+/* `.top` groups the head with the installer. It is `display:contents` — the box
+   itself never lays out — so on every breakpoint it is as if it were not there.
+   It exists only for the phone layout, where it becomes the column that the
+   sticky rail is clamped to: head, then rail, then card. */
+.top{display:contents}
+.installer{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start;margin-top:24px}
 
-/* ── Split view helpers ───────────────────────────────────── */
-.controls{display:flex;flex-wrap:wrap;gap:14px 22px;margin-top:18px;padding-top:16px;border-top:1px solid var(--hairline-soft)}
-.controlGroup{display:flex;flex-direction:column;gap:7px;min-width:0}
-.controlLabel{font:500 11px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-
-/* ── Sticky product switcher ──────────────────────────────── */
-.switcher{
-  position:sticky;top:76px;z-index:20;
-  margin-top:36px;
-  border-radius:14px;
-  background:var(--card);
-  border:1px solid var(--hairline);
-  box-shadow:0 10px 28px -22px rgba(var(--sh),var(--sh-a));
-}
-.switcherInner{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:4px}
-.switchBtn{
-  position:relative;
+.rail{display:grid;gap:2px;padding:6px;border-radius:14px;background:var(--card);border:1px solid var(--hairline)}
+.railItem{
   display:flex;align-items:center;gap:10px;
-  min-width:0;padding:9px 12px;border-radius:10px;
+  padding:12px;border-radius:9px;
   text-align:left;color:var(--body);
   transition:background-color .15s var(--ease),color .15s var(--ease);
 }
-.switchBtn:hover{background:var(--hover);color:var(--ink)}
-.switchBtn:active{transform:translateY(1px)}
-.switchBtn[aria-selected="true"]{background:var(--primary-tint);color:var(--ink)}
-.switchBtn[aria-selected="true"]::after{
-  content:"";position:absolute;inset:auto 10px 0;height:2px;border-radius:2px;background:var(--primary);
-}
-.switchIcon{flex:none;display:grid;place-items:center;color:var(--muted);transition:color .15s}
-.switchBtn[aria-selected="true"] .switchIcon,.switchBtn:hover .switchIcon{color:var(--primary)}
-.switchText{display:flex;flex-direction:column;gap:2px;min-width:0}
-.switchName{font:500 13.5px/1.25 var(--sans);letter-spacing:-.005em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.switchSub{font:400 10.5px/1.2 var(--mono);letter-spacing:.02em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.railItem:hover{background:var(--hover)}
+.railItem[aria-selected="true"]{background:var(--primary-tint);color:var(--ink);font-weight:600}
+.railIcon{display:grid;place-items:center;flex:none;color:var(--muted);transition:color .15s var(--ease)}
+.railItem[aria-selected="true"] .railIcon,.railItem:hover .railIcon{color:var(--primary)}
+.railLabel{flex:1;min-width:0;font:500 14px/1.2 var(--sans);letter-spacing:-.005em}
+.railChevron{display:grid;place-items:center;flex:none;color:var(--muted)}
+.railItem[aria-selected="true"] .railChevron{color:var(--primary)}
 
-/* ── Product panel card ───────────────────────────────────── */
-.panel{
-  margin-top:16px;
-  padding:26px;
-  border-radius:18px;
+.card{
+  padding:22px;
+  border-radius:16px;
   background:var(--card);
   border:1px solid var(--hairline);
   box-shadow:0 16px 40px -34px rgba(var(--sh),var(--sh-a));
-  scroll-margin-top:180px;
   animation:panelIn .22s var(--ease) both;
 }
 @keyframes panelIn{
   from{opacity:0;transform:translateY(8px)}
   to{opacity:1;transform:translateY(0)}
 }
-.panelHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.panelTitleText{min-width:0;flex:1}
-.panelTitleText h2{margin:0}
-.icon{width:40px;height:40px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--canvas-soft);border:1px solid var(--hairline);color:var(--ink)}
-.eyebrow{margin-top:3px;font:400 12px/1.35 var(--mono);color:var(--muted)}
 
-.blockBody{margin-top:14px;color:var(--body);font-size:14.5px;line-height:1.6;max-width:72ch}
-.blockBody code,.extras code,.bridgeNote code{font-size:12.5px;background:var(--canvas-soft);padding:1px 5px;border-radius:5px;border:1px solid var(--hairline-soft)}
+.cardHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.cardIcon{width:40px;height:40px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--canvas-soft);border:1px solid var(--hairline);color:var(--ink)}
+.cardTitles{flex:1;min-width:0}
+.cardTitles h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
+.cardSub{margin-top:3px;font:400 12.5px/1.4 var(--mono);color:var(--muted)}
+.cardControls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 
-/* OS segmented control */
-.seg{display:inline-flex;padding:3px;border-radius:10px;background:var(--canvas);border:1px solid var(--hairline);max-width:100%;overflow-x:auto}
-.seg button{position:relative;height:30px;padding:0 12px;border-radius:7px;font:500 12.5px/1 var(--sans);color:var(--body);white-space:nowrap;transition:background-color .15s var(--ease),color .15s var(--ease)}
-.seg button:hover{color:var(--ink)}
-.seg button:active{transform:scale(.97)}
-.seg button[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(var(--sh),.08),0 0 0 1px var(--hairline)}
-.seg button[aria-selected="true"]::after{content:"";position:absolute;inset:auto 8px 2px;border-block-end:2px solid var(--primary);border-radius:2px}
+/* Version chip (static) and the CLI version select */
+.versionChip{
+  display:inline-flex;align-items:center;
+  height:34px;padding:0 12px;
+  border-radius:9px;border:1px solid var(--hairline);background:var(--canvas-soft);
+  font:500 12.5px/1 var(--mono);color:var(--body);
+  cursor:default;user-select:none;
+}
+.versionControl{display:inline-flex;align-items:center;min-width:0}
+.versionSelect{
+  height:34px;padding:0 10px;
+  border-radius:9px;border:1px solid var(--hairline);background:var(--canvas-soft);
+  font:500 12.5px/1 var(--mono);color:var(--ink);
+  cursor:pointer;
+}
+.versionSelect:hover{border-color:var(--hairline-strong)}
 
-/* CLI version channel control */
-.channelSeg{display:inline-flex;padding:3px;border-radius:10px;background:var(--canvas);border:1px solid var(--hairline);max-width:100%;overflow-x:auto}
-.channelSeg button{position:relative;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:7px;font:500 12.5px/1 var(--sans);color:var(--body);white-space:nowrap;flex:none;transition:background-color .15s var(--ease),color .15s var(--ease)}
-.channelSeg button:hover{color:var(--ink)}
-.channelSeg button[aria-selected="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(var(--sh),.08),0 0 0 1px var(--hairline)}
-.channelSeg button[aria-selected="true"]::after{content:"";position:absolute;inset:auto 10px 2px;border-block-end:2px solid var(--primary);border-radius:2px}
-.channelPill{display:inline-flex;align-items:center;padding:2px 6px;border-radius:999px;font:600 10.5px/1.2 var(--mono);background:var(--primary-tint);color:var(--primary-text);border:1px solid var(--primary-line)}
-.channelPillLegacy{background:var(--canvas-soft);color:var(--muted);border-color:var(--hairline)}
+/* OS icon picker */
+.osPicker{display:inline-flex;align-items:center;gap:4px;padding:3px;border-radius:10px;background:var(--canvas);border:1px solid var(--hairline)}
+.osPicker button{
+  display:inline-flex;align-items:center;gap:6px;
+  height:34px;padding:0 10px;border-radius:7px;
+  color:var(--body);
+  transition:background-color .15s var(--ease),color .15s var(--ease);
+}
+.osPicker button:hover{color:var(--ink)}
+.osPicker button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(var(--sh),.08),0 0 0 1px var(--hairline)}
+.osIcon{display:grid;place-items:center;flex:none;line-height:0}
+.osLabel{font:500 11.5px/1 var(--mono);letter-spacing:.02em}
+
+/* ── Dark command bar ────────────────────────────────────── */
+.cmdBar{
+  display:flex;align-items:center;gap:10px;
+  margin-top:20px;padding:8px;
+  border-radius:12px;
+  background:var(--term-bg);color:var(--term-fg);
+  min-height:56px;
+}
+.installBtn{
+  flex:none;height:40px;padding:0 18px;border-radius:8px;
+  background:rgba(255,255,255,.12);color:#fff;
+  font:600 13.5px/1 var(--sans);
+  transition:background-color .15s var(--ease),color .15s var(--ease);
+}
+.installBtn:hover{background:rgba(255,255,255,.2)}
+.installBtn[data-copied="true"]{background:var(--term-g);color:var(--term-bg)}
+.cmdText{flex:1;min-width:0;padding:0 4px;font:400 13px/1.5 var(--mono);color:var(--term-fg);overflow-wrap:anywhere}
+.cmdCopyBtn{
+  flex:none;width:36px;height:36px;border-radius:8px;
+  display:grid;place-items:center;
+  color:var(--term-fg);opacity:.8;
+  transition:background-color .15s var(--ease),opacity .15s var(--ease);
+}
+.cmdCopyBtn:hover{background:rgba(255,255,255,.1);opacity:1}
+.cmdHint{margin-top:8px;font:400 12.5px/1.5 var(--mono);color:var(--muted)}
+
+/* ── Product body ────────────────────────────────────────── */
+.note{margin-top:12px;font-size:13px;line-height:1.55;color:var(--body)}
+.note a{text-decoration:underline;text-underline-offset:2px;color:var(--ink)}
+.note a:hover{color:var(--primary-text)}
+.note code{font-size:12.5px;background:var(--canvas-soft);padding:1px 5px;border-radius:5px;border:1px solid var(--hairline-soft)}
+
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.actions :global(.hbtn){height:40px;padding:0 16px;font-size:13.5px}
+
+.orLine{margin-top:18px}
+.cardFooterNote{margin-top:22px;padding-top:16px;border-top:1px solid var(--hairline-soft);line-height:1.6}
+.inlineLink{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+.inlineLink:hover{color:var(--primary-text)}
+
+/* Native <details> guides */
+.details{margin-top:18px;border-radius:10px;border:1px solid var(--hairline);background:var(--canvas)}
+.details summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 12px;font:500 12.5px/1.3 var(--sans);color:var(--ink);cursor:pointer;user-select:none}
+.details summary::-webkit-details-marker{display:none}
+.details summary::before{content:"";width:0;height:0;flex:none;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:5px solid currentColor;transition:transform .2s var(--ease)}
+.details[open] > summary::before{transform:rotate(90deg)}
+.details::details-content{interpolate-size:allow-keywords;overflow:clip;contain:layout}
+.details:not([open])::details-content{block-size:0}
+@media (prefers-reduced-motion: no-preference){
+  .details::details-content{transition:block-size .22s ease,content-visibility .22s ease allow-discrete}
+}
+.detailsBody{padding:0 12px 12px;display:flex;flex-direction:column;gap:10px;font-size:12.5px;line-height:1.55;color:var(--body)}
+.detailsBody :global(.cmd){margin-top:6px}
+.detailsLabel{font:500 11.5px/1.3 var(--mono);color:var(--muted);display:block;margin-bottom:2px}
 
 /* Legacy callout */
 .legacyBanner{margin-top:16px;padding:12px 14px;border-radius:11px;background:var(--canvas-soft);border:1px solid var(--hairline);display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.55;color:var(--body)}
@@ -110,22 +143,7 @@
 .legacySwitchBtn{font:500 12.5px/1.4 var(--sans);color:var(--primary-text);text-decoration:underline;text-underline-offset:2px;cursor:pointer;background:none;border:0;padding:0;text-align:left}
 .legacySwitchBtn:hover{color:var(--primary-hover)}
 
-/* Native <details> guides */
-.legacyDetails{margin-top:14px;border-radius:10px;border:1px solid var(--hairline);background:var(--canvas)}
-.legacyDetails summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 12px;font:500 12.5px/1.3 var(--sans);color:var(--ink);cursor:pointer;user-select:none}
-.legacyDetails summary::-webkit-details-marker{display:none}
-.legacyDetails summary::before{content:"";width:0;height:0;flex:none;border-top:4px solid transparent;border-bottom:4px solid transparent;border-left:5px solid currentColor;transition:transform .2s var(--ease)}
-.legacyDetails[open] > summary::before{transform:rotate(90deg)}
-.legacyDetails::details-content{interpolate-size:allow-keywords;overflow:clip;contain:layout}
-.legacyDetails:not([open])::details-content{block-size:0}
-@media (prefers-reduced-motion: no-preference){
-  .legacyDetails::details-content{transition:block-size .22s ease,content-visibility .22s ease allow-discrete}
-}
-.legacyDetailsBody{padding:0 12px 12px;display:flex;flex-direction:column;gap:10px;font-size:12.5px;line-height:1.55;color:var(--body)}
-.legacyDetailsBody :global(.cmd){margin-top:6px}
-.legacySubLabel{font:500 11.5px/1.3 var(--mono);color:var(--muted);display:block;margin-bottom:2px}
-
-/* Command copy box */
+/* Command copy box (used inside <details>) */
 .page :global(.cmd){display:flex;width:100%;margin-top:16px;background:var(--canvas-soft);border-radius:10px;transition:border-color .15s var(--ease)}
 .page :global(.cmd):hover{border-color:var(--primary-line)}
 .page :global(.cmd) > span:first-child{flex:1;min-width:0;overflow-x:auto;white-space:nowrap;line-height:1.4}
@@ -133,62 +151,55 @@
 .page :global(.cmd) :global(.copy):hover{background:var(--canvas-soft);color:var(--ink)}
 .page :global(.cmd) :global(.copy)[data-on="true"]{color:var(--primary-text);border-color:var(--primary-line);background:var(--primary-tint)}
 
-.meta{display:flex;justify-content:space-between;align-items:center;gap:8px 14px;flex-wrap:wrap;margin-top:12px}
-.meta a{text-decoration:underline;text-underline-offset:2px;transition:color .15s var(--ease)}
-.meta a:hover{color:var(--ink)}
-.dotOk{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--primary);margin-right:8px;vertical-align:1px}
-
-.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
-.actions :global(.hbtn){height:40px;padding:0 16px;font-size:13.5px}
-
-.extras{margin-top:14px;line-height:1.65}
-.extrasKey{font:500 11px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-right:4px}
-
-.orLine{margin-top:18px}
-.bridgeNote{margin-top:8px}
-
-/* Walkthrough row above the terminal / VS Code demo */
-.walk{margin-top:24px}
-.walkHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-.walkTitle{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink)}
-.walkTitle svg{color:var(--primary)}
+/* ── Walkthrough ─────────────────────────────────────────── */
+.demo{margin-top:32px}
+.demoHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.demoTitle{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink)}
+.demoTitle svg{color:var(--primary)}
+.demoCard{
+  margin:0;padding:20px;border-radius:14px;
+  background:var(--card);border:1px solid var(--hairline);
+  font-size:13.5px;line-height:1.6;color:var(--body);
+}
+.demoCard code{font-size:12.5px;background:var(--canvas-soft);padding:1px 5px;border-radius:5px;border:1px solid var(--hairline-soft)}
 
 /* Studio specifics */
-.studioLead{margin-top:16px;color:var(--ink)}
 .facts{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:18px 0 0;padding:0}
 .facts li{font-weight:500}
 
-.cardFooterNote{margin-top:22px;padding-top:16px;border-top:1px solid var(--hairline-soft);line-height:1.6}
-.inlineLink{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
-.inlineLink:hover{color:var(--primary-text)}
-
-/* ── All surfaces grid ────────────────────────────────────── */
-.surfacesSec{margin-top:100px}
-.surfacesHead{max-width:640px}
-.surfacesHead h2{margin-top:16px}
-.surfacesHead :global(.lead){margin-top:12px;max-width:520px}
-.surfaces{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:36px}
-.surface{
-  display:flex;flex-direction:column;gap:8px;
-  border-radius:16px;background:var(--card);border:1px solid var(--hairline);
-  padding:18px;
-  transition:transform .2s var(--ease),border-color .2s var(--ease),box-shadow .2s var(--ease);
+/* ── Guided terminal dialog ──────────────────────────────── */
+.overlay{
+  position:fixed;inset:0;z-index:60;
+  background:rgba(0,0,0,.42);
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
+  display:grid;place-items:center;padding:20px;
 }
-.surface:hover{transform:translateY(-2px);border-color:var(--hairline-strong);box-shadow:0 14px 30px -24px rgba(var(--sh),var(--sh-a))}
-.surfaceOn{border-color:var(--primary-line)}
-.surfaceHead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.surfaceHead h3{font-size:14.5px;font-weight:600;letter-spacing:-.01em;color:var(--ink)}
-.surfaceIcon{width:28px;height:28px;flex:none;border-radius:8px;display:grid;place-items:center;background:var(--canvas-soft);border:1px solid var(--hairline);color:var(--body)}
-.surfaceLine{font-size:13.5px;line-height:1.5;color:var(--body)}
-.osHint{font:400 11.5px/1.55 var(--mono);color:var(--muted);overflow-wrap:anywhere}
-.surfacePick{
-  margin-top:auto;padding-top:10px;
-  display:inline-flex;align-items:baseline;gap:4px;
-  font:500 12.5px/1.4 var(--sans);color:var(--primary-text);
-  text-align:left;transition:color .15s var(--ease);
+.dialog{
+  width:min(560px,100%);max-height:90vh;overflow:auto;
+  background:var(--card);border:1px solid var(--hairline);border-radius:16px;
+  padding:22px;
+  box-shadow:0 30px 80px -30px rgba(0,0,0,.5);
 }
-.surfacePick:hover{color:var(--primary-hover)}
-.surfacePickText{white-space:nowrap}
+.dialogHead{display:flex;align-items:flex-start;gap:12px}
+.dialogHead > div{flex:1;min-width:0}
+.dialogTitle{font-size:17px;font-weight:600;line-height:1.3;color:var(--ink)}
+.dialogSub{margin-top:2px;font:400 12.5px/1.4 var(--mono);color:var(--muted)}
+.dialogClose{flex:none;width:36px;height:36px;border-radius:8px;display:grid;place-items:center;color:var(--body);transition:background-color .15s var(--ease),color .15s var(--ease)}
+.dialogClose:hover{background:var(--hover);color:var(--ink)}
+.dialogCmd{
+  display:flex;align-items:flex-start;gap:8px;
+  margin-top:16px;padding:12px;border-radius:10px;
+  background:var(--term-bg);color:var(--term-fg);
+  font:400 12.5px/1.7 var(--mono);
+}
+.dialogCmdText{flex:1;min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.dialogCopy{flex:none;height:30px;padding:0 10px;border-radius:7px;background:rgba(255,255,255,.12);color:#fff;font:500 12px/1 var(--sans);transition:background-color .15s var(--ease)}
+.dialogCopy:hover{background:rgba(255,255,255,.2)}
+.steps{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:12px}
+.stepItem{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:start;font-size:13.5px;line-height:1.55;color:var(--body)}
+.stepNum{width:22px;height:22px;border-radius:50%;border:1px solid var(--hairline);display:grid;place-items:center;font:500 11px/1 var(--mono);color:var(--muted)}
+.kbd{display:inline-block;margin-top:2px;padding:2px 6px;border-radius:5px;border:1px solid var(--hairline);background:var(--canvas-soft);font:500 11.5px/1.5 var(--mono);color:var(--ink)}
+.dialogFoot{margin-top:16px;font-size:12.5px;line-height:1.5;color:var(--muted)}
 
 /* ── What's next ──────────────────────────────────────────── */
 .next{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:48px}
@@ -211,34 +222,69 @@
 .foot code{font-size:12.5px;background:var(--canvas-soft);padding:1px 5px;border-radius:5px;border:1px solid var(--hairline-soft)}
 
 /* ── Responsive ───────────────────────────────────────────── */
-@media (max-width:1080px){
-  .surfaces{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .switchSub{display:none}
-}
-@media (max-width:1000px){
-  .hero{grid-template-columns:1fr;gap:28px}
-  .detect{margin-top:0;max-width:420px}
-}
+/* The rail turns horizontal here, and icon-only: four square targets sharing the
+   width (1fr each), so nothing scrolls sideways and the last product is always
+   reachable. No `overflow` override is needed — the columns divide the track
+   exactly, and leaving overflow visible keeps focus rings unclipped.
+
+   `.railLabel` is visually hidden (clip-path, not display:none) so it stays in
+   the accessibility tree, and the button also carries `aria-label` (page.tsx):
+   the panel is `aria-labelledby` the selected tab and would otherwise announce
+   nothing. `.railIcon` is centred on its own, which is why the glyph reads at
+   20px. */
 @media (max-width:900px){
+  .installer{grid-template-columns:1fr}
+  .rail{grid-auto-flow:column;grid-auto-columns:1fr;padding:4px;gap:2px;margin-bottom:12px}
+  .railItem{justify-content:center;padding:10px 0;min-height:44px;white-space:nowrap}
+  .railChevron{display:none}
+  .railLabel{
+    position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;
+    overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+  .railIcon svg{width:20px;height:20px}
   .next{grid-template-columns:1fr}
-  .switcherInner{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .switcher{top:72px}
 }
+
+/* Phone: the rail moves to the very top of the page, directly under the fixed
+   pill, ABOVE the title block, and sticks there while the card scrolls.
+
+   Sticky needs a TALL containing block, or it clamps to its own short row and
+   scrolls away at once. So `.top` becomes the flex column and `.installer`
+   becomes `display:contents`: head, rail and card become siblings inside `.top`,
+   and the rail's sticky range is exactly "from the top of this section to the
+   bottom of the card", ending before the walkthrough. No element is duplicated.
+
+   `--rail-stick` names the header metrics instead of hiding a number here: the
+   pill is fixed at top:12px around a 56px bar plus 1px borders (58px total),
+   so its bottom edge is 70px; +8px is the same breath the rail has at rest. */
 @media (max-width:640px){
-  .page{padding-top:32px}
-  .panel{padding:18px}
-  .seg{display:flex;width:100%}
-  .seg button{flex:1;padding:0 8px}
-  .channelSeg button{padding:0 9px}
+  .top{
+    --rail-stick:calc(12px + 56px + 2px + 8px);
+    display:flex;flex-direction:column;
+  }
+  /* The rail is the first thing on the page now, so the page's own top padding
+     is no longer needed above it: `.rs-main` already clears the 70px fixed pill
+     by 96px, and the rail only needs a small breath below that. */
+  .page{padding-top:0}
+  .page :global(.c){display:flex;flex-direction:column}
+  .installer{display:contents}
+  .rail{
+    order:-2;margin-top:8px;margin-bottom:16px;
+    position:sticky;top:var(--rail-stick);
+    /* Under the header's 50, above page content: the pill must always win. */
+    z-index:30;
+  }
+  .pageHead{order:-1}
+  .card{padding:16px;margin-top:16px}
+  .cardControls{width:100%;justify-content:space-between}
+  .cmdBar{flex-wrap:wrap}
+  .cmdText{order:3;flex-basis:100%;padding:4px 6px 2px}
   .page :global(.cmd){font-size:12px}
   .page :global(.cmd) > span:first-child{text-overflow:clip}
-  .surfaces{grid-template-columns:1fr;gap:12px}
-  .surfacesSec{margin-top:72px}
-  .switchBtn{padding:8px}
-  .switchName{font-size:12.5px}
+  .osPicker button{padding:0 8px}
 }
 
 @media (prefers-reduced-motion:reduce){
-  .panel,.surface,.step,.legacyDetails::details-content{animation:none;transition:none}
-  .surface:hover,.step:hover{transform:none}
+  .card,.step,.details::details-content{animation:none;transition:none}
+  .step:hover{transform:none}
 }

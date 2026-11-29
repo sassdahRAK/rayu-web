@@ -192,3 +192,37 @@ export function busiestDay(series: SeriesPoint[]): SeriesPoint | null {
   }
   return best
 }
+
+/** What the dashboard's data area should render for the current read batch. */
+export type OverviewPhase =
+  /** First batch has not settled: skeleton, never the KPI row. */
+  | 'loading'
+  /** Every read failed: one failure surface with Retry and Sign in again. */
+  | 'failed'
+  /** At least one read returned data: sections render and hide individually. */
+  | 'ready'
+
+/**
+ * Classify the overview's read batch.
+ *
+ * The page's five reads are independent and each swallows its own failure, so
+ * "nothing came back" and "still loading" both look like a set of nulls. They
+ * are not the same state: rendering the KPI row in either prints zeroes and
+ * `None` for figures nobody read. `settled` is what tells them apart, and it
+ * must be false during a RETRY as well (the page keeps the previous failure
+ * surface up rather than flashing empty stats while the second batch runs).
+ *
+ * A partial failure is deliberately `ready`: the failed section hides on its
+ * own, which is the behaviour every section already had.
+ */
+export function overviewPhase(input: {
+  settled: boolean
+  results: readonly unknown[]
+}): OverviewPhase {
+  if (!input.settled) return 'loading'
+  // `null`/`undefined` are the page's "not loaded" markers; any real payload,
+  // including an empty array (an account with no activity), counts as data.
+  const hasData = input.results.some((r) => r != null)
+  return hasData ? 'ready' : 'failed'
+}
+

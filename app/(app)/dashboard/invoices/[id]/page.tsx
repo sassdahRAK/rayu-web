@@ -5,7 +5,7 @@ export const dynamic = 'force-dynamic'
  * Customer invoice detail: the same document the post-payment panel shows, at a
  * stable URL the invoices table can link to.
  *
- * Ported from `app/(main)/billing/invoices/[id]/page.tsx` — the data path is
+ * Ported from `app/(main)/billing/invoices/[id]/page.tsx`. The data path is
  * unchanged (GET /billing/invoices/:id via `billingApi.invoiceDetail`, PDF via
  * `downloadInvoicePdf`, document via `InvoiceDocument`). Only the chrome moved
  * into the console shell: `PageHeader`/`Surface` instead of the marketing
@@ -19,6 +19,7 @@ export const dynamic = 'force-dynamic'
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useState } from 'react'
+import { ArrowLeft, Download } from 'lucide-react'
 import InvoiceDocument from '@/components/billing/InvoiceDocument'
 import { billingApi, downloadInvoicePdf, type InvoiceDetail } from '@/lib/billingApi'
 import { saveBlob } from '@/lib/download'
@@ -77,43 +78,71 @@ export default function InvoiceDetailPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/dashboard/plan" className="mb-3 inline-block text-sm text-[var(--primary)] hover:underline">
-          ← Back to plan
-        </Link>
-        <PageHeader title="Invoice" description={subtitle} />
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <Link
+            href="/dashboard/plan"
+            aria-label="Back to plan"
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)]"
+          >
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span className="hidden sm:inline">Back to plan</span>
+          </Link>
+          {ready && token && detail && (
+            <button
+              type="button"
+              onClick={() => void download()}
+              disabled={downloadBusy}
+              aria-label="Download receipt"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:opacity-50"
+            >
+              <Download size={15} aria-hidden="true" />
+              <span className="hidden sm:inline">
+                {downloadBusy ? 'Preparing…' : 'Download receipt'}
+              </span>
+            </button>
+          )}
+        </div>
+        <PageHeader eyebrow="Workspace" title="Invoice" description={subtitle} />
       </div>
 
       {!ready && <Skeleton h={160} />}
 
       {ready && authError && (
-        <Surface>
-          <p className="text-sm text-[var(--danger)]">{authError}</p>
+        <Surface className="p-4 sm:p-5">
+          <p className="text-[13px] leading-[1.5] text-[var(--danger)]">{authError}</p>
         </Surface>
       )}
 
       {ready && !authError && !token && (
-        <Surface>
-          <p className="text-sm text-[var(--body)]">Please sign in to view this invoice.</p>
+        <Surface className="p-4 sm:p-5">
+          <p className="text-[13px] leading-[1.5] text-[var(--body)]">
+            Please sign in to view this invoice.
+          </p>
         </Surface>
       )}
 
       {ready && token && validId && loading && <Skeleton h={160} />}
 
       {ready && token && !validId && (
-        <Surface>
-          <p className="text-sm text-[var(--body)]">This invoice does not exist.</p>
+        <Surface className="p-4 sm:p-5">
+          <p className="text-[13px] leading-[1.5] text-[var(--body)]">
+            This invoice does not exist.
+          </p>
         </Surface>
       )}
 
       {ready && token && validId && !loading && (error || !detail) && (
-        <Surface>
-          <div className="rounded-md border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-sm text-[var(--body)]">
+        <Surface className="p-4 sm:p-5">
+          <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] leading-[1.5] text-[var(--body)]">
             <p>
               {/not\s*found|404/i.test(error)
                 ? 'Invoice not found, or it does not belong to this account.'
                 : `Could not load this invoice: ${error || 'unexpected response'}`}
             </p>
-            <Link href="/dashboard/plan" className="mt-2 inline-block text-[var(--primary)] underline">
+            <Link
+              href="/dashboard/plan"
+              className="mt-2 inline-flex h-9 items-center text-[13px] font-medium text-[var(--primary-text)] underline"
+            >
               Back to plan
             </Link>
           </div>
@@ -122,12 +151,10 @@ export default function InvoiceDetailPage() {
 
       {ready && token && detail && (
         <>
-          {downloadError && <p className="text-sm text-[var(--danger)]">{downloadError}</p>}
-          <InvoiceDocument
-            detail={detail}
-            onDownload={() => void download()}
-            downloadBusy={downloadBusy}
-          />
+          {downloadError && (
+            <p className="text-[13px] leading-[1.5] text-[var(--danger)]">{downloadError}</p>
+          )}
+          <InvoiceDocument detail={detail} downloadBusy={downloadBusy} />
         </>
       )}
     </div>

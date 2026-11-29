@@ -13,11 +13,12 @@ export const dynamic = 'force-dynamic'
  *     seeds the shared pool in one step. Nothing is charged until the buyer
  *     confirms, and nothing is created until the money lands.
  *  2. **Straight to a free, owner-funded team**: no plan, no charge. The team
- *     spends its creator's own plan + PAYG and can buy a team plan later.
+ *     spends its creator's own plan and pay as you go credits, and can buy a
+ *     team plan later.
  *
- * The slug is derived from the name but stays editable, and both the slug and the
- * SSO domain are validated with the SAME rules the backend enforces (lib/team) so
- * a mistake is caught before a round trip.
+ * The team address is derived from the name but stays editable, and both the
+ * team address and the SSO domain are validated with the SAME rules the
+ * backend enforces (lib/team) so a mistake is caught before a round trip.
  */
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -42,10 +43,17 @@ import {
 } from '@/lib/stripeCheckout'
 import { useCustomer } from '@/lib/useCustomer'
 import { usePromoPreview } from '@/lib/usePromoPreview'
-import { Button, Field, PageHeader, Skeleton, Surface } from '@/components/app/ui'
+import { Button, Field, PageHeader, Skeleton } from '@/components/app/ui'
+
+const cardClass = 'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
+const cardTitle = 'text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]'
+const overline =
+  'font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]'
+const ghostLinkClass =
+  'inline-flex h-9 items-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]'
 
 const inputClass =
-  'w-full rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2 text-sm text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]'
+  'h-9 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 text-[13px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--mute)] focus:border-[var(--primary)]'
 
 /**
  * Where the half-filled form is kept across a CARD payment.
@@ -65,15 +73,15 @@ interface TeamPlanCheckout {
   checkoutUrl?: string
 }
 
-/** GET /teams/:slug/billing-transfer/preview — what a team-plan purchase would move. */
+/** GET /teams/:slug/billing-transfer/preview: what a team-plan purchase would move. */
 interface SlugTransferPreview {
-  /** Null when no plan credit moves — e.g. a Free owner with PAYG only. */
+  /** Null when no plan credit moves, e.g. a Free owner with purchased credits only. */
   plan: { code: string; name: string } | null
   planTransferred: number
   paygTransferred: number
 }
 
-/** Normalized notice: how much moves, and out of which plan (null = PAYG only). */
+/** Normalized notice: how much moves, and out of which plan (null = pay as you go only). */
 interface TransferNotice {
   planName: string | null
   total: number
@@ -139,7 +147,7 @@ export default function NewTeamPage() {
   const [requestedPlan, setRequestedPlan] = useState('')
   // Whether this account already belongs to a team. A team plan can only be paid
   // from a team that exists, so a buyer who already has one is handed off to
-  // their team's checkout before the pay buttons can appear — otherwise they
+  // their team's checkout before the pay buttons can appear. Otherwise they
   // would pay and then be refused the second team creation.
   const [membershipCheck, setMembershipCheck] = useState<
     'idle' | 'checking' | 'none' | 'has_team'
@@ -272,7 +280,7 @@ export default function NewTeamPage() {
     }
   }, [requestedPlan])
 
-  // What a purchase would move out of the owner's personal balance — best-effort,
+  // What a purchase would move out of the owner's personal balance: best-effort,
   // and shown for BOTH paths: an existing team through its slug, and a brand-new
   // team through the user-scoped preview (the normal pricing flow has no slug).
   // A failed or empty answer simply hides the notice.
@@ -289,16 +297,17 @@ export default function NewTeamPage() {
           const data = (await res.json()) as SlugTransferPreview
           if (!cancelled) {
             const total = (data.planTransferred ?? 0) + (data.paygTransferred ?? 0)
-            // Only plan credit (not PAYG) can lose the plan name: if a plan name
-            // is absent the sentence names the PAYG balance instead.
+            // Only plan credit (not pay as you go credit) can lose the plan name:
+            // if a plan name is absent the sentence names that balance instead.
             const planName =
               (data.planTransferred ?? 0) > 0 ? (data.plan?.name ?? null) : null
             setPreview(total > 0 ? { planName, total } : null)
           }
           return
         }
-        // No slug yet: the same figures, scoped to the signed-in user. planName is
-        // null when only PAYG moves, which the notice handles.
+        // No team address yet: the same figures, scoped to the signed-in user.
+        // planName is null when only pay as you go credit moves, which the notice
+        // handles.
         const data = await billingApi.teamTransferPreview(token)
         if (cancelled) return
         const total = (data.planTransferred ?? 0) + (data.paygTransferred ?? 0)
@@ -337,7 +346,7 @@ export default function NewTeamPage() {
   }, [])
   useEffect(() => () => stopPolling(), [stopPolling])
 
-  /** POST /organizations — the claim happens server-side when a plan was paid. */
+  /** POST /organizations: the claim happens server-side when a plan was paid. */
   async function createTeam(): Promise<void> {
     if (!token) return
     setBusy(true)
@@ -452,7 +461,7 @@ export default function NewTeamPage() {
   if (status === 'loading' && !token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Create a team" />
+        <PageHeader eyebrow="Organization" title="Create a team" />
         <Skeleton h={280} />
       </div>
     )
@@ -461,10 +470,10 @@ export default function NewTeamPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader title="Create a team" />
-        <Surface>
-          <p className="text-sm text-[var(--body)]">Please sign in first.</p>
-        </Surface>
+        <PageHeader eyebrow="Organization" title="Create a team" />
+        <div className={cardClass}>
+          <p className="text-[13px] leading-[1.5] text-[var(--body)]">Please sign in first.</p>
+        </div>
       </div>
     )
   }
@@ -476,6 +485,7 @@ export default function NewTeamPage() {
     return (
       <div className="space-y-6">
         <PageHeader
+          eyebrow="Organization"
           title="Team plan"
           description={
             membershipCheck === 'has_team'
@@ -494,7 +504,7 @@ export default function NewTeamPage() {
   const payCents = promo?.finalCents ?? teamPlan?.priceCents ?? 0
   const promoIsFree = promo?.isFree === true
   const credits = planCredits(teamPlan)
-  // Admin-set card tax (Dodo/Visa only) from the tier's catalog row — display
+  // Admin-set card tax (Dodo/Visa only) from the tier's catalog row. Display
   // mirror of the server's charge math. KHQR keeps the pre-tax amount.
   const taxBps = teamPlan?.cardTaxBps ?? 0
   const taxCents = cardTaxCents(payCents, taxBps)
@@ -504,51 +514,52 @@ export default function NewTeamPage() {
   return (
     <div className="mx-auto max-w-[680px] space-y-6">
       <PageHeader
+        eyebrow="Organization"
         title="Create a team"
         description={
           planSelected
-            ? `Pay for ${teamPlan!.name}, then create the team. The plan's credits go into the team's shared pool the moment it exists.`
-            : 'You become the team admin. Creating a team is free, but it cannot spend anything until you buy a team plan. Buying one moves your remaining personal plan and PAYG credit into the team pool.'
+            ? `Pay for ${teamPlan!.name}, then its credits go into the team's shared credits.`
+            : 'Free to create. It starts spending once a team plan moves your credits into it.'
         }
       />
 
       {error && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-sm text-[var(--danger)]">
+        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] text-[var(--danger)]">
           {error}
         </div>
       )}
 
       {planSelected && (
-        <Surface className="space-y-4">
-          <div className="flex items-baseline justify-between gap-3">
+        <div className={`${cardClass} space-y-4`}>
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
             <div>
-              <div className="font-display text-base font-semibold text-[var(--ink-strong)]">
-                {teamPlan!.name}
-              </div>
-              <div className="mt-0.5 text-xs text-[var(--mute)]">
+              <div className={cardTitle}>{teamPlan!.name}</div>
+              <div className="mt-0.5 text-[12px] text-[var(--mute)]">
                 {credits ? `${credits.toLocaleString()} credits per period, ` : ''}shared by every
-                member · unlimited seats
+                member, with unlimited seats
               </div>
             </div>
             <div className="text-right">
               {promo && (
-                <div className="font-mono text-xs text-[var(--mute)] line-through">
+                <div className="font-mono text-[12px] text-[var(--mute)] line-through">
                   {usd(teamPlan!.priceCents)}
                 </div>
               )}
-              <div className="font-mono text-lg text-[var(--ink)]">{usd(payCents)}</div>
+              <div className="font-mono text-[18px] font-semibold text-[var(--ink-strong)]">
+                {usd(payCents)}
+              </div>
             </div>
           </div>
 
           {preview && teamTransferNotice(preview.total, preview.planName) && (
-            <p className="m-0 rounded-md border border-[var(--primary-line)] bg-[var(--primary-tint)] p-3 text-sm leading-6 text-[var(--primary-text)]">
+            <p className="m-0 rounded-[10px] border border-[var(--primary-line)] bg-[var(--primary-tint)] p-3 text-[13px] leading-[1.5] text-[var(--primary-text)]">
               {teamTransferNotice(preview.total, preview.planName)}
             </p>
           )}
 
           {!planPaid && !checkout && (
             <div className="space-y-1.5">
-              <label className="text-xs text-[var(--mute)]" htmlFor="team-promo">
+              <label className={overline} htmlFor="team-promo">
                 Promo code (optional)
               </label>
               <div className="flex gap-2">
@@ -569,33 +580,34 @@ export default function NewTeamPage() {
                 </Button>
               </div>
               {promoError && (
-                <p className="m-0 text-xs text-[var(--danger)]" role="alert">
+                <p className="m-0 text-[12px] text-[var(--danger)]" role="alert">
                   {promoError}
                 </p>
               )}
               {promo && !promoIsFree && (
-                <p className="m-0 text-xs text-[var(--body)]">
-                  <strong>{promo.code}</strong> saves{' '}
-                  {usd(promo.discountCents)} — you pay {usd(promo.finalCents)}.
+                <p className="m-0 text-[12px] leading-[1.45] text-[var(--body)]">
+                  <strong>{promo.code}</strong> saves {usd(promo.discountCents)}. You pay{' '}
+                  {usd(promo.finalCents)}.
                 </p>
               )}
               {promoIsFree && (
-                <p className="m-0 text-xs text-[var(--danger)]" role="alert">
-                  This code makes the team plan free. Team plans need a paid
-                  checkout, so choose a code that leaves a balance.
+                <p className="m-0 text-[12px] leading-[1.45] text-[var(--danger)]" role="alert">
+                  This code makes the team plan free. Team plans need a paid checkout, so choose a
+                  code that leaves a balance.
                 </p>
               )}
             </div>
           )}
 
           {planPaid ? (
-            // Already paid, team missing. NEVER offer to pay again — that would
-            // charge the buyer twice for one team. This is also the retry path if
-            // the automatic creation failed (e.g. the address was taken).
+            // Already paid, team missing. NEVER offer to pay again, because that
+            // would charge the buyer twice for one team. This is also the retry
+            // path if the automatic creation failed (for example, the address was
+            // taken).
             <div className="space-y-3">
-              <p className="m-0 text-sm leading-6 text-[var(--body)]">
-                Payment received. Your team plan is held until the team exists — create it
-                below and its credits are added immediately.
+              <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
+                Payment received. Your team plan is held until the team exists. Create it below and
+                its credits are added right away.
               </p>
               <Button disabled={busy || !canCreate} onClick={() => void createTeam()}>
                 {busy ? 'Creating…' : 'Create team and claim plan'}
@@ -614,14 +626,14 @@ export default function NewTeamPage() {
                   setCheckout(null)
                 }}
               />
-              <p className="mt-3 text-center text-xs text-[var(--mute)]">
-                Waiting for payment… the team is created automatically once it lands.
+              <p className="mt-3 text-center text-[12px] text-[var(--mute)]">
+                Waiting for payment. The team is created automatically once it lands.
               </p>
             </div>
           ) : (
             <div className="space-y-3">
               {showCardTax && (
-                <div className="max-w-[320px] space-y-1 text-sm">
+                <div className="max-w-[320px] space-y-1 text-[13px]">
                   <div className="flex justify-between">
                     <span className="text-[var(--mute)]">Subtotal</span>
                     <span className="font-mono text-[var(--body)]">{usd(payCents)}</span>
@@ -634,8 +646,8 @@ export default function NewTeamPage() {
                     <span>Total (card)</span>
                     <span className="font-mono">{usd(totalCents)}</span>
                   </div>
-                  <p className="text-xs leading-5 text-[var(--mute)]">
-                    Visa / Mastercard includes tax. KHQR is charged the pre-tax amount.
+                  <p className="text-[12px] leading-[1.45] text-[var(--mute)]">
+                    Visa and Mastercard include tax. KHQR is charged the pre-tax amount.
                   </p>
                 </div>
               )}
@@ -644,7 +656,7 @@ export default function NewTeamPage() {
                   disabled={busy || !canSubmit || promoIsFree}
                   onClick={() => void payForPlan()}
                 >
-                  {busy ? 'Starting…' : `Pay ${usd(payCents)} · KHQR`}
+                  {busy ? 'Starting…' : `Pay ${usd(payCents)} with KHQR`}
                 </Button>
                 {rails.stripe && (
                   <Button
@@ -662,7 +674,7 @@ export default function NewTeamPage() {
                     onClick={() => void payForPlan('dodo')}
                   >
                     {showCardTax
-                      ? `Pay ${usd(totalCents)} · card${rails.stripe ? ' (Dodo)' : ''}`
+                      ? `Pay ${usd(totalCents)} by card${rails.stripe ? ' (Dodo)' : ''}`
                       : rails.stripe
                         ? 'Pay with card (Dodo)'
                         : 'Pay with card'}
@@ -672,15 +684,15 @@ export default function NewTeamPage() {
             </div>
           )}
           {!canSubmit && !checkout && !planPaid && (
-            <p className="text-xs leading-5 text-[var(--mute)]">
-              Fill in the team name and address below first — the team is created the moment the
+            <p className="text-[12px] leading-[1.45] text-[var(--mute)]">
+              Fill in the team name and team address below first. The team is created the moment the
               payment lands.
             </p>
           )}
-        </Surface>
+        </div>
       )}
 
-      <Surface className="space-y-5">
+      <div className={`${cardClass} space-y-5`}>
         <Field label="Team name">
           <input
             className={inputClass}
@@ -695,7 +707,7 @@ export default function NewTeamPage() {
           hint={
             slugOk
               ? `rayucode.com/dashboard/team/${effectiveSlug || '…'}`
-              : '3–64 characters: lowercase letters, digits and dashes, not starting or ending with a dash'
+              : '3 to 64 characters: lowercase letters, digits and dashes, and it cannot start or end with a dash'
           }
         >
           <input
@@ -729,27 +741,25 @@ export default function NewTeamPage() {
           />
         </Field>
 
-        <div className="flex items-center gap-3 pt-1">
+        <div className="flex flex-wrap items-center gap-3 pt-1">
           {/* Without a chosen plan this is the whole action. With one, the buyer
-              must pay first — `payForPlan` creates the team after the payment. */}
+              must pay first, because `payForPlan` creates the team after the
+              payment. */}
           {!planSelected && (
             <Button onClick={() => void createTeam()} disabled={!canSubmit}>
               {busy ? 'Creating…' : 'Create team'}
             </Button>
           )}
           {planSelected && !planPaid && canSubmit && !checkout && (
-            <span className="text-xs text-[var(--mute)]">
-              Pay above to create the team and fund its pool.
+            <span className="hidden text-[12px] text-[var(--mute)] sm:inline">
+              Pay above to create the team and add its credits.
             </span>
           )}
-          <Link
-            href="/dashboard/team"
-            className="inline-flex h-10 items-center gap-2 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-sm font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
-          >
+          <Link href="/dashboard/team" className={ghostLinkClass}>
             Cancel
           </Link>
         </div>
-      </Surface>
+      </div>
     </div>
   )
 }

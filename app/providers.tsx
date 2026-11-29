@@ -13,5 +13,9 @@ import { SessionProvider } from 'next-auth/react'
  *  2. Triggered React hydration mismatch (error #418)
  */
 export function Providers({ children }: { children: React.ReactNode }) {
-  return <SessionProvider refetchInterval={0}>{children}</SessionProvider>
+  return (
+    <SessionProvider refetchInterval={0}>
+      {children}
+    </SessionProvider>
+  )
 }

@@ -1,3 +1,5 @@
+import cachePolicy from './lib/cachePolicy.js'
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   output: 'standalone',
@@ -5,6 +7,12 @@ const nextConfig = {
     cpus: 1,
     proxyClientMaxBodySize: '64kb',
     webpackMemoryOptimizations: true,
+    // Dynamic routes (every console page is `force-dynamic`) are NOT cached in
+    // the browser's Router Cache by default since Next 15: `staleTimes.dynamic`
+    // defaults to 0, so re-visiting a sidebar section you just left re-renders
+    // from the server. 30s makes a fast tab round-trip an in-memory hit while a
+    // refresh or an explicit router.refresh() still goes to the server.
+    staleTimes: { dynamic: 30 },
   },
   outputFileTracingIncludes: {
     '/install': ['./public/install.sh', './public/install.ps1'],
@@ -42,9 +50,28 @@ const nextConfig = {
     ];
   },
   async headers() {
+    // Every HTML route states an explicit Cache-Control. The two tiers, the
+    // route lists, and the reasoning live in lib/cachePolicy.js, which the test
+    // suite reads too, so this config cannot drift from the policy.
+    //
+    // Deployment note (see node_modules/next/dist/docs/01-app/02-guides/
+    // cdn-caching.md): the CDN must include the `_rsc` search parameter in its
+    // cache key. It distinguishes an HTML response from an RSC payload for the
+    // same path, and a CDN that strips query strings would serve HTML to the
+    // client router.
+    //
+    // `Vary` is not set here: Next already emits
+    // `Vary: rsc, next-router-state-tree, next-router-prefetch,
+    // next-router-segment-prefetch, Accept-Encoding` on page responses, which
+    // supplies Accept-Encoding.
     return [
+      // Tier 2 (private) first, tier 1 (public) last: Next applies every matching
+      // row and the last match wins per header key, so the more permissive rule
+      // loses if the lists ever overlap. They do not overlap today.
+      ...cachePolicy.buildCacheHeaderRoutes(),
       {
         // Installer scripts are readable, short-lived cacheable text responses.
+        // Not in either tier: they are route handlers that set their own policy.
         source: '/install.:ext(sh|ps1)',
         headers: [
           { key: 'Content-Type', value: 'text/plain; charset=utf-8' },

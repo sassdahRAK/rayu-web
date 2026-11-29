@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { studioRedirectTarget } from './lib/studioRedirect'
 import { allowWebsiteRequest } from './lib/server/requestProtection'
+import { isTier1PublicPath } from './lib/cachePolicy.js'
 
 const STUDIO_PREFIX = '/studio'
 
@@ -66,8 +67,39 @@ export default async function proxy(req: NextRequest) {
 
   // Never expose the admin panel on the public production domain.
   if (!isLocalDev && (pathname === '/admin' || pathname.startsWith('/admin/'))) {
-    return NextResponse.rewrite(new URL('/404', req.url))
+    // `no-store` is explicit because the not-found page Next serves is a static
+    // route and would otherwise carry `s-maxage=31536000`: a CDN would pin this
+    // 404 for a year. This response must never be cached.
+    const res = NextResponse.rewrite(new URL('/404', req.url))
+    res.headers.set('Cache-Control', 'no-store')
+    return res
   }
+
+  // ─── Public marketing pages: skip NextAuth entirely ───
+  //
+  // Returning here, before the `await import('./auth')` below, is what makes
+  // these responses CDN-cacheable: the NextAuth wrapper is what attaches
+  // Set-Cookie (csrf + callback-url) and the session-bearing Vary to every
+  // public page, and browsers/CDNs will not store a response with Set-Cookie.
+  //
+  // Which paths: TIER1_SOURCES in lib/cachePolicy.js, the same list that gives
+  // them their `public, s-maxage=...` header in next.config.mjs. One list, two
+  // consumers, so the header and the proxy can never disagree.
+  //
+  // Safety: these pages render the same HTML for signed-in and anonymous
+  // visitors. `app/(main)/layout.tsx` mounts a client `SessionProvider`, and
+  // SiteChrome / DocsAccount / PopMessages / HomeRedirectGate all resolve
+  // identity in the browser from `/api/auth/session`. A grep for `cookies(`,
+  // `headers(`, `auth()` or `getServerSession` across app/(main) and its
+  // components finds no hits, which is why none of them is in tier 2.
+  // The trade-off is that skipping middleware also stops the rolling
+  // session-cookie refresh on these paths; that is acceptable for anonymous
+  // marketing pages, and the first request to any session-aware route
+  // (/dashboard, /sign-in, /api/auth/*) refreshes the cookie as usual.
+  //
+  // `Cache-Control` for these sources is set in next.config.mjs, which runs
+  // before proxy and is therefore not overwritten by this response.
+  if (isTier1PublicPath(pathname)) return NextResponse.next()
 
   const { auth } = await import('./auth')
   const authProxy = auth(() => {

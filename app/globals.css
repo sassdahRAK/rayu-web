@@ -30,9 +30,28 @@
   --ink-strong:     #ffffff;
   --body:           #bdbdbd;
   --mute:           #8b949e;
-  /* semantic */
-  --danger:         #ff4d5e;
+  /* semantic. The danger TRIPLE plus --on-danger is complete here because the
+     admin area renders on these bare :root tokens (it is neither `.rs` nor
+     `.rc`), and the shared sign-out dialog must not resolve a button colour to
+     nothing there.
+
+     NOTE the palette: this :root is DARK (canvas #101010, ink #f2f2f2), so these
+     are `.rc`'s DARK values, not its light ones. Using the light red here would
+     put a 4.85:1-tuned deep red on a near-black canvas. --on-danger is the dark
+     red used for a label on the light-pink fill. */
+  --danger:         #f47b97;
+  --danger-tint:    rgba(244, 123, 151, 0.13);
+  --danger-line:    rgba(244, 123, 151, 0.45);
+  --on-danger:      #3d0713;
   --overlay:        rgba(0, 0, 0, 0.62);
+  /* Warning (amber), used by the shared sign-out confirm's icon tile. Present
+     here because the admin area renders on these bare :root tokens, and a dialog
+     that resolved to no colour there would be invisible. The tile stays amber
+     even though the Log out button is red: the dialog should open as a warning,
+     not as an error. */
+  --warn:           #f0b64e;
+  --warn-tint:      rgba(240, 182, 78, 0.13);
+  --warn-line:      rgba(240, 182, 78, 0.45);
 
   /* legacy aliases — retained for existing pages/components */
   --green:          var(--primary);
@@ -47,6 +66,54 @@
   --text:           var(--ink);
   --muted:          var(--mute);
   --red:            var(--danger);
+}
+
+/* =========================================================================
+   Theme-keyed tokens for PORTALLED UI (the shared sign-out dialog).
+
+   Why this block has to exist at all: that dialog renders through
+   `createPortal(..., document.body)` — deliberately, because the docs pill has a
+   `backdrop-filter` and would otherwise become the containing block for a fixed
+   overlay. The consequence is that it lands OUTSIDE `.rs` and OUTSIDE `.rc`, so
+   the only tokens it can inherit are these `:root` ones... and `:root` is the
+   legacy DARK-ONLY palette (canvas #101010). Measured before this block existed:
+   the dialog resolved to dark-theme colours in BOTH themes, `--on-primary` did
+   not exist at all (so Cancel's label fell back to inherited light grey on a
+   green fill), and toggling the theme changed nothing.
+
+   `data-theme` lives on `<html>` (set pre-paint by the inline script in
+   app/layout.tsx), and an inherited attribute reaches a body child, so keying on
+   it is enough — no JS, no second source of truth for the theme.
+
+   Scoped to `[data-rayu-dialog]`, which only the dialog's root sets, so these
+   values cannot leak onto console or marketing surfaces. The colours are the
+   `.rs` / `.rc` values for the matching theme so the dialog looks identical in
+   every scope. */
+[data-rayu-dialog] {
+  --primary:       #0f7b4f;
+  --on-primary:    #fff;
+  --danger:        #cf2d56;
+  --on-danger:     #fff;
+  --warn:          #8a6a02;
+  --warn-tint:     rgba(154, 114, 0, 0.1);
+  --warn-line:     rgba(154, 114, 0, 0.45);
+  --canvas-soft:   #fafaf7;
+  --hairline:      #e6e5e0;
+  --ink:           #26251e;
+  --body:          #5a5852;
+}
+[data-theme="dark"] [data-rayu-dialog] {
+  --primary:       #3dbd84;
+  --on-primary:    #06140c;
+  --danger:        #f47b97;
+  --on-danger:     #3d0713;
+  --warn:          #f0b64e;
+  --warn-tint:     rgba(240, 182, 78, 0.13);
+  --warn-line:     rgba(240, 182, 78, 0.45);
+  --canvas-soft:   #161613;
+  --hairline:      #2a2924;
+  --ink:           #eceae3;
+  --body:          #b4b0a5;
 }
 
 * {
@@ -506,27 +573,22 @@ p {
   box-shadow: none !important;
 }
 
-/* Grid Layouts */
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 1.5rem;
-  margin-top: 2rem;
-}
+/* Grid Layouts: DELETED ON PURPOSE, do not re-add a bare `.grid` here.
 
-.grid-3-col {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 1.5rem;
-  margin-top: 2rem;
-}
+   `.grid`, `.grid-3-col` and `.grid-2-col` used to live at this spot. They had
+   zero intentional consumers (nothing wrote `class="grid"` expecting these
+   rules), but `.grid` collided with Tailwind's `grid` utility on ~101 elements
+   across the app, and it WON: this file's rules are unlayered while Tailwind's
+   utilities live in `@layer utilities`, and unlayered CSS beats every cascade
+   layer regardless of source order. The damage was invisible but real — every
+   `className="grid ..."` inherited `grid-template-columns:
+   repeat(auto-fit,minmax(280px,1fr))`, `gap:1.5rem` and `margin-top:2rem`,
+   overriding whatever `grid-cols-*`/`gap-*` the element asked for. The visible
+   symptom was the shared sign-out dialog, whose 40px icon tile is
+   `className="grid ..."` and rendered the icon 131px outside its own box.
 
-.grid-2-col {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4rem;
-  align-items: center;
-}
+   If a page needs a reusable grid, give it a scoped, non-Tailwind name (a CSS
+   Module class, or `.dash-grid`), never a utility spelling. */
 
 /* Card */
 .card {
@@ -1220,13 +1282,6 @@ input.btn.secondary:focus {
 }
 
 /* Responsive Overrides */
-@media (max-width: 991px) {
-  .grid-2-col {
-    grid-template-columns: 1fr;
-    gap: 3rem;
-  }
-}
-
 @media (max-width: 768px) {
   .nav-links {
     display: none;

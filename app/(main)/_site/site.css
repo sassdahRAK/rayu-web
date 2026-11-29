@@ -24,6 +24,18 @@
   --add:rgba(15,123,79,.08); --del:rgba(207,45,86,.07);
   --term-bg:#1d1c17; --term-fg:#dedbd0; --term-g:#7fd1a8; --term-d:#8f8b7e;
   --giant:#26251e;
+  /* Danger + warning + scrim. Copied verbatim from the console scope (`.rc` in
+     app/(app)/console.css) so a dialog looks the same in docs/marketing as in the
+     console. The danger TRIPLE is needed here because the docs header bar's
+     account menu opens the shared sign-out confirm, and that button is red on
+     purpose (the user asked for green Cancel / red Log out); without these three
+     declarations the button would resolve to no colour at all on exactly the
+     surface it appears on. `--warn` stays amber and is used for the dialog's
+     icon tile, so the dialog still opens as a warning rather than an error. */
+  --danger:#cf2d56; --danger-tint:rgba(207,45,86,.07); --danger-line:rgba(207,45,86,.4);
+  --on-danger:#fff;
+  --warn:#8a6a02; --warn-tint:rgba(154,114,0,.1); --warn-line:rgba(154,114,0,.45);
+  --overlay:rgba(38,37,30,.45);
   --ease:cubic-bezier(.2,.7,.2,1);}
 [data-theme="dark"] .rs{color-scheme:dark;
   --primary:#3dbd84; --primary-hover:#52c993; --on-primary:#06140c; --primary-text:#5fd19c;
@@ -39,7 +51,16 @@
   --pf-think:#e9b9a2; --pf-grep:#a9d6ad; --pf-read:#a9c4ea; --pf-edit:#c9b3e6; --pf-done:#dcae66;
   --add:rgba(61,189,132,.13); --del:rgba(207,45,86,.15);
   --term-bg:#0c0c0a; --term-fg:#dedbd0; --term-g:#7fd1a8; --term-d:#8f8b7e;
-  --giant:#22211d;}
+  --giant:#22211d;
+  /* Console dark values, again verbatim (see the light block above). */
+  --danger:#f47b97; --danger-tint:rgba(244,123,151,.13); --danger-line:rgba(244,123,151,.45);
+  /* Dark theme's `--danger` is a LIGHT pink, so white text on it fails contrast
+     (3.0:1). This very dark red keeps the solid fill reading as red while giving
+     6.5:1 for the label. Same reasoning as `--on-primary` above, which is dark in
+     this theme for the same reason. */
+  --on-danger:#3d0713;
+  --warn:#f0b64e; --warn-tint:rgba(240,182,78,.13); --warn-line:rgba(240,182,78,.45);
+  --overlay:rgba(0,0,0,.62);}
 .rs{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column;background:var(--canvas);color:var(--ink);font:400 16px/1.5 var(--sans);letter-spacing:-.015em;-webkit-font-smoothing:antialiased;overflow-x:clip;transition:background-color .35s var(--ease),color .35s var(--ease)}
 .rs a{color:inherit;text-decoration:none}
 .rs button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
@@ -60,6 +81,10 @@
 .rs .hbtn:active{transform:translateY(1px)}
 .rs .hbtn-primary{background:var(--primary);color:var(--on-primary);box-shadow:0 1px 0 rgba(255,255,255,.22) inset,0 6px 16px -8px rgba(var(--sh),.5)}
 .rs .hbtn-primary:hover{background:var(--primary-hover)}
+.rs .hnav .hbtn-primary[aria-current="page"]{background:#000;color:#fff;box-shadow:none}
+.rs .hnav .hbtn-primary[aria-current="page"]:hover{background:#1a1a1a;color:#fff}
+[data-theme="dark"] .rs .hnav .hbtn-primary[aria-current="page"]{background:#fff;color:#000}
+[data-theme="dark"] .rs .hnav .hbtn-primary[aria-current="page"]:hover{background:#e8e8e8;color:#000}
 .rs .hbtn-ink{background:var(--ink);color:var(--canvas);height:44px;padding:0 20px}
 .rs .hbtn-ink:hover{background:var(--ink-hover)}
 .rs .hbtn-white{background:var(--card);color:var(--ink);border-color:var(--hairline);box-shadow:0 1px 2px rgba(var(--sh),.06)}
