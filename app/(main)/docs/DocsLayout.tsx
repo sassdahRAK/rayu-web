@@ -115,7 +115,7 @@ function NavGroups({ nav, activeSlug }: { nav: NavGroup[]; activeSlug: string })
 /**
  * Full-screen docs shell (SiteChrome renders no site nav or footer under /docs):
  * a fixed sidebar with brand and grouped pages, a sticky glass bar with the
- * centred search and the reader's account, the article column, and an "On this page" rail.
+ * Docs breadcrumb, search and the reader's account, the article column, and an "On this page" rail.
  */
 export default function DocsLayout({
   children,
@@ -169,20 +169,32 @@ export default function DocsLayout({
 
       <div className={s.body}>
         <header className={s.topbar}>
-          <details className={s.mobileNav} key={activeSlug}>
-            <summary>
-              <span className={s.mobileTitle}>{title}</span>
-              <ChevronDown size={16} strokeWidth={1.75} className={s.chev} aria-hidden="true" />
-            </summary>
-            <div className={s.mobileSheet}>
-              <nav aria-label="Docs pages">
-                <NavGroups nav={nav} activeSlug={activeSlug} />
+          <div className={s.topInner}>
+            <div className={s.topLead}>
+              <details className={s.mobileNav} key={activeSlug}>
+                <summary>
+                  <span className={s.mobileTitle}>{activeSlug ? title : 'Documentation'}</span>
+                  <ChevronDown size={16} strokeWidth={1.75} className={s.chev} aria-hidden="true" />
+                </summary>
+                <div className={s.mobileSheet}>
+                  <nav aria-label="Docs pages">
+                    <NavGroups nav={nav} activeSlug={activeSlug} />
+                  </nav>
+                  <div className={s.mobileTheme}><span>Theme</span><ThemeSwitch /></div>
+                </div>
+              </details>
+              <nav className={s.crumbs} aria-label="Breadcrumb">
+                <Link href="/docs" className={s.crumbHome}>Docs</Link>
+                <span className={s.crumbSep} aria-hidden="true">/</span>
+                <span className={s.crumbNow} aria-current="page">{activeSlug ? title : 'Documentation'}</span>
               </nav>
-              <div className={s.mobileTheme}><span>Theme</span><ThemeSwitch /></div>
+              <div className={s.topSearch}><DocsSearch index={index} /></div>
             </div>
-          </details>
-          <div className={s.topSearch}><DocsSearch index={index} /></div>
-          <DocsAccount />
+            <div className={s.topTools}>
+              <span className={s.topDivider} aria-hidden="true" />
+              <DocsAccount />
+            </div>
+          </div>
         </header>
 
         <div className={s.columns}>
