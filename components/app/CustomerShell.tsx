@@ -3,17 +3,23 @@
 /**
  * Persistent app frame for the authenticated area (app/(app)).
  *
- * ONE console-native chrome: no marketing nav is mounted here. A fixed 264px
- * sidebar (lg and up) and a sticky 64px content header share a single hairline
- * grid. The sidebar brand row and the header are both exactly `h-16` with a
- * `border-b`, so the two horizontal rules meet at the vertical border instead
- * of stacking a marketing bar above a separate rail. Below 1024px the sidebar
- * is a slide-over drawer driven by the hamburger in that same header, so there
- * is one header at every breakpoint rather than two.
+ * The marketing glass pill bar (SiteNav) floats above the console, exactly as it
+ * does on the public site, and the console chrome hangs beneath it:
+ *
+ *   - the pill owns brand, Models/Pricing/Docs/About, the theme toggle, the
+ *     account menu and sign-out, plus the mobile drawer. That is why this shell
+ *     carries no header and no account menu of its own.
+ *   - a fixed 264px rail at lg and up, starting below the pill and running to
+ *     the viewport floor.
+ *   - a content column to its right, padded down past the pill.
+ *
+ * All three offsets come from the --rc-pill-* tokens in ./console.css, so the
+ * bar, the rail and the sticky phone chip strip cannot drift out of alignment.
+ * Below 1024px the rail is replaced by a scroll-snapping chip strip that pins
+ * under the pill.
  *
  * DESIGN.md hairline language throughout: `--canvas-soft` panels, 1px
- * `--hairline` borders, 10px controls, one green accent. The only shadow is
- * the account dropdown (`rc-card-shadow`).
+ * `--hairline` borders, 10px controls, one green accent.
  *
  * Auth gating lives here (not in each page): the shell renders a skeleton
  * while the session resolves, a "Sign in to continue" surface when there is
@@ -29,7 +35,6 @@ import { usePathname } from 'next/navigation'
 import {
   Activity,
   ArrowRight,
-  ChevronDown,
   CreditCard,
   Cpu,
   Gift,
@@ -42,7 +47,6 @@ import {
   Sun,
   Users,
   Wallet,
-  X,
 } from 'lucide-react'
 import { useCustomer } from '@/lib/useCustomer'
 import { homeLink } from '@/lib/homeNavigation'
@@ -91,15 +95,6 @@ function isActive(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
-function activeLabel(pathname: string): string {
-  for (const group of NAV_GROUPS) {
-    for (const item of group.items) {
-      if (isActive(pathname, item.href)) return item.label
-    }
-  }
-  return 'Dashboard'
-}
-
 interface Me {
   displayName: string | null
   email: string | null
@@ -137,13 +132,7 @@ function Avatar({ me, size = 'sm' }: { me: Me | null; size?: 'sm' | 'md' }) {
 
 /* ------------------------------------------------------------------ nav list */
 
-function NavList({
-  pathname,
-  onNavigate,
-}: {
-  pathname: string
-  onNavigate?: () => void
-}) {
+function NavList({ pathname }: { pathname: string }) {
   return (
     <nav
       className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 pb-4 pt-3"
@@ -168,7 +157,6 @@ function NavList({
                   ) : null}
                   <Link
                     href={item.href}
-                    onClick={onNavigate}
                     aria-current={active ? 'page' : undefined}
                     className={
                       active
@@ -221,7 +209,12 @@ function MobileNavStrip({ pathname }: { pathname: string }) {
     <nav
       ref={stripRef}
       aria-label="Dashboard sections"
-      className="sticky top-[68px] z-20 flex h-11 shrink-0 snap-x snap-proximity items-center gap-1.5 overflow-x-auto border-b border-[var(--hairline)] bg-[var(--canvas-soft)] px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:hidden"
+      className="sticky z-20 flex h-11 shrink-0 snap-x snap-proximity items-center gap-1.5 overflow-x-auto border-b border-[var(--hairline)] bg-[var(--canvas-soft)] px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:hidden"
+      // Pinned to the pill's BORDER box, not its content box: `.hnav-shell` is
+      // fixed at top:12 around a 56px bar, so the bar's own bottom edge is at
+      // 70 (see --rc-pill-bottom). Using the bar height (68) left the strip
+      // 2px underneath the pill while scrolling.
+      style={{ top: 'var(--rc-pill-bottom)' }}
     >
       {NAV_GROUPS.flatMap((group) => group.items).map((item) => {
         const active = isActive(pathname, item.href)
@@ -244,31 +237,6 @@ function MobileNavStrip({ pathname }: { pathname: string }) {
         )
       })}
     </nav>
-  )
-}
-
-/* ------------------------------------------------------------------- brand */
-
-function BrandRow({ trailing }: { trailing?: ReactNode }) {
-  return (
-    <div className="flex h-16 shrink-0 items-center gap-2 border-b border-[var(--hairline)] px-4">
-      <Link href={homeLink()} aria-label="Rayu Code home" className="flex min-w-0 items-center gap-2">
-        <Image
-          src="/rayu-fox.png"
-          width={24}
-          height={24}
-          alt=""
-          className="block h-6 w-6 flex-none object-contain"
-        />
-        <span className="truncate text-[14.5px] font-semibold tracking-[-0.02em] text-[var(--ink-strong)]">
-          Rayu Code
-        </span>
-      </Link>
-      <span className="ml-auto shrink-0 rounded-full border border-[var(--hairline)] px-2 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[var(--mute)]">
-        Console
-      </span>
-      {trailing}
-    </div>
   )
 }
 
@@ -378,102 +346,6 @@ function ThemeSwitch() {
         </button>
       ))}
     </span>
-  )
-}
-
-/* -------------------------------------------------------------- account menu */
-
-const ACCOUNT_LINKS: { label: string; href: string }[] = [
-  { label: 'Overview', href: '/dashboard' },
-  { label: 'API keys', href: '/dashboard/api-keys' },
-  { label: 'Plan & billing', href: '/dashboard/plan' },
-  { label: 'Settings', href: '/dashboard/settings' },
-]
-
-function AccountMenu({ me, onSignOut }: { me: Me | null; onSignOut: () => void }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        type="button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-label="Account menu"
-        onClick={() => setOpen((v) => !v)}
-        className="flex h-9 items-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] pl-1.5 pr-2 transition-colors hover:border-[var(--hairline-soft)] hover:bg-[var(--canvas-3)]"
-      >
-        <Avatar me={me} />
-        <span className="hidden max-w-[130px] truncate text-[12.5px] font-medium text-[var(--ink)] sm:inline">
-          {displayName(me)}
-        </span>
-        <ChevronDown
-          size={14}
-          aria-hidden
-          className={`text-[var(--mute)] transition-transform ${open ? 'rotate-180' : ''}`}
-        />
-      </button>
-      {open ? (
-        <div
-          role="menu"
-          className="rc-card-shadow absolute right-0 top-[calc(100%+8px)] z-40 w-60 rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-1"
-        >
-          <div className="flex items-center gap-2.5 px-1.5 py-2">
-            <Avatar me={me} size="md" />
-            <div className="min-w-0">
-              <div className="truncate text-[13px] font-medium leading-5 text-[var(--ink)]">
-                {displayName(me)}
-              </div>
-              {me?.email ? (
-                <div className="truncate text-[11.5px] leading-4 text-[var(--mute)]">{me.email}</div>
-              ) : null}
-            </div>
-          </div>
-          <div className="my-1 h-px bg-[var(--hairline)]" />
-          {ACCOUNT_LINKS.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              role="menuitem"
-              onClick={() => setOpen(false)}
-              className="flex h-9 items-center rounded-[10px] px-2.5 text-[13px] text-[var(--body)] hover:bg-[var(--canvas-3)] hover:text-[var(--ink-strong)]"
-            >
-              {link.label}
-            </Link>
-          ))}
-          <div className="my-1 h-px bg-[var(--hairline)]" />
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false)
-              onSignOut()
-            }}
-            className="flex h-9 w-full items-center gap-2 rounded-[10px] px-2.5 text-left text-[13px] text-[var(--body)] hover:bg-[var(--canvas-3)] hover:text-[var(--ink-strong)]"
-          >
-            <LogOut size={14} aria-hidden />
-            Sign out
-          </button>
-        </div>
-      ) : null}
-    </div>
   )
 }
 
@@ -656,33 +528,11 @@ function SessionPreview() {
 export default function CustomerShell({ children }: { children: ReactNode }) {
   const { token, me, ready, authError, logout } = useCustomer()
   const pathname = usePathname()
-  const [drawerOpen, setDrawerOpen] = useState(false)
 
   const account: Me | null = me
     ? { displayName: me.displayName, email: me.email, avatarUrl: me.avatarUrl }
     : null
 
-  // Close the drawer on any route change.
-  useEffect(() => {
-    setDrawerOpen(false)
-  }, [pathname])
-
-  // Escape closes the drawer; body scroll is locked while it is open.
-  useEffect(() => {
-    if (!drawerOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setDrawerOpen(false)
-    }
-    document.addEventListener('keydown', onKey)
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prev
-    }
-  }, [drawerOpen])
-
-  const section = activeLabel(pathname)
   /**
    * Gating only swaps the CONTENT column. The console frame is stable chrome,
    * so it renders on the server for every state instead of blinking in after
@@ -706,56 +556,32 @@ export default function CustomerShell({ children }: { children: ReactNode }) {
       {/* The site's own glass pill bar, hosted ABOVE the console rail instead of
           being replaced by a console-only header. SiteNav carries brand,
           Models/Pricing/Docs/About, the theme toggle, the account menu and the
-          Install button. `.rs` is required for its scoped stylesheet;
-          `.rsNavHost` neutralises the fixed bar's layout contribution. The bar
-          is 56px tall at top:12px so it ends at y=68; the rail starts at 84 for
-          a 16px gutter. */}
+          Install button, so it is also the console's account surface and sign-out
+          — which is why the shell needs no account menu of its own. `.rs` is
+          required for its scoped stylesheet; `.rsNavHost` collapses the fixed
+          bar's layout contribution. Geometry comes from the --rc-pill-* tokens in
+          console.css so the bar, rail and chip strip cannot drift apart. */}
       <div className="rs rsNavHost">
         <SiteNav />
       </div>
 
-      {/* Desktop sidebar: starts below the pill, runs to the viewport floor. */}
-      <aside className="fixed bottom-0 left-0 top-[84px] z-30 hidden w-[264px] flex-col overflow-y-auto border-r border-[var(--hairline)] bg-[var(--canvas-soft)] lg:flex">
+      {/* Desktop sidebar: starts below the pill, runs to the viewport floor.
+          Below 1024px the rail is replaced by the chip strip inside the content
+          column, and the pill's own drawer carries the section links — this
+          shell deliberately ships no second slide-over drawer. */}
+      <aside
+        className="fixed bottom-0 left-0 z-30 hidden w-[264px] flex-col overflow-y-auto border-r border-[var(--hairline)] bg-[var(--canvas-soft)] lg:flex"
+        style={{ top: 'var(--rc-pill-offset)' }}
+      >
         <NavList pathname={pathname} />
         <SidebarFooter me={account} onSignOut={logout} />
       </aside>
 
-      {/* Mobile drawer + overlay (above the header so it stays usable). */}
-      <div
-        aria-hidden={!drawerOpen}
-        onClick={() => setDrawerOpen(false)}
-        className={
-          drawerOpen
-            ? 'fixed inset-0 z-[60] bg-[var(--overlay)] lg:hidden'
-            : 'pointer-events-none fixed inset-0 z-[60] bg-[var(--overlay)] opacity-0 transition-opacity lg:hidden'
-        }
-      />
-      <aside
-        aria-label="Dashboard navigation"
-        className={
-          drawerOpen
-            ? 'fixed inset-y-0 left-0 z-[60] flex w-[264px] flex-col border-r border-[var(--hairline)] bg-[var(--canvas-soft)] transition-transform lg:hidden'
-            : 'fixed inset-y-0 left-0 z-[60] flex w-[264px] -translate-x-full flex-col border-r border-[var(--hairline)] bg-[var(--canvas-soft)] transition-transform lg:hidden'
-        }
-      >
-        <BrandRow
-          trailing={
-            <button
-              type="button"
-              aria-label="Close navigation"
-              onClick={() => setDrawerOpen(false)}
-              className="shrink-0 rounded-[10px] p-1.5 text-[var(--body)] transition-colors hover:bg-[var(--canvas-3)] hover:text-[var(--ink-strong)]"
-            >
-              <X size={18} aria-hidden />
-            </button>
-          }
-        />
-        <NavList pathname={pathname} onNavigate={() => setDrawerOpen(false)} />
-        <SidebarFooter me={account} onSignOut={logout} />
-      </aside>
-
       {/* Main column */}
-      <div className="z-10 flex min-h-screen flex-col pt-[84px] lg:pl-[264px]">
+      <div
+        className="z-10 flex min-h-screen flex-col lg:pl-[264px]"
+        style={{ paddingTop: 'var(--rc-pill-offset)' }}
+      >
 
         <MobileNavStrip pathname={pathname} />
 

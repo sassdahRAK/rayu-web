@@ -57,6 +57,19 @@
   --sh: 38, 37, 30;
   --rc-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
+  /* The marketing pill bar's geometry, single-sourced for the console.
+     `site.css` owns the bar itself (`.hnav-shell` is fixed at top:12px around a
+     56px `.hnav` plus 1px borders = 58px tall), but the console has to reserve
+     that space in three other places: the content column's top padding, the
+     rail's top offset, and the sticky chip strip's `top`. Keeping the numbers
+     here is what stops those three from drifting apart.
+
+       12 (bar top) + 56 (bar height) + 2 (borders) = 70  -> pill bottom
+       70 + 14 (gutter)                             = 84  -> rail + content top */
+  --rc-pill-bottom: 70px;
+  --rc-pill-gutter: 14px;
+  --rc-pill-offset: calc(var(--rc-pill-bottom) + var(--rc-pill-gutter));
+
   /* The orchestrator step pills (Thinking / Grepping / Reading / Editing /
      Done) — only ever used inside product UI, never as actions. */
   --pk-think: #f1d9cd;
