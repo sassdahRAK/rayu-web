@@ -593,6 +593,7 @@ export const AUDIT_ACTION_GROUPS = [
   { value: 'settings', label: 'Settings' },
   { value: 'referral_settings', label: 'Referral settings' },
   { value: 'admin_staff', label: 'Admin staff & access' },
+  { value: 'admin_session', label: 'Admin live sessions' },
   { value: 'admin_role', label: 'Admin roles' },
   { value: 'admin_superadmin', label: 'Super Admin transfer' },
 ] as const
@@ -614,6 +615,7 @@ export const AUDIT_SENSITIVE_ACTIONS = new Set([
   'user.delete.hard',
   'user.status.bulk',
   'admin_staff.kick',
+  'admin_session.revoke',
   'admin_staff.remove',
   'admin_staff.reset_2fa',
   'admin_superadmin.transfer',

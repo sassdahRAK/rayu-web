@@ -536,7 +536,7 @@ export default function AdminSignInPage() {
               {sessionEndedNotice && !error && (
                 <div className="flex items-start gap-2.5 p-3 rounded-lg bg-[rgba(255,189,46,0.08)] border border-[rgba(255,189,46,0.3)] text-[#ffbd2e] text-xs font-mono">
                   <AlertTriangle size={16} className="shrink-0 mt-0.5" />
-                  <span>Your admin session was signed out or expired. Please authenticate again.</span>
+                  <span>Your admin session ended (signed out, expired, revoked, or replaced by a sign-in on another device). Please authenticate again.</span>
                 </div>
               )}
 
