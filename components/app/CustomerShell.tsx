@@ -29,7 +29,6 @@ import { usePathname } from 'next/navigation'
 import {
   Activity,
   ArrowRight,
-  BookOpen,
   ChevronDown,
   CreditCard,
   Cpu,
@@ -37,7 +36,6 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
-  Menu,
   Monitor,
   Moon,
   Settings,
@@ -49,6 +47,7 @@ import {
 import { useCustomer } from '@/lib/useCustomer'
 import { homeLink } from '@/lib/homeNavigation'
 import { Skeleton } from './ui'
+import SiteNav from '@/app/(main)/components/SiteNav'
 
 type IconType = ComponentType<{ size?: number | string; className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>
 
@@ -222,7 +221,7 @@ function MobileNavStrip({ pathname }: { pathname: string }) {
     <nav
       ref={stripRef}
       aria-label="Dashboard sections"
-      className="sticky top-16 z-20 flex h-11 shrink-0 snap-x snap-proximity items-center gap-1.5 overflow-x-auto border-b border-[var(--hairline)] bg-[var(--canvas-soft)] px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:hidden"
+      className="sticky top-[68px] z-20 flex h-11 shrink-0 snap-x snap-proximity items-center gap-1.5 overflow-x-auto border-b border-[var(--hairline)] bg-[var(--canvas-soft)] px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:hidden"
     >
       {NAV_GROUPS.flatMap((group) => group.items).map((item) => {
         const active = isActive(pathname, item.href)
@@ -500,8 +499,8 @@ function Gate({
   detail?: string
 }) {
   return (
-    <div className="gate relative min-h-[calc(100vh-64px)]" role="region" aria-label={title}>
-      <div className="relative z-10 mx-auto flex min-h-[calc(100vh-64px)] max-w-[880px] flex-col items-center justify-center px-6 py-20 text-center">
+    <div className="gate relative min-h-[calc(100vh-84px)]" role="region" aria-label={title}>
+      <div className="relative z-10 mx-auto flex min-h-[calc(100vh-84px)] max-w-[880px] flex-col items-center justify-center px-6 py-20 text-center">
         <Link href={homeLink()} aria-label="Rayu Code home" className="flex items-center gap-2.5">
           <Image className="block h-9 w-9" src="/rayu-fox.png" width={36} height={36} alt="" />
           <span className="text-[17px] font-semibold tracking-[-0.02em] text-[var(--ink-strong)]">Rayu Code</span>
@@ -704,9 +703,19 @@ export default function CustomerShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="rc">
-      {/* Desktop sidebar: one column, one hairline grid with the header below. */}
-      <aside className="fixed inset-y-0 left-0 z-40 hidden w-[264px] flex-col border-r border-[var(--hairline)] bg-[var(--canvas-soft)] lg:flex">
-        <BrandRow />
+      {/* The site's own glass pill bar, hosted ABOVE the console rail instead of
+          being replaced by a console-only header. SiteNav carries brand,
+          Models/Pricing/Docs/About, the theme toggle, the account menu and the
+          Install button. `.rs` is required for its scoped stylesheet;
+          `.rsNavHost` neutralises the fixed bar's layout contribution. The bar
+          is 56px tall at top:12px so it ends at y=68; the rail starts at 84 for
+          a 16px gutter. */}
+      <div className="rs rsNavHost">
+        <SiteNav />
+      </div>
+
+      {/* Desktop sidebar: starts below the pill, runs to the viewport floor. */}
+      <aside className="fixed bottom-0 left-0 top-[84px] z-30 hidden w-[264px] flex-col overflow-y-auto border-r border-[var(--hairline)] bg-[var(--canvas-soft)] lg:flex">
         <NavList pathname={pathname} />
         <SidebarFooter me={account} onSignOut={logout} />
       </aside>
@@ -746,53 +755,7 @@ export default function CustomerShell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Main column */}
-      <div className="z-10 flex min-h-screen flex-col lg:pl-[264px]">
-        {/* One sticky header for every breakpoint: its bottom hairline and the
-            brand row's share the same 64px line. The inner row repeats main's
-            max width and padding so header and page content share exact edges. */}
-        <header className="sticky top-0 z-30 shrink-0 border-b border-[var(--hairline)] bg-[var(--glass-top)] backdrop-blur-md">
-          <div className="mx-auto flex h-16 w-full max-w-[1200px] items-center gap-3 px-4 sm:px-6 lg:px-8">
-            <button
-              type="button"
-              aria-label="Open navigation"
-              onClick={() => setDrawerOpen(true)}
-              className="-ml-1 shrink-0 rounded-[10px] p-2 text-[var(--body)] transition-colors hover:bg-[var(--canvas-3)] hover:text-[var(--ink-strong)] lg:hidden"
-            >
-              <Menu size={18} aria-hidden />
-            </button>
-
-            <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2">
-              <Link
-                href="/dashboard"
-                className="hidden font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)] hover:text-[var(--ink)] sm:inline"
-              >
-                Console
-              </Link>
-              <span
-                aria-hidden
-                className="hidden text-[var(--hairline-strong)] sm:inline"
-              >
-                /
-              </span>
-              <span className="truncate text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
-                {section}
-              </span>
-            </nav>
-
-            <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <Link
-                href="/docs"
-                aria-label="Docs"
-                className="inline-flex h-9 items-center gap-1.5 rounded-[10px] px-2.5 text-[12.5px] font-medium text-[var(--body)] transition-colors hover:bg-[var(--canvas-3)] hover:text-[var(--ink-strong)]"
-              >
-                <BookOpen size={15} aria-hidden />
-                <span className="hidden sm:inline">Docs</span>
-              </Link>
-              <span aria-hidden className="mx-0.5 h-5 w-px bg-[var(--hairline)]" />
-              <AccountMenu me={account} onSignOut={logout} />
-            </div>
-          </div>
-        </header>
+      <div className="z-10 flex min-h-screen flex-col pt-[84px] lg:pl-[264px]">
 
         <MobileNavStrip pathname={pathname} />
 
