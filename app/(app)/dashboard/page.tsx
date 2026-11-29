@@ -34,7 +34,7 @@ import { ArrowRight, RefreshCw, UserPlus } from 'lucide-react'
 import { apiUrl, gatewayUrl } from '@/lib/config'
 import { useCustomer } from '@/lib/useCustomer'
 import { billingApi, usageApi, type BillingOverview, type LimitMode, type UsageSummaryV2 } from '@/lib/billingApi'
-import { isPremiumPlan, periodProgress, type LedgerRow } from '@/lib/dashboard'
+import { isPremiumPlan, overviewPhase, periodProgress, type LedgerRow } from '@/lib/dashboard'
 import PacingSwitch from '@/components/billing/PacingSwitch'
 import TeamFeatureNotice from '@/components/TeamFeatureNotice'
 import ReferralClaimPrompt from './ReferralClaimPrompt'
@@ -176,6 +176,21 @@ export default function DashboardOverviewPage() {
   const [summary, setSummary] = useState<UsageSummaryV2 | null>(null)
   const [history, setHistory] = useState<LedgerRow[] | null>(null)
   const [refreshing, setRefreshing] = useState(false)
+  /**
+   * True once the first batch has settled, whether or not anything came back.
+   * It separates "still loading" from "loaded with every read missing", which
+   * is what a rejected token looks like: all five reads fail, every section
+   * hides, and without this flag the page is an empty shell of "None" stats
+   * with no error surface at all. Set in `loadAll`'s `finally`.
+   */
+  const [loaded, setLoaded] = useState(false)
+  /**
+   * Which token the state above belongs to. Signing out and back in (or a
+   * token refresh landing on another account) reuses this mounted page, so
+   * without this the previous account's numbers would render, and its settled
+   * batch would be read as this account's, while the new reads are in flight.
+   */
+  const stateTokenRef = useRef<string | null>(null)
 
   // Referral program data, fetched ONCE per dashboard load and shared by the
   // two first-run modals. Sharing matters: GET /me/referrals is what mints the
@@ -186,52 +201,70 @@ export default function DashboardOverviewPage() {
 
   const loadAll = useCallback(async () => {
     if (!token) return
+    if (stateTokenRef.current !== token) {
+      // Different account (or first run): the previous batch is not this one's,
+      // so drop it and go back to the loading phase instead of showing someone
+      // else's plan and credits for a frame.
+      stateTokenRef.current = token
+      setEnt(null)
+      setOverview(null)
+      setUsage(null)
+      setSummary(null)
+      setHistory(null)
+      setLoaded(false)
+    }
     setRefreshing(true)
     const auth = { headers: { Authorization: `Bearer ${token}` } }
-    // Independent best-effort reads: each swallows its own failure so one dead
-    // endpoint hides one section and nothing else.
-    await Promise.all([
-      (async () => {
-        try {
-          const res = await fetch(apiUrl('/me/entitlements'), auth)
-          setEnt(res.ok ? ((await res.json()) as Entitlements) : null)
-        } catch {
-          setEnt(null)
-        }
-      })(),
-      (async () => {
-        try {
-          setOverview(await billingApi.overview(token))
-        } catch {
-          setOverview(null)
-        }
-      })(),
-      (async () => {
-        try {
-          const cr = await fetch(gatewayUrl('/v1/credits'), auth)
-          setUsage(cr.ok ? ((await cr.json()) as GatewayCredits) : null)
-        } catch {
-          setUsage(null)
-        }
-      })(),
-      (async () => {
-        try {
-          // 30-day window, the same default the usage page reads.
-          setSummary(await usageApi.summary(token, 30))
-        } catch {
-          setSummary(null)
-        }
-      })(),
-      (async () => {
-        try {
-          const res = await fetch(apiUrl('/me/credit-history?limit=10'), auth)
-          setHistory(res.ok ? ((await res.json()) as LedgerRow[]) : null)
-        } catch {
-          setHistory(null)
-        }
-      })(),
-    ])
-    setRefreshing(false)
+    try {
+      // Independent best-effort reads: each swallows its own failure so one dead
+      // endpoint hides one section and nothing else.
+      await Promise.all([
+        (async () => {
+          try {
+            const res = await fetch(apiUrl('/me/entitlements'), auth)
+            setEnt(res.ok ? ((await res.json()) as Entitlements) : null)
+          } catch {
+            setEnt(null)
+          }
+        })(),
+        (async () => {
+          try {
+            setOverview(await billingApi.overview(token))
+          } catch {
+            setOverview(null)
+          }
+        })(),
+        (async () => {
+          try {
+            const cr = await fetch(gatewayUrl('/v1/credits'), auth)
+            setUsage(cr.ok ? ((await cr.json()) as GatewayCredits) : null)
+          } catch {
+            setUsage(null)
+          }
+        })(),
+        (async () => {
+          try {
+            // 30-day window, the same default the usage page reads.
+            setSummary(await usageApi.summary(token, 30))
+          } catch {
+            setSummary(null)
+          }
+        })(),
+        (async () => {
+          try {
+            const res = await fetch(apiUrl('/me/credit-history?limit=10'), auth)
+            setHistory(res.ok ? ((await res.json()) as LedgerRow[]) : null)
+          } catch {
+            setHistory(null)
+          }
+        })(),
+      ])
+    } finally {
+      // The batch has settled. Every read above already swallowed its own
+      // failure, so this only records that it is over, never that it succeeded.
+      setRefreshing(false)
+      setLoaded(true)
+    }
   }, [token])
 
   useEffect(() => {
@@ -338,6 +371,24 @@ export default function DashboardOverviewPage() {
 
   const heroLoaded = ent != null || overview != null || usage != null
 
+  // A rejected token fails EVERY read, and each one swallows its own error, so
+  // the batch leaves every value null whether it failed or has not run yet.
+  // `overviewPhase` is the one place that distinguishes those two from a real
+  // (if partly missing) result set; see its comment in lib/dashboard.ts.
+  const phase = overviewPhase({ settled: loaded, results: [ent, overview, usage, summary, history] })
+  // First batch still in flight: hold the KPI row with the skeletons the
+  // auth-resolution branch uses. Rendering it here is what printed four
+  // "None" stats for data nobody had read.
+  const firstLoading = phase === 'loading'
+  // Every read failed. The surface stays up across a retry (the phase is still
+  // "failed" while the second batch runs) with its button showing the in-flight
+  // label, rather than dropping back to empty stats and flashing.
+  const showLoadFailure = phase === 'failed'
+  // The KPI numbers are only meaningful once the batch produced something. A
+  // PARTIAL failure is still "ready", so its cells keep their own per-read
+  // fallbacks and only the failed section hides.
+  const dataReady = phase === 'ready'
+
   // Auth here is a valid `rayu_session` in localStorage (see lib/useRayuToken):
   // an email/password user has one but no NextAuth cookie, so NextAuth's
   // `unauthenticated` status must NOT gate this page. Wait for the session
@@ -436,6 +487,40 @@ export default function DashboardOverviewPage() {
           </>
         }
       />
+
+      {/* The batch has not settled yet. Hold the KPI row with the same
+          skeletons the auth-resolution branch uses; rendering it here is what
+          produced four "None" stats for data nobody had read. */}
+      {firstLoading && (
+        <>
+          <Skeleton h={140} />
+          <Skeleton h={96} />
+          <Skeleton h={200} />
+        </>
+      )}
+
+      {/* Every read came back empty: the session is almost certainly rejected.
+          Say so instead of four "None" stats. */}
+      {showLoadFailure && (
+        <Surface>
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+            We could not load your workspace
+          </h2>
+          <p className="mt-1.5 text-[13px] leading-[1.5] text-[var(--body)]">
+            Your plan, credits, and recent activity did not come back. This usually means
+            your session expired.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <Button variant="outline" onClick={() => void loadAll()} disabled={refreshing}>
+              {refreshing ? 'Trying again…' : 'Try again'}
+            </Button>
+            <Link href="/sign-in" className={PRIMARY_ACTION}>
+              Sign in again
+              <ArrowRight size={14} aria-hidden />
+            </Link>
+          </div>
+        </Surface>
+      )}
 
       {/* The plan a team member actually gets (it can outrank their own). */}
       <TeamFeatureNotice token={token} />
@@ -556,47 +641,52 @@ export default function DashboardOverviewPage() {
       />
 
       {/* --------------------------------------------------------------- KPI row */}
-      <StatRow>
-        <Stat
-          label="Credits remaining"
-          value={remainingCredits != null ? remainingCredits.toLocaleString() : 'None'}
-          hint={
-            creditsPerPeriod != null
-              ? `of ${creditsPerPeriod.toLocaleString()} monthly credits${
-                  resetLabel ? `, resets in ${resetLabel}` : ''
-                }`
-              : 'No monthly credits on this plan'
-          }
-          tone="positive"
-        />
-        <Stat
-          label="Used this period"
-          value={usedCredits.toLocaleString()}
-          hint={
-            tokensPerCredit > 0
-              ? `About ${compact(usedTokens)} tokens used`
-              : 'Credits used this period'
-          }
-        />
-        <Stat
-          label="Pay as you go"
-          value={topupBalance.toLocaleString()}
-          hint="Credits, never expire"
-        />
-        {cappedTurns ? (
+      {/* Skipped while the batch is in flight or after it failed outright: those
+          numbers would be zeros for reads that never happened. A PARTIAL failure
+          still renders it, with the one failed cell showing its own fallback. */}
+      {dataReady && (
+        <StatRow>
           <Stat
-            label="Turns left today"
-            value={(turnsRemaining ?? 0).toLocaleString()}
-            hint={`of ${maxDailyTurns?.toLocaleString()} turns a day`}
+            label="Credits remaining"
+            value={remainingCredits != null ? remainingCredits.toLocaleString() : 'None'}
+            hint={
+              creditsPerPeriod != null
+                ? `of ${creditsPerPeriod.toLocaleString()} monthly credits${
+                    resetLabel ? `, resets in ${resetLabel}` : ''
+                  }`
+                : 'No monthly credits on this plan'
+            }
+            tone="positive"
           />
-        ) : (
           <Stat
-            label="Requests, 30 days"
-            value={summary ? summary.requests.toLocaleString() : 'None'}
-            hint={summary ? `${summary.failures.toLocaleString()} failed in 30 days` : 'Usage summary unavailable'}
+            label="Used this period"
+            value={usedCredits.toLocaleString()}
+            hint={
+              tokensPerCredit > 0
+                ? `About ${compact(usedTokens)} tokens used`
+                : 'Credits used this period'
+            }
           />
-        )}
-      </StatRow>
+          <Stat
+            label="Pay as you go"
+            value={topupBalance.toLocaleString()}
+            hint="Credits, never expire"
+          />
+          {cappedTurns ? (
+            <Stat
+              label="Turns left today"
+              value={(turnsRemaining ?? 0).toLocaleString()}
+              hint={`of ${maxDailyTurns?.toLocaleString()} turns a day`}
+            />
+          ) : (
+            <Stat
+              label="Requests, 30 days"
+              value={summary ? summary.requests.toLocaleString() : 'None'}
+              hint={summary ? `${summary.failures.toLocaleString()} failed in 30 days` : 'Usage summary unavailable'}
+            />
+          )}
+        </StatRow>
+      )}
 
       {/* ---------------------------------------------------------- quick actions */}
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
