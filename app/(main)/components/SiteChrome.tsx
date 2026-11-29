@@ -4,16 +4,13 @@ import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useSession } from 'next-auth/react'
-import { Moon, SquareTerminal, Sun } from 'lucide-react'
 import { homeLink, hasStoredSession, HOME_PATH } from '@/lib/homeNavigation'
-import AccountMenu from './AccountMenu'
+import SiteNav from './SiteNav'
 import SupportChatWidget from './SupportChatWidget'
 import '../_site/site.css'
 
 interface SiteChromeProps {
   children: React.ReactNode
-  version?: string
 }
 
 /** Public social profiles, shown in the footer. Each `d` is a 24×24 logo path. */
@@ -41,41 +38,22 @@ const SOCIAL_LINKS: { label: string; href: string; d: string }[] = [
 ]
 
 /**
- * Section anchors only exist on the home page; elsewhere they link back to it.
- * The Changelog lives in the footer and in the version chip next to the logo,
- * so it does not take a slot in the main nav.
- */
-const NAV = [
-  { href: '/#models', label: 'Models' },
-  { href: '/plans', label: 'Pricing' },
-  { href: '/docs', label: 'Docs' },
-  { href: '/about', label: 'About' },
-]
-
-/**
  * Public-site chrome: the glass nav and footer around every (main) page, and
  * the `.rs` root that scopes the shared design tokens in ../_site/site.css.
  * Sign-in, CLI/VS Code login, Studio login and the docs render their own
  * full-screen layout, so they get the root and tokens but no nav or footer.
+ * The nav itself lives in SiteNav so the authenticated console can host it.
  */
-export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeProps) {
+export default function SiteChrome({ children }: SiteChromeProps) {
   const pathname = usePathname()
   const isHome = pathname === HOME_PATH
   // Auth pages and the docs app draw their own full-screen frame: no site nav or footer.
   const bare = /^\/(sign-in|sign-up|cli-login|vscode-login|studio-login|docs)(\/|$)/.test(pathname ?? '')
-  const { data: session, status } = useSession()
-  const signedIn = status === 'authenticated' && !!session?.user
-
-  const [currentVersion, setCurrentVersion] = useState(version)
-  const [scrolled, setScrolled] = useState(false)
-  const [menu, setMenu] = useState(false)
-  const [theme, setTheme] = useState<'light' | 'dark'>('light')
   /**
-   * The logo's target. Canonical `/` by default — signed-out visitors and
-   * crawlers must see the plain homepage link — and only switched to the
+   * The footer logo's target. Canonical `/` by default and only switched to the
    * `?stay=1` opt-out once we know this browser holds a session, because for a
-   * signed-in reader `/` would bounce them into the dashboard instead of the
-   * landing page they asked for.
+   * signed-in reader `/` would bounce them into the dashboard. SiteNav applies
+   * the same rule to the nav's logo.
    */
   const [logoHref, setLogoHref] = useState(HOME_PATH)
 
@@ -83,22 +61,7 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
     // Client-only read: on the server there is no localStorage, so the first
     // paint and the SSR HTML both carry the canonical link.
     if (hasStoredSession()) setLogoHref(homeLink())
-    setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
-    const onScroll = () => setScrolled(window.scrollY > 8)
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => window.removeEventListener('scroll', onScroll)
   }, [])
-
-  useEffect(() => {
-    if (version) setCurrentVersion(version)
-    fetch('/api/version')
-      .then((res) => res.json())
-      .then((data) => { if (data?.version) setCurrentVersion(data.version) })
-      .catch(() => {})
-  }, [version])
-
-  useEffect(() => { setMenu(false) }, [pathname])
 
   /* Reveal on scroll for any `.rv` element on the page; content stays visible without JS. */
   useEffect(() => {
@@ -119,61 +82,9 @@ export default function SiteChrome({ children, version = 'v2.0.1' }: SiteChromeP
     return () => { io.disconnect(); mo.disconnect() }
   }, [pathname])
 
-  const toggleTheme = () => {
-    const next = theme === 'dark' ? 'light' : 'dark'
-    document.documentElement.dataset.theme = next
-    try { localStorage.setItem('rayu-theme', next) } catch { /* storage unavailable */ }
-    setTheme(next)
-  }
-
-  const isActive = (href: string) => !href.startsWith('/#') && (pathname === href || pathname?.startsWith(`${href}/`))
-
   return (
     <div className="rs">
-      {!bare && (
-        <div className={`hnav-shell${scrolled ? ' scrolled' : ''}${menu ? ' open' : ''}`}>
-          <nav className="hnav" aria-label="Main">
-            <div className="brand">
-              {/* Canonical "/" for everyone; the ?stay=1 opt-out is applied only
-                  once a stored session is known (see logoHref). */}
-              <Link className="mark" href={logoHref} aria-label="Rayu Code home">
-                <Image className="logo" src="/rayu-fox.png" width={28} height={28} alt="" priority />Rayu Code
-              </Link>
-              <Link className="ver" href="/changelog" title="Latest release notes">{currentVersion}</Link>
-            </div>
-            <ul>
-              {NAV.map((n) => (
-                <li key={n.label}>
-                  <Link href={n.href} aria-current={isActive(n.href) ? 'page' : undefined}>{n.label}</Link>
-                </li>
-              ))}
-            </ul>
-            <div className="r">
-              <button className="icon-btn theme-btn" type="button" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
-                <Sun className="sun" size={17} strokeWidth={1.6} aria-hidden="true" />
-                <Moon className="moon" size={17} strokeWidth={1.6} aria-hidden="true" />
-              </button>
-              {signedIn ? (
-                <AccountMenu user={session.user!} />
-              ) : (
-                <Link className="hbtn hbtn-white" href="/sign-in">Sign in</Link>
-              )}
-              <Link className="hbtn hbtn-primary" href="/download">Install</Link>
-              <button className="icon-btn menu-btn" type="button" aria-label="Open menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}><span /></button>
-            </div>
-          </nav>
-          <div className="drawer">
-            <div className="drawer-group">Product</div>
-            <Link href="/download" className="drawer-item">
-              <SquareTerminal size={17} strokeWidth={1.6} aria-hidden="true" />
-              <span><b>Install</b><small>CLI, VS Code extension and Web Bridge</small></span>
-            </Link>
-            <div className="drawer-group">Rayu Code</div>
-            {NAV.map((n) => <Link key={n.label} href={n.href}>{n.label}</Link>)}
-            <Link href={signedIn ? '/dashboard' : '/sign-in'}>{signedIn ? 'Dashboard' : 'Sign in'}</Link>
-          </div>
-        </div>
-      )}
+      {!bare && <SiteNav />}
 
       <div className={`rs-main${isHome || bare ? ' flush' : ''}`}>{children}</div>
 

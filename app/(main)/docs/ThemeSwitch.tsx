@@ -22,16 +22,43 @@ function apply(mode: Mode) {
 
 /**
  * Light / Dark / System segmented switch for the docs sidebar. Shares the
- * `rayu-theme` key with the site nav toggle; no stored value means System,
- * which also follows the OS while the page is open.
+ * `rayu-theme` key with the site nav and the pill toggle; no stored value means
+ * System, which also follows the OS while the page is open.
+ *
+ * MODE IS DERIVED FROM <html data-theme>, NOT FROM A ONE-OFF localStorage READ.
+ * It used to read storage on mount and never again, so after the pill toggle (or
+ * the marketing nav) flipped the theme, this switch kept claiming the old mode —
+ * two controls on one page disagreeing about the truth. Two things now keep it
+ * honest: a `rayu-theme`-independent MutationObserver on `data-theme` (the
+ * rendered theme, whichever control set it) and a `storage` listener for the
+ * key (a change in ANOTHER tab, which cannot mutate this document). System can
+ * only be inferred as "no key stored", so that listener re-reads the key too.
+ *
+ * `data-theme` alone cannot express "System" (it always resolves to light or
+ * dark), which is exactly why the stored key still decides the MODE while the
+ * attribute decides whether the UI agrees with reality.
  */
 export default function ThemeSwitch() {
   const [mode, setMode] = useState<Mode>('system')
 
   useEffect(() => {
-    let stored: string | null = null
-    try { stored = localStorage.getItem(KEY) } catch { /* storage unavailable */ }
-    setMode(stored === 'light' || stored === 'dark' ? stored : 'system')
+    const readStored = (): Mode => {
+      try {
+        const stored = localStorage.getItem(KEY)
+        return stored === 'light' || stored === 'dark' ? stored : 'system'
+      } catch { return 'system' }
+    }
+    const sync = () => setMode(readStored())
+    sync()
+
+    // Another control (the pill toggle, the marketing nav) writes data-theme.
+    const mo = new MutationObserver(sync)
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+    // Another TAB changed the stored mode: this document's attribute has not
+    // changed yet, so only the key tells us. Storage events fire on OTHER tabs.
+    const onStorage = (e: StorageEvent) => { if (e.key === KEY) sync() }
+    window.addEventListener('storage', onStorage)
+    return () => { mo.disconnect(); window.removeEventListener('storage', onStorage) }
   }, [])
 
   useEffect(() => {

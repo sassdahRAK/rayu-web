@@ -19,6 +19,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useCustomer } from '@/lib/useCustomer'
 import { Button, money, PageHeader, Pill, Skeleton } from '@/components/app/ui'
+import { useConfirmSignOut } from '@/components/app/ConfirmSignOut'
 
 /** GET /me/entitlements: only the plan fields this page surfaces. */
 interface Entitlements {
@@ -59,6 +60,8 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
 
 export default function SettingsPage() {
   const { token, me, ready, apiFetch, logout } = useCustomer()
+  // Same confirm as the sidebar: one dialog component for every voluntary sign-out.
+  const { requestSignOut, signOutDialog } = useConfirmSignOut(logout)
 
   const [ent, setEnt] = useState<Entitlements | null>(null)
   const [planLoading, setPlanLoading] = useState(false)
@@ -214,11 +217,12 @@ export default function SettingsPage() {
           re-entering passwords. Signing out clears it from this browser.
         </p>
         <div className="mt-4">
-          <Button variant="danger" onClick={logout}>
+          <Button variant="danger" onClick={requestSignOut}>
             Sign out
           </Button>
         </div>
       </section>
+      {signOutDialog}
 
       {/* Links -------------------------------------------------------------- */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">

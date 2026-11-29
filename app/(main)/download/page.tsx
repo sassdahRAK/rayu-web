@@ -539,154 +539,164 @@ export default function DownloadPage() {
   return (
     <main className={s.page}>
       <div className="c">
-        {/* ── Compact head ────────────────────────────────────────── */}
-        <div className={s.pageHead}>
-          <span className="label">
-            <Glyph />
-            Install
-          </span>
-          <h1 className="d-sm">Install Rayu</h1>
-          <p className="small">
-            Pick a surface, copy one command, and it installs on macOS, Linux or
-            Windows.
-          </p>
-        </div>
+        {/* Everything from "choose a surface" to the install card. One box so
+           the phone rail can be sticky for exactly this span and stop before the
+           walkthrough. `display: contents` on wider screens, so it is invisible
+           to layout there. */}
+        <div className={s.top}>
+          {/* ── Compact head ────────────────────────────────────────── */}
+          <div className={s.pageHead}>
+            <span className="label">
+              <Glyph />
+              Install
+            </span>
+            <h1 className="d-sm">Install Rayu</h1>
+            <p className="small">
+              Pick a surface, copy one command, and it installs on macOS, Linux or
+              Windows.
+            </p>
+          </div>
 
-        {/* ── Rail + install card ─────────────────────────────────── */}
-        <div className={s.installer}>
-          <nav
-            className={s.rail}
-            role="tablist"
-            aria-orientation="vertical"
-            aria-label="Rayu products"
-          >
-            {RAIL_ORDER.map((id) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                id={`product-tab-${id}`}
-                aria-selected={product === id}
-                aria-controls="install-panel"
-                tabIndex={product === id ? 0 : -1}
-                className={s.railItem}
-                onKeyDown={(e) =>
-                  handleTabKeyDown(e, RAIL_ORDER, product, goToProduct, "product-tab-")
-                }
-                onClick={() => goToProduct(id)}
-              >
-                <span className={s.railIcon} aria-hidden="true">
-                  <ProductGlyph id={id} size={18} />
-                </span>
-                <span className={s.railLabel}>{RAIL_LABEL[id]}</span>
-                <span className={s.railChevron} aria-hidden="true">
-                  <ChevronRight size={15} />
-                </span>
-              </button>
-            ))}
-          </nav>
-
-          <section
-            key={product}
-            id="install-panel"
-            className={s.card}
-            role="tabpanel"
-            aria-labelledby={`product-tab-${product}`}
-          >
-            <div className={s.cardHead}>
-              <span className={s.cardIcon} aria-hidden="true">
-                <ProductGlyph id={product} size={22} />
-              </span>
-              <div className={s.cardTitles}>
-                <h2>{active.name}</h2>
-                <p className={s.cardSub}>{CARD_SUB[product]}</p>
-              </div>
-
-              <div className={s.cardControls}>
-                {product === "cli" ? (
-                  <label className={s.versionControl}>
-                    <span className="sr-only">Version</span>
-                    <select
-                      className={s.versionSelect}
-                      value={channel}
-                      onChange={(e) => selectChannel(e.target.value as CliChannel)}
-                    >
-                      {(["v3", "legacy"] as const).map((ch) => (
-                        <option key={ch} value={ch}>
-                          {channelName(CLI_CHANNEL_META[ch])} ·{" "}
-                          {CLI_CHANNEL_META[ch].version}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                ) : (
-                  <span className={s.versionChip}>
-                    {product === "desktop"
-                      ? PRODUCTS.desktop.version
-                      : product === "vscode"
-                        ? "Marketplace"
-                        : "Browser"}
+          {/* ── Rail + install card ─────────────────────────────────── */}
+          <div className={s.installer}>
+            <nav
+              className={s.rail}
+              role="tablist"
+              aria-orientation="vertical"
+              aria-label="Rayu products"
+            >
+              {RAIL_ORDER.map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`product-tab-${id}`}
+                  aria-selected={product === id}
+                  aria-controls="install-panel"
+                  /* The label text is hidden on the horizontal rail, and the
+                     panel is `aria-labelledby` this tab, so the button has to
+                     carry the name itself or the tab would announce nothing. */
+                  aria-label={RAIL_LABEL[id]}
+                  tabIndex={product === id ? 0 : -1}
+                  className={s.railItem}
+                  onKeyDown={(e) =>
+                    handleTabKeyDown(e, RAIL_ORDER, product, goToProduct, "product-tab-")
+                  }
+                  onClick={() => goToProduct(id)}
+                >
+                  <span className={s.railIcon} aria-hidden="true">
+                    <ProductGlyph id={id} size={18} />
                   </span>
-                )}
+                  <span className={s.railLabel}>{RAIL_LABEL[id]}</span>
+                  <span className={s.railChevron} aria-hidden="true">
+                    <ChevronRight size={15} />
+                  </span>
+                </button>
+              ))}
+            </nav>
 
-                <div className={s.osPicker} role="group" aria-label="Operating system">
-                  {INSTALL_OS_ORDER.map((osId) => (
-                    <button
-                      key={osId}
-                      type="button"
-                      aria-pressed={currentOs === osId}
-                      aria-label={INSTALL_OS_LABEL[osId]}
-                      title={INSTALL_OS_LABEL[osId]}
-                      onClick={() => selectOs(osId)}
-                    >
-                      <span className={s.osIcon}>
-                        <OsIcon id={osId} />
-                      </span>
-                      <span className={s.osLabel}>{OS_SHORT[osId]}</span>
-                    </button>
-                  ))}
+            <section
+              key={product}
+              id="install-panel"
+              className={s.card}
+              role="tabpanel"
+              aria-labelledby={`product-tab-${product}`}
+            >
+              <div className={s.cardHead}>
+                <span className={s.cardIcon} aria-hidden="true">
+                  <ProductGlyph id={product} size={22} />
+                </span>
+                <div className={s.cardTitles}>
+                  <h2>{active.name}</h2>
+                  <p className={s.cardSub}>{CARD_SUB[product]}</p>
+                </div>
+
+                <div className={s.cardControls}>
+                  {product === "cli" ? (
+                    <label className={s.versionControl}>
+                      <span className="sr-only">Version</span>
+                      <select
+                        className={s.versionSelect}
+                        value={channel}
+                        onChange={(e) => selectChannel(e.target.value as CliChannel)}
+                      >
+                        {(["v3", "legacy"] as const).map((ch) => (
+                          <option key={ch} value={ch}>
+                            {channelName(CLI_CHANNEL_META[ch])} ·{" "}
+                            {CLI_CHANNEL_META[ch].version}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : (
+                    <span className={s.versionChip}>
+                      {product === "desktop"
+                        ? PRODUCTS.desktop.version
+                        : product === "vscode"
+                          ? "Marketplace"
+                          : "Browser"}
+                    </span>
+                  )}
+
+                  <div className={s.osPicker} role="group" aria-label="Operating system">
+                    {INSTALL_OS_ORDER.map((osId) => (
+                      <button
+                        key={osId}
+                        type="button"
+                        aria-pressed={currentOs === osId}
+                        aria-label={INSTALL_OS_LABEL[osId]}
+                        title={INSTALL_OS_LABEL[osId]}
+                        onClick={() => selectOs(osId)}
+                      >
+                        <span className={s.osIcon}>
+                          <OsIcon id={osId} />
+                        </span>
+                        <span className={s.osLabel}>{OS_SHORT[osId]}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className={s.cmdBar}>
-              <button
-                type="button"
-                className={s.installBtn}
-                data-copied={copiedKey === installKey}
-                onClick={startInstall}
-              >
-                {copiedKey === installKey
-                  ? "Copied"
-                  : product === "studio"
-                    ? "Copy"
-                    : "Install"}
-              </button>
-              <code className={s.cmdText}>{command}</code>
-              <button
-                type="button"
-                className={s.cmdCopyBtn}
-                aria-label={`Copy the ${RAIL_LABEL[product]} command`}
-                onClick={() => void copy(command, installKey)}
-              >
-                <Copy size={15} aria-hidden="true" />
-              </button>
-            </div>
+              <div className={s.cmdBar}>
+                <button
+                  type="button"
+                  className={s.installBtn}
+                  data-copied={copiedKey === installKey}
+                  onClick={startInstall}
+                >
+                  {copiedKey === installKey
+                    ? "Copied"
+                    : product === "studio"
+                      ? "Copy"
+                      : "Install"}
+                </button>
+                <code className={s.cmdText}>{command}</code>
+                <button
+                  type="button"
+                  className={s.cmdCopyBtn}
+                  aria-label={`Copy the ${RAIL_LABEL[product]} command`}
+                  onClick={() => void copy(command, installKey)}
+                >
+                  <Copy size={15} aria-hidden="true" />
+                </button>
+              </div>
 
-            <p className={s.cmdHint} aria-live="polite">
-              {product === "studio"
-                ? "Copies the command to run inside a CLI or VS Code session."
-                : "Copies the command and shows exactly what to press."}
-              <span className="sr-only">
-                {copiedKey === installKey ? `${active.name} command copied.` : ""}
-              </span>
-            </p>
+              <p className={s.cmdHint} aria-live="polite">
+                {product === "studio"
+                  ? "Copies the command to run inside a CLI or VS Code session."
+                  : "Copies the command and shows exactly what to press."}
+                <span className="sr-only">
+                  {copiedKey === installKey ? `${active.name} command copied.` : ""}
+                </span>
+              </p>
 
-            {product === "desktop" && renderDesktop()}
-            {product === "cli" && renderCli()}
-            {product === "vscode" && renderVscode()}
-            {product === "studio" && renderStudio()}
-          </section>
+              {product === "desktop" && renderDesktop()}
+              {product === "cli" && renderCli()}
+              {product === "vscode" && renderVscode()}
+              {product === "studio" && renderStudio()}
+            </section>
+          </div>
         </div>
 
         {/* ── Walkthrough ─────────────────────────────────────────── */}

@@ -10,32 +10,36 @@
  * scoped under `.rs` and that stylesheet is otherwise only loaded by the
  * (main) tree. Every element it renders is either `.hnav-shell` (fixed,
  * z-index 50) or inside it, so it adds no page box of its own.
+ *
+ * # Two sources of "signed in"
+ *
+ * NextAuth is one of them, not the only one. A real email/password user, the
+ * local demo entry and anyone the CLI has signed in on this browser hold a Rayu
+ * session in localStorage and NO NextAuth cookie. Reading only `useSession()`
+ * showed those users a "Sign in" pill floating above a console that was already
+ * signed in. That resolution now lives in `components/app/useViewer`, shared
+ * with the docs pill, so the two can no longer drift apart; this component just
+ * renders whatever it returns.
  */
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useSession } from 'next-auth/react'
 import { Moon, SquareTerminal, Sun } from 'lucide-react'
 import { homeLink, hasStoredSession, HOME_PATH } from '@/lib/homeNavigation'
+import { SITE_NAV, isNavActive } from '@/lib/siteNav'
+import { useViewer, type Viewer } from '@/components/app/useViewer'
 import AccountMenu from './AccountMenu'
 import '../_site/site.css'
 
-/**
- * Section anchors only exist on the home page; elsewhere they link back to it.
- * The Changelog lives in the footer, so it does not take a slot in the main nav.
- */
-const NAV = [
-  { href: '/#models', label: 'Models' },
-  { href: '/plans', label: 'Pricing' },
-  { href: '/docs', label: 'Docs' },
-  { href: '/about', label: 'About' },
-]
-
 export default function SiteNav() {
   const pathname = usePathname()
-  const { data: session, status } = useSession()
-  const signedIn = status === 'authenticated' && !!session?.user
+  // NextAuth wins when it has a user; otherwise a stored session is a real local
+  // sign-in (email/password, demo entry, or CLI sign-in on this machine). A
+  // stored viewer renders during NextAuth's loading frame too, so a signed-in
+  // reader never sees a "Sign in" flash.
+  const viewer: Viewer | null = useViewer()
+  const signedIn = viewer !== null
 
   const [scrolled, setScrolled] = useState(false)
   const [menu, setMenu] = useState(false)
@@ -76,7 +80,9 @@ export default function SiteNav() {
     setTheme(next)
   }
 
-  const isActive = (href: string) => !href.startsWith('/#') && (pathname === href || pathname?.startsWith(`${href}/`))
+  // Shared with the docs pill so the two bars cannot list different pages; the
+  // rule (and why `/#models` is never "current") lives in lib/siteNav.ts.
+  const isActive = (href: string) => isNavActive(pathname, href)
   // The Install button is the nav's primary action: it inverts to ink while on /download.
   const installActive = isActive('/download')
 
@@ -91,7 +97,7 @@ export default function SiteNav() {
           </Link>
         </div>
         <ul>
-          {NAV.map((n) => (
+          {SITE_NAV.map((n) => (
             <li key={n.label}>
               <Link href={n.href} aria-current={isActive(n.href) ? 'page' : undefined}>{n.label}</Link>
             </li>
@@ -102,8 +108,8 @@ export default function SiteNav() {
             <Sun className="sun" size={17} strokeWidth={1.6} aria-hidden="true" />
             <Moon className="moon" size={17} strokeWidth={1.6} aria-hidden="true" />
           </button>
-          {signedIn ? (
-            <AccountMenu user={session.user!} />
+          {signedIn && viewer ? (
+            <AccountMenu user={viewer} />
           ) : (
             <Link className="hbtn hbtn-white" href="/sign-in">Sign in</Link>
           )}
@@ -118,7 +124,7 @@ export default function SiteNav() {
           <span><b>Install</b><small>CLI, VS Code extension and Web Bridge</small></span>
         </Link>
         <div className="drawer-group">Rayu Code</div>
-        {NAV.map((n) => <Link key={n.label} href={n.href}>{n.label}</Link>)}
+        {SITE_NAV.map((n) => <Link key={n.label} href={n.href}>{n.label}</Link>)}
         <Link href={signedIn ? '/dashboard' : '/sign-in'}>{signedIn ? 'Dashboard' : 'Sign in'}</Link>
       </div>
     </div>

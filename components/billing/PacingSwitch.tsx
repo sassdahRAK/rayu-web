@@ -219,36 +219,20 @@ export default function PacingSwitch({
 
   return (
     <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            {gated ? (
-              <Gauge size={16} className="text-[var(--primary-text)]" aria-hidden />
-            ) : (
-              <Zap size={16} className="text-[var(--warn)]" aria-hidden />
-            )}
-            <h3 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
-              Credit pacing
-            </h3>
-          </div>
-          <p className="m-0 mt-1 max-w-2xl text-[13px] leading-[1.5] text-[var(--mute)]">
-            {blocked
-              ? 'Free uses your own API keys, so there are no monthly credits to pace. Turning pacing off comes with Basic and higher.'
-              : gated
-                ? `Your credits are released over time.${
-                    perSession != null
-                      ? ` About ${perSession.toLocaleString()} every ${sessionHours}h.`
-                      : ''
-                  }${perWeek != null ? ` ${perWeek.toLocaleString()} a week.` : ''} Reaching either limit pauses new requests until it resets.`
-                : 'Pacing is off. All your monthly credits are available at once, with no session or weekly window.'}
-          </p>
-          {paced && (
-            <p className="m-0 mt-1 hidden max-w-2xl text-[12px] leading-[1.45] text-[var(--mute)] sm:block">
-              {/* Stated explicitly because it is the reasonable misreading. */}
-              Same total credits either way. This only changes how fast you can spend
-              them.
-            </p>
+      {/* Two rows on purpose. The title and the switch share the header row so
+          the switch sits top-right, level with "Credit pacing", at every width
+          where they fit. The copy spans the card below it, which is why its
+          `max-w-2xl` no longer pushes the switch onto a line of its own. */}
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-2">
+          {gated ? (
+            <Gauge size={16} className="text-[var(--primary-text)]" aria-hidden />
+          ) : (
+            <Zap size={16} className="text-[var(--warn)]" aria-hidden />
           )}
+          <h3 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+            Credit pacing
+          </h3>
         </div>
 
         {/* A drawn switch, not a bare native checkbox. The reason is legibility:
@@ -318,6 +302,27 @@ export default function PacingSwitch({
           </span>
         </button>
       </div>
+
+      {/* The copy spans the card beneath the header row, so it can use the full
+          width without competing with the switch for the same line. */}
+      <p className="m-0 mt-2 max-w-2xl text-[13px] leading-[1.5] text-[var(--mute)]">
+        {blocked
+          ? 'Free uses your own API keys, so there are no monthly credits to pace. Turning pacing off comes with Basic and higher.'
+          : gated
+            ? `Your credits are released over time.${
+                perSession != null
+                  ? ` About ${perSession.toLocaleString()} every ${sessionHours}h.`
+                  : ''
+              }${perWeek != null ? ` ${perWeek.toLocaleString()} a week.` : ''} Reaching either limit pauses new requests until it resets.`
+            : 'Pacing is off. All your monthly credits are available at once, with no session or weekly window.'}
+      </p>
+      {paced && (
+        <p className="m-0 mt-1 hidden max-w-2xl text-[12px] leading-[1.45] text-[var(--mute)] sm:block">
+          {/* Stated explicitly because it is the reasonable misreading. */}
+          Same total credits either way. This only changes how fast you can spend
+          them.
+        </p>
+      )}
 
       {/* The confirmation. Switching pacing off is one-way until the weekly
           reset, because the gateway's window counters keep running while it is

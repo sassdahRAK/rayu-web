@@ -48,6 +48,7 @@
   --danger: #cf2d56;
   --danger-tint: rgba(207, 45, 86, 0.07);
   --danger-line: rgba(207, 45, 86, 0.4);
+  --on-danger: #ffffff;
   --warn: #8a6a02;
   --warn-tint: rgba(154, 114, 0, 0.1);
   --warn-line: rgba(154, 114, 0, 0.45);
@@ -126,6 +127,9 @@
   --danger: #f47b97;
   --danger-tint: rgba(244, 123, 151, 0.13);
   --danger-line: rgba(244, 123, 151, 0.45);
+  /* Dark theme's --danger is a light pink; white on it is 3.0:1, so the label
+     takes a very dark red instead (6.5:1). Mirrors --on-primary above. */
+  --on-danger: #3d0713;
   --warn: #f0b64e;
   --warn-tint: rgba(240, 182, 78, 0.13);
   --warn-line: rgba(240, 182, 78, 0.45);
@@ -262,6 +266,22 @@ html:has(.rc) ::-webkit-scrollbar-thumb {
 }
 html:has(.rc) ::-webkit-scrollbar-thumb:hover {
   background: rgba(120, 117, 105, 0.65);
+}
+
+/* The desktop rail is chrome, not content, so it carries no visible scrollbar.
+   It still scrolls: `overflow-y: auto` stays on the aside AND on the nav inside
+   it, because at short viewport heights the nav is the element that actually
+   overflows (the aside has a min-h-0 flex child that absorbs it), and hiding
+   overflow would trap the last links below the fold. A permanent ~6px track
+   just competes with the 1px hairline that already separates the rail from the
+   page. `.rc-rail` is only ever applied inside `.rc`, and its own
+   `::-webkit-scrollbar` beats the palette rule above for this element only. */
+.rc-rail {
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* legacy Edge */
+}
+.rc-rail::-webkit-scrollbar {
+  display: none; /* Chrome/Safari */
 }
 
 /* ---------------------------------------------------------------------------

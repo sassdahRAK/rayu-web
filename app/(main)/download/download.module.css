@@ -8,6 +8,11 @@
 .pageHead :global(.small){margin-top:10px;max-width:60ch;line-height:1.55}
 
 /* ── Rail + install card ──────────────────────────────────── */
+/* `.top` groups the head with the installer. It is `display:contents` — the box
+   itself never lays out — so on every breakpoint it is as if it were not there.
+   It exists only for the phone layout, where it becomes the column that the
+   sticky rail is clamped to: head, then rail, then card. */
+.top{display:contents}
 .installer{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start;margin-top:24px}
 
 .rail{display:grid;gap:2px;padding:6px;border-radius:14px;background:var(--card);border:1px solid var(--hairline)}
@@ -217,16 +222,60 @@
 .foot code{font-size:12.5px;background:var(--canvas-soft);padding:1px 5px;border-radius:5px;border:1px solid var(--hairline-soft)}
 
 /* ── Responsive ───────────────────────────────────────────── */
+/* The rail turns horizontal here, and icon-only: four square targets sharing the
+   width (1fr each), so nothing scrolls sideways and the last product is always
+   reachable. No `overflow` override is needed — the columns divide the track
+   exactly, and leaving overflow visible keeps focus rings unclipped.
+
+   `.railLabel` is visually hidden (clip-path, not display:none) so it stays in
+   the accessibility tree, and the button also carries `aria-label` (page.tsx):
+   the panel is `aria-labelledby` the selected tab and would otherwise announce
+   nothing. `.railIcon` is centred on its own, which is why the glyph reads at
+   20px. */
 @media (max-width:900px){
   .installer{grid-template-columns:1fr}
-  .rail{grid-auto-flow:column;grid-auto-columns:max-content;overflow-x:auto;padding:4px}
-  .railItem{white-space:nowrap;padding:10px 12px}
+  .rail{grid-auto-flow:column;grid-auto-columns:1fr;padding:4px;gap:2px;margin-bottom:12px}
+  .railItem{justify-content:center;padding:10px 0;min-height:44px;white-space:nowrap}
   .railChevron{display:none}
+  .railLabel{
+    position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;
+    overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+  .railIcon svg{width:20px;height:20px}
   .next{grid-template-columns:1fr}
 }
+
+/* Phone: the rail moves to the very top of the page, directly under the fixed
+   pill, ABOVE the title block, and sticks there while the card scrolls.
+
+   Sticky needs a TALL containing block, or it clamps to its own short row and
+   scrolls away at once. So `.top` becomes the flex column and `.installer`
+   becomes `display:contents`: head, rail and card become siblings inside `.top`,
+   and the rail's sticky range is exactly "from the top of this section to the
+   bottom of the card", ending before the walkthrough. No element is duplicated.
+
+   `--rail-stick` names the header metrics instead of hiding a number here: the
+   pill is fixed at top:12px around a 56px bar plus 1px borders (58px total),
+   so its bottom edge is 70px; +8px is the same breath the rail has at rest. */
 @media (max-width:640px){
-  .page{padding-top:32px}
-  .card{padding:16px}
+  .top{
+    --rail-stick:calc(12px + 56px + 2px + 8px);
+    display:flex;flex-direction:column;
+  }
+  /* The rail is the first thing on the page now, so the page's own top padding
+     is no longer needed above it: `.rs-main` already clears the 70px fixed pill
+     by 96px, and the rail only needs a small breath below that. */
+  .page{padding-top:0}
+  .page :global(.c){display:flex;flex-direction:column}
+  .installer{display:contents}
+  .rail{
+    order:-2;margin-top:8px;margin-bottom:16px;
+    position:sticky;top:var(--rail-stick);
+    /* Under the header's 50, above page content: the pill must always win. */
+    z-index:30;
+  }
+  .pageHead{order:-1}
+  .card{padding:16px;margin-top:16px}
   .cardControls{width:100%;justify-content:space-between}
   .cmdBar{flex-wrap:wrap}
   .cmdText{order:3;flex-basis:100%;padding:4px 6px 2px}

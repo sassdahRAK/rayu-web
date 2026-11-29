@@ -1,10 +1,10 @@
 import React from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import DocsLayout, { extractHeadings } from '../DocsLayout'
+import DocsLayout from '../DocsLayout'
 import DocsRenderer from '../DocsRenderer'
-import { getDocs, getDocContent, getSearchIndex } from '../getDocs'
-import { docGroup, docTitle } from '../docsNav'
+import { getDocs, getDocContent } from '../getDocs'
+import { docTitle } from '../docsNav'
 
 interface PageProps {
   params: Promise<{
@@ -56,10 +56,8 @@ export default async function DocSlugPage({ params }: PageProps) {
   }
 
   const content = getDocContent(slug)
-  const index = getSearchIndex(docs, docTitle, docGroup, extractHeadings)
-
   return (
-    <DocsLayout docs={docs} activeSlug={slug} content={content} index={index}>
+    <DocsLayout docs={docs} activeSlug={slug} content={content}>
       {/* The page header shows the title, so the markdown's own H1 is hidden. */}
       <DocsRenderer content={content} hideTitle />
     </DocsLayout>

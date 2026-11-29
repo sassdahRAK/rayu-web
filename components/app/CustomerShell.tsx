@@ -51,6 +51,7 @@ import {
 import { useCustomer } from '@/lib/useCustomer'
 import { homeLink } from '@/lib/homeNavigation'
 import { Skeleton } from './ui'
+import { useConfirmSignOut } from './ConfirmSignOut'
 import SiteNav from '@/app/(main)/components/SiteNav'
 
 type IconType = ComponentType<{ size?: number | string; className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>
@@ -135,7 +136,7 @@ function Avatar({ me, size = 'sm' }: { me: Me | null; size?: 'sm' | 'md' }) {
 function NavList({ pathname }: { pathname: string }) {
   return (
     <nav
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 pb-4 pt-3"
+      className="rc-rail flex min-h-0 flex-1 flex-col overflow-y-auto px-2.5 pb-4 pt-3"
       aria-label="Dashboard"
     >
       {NAV_GROUPS.map((group) => (
@@ -528,6 +529,9 @@ function SessionPreview() {
 export default function CustomerShell({ children }: { children: ReactNode }) {
   const { token, me, ready, authError, logout } = useCustomer()
   const pathname = usePathname()
+  // Signing out is reversible, but it is still a session-ending click in a
+  // dense rail where the button sits one row under a nav link. Gate it.
+  const { requestSignOut, signOutDialog } = useConfirmSignOut(logout)
 
   const account: Me | null = me
     ? { displayName: me.displayName, email: me.email, avatarUrl: me.avatarUrl }
@@ -565,16 +569,20 @@ export default function CustomerShell({ children }: { children: ReactNode }) {
         <SiteNav />
       </div>
 
+      {/* Portals itself to <body> (the pill bar above has backdrop-filter, which
+          would otherwise become its containing block). */}
+      {signOutDialog}
+
       {/* Desktop sidebar: starts below the pill, runs to the viewport floor.
           Below 1024px the rail is replaced by the chip strip inside the content
           column, and the pill's own drawer carries the section links — this
           shell deliberately ships no second slide-over drawer. */}
       <aside
-        className="fixed bottom-0 left-0 z-30 hidden w-[264px] flex-col overflow-y-auto border-r border-[var(--hairline)] bg-[var(--canvas-soft)] lg:flex"
+        className="rc-rail fixed bottom-0 left-0 z-30 hidden w-[264px] flex-col overflow-y-auto border-r border-[var(--hairline)] bg-[var(--canvas-soft)] lg:flex"
         style={{ top: 'var(--rc-pill-offset)' }}
       >
         <NavList pathname={pathname} />
-        <SidebarFooter me={account} onSignOut={logout} />
+        <SidebarFooter me={account} onSignOut={requestSignOut} />
       </aside>
 
       {/* Main column */}

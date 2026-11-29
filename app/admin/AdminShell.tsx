@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { useAdmin } from './AdminProvider'
 import { normalizeAdminPathname, toAdminHref } from './adminPath'
 import { RequirePermission } from '@/components/admin/RequirePermission'
+import { useConfirmSignOut } from '@/components/app/ConfirmSignOut'
 import {
   LayoutDashboard,
   TrendingUp,
@@ -118,6 +119,13 @@ function requiredPermissionForPath(pathname: string): string | null {
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { ready, forbidden, error, me, token, isSuperAdmin, adminRoleName, can, logout } = useAdmin()
+  /**
+   * Confirms only the VOLUNTARY sign-outs (the sidebar icon and the top-bar
+   * button). The permission-denied and connection-error screens keep their
+   * unconfirmed escape hatches: a user who is already locked out needs the door,
+   * and a confirm there is friction on top of a failure.
+   */
+  const { requestSignOut, signOutDialog } = useConfirmSignOut(logout)
   const rawPathname = usePathname()
   const router = useRouter()
   const pathname = normalizeAdminPathname(rawPathname)
@@ -295,7 +303,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </div>
             </div>
             <button
-              onClick={() => logout()}
+              onClick={() => requestSignOut()}
               title="Sign out"
               className="p-1.5 rounded-md hover:bg-white/10 text-[var(--muted)] hover:text-[var(--red)] transition-colors shrink-0"
             >
@@ -341,7 +349,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <span>{adminRoleName.toUpperCase()}</span>
             </span>
             <button
-              onClick={() => logout()}
+              onClick={() => requestSignOut()}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--text)] bg-white/5 hover:bg-white/10 hover:text-[var(--red)] border border-[var(--border)] transition-colors"
             >
               <LogOut size={13} />
@@ -359,6 +367,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           )}
         </div>
       </div>
+      {signOutDialog}
     </div>
   )
 }

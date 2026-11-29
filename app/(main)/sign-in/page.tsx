@@ -3,7 +3,7 @@
 import { signIn, useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { persistRayuSession, type RayuSession, type TransientExchangeFields } from '@/lib/useRayuToken'
 import { stashReferralClaimable } from '@/lib/referralClaimFlag'
@@ -60,13 +60,18 @@ function SignInInner() {
     }
   }, [search])
 
-  const getRedirectTarget = (defaultTarget: string) => {
-    const next = search.get('next')
-    if (next && next.startsWith('/') && !next.startsWith('//')) {
-      return next
-    }
-    return defaultTarget
-  }
+  // Where to land after signing in, honouring a same-site ?next= and rejecting
+  // protocol-relative or absolute targets so the query cannot redirect off-site.
+  const getRedirectTarget = useCallback(
+    (defaultTarget: string) => {
+      const next = search.get('next')
+      if (next && next.startsWith('/') && !next.startsWith('//')) {
+        return next
+      }
+      return defaultTarget
+    },
+    [search],
+  )
 
   // If already signed in via Google, exchange for a Rayu session.
   useEffect(() => {
@@ -90,7 +95,7 @@ function SignInInner() {
       })
       .catch((err) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setLoading(false))
-  }, [status, session, router, refReady, referral, search])
+  }, [status, session, router, refReady, referral, getRedirectTarget])
 
   return (
     <AuthShell
