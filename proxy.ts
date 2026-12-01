@@ -31,7 +31,10 @@ export default async function proxy(req: NextRequest) {
   if (req.nextUrl.pathname === '/_next/image') return NextResponse.next()
 
   const { pathname } = req.nextUrl
-  const rawHost = req.headers.get('x-forwarded-host') || req.headers.get('host') || ''
+  // Host ONLY. Traefik routes on Host, so the Host this container receives is the
+  // one the router matched. X-Forwarded-Host is caller-controlled and must never
+  // decide which UI (admin or public) a request reaches (audit S-1/S-2 class).
+  const rawHost = req.headers.get('host') || ''
   const hostname = rawHost.split(':')[0].toLowerCase()
   const isAdminDomain = hostname.startsWith('admin.')
 

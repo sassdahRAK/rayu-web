@@ -1559,6 +1559,11 @@ export interface AppSettings {
   maxAdminCreditGrant: number
   /** Public Pay As You Go blurb. `null`/empty → the page uses its default. */
   paygDescription: string | null
+  /**
+   * Global customer message for provider-side failures, shown when a model has no
+   * message of its own and on media routes. `null`/empty → gateway built-in text.
+   */
+  providerErrorDefault?: string | null
 }
 
 export interface ProjectionModel {

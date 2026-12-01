@@ -44,6 +44,14 @@ it('ignores a forged internal rewrite marker on the public domain', async () => 
   expect(studio.status).toBe(308)
 })
 
+it('a forged X-Forwarded-Host cannot reach the admin UI on the public domain', async () => {
+  const forged = { 'x-forwarded-host': 'admin.rayucode.com' }
+  const root = await proxy(request('/', 'rayucode.com', forged)) as NextResponse
+  expect(root.headers.get('x-middleware-rewrite') ?? '').not.toContain('/admin')
+  const admin = await proxy(request('/admin/plans', 'rayucode.com', forged)) as NextResponse
+  expect(new URL(admin.headers.get('x-middleware-rewrite')!).pathname).toBe('/404')
+})
+
 it('rejects oversized bodies and exhausted ingress before routing', async () => {
   expect((await proxy(request('/api/support-chat', 'rayucode.com', {
     'content-length': '65537',
