@@ -39,6 +39,8 @@ export interface ModelDraft extends ModelCreditPrice {
   supportsImage: boolean
   supportsTools: boolean
   accessMode: 'public' | 'restricted'
+  requestable: boolean
+  policyId: number | null
   subagentTiers: string[]
 }
 
@@ -79,6 +81,8 @@ export function blankModel(p?: Provider): ModelDraft {
     supportsImage: p?.supportsImage ?? false,
     supportsTools: true,
     accessMode: 'public',
+    requestable: false,
+    policyId: null,
     subagentTiers: [],
   }
 }

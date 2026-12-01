@@ -40,6 +40,9 @@ import {
   UserCog,
   KeyRound,
   Crown,
+  ScrollText,
+  ClipboardCheck,
+  Eye,
 } from 'lucide-react'
 
 type NavItem = {
@@ -83,6 +86,8 @@ const NAV_GROUPS: NavSection[] = [
     items: [
       { href: '/admin/providers', label: 'Providers', icon: Cpu, permission: 'providers.view' },
       { href: '/admin/models', label: 'All Models', icon: Layers, permission: 'models.view' },
+      { href: '/admin/model-policies', label: 'Model Policies', icon: ScrollText, permission: 'model_policies.view' },
+      { href: '/admin/model-access-requests', label: 'Access Requests', icon: ClipboardCheck, permission: 'model_access_requests.view' },
       { href: '/admin/media', label: 'Media Catalogs', icon: Video, permission: 'media.view' },
       { href: '/admin/studio', label: 'Studio', icon: Building2, permission: 'studio.view' },
       { href: '/admin/model-order', label: 'Model Order', icon: ArrowUpDown, permission: 'models.view' },
@@ -96,6 +101,7 @@ const NAV_GROUPS: NavSection[] = [
     items: [
       { href: '/admin/access-control', label: 'Access Control', icon: UserCog, permission: 'admin_staff.manage' },
       { href: '/admin/login-logs', label: 'Login Logs', icon: KeyRound, permission: 'admin_login_logs.view' },
+      { href: '/admin/prompt-logs', label: 'Prompt Audit Logs', icon: Eye, permission: 'model_prompts.view' },
       { href: '/admin/audit', label: 'Audit Trail', icon: FileText, permission: 'audit.view' },
     ],
   },

@@ -32,6 +32,9 @@ interface AssignmentItem {
   reason: string | null
   grantedByEmail: string | null
   grantedByName: string | null
+  policyAccepted?: boolean
+  policyAcceptedVersion?: number | null
+  policyAcceptedAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -46,6 +49,14 @@ interface ModelAssignmentsResponse {
     providerName: string
     providerLabel: string
     accessMode: 'public' | 'restricted'
+    requestable?: boolean
+    policy?: {
+      id: number
+      title: string
+      version: number
+      requiresPolicyAcceptance: boolean
+      recordPrompts: boolean
+    } | null
     allowedPlanCodes: string[]
   }
   summary: {
@@ -536,6 +547,15 @@ export function ModelAssignmentsDrawer({
                               {item.permission === 'grant' ? 'Grant Access' : 'Deny Access'}
                             </Badge>
                             {item.isExpired && <Badge tone="warn">Expired</Badge>}
+                            {data.model.policy?.requiresPolicyAcceptance &&
+                              item.permission === 'grant' &&
+                              !item.isExpired && (
+                                <Badge tone={item.policyAccepted ? 'active' : 'warn'}>
+                                  {item.policyAccepted
+                                    ? `Policy v${item.policyAcceptedVersion ?? data.model.policy.version}`
+                                    : 'Awaiting Policy'}
+                                </Badge>
+                              )}
                           </div>
                         </td>
                         <td className="py-2 px-3 font-mono text-[11px] text-slate-300">
