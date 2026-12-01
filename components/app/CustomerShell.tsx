@@ -39,6 +39,7 @@ import {
   Cpu,
   Gift,
   KeyRound,
+  Laptop,
   LayoutDashboard,
   LogOut,
   Monitor,
@@ -86,7 +87,10 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   },
   {
     title: 'ACCOUNT',
-    items: [{ label: 'Settings', href: '/dashboard/settings', icon: Settings }],
+    items: [
+      { label: 'Signed-in apps', href: '/dashboard/apps', icon: Laptop },
+      { label: 'Settings', href: '/dashboard/settings', icon: Settings },
+    ],
   },
 ]
 
