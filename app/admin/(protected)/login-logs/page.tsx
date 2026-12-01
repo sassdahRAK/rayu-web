@@ -58,6 +58,8 @@ interface AdminLoginLogListResponse {
 const OUTCOME_OPTIONS = [
   { value: '', label: 'All outcomes' },
   { value: 'login_success', label: 'Login Success' },
+  { value: 'session_replaced', label: 'Replaced by New Login' },
+  { value: 'signed_out', label: 'Signed Out' },
   { value: '2fa_sent', label: '2FA Code Sent' },
   { value: '2fa_setup_started', label: '2FA Setup Started' },
   { value: '2fa_enrolled', label: '2FA Linked & Enrolled' },
@@ -73,6 +75,10 @@ function outcomeBadge(outcome: string): { label: string; tone: BadgeTone } {
   switch (outcome) {
     case 'login_success':
       return { label: 'Login Success', tone: 'active' }
+    case 'session_replaced':
+      return { label: 'Replaced (New Device)', tone: 'warn' }
+    case 'signed_out':
+      return { label: 'Signed Out', tone: 'default' }
     case '2fa_enrolled':
       return { label: '2FA Enrolled', tone: 'active' }
     case '2fa_sent':

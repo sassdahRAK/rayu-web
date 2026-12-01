@@ -1,10 +1,14 @@
 'use client'
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAdmin } from './AdminProvider'
 import { normalizeAdminPathname, toAdminHref } from './adminPath'
+import {
+  AdminCurrentSessionModal,
+  AdminDeviceIcon,
+} from '@/components/admin/AdminCurrentSessionCard'
 import { RequirePermission } from '@/components/admin/RequirePermission'
 import { useConfirmSignOut } from '@/components/app/ConfirmSignOut'
 import {
@@ -118,7 +122,21 @@ function requiredPermissionForPath(pathname: string): string | null {
 }
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
-  const { ready, forbidden, error, me, token, isSuperAdmin, adminRoleName, can, logout } = useAdmin()
+  const {
+    ready,
+    forbidden,
+    error,
+    me,
+    token,
+    adminSession,
+    isSuperAdmin,
+    adminRoleName,
+    can,
+    refreshAccess,
+    logout,
+  } = useAdmin()
+  const [sessionModalOpen, setSessionModalOpen] = useState(false)
+  const [refreshingSession, setRefreshingSession] = useState(false)
   /**
    * Confirms only the VOLUNTARY sign-outs (the sidebar icon and the top-bar
    * button). The permission-denied and connection-error screens keep their
@@ -334,6 +352,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </h1>
           </div>
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setSessionModalOpen(true)
+                setRefreshingSession(true)
+                void refreshAccess().finally(() => setRefreshingSession(false))
+              }}
+              title="View your current signed-in device, IP address & session details"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono border border-[rgba(0,255,136,0.22)] bg-[rgba(0,255,136,0.06)] hover:bg-[rgba(0,255,136,0.12)] text-slate-200 transition-colors cursor-pointer"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)] animate-pulse" />
+              <AdminDeviceIcon deviceType={adminSession?.deviceType} size={12} className="text-[var(--green)]" />
+              <span className="hidden sm:inline">{adminSession?.lastIp ?? adminSession?.ip ?? 'This Session'}</span>
+            </button>
             <span
               className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono border ${
                 isSuperAdmin
@@ -367,6 +399,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           )}
         </div>
       </div>
+      <AdminCurrentSessionModal
+        open={sessionModalOpen}
+        session={adminSession}
+        onClose={() => setSessionModalOpen(false)}
+        refreshing={refreshingSession}
+        onRefresh={() => {
+          setRefreshingSession(true)
+          void refreshAccess().finally(() => setRefreshingSession(false))
+        }}
+      />
       {signOutDialog}
     </div>
   )

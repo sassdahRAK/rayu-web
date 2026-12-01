@@ -16,7 +16,11 @@ import {
   fmtDateTime,
   statusTone,
 } from '@/components/admin/ui'
-import { useAdmin } from '../../AdminProvider'
+import { useAdmin, type AdminSessionInfo } from '../../AdminProvider'
+import {
+  AdminCurrentSessionCard,
+  AdminDeviceIcon,
+} from '@/components/admin/AdminCurrentSessionCard'
 import {
   Crown,
   ShieldCheck,
@@ -37,6 +41,7 @@ import {
   X,
   Users,
   Sliders,
+  Globe,
 } from 'lucide-react'
 
 interface PermissionDef {
@@ -87,6 +92,8 @@ interface AdminStaffItem {
     ip: string | null
     deviceLabel: string | null
   } | null
+  online?: boolean
+  activeSession?: AdminSessionInfo | null
   createdAt: string
 }
 
@@ -363,11 +370,12 @@ function PermissionMatrix({
 }
 
 export default function AccessControlPage() {
-  const { apiFetch, token, me, logout } = useAdmin()
-  const [tab, setTab] = useState<'staff' | 'roles'>('staff')
+  const { apiFetch, token, me, adminSession, refreshAccess, logout } = useAdmin()
+  const [tab, setTab] = useState<'staff' | 'sessions' | 'roles'>('staff')
   const [catalog, setCatalog] = useState<PermissionDef[]>([])
   const [roles, setRoles] = useState<AdminRoleItem[]>([])
   const [staff, setStaff] = useState<AdminStaffItem[]>([])
+  const [activeSessions, setActiveSessions] = useState<AdminSessionInfo[]>([])
   const [loading, setLoading] = useState(true)
   const [banner, setBanner] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null)
 
@@ -408,11 +416,18 @@ export default function AccessControlPage() {
   const [editNotes, setEditNotes] = useState('')
   const [editReason, setEditReason] = useState('')
 
-  // --- Kick / Reset 2FA / Remove Staff Action Modal ---
-  const [actionModal, setActionModal] = useState<{
-    kind: 'kick' | 'reset-2fa' | 'remove'
-    target: AdminStaffItem
-  } | null>(null)
+  // --- Kick / Kick Session / Reset 2FA / Remove Staff Action Modal ---
+  const [actionModal, setActionModal] = useState<
+    | {
+        kind: 'kick' | 'reset-2fa' | 'remove'
+        target: AdminStaffItem
+      }
+    | {
+        kind: 'kick-session'
+        targetSession: AdminSessionInfo
+      }
+    | null
+  >(null)
   const [actionReason, setActionReason] = useState('')
   const [removeMode, setRemoveMode] = useState<'demote' | 'suspend'>('demote')
 
@@ -440,10 +455,11 @@ export default function AccessControlPage() {
   const loadAll = useCallback(async () => {
     setLoading(true)
     try {
-      const [permRes, rolesRes, staffRes] = await Promise.all([
+      const [permRes, rolesRes, staffRes, sessionsRes] = await Promise.all([
         apiFetch('/admin/access/permissions'),
         apiFetch('/admin/access/roles'),
         apiFetch('/admin/access/staff'),
+        apiFetch('/admin/access/sessions'),
       ])
       if (permRes.ok) {
         const body = (await permRes.json()) as { permissions: PermissionDef[] }
@@ -456,6 +472,14 @@ export default function AccessControlPage() {
       if (staffRes.ok) {
         const body = (await staffRes.json()) as { items: AdminStaffItem[] }
         setStaff(body.items ?? [])
+      } else if (staffRes.status !== 401) {
+        throw new Error(await errorText(staffRes))
+      }
+      if (sessionsRes.ok) {
+        const body = (await sessionsRes.json()) as { items: AdminSessionInfo[] }
+        setActiveSessions(body.items ?? [])
+      } else if (sessionsRes.status !== 401) {
+        throw new Error(await errorText(sessionsRes))
       }
     } catch (err) {
       setBanner({ tone: 'err', text: err instanceof Error ? err.message : String(err) })
@@ -656,9 +680,26 @@ export default function AccessControlPage() {
     if (!actionModal) return
     setSubmitting(true)
     setBanner(null)
-    const { kind, target } = actionModal
     try {
       let res: Response
+      if (actionModal.kind === 'kick-session') {
+        const { targetSession } = actionModal
+        res = await apiFetch(`/admin/access/sessions/${targetSession.id}/kick`, {
+          method: 'POST',
+          body: JSON.stringify({ reason: actionReason.trim() }),
+        })
+        if (!res.ok) throw new Error(await errorText(res))
+        setActionModal(null)
+        setActionReason('')
+        setBanner({
+          tone: 'ok',
+          text: `Ended active session for ${targetSession.email ?? `user#${targetSession.userId}`} (${targetSession.lastIp ?? targetSession.ip ?? 'unknown IP'}).`,
+        })
+        await loadAll()
+        return
+      }
+
+      const { kind, target } = actionModal
       if (kind === 'kick') {
         res = await apiFetch(`/admin/access/staff/${target.id}/kick`, {
           method: 'POST',
@@ -889,7 +930,7 @@ export default function AccessControlPage() {
         <StatCard
           label="Admin Team"
           value={staff.length}
-          hint={`${staff.filter((s) => !s.isSuperAdmin).length} delegated admin(s)`}
+          hint={`${activeSessions.length} signed in now · ${staff.filter((s) => !s.isSuperAdmin).length} delegated`}
           icon={<Users className="w-4 h-4 text-sky-400" />}
           tone="blue"
         />
@@ -909,11 +950,28 @@ export default function AccessControlPage() {
         />
       </StatGrid>
 
+      <AdminCurrentSessionCard
+        session={adminSession}
+        refreshing={loading}
+        onRefresh={() => {
+          void loadAll()
+          void refreshAccess()
+        }}
+      />
+
       <Tabs
         active={tab}
-        onChange={(id) => setTab(id as 'staff' | 'roles')}
+        onChange={(id) => {
+          const nextTab = id as 'staff' | 'sessions' | 'roles'
+          setTab(nextTab)
+          if (nextTab === 'sessions') {
+            void loadAll()
+            void refreshAccess()
+          }
+        }}
         tabs={[
           { id: 'staff', label: 'Admin Team', badge: staff.length },
+          { id: 'sessions', label: 'Active Sessions', badge: activeSessions.length },
           { id: 'roles', label: 'Roles & Permission Matrix', badge: roles.length },
         ]}
       />
@@ -930,7 +988,7 @@ export default function AccessControlPage() {
                     <th>Admin Account</th>
                     <th>Role &amp; Access</th>
                     <th>Telegram 2FA</th>
-                    <th>Last Login</th>
+                    <th>Active Session &amp; Last Login</th>
                     <th>Status</th>
                     <th className="text-right">Controls</th>
                   </tr>
@@ -1006,12 +1064,40 @@ export default function AccessControlPage() {
                         )}
                       </td>
                       <td>
-                        {member.lastLogin ? (
-                          <div>
-                            <div className="font-mono text-xs text-slate-200 whitespace-nowrap">
-                              {fmtDateTime(member.lastLogin.at)}
+                        {member.activeSession ? (
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <Badge tone="active">
+                                <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)] animate-pulse" />
+                                <span>Online Now</span>
+                              </Badge>
+                              {member.activeSession.isCurrentSession && (
+                                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/10 text-emerald-300">
+                                  THIS DEVICE
+                                </span>
+                              )}
                             </div>
-                            <div className="font-mono text-[11px] text-[var(--muted)]">
+                            <div className="font-mono text-xs text-slate-200 flex items-center gap-1.5">
+                              <AdminDeviceIcon
+                                deviceType={member.activeSession.deviceType}
+                                size={12}
+                                className="text-emerald-400 shrink-0"
+                              />
+                              <span>
+                                {member.activeSession.lastIp ?? member.activeSession.ip ?? '—'}
+                              </span>
+                            </div>
+                            <div className="font-mono text-[11px] text-[var(--muted)] truncate max-w-[260px]">
+                              {member.activeSession.deviceLabel || 'Unknown client'} · active{' '}
+                              {fmtDateTime(member.activeSession.lastActiveAt)}
+                            </div>
+                          </div>
+                        ) : member.lastLogin ? (
+                          <div className="space-y-0.5">
+                            <span className="text-[10px] font-mono uppercase tracking-wider text-[var(--muted)]">
+                              Offline · Last seen {fmtDateTime(member.lastLogin.at)}
+                            </span>
+                            <div className="font-mono text-[11px] text-slate-400">
                               {member.lastLogin.ip ?? '—'}
                               {member.lastLogin.deviceLabel
                                 ? ` · ${member.lastLogin.deviceLabel}`
@@ -1119,6 +1205,162 @@ export default function AccessControlPage() {
               )}
             </p>
           </Panel>
+        </div>
+      ) : tab === 'sessions' ? (
+        <div className="space-y-4">
+          <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] text-xs font-mono text-slate-200 flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-2.5">
+              <ShieldCheck size={16} className="text-emerald-400 shrink-0" />
+              <span>
+                Single-session lock is active across all Admin and Super Admin accounts. Signing in from a new browser/device automatically revokes the prior session. CLI and Desktop user sessions are unaffected.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                void loadAll()
+                void refreshAccess()
+              }}
+              className="btn-ghost text-xs font-mono inline-flex items-center gap-1.5"
+            >
+              <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+              <span>Sync Sessions</span>
+            </button>
+          </div>
+
+          {activeSessions.length === 0 ? (
+            <EmptyState>No active admin sessions found.</EmptyState>
+          ) : (
+            <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] overflow-hidden">
+              <TableScroll>
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Admin Account</th>
+                      <th>Role &amp; 2FA</th>
+                      <th>Device, Browser &amp; OS</th>
+                      <th>IP Address</th>
+                      <th>Timeline</th>
+                      <th className="text-right">Controls</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeSessions.map((session) => {
+                      const currentIp = session.lastIp ?? session.ip ?? '—'
+                      const ipChanged = Boolean(
+                        session.ip && session.lastIp && session.ip !== session.lastIp,
+                      )
+                      const browserOs = [
+                        session.browserName
+                          ? `${session.browserName}${session.browserVersion ? ` ${session.browserVersion.split('.')[0]}` : ''}`
+                          : null,
+                        session.osName
+                          ? `${session.osName}${session.osVersion ? ` ${session.osVersion}` : ''}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                      return (
+                        <tr key={session.id}>
+                          <td>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-semibold text-white text-sm">
+                                {session.displayName ||
+                                  session.email?.split('@')[0] ||
+                                  `User #${session.userId}`}
+                              </span>
+                              {session.isCurrentSession && (
+                                <Badge tone="active">YOU · THIS DEVICE</Badge>
+                              )}
+                              {!session.isCurrentSession && session.userId === me?.id && (
+                                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/10 text-slate-300">
+                                  YOU
+                                </span>
+                              )}
+                            </div>
+                            <div className="font-mono text-xs text-[var(--muted)]">
+                              {session.email ?? `uid#${session.userId}`} · #{session.userId}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="space-y-1">
+                              <Badge tone={session.isSuperAdmin ? 'warn' : 'info'}>
+                                {session.isSuperAdmin ? <Crown size={11} /> : <ShieldCheck size={11} />}
+                                <span>{session.roleName ?? (session.isSuperAdmin ? 'Super Admin' : 'Admin')}</span>
+                              </Badge>
+                              <div className="text-[11px] font-mono text-[var(--muted)]">
+                                {session.twoFactorLinked ? 'Telegram 2FA linked' : '2FA not linked'}
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <div className="flex items-center gap-2 text-xs font-mono text-white">
+                              <AdminDeviceIcon
+                                deviceType={session.deviceType}
+                                size={14}
+                                className="text-emerald-400 shrink-0"
+                              />
+                              <span>{session.deviceLabel || browserOs || 'Unknown client'}</span>
+                            </div>
+                            <div className="text-[11px] font-mono text-[var(--muted)] mt-0.5 truncate max-w-[260px]" title={session.userAgent ?? undefined}>
+                              {browserOs || session.deviceType}
+                              {session.userAgent ? ` · ${session.userAgent}` : ''}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="flex items-center gap-1.5 font-mono text-xs text-slate-100">
+                              <Globe size={12} className="text-sky-400 shrink-0" />
+                              <span>{currentIp}</span>
+                            </div>
+                            {ipChanged && (
+                              <div className="text-[10px] font-mono text-amber-300 mt-0.5">
+                                Login IP: {session.ip}
+                              </div>
+                            )}
+                          </td>
+                          <td>
+                            <div className="font-mono text-xs text-slate-200 whitespace-nowrap">
+                              Active: {fmtDateTime(session.lastActiveAt)}
+                            </div>
+                            <div className="font-mono text-[11px] text-[var(--muted)] whitespace-nowrap">
+                              Signed in: {fmtDateTime(session.createdAt)}
+                            </div>
+                            <div className="font-mono text-[10px] text-[var(--muted)] whitespace-nowrap">
+                              Expires: {fmtDateTime(session.expiresAt)}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="flex items-center justify-end">
+                              {session.isCurrentSession ? (
+                                <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-300">
+                                  Current Device
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActionReason('')
+                                    setActionModal({
+                                      kind: 'kick-session',
+                                      targetSession: session,
+                                    })
+                                  }}
+                                  className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs font-mono text-amber-300 inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <LogOut size={12} />
+                                  <span>Kick Session</span>
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </TableScroll>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-4">
@@ -1605,23 +1847,27 @@ export default function AccessControlPage() {
         </ModalShell>
       )}
 
-      {/* ---------------- Kick / Reset 2FA / Remove Staff Modal ---------------- */}
+      {/* ---------------- Kick / Kick Session / Reset 2FA / Remove Staff Modal ---------------- */}
       {actionModal && (
         <ModalShell
           maxWidth="max-w-lg"
           title={
-            actionModal.kind === 'kick'
-              ? `Kick Active Sessions — ${actionModal.target.email}`
-              : actionModal.kind === 'reset-2fa'
-                ? `Reset Telegram 2FA — ${actionModal.target.email}`
-                : `Remove Admin — ${actionModal.target.email}`
+            actionModal.kind === 'kick-session'
+              ? `Kick Active Session — ${actionModal.targetSession.email ?? `user#${actionModal.targetSession.userId}`}`
+              : actionModal.kind === 'kick'
+                ? `Kick Active Sessions — ${actionModal.target.email}`
+                : actionModal.kind === 'reset-2fa'
+                  ? `Reset Telegram 2FA — ${actionModal.target.email}`
+                  : `Remove Admin — ${actionModal.target.email}`
           }
           subtitle={
-            actionModal.kind === 'kick'
-              ? 'Immediately increments tokenVersion, invalidates gateway caches, and forces sign-out on their next request.'
-              : actionModal.kind === 'reset-2fa'
-                ? 'Unlinks their Telegram chat and kicks all active sessions. They will be forced through the First-Login Telegram 2FA Setup Wizard next time.'
-                : 'Removes all admin permissions and Telegram 2FA bindings immediately.'
+            actionModal.kind === 'kick-session'
+              ? `Immediately revokes session on ${actionModal.targetSession.deviceLabel ?? 'device'} (${actionModal.targetSession.lastIp ?? actionModal.targetSession.ip ?? 'unknown IP'}) and signs them out on their next request.`
+              : actionModal.kind === 'kick'
+                ? 'Immediately increments tokenVersion, invalidates gateway caches, and forces sign-out on their next request.'
+                : actionModal.kind === 'reset-2fa'
+                  ? 'Unlinks their Telegram chat and kicks all active sessions. They will be forced through the First-Login Telegram 2FA Setup Wizard next time.'
+                  : 'Removes all admin permissions and Telegram 2FA bindings immediately.'
           }
           onClose={() => setActionModal(null)}
         >
@@ -1677,11 +1923,13 @@ export default function AccessControlPage() {
               >
                 {submitting
                   ? 'Executing…'
-                  : actionModal.kind === 'kick'
-                    ? 'Kick Immediately'
-                    : actionModal.kind === 'reset-2fa'
-                      ? 'Reset 2FA & Kick'
-                      : 'Remove Admin'}
+                  : actionModal.kind === 'kick-session'
+                    ? 'Kick This Session'
+                    : actionModal.kind === 'kick'
+                      ? 'Kick Immediately'
+                      : actionModal.kind === 'reset-2fa'
+                        ? 'Reset 2FA & Kick'
+                        : 'Remove Admin'}
               </button>
             </div>
           </form>
