@@ -585,6 +585,9 @@ export const AUDIT_ACTION_GROUPS = [
   { value: 'payment', label: 'Payments' },
   { value: 'plan', label: 'Plans' },
   { value: 'model', label: 'Models' },
+  { value: 'model_policy', label: 'Model policies' },
+  { value: 'model_access_request', label: 'Model access requests' },
+  { value: 'model_prompt_log', label: 'Prompt audit views' },
   { value: 'media_model', label: 'Media models' },
   { value: 'provider', label: 'Providers & keys' },
   { value: 'promo_code', label: 'Promo codes' },
@@ -618,6 +621,8 @@ export const AUDIT_SENSITIVE_ACTIONS = new Set([
   'admin_session.revoke',
   'admin_staff.remove',
   'admin_staff.reset_2fa',
+  'model_policy.delete',
+  'model_prompt_log.view',
   'admin_superadmin.transfer',
 ])
 
@@ -1417,6 +1422,23 @@ export interface HostedModel {
   enabled: boolean
   /** Visibility mode: 'public' (default, plan/PAYG rules) or 'restricted' (assigned users only). */
   accessMode?: 'public' | 'restricted'
+  /** When restricted, whether signed-in users see this model as locked & requestable. */
+  requestable?: boolean
+  /** Optional attached ModelAccessPolicy id. */
+  policyId?: number | null
+  /** Attached policy summary returned by GET /admin/models. */
+  policy?: {
+    id: number
+    slug: string
+    title: string
+    riskLevel: 'standard' | 'elevated' | 'uncensored' | string
+    version: number
+    isActive: boolean
+    requiresAdminApproval: boolean
+    requiresIdentityVerification: boolean
+    requiresPolicyAcceptance: boolean
+    recordPrompts: boolean
+  } | null
   /** Active non-expired per-user override counts returned by GET /admin/models. */
   activeGrantCount?: number
   activeDenyCount?: number
@@ -1559,6 +1581,11 @@ export interface AppSettings {
   maxAdminCreditGrant: number
   /** Public Pay As You Go blurb. `null`/empty → the page uses its default. */
   paygDescription: string | null
+  /**
+   * Global customer message for provider-side failures, shown when a model has no
+   * message of its own and on media routes. `null`/empty → gateway built-in text.
+   */
+  providerErrorDefault?: string | null
 }
 
 export interface ProjectionModel {

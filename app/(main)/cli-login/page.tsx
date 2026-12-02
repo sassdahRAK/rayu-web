@@ -5,7 +5,7 @@ import { signIn, useSession } from 'next-auth/react'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { apiUrl } from '@/lib/config'
-import { buildLoopbackRedirect, parseCliLoginParams } from '@/lib/cliLogin'
+import { buildLoopbackRedirect, clientDisplayName, exchangePathFor, parseCliLoginParams } from '@/lib/cliLogin'
 import AuthShell, { AuthLoading, ClientCard, Status, Steps, authStyles as s, type StepState } from '../_auth/AuthShell'
 import { SquareTerminal } from 'lucide-react'
 
@@ -37,7 +37,7 @@ function CliLoginInner() {
       try {
         const idToken = session?.idToken
         if (!idToken) throw new Error('Could not get a Google ID token')
-        const res = await fetch(apiUrl('/cli/exchange'), {
+        const res = await fetch(apiUrl(exchangePathFor(params.client)), {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -70,16 +70,18 @@ function CliLoginInner() {
     ]
   }
 
+  const productName = clientDisplayName(params?.client ?? 'cli')
+
   return (
     <AuthShell
       eyebrow="Device sign-in"
-      title="Connect Rayu CLI"
-      intro="Your terminal opened this page to sign in. Approving gives that rayu session access to your account."
+      title={`Connect ${productName}`}
+      intro={`${productName} opened this page to sign in. Approving gives that app on this computer access to your account. Your other RayuCode apps keep their own sign-in.`}
     >
       <ClientCard
         icon={TERM_ICON}
-        name="Rayu CLI"
-        meta={params ? <>terminal on this computer · port {params.port}</> : 'terminal'}
+        name={productName}
+        meta={params ? <>app on this computer · port {params.port}</> : 'app on this computer'}
       />
 
       {phase !== 'invalid' && phase !== 'error' && <Steps items={steps(phase)} />}

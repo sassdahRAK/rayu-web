@@ -1,0 +1,755 @@
+'use client'
+export const dynamic = 'force-dynamic'
+
+import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { useParams } from 'next/navigation'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  ExternalLink,
+  Eye,
+  FileCheck2,
+  Link2,
+  Loader2,
+  Mail,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react'
+import { useCustomer } from '@/lib/useCustomer'
+import { PageHeader, Skeleton } from '@/components/app/ui'
+
+interface ModelAccessDetailResponse {
+  model: {
+    id: number
+    code: string
+    label: string
+    description: string | null
+    accessMode: 'public' | 'restricted'
+    requestable: boolean
+  }
+  userEmail: string | null
+  accessStatus:
+    | 'allowed'
+    | 'policy_acceptance_required'
+    | 'request_required'
+    | 'request_pending'
+    | 'request_rejected'
+    | 'plan_required'
+    | 'restricted'
+    | 'denied'
+    | 'disabled'
+  effectiveAccess: boolean
+  hasActiveGrant: boolean
+  grantExpiresAt: string | null
+  policy: {
+    id: number
+    slug: string
+    title: string
+    riskLevel: 'standard' | 'elevated' | 'uncensored' | string
+    version: number
+    summary: string
+    content: string
+    recordingDisclosure: string | null
+    requiresAdminApproval: boolean
+    requiresIdentityVerification: boolean
+    requiresPolicyAcceptance: boolean
+    recordPrompts: boolean
+    promptRetentionDays: number | null
+  } | null
+  acceptance: {
+    acceptedVersion: number
+    acceptedAt: string
+    acknowledgedRecording: boolean
+    source: string
+  } | null
+  latestRequest: {
+    id: number
+    status: 'pending' | 'approved' | 'rejected' | 'cancelled'
+    submittedEmail: string
+    identityDocumentUrl: string | null
+    purpose: string | null
+    policyVersion: number
+    rejectionReason: string | null
+    grantedExpiresAt: string | null
+    createdAt: string
+    reviewedAt: string | null
+  } | null
+}
+
+const cardClass =
+  'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 sm:p-6'
+
+function fmtDate(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleString()
+}
+
+function safeDecodeModelCode(raw: string | undefined): string {
+  if (!raw) return ''
+  try {
+    return decodeURIComponent(raw)
+  } catch {
+    return raw
+  }
+}
+
+export default function ModelAccessRequestPage() {
+  const params = useParams<{ modelCode: string }>()
+  const modelCode = safeDecodeModelCode(params.modelCode)
+  const { token, ready, authError, apiFetch } = useCustomer()
+
+  const [detail, setDetail] = useState<ModelAccessDetailResponse | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+
+  // Form inputs
+  const [email, setEmail] = useState('')
+  const [identityDocumentUrl, setIdentityDocumentUrl] = useState('')
+  const [purpose, setPurpose] = useState('')
+  const [agreeToPolicy, setAgreeToPolicy] = useState(false)
+  const [acknowledgeRecording, setAcknowledgeRecording] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState('')
+  const [submitSuccess, setSubmitSuccess] = useState('')
+
+  const load = useCallback(async () => {
+    if (!token || !modelCode) return
+    setLoading(true)
+    setLoadError('')
+    try {
+      const res = await apiFetch(`/me/model-access/${encodeURIComponent(modelCode)}`)
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { message?: string | string[] }
+        const msg = Array.isArray(body.message) ? body.message.join(', ') : body.message
+        setLoadError(msg || `Unable to load access details for "${modelCode}" (${res.status}).`)
+        setDetail(null)
+        return
+      }
+      const data = (await res.json()) as ModelAccessDetailResponse
+      setDetail(data)
+      if (data.userEmail) {
+        setEmail((prev) => prev || data.userEmail || '')
+      }
+    } catch (e) {
+      setLoadError(e instanceof Error ? e.message : 'Network error loading model access details.')
+    } finally {
+      setLoading(false)
+    }
+  }, [token, modelCode, apiFetch])
+
+  useEffect(() => {
+    if (token) void load()
+  }, [token, load])
+
+  async function handleSubmitRequest(e: React.FormEvent) {
+    e.preventDefault()
+    if (!token || !detail?.policy) return
+    setSubmitError('')
+    setSubmitSuccess('')
+
+    if (!agreeToPolicy) {
+      setSubmitError('You must read and agree to the Terms & Policy to continue.')
+      return
+    }
+    if (detail.policy.recordPrompts && !acknowledgeRecording) {
+      setSubmitError('You must acknowledge that all prompts sent to this model are recorded.')
+      return
+    }
+    if (detail.policy.requiresIdentityVerification) {
+      const trimmedUrl = identityDocumentUrl.trim()
+      if (!trimmedUrl.startsWith('https://')) {
+        setSubmitError(
+          'Please enter a valid public https:// link to your identity card document (e.g., Google Drive share link).',
+        )
+        return
+      }
+    }
+
+    setSubmitting(true)
+    try {
+      const res = await apiFetch(
+        `/me/model-access/${encodeURIComponent(detail.model.code)}/request`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            email: email.trim(),
+            identityDocumentUrl: identityDocumentUrl.trim() || null,
+            purpose: purpose.trim() || null,
+            acceptedPolicyVersion: detail.policy.version,
+            agreeToPolicy,
+            acknowledgeRecording: detail.policy.recordPrompts ? acknowledgeRecording : false,
+          }),
+        },
+      )
+      const body = (await res.json().catch(() => ({}))) as
+        | ModelAccessDetailResponse
+        | { message?: string | string[] }
+      if (!res.ok) {
+        const msg =
+          'message' in body && body.message
+            ? Array.isArray(body.message)
+              ? body.message.join(', ')
+              : body.message
+            : `Request failed (${res.status})`
+        setSubmitError(msg)
+        return
+      }
+      setDetail(body as ModelAccessDetailResponse)
+      setSubmitSuccess(
+        'Your access request has been submitted for administrator review. You will receive access once an admin approves it.',
+      )
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Failed to submit access request.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleAcceptPolicy(e: React.FormEvent) {
+    e.preventDefault()
+    if (!token || !detail?.policy) return
+    setSubmitError('')
+    setSubmitSuccess('')
+
+    if (!agreeToPolicy) {
+      setSubmitError('You must agree to the Terms & Policy to activate this model.')
+      return
+    }
+    if (detail.policy.recordPrompts && !acknowledgeRecording) {
+      setSubmitError('You must acknowledge that all prompts sent to this model are recorded.')
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const res = await apiFetch(
+        `/me/model-access/${encodeURIComponent(detail.model.code)}/accept-policy`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            acceptedPolicyVersion: detail.policy.version,
+            agreeToPolicy,
+            acknowledgeRecording: detail.policy.recordPrompts ? acknowledgeRecording : false,
+          }),
+        },
+      )
+      const body = (await res.json().catch(() => ({}))) as
+        | ModelAccessDetailResponse
+        | { message?: string | string[] }
+      if (!res.ok) {
+        const msg =
+          'message' in body && body.message
+            ? Array.isArray(body.message)
+              ? body.message.join(', ')
+              : body.message
+            : `Activation failed (${res.status})`
+        setSubmitError(msg)
+        return
+      }
+      setDetail(body as ModelAccessDetailResponse)
+      setSubmitSuccess('Policy accepted! Your access to this model is now active.')
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Failed to accept policy.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (!ready || (token && loading && !detail && !loadError)) {
+    return (
+      <div className="space-y-6">
+        <PageHeader eyebrow="Model Access" title="Restricted Model Request" />
+        <Skeleton h={120} />
+        <Skeleton h={320} />
+      </div>
+    )
+  }
+
+  if (authError) {
+    return (
+      <div className={cardClass}>
+        <p className="text-[13px] text-[var(--danger)]">{authError}</p>
+      </div>
+    )
+  }
+
+  if (!token) {
+    return (
+      <div className={cardClass}>
+        <p className="text-[13px] text-[var(--body)]">
+          Please sign in with your RayuCode account to request access to this model.
+        </p>
+      </div>
+    )
+  }
+
+  if (loadError || !detail) {
+    return (
+      <div className="space-y-4">
+        <Link
+          href="/dashboard/models"
+          className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--mute)] hover:text-[var(--ink)]"
+        >
+          <ArrowLeft size={14} /> Back to Models
+        </Link>
+        <div className={cardClass}>
+          <div className="flex items-start gap-3">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0 text-[var(--danger)]" />
+            <div>
+              <h2 className="m-0 text-[15px] font-semibold text-[var(--ink-strong)]">
+                Model unavailable
+              </h2>
+              <p className="mt-1 mb-0 text-[13px] text-[var(--mute)]">
+                {loadError || `Model "${modelCode}" was not found or cannot be requested.`}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const { model, policy, accessStatus, latestRequest, acceptance } = detail
+  const isUncensored = policy?.riskLevel === 'uncensored'
+  const showDirectAcceptOnly = accessStatus === 'policy_acceptance_required'
+  const showPending = accessStatus === 'request_pending'
+  const showActive = accessStatus === 'allowed'
+  const showPlanRequired = accessStatus === 'plan_required'
+
+  return (
+    <div className="max-w-3xl space-y-6">
+      <div className="flex items-center justify-between gap-2">
+        <Link
+          href="/dashboard/models"
+          className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--mute)] hover:text-[var(--ink)]"
+        >
+          <ArrowLeft size={14} /> Back to Models
+        </Link>
+      </div>
+
+      <PageHeader
+        eyebrow="Restricted Model Access"
+        title={model.label}
+        description={
+          model.description ??
+          `Manage administrator approval and terms policy acceptance for ${model.code}.`
+        }
+      />
+
+      {/* Model summary bar */}
+      <div className="flex flex-wrap items-center gap-2">
+        <code className="rounded-md border border-[var(--hairline)] bg-[var(--canvas-soft)] px-2.5 py-1 font-mono text-[11.5px] text-[var(--ink)]">
+          {model.code}
+        </code>
+        {policy && (
+          <span
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] uppercase ${
+              isUncensored
+                ? 'border-rose-500/40 bg-rose-500/10 text-rose-400'
+                : 'border-amber-500/40 bg-amber-500/10 text-amber-400'
+            }`}
+          >
+            <ShieldAlert size={11} aria-hidden />
+            {policy.riskLevel} · Policy v{policy.version}
+          </span>
+        )}
+        {policy?.recordPrompts && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10.5px] text-amber-400">
+            <Eye size={11} aria-hidden />
+            All Prompts Recorded
+          </span>
+        )}
+      </div>
+
+      {submitSuccess && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-4 text-[13px] text-emerald-300"
+        >
+          <CheckCircle2 size={17} className="mt-0.5 shrink-0" />
+          <span>{submitSuccess}</span>
+        </div>
+      )}
+
+      {/* STATE 1: ACCESS ACTIVE */}
+      {showActive && (
+        <div className={`${cardClass} space-y-4 border-emerald-500/35`}>
+          <div className="flex items-start gap-3">
+            <ShieldCheck size={20} className="mt-0.5 shrink-0 text-emerald-400" />
+            <div className="space-y-1">
+              <h2 className="m-0 text-[15px] font-semibold text-[var(--ink-strong)]">
+                Access Active
+              </h2>
+              <p className="m-0 text-[13px] leading-[1.55] text-[var(--body)]">
+                You have active permission to use <code>{model.code}</code> across Rayu CLI,
+                Desktop, VS Code, and API calls.
+                {acceptance
+                  ? ` Policy v${acceptance.acceptedVersion} accepted on ${fmtDate(acceptance.acceptedAt)}.`
+                  : ''}
+                {detail.grantExpiresAt ? ` Grant expires ${fmtDate(detail.grantExpiresAt)}.` : ''}
+              </p>
+            </div>
+          </div>
+
+          {policy?.recordPrompts && (
+            <div className="rounded-md border border-amber-500/35 bg-amber-500/10 p-3.5 text-[12.5px] text-amber-300 flex items-start gap-2.5">
+              <Eye size={16} className="mt-0.5 shrink-0" />
+              <div>
+                <strong>Reminder — Prompt Recording Active:</strong>{' '}
+                {policy.recordingDisclosure ||
+                  'All prompts and actions sent to this model are recorded and auditable by System Administrators.'}
+              </div>
+            </div>
+          )}
+
+          <div className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3.5 py-2.5 font-mono text-[12px] text-[var(--ink)]">
+            /model {model.code}
+          </div>
+        </div>
+      )}
+
+      {/* STATE 2: REQUEST PENDING REVIEW */}
+      {showPending && latestRequest && (
+        <div className={`${cardClass} space-y-4 border-sky-500/35`}>
+          <div className="flex items-start gap-3">
+            <Clock size={20} className="mt-0.5 shrink-0 text-sky-400" />
+            <div className="space-y-1">
+              <h2 className="m-0 text-[15px] font-semibold text-[var(--ink-strong)]">
+                Access Request Pending Administrator Review
+              </h2>
+              <p className="m-0 text-[13px] leading-[1.55] text-[var(--body)]">
+                We received your request on {fmtDate(latestRequest.createdAt)}. Once an
+                administrator verifies your identity document and approves the request, your
+                access will unlock automatically.
+              </p>
+            </div>
+          </div>
+
+          <dl className="grid grid-cols-1 gap-3 border-t border-[var(--hairline)] pt-4 sm:grid-cols-2 text-[12.5px]">
+            <div>
+              <dt className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--mute)]">
+                RayuCode Email
+              </dt>
+              <dd className="mt-0.5 font-mono text-[var(--ink)]">{latestRequest.submittedEmail}</dd>
+            </div>
+            <div>
+              <dt className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--mute)]">
+                Policy Version Accepted
+              </dt>
+              <dd className="mt-0.5 font-mono text-[var(--ink)]">
+                v{latestRequest.policyVersion}
+              </dd>
+            </div>
+            {latestRequest.identityDocumentUrl && (
+              <div className="sm:col-span-2">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--mute)]">
+                  Identity Card Document Link
+                </dt>
+                <dd className="mt-0.5 break-all font-mono text-[11.5px]">
+                  {latestRequest.identityDocumentUrl.startsWith('https://') ? (
+                    <a
+                      href={latestRequest.identityDocumentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer nofollow"
+                      className="inline-flex items-center gap-1 text-[var(--primary-text)] hover:underline"
+                    >
+                      {latestRequest.identityDocumentUrl}
+                      <ExternalLink size={12} />
+                    </a>
+                  ) : (
+                    <span className="text-[var(--mute)]">{latestRequest.identityDocumentUrl}</span>
+                  )}
+                </dd>
+              </div>
+            )}
+            {latestRequest.purpose && (
+              <div className="sm:col-span-2">
+                <dt className="font-mono text-[10px] uppercase tracking-[0.1em] text-[var(--mute)]">
+                  Stated Purpose
+                </dt>
+                <dd className="mt-0.5 text-[var(--body)]">{latestRequest.purpose}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      )}
+
+      {/* STATE 2.5: SUBSCRIPTION PLAN REQUIRED */}
+      {showPlanRequired && (
+        <div className={`${cardClass} space-y-4`}>
+          <div className="flex items-start gap-3">
+            <ShieldAlert size={20} className="mt-0.5 shrink-0 text-amber-400" />
+            <div className="space-y-1.5">
+              <h2 className="m-0 text-[15px] font-semibold text-[var(--ink-strong)]">
+                Subscription Plan Required
+              </h2>
+              <p className="m-0 text-[13px] leading-[1.55] text-[var(--body)]">
+                <code>{model.code}</code> is a public model that requires an eligible RayuCode
+                subscription plan or top-up credit balance rather than an administrator access
+                request.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/dashboard/plan"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-[var(--primary)] px-4 text-[12.5px] font-semibold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+            >
+              View Plans &amp; Upgrade
+            </Link>
+            <Link
+              href="/dashboard/models"
+              className="text-[12.5px] text-[var(--mute)] hover:text-[var(--ink)]"
+            >
+              Back to Models
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* STATE 3 & 4: REQUEST FORM OR DIRECT POLICY ACCEPTANCE */}
+      {!showActive && !showPending && !showPlanRequired && (
+        <>
+          {!policy ? (
+            <div className={cardClass}>
+              <p className="m-0 text-[13px] text-[var(--mute)]">
+                No active usage policy has been configured for this model yet. Please contact a
+                RayuCode administrator.
+              </p>
+            </div>
+          ) : (
+            <form
+              onSubmit={showDirectAcceptOnly ? handleAcceptPolicy : handleSubmitRequest}
+              className="space-y-5"
+            >
+              {/* Previous rejection alert */}
+              {accessStatus === 'request_rejected' && latestRequest && (
+                <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-4 text-[13px] text-rose-200 space-y-1">
+                  <div className="font-semibold flex items-center gap-2 text-rose-300">
+                    <AlertTriangle size={15} />
+                    Previous request was declined on {fmtDate(latestRequest.reviewedAt)}
+                  </div>
+                  {latestRequest.rejectionReason && (
+                    <p className="m-0 text-[12.5px]">Reason: {latestRequest.rejectionReason}</p>
+                  )}
+                  <p className="m-0 text-[12px] opacity-85">
+                    You may update your verification link or details below and submit a new request.
+                  </p>
+                </div>
+              )}
+
+              {/* Direct grant / new version banner */}
+              {showDirectAcceptOnly && (
+                <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-4 text-[13px] text-emerald-200 flex items-start gap-2.5">
+                  <FileCheck2 size={17} className="mt-0.5 shrink-0 text-emerald-400" />
+                  <div>
+                    <div className="font-semibold text-emerald-300">
+                      {acceptance
+                        ? `Policy Updated to v${policy.version} — Re-acceptance Required`
+                        : 'Access Granted — Accept Policy to Activate'}
+                    </div>
+                    <p className="mt-0.5 mb-0 text-[12.5px]">
+                      {acceptance
+                        ? `You previously accepted v${acceptance.acceptedVersion}. Please review and accept v${policy.version} below to continue using ${model.code}.`
+                        : `An administrator has granted your account access to ${model.code}. Review and accept the terms below to activate it immediately.`}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Policy Terms & Recording Disclosure Card */}
+              <div className={`${cardClass} space-y-4`}>
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <h2 className="m-0 text-[15px] font-semibold text-[var(--ink-strong)]">
+                      {policy.title}
+                    </h2>
+                    <span className="font-mono text-[11px] text-[var(--mute)]">
+                      Version {policy.version}
+                    </span>
+                  </div>
+                  <p className="m-0 text-[12.5px] leading-[1.5] text-[var(--body)]">
+                    {policy.summary}
+                  </p>
+                </div>
+
+                {policy.recordPrompts && (
+                  <div className="rounded-md border border-amber-500/45 bg-amber-500/10 p-3.5 text-[12.5px] leading-[1.55] text-amber-200 flex items-start gap-2.5">
+                    <Eye size={16} className="mt-0.5 shrink-0 text-amber-400" />
+                    <div>
+                      <div className="font-semibold text-amber-300">
+                        Notice: All Prompts &amp; Actions Will Be Recorded
+                      </div>
+                      <p className="mt-1 mb-0">
+                        {policy.recordingDisclosure ||
+                          'All prompts, system instructions, and conversation inputs sent using this model are permanently logged and readable by System Administrators.'}
+                        {policy.promptRetentionDays
+                          ? ` Retention period: ${policy.promptRetentionDays} days.`
+                          : ''}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <div
+                  className="max-h-72 overflow-y-auto rounded-md border border-[var(--hairline)] bg-[var(--canvas)] p-4 text-[12.5px] leading-[1.65] text-[var(--body)] whitespace-pre-wrap"
+                  tabIndex={0}
+                  aria-label="Full model access policy terms"
+                >
+                  {policy.content}
+                </div>
+              </div>
+
+              {/* Verification Form Fields (only when requesting admin approval) */}
+              {!showDirectAcceptOnly && (
+                <div className={`${cardClass} space-y-4`}>
+                  <h3 className="m-0 text-[14px] font-semibold text-[var(--ink-strong)]">
+                    Identity &amp; Account Verification
+                  </h3>
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="rayucode-email"
+                      className="flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--ink)]"
+                    >
+                      <Mail size={13} aria-hidden />
+                      RayuCode Account Email <span className="text-rose-400">*</span>
+                    </label>
+                    <input
+                      id="rayucode-email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="you@example.com"
+                      className="h-10 w-full rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 text-[13px] text-[var(--ink)] outline-none focus:border-[var(--primary)]"
+                    />
+                    <p className="m-0 text-[11.5px] text-[var(--mute)]">
+                      Must match your signed-in RayuCode account email
+                      {detail.userEmail ? ` (${detail.userEmail})` : ''}.
+                    </p>
+                  </div>
+
+                  {policy.requiresIdentityVerification && (
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="id-card-url"
+                        className="flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--ink)]"
+                      >
+                        <Link2 size={13} aria-hidden />
+                        Identity Card Document Link (HTTPS) <span className="text-rose-400">*</span>
+                      </label>
+                      <input
+                        id="id-card-url"
+                        type="url"
+                        required
+                        value={identityDocumentUrl}
+                        onChange={(e) => setIdentityDocumentUrl(e.target.value)}
+                        placeholder="https://drive.google.com/file/d/..."
+                        className="h-10 w-full rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 font-mono text-[12.5px] text-[var(--ink)] outline-none focus:border-[var(--primary)]"
+                      />
+                      <p className="m-0 text-[11.5px] text-[var(--mute)]">
+                        Provide a secure HTTPS link (e.g., Google Drive / cloud share link with
+                        viewer permission) to your government or organizational ID card so an
+                        administrator can verify your identity.
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="access-purpose"
+                      className="block text-[12.5px] font-medium text-[var(--ink)]"
+                    >
+                      Intended Use / Reason for Request (optional)
+                    </label>
+                    <textarea
+                      id="access-purpose"
+                      rows={3}
+                      maxLength={1000}
+                      value={purpose}
+                      onChange={(e) => setPurpose(e.target.value)}
+                      placeholder="Briefly describe your use case (e.g., authorized red-teaming, security research, creative writing)..."
+                      className="w-full rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] p-3 text-[13px] text-[var(--ink)] outline-none focus:border-[var(--primary)]"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {/* Explicit Consent Checkboxes */}
+              <div className={`${cardClass} space-y-3.5`}>
+                <label className="flex items-start gap-2.5 cursor-pointer select-none text-[13px] leading-[1.5] text-[var(--ink)]">
+                  <input
+                    type="checkbox"
+                    checked={agreeToPolicy}
+                    onChange={(e) => setAgreeToPolicy(e.target.checked)}
+                    className="mt-1 h-4 w-4 rounded border-[var(--hairline)] accent-[var(--primary)]"
+                  />
+                  <span>
+                    I have read and agree to <strong>{policy.title} (v{policy.version})</strong>.{' '}
+                    {isUncensored
+                      ? 'I understand this model operates without safety filters and I accept full personal legal and ethical responsibility for all outputs and actions.'
+                      : 'I understand the terms governing this model and accept full responsibility for my usage and compliance.'}
+                  </span>
+                </label>
+
+                {policy.recordPrompts && (
+                  <label className="flex items-start gap-2.5 cursor-pointer select-none text-[13px] leading-[1.5] text-[var(--ink)]">
+                    <input
+                      type="checkbox"
+                      checked={acknowledgeRecording}
+                      onChange={(e) => setAcknowledgeRecording(e.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-[var(--hairline)] accent-[var(--primary)]"
+                    />
+                    <span>
+                      I acknowledge and consent that <strong>all prompts and actions</strong> I
+                      send using <code>{model.code}</code> will be recorded and can be read by
+                      System Administrators.
+                    </span>
+                  </label>
+                )}
+
+                {submitError && (
+                  <div
+                    role="alert"
+                    className="rounded-md border border-rose-500/40 bg-rose-500/10 p-3 text-[12.5px] text-rose-300"
+                  >
+                    {submitError}
+                  </div>
+                )}
+
+                <div className="pt-1 flex flex-wrap items-center gap-3">
+                  <button
+                    type="submit"
+                    disabled={
+                      submitting ||
+                      !agreeToPolicy ||
+                      (policy.recordPrompts && !acknowledgeRecording)
+                    }
+                    className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-5 text-[13px] font-semibold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {submitting && <Loader2 size={14} className="animate-spin" />}
+                    {showDirectAcceptOnly
+                      ? `Accept Policy v${policy.version} & Activate Model`
+                      : 'Agree to Policy & Submit Request to Admin'}
+                  </button>
+                  <Link
+                    href="/dashboard/models"
+                    className="text-[12.5px] text-[var(--mute)] hover:text-[var(--ink)]"
+                  >
+                    Cancel
+                  </Link>
+                </div>
+              </div>
+            </form>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

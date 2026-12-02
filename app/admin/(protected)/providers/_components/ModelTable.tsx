@@ -221,9 +221,29 @@ export function ModelTable({
                       {m.accessMode === 'restricted' && (
                         <span
                           className="text-[10px] font-mono px-1.5 py-0.5 rounded-full border bg-amber-500/15 text-amber-300 border-amber-500/35"
-                          title="Assigned users only — hidden from public catalogs and unassigned users"
+                          title={
+                            m.requestable
+                              ? 'Restricted & requestable — users see it locked and can submit an access request'
+                              : 'Assigned users only — hidden from public catalogs and unassigned users'
+                          }
                         >
-                          assigned only
+                          {m.requestable ? 'requestable' : 'assigned only'}
+                        </span>
+                      )}
+                      {m.policy?.isActive && (
+                        <span
+                          className="text-[10px] font-mono px-1.5 py-0.5 rounded-full border bg-violet-500/15 text-violet-300 border-violet-500/35"
+                          title={`Policy: ${m.policy.title} (v${m.policy.version})`}
+                        >
+                          policy v{m.policy.version}
+                        </span>
+                      )}
+                      {m.policy?.isActive && m.policy.recordPrompts && (
+                        <span
+                          className="text-[10px] font-mono px-1.5 py-0.5 rounded-full border bg-rose-500/15 text-rose-300 border-rose-500/35"
+                          title="All user prompts sent to this model are recorded for System Admin review"
+                        >
+                          recorded
                         </span>
                       )}
                       {(m.activeGrantCount ?? 0) > 0 && (

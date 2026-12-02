@@ -1,7 +1,9 @@
 'use client'
 
-import { useMemo, useRef, useState } from 'react'
-import { AlertTriangle, Layers, Sparkles, Trash2, Wallet, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import Link from 'next/link'
+import { AlertTriangle, Eye, Layers, ScrollText, Sparkles, Trash2, Wallet, X } from 'lucide-react'
+import { useAdmin } from '../../../AdminProvider'
 import type { HostedModel, Provider, ProviderTestResult } from '../../../types'
 import { nameLeaksProvider } from '../../../providerName'
 import {
@@ -76,6 +78,44 @@ export function ModelEditor({
   creditsPerDollar?: number
   baselineCreditsPer1M?: number
 }) {
+  const { apiFetch, can } = useAdmin()
+  const [policies, setPolicies] = useState<
+    Array<{
+      id: number
+      slug: string
+      title: string
+      riskLevel: string
+      version: number
+      isActive: boolean
+      requiresAdminApproval: boolean
+      requiresIdentityVerification: boolean
+      requiresPolicyAcceptance: boolean
+      recordPrompts: boolean
+    }>
+  >([])
+  useEffect(() => {
+    if (!can('model_policies.view')) return
+    let alive = true
+    void (async () => {
+      try {
+        const res = await apiFetch('/admin/model-policies')
+        if (res.ok && alive) {
+          setPolicies(await res.json())
+        }
+      } catch {
+        // non-blocking
+      }
+    })()
+    return () => {
+      alive = false
+    }
+  }, [apiFetch, can])
+
+  const selectedPolicy = useMemo(
+    () => policies.find((p) => p.id === draft.policyId) ?? null,
+    [policies, draft.policyId],
+  )
+
   const panelRef = useRef<HTMLDivElement>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const [targetMarginPct, setTargetMarginPct] = useState(50)
@@ -361,7 +401,7 @@ export function ModelEditor({
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => onChange({ ...draft, accessMode: 'public' })}
+                  onClick={() => onChange({ ...draft, accessMode: 'public', requestable: false })}
                   className={`px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
                     (draft.accessMode ?? 'public') === 'public'
                       ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
@@ -384,9 +424,97 @@ export function ModelEditor({
               </div>
               <p className="text-[11px] text-slate-500 m-0">
                 {draft.accessMode === 'restricted'
-                  ? 'Hidden from public catalogs and unassigned users (even with PAYG). Only users explicitly granted access can see or use this model.'
+                  ? 'Hidden from public catalogs and unassigned users (even with PAYG) unless Discoverable is enabled below.'
                   : 'Standard release governed by plan eligibility, PAYG balance, and optional per-user Grant/Deny overrides.'}
               </p>
+
+              {draft.accessMode === 'restricted' && (
+                <label className="mt-2 flex items-start gap-2 text-xs text-slate-300 cursor-pointer select-none rounded-lg border border-white/10 bg-white/[0.02] p-2.5">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 rounded border-white/20 text-amber-500 focus:ring-amber-500/20"
+                    checked={Boolean(draft.requestable)}
+                    onChange={(e) => onChange({ ...draft, requestable: e.target.checked })}
+                  />
+                  <span>
+                    <strong className="text-amber-300">Discoverable (Requestable)</strong>
+                    <span className="block text-[11px] text-slate-400 mt-0.5">
+                      Signed-in users see this model as locked in pickers and receive a direct link to request admin access &amp; accept the usage policy.
+                    </span>
+                  </span>
+                </label>
+              )}
+
+              <div className="pt-2 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="model-policy-select"
+                    className="admin-field-label flex items-center gap-1.5"
+                  >
+                    <ScrollText className="w-3.5 h-3.5 text-emerald-400" />
+                    Attached Access Policy (Terms &amp; Prompt Recording)
+                  </label>
+                  <Link
+                    href="/admin/model-policies"
+                    className="text-[11px] font-mono text-emerald-400 hover:underline"
+                  >
+                    Manage Policies →
+                  </Link>
+                </div>
+                <select
+                  id="model-policy-select"
+                  className="admin-select w-full text-xs"
+                  value={draft.policyId ?? ''}
+                  onChange={(e) => {
+                    const raw = e.target.value
+                    onChange({
+                      ...draft,
+                      policyId: raw ? Number.parseInt(raw, 10) : null,
+                    })
+                  }}
+                >
+                  <option value="">No policy attached</option>
+                  {draft.policyId != null && !policies.some((p) => p.id === draft.policyId) && (
+                    <option value={draft.policyId}>Policy #{draft.policyId}</option>
+                  )}
+                  {policies.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title} (v{p.version} · {p.riskLevel}
+                      {p.recordPrompts ? ' · Records Prompts' : ''}
+                      {!p.isActive ? ' · Inactive' : ''})
+                    </option>
+                  ))}
+                </select>
+                {selectedPolicy && (
+                  <div className="rounded-lg border border-white/10 bg-white/[0.02] p-2.5 text-[11px] text-slate-300 space-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px]">
+                      <span className="px-1.5 py-0.5 rounded bg-white/10 text-slate-200">
+                        v{selectedPolicy.version}
+                      </span>
+                      {selectedPolicy.requiresAdminApproval && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                          Admin Approval
+                        </span>
+                      )}
+                      {selectedPolicy.requiresIdentityVerification && (
+                        <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                          ID Card Link
+                        </span>
+                      )}
+                      {selectedPolicy.requiresPolicyAcceptance && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                          Must Accept Terms
+                        </span>
+                      )}
+                      {selectedPolicy.recordPrompts && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                          <Eye className="w-3 h-3" /> Records Prompts
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </section>
 
@@ -714,6 +842,8 @@ export function draftFromModel(
     supportsImage: m.supportsImage,
     supportsTools: m.supportsTools,
     accessMode: m.accessMode === 'restricted' ? 'restricted' : 'public',
+    requestable: Boolean(m.requestable),
+    policyId: m.policyId ?? null,
     subagentTiers: Array.isArray(m.subagentTiers) ? m.subagentTiers : [],
   }
 }

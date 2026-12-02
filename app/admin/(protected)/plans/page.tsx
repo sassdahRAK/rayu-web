@@ -284,6 +284,8 @@ export default function PlansAndCreditsPage() {
         infraCostCentsPerUser: settings.infraCostCentsPerUser,
         maxAdminCreditGrant: settings.maxAdminCreditGrant,
         paygDescription: settings.paygDescription ?? undefined,
+        // Blank is sent as-is: the backend collapses it to null (built-in text).
+        providerErrorDefault: settings.providerErrorDefault ?? undefined,
       }),
     })
     const detail = res.ok ? '' : await errorText(res)
@@ -1052,6 +1054,21 @@ export default function PlansAndCreditsPage() {
           />
           <div className="text-[11px] font-mono text-slate-400 mt-1">
             Shown on the public Pay As You Go section. Leave blank to use the default blurb.
+          </div>
+        </Field>
+
+        <Field label="Default Provider Error Message">
+          <textarea
+            className="admin-input font-sans text-sm w-full min-h-16 resize-y"
+            placeholder="The model is under high volume right now. Please wait a moment or switch to a different model."
+            maxLength={300}
+            value={settings.providerErrorDefault ?? ''}
+            onChange={(e) => patchSettings({ providerErrorDefault: e.target.value })}
+          />
+          <div className="text-[11px] font-mono text-slate-400 mt-1">
+            Shown to customers when an AI provider fails and the model has no message of its own
+            (also used for image, video, audio and OCR). Never shown for Rayu&apos;s own capacity
+            limits. Leave blank to use the built-in text.
           </div>
         </Field>
 

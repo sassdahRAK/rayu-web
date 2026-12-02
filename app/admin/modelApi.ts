@@ -38,6 +38,8 @@ function body(input: ModelPayloadInput) {
     supportsImage: draft.supportsImage,
     supportsTools: draft.supportsTools,
     accessMode: draft.accessMode ?? 'public',
+    requestable: Boolean(draft.requestable),
+    policyId: draft.policyId ?? null,
     subagentTiers: draft.subagentTiers.length > 0 ? draft.subagentTiers : null,
     enabled,
   }

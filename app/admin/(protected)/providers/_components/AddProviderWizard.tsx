@@ -209,7 +209,7 @@ export function AddProviderWizard({
                   className="admin-input w-full font-mono text-xs"
                   placeholder={
                     draft.format === 'kiro-provider'
-                      ? 'sk-… / ksk_…'
+                      ? 'ksk_…'
                       : 'sk-ant-… , gsk_… , or a bearer token'
                   }
                   aria-label="First API key"

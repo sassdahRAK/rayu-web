@@ -65,6 +65,41 @@ const nextConfig = {
     // next-router-segment-prefetch, Accept-Encoding` on page responses, which
     // supplies Accept-Encoding.
     return [
+      // Site-wide security headers (audit finding S-4). First so later rows can
+      // still override per-route keys. The CSP is REPORT-ONLY: the layout relies on
+      // inline bootstrap scripts, so enforcing needs per-request nonces first.
+      // `frame-ancestors` is enforced separately through X-Frame-Options.
+      // `/miniapp` is excluded from the framing denial: Telegram Web renders mini
+      // apps inside an iframe, so DENY there would break the bot's web app.
+      {
+        source: '/((?!miniapp).*)',
+        headers: [{ key: 'X-Frame-Options', value: 'DENY' }],
+      },
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=()' },
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
+          {
+            key: 'Content-Security-Policy-Report-Only',
+            value: [
+              "default-src 'self'",
+              "script-src 'self' 'unsafe-inline' https://telegram.org https://challenges.cloudflare.com",
+              "style-src 'self' 'unsafe-inline'",
+              "img-src 'self' data: blob: https:",
+              "font-src 'self' data:",
+              "connect-src 'self' https://*.rayucode.com wss://*.rayucode.com",
+              "frame-ancestors 'self' https://web.telegram.org",
+              "base-uri 'self'",
+              "form-action 'self' https://accounts.google.com",
+              "object-src 'none'",
+            ].join('; '),
+          },
+        ],
+      },
       // Tier 2 (private) first, tier 1 (public) last: Next applies every matching
       // row and the last match wins per header key, so the more permissive rule
       // loses if the lists ever overlap. They do not overlap today.

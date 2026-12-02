@@ -121,7 +121,7 @@ function SignInInner() {
       <button
         type="button"
         className={`hbtn hbtn-primary ${s.primary}`}
-        onClick={() => void signIn('google', { callbackUrl: '/dashboard' })}
+        onClick={() => void signIn('google', { callbackUrl: getRedirectTarget('/dashboard') })}
         disabled={loading}
         aria-busy={loading}
       >

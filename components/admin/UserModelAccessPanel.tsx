@@ -54,6 +54,7 @@ interface UserModelRowView {
   enabled: boolean
   globallyAvailable: boolean
   accessMode: 'public' | 'restricted'
+  requestable?: boolean
   allowedPlanCodes: string[]
   subscriptionEligible: boolean
   teamEligible: boolean
@@ -66,8 +67,26 @@ interface UserModelRowView {
     | 'subscription'
     | 'team_plan'
     | 'payg'
+    | 'policy_required'
+    | 'request_required'
+    | 'request_pending'
+    | 'request_rejected'
     | 'restricted'
     | 'plan_required'
+  policy?: {
+    id: number
+    slug: string
+    title: string
+    riskLevel: string
+    version: number
+    isActive: boolean
+    requiresPolicyAcceptance: boolean
+    recordPrompts: boolean
+  } | null
+  policyAcceptedVersion?: number | null
+  policyAcceptanceRequired?: boolean
+  recordPrompts?: boolean
+  pendingRequestId?: number | null
   override: UserModelOverrideView | null
 }
 
@@ -166,6 +185,14 @@ function accessSourceBadge(row: UserModelRowView, planName: string, teamPlanName
       return <Badge tone="info">Team ({teamPlanName ?? 'Team'})</Badge>
     case 'payg':
       return <Badge tone="info">PAYG Wallet</Badge>
+    case 'policy_required':
+      return <Badge tone="warn">Awaiting Policy Accept</Badge>
+    case 'request_pending':
+      return <Badge tone="info">Request Pending</Badge>
+    case 'request_rejected':
+      return <Badge tone="danger">Request Declined</Badge>
+    case 'request_required':
+      return <Badge tone="warn">Request Required</Badge>
     case 'restricted':
       return <Badge tone="warn">Assigned Only (Locked)</Badge>
     case 'plan_required':
@@ -747,6 +774,14 @@ export function UserModelAccessPanel({
                             {m.override?.isExpired && (
                               <span className="text-[10px] font-mono text-amber-400">
                                 Previous {m.override.permission} expired {fmtDateTime(m.override.expiresAt!)}
+                              </span>
+                            )}
+                            {m.policy?.isActive && m.policy.requiresPolicyAcceptance && (
+                              <span className="text-[10px] font-mono text-slate-400">
+                                {m.policyAcceptedVersion != null && m.policyAcceptedVersion >= m.policy.version
+                                  ? `Policy v${m.policyAcceptedVersion} accepted`
+                                  : `Needs Policy v${m.policy.version}`}
+                                {m.recordPrompts ? ' · Recorded' : ''}
                               </span>
                             )}
                           </div>

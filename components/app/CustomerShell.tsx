@@ -39,6 +39,7 @@ import {
   Cpu,
   Gift,
   KeyRound,
+  Laptop,
   LayoutDashboard,
   LogOut,
   Monitor,
@@ -86,7 +87,10 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   },
   {
     title: 'ACCOUNT',
-    items: [{ label: 'Settings', href: '/dashboard/settings', icon: Settings }],
+    items: [
+      { label: 'Signed-in apps', href: '/dashboard/apps', icon: Laptop },
+      { label: 'Settings', href: '/dashboard/settings', icon: Settings },
+    ],
   },
 ]
 
@@ -366,11 +370,17 @@ function Gate({
   title,
   body,
   detail,
+  returnPath,
 }: {
   title: string
   body: string
   detail?: string
+  returnPath?: string | null
 }) {
+  const signInHref =
+    returnPath && returnPath.startsWith('/dashboard/')
+      ? `/sign-in?next=${encodeURIComponent(returnPath)}`
+      : '/sign-in'
   return (
     <div className="gate relative min-h-[calc(100vh-84px)]" role="region" aria-label={title}>
       <div className="relative z-10 mx-auto flex min-h-[calc(100vh-84px)] max-w-[880px] flex-col items-center justify-center px-6 py-20 text-center">
@@ -387,7 +397,7 @@ function Gate({
         </p>
         <div className="mt-8">
           <Link
-            href="/sign-in"
+            href={signInHref}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--on-primary)] shadow-[0_1px_0_rgba(255,255,255,0.22)_inset,0_10px_24px_-12px_rgba(var(--sh),0.5)] transition-colors hover:bg-[var(--primary-soft)]"
           >
             Sign in to continue
@@ -545,10 +555,11 @@ export default function CustomerShell({ children }: { children: ReactNode }) {
   const content = !ready ? (
     <ShellSkeleton />
   ) : authError ? (
-    <Gate title="Sign-in problem" body={authError} detail="Authentication error" />
+    <Gate title="Sign-in problem" body={authError} detail="Authentication error" returnPath={pathname} />
   ) : !token ? (
     <Gate
       title="Sign in to continue"
+      returnPath={pathname}
       body="The console shows your usage, credits, plan, API keys, and team. Nothing here loads until you have a Rayu session."
     />
   ) : (
