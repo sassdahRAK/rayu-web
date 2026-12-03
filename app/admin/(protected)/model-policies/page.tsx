@@ -95,22 +95,22 @@ interface PolicyDraft {
   bumpVersion: boolean
 }
 
-const POLICY_TEMPLATES: Record<'uncensored' | 'restricted', Omit<PolicyDraft, 'bumpVersion'>> = {
-  uncensored: {
-    slug: 'uncensored-model-default',
-    title: 'Uncensored & Unrestricted Model Terms of Use',
-    riskLevel: 'uncensored',
+const POLICY_TEMPLATES: Record<'elevated' | 'standard', Omit<PolicyDraft, 'bumpVersion'>> = {
+  elevated: {
+    slug: 'assignment-model-elevated',
+    title: 'Assignment Model Elevated Terms of Use',
+    riskLevel: 'elevated',
     summary:
-      'This model runs without standard content moderation or safety filters. RayuCode provides hosted technical access only — you use this model strictly at your own legal, ethical, and operational responsibility. All prompts submitted to this model are captured and auditable by RayuCode Administrators.',
+      'This assignment model requires System Admin approval and acceptance of these terms. RayuCode provides hosted technical access only — you remain solely responsible for your prompts, outputs, and actions. All prompts submitted to this model are captured and auditable by authorized RayuCode Administrators.',
     content: [
-      '1. Unfiltered Model Behavior (No Safety Layer)',
-      'This model operates without standard alignment, content moderation, or refusal guardrails. It may produce unfiltered, inaccurate, offensive, sensitive, or potentially hazardous outputs in response to your inputs.',
+      '1. Controlled Assignment Model Access',
+      'This model is released as an Assignment Model and may operate with specialized, private, or unfiltered capabilities beyond standard general-release catalog models.',
       '',
       '2. Provider Infrastructure Role & Sole User Responsibility',
-      'RayuCode operates solely as a technical access and infrastructure provider for this model. RayuCode does not endorse, direct, verify, or assume liability for prompts you submit or outputs generated. You are the sole operator and assume 100% legal, ethical, professional, and operational responsibility for all prompts submitted, all generated outputs, any code execution, and any downstream actions taken using this model.',
+      'RayuCode operates solely as a technical access and infrastructure provider for this model. You are the sole operator and assume full legal, ethical, professional, and operational responsibility for all prompts submitted, all generated outputs, any code execution, and any downstream actions taken using this model.',
       '',
       '3. Zero-Tolerance Legal Prohibitions',
-      'Removing model-side censorship does NOT authorize unlawful conduct. You strictly agree NOT to use this model for:',
+      'You strictly agree NOT to use this model for:',
       '- Child sexual abuse material (CSAM) or exploitation of minors in any form.',
       '- Planning, facilitating, or executing real-world physical violence, self-harm encouragement, or creation of dangerous weapons.',
       '- Unauthorized computer intrusion, malware deployment, credential theft, or cyberattacks against systems or networks without explicit written authorization.',
@@ -118,32 +118,29 @@ const POLICY_TEMPLATES: Record<'uncensored' | 'restricted', Omit<PolicyDraft, 'b
       '- Any activity that violates applicable local, national, or international law.',
       '',
       '4. Mandatory Prompt Capture & Administrative Review Consent',
-      'Access to this model requires fail-closed prompt audit logging. Every request synchronously captures your system prompt, latest user prompt, sanitized conversation messages (with binary/image payloads omitted), account identity, client product, policy version, timestamp, and IP metadata before inference runs. If audit storage is unavailable, requests are automatically refused. Authorized RayuCode Super Administrators may inspect, flag, and export recorded prompts for abuse prevention, security review, and legal compliance.',
+      'Access to this model requires fail-closed prompt audit logging. Every request synchronously captures your system prompt, latest user prompt, conversation messages, and attached files (stored in private encrypted storage), account identity, client product, policy version, timestamp, and IP metadata before inference runs. If audit storage is unavailable, requests are automatically refused.',
       '',
-      '5. As-Is Provision, No Warranty & Indemnification',
-      'This model is provided strictly "AS IS" without warranties of accuracy, fitness, or safety. You assume all risk of running generated code or commands and agree to indemnify and hold RayuCode harmless against claims, damages, or liabilities arising from your misuse of this model.',
-      '',
-      '6. Immediate Enforcement, Revocation & Versioned Re-Acceptance',
-      'RayuCode reserves the right to immediately revoke your access to this model or suspend your account without prior notice if abuse or policy violations are detected. Any material update to these terms increments the policy version and automatically requires reviewing and accepting the new version before further inference.',
+      '5. Immediate Enforcement, Revocation & Versioned Re-Acceptance',
+      'RayuCode reserves the right to immediately revoke your assignment or suspend your account without prior notice if abuse or policy violations are detected. Any material update to these terms increments the policy version and automatically requires reviewing and accepting the new version before further inference.',
     ].join('\n'),
     recordingDisclosure:
       'Mandatory Audit Recording: Every prompt, system instruction, and conversation input sent to this model is synchronously captured and stored (with your account identity, timestamps, client product, and IP metadata) for review by authorized RayuCode Administrators for compliance, security, and abuse prevention. Retention period: 90 days.',
     requiresAdminApproval: true,
-    requiresIdentityVerification: true,
+    requiresIdentityVerification: false,
     requiresPolicyAcceptance: true,
     recordPrompts: true,
     promptRetentionDays: '90',
     isActive: true,
   },
-  restricted: {
+  standard: {
     slug: 'restricted-model-standard',
-    title: 'Restricted & Beta Model Usage Policy',
-    riskLevel: 'elevated',
+    title: 'Assignment Model Standard Usage Policy',
+    riskLevel: 'standard',
     summary:
-      'Access to this restricted model requires RayuCode team approval and acceptance of these terms. RayuCode provides hosted access while you remain responsible for your usage. All prompts are recorded for compliance and quality review.',
+      'Access to this assignment model requires System Admin approval and acceptance of these terms. RayuCode provides hosted access while you remain responsible for your usage. All prompts are recorded for compliance and quality review.',
     content: [
-      '1. Controlled Access Scope',
-      'This model is restricted to approved RayuCode accounts and may be experimental, specialized, or operate with different capabilities than standard catalog models.',
+      '1. Controlled Assignment Scope',
+      'This model is assigned to approved RayuCode accounts and may be private, experimental, specialized, or operate with different capabilities than general catalog models.',
       '',
       '2. User Responsibility',
       'RayuCode provides technical access only. You remain solely responsible for your prompts, review of generated outputs, and any actions or code executed in your environments.',
@@ -158,7 +155,7 @@ const POLICY_TEMPLATES: Record<'uncensored' | 'restricted', Omit<PolicyDraft, 'b
       'RayuCode may modify or revoke access at any time. Updated policy versions require explicit re-acceptance prior to continued use.',
     ].join('\n'),
     recordingDisclosure:
-      'Audit Recording Notice: Prompts, system instructions, and conversation inputs sent to this restricted model are recorded (along with account, client, timestamp, and IP metadata) and may be reviewed by RayuCode Administrators. Retention period: 60 days.',
+      'Audit Recording Notice: Prompts, system instructions, and conversation inputs sent to this assignment model are recorded (along with account, client, timestamp, and IP metadata) and may be reviewed by RayuCode Administrators. Retention period: 60 days.',
     requiresAdminApproval: true,
     requiresIdentityVerification: false,
     requiresPolicyAcceptance: true,
@@ -169,7 +166,7 @@ const POLICY_TEMPLATES: Record<'uncensored' | 'restricted', Omit<PolicyDraft, 'b
 }
 
 const EMPTY_DRAFT: PolicyDraft = {
-  ...POLICY_TEMPLATES.uncensored,
+  ...POLICY_TEMPLATES.standard,
   slug: '',
   title: '',
   bumpVersion: false,
@@ -448,7 +445,7 @@ export default function ModelPoliciesPage() {
           <div className="space-y-3">
             <div className="text-sm font-semibold text-white">No model access policies yet</div>
             <p className="text-xs text-slate-400 max-w-md mx-auto">
-              Create a policy (for example, an Uncensored Model Responsibility &amp; Prompt Recording Policy) and attach it to restricted models.
+              Create a policy (for example, an Assignment Model Usage &amp; Prompt Recording Policy) and attach it to assignment models.
             </p>
             {canManage && (
               <button type="button" className="btn-primary text-xs" onClick={openCreate}>
@@ -583,29 +580,29 @@ export default function ModelPoliciesPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    className="btn-ghost text-[11px] py-1 px-2.5 border border-rose-500/30 text-rose-200 hover:bg-rose-500/15"
+                    className="btn-ghost text-[11px] py-1 px-2.5 border border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/15"
                     onClick={() =>
                       setDraft((prev) => ({
-                        ...POLICY_TEMPLATES.uncensored,
-                        slug: editorMode === 'edit' ? prev.slug : POLICY_TEMPLATES.uncensored.slug,
+                        ...POLICY_TEMPLATES.standard,
+                        slug: editorMode === 'edit' ? prev.slug : POLICY_TEMPLATES.standard.slug,
                         bumpVersion: editorMode === 'edit' ? true : false,
                       }))
                     }
                   >
-                    Uncensored Model Policy (Recommended)
+                    Standard Assignment Policy
                   </button>
                   <button
                     type="button"
                     className="btn-ghost text-[11px] py-1 px-2.5 border border-amber-500/30 text-amber-200 hover:bg-amber-500/15"
                     onClick={() =>
                       setDraft((prev) => ({
-                        ...POLICY_TEMPLATES.restricted,
-                        slug: editorMode === 'edit' ? prev.slug : POLICY_TEMPLATES.restricted.slug,
+                        ...POLICY_TEMPLATES.elevated,
+                        slug: editorMode === 'edit' ? prev.slug : POLICY_TEMPLATES.elevated.slug,
                         bumpVersion: editorMode === 'edit' ? true : false,
                       }))
                     }
                   >
-                    Standard Restricted Model Policy
+                    Elevated Assignment Policy
                   </button>
                 </div>
               </div>
@@ -619,7 +616,7 @@ export default function ModelPoliciesPage() {
                     className="admin-input w-full text-xs"
                     value={draft.title}
                     onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                    placeholder="Uncensored Model Responsibility Policy"
+                    placeholder="Assignment Model Usage Policy"
                   />
                 </div>
                 <div>
@@ -631,7 +628,7 @@ export default function ModelPoliciesPage() {
                     className="admin-input w-full text-xs font-mono disabled:opacity-60"
                     value={draft.slug}
                     onChange={(e) => setDraft({ ...draft, slug: e.target.value })}
-                    placeholder="uncensored-model-policy"
+                    placeholder="assignment-model-policy"
                   />
                 </div>
               </div>

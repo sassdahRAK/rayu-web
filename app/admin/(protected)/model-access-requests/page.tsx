@@ -358,7 +358,7 @@ export default function ModelAccessRequestsPage() {
     <div className="space-y-6">
       <SectionHeader
         title="Model Access Requests"
-        subtitle="Review identity verification links, RayuCode account emails, and signed policy agreements for restricted / uncensored models."
+        subtitle="Review encrypted ID verification documents, verified RayuCode account emails, and signed policy agreements for assignment models."
         actions={
           <button type="button" className="btn-ghost text-xs" onClick={() => void load()}>
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
