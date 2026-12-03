@@ -23,7 +23,7 @@ describe('dynamic customer model catalog', () => {
     expect(catalog).toContain('model.creditChargePer1M.input')
     expect(catalog).toContain('model.creditChargePer1M.output')
     expect(catalog).toContain('model.creditChargePer1M.cacheRead')
-    expect(catalog).toContain('model.creditChargePer1M.cacheWrite')
+    expect(catalog).not.toContain('model.creditChargePer1M.cacheWrite')
     expect(catalog).toContain('Loading available models')
     expect(catalog).toContain('No hosted models are enabled right now.')
     expect(catalog).toContain('Retry catalog')

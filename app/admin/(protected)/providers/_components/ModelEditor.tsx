@@ -397,70 +397,108 @@ export function ModelEditor({
             </label>
 
             <div className="space-y-1.5 pt-1">
-              <span className="admin-field-label block">Release Visibility</span>
+              <span className="admin-field-label block">Model Type</span>
               <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => onChange({ ...draft, accessMode: 'public', requestable: false })}
+                  onClick={() =>
+                    onChange({
+                      ...draft,
+                      modelType: 'general',
+                      accessMode: 'public',
+                      requestable: false,
+                      identityVerificationMode: 'none',
+                    })
+                  }
                   className={`px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
-                    (draft.accessMode ?? 'public') === 'public'
+                    (draft.modelType ?? 'general') === 'general'
                       ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
                       : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-slate-200'
                   }`}
                 >
-                  Public (Subscription / PAYG)
+                  General (Default · Plans / PAYG)
                 </button>
                 <button
                   type="button"
                   onClick={() =>
                     onChange({
                       ...draft,
+                      modelType: 'assignment',
                       accessMode: 'restricted',
-                      requestable: draft.accessMode === 'restricted' ? draft.requestable : true,
+                      requestable: draft.modelType === 'assignment' ? draft.requestable : true,
                     })
                   }
                   className={`px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
-                    draft.accessMode === 'restricted'
+                    draft.modelType === 'assignment'
                       ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
                       : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-slate-200'
                   }`}
                 >
-                  Assigned Users Only (Restricted)
+                  Assignment Model (Assigned Users Only)
                 </button>
               </div>
               <p className="text-[11px] text-slate-500 m-0">
-                {draft.accessMode === 'restricted'
-                  ? 'Users without permission see a locked model popup directing them to request access from the RayuCode team (never a plan upgrade). Check Stealth below to hide it from user catalogs.'
-                  : 'Standard release governed by plan eligibility, PAYG balance, and optional per-user Grant/Deny overrides.'}
+                {draft.modelType === 'assignment'
+                  ? 'Covers both requestable and invite-only models (private, beta, enterprise, or unfiltered). Users must be assigned by a System Admin and satisfy the attached policy & ID verification requirements.'
+                  : 'Standard release for general users governed by plan eligibility, PAYG balance, and optional per-user Grant/Deny overrides.'}
               </p>
 
-              {draft.accessMode === 'restricted' && (
-                <label className="mt-2 flex items-start gap-2 text-xs text-slate-300 cursor-pointer select-none rounded-lg border border-white/10 bg-white/[0.02] p-2.5">
-                  <input
-                    type="checkbox"
-                    className="mt-0.5 rounded border-white/20 text-amber-500 focus:ring-amber-500/20"
-                    checked={!draft.requestable}
-                    onChange={(e) => onChange({ ...draft, requestable: !e.target.checked })}
-                  />
-                  <span>
-                    <strong className="text-amber-300">
-                      Hide from user catalogs (Stealth Restricted)
-                    </strong>
-                    <span className="block text-[11px] text-slate-400 mt-0.5">
-                      When unchecked (default), signed-in users see this model as locked in pickers and can request access from the RayuCode team. Check to omit from unpermitted catalogs (direct calls still return a permission error).
+              {draft.modelType === 'assignment' && (
+                <div className="mt-2 space-y-2.5 rounded-xl border border-amber-500/20 bg-amber-500/[0.03] p-3">
+                  <label className="flex items-start gap-2 text-xs text-slate-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 rounded border-white/20 text-amber-500 focus:ring-amber-500/20"
+                      checked={!draft.requestable}
+                      onChange={(e) => onChange({ ...draft, requestable: !e.target.checked })}
+                    />
+                    <span>
+                      <strong className="text-amber-300">
+                        Invite-only (Hide from unassigned user catalogs)
+                      </strong>
+                      <span className="block text-[11px] text-slate-400 mt-0.5">
+                        When unchecked, signed-in users see this model as locked and can submit an access request (requires an attached policy). Check for private invite-only assignment.
+                      </span>
                     </span>
-                  </span>
-                </label>
+                  </label>
+
+                  <div className="pt-1 space-y-1.5">
+                    <span className="admin-field-label block">ID Card Verification</span>
+                    <div className="flex flex-wrap gap-2">
+                      {(
+                        [
+                          ['none', 'Off (Default)'],
+                          ['optional', 'Optional'],
+                          ['required', 'Required'],
+                        ] as const
+                      ).map(([mode, label]) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => onChange({ ...draft, identityVerificationMode: mode })}
+                          className={`px-3 py-1 rounded-lg text-xs font-mono border transition-colors ${
+                            (draft.identityVerificationMode ?? 'none') === mode
+                              ? 'bg-sky-500/15 text-sky-300 border-sky-500/40'
+                              : 'bg-white/[0.03] text-slate-400 border-white/10 hover:text-slate-200'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-slate-400 m-0">
+                      Stored encrypted in the dedicated private ID-card R2 bucket, audited on view, and auto-deleted 30 days after a final review decision.
+                    </p>
+                  </div>
+                </div>
               )}
 
-              {draft.accessMode === 'restricted' && draft.policyId == null && (
+              {draft.modelType === 'assignment' && draft.policyId == null && (
                 <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11.5px] text-amber-200">
                   <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
                   <span>
-                    <strong className="text-amber-300">No Usage Policy attached:</strong> Users granted
-                    access will not see a first-time Terms &amp; Conditions popup and prompts will not be
-                    recorded. Attach a policy below (such as{' '}
-                    <em>Uncensored &amp; Unrestricted Model Terms of Use</em>).
+                    <strong className="text-amber-300">Access Policy required for requests:</strong>{' '}
+                    Every access request requires accepting a versioned policy. Attach an active policy below before enabling user requests.
                   </span>
                 </div>
               )}
@@ -545,11 +583,13 @@ export function ModelEditor({
               title="Customer price (Credits / 1M tokens)"
               hint="Default credits charged per 1M tokens across all routes unless a route defines its own failover credit override below."
             />
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <ChargeField
                 label="Input (cr / 1M)"
                 value={draft.inputCreditsPer1M}
-                onChange={(v) => onChange({ ...draft, inputCreditsPer1M: v })}
+                onChange={(v) =>
+                  onChange({ ...draft, inputCreditsPer1M: v, cacheWriteCreditsPer1M: v })
+                }
               />
               <ChargeField
                 label="Output (cr / 1M)"
@@ -557,20 +597,15 @@ export function ModelEditor({
                 onChange={(v) => onChange({ ...draft, outputCreditsPer1M: v })}
               />
               <ChargeField
-                label="Cache read (cr / 1M)"
+                label="Cache (cr / 1M)"
                 value={draft.cacheReadCreditsPer1M}
                 onChange={(v) => onChange({ ...draft, cacheReadCreditsPer1M: v })}
-              />
-              <ChargeField
-                label="Cache write (cr / 1M)"
-                value={draft.cacheWriteCreditsPer1M}
-                onChange={(v) => onChange({ ...draft, cacheWriteCreditsPer1M: v })}
               />
             </div>
 
             {draft.cacheReadCreditsPer1M > draft.inputCreditsPer1M && (
               <div className="p-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-[11px] font-mono text-rose-300">
-                Cache read ({draft.cacheReadCreditsPer1M} cr/1M) cannot exceed Input (
+                Cache ({draft.cacheReadCreditsPer1M} cr/1M) cannot exceed Input (
                 {draft.inputCreditsPer1M} cr/1M) — a cache hit must not cost more than a cache miss.
               </div>
             )}
@@ -862,6 +897,12 @@ export function draftFromModel(
     supportsImage: m.supportsImage,
     supportsTools: m.supportsTools,
     accessMode: m.accessMode === 'restricted' ? 'restricted' : 'public',
+    modelType:
+      m.modelType === 'assignment' || m.accessMode === 'restricted' ? 'assignment' : 'general',
+    identityVerificationMode:
+      m.identityVerificationMode === 'required' || m.identityVerificationMode === 'optional'
+        ? m.identityVerificationMode
+        : 'none',
     requestable: Boolean(m.requestable),
     policyId: m.policyId ?? null,
     subagentTiers: Array.isArray(m.subagentTiers) ? m.subagentTiers : [],

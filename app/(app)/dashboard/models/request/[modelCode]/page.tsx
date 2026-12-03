@@ -28,6 +28,8 @@ interface ModelAccessDetailResponse {
     label: string
     description: string | null
     accessMode: 'public' | 'restricted'
+    modelType?: 'general' | 'assignment'
+    identityVerificationMode?: 'none' | 'optional' | 'required'
     requestable: boolean
   }
   userEmail: string | null
@@ -110,7 +112,14 @@ export default function ModelAccessRequestPage() {
 
   // Form inputs
   const [email, setEmail] = useState('')
-  const [identityDocumentUrl, setIdentityDocumentUrl] = useState('')
+  const [identityUploadId, setIdentityUploadId] = useState<string | null>(null)
+  const [uploadedIdMeta, setUploadedIdMeta] = useState<{
+    filename: string
+    mimeType: string
+    sizeBytes: number
+  } | null>(null)
+  const [uploadingId, setUploadingId] = useState(false)
+  const [uploadIdError, setUploadIdError] = useState('')
   const [purpose, setPurpose] = useState('')
   const [agreeToPolicy, setAgreeToPolicy] = useState(false)
   const [acknowledgeRecording, setAcknowledgeRecording] = useState(false)
@@ -148,6 +157,46 @@ export default function ModelAccessRequestPage() {
     if (token) void load()
   }, [token, load])
 
+  async function handleIdCardFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file || !detail) return
+    setUploadIdError('')
+    setUploadingId(true)
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      const res = await apiFetch(
+        `/me/model-access/${encodeURIComponent(detail.model.code)}/id-card`,
+        {
+          method: 'POST',
+          body: fd,
+        },
+      )
+      const body = (await res.json().catch(() => ({}))) as {
+        uploadId?: string
+        filename?: string
+        mimeType?: string
+        sizeBytes?: number
+        message?: string | string[]
+      }
+      if (!res.ok || !body.uploadId) {
+        const msg = Array.isArray(body.message) ? body.message.join(', ') : body.message
+        setUploadIdError(msg || `Failed to upload ID card (${res.status}).`)
+        return
+      }
+      setIdentityUploadId(body.uploadId)
+      setUploadedIdMeta({
+        filename: body.filename ?? file.name,
+        mimeType: body.mimeType ?? file.type,
+        sizeBytes: body.sizeBytes ?? file.size,
+      })
+    } catch (err) {
+      setUploadIdError(err instanceof Error ? err.message : 'Failed to upload ID card.')
+    } finally {
+      setUploadingId(false)
+    }
+  }
+
   async function handleSubmitRequest(e: React.FormEvent) {
     e.preventDefault()
     if (!token || !detail?.policy) return
@@ -162,14 +211,12 @@ export default function ModelAccessRequestPage() {
       setSubmitError('You must acknowledge that all prompts sent to this model are recorded.')
       return
     }
-    if (detail.policy.requiresIdentityVerification) {
-      const trimmedUrl = identityDocumentUrl.trim()
-      if (!trimmedUrl.startsWith('https://')) {
-        setSubmitError(
-          'Please enter a valid public https:// link to your identity card document (e.g., Google Drive share link).',
-        )
-        return
-      }
+    const idMode =
+      detail.model.identityVerificationMode ??
+      (detail.policy.requiresIdentityVerification ? 'required' : 'none')
+    if (idMode === 'required' && !identityUploadId) {
+      setSubmitError('Please upload your ID card document (JPEG, PNG, WebP, or PDF) to continue.')
+      return
     }
 
     setSubmitting(true)
@@ -180,7 +227,7 @@ export default function ModelAccessRequestPage() {
           method: 'POST',
           body: JSON.stringify({
             email: email.trim(),
-            identityDocumentUrl: identityDocumentUrl.trim() || null,
+            identityUploadId: idMode !== 'none' ? identityUploadId : null,
             purpose: purpose.trim() || null,
             acceptedPolicyVersion: detail.policy.version,
             agreeToPolicy,
@@ -731,28 +778,63 @@ export default function ModelAccessRequestPage() {
                     </p>
                   </div>
 
-                  {policy.requiresIdentityVerification && (
-                    <div className="space-y-1.5">
+                  {(detail.model.identityVerificationMode ??
+                    (policy.requiresIdentityVerification ? 'required' : 'none')) !== 'none' && (
+                    <div className="space-y-2">
                       <label
-                        htmlFor="id-card-url"
+                        htmlFor="id-card-upload"
                         className="flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--ink)]"
                       >
-                        <Link2 size={13} aria-hidden />
-                        Identity Card Document Link (HTTPS) <span className="text-rose-400">*</span>
+                        <ShieldCheck size={13} aria-hidden />
+                        ID Card Document Upload{' '}
+                        {(detail.model.identityVerificationMode ??
+                          (policy.requiresIdentityVerification ? 'required' : 'none')) ===
+                        'required' ? (
+                          <span className="text-rose-400">*</span>
+                        ) : (
+                          <span className="text-[11px] font-normal text-[var(--mute)]">
+                            (Optional)
+                          </span>
+                        )}
                       </label>
                       <input
-                        id="id-card-url"
-                        type="url"
-                        required
-                        value={identityDocumentUrl}
-                        onChange={(e) => setIdentityDocumentUrl(e.target.value)}
-                        placeholder="https://drive.google.com/file/d/..."
-                        className="h-10 w-full rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 font-mono text-[12.5px] text-[var(--ink)] outline-none focus:border-[var(--primary)]"
+                        id="id-card-upload"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp,application/pdf"
+                        disabled={uploadingId}
+                        onChange={handleIdCardFileChange}
+                        className="block w-full rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2 text-[12px] text-[var(--ink)] file:mr-3 file:rounded file:border-0 file:bg-emerald-500/15 file:px-2.5 file:py-1 file:text-[11px] file:font-mono file:text-emerald-300"
                       />
+                      {uploadingId && (
+                        <p className="m-0 text-[11.5px] font-mono text-sky-300">
+                          Encrypting and uploading ID card to private storage…
+                        </p>
+                      )}
+                      {uploadIdError && (
+                        <p className="m-0 text-[11.5px] text-rose-400">{uploadIdError}</p>
+                      )}
+                      {uploadedIdMeta && (
+                        <div className="flex items-center justify-between gap-2 rounded-[8px] border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11.5px] font-mono text-emerald-300">
+                          <span className="truncate">
+                            Uploaded: {uploadedIdMeta.filename} (
+                            {Math.max(1, Math.round(uploadedIdMeta.sizeBytes / 1024))} KB)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIdentityUploadId(null)
+                              setUploadedIdMeta(null)
+                            }}
+                            className="text-rose-300 hover:underline shrink-0"
+                          >
+                            Remove
+                          </button>
+                        </div>
+                      )}
                       <p className="m-0 text-[11.5px] text-[var(--mute)]">
-                        Provide a secure HTTPS link (e.g., Google Drive / cloud share link with
-                        viewer permission) to your government or organizational ID card so an
-                        administrator can verify your identity.
+                        Accepted: JPEG, PNG, WebP, or PDF (max 10 MB). Stored encrypted in private
+                        storage, viewable only by designated System Admins (audit-logged), and
+                        automatically deleted within 30 days of a final review decision.
                       </p>
                     </div>
                   )}

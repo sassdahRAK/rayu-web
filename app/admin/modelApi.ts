@@ -32,13 +32,18 @@ function body(input: ModelPayloadInput) {
     maxOutputTokens: draft.maxOutputTokens,
     inputCreditsPer1M: draft.inputCreditsPer1M,
     outputCreditsPer1M: draft.outputCreditsPer1M,
+    cacheCreditsPer1M: draft.cacheReadCreditsPer1M,
     cacheReadCreditsPer1M: draft.cacheReadCreditsPer1M,
-    cacheWriteCreditsPer1M: draft.cacheWriteCreditsPer1M,
     supportsReasoning: draft.supportsReasoning,
     supportsImage: draft.supportsImage,
     supportsTools: draft.supportsTools,
-    accessMode: draft.accessMode ?? 'public',
-    requestable: Boolean(draft.requestable),
+    modelType: draft.modelType ?? (draft.accessMode === 'restricted' ? 'assignment' : 'general'),
+    accessMode: (draft.modelType ?? 'general') === 'assignment' ? 'restricted' : 'public',
+    identityVerificationMode:
+      (draft.modelType ?? 'general') === 'assignment'
+        ? (draft.identityVerificationMode ?? 'none')
+        : 'none',
+    requestable: (draft.modelType ?? 'general') === 'assignment' && Boolean(draft.requestable),
     policyId: draft.policyId ?? null,
     subagentTiers: draft.subagentTiers.length > 0 ? draft.subagentTiers : null,
     enabled,

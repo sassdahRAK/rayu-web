@@ -1423,9 +1423,15 @@ export interface HostedModel {
   /** Whether tool/function calling may be sent to this model. */
   supportsTools: boolean
   enabled: boolean
-  /** Visibility mode: 'public' (default, plan/PAYG rules) or 'restricted' (assigned users only). */
+  /** Visibility mode (legacy mirror): 'public' or 'restricted'. */
   accessMode?: 'public' | 'restricted'
-  /** When restricted, whether signed-in users see this model as locked & requestable. */
+  /** Authoritative model release type: 'general' (default) or 'assignment'. */
+  modelType?: 'general' | 'assignment'
+  /** Per-model ID card requirement for assignment models: 'none' | 'optional' | 'required'. */
+  identityVerificationMode?: 'none' | 'optional' | 'required'
+  /** Single customer cache credit rate (alias of cacheReadCreditsPer1M). */
+  cacheCreditsPer1M?: number | null
+  /** When assignment, whether signed-in users see this model as locked & requestable. */
   requestable?: boolean
   /** Optional attached ModelAccessPolicy id. */
   policyId?: number | null
