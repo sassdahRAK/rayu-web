@@ -94,6 +94,7 @@ export default function UserDetailPage() {
   const canCredits = can('credits.manage')
   const canRefunds = can('refunds.manage')
   const canAudit = can('audit.view')
+  const canViewPrompts = can('model_prompts.view')
   const canStudio = can('studio.view')
   const canPlans = can('plans.view')
   const params = useParams<{ id: string }>()
@@ -504,7 +505,7 @@ export default function UserDetailPage() {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-      <div>
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <Link
           href="/admin/users"
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10 transition-colors w-fit"
@@ -512,6 +513,14 @@ export default function UserDetailPage() {
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to All Users</span>
         </Link>
+        {canViewPrompts && (
+          <Link
+            href={`/admin/prompt-logs?userSearch=${encodeURIComponent(u.email || String(u.id))}`}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-colors w-fit"
+          >
+            <span>View User Prompt Logs →</span>
+          </Link>
+        )}
       </div>
 
       <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] backdrop-blur-md p-6 space-y-4 shadow-sm">

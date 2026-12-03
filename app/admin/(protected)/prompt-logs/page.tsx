@@ -214,7 +214,7 @@ export default function PromptLogsPage() {
   const [flash, setFlash] = useState('')
   const [exporting, setExporting] = useState<'csv' | 'json' | null>(null)
 
-  // Filters
+  // Filters (hydrated on mount from URL query params when linked from Users or Model Assignments)
   const [userSearch, setUserSearch] = useState('')
   const [modelCode, setModelCode] = useState('')
   const [search, setSearch] = useState('')
@@ -223,6 +223,21 @@ export default function PromptLogsPage() {
     modelCode: '',
     search: '',
   })
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const initialUser = params.get('userSearch')?.trim() ?? ''
+    const initialModel = params.get('modelCode')?.trim() ?? ''
+    if (initialUser || initialModel) {
+      setUserSearch(initialUser)
+      setModelCode(initialModel)
+      setDebouncedFilters({
+        userSearch: initialUser,
+        modelCode: initialModel,
+        search: '',
+      })
+    }
+  }, [])
   const [clientProduct, setClientProduct] = useState('')
   const [reviewStatus, setReviewStatus] = useState('')
   const [hasAttachments, setHasAttachments] = useState('')

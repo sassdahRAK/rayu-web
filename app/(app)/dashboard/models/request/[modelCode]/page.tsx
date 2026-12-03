@@ -117,10 +117,18 @@ export default function ModelAccessRequestPage() {
     filename: string
     mimeType: string
     sizeBytes: number
+    localPreviewUrl: string | null
   } | null>(null)
   const [uploadingId, setUploadingId] = useState(false)
   const [uploadIdError, setUploadIdError] = useState('')
   const [purpose, setPurpose] = useState('')
+
+  useEffect(() => {
+    const url = uploadedIdMeta?.localPreviewUrl
+    return () => {
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [uploadedIdMeta?.localPreviewUrl])
   const [agreeToPolicy, setAgreeToPolicy] = useState(false)
   const [acknowledgeRecording, setAcknowledgeRecording] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -185,10 +193,12 @@ export default function ModelAccessRequestPage() {
         return
       }
       setIdentityUploadId(body.uploadId)
+      const mime = body.mimeType ?? file.type
       setUploadedIdMeta({
         filename: body.filename ?? file.name,
-        mimeType: body.mimeType ?? file.type,
+        mimeType: mime,
         sizeBytes: body.sizeBytes ?? file.size,
+        localPreviewUrl: mime.startsWith('image/') ? URL.createObjectURL(file) : null,
       })
     } catch (err) {
       setUploadIdError(err instanceof Error ? err.message : 'Failed to upload ID card.')
@@ -781,10 +791,7 @@ export default function ModelAccessRequestPage() {
                   {(detail.model.identityVerificationMode ??
                     (policy.requiresIdentityVerification ? 'required' : 'none')) !== 'none' && (
                     <div className="space-y-2">
-                      <label
-                        htmlFor="id-card-upload"
-                        className="flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--ink)]"
-                      >
+                      <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--ink)]">
                         <ShieldCheck size={13} aria-hidden />
                         ID Card Document Upload{' '}
                         {(detail.model.identityVerificationMode ??
@@ -796,46 +803,62 @@ export default function ModelAccessRequestPage() {
                             (Optional)
                           </span>
                         )}
+                      </div>
+                      <label
+                        htmlFor="id-card-upload"
+                        className="flex flex-col items-center justify-center gap-2 rounded-[10px] border border-dashed border-[var(--hairline)] bg-[var(--canvas)] px-4 py-5 text-center cursor-pointer transition-colors hover:border-[var(--primary)]"
+                      >
+                        <ShieldCheck size={20} className="text-[var(--primary)]" aria-hidden />
+                        <span className="text-[12.5px] font-medium text-[var(--ink)]">
+                          {uploadingId
+                            ? 'Encrypting and uploading to private storage…'
+                            : uploadedIdMeta
+                              ? 'Click to replace uploaded ID card'
+                              : 'Click to select your ID card (JPEG, PNG, WebP, or PDF)'}
+                        </span>
+                        <span className="text-[11px] text-[var(--mute)]">
+                          Max 10 MB · Encrypted at rest · Auto-deleted within 30 days of review
+                        </span>
+                        <input
+                          id="id-card-upload"
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp,application/pdf"
+                          disabled={uploadingId}
+                          onChange={handleIdCardFileChange}
+                          className="sr-only"
+                        />
                       </label>
-                      <input
-                        id="id-card-upload"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp,application/pdf"
-                        disabled={uploadingId}
-                        onChange={handleIdCardFileChange}
-                        className="block w-full rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 py-2 text-[12px] text-[var(--ink)] file:mr-3 file:rounded file:border-0 file:bg-emerald-500/15 file:px-2.5 file:py-1 file:text-[11px] file:font-mono file:text-emerald-300"
-                      />
-                      {uploadingId && (
-                        <p className="m-0 text-[11.5px] font-mono text-sky-300">
-                          Encrypting and uploading ID card to private storage…
-                        </p>
-                      )}
                       {uploadIdError && (
                         <p className="m-0 text-[11.5px] text-rose-400">{uploadIdError}</p>
                       )}
                       {uploadedIdMeta && (
-                        <div className="flex items-center justify-between gap-2 rounded-[8px] border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[11.5px] font-mono text-emerald-300">
-                          <span className="truncate">
-                            Uploaded: {uploadedIdMeta.filename} (
-                            {Math.max(1, Math.round(uploadedIdMeta.sizeBytes / 1024))} KB)
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setIdentityUploadId(null)
-                              setUploadedIdMeta(null)
-                            }}
-                            className="text-rose-300 hover:underline shrink-0"
-                          >
-                            Remove
-                          </button>
+                        <div className="rounded-[10px] border border-[var(--primary)]/35 bg-[var(--canvas)] p-3 space-y-2.5">
+                          {uploadedIdMeta.localPreviewUrl && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={uploadedIdMeta.localPreviewUrl}
+                              alt="Selected ID card preview"
+                              className="max-h-44 w-full rounded-[6px] object-contain bg-black/20"
+                            />
+                          )}
+                          <div className="flex items-center justify-between gap-2 text-[11.5px] font-mono text-[var(--ink)]">
+                            <span className="truncate">
+                              ✓ {uploadedIdMeta.filename} (
+                              {Math.max(1, Math.round(uploadedIdMeta.sizeBytes / 1024))} KB)
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIdentityUploadId(null)
+                                setUploadedIdMeta(null)
+                              }}
+                              className="text-rose-400 hover:underline shrink-0"
+                            >
+                              Remove
+                            </button>
+                          </div>
                         </div>
                       )}
-                      <p className="m-0 text-[11.5px] text-[var(--mute)]">
-                        Accepted: JPEG, PNG, WebP, or PDF (max 10 MB). Stored encrypted in private
-                        storage, viewable only by designated System Admins (audit-logged), and
-                        automatically deleted within 30 days of a final review decision.
-                      </p>
                     </div>
                   )}
 
