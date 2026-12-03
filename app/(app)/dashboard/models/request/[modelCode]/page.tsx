@@ -791,10 +791,7 @@ export default function ModelAccessRequestPage() {
                   {(detail.model.identityVerificationMode ??
                     (policy.requiresIdentityVerification ? 'required' : 'none')) !== 'none' && (
                     <div className="space-y-2">
-                      <label
-                        htmlFor="id-card-upload"
-                        className="flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--ink)]"
-                      >
+                      <div className="flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--ink)]">
                         <ShieldCheck size={13} aria-hidden />
                         ID Card Document Upload{' '}
                         {(detail.model.identityVerificationMode ??
@@ -806,7 +803,7 @@ export default function ModelAccessRequestPage() {
                             (Optional)
                           </span>
                         )}
-                      </label>
+                      </div>
                       <label
                         htmlFor="id-card-upload"
                         className="flex flex-col items-center justify-center gap-2 rounded-[10px] border border-dashed border-[var(--hairline)] bg-[var(--canvas)] px-4 py-5 text-center cursor-pointer transition-colors hover:border-[var(--primary)]"

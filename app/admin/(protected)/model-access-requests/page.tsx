@@ -127,6 +127,7 @@ export default function ModelAccessRequestsPage() {
   const canReview = can('model_access_requests.review')
   const canViewIdDoc = can('models.identity_docs.read')
   const canPurgeIdDoc = can('models.identity_docs.purge')
+  const canViewPrompts = can('model_prompts.view')
 
   const [idPreviewUrl, setIdPreviewUrl] = useState<string | null>(null)
   const [idPreviewMime, setIdPreviewMime] = useState<string | null>(null)
@@ -193,9 +194,15 @@ export default function ModelAccessRequestsPage() {
   const [flash, setFlash] = useState('')
 
   const [statusFilter, setStatusFilter] = useState<RequestStatus>('pending')
+  const [modelCodeFilter, setModelCodeFilter] = useState('')
   const [search, setSearch] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
   const [page, setPage] = useState(1)
+
+  useEffect(() => {
+    const mc = new URLSearchParams(window.location.search).get('modelCode')?.trim() ?? ''
+    if (mc) setModelCodeFilter(mc)
+  }, [])
 
   // Review drawer
   const [selected, setSelected] = useState<RequestListItem | null>(null)
@@ -237,6 +244,7 @@ export default function ModelAccessRequestsPage() {
         pageSize: '25',
       })
       if (debouncedSearch) qs.set('search', debouncedSearch)
+      if (modelCodeFilter) qs.set('modelCode', modelCodeFilter)
       const res = await apiFetch(`/admin/model-access-requests?${qs.toString()}`)
       if (seq !== loadSeqRef.current) return
       if (!res.ok) {
@@ -250,7 +258,7 @@ export default function ModelAccessRequestsPage() {
     } finally {
       if (seq === loadSeqRef.current) setLoading(false)
     }
-  }, [apiFetch, statusFilter, page, debouncedSearch])
+  }, [apiFetch, statusFilter, page, debouncedSearch, modelCodeFilter])
 
   useEffect(() => {
     if (token) void load()
@@ -680,12 +688,14 @@ export default function ModelAccessRequestsPage() {
                           {purgingIdDoc ? 'Purging…' : 'Purge ID Card'}
                         </button>
                       )}
-                      <Link
-                        href={`/admin/prompt-logs?userSearch=${encodeURIComponent(selected.userEmail || String(selected.userId))}&modelCode=${encodeURIComponent(selected.modelCode)}`}
-                        className="btn-ghost text-xs py-1.5 px-3 text-emerald-300 ml-auto"
-                      >
-                        View User Prompts →
-                      </Link>
+                      {canViewPrompts && (
+                        <Link
+                          href={`/admin/prompt-logs?userSearch=${encodeURIComponent(selected.userEmail || String(selected.userId))}&modelCode=${encodeURIComponent(selected.modelCode)}`}
+                          className="btn-ghost text-xs py-1.5 px-3 text-emerald-300 ml-auto"
+                        >
+                          View User Prompts →
+                        </Link>
+                      )}
                     </div>
                     {idDocErr && <div className="text-xs text-rose-300">{idDocErr}</div>}
                     {idPreviewUrl && (
