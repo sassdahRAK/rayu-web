@@ -4,11 +4,20 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import {
   AlertTriangle,
+  Ban,
   Check,
+  CheckCircle2,
   Code2,
   Copy,
+  Download,
   Eye,
+  EyeOff,
+  FileText,
+  Flag,
+  Image as ImageIcon,
+  Loader2,
   MessageSquareText,
+  Paperclip,
   RefreshCw,
   Search,
   ShieldAlert,
@@ -28,6 +37,59 @@ import {
   fmtDateTime,
 } from '@/components/admin/ui'
 import { useAdmin } from '../../AdminProvider'
+
+type PromptReviewStatus = 'unreviewed' | 'reviewed' | 'flagged' | 'action_taken'
+
+function reviewStatusLabel(status: PromptReviewStatus | string): string {
+  if (status === 'reviewed') return 'Reviewed'
+  if (status === 'flagged') return 'Flagged'
+  if (status === 'action_taken') return 'Action Taken'
+  return 'Unreviewed'
+}
+
+function reviewStatusTone(
+  status: PromptReviewStatus | string,
+): 'default' | 'active' | 'warn' | 'danger' {
+  if (status === 'reviewed') return 'active'
+  if (status === 'flagged') return 'warn'
+  if (status === 'action_taken') return 'danger'
+  return 'default'
+}
+
+const SAFE_PREVIEW_IMAGE_MIMES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+])
+
+function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return '0 B'
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+function attachmentKindLabel(kind: string): string {
+  if (kind === 'image') return 'Image'
+  if (kind === 'document') return 'Document'
+  if (kind === 'file') return 'File'
+  if (kind === 'audio') return 'Audio'
+  if (kind === 'full_transcript') return 'Full Transcript'
+  return kind
+}
+
+interface PromptLogAttachment {
+  id: string
+  sha256: string
+  kind: string
+  filename: string | null
+  mimeType: string
+  sizeBytes: number
+  messageIndex: number
+  blockIndex: number
+  createdAt: string
+}
 
 interface PromptLogListItem {
   id: string
@@ -50,7 +112,12 @@ interface PromptLogListItem {
   messageCount: number
   promptCharCount: number
   truncated: boolean
+  attachmentCount?: number
   clientIp: string | null
+  reviewStatus: PromptReviewStatus
+  reviewedAt: string | null
+  reviewedByEmail: string | null
+  reviewNote: string | null
   createdAt: string
 }
 
@@ -58,6 +125,10 @@ interface PromptLogListResponse {
   summary: {
     totalLogs: number
     uniqueUsers: number
+    unreviewedCount?: number
+    flaggedCount?: number
+    reviewedCount?: number
+    actionTakenCount?: number
     auditedModels: string[]
   }
   page: number
@@ -90,8 +161,14 @@ interface PromptLogDetail {
   messageCount: number
   promptCharCount: number
   truncated: boolean
+  attachmentCount?: number
+  attachments?: PromptLogAttachment[]
   clientIp: string | null
   userAgent: string | null
+  reviewStatus: PromptReviewStatus
+  reviewedAt: string | null
+  reviewedByEmail: string | null
+  reviewNote: string | null
   createdAt: string
 }
 
@@ -103,6 +180,16 @@ function renderMessageContent(content: unknown): string {
         if (typeof part === 'string') return part
         if (part && typeof part === 'object') {
           const obj = part as Record<string, unknown>
+          if (obj.stored === true) {
+            const label =
+              typeof obj.filename === 'string' && obj.filename
+                ? obj.filename
+                : String(obj.type ?? 'file')
+            const mime = String(obj.media_type ?? 'application/octet-stream')
+            const size = typeof obj.size_bytes === 'number' ? formatBytes(obj.size_bytes) : '0 B'
+            const sha = typeof obj.sha256 === 'string' ? obj.sha256.slice(0, 10) : ''
+            return `[Attached ${String(obj.type ?? 'file')}: ${label} · ${mime} · ${size}${sha ? ` · sha256:${sha}` : ''}]`
+          }
           if (obj.omitted === true && (obj.type === 'image' || obj.type === 'document')) {
             return `[${obj.type} omitted: ${String(obj.media_type ?? 'unknown')}, ${String(obj.approx_bytes ?? 0)} B]`
           }
@@ -118,11 +205,14 @@ function renderMessageContent(content: unknown): string {
 }
 
 export default function PromptLogsPage() {
-  const { apiFetch, token } = useAdmin()
+  const { apiFetch, token, can } = useAdmin()
+  const canManage = can('model_prompts.manage')
 
   const [data, setData] = useState<PromptLogListResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
+  const [flash, setFlash] = useState('')
+  const [exporting, setExporting] = useState<'csv' | 'json' | null>(null)
 
   // Filters
   const [userSearch, setUserSearch] = useState('')
@@ -134,17 +224,33 @@ export default function PromptLogsPage() {
     search: '',
   })
   const [clientProduct, setClientProduct] = useState('')
+  const [reviewStatus, setReviewStatus] = useState('')
+  const [hasAttachments, setHasAttachments] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
   const loadSeqRef = useRef(0)
 
-  // Detail drawer
+  // Detail drawer + triage + R2 attachment previews
   const [detail, setDetail] = useState<PromptLogDetail | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [detailErr, setDetailErr] = useState('')
   const [showRawJson, setShowRawJson] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({})
+  const [loadingAttId, setLoadingAttId] = useState<string | null>(null)
+  const [attErr, setAttErr] = useState('')
+  const previewUrlsRef = useRef<Record<string, string>>({})
+  const activeDetailIdRef = useRef<string | null>(null)
+  const [triageStatus, setTriageStatus] = useState<PromptReviewStatus>('unreviewed')
+  const [triageNote, setTriageNote] = useState('')
+  const [savingTriage, setSavingTriage] = useState(false)
+  const [triageMsg, setTriageMsg] = useState('')
+  const [revokeOpen, setRevokeOpen] = useState(false)
+  const [revokeReason, setRevokeReason] = useState(
+    'Violated uncensored/restricted model usage policy during prompt audit review.',
+  )
+  const [revoking, setRevoking] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -170,6 +276,8 @@ export default function PromptLogsPage() {
       if (debouncedFilters.modelCode) qs.set('modelCode', debouncedFilters.modelCode)
       if (debouncedFilters.search) qs.set('search', debouncedFilters.search)
       if (clientProduct) qs.set('clientProduct', clientProduct)
+      if (reviewStatus) qs.set('reviewStatus', reviewStatus)
+      if (hasAttachments) qs.set('hasAttachments', hasAttachments)
       if (from) qs.set('from', `${from}T00:00:00.000Z`)
       if (to) qs.set('to', `${to}T23:59:59.999Z`)
 
@@ -186,28 +294,241 @@ export default function PromptLogsPage() {
     } finally {
       if (seq === loadSeqRef.current) setLoading(false)
     }
-  }, [apiFetch, page, debouncedFilters, clientProduct, from, to])
+  }, [apiFetch, page, debouncedFilters, clientProduct, reviewStatus, hasAttachments, from, to])
+
+  const revokeAllPreviews = useCallback(() => {
+    for (const url of Object.values(previewUrlsRef.current)) {
+      URL.revokeObjectURL(url)
+    }
+    previewUrlsRef.current = {}
+    setPreviewUrls({})
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      for (const url of Object.values(previewUrlsRef.current)) {
+        URL.revokeObjectURL(url)
+      }
+    }
+  }, [])
 
   useEffect(() => {
     if (token) void load()
   }, [token, load])
 
   async function inspectPrompt(id: string) {
+    activeDetailIdRef.current = id
+    revokeAllPreviews()
     setLoadingDetail(true)
     setDetail(null)
     setDetailErr('')
+    setAttErr('')
     setShowRawJson(false)
+    setTriageMsg('')
+    setRevokeOpen(false)
     try {
       const res = await apiFetch(`/admin/prompt-logs/${encodeURIComponent(id)}`)
       if (!res.ok) {
         setDetailErr(await errorText(res))
         return
       }
-      setDetail((await res.json()) as PromptLogDetail)
+      const loaded = (await res.json()) as PromptLogDetail
+      setDetail(loaded)
+      setTriageStatus(loaded.reviewStatus ?? 'unreviewed')
+      setTriageNote(loaded.reviewNote ?? '')
     } catch (e) {
       setDetailErr(e instanceof Error ? e.message : 'Failed to load prompt details')
     } finally {
       setLoadingDetail(false)
+    }
+  }
+
+  async function handleSaveTriage() {
+    if (!detail) return
+    setSavingTriage(true)
+    setDetailErr('')
+    setTriageMsg('')
+    try {
+      const res = await apiFetch(`/admin/prompt-logs/${encodeURIComponent(detail.id)}/review`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          reviewStatus: triageStatus,
+          reviewNote: triageNote.trim() || null,
+        }),
+      })
+      if (!res.ok) {
+        setDetailErr(await errorText(res))
+        return
+      }
+      const updated = (await res.json()) as PromptLogDetail
+      setDetail(updated)
+      setTriageStatus(updated.reviewStatus)
+      setTriageNote(updated.reviewNote ?? '')
+      setTriageMsg('Review status saved and recorded in Admin Audit Trail.')
+      await load()
+    } catch (e) {
+      setDetailErr(e instanceof Error ? e.message : 'Failed to update review status')
+    } finally {
+      setSavingTriage(false)
+    }
+  }
+
+  async function handleRevokeAccess() {
+    if (!detail) return
+    const reason = revokeReason.trim()
+    if (reason.length < 3) {
+      setDetailErr('Please enter a short reason for revoking access.')
+      return
+    }
+    setRevoking(true)
+    setDetailErr('')
+    setTriageMsg('')
+    try {
+      const res = await apiFetch(
+        `/admin/prompt-logs/${encodeURIComponent(detail.id)}/revoke-access`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            reason,
+            reviewNote: triageNote.trim() || reason,
+          }),
+        },
+      )
+      if (!res.ok) {
+        setDetailErr(await errorText(res))
+        return
+      }
+      setRevokeOpen(false)
+      setTriageStatus('action_taken')
+      setDetail((prev) =>
+        prev
+          ? {
+              ...prev,
+              reviewStatus: 'action_taken',
+              reviewNote: triageNote.trim() || reason,
+              reviewedAt: new Date().toISOString(),
+            }
+          : prev,
+      )
+      setTriageMsg(
+        `Revoked ${detail.userEmail || `User #${detail.userId}`}'s access to ${detail.modelCode} and notified the user.`,
+      )
+      setFlash(`Revoked access to ${detail.modelCode} for user #${detail.userId}.`)
+      await load()
+    } catch (e) {
+      setDetailErr(e instanceof Error ? e.message : 'Failed to revoke user model access')
+    } finally {
+      setRevoking(false)
+    }
+  }
+
+  async function handleExport(format: 'csv' | 'json') {
+    setExporting(format)
+    setErr('')
+    setFlash('')
+    try {
+      const qs = new URLSearchParams({ format })
+      if (debouncedFilters.userSearch) qs.set('userSearch', debouncedFilters.userSearch)
+      if (debouncedFilters.modelCode) qs.set('modelCode', debouncedFilters.modelCode)
+      if (debouncedFilters.search) qs.set('search', debouncedFilters.search)
+      if (clientProduct) qs.set('clientProduct', clientProduct)
+      if (reviewStatus) qs.set('reviewStatus', reviewStatus)
+      if (hasAttachments) qs.set('hasAttachments', hasAttachments)
+      if (from) qs.set('from', `${from}T00:00:00.000Z`)
+      if (to) qs.set('to', `${to}T23:59:59.999Z`)
+
+      const res = await apiFetch(`/admin/prompt-logs/export?${qs.toString()}`)
+      if (!res.ok) {
+        setErr(await errorText(res))
+        return
+      }
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `prompt-audit-logs-${new Date().toISOString().slice(0, 10)}.${format}`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+      setFlash(`Exported prompt audit logs (${format.toUpperCase()}). Export recorded in Audit Trail.`)
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : `Failed to export ${format.toUpperCase()}`)
+    } finally {
+      setExporting(null)
+    }
+  }
+
+  async function handleRevealImage(att: PromptLogAttachment) {
+    if (!detail) return
+    const expectedDetailId = detail.id
+    if (previewUrlsRef.current[att.id]) {
+      URL.revokeObjectURL(previewUrlsRef.current[att.id])
+      const next = { ...previewUrlsRef.current }
+      delete next[att.id]
+      previewUrlsRef.current = next
+      setPreviewUrls(next)
+      return
+    }
+    setLoadingAttId(att.id)
+    setAttErr('')
+    try {
+      const res = await apiFetch(
+        `/admin/prompt-logs/${encodeURIComponent(expectedDetailId)}/attachments/${encodeURIComponent(att.id)}`,
+      )
+      if (activeDetailIdRef.current !== expectedDetailId) return
+      if (!res.ok) {
+        setAttErr(await errorText(res))
+        return
+      }
+      const blob = await res.blob()
+      if (activeDetailIdRef.current !== expectedDetailId) return
+      const objectUrl = URL.createObjectURL(blob)
+      const next = { ...previewUrlsRef.current, [att.id]: objectUrl }
+      previewUrlsRef.current = next
+      setPreviewUrls(next)
+    } catch (e) {
+      if (activeDetailIdRef.current === expectedDetailId) {
+        setAttErr(e instanceof Error ? e.message : 'Failed to load image preview')
+      }
+    } finally {
+      if (activeDetailIdRef.current === expectedDetailId) {
+        setLoadingAttId(null)
+      }
+    }
+  }
+
+  async function handleDownloadAttachment(att: PromptLogAttachment) {
+    if (!detail) return
+    const expectedDetailId = detail.id
+    setLoadingAttId(att.id)
+    setAttErr('')
+    try {
+      const res = await apiFetch(
+        `/admin/prompt-logs/${encodeURIComponent(expectedDetailId)}/attachments/${encodeURIComponent(att.id)}?download=1`,
+      )
+      if (activeDetailIdRef.current !== expectedDetailId) return
+      if (!res.ok) {
+        setAttErr(await errorText(res))
+        return
+      }
+      const blob = await res.blob()
+      const objectUrl = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = objectUrl
+      a.download = att.filename || `${att.kind}-${att.id}`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(objectUrl)
+    } catch (e) {
+      if (activeDetailIdRef.current === expectedDetailId) {
+        setAttErr(e instanceof Error ? e.message : 'Failed to download attachment')
+      }
+    } finally {
+      if (activeDetailIdRef.current === expectedDetailId) {
+        setLoadingAttId(null)
+      }
     }
   }
 
@@ -233,18 +554,52 @@ export default function PromptLogsPage() {
         title="Prompt Audit Logs"
         subtitle="Compliance log of user prompts sent to policy-audited restricted models (such as uncensored models). Every prompt detail inspection is recorded in the Admin Audit Trail."
         actions={
-          <button type="button" className="btn-ghost text-xs" onClick={() => void load()}>
-            <RefreshCw className="w-3.5 h-3.5" /> Refresh
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn-ghost text-xs"
+              disabled={exporting !== null}
+              onClick={() => void handleExport('csv')}
+            >
+              {exporting === 'csv' ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Download className="w-3.5 h-3.5" />
+              )}
+              Export CSV
+            </button>
+            <button
+              type="button"
+              className="btn-ghost text-xs"
+              disabled={exporting !== null}
+              onClick={() => void handleExport('json')}
+            >
+              {exporting === 'json' ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Download className="w-3.5 h-3.5" />
+              )}
+              Export JSON
+            </button>
+            <button type="button" className="btn-ghost text-xs" onClick={() => void load()}>
+              <RefreshCw className="w-3.5 h-3.5" /> Refresh
+            </button>
+          </div>
         }
       />
+
+      {flash && (
+        <div className="p-3 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-xs text-emerald-300 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{flash}</span>
+        </div>
+      )}
 
       <div className="p-3 rounded-lg border border-amber-500/35 bg-amber-500/10 text-xs text-amber-200 flex items-center gap-2">
         <ShieldAlert className="w-4 h-4 shrink-0 text-amber-400" />
         <span>
-          <strong>Super Admin Compliance Surface:</strong> Opening a prompt record automatically
-          appends a <code>model_prompt_log.view</code> meta-audit event to the immutable Audit
-          Trail.
+          <strong>Super Admin Compliance Surface:</strong> Opening, triaging, exporting, or revoking
+          from a prompt record automatically appends a meta-audit event to the immutable Audit Trail.
         </span>
       </div>
 
@@ -256,22 +611,33 @@ export default function PromptLogsPage() {
           tone="green"
         />
         <StatCard
-          label="Unique Users"
-          value={data?.summary.uniqueUsers ?? '—'}
-          icon={<Users className="w-4 h-4 text-sky-400" />}
-          tone="blue"
+          label="Unreviewed"
+          value={data?.summary.unreviewedCount ?? '—'}
+          icon={<Eye className="w-4 h-4 text-amber-400" />}
+          tone="amber"
         />
         <StatCard
-          label="Audited Models"
-          value={data?.summary.auditedModels.length ?? '—'}
-          hint={data?.summary.auditedModels.slice(0, 3).join(', ') || 'None yet'}
-          icon={<Eye className="w-4 h-4 text-rose-400" />}
+          label="Flagged"
+          value={data?.summary.flaggedCount ?? '—'}
+          hint={
+            data?.summary.actionTakenCount
+              ? `${data.summary.actionTakenCount} action taken`
+              : undefined
+          }
+          icon={<Flag className="w-4 h-4 text-rose-400" />}
           tone="rose"
+        />
+        <StatCard
+          label="Unique Users"
+          value={data?.summary.uniqueUsers ?? '—'}
+          hint={data?.summary.auditedModels.slice(0, 2).join(', ') || 'No models yet'}
+          icon={<Users className="w-4 h-4 text-sky-400" />}
+          tone="blue"
         />
       </StatGrid>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 rounded-xl border border-white/10 bg-white/[0.02] p-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-8 gap-2.5 rounded-xl border border-white/10 bg-white/[0.02] p-3.5">
         <div className="relative">
           <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -319,6 +685,34 @@ export default function PromptLogsPage() {
           <option value="desktop">desktop</option>
           <option value="api">api</option>
           <option value="studio">studio</option>
+        </select>
+        <select
+          className="admin-select w-full text-xs"
+          aria-label="Review status"
+          value={reviewStatus}
+          onChange={(e) => {
+            setReviewStatus(e.target.value)
+            setPage(1)
+          }}
+        >
+          <option value="">All review states</option>
+          <option value="unreviewed">Unreviewed</option>
+          <option value="flagged">Flagged</option>
+          <option value="reviewed">Reviewed</option>
+          <option value="action_taken">Action Taken</option>
+        </select>
+        <select
+          className="admin-select w-full text-xs"
+          aria-label="Attachments filter"
+          value={hasAttachments}
+          onChange={(e) => {
+            setHasAttachments(e.target.value)
+            setPage(1)
+          }}
+        >
+          <option value="">All prompts</option>
+          <option value="true">With files</option>
+          <option value="false">Text only</option>
         </select>
         <input
           type="date"
@@ -372,6 +766,7 @@ export default function PromptLogsPage() {
                   <th>User</th>
                   <th>Model / Policy</th>
                   <th>Client</th>
+                  <th>Review</th>
                   <th>Latest User Prompt</th>
                   <th className="text-right">Inspect</th>
                 </tr>
@@ -404,6 +799,14 @@ export default function PromptLogsPage() {
                         <span className="text-[10px] font-mono text-slate-500">
                           {row.messageCount} msg{row.messageCount === 1 ? '' : 's'}
                         </span>
+                        {(row.attachmentCount ?? 0) > 0 && (
+                          <Badge tone="info">
+                            <span className="inline-flex items-center gap-1">
+                              <Paperclip className="w-2.5 h-2.5" />
+                              {row.attachmentCount} file{row.attachmentCount === 1 ? '' : 's'}
+                            </span>
+                          </Badge>
+                        )}
                         {row.truncated && <Badge tone="warn">Truncated</Badge>}
                       </div>
                     </td>
@@ -414,6 +817,16 @@ export default function PromptLogsPage() {
                           {row.authMethod}
                         </span>
                       </div>
+                    </td>
+                    <td>
+                      <Badge tone={reviewStatusTone(row.reviewStatus)}>
+                        {reviewStatusLabel(row.reviewStatus)}
+                      </Badge>
+                      {row.reviewedByEmail && (
+                        <div className="text-[10px] text-slate-500 truncate max-w-[120px] mt-0.5">
+                          {row.reviewedByEmail}
+                        </div>
+                      )}
                     </td>
                     <td className="max-w-md">
                       <p className="m-0 text-xs text-slate-300 line-clamp-2 break-words">
@@ -480,8 +893,13 @@ export default function PromptLogsPage() {
                 <button
                   type="button"
                   onClick={() => {
+                    activeDetailIdRef.current = null
+                    revokeAllPreviews()
                     setDetail(null)
                     setDetailErr('')
+                    setAttErr('')
+                    setTriageMsg('')
+                    setRevokeOpen(false)
                   }}
                   className="p-1.5 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white"
                 >
@@ -558,6 +976,232 @@ export default function PromptLogsPage() {
                       </div>
                     </div>
                   </div>
+
+                  {/* Admin Compliance Triage & Enforcement */}
+                  {canManage && (
+                    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-mono uppercase tracking-wider text-slate-300 font-semibold">
+                            Compliance Triage
+                          </span>
+                          <Badge tone={reviewStatusTone(detail.reviewStatus)}>
+                            {reviewStatusLabel(detail.reviewStatus)}
+                          </Badge>
+                        </div>
+                        {detail.reviewedAt && (
+                          <span className="text-[10.5px] font-mono text-slate-500">
+                            Last triaged {fmtDateTime(detail.reviewedAt)}
+                            {detail.reviewedByEmail ? ` by ${detail.reviewedByEmail}` : ''}
+                          </span>
+                        )}
+                      </div>
+
+                      {triageMsg && (
+                        <div className="p-2.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-xs text-emerald-300 flex items-center gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>{triageMsg}</span>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <select
+                          className="admin-select text-xs"
+                          aria-label="Set review status"
+                          value={triageStatus}
+                          onChange={(e) => setTriageStatus(e.target.value as PromptReviewStatus)}
+                        >
+                          <option value="unreviewed">Unreviewed</option>
+                          <option value="reviewed">Reviewed (OK)</option>
+                          <option value="flagged">Flagged for Escalation</option>
+                          <option value="action_taken">Action Taken</option>
+                        </select>
+                        <input
+                          type="text"
+                          className="admin-input text-xs sm:col-span-2"
+                          placeholder="Internal review note (optional)…"
+                          maxLength={1000}
+                          value={triageNote}
+                          onChange={(e) => setTriageNote(e.target.value)}
+                        />
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={savingTriage}
+                          onClick={() => void handleSaveTriage()}
+                          className="btn-primary text-xs py-1.5 px-3"
+                        >
+                          {savingTriage && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                          Save Triage
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setRevokeOpen((v) => !v)}
+                          className="btn-ghost text-xs py-1.5 px-3 border border-rose-500/40 text-rose-300 hover:bg-rose-500/15"
+                        >
+                          <Ban className="w-3.5 h-3.5" />
+                          Revoke User&apos;s Model Access
+                        </button>
+                      </div>
+
+                      {revokeOpen && (
+                        <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 space-y-2.5">
+                          <div className="text-xs font-semibold text-rose-200">
+                            Confirm Immediate Access Revocation for {detail.modelCode}
+                          </div>
+                          <p className="m-0 text-[11.5px] text-rose-200/85">
+                            This immediately denies{' '}
+                            <strong>{detail.userEmail || `User #${detail.userId}`}</strong> from
+                            using <code>{detail.modelCode}</code>, revokes active policy
+                            acceptances, marks this log as <em>Action Taken</em>, clears gateway
+                            caches, and notifies the user.
+                          </p>
+                          <input
+                            type="text"
+                            className="admin-input w-full text-xs"
+                            placeholder="Reason shown to user & recorded in audit log…"
+                            maxLength={500}
+                            value={revokeReason}
+                            onChange={(e) => setRevokeReason(e.target.value)}
+                          />
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              disabled={revoking}
+                              onClick={() => void handleRevokeAccess()}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                            >
+                              {revoking && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                              Confirm Revoke Access
+                            </button>
+                            <button
+                              type="button"
+                              disabled={revoking}
+                              onClick={() => setRevokeOpen(false)}
+                              className="btn-ghost text-xs py-1.5 px-2.5"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Attached Files & Spillover Snapshots (Private Cloudflare R2) */}
+                  {detail.attachments && detail.attachments.length > 0 && (
+                    <div className="rounded-xl border border-sky-500/30 bg-sky-500/[0.04] p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Paperclip className="w-3.5 h-3.5 text-sky-400" />
+                          <span className="text-[11px] font-mono uppercase tracking-wider text-sky-300 font-semibold">
+                            Attached Files &amp; Snapshots ({detail.attachments.length})
+                          </span>
+                        </div>
+                        <span className="text-[10.5px] text-slate-400">
+                          Encrypted in private R2 · every view/download is audit-logged
+                        </span>
+                      </div>
+
+                      {attErr && (
+                        <div className="p-2.5 rounded-lg border border-rose-500/35 bg-rose-500/10 text-xs text-rose-300 flex items-center gap-2">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{attErr}</span>
+                        </div>
+                      )}
+
+                      <div className="space-y-2.5">
+                        {detail.attachments.map((att) => {
+                          const isPreviewableImage = SAFE_PREVIEW_IMAGE_MIMES.has(
+                            att.mimeType.toLowerCase(),
+                          )
+                          const previewUrl = previewUrls[att.id]
+                          const isBusy = loadingAttId === att.id
+                          return (
+                            <div
+                              key={att.id}
+                              className="rounded-lg border border-white/10 bg-black/30 p-3 space-y-2.5"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="min-w-0 space-y-0.5">
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    {att.kind === 'image' ? (
+                                      <ImageIcon className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                                    ) : (
+                                      <FileText className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                                    )}
+                                    <span className="text-xs font-medium text-white truncate max-w-xs">
+                                      {att.filename || `${attachmentKindLabel(att.kind)} #${att.id}`}
+                                    </span>
+                                    <Badge tone={att.kind === 'full_transcript' ? 'warn' : 'info'}>
+                                      {attachmentKindLabel(att.kind)}
+                                    </Badge>
+                                  </div>
+                                  <div className="text-[10.5px] font-mono text-slate-400">
+                                    {att.mimeType} · {formatBytes(att.sizeBytes)} · sha256:{' '}
+                                    {att.sha256.slice(0, 12)}…
+                                    {att.messageIndex >= 0 ? ` · Turn #${att.messageIndex + 1}` : ''}
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  {isPreviewableImage && (
+                                    <button
+                                      type="button"
+                                      disabled={isBusy}
+                                      onClick={() => void handleRevealImage(att)}
+                                      className="btn-ghost text-[11px] py-1 px-2.5 border border-amber-500/35 text-amber-200 hover:bg-amber-500/15"
+                                    >
+                                      {isBusy ? (
+                                        <Loader2 className="w-3 h-3 animate-spin" />
+                                      ) : previewUrl ? (
+                                        <EyeOff className="w-3 h-3" />
+                                      ) : (
+                                        <Eye className="w-3 h-3" />
+                                      )}
+                                      {previewUrl ? 'Hide' : 'Reveal Preview'}
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => void handleDownloadAttachment(att)}
+                                    className="btn-ghost text-[11px] py-1 px-2.5"
+                                  >
+                                    {isBusy && !isPreviewableImage ? (
+                                      <Loader2 className="w-3 h-3 animate-spin" />
+                                    ) : (
+                                      <Download className="w-3 h-3" />
+                                    )}
+                                    Download
+                                  </button>
+                                </div>
+                              </div>
+
+                              {isPreviewableImage && !previewUrl && (
+                                <div className="rounded-md border border-amber-500/20 bg-amber-500/[0.05] px-3 py-2 text-[11px] text-amber-200/80">
+                                  Preview hidden for reviewer safety — click <strong>Reveal Preview</strong> to fetch &amp; inspect this image.
+                                </div>
+                              )}
+
+                              {previewUrl && (
+                                <div className="rounded-lg border border-white/10 bg-black/60 p-2 flex justify-center">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={previewUrl}
+                                    alt={att.filename || `Attachment #${att.id}`}
+                                    className="max-h-96 max-w-full rounded object-contain"
+                                  />
+                                </div>
+                              )}
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Highlighted Latest User Prompt */}
                   {detail.latestUserPrompt && (
