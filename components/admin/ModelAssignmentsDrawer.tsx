@@ -656,21 +656,36 @@ export function ModelAssignmentsDrawer({
                                     : 'Awaiting Policy'}
                                 </Badge>
                               )}
+                            {data.model.identityVerificationMode === 'required' &&
+                              item.permission === 'grant' &&
+                              !item.isExpired && (
+                                <Badge tone={item.identityVerifiedAt ? 'active' : 'warn'}>
+                                  {item.identityVerifiedAt ? 'ID Verified' : 'ID Pending'}
+                                </Badge>
+                              )}
                           </div>
                         </td>
                         <td className="py-2 px-3 font-mono text-[11px] text-slate-300">
                           {item.expiresAt ? fmtDateTime(item.expiresAt) : 'Permanent'}
                         </td>
-                        <td className="py-2 px-3 text-right">
-                          {canManage && (
-                            <button
-                              type="button"
-                              className="text-[11px] font-mono text-rose-300 hover:underline"
-                              onClick={() => startSingleRevoke(item)}
+                        <td className="py-2 px-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-2.5">
+                            <Link
+                              href={`/admin/prompt-logs?userSearch=${encodeURIComponent(item.userEmail || String(item.userId))}&modelCode=${encodeURIComponent(model.code)}`}
+                              className="text-[11px] font-mono text-sky-300 hover:underline"
                             >
-                              Revoke
-                            </button>
-                          )}
+                              Prompts
+                            </Link>
+                            {canManage && (
+                              <button
+                                type="button"
+                                className="text-[11px] font-mono text-rose-300 hover:underline"
+                                onClick={() => startSingleRevoke(item)}
+                              >
+                                Revoke
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}

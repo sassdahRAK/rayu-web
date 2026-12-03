@@ -214,15 +214,29 @@ export default function PromptLogsPage() {
   const [flash, setFlash] = useState('')
   const [exporting, setExporting] = useState<'csv' | 'json' | null>(null)
 
-  // Filters
-  const [userSearch, setUserSearch] = useState('')
-  const [modelCode, setModelCode] = useState('')
+  // Filters (initialized from URL query params when linked from Users or Model Assignments)
+  const [userSearch, setUserSearch] = useState(() =>
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('userSearch') ?? ''
+      : '',
+  )
+  const [modelCode, setModelCode] = useState(() =>
+    typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('modelCode') ?? ''
+      : '',
+  )
   const [search, setSearch] = useState('')
-  const [debouncedFilters, setDebouncedFilters] = useState({
-    userSearch: '',
-    modelCode: '',
+  const [debouncedFilters, setDebouncedFilters] = useState(() => ({
+    userSearch:
+      typeof window !== 'undefined'
+        ? (new URLSearchParams(window.location.search).get('userSearch') ?? '').trim()
+        : '',
+    modelCode:
+      typeof window !== 'undefined'
+        ? (new URLSearchParams(window.location.search).get('modelCode') ?? '').trim()
+        : '',
     search: '',
-  })
+  }))
   const [clientProduct, setClientProduct] = useState('')
   const [reviewStatus, setReviewStatus] = useState('')
   const [hasAttachments, setHasAttachments] = useState('')

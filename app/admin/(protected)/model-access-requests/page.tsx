@@ -498,8 +498,11 @@ export default function ModelAccessRequestsPage() {
                     <td>
                       <div className="flex flex-wrap items-center gap-1">
                         <Badge tone="default">v{item.policyVersion}</Badge>
-                        {item.recordPrompts && <Badge tone="danger">Recorded</Badge>}
-                        {item.identityDocumentUrl && <Badge tone="info">ID Link</Badge>}
+                        {item.hasUploadedIdCard ? (
+                          <Badge tone="info">ID Card</Badge>
+                        ) : item.identityDocumentUrl ? (
+                          <Badge tone="info">ID Link</Badge>
+                        ) : null}
                       </div>
                       {item.purpose && (
                         <div className="text-[11px] text-slate-500 truncate max-w-[220px] mt-0.5">
@@ -654,9 +657,13 @@ export default function ModelAccessRequestsPage() {
                           type="button"
                           disabled={loadingIdDoc}
                           onClick={() => revealIdCard(selected.id)}
-                          className="btn-ghost text-xs py-1 px-2.5 text-sky-300"
+                          className="btn-primary text-xs py-1.5 px-3"
                         >
-                          {loadingIdDoc ? 'Decrypting…' : 'Reveal ID Card (Audited)'}
+                          {loadingIdDoc
+                            ? 'Decrypting…'
+                            : idPreviewUrl
+                              ? 'Reload Preview'
+                              : 'Preview ID Document (Audited)'}
                         </button>
                       ) : (
                         <span className="text-[11px] text-amber-300">
@@ -668,32 +675,60 @@ export default function ModelAccessRequestsPage() {
                           type="button"
                           disabled={purgingIdDoc}
                           onClick={() => purgeIdCard(selected.id)}
-                          className="btn-ghost text-xs py-1 px-2.5 text-rose-300"
+                          className="btn-ghost text-xs py-1.5 px-3 text-rose-300 border border-rose-500/30"
                         >
                           {purgingIdDoc ? 'Purging…' : 'Purge ID Card'}
                         </button>
                       )}
+                      <Link
+                        href={`/admin/prompt-logs?userSearch=${encodeURIComponent(selected.userEmail || String(selected.userId))}&modelCode=${encodeURIComponent(selected.modelCode)}`}
+                        className="btn-ghost text-xs py-1.5 px-3 text-emerald-300 ml-auto"
+                      >
+                        View User Prompts →
+                      </Link>
                     </div>
                     {idDocErr && <div className="text-xs text-rose-300">{idDocErr}</div>}
                     {idPreviewUrl && (
-                      <div className="rounded-lg border border-white/15 bg-black/60 p-2 space-y-2">
+                      <div className="rounded-xl border border-white/15 bg-black/70 p-3 space-y-2.5">
                         {idPreviewMime?.startsWith('image/') ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={idPreviewUrl}
                             alt="Uploaded ID verification document"
-                            className="max-h-72 w-auto rounded object-contain mx-auto"
+                            className="max-h-96 w-full rounded-lg object-contain bg-black/40"
+                          />
+                        ) : idPreviewMime === 'application/pdf' ? (
+                          <iframe
+                            src={idPreviewUrl}
+                            title="Uploaded ID verification PDF"
+                            className="w-full h-96 rounded-lg border border-white/15 bg-white"
                           />
                         ) : (
+                          <div className="text-xs text-slate-300 font-mono">
+                            Decrypted file ready ({idPreviewMime || 'binary'}).
+                          </div>
+                        )}
+                        <div className="flex items-center justify-end gap-2 pt-1">
                           <a
                             href={idPreviewUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-xs font-mono text-sky-300 hover:underline"
+                            className="btn-ghost text-xs py-1 px-2.5 text-sky-300"
                           >
-                            Open Decrypted PDF <ExternalLink className="w-3.5 h-3.5" />
+                            Open Full Size <ExternalLink className="w-3.5 h-3.5" />
                           </a>
-                        )}
+                          <a
+                            href={idPreviewUrl}
+                            download={
+                              selectedDetail?.identityDocument?.filename ??
+                              selected.identityDocFilename ??
+                              `id-card-${selected.id}`
+                            }
+                            className="btn-ghost text-xs py-1 px-2.5 text-emerald-300"
+                          >
+                            Download
+                          </a>
+                        </div>
                       </div>
                     )}
                   </div>
