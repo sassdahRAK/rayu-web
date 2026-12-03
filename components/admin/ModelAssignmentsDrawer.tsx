@@ -35,6 +35,7 @@ interface AssignmentItem {
   policyAccepted?: boolean
   policyAcceptedVersion?: number | null
   policyAcceptedAt?: string | null
+  identityVerifiedAt?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -49,6 +50,8 @@ interface ModelAssignmentsResponse {
     providerName: string
     providerLabel: string
     accessMode: 'public' | 'restricted'
+    modelType?: 'general' | 'assignment'
+    identityVerificationMode?: 'none' | 'optional' | 'required'
     requestable?: boolean
     policy?: {
       id: number
@@ -63,6 +66,7 @@ interface ModelAssignmentsResponse {
     activeGrants: number
     activeDenies: number
     expiredCount: number
+    pendingRequests?: number
   }
   page: number
   pageSize: number
@@ -112,6 +116,9 @@ export function ModelAssignmentsDrawer({
 
   // Multi-user search & assignment picker
   const [userQuery, setUserQuery] = useState('')
+  const [emailInput, setEmailInput] = useState('')
+  const [resolvingEmails, setResolvingEmails] = useState(false)
+  const [emailResolveNote, setEmailResolveNote] = useState('')
   const [candidates, setCandidates] = useState<UserSearchCandidate[]>([])
   const [searchingUsers, setSearchingUsers] = useState(false)
   const [selectedUsers, setSelectedUsers] = useState<UserSearchCandidate[]>([])
@@ -197,6 +204,64 @@ export function ModelAssignmentsDrawer({
 
   function removeSelectedUser(id: number) {
     setSelectedUsers((prev) => prev.filter((u) => u.id !== id))
+  }
+
+  async function resolveVerifiedEmails() {
+    const emails = emailInput
+      .split(/[\s,;]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (emails.length === 0) return
+    setResolvingEmails(true)
+    setEmailResolveNote('')
+    try {
+      const res = await apiFetch(
+        `/admin/models/${encodeURIComponent(model.code)}/assignments/resolve-emails`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ emails }),
+        },
+      )
+      if (!res.ok) {
+        setEmailResolveNote(await errorText(res))
+        return
+      }
+      const payload = (await res.json()) as {
+        matched: UserSearchCandidate[]
+        unverifiedEmails: string[]
+        notFoundEmails: string[]
+      }
+      if (payload.matched.length > 0) {
+        setSelectedUsers((prev) => {
+          const seen = new Set(prev.map((u) => u.id))
+          const next = [...prev]
+          for (const u of payload.matched) {
+            if (!seen.has(u.id)) {
+              seen.add(u.id)
+              next.push(u)
+            }
+          }
+          return next
+        })
+      }
+      const warnings: string[] = []
+      if (payload.unverifiedEmails.length > 0) {
+        warnings.push(`Unverified email(s) skipped: ${payload.unverifiedEmails.join(', ')}`)
+      }
+      if (payload.notFoundEmails.length > 0) {
+        warnings.push(`Not found: ${payload.notFoundEmails.join(', ')}`)
+      }
+      setEmailResolveNote(
+        warnings.length > 0
+          ? warnings.join(' · ')
+          : `Matched ${payload.matched.length} verified account(s) by user ID.`,
+      )
+      setEmailInput('')
+    } catch (e) {
+      setEmailResolveNote(e instanceof Error ? e.message : 'Failed to resolve emails')
+    } finally {
+      setResolvingEmails(false)
+    }
   }
 
   function startBulkReview() {
@@ -291,10 +356,19 @@ export function ModelAssignmentsDrawer({
               <h3 className="m-0 text-sm font-semibold text-white truncate">
                 Specific User Model Assignment
               </h3>
-              {model.accessMode === 'restricted' ? (
-                <Badge tone="warn">Assigned Only</Badge>
+              {model.modelType === 'assignment' || model.accessMode === 'restricted' ? (
+                <Badge tone="warn">Assignment Model</Badge>
               ) : (
-                <Badge tone="active">Public</Badge>
+                <Badge tone="active">General</Badge>
+              )}
+              {(data?.summary.pendingRequests ?? 0) > 0 && (
+                <Link
+                  href={`/admin/model-access-requests?modelCode=${encodeURIComponent(model.code)}`}
+                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25"
+                >
+                  {data?.summary.pendingRequests} Pending Request
+                  {data?.summary.pendingRequests === 1 ? '' : 's'} →
+                </Link>
               )}
               {!model.enabled && <Badge tone="danger">Globally Disabled</Badge>}
             </div>
@@ -338,6 +412,32 @@ export function ModelAssignmentsDrawer({
                 <UserPlus className="w-3.5 h-3.5 text-emerald-400" />
                 Assign or Restrict Users
               </div>
+
+              <div className="flex items-center gap-2">
+                <input
+                  className="admin-input flex-1 text-xs font-mono"
+                  placeholder="Lookup by verified email (comma or space separated)…"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault()
+                      void resolveVerifiedEmails()
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={resolvingEmails || !emailInput.trim()}
+                  onClick={() => void resolveVerifiedEmails()}
+                  className="btn-ghost text-xs py-1.5 px-3 shrink-0"
+                >
+                  {resolvingEmails ? 'Checking…' : 'Find Verified Email'}
+                </button>
+              </div>
+              {emailResolveNote && (
+                <div className="text-[11px] font-mono text-amber-300">{emailResolveNote}</div>
+              )}
 
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-slate-500 absolute left-2.5 top-1/2 -translate-y-1/2" />

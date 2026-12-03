@@ -248,7 +248,7 @@ export default function PromptLogsPage() {
   const [triageMsg, setTriageMsg] = useState('')
   const [revokeOpen, setRevokeOpen] = useState(false)
   const [revokeReason, setRevokeReason] = useState(
-    'Violated uncensored/restricted model usage policy during prompt audit review.',
+    'Violated assignment model usage policy during prompt audit review.',
   )
   const [revoking, setRevoking] = useState(false)
 
@@ -552,7 +552,7 @@ export default function PromptLogsPage() {
     <div className="space-y-6">
       <SectionHeader
         title="Prompt Audit Logs"
-        subtitle="Compliance log of user prompts sent to policy-audited restricted models (such as uncensored models). Every prompt detail inspection is recorded in the Admin Audit Trail."
+        subtitle="Compliance log of user prompts sent to policy-audited assignment models. Every prompt detail inspection is recorded in the Admin Audit Trail."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button

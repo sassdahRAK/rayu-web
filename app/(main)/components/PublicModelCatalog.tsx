@@ -60,12 +60,11 @@ function ModelCard({ model }: { model: PublicHostedModel }) {
         {model.description ?? 'No model description has been published yet.'}
       </p>
 
-      <div className="mt-5 grid grid-cols-2 gap-2 border-t border-[#3d3a39] pt-4">
+      <div className="mt-5 grid grid-cols-3 gap-2 border-t border-[#3d3a39] pt-4">
         {([
           ['Input', model.creditChargePer1M.input],
           ['Output', model.creditChargePer1M.output],
-          ['Cache read', model.creditChargePer1M.cacheRead],
-          ['Cache write', model.creditChargePer1M.cacheWrite],
+          ['Cache', model.creditChargePer1M.cacheRead],
         ] as const).map(([label, value]) => (
           <div key={label} className="rounded-[6px] bg-white/[0.03] px-3 py-2">
             <div className="font-mono text-[10px] uppercase tracking-wide text-[#8b949e]">{label}</div>

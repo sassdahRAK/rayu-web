@@ -294,8 +294,7 @@ export function ModelTable({
                       {modelCredits.outputCreditsPer1M.toLocaleString()}
                     </div>
                     <div className="text-[10px] text-slate-500">
-                      cache {modelCredits.cacheReadCreditsPer1M.toLocaleString()} /{' '}
-                      {modelCredits.cacheWriteCreditsPer1M.toLocaleString()}
+                      cache {modelCredits.cacheReadCreditsPer1M.toLocaleString()}
                     </div>
                   </td>
 

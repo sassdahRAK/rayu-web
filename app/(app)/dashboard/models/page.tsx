@@ -383,13 +383,12 @@ export default function ModelsPage() {
                     </div>
 
                     <div className="mt-4">
-                      <div className="grid grid-cols-2 gap-2 border-t border-[var(--hairline)] pt-3">
+                      <div className="grid grid-cols-3 gap-2 border-t border-[var(--hairline)] pt-3">
                         {(
                           [
                             ['Input', m.creditPricePer1M.input],
                             ['Output', m.creditPricePer1M.output],
-                            ['Cache read', m.creditPricePer1M.cacheRead],
-                            ['Cache write', m.creditPricePer1M.cacheWrite],
+                            ['Cache', m.creditPricePer1M.cacheRead],
                           ] as const
                         ).map(([label, value]) => (
                           <div key={label} className="rounded-[8px] bg-[var(--canvas)] px-2 py-1.5">

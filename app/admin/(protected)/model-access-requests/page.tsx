@@ -53,6 +53,10 @@ interface RequestListItem {
   submittedEmail: string
   emailMatchesAccount: boolean
   identityDocumentUrl: string | null
+  hasUploadedIdCard?: boolean
+  identityDocFilename?: string | null
+  identityDocPurgedAt?: string | null
+  identityDocDeleteAfter?: string | null
   purpose: string | null
   acceptedPolicyAt: string
   acknowledgedPromptRecording: boolean
@@ -88,6 +92,15 @@ interface RequestDetailExtra {
     recordingDisclosure: string | null
     recordPrompts: boolean
   } | null
+  identityDocument?: {
+    available: boolean
+    filename: string | null
+    mimeType: string | null
+    sizeBytes: number | null
+    deleteAfter: string | null
+    purgedAt: string | null
+    purgeReason: string | null
+  } | null
   requesterUserAgent: string | null
 }
 
@@ -112,6 +125,67 @@ function statusBadge(status: RequestListItem['status']) {
 export default function ModelAccessRequestsPage() {
   const { apiFetch, token, can } = useAdmin()
   const canReview = can('model_access_requests.review')
+  const canViewIdDoc = can('models.identity_docs.read')
+  const canPurgeIdDoc = can('models.identity_docs.purge')
+
+  const [idPreviewUrl, setIdPreviewUrl] = useState<string | null>(null)
+  const [idPreviewMime, setIdPreviewMime] = useState<string | null>(null)
+  const [loadingIdDoc, setLoadingIdDoc] = useState(false)
+  const [purgingIdDoc, setPurgingIdDoc] = useState(false)
+  const [idDocErr, setIdDocErr] = useState('')
+
+  useEffect(() => {
+    return () => {
+      if (idPreviewUrl) URL.revokeObjectURL(idPreviewUrl)
+    }
+  }, [idPreviewUrl])
+
+  async function revealIdCard(requestId: number) {
+    setIdDocErr('')
+    setLoadingIdDoc(true)
+    try {
+      const res = await apiFetch(`/admin/model-access-requests/${requestId}/id-card`)
+      if (!res.ok) {
+        setIdDocErr(await errorText(res))
+        return
+      }
+      const blob = await res.blob()
+      if (idPreviewUrl) URL.revokeObjectURL(idPreviewUrl)
+      setIdPreviewUrl(URL.createObjectURL(blob))
+      setIdPreviewMime(res.headers.get('content-type') || blob.type)
+    } catch (e) {
+      setIdDocErr(e instanceof Error ? e.message : 'Failed to load ID card')
+    } finally {
+      setLoadingIdDoc(false)
+    }
+  }
+
+  async function purgeIdCard(requestId: number) {
+    setIdDocErr('')
+    setPurgingIdDoc(true)
+    try {
+      const res = await apiFetch(`/admin/model-access-requests/${requestId}/id-card`, {
+        method: 'DELETE',
+        body: JSON.stringify({ reason: 'Manual System Admin purge after review' }),
+      })
+      if (!res.ok) {
+        setIdDocErr(await errorText(res))
+        return
+      }
+      if (idPreviewUrl) {
+        URL.revokeObjectURL(idPreviewUrl)
+        setIdPreviewUrl(null)
+        setIdPreviewMime(null)
+      }
+      const updated = (await res.json()) as RequestDetailExtra
+      setSelectedDetail(updated)
+      setFlash('ID card document permanently purged from R2; review decision and audit log preserved.')
+    } catch (e) {
+      setIdDocErr(e instanceof Error ? e.message : 'Failed to purge ID card')
+    } finally {
+      setPurgingIdDoc(false)
+    }
+  }
 
   const [data, setData] = useState<RequestListResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -125,6 +199,15 @@ export default function ModelAccessRequestsPage() {
 
   // Review drawer
   const [selected, setSelected] = useState<RequestListItem | null>(null)
+  useEffect(() => {
+    if (idPreviewUrl) {
+      URL.revokeObjectURL(idPreviewUrl)
+      setIdPreviewUrl(null)
+      setIdPreviewMime(null)
+    }
+    setIdDocErr('')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected?.id])
   const [selectedDetail, setSelectedDetail] = useState<RequestDetailExtra | null>(null)
   const [loadingDetail, setLoadingDetail] = useState(false)
   const [detailErr, setDetailErr] = useState('')
@@ -275,7 +358,7 @@ export default function ModelAccessRequestsPage() {
     <div className="space-y-6">
       <SectionHeader
         title="Model Access Requests"
-        subtitle="Review identity verification links, RayuCode account emails, and signed policy agreements for restricted / uncensored models."
+        subtitle="Review encrypted ID verification documents, verified RayuCode account emails, and signed policy agreements for assignment models."
         actions={
           <button type="button" className="btn-ghost text-xs" onClick={() => void load()}>
             <RefreshCw className="w-3.5 h-3.5" /> Refresh
@@ -534,20 +617,94 @@ export default function ModelAccessRequestsPage() {
                 </div>
               )}
 
-              {/* Identity Card Document Link */}
-              <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-4 space-y-2">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-300">
-                  <Link2 className="w-4 h-4" />
-                  Identity Card Document Link
+              {/* Identity Card Document (Dedicated Private R2 / Legacy Link) */}
+              <div className="rounded-xl border border-sky-500/30 bg-sky-500/5 p-4 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-sky-300">
+                    <Link2 className="w-4 h-4" />
+                    Identity Verification Document
+                  </div>
+                  {selectedDetail?.identityDocument?.deleteAfter &&
+                    !selectedDetail.identityDocument.purgedAt && (
+                      <span className="text-[10px] font-mono text-slate-400">
+                        Auto-purges {fmtDateTime(selectedDetail.identityDocument.deleteAfter)}
+                      </span>
+                    )}
                 </div>
-                {selected.identityDocumentUrl ? (
+                {selectedDetail?.identityDocument?.purgedAt ? (
+                  <div className="text-xs text-slate-400">
+                    Document permanently purged on{' '}
+                    {fmtDateTime(selectedDetail.identityDocument.purgedAt)} (
+                    {selectedDetail.identityDocument.purgeReason ?? 'retention'}). Review decision
+                    and audit trail remain intact.
+                  </div>
+                ) : selectedDetail?.identityDocument?.available || selected.hasUploadedIdCard ? (
+                  <div className="space-y-2">
+                    <div className="text-[11px] font-mono text-slate-300">
+                      {selectedDetail?.identityDocument?.filename ??
+                        selected.identityDocFilename ??
+                        'Encrypted ID document'}
+                      {selectedDetail?.identityDocument?.sizeBytes
+                        ? ` · ${Math.max(1, Math.round(selectedDetail.identityDocument.sizeBytes / 1024))} KB`
+                        : ''}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {canViewIdDoc ? (
+                        <button
+                          type="button"
+                          disabled={loadingIdDoc}
+                          onClick={() => revealIdCard(selected.id)}
+                          className="btn-ghost text-xs py-1 px-2.5 text-sky-300"
+                        >
+                          {loadingIdDoc ? 'Decrypting…' : 'Reveal ID Card (Audited)'}
+                        </button>
+                      ) : (
+                        <span className="text-[11px] text-amber-300">
+                          Requires designated System Admin permission (models.identity_docs.read).
+                        </span>
+                      )}
+                      {canPurgeIdDoc && (
+                        <button
+                          type="button"
+                          disabled={purgingIdDoc}
+                          onClick={() => purgeIdCard(selected.id)}
+                          className="btn-ghost text-xs py-1 px-2.5 text-rose-300"
+                        >
+                          {purgingIdDoc ? 'Purging…' : 'Purge ID Card'}
+                        </button>
+                      )}
+                    </div>
+                    {idDocErr && <div className="text-xs text-rose-300">{idDocErr}</div>}
+                    {idPreviewUrl && (
+                      <div className="rounded-lg border border-white/15 bg-black/60 p-2 space-y-2">
+                        {idPreviewMime?.startsWith('image/') ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={idPreviewUrl}
+                            alt="Uploaded ID verification document"
+                            className="max-h-72 w-auto rounded object-contain mx-auto"
+                          />
+                        ) : (
+                          <a
+                            href={idPreviewUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-xs font-mono text-sky-300 hover:underline"
+                          >
+                            Open Decrypted PDF <ExternalLink className="w-3.5 h-3.5" />
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ) : selected.identityDocumentUrl ? (
                   <>
                     <div className="text-[11px] font-mono break-all text-slate-200 bg-black/40 p-2.5 rounded-lg border border-white/10">
                       {selected.identityDocumentUrl}
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] text-slate-400">
-                        External user-supplied HTTPS link. Verify domain before opening.
+                        Legacy external HTTPS link. Verify domain before opening.
                       </span>
                       {selected.identityDocumentUrl.startsWith('https://') ? (
                         <a
@@ -567,7 +724,7 @@ export default function ModelAccessRequestsPage() {
                   </>
                 ) : (
                   <div className="text-xs text-slate-400">
-                    No document link submitted (not required by this policy).
+                    No ID document submitted (not required for this model).
                   </div>
                 )}
               </div>

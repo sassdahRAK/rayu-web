@@ -90,7 +90,7 @@ export function RouteListEditor({
       inputCreditsPer1M: calc.inputCreditsPer1M,
       outputCreditsPer1M: calc.outputCreditsPer1M,
       cacheReadCreditsPer1M: calc.cacheReadCreditsPer1M,
-      cacheWriteCreditsPer1M: calc.cacheWriteCreditsPer1M,
+      cacheWriteCreditsPer1M: null,
     })
   }
 
@@ -340,28 +340,22 @@ export function RouteListEditor({
                 </div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <CreditOverrideInput
-                    label="In cr/1M"
+                    label="Input cr/1M"
                     placeholder={String(modelCredits.inputCreditsPer1M)}
                     value={r.inputCreditsPer1M}
                     onChange={(v) => patchAt(i, { inputCreditsPer1M: v })}
                   />
                   <CreditOverrideInput
-                    label="Out cr/1M"
+                    label="Output cr/1M"
                     placeholder={String(modelCredits.outputCreditsPer1M)}
                     value={r.outputCreditsPer1M}
                     onChange={(v) => patchAt(i, { outputCreditsPer1M: v })}
                   />
                   <CreditOverrideInput
-                    label="Cache read cr/1M"
+                    label="Cache cr/1M"
                     placeholder={String(modelCredits.cacheReadCreditsPer1M)}
                     value={r.cacheReadCreditsPer1M}
                     onChange={(v) => patchAt(i, { cacheReadCreditsPer1M: v })}
-                  />
-                  <CreditOverrideInput
-                    label="Cache write cr/1M"
-                    placeholder={String(modelCredits.cacheWriteCreditsPer1M)}
-                    value={r.cacheWriteCreditsPer1M}
-                    onChange={(v) => patchAt(i, { cacheWriteCreditsPer1M: v })}
                   />
                 </div>
               </div>

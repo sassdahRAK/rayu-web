@@ -39,6 +39,8 @@ export interface ModelDraft extends ModelCreditPrice {
   supportsImage: boolean
   supportsTools: boolean
   accessMode: 'public' | 'restricted'
+  modelType: 'general' | 'assignment'
+  identityVerificationMode: 'none' | 'optional' | 'required'
   requestable: boolean
   policyId: number | null
   subagentTiers: string[]
@@ -81,6 +83,8 @@ export function blankModel(p?: Provider): ModelDraft {
     supportsImage: p?.supportsImage ?? false,
     supportsTools: true,
     accessMode: 'public',
+    modelType: 'general',
+    identityVerificationMode: 'none',
     requestable: false,
     policyId: null,
     subagentTiers: [],
@@ -121,10 +125,7 @@ export function resolveModelCreditPrice(
       typeof m.cacheReadCreditsPer1M === 'number' && m.cacheReadCreditsPer1M >= 0
         ? m.cacheReadCreditsPer1M
         : input * DEFAULT_CACHE_READ_RATIO
-    const cacheWrite =
-      typeof m.cacheWriteCreditsPer1M === 'number' && m.cacheWriteCreditsPer1M > 0
-        ? m.cacheWriteCreditsPer1M
-        : input
+    const cacheWrite = input
     return {
       inputCreditsPer1M: input,
       outputCreditsPer1M: output,
@@ -139,10 +140,7 @@ export function resolveModelCreditPrice(
     m.cacheReadCreditMultiplier != null && m.cacheReadCreditMultiplier >= 0
       ? m.cacheReadCreditMultiplier * b
       : input * DEFAULT_CACHE_READ_RATIO
-  const cacheWrite =
-    m.cacheWriteCreditMultiplier != null && m.cacheWriteCreditMultiplier > 0
-      ? m.cacheWriteCreditMultiplier * b
-      : input
+  const cacheWrite = input
   return {
     inputCreditsPer1M: input,
     outputCreditsPer1M: output,
@@ -252,7 +250,7 @@ export function routesPayload(routes: HostedModelRoute[]) {
     inputCreditsPer1M: r.inputCreditsPer1M == null ? null : r.inputCreditsPer1M,
     outputCreditsPer1M: r.outputCreditsPer1M == null ? null : r.outputCreditsPer1M,
     cacheReadCreditsPer1M: r.cacheReadCreditsPer1M == null ? null : r.cacheReadCreditsPer1M,
-    cacheWriteCreditsPer1M: r.cacheWriteCreditsPer1M == null ? null : r.cacheWriteCreditsPer1M,
+    cacheWriteCreditsPer1M: null,
     enabled: r.enabled,
   }))
 }
@@ -339,19 +337,22 @@ export function routeHasCreditOverride(r: HostedModelRoute): boolean {
   return (
     r.inputCreditsPer1M != null ||
     r.outputCreditsPer1M != null ||
-    r.cacheReadCreditsPer1M != null ||
-    r.cacheWriteCreditsPer1M != null
+    r.cacheReadCreditsPer1M != null
   )
 }
 
-/** Effective 4-bucket customer credit price for a route (override or inherited model credits). */
+/** Effective 3-rate customer credit price for a route (cacheWrite always mirrors effective input). */
 export function resolveRouteCreditPrice(
   r: HostedModelRoute,
   modelPrice: ModelCreditPrice,
 ): ModelCreditPrice & { hasOverride: boolean } {
   const hasOverride = routeHasCreditOverride(r)
   if (!hasOverride) {
-    return { ...modelPrice, hasOverride: false }
+    return {
+      ...modelPrice,
+      cacheWriteCreditsPer1M: modelPrice.inputCreditsPer1M,
+      hasOverride: false,
+    }
   }
   const input = r.inputCreditsPer1M ?? modelPrice.inputCreditsPer1M
   const output = r.outputCreditsPer1M ?? modelPrice.outputCreditsPer1M
@@ -360,7 +361,7 @@ export function resolveRouteCreditPrice(
     (r.inputCreditsPer1M != null
       ? Math.round(r.inputCreditsPer1M * DEFAULT_CACHE_READ_RATIO * 100) / 100
       : modelPrice.cacheReadCreditsPer1M)
-  const cacheWrite = r.cacheWriteCreditsPer1M ?? modelPrice.cacheWriteCreditsPer1M
+  const cacheWrite = input
   return {
     inputCreditsPer1M: input,
     outputCreditsPer1M: output,
