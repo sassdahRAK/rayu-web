@@ -239,7 +239,9 @@ export default function PromptLogsPage() {
   const [copied, setCopied] = useState(false)
   const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({})
   const [loadingAttId, setLoadingAttId] = useState<string | null>(null)
+  const [attErr, setAttErr] = useState('')
   const previewUrlsRef = useRef<Record<string, string>>({})
+  const activeDetailIdRef = useRef<string | null>(null)
   const [triageStatus, setTriageStatus] = useState<PromptReviewStatus>('unreviewed')
   const [triageNote, setTriageNote] = useState('')
   const [savingTriage, setSavingTriage] = useState(false)
@@ -315,10 +317,12 @@ export default function PromptLogsPage() {
   }, [token, load])
 
   async function inspectPrompt(id: string) {
+    activeDetailIdRef.current = id
     revokeAllPreviews()
     setLoadingDetail(true)
     setDetail(null)
     setDetailErr('')
+    setAttErr('')
     setShowRawJson(false)
     setTriageMsg('')
     setRevokeOpen(false)
@@ -457,6 +461,7 @@ export default function PromptLogsPage() {
 
   async function handleRevealImage(att: PromptLogAttachment) {
     if (!detail) return
+    const expectedDetailId = detail.id
     if (previewUrlsRef.current[att.id]) {
       URL.revokeObjectURL(previewUrlsRef.current[att.id])
       const next = { ...previewUrlsRef.current }
@@ -466,37 +471,45 @@ export default function PromptLogsPage() {
       return
     }
     setLoadingAttId(att.id)
-    setDetailErr('')
+    setAttErr('')
     try {
       const res = await apiFetch(
-        `/admin/prompt-logs/${encodeURIComponent(detail.id)}/attachments/${encodeURIComponent(att.id)}`,
+        `/admin/prompt-logs/${encodeURIComponent(expectedDetailId)}/attachments/${encodeURIComponent(att.id)}`,
       )
+      if (activeDetailIdRef.current !== expectedDetailId) return
       if (!res.ok) {
-        setDetailErr(await errorText(res))
+        setAttErr(await errorText(res))
         return
       }
       const blob = await res.blob()
+      if (activeDetailIdRef.current !== expectedDetailId) return
       const objectUrl = URL.createObjectURL(blob)
       const next = { ...previewUrlsRef.current, [att.id]: objectUrl }
       previewUrlsRef.current = next
       setPreviewUrls(next)
     } catch (e) {
-      setDetailErr(e instanceof Error ? e.message : 'Failed to load image preview')
+      if (activeDetailIdRef.current === expectedDetailId) {
+        setAttErr(e instanceof Error ? e.message : 'Failed to load image preview')
+      }
     } finally {
-      setLoadingAttId(null)
+      if (activeDetailIdRef.current === expectedDetailId) {
+        setLoadingAttId(null)
+      }
     }
   }
 
   async function handleDownloadAttachment(att: PromptLogAttachment) {
     if (!detail) return
+    const expectedDetailId = detail.id
     setLoadingAttId(att.id)
-    setDetailErr('')
+    setAttErr('')
     try {
       const res = await apiFetch(
-        `/admin/prompt-logs/${encodeURIComponent(detail.id)}/attachments/${encodeURIComponent(att.id)}?download=1`,
+        `/admin/prompt-logs/${encodeURIComponent(expectedDetailId)}/attachments/${encodeURIComponent(att.id)}?download=1`,
       )
+      if (activeDetailIdRef.current !== expectedDetailId) return
       if (!res.ok) {
-        setDetailErr(await errorText(res))
+        setAttErr(await errorText(res))
         return
       }
       const blob = await res.blob()
@@ -509,9 +522,13 @@ export default function PromptLogsPage() {
       a.remove()
       URL.revokeObjectURL(objectUrl)
     } catch (e) {
-      setDetailErr(e instanceof Error ? e.message : 'Failed to download attachment')
+      if (activeDetailIdRef.current === expectedDetailId) {
+        setAttErr(e instanceof Error ? e.message : 'Failed to download attachment')
+      }
     } finally {
-      setLoadingAttId(null)
+      if (activeDetailIdRef.current === expectedDetailId) {
+        setLoadingAttId(null)
+      }
     }
   }
 
@@ -876,9 +893,11 @@ export default function PromptLogsPage() {
                 <button
                   type="button"
                   onClick={() => {
+                    activeDetailIdRef.current = null
                     revokeAllPreviews()
                     setDetail(null)
                     setDetailErr('')
+                    setAttErr('')
                     setTriageMsg('')
                     setRevokeOpen(false)
                   }}
@@ -1085,6 +1104,13 @@ export default function PromptLogsPage() {
                           Encrypted in private R2 · every view/download is audit-logged
                         </span>
                       </div>
+
+                      {attErr && (
+                        <div className="p-2.5 rounded-lg border border-rose-500/35 bg-rose-500/10 text-xs text-rose-300 flex items-center gap-2">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{attErr}</span>
+                        </div>
+                      )}
 
                       <div className="space-y-2.5">
                         {detail.attachments.map((att) => {
