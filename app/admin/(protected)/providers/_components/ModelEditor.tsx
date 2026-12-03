@@ -412,7 +412,13 @@ export function ModelEditor({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onChange({ ...draft, accessMode: 'restricted' })}
+                  onClick={() =>
+                    onChange({
+                      ...draft,
+                      accessMode: 'restricted',
+                      requestable: draft.accessMode === 'restricted' ? draft.requestable : true,
+                    })
+                  }
                   className={`px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
                     draft.accessMode === 'restricted'
                       ? 'bg-amber-500/15 text-amber-300 border-amber-500/40'
@@ -424,7 +430,7 @@ export function ModelEditor({
               </div>
               <p className="text-[11px] text-slate-500 m-0">
                 {draft.accessMode === 'restricted'
-                  ? 'Hidden from public catalogs and unassigned users (even with PAYG) unless Discoverable is enabled below.'
+                  ? 'Users without permission see a locked model popup directing them to request access from the RayuCode team (never a plan upgrade). Check Stealth below to hide it from user catalogs.'
                   : 'Standard release governed by plan eligibility, PAYG balance, and optional per-user Grant/Deny overrides.'}
               </p>
 
@@ -433,16 +439,30 @@ export function ModelEditor({
                   <input
                     type="checkbox"
                     className="mt-0.5 rounded border-white/20 text-amber-500 focus:ring-amber-500/20"
-                    checked={Boolean(draft.requestable)}
-                    onChange={(e) => onChange({ ...draft, requestable: e.target.checked })}
+                    checked={!draft.requestable}
+                    onChange={(e) => onChange({ ...draft, requestable: !e.target.checked })}
                   />
                   <span>
-                    <strong className="text-amber-300">Discoverable (Requestable)</strong>
+                    <strong className="text-amber-300">
+                      Hide from user catalogs (Stealth Restricted)
+                    </strong>
                     <span className="block text-[11px] text-slate-400 mt-0.5">
-                      Signed-in users see this model as locked in pickers and receive a direct link to request admin access &amp; accept the usage policy.
+                      When unchecked (default), signed-in users see this model as locked in pickers and can request access from the RayuCode team. Check to omit from unpermitted catalogs (direct calls still return a permission error).
                     </span>
                   </span>
                 </label>
+              )}
+
+              {draft.accessMode === 'restricted' && draft.policyId == null && (
+                <div className="mt-2 flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11.5px] text-amber-200">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400 mt-0.5" />
+                  <span>
+                    <strong className="text-amber-300">No Usage Policy attached:</strong> Users granted
+                    access will not see a first-time Terms &amp; Conditions popup and prompts will not be
+                    recorded. Attach a policy below (such as{' '}
+                    <em>Uncensored &amp; Unrestricted Model Terms of Use</em>).
+                  </span>
+                </div>
               )}
 
               <div className="pt-2 space-y-1.5">

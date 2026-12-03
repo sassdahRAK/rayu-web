@@ -587,7 +587,7 @@ export const AUDIT_ACTION_GROUPS = [
   { value: 'model', label: 'Models' },
   { value: 'model_policy', label: 'Model policies' },
   { value: 'model_access_request', label: 'Model access requests' },
-  { value: 'model_prompt_log', label: 'Prompt audit views' },
+  { value: 'model_prompt_log', label: 'Prompt audit logs' },
   { value: 'media_model', label: 'Media models' },
   { value: 'provider', label: 'Providers & keys' },
   { value: 'promo_code', label: 'Promo codes' },
@@ -623,6 +623,9 @@ export const AUDIT_SENSITIVE_ACTIONS = new Set([
   'admin_staff.reset_2fa',
   'model_policy.delete',
   'model_prompt_log.view',
+  'model_prompt_log.review',
+  'model_prompt_log.revoke_access',
+  'model_prompt_log.export',
   'admin_superadmin.transfer',
 ])
 

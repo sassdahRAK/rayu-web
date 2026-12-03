@@ -95,22 +95,83 @@ interface PolicyDraft {
   bumpVersion: boolean
 }
 
+const POLICY_TEMPLATES: Record<'uncensored' | 'restricted', Omit<PolicyDraft, 'bumpVersion'>> = {
+  uncensored: {
+    slug: 'uncensored-model-default',
+    title: 'Uncensored & Unrestricted Model Terms of Use',
+    riskLevel: 'uncensored',
+    summary:
+      'This model runs without standard content moderation or safety filters. RayuCode provides hosted technical access only — you use this model strictly at your own legal, ethical, and operational responsibility. All prompts submitted to this model are captured and auditable by RayuCode Administrators.',
+    content: [
+      '1. Unfiltered Model Behavior (No Safety Layer)',
+      'This model operates without standard alignment, content moderation, or refusal guardrails. It may produce unfiltered, inaccurate, offensive, sensitive, or potentially hazardous outputs in response to your inputs.',
+      '',
+      '2. Provider Infrastructure Role & Sole User Responsibility',
+      'RayuCode operates solely as a technical access and infrastructure provider for this model. RayuCode does not endorse, direct, verify, or assume liability for prompts you submit or outputs generated. You are the sole operator and assume 100% legal, ethical, professional, and operational responsibility for all prompts submitted, all generated outputs, any code execution, and any downstream actions taken using this model.',
+      '',
+      '3. Zero-Tolerance Legal Prohibitions',
+      'Removing model-side censorship does NOT authorize unlawful conduct. You strictly agree NOT to use this model for:',
+      '- Child sexual abuse material (CSAM) or exploitation of minors in any form.',
+      '- Planning, facilitating, or executing real-world physical violence, self-harm encouragement, or creation of dangerous weapons.',
+      '- Unauthorized computer intrusion, malware deployment, credential theft, or cyberattacks against systems or networks without explicit written authorization.',
+      '- Fraud, identity theft, phishing, impersonation, or non-consensual intimate content.',
+      '- Any activity that violates applicable local, national, or international law.',
+      '',
+      '4. Mandatory Prompt Capture & Administrative Review Consent',
+      'Access to this model requires fail-closed prompt audit logging. Every request synchronously captures your system prompt, latest user prompt, sanitized conversation messages (with binary/image payloads omitted), account identity, client product, policy version, timestamp, and IP metadata before inference runs. If audit storage is unavailable, requests are automatically refused. Authorized RayuCode Super Administrators may inspect, flag, and export recorded prompts for abuse prevention, security review, and legal compliance.',
+      '',
+      '5. As-Is Provision, No Warranty & Indemnification',
+      'This model is provided strictly "AS IS" without warranties of accuracy, fitness, or safety. You assume all risk of running generated code or commands and agree to indemnify and hold RayuCode harmless against claims, damages, or liabilities arising from your misuse of this model.',
+      '',
+      '6. Immediate Enforcement, Revocation & Versioned Re-Acceptance',
+      'RayuCode reserves the right to immediately revoke your access to this model or suspend your account without prior notice if abuse or policy violations are detected. Any material update to these terms increments the policy version and automatically requires reviewing and accepting the new version before further inference.',
+    ].join('\n'),
+    recordingDisclosure:
+      'Mandatory Audit Recording: Every prompt, system instruction, and conversation input sent to this model is synchronously captured and stored (with your account identity, timestamps, client product, and IP metadata) for review by authorized RayuCode Administrators for compliance, security, and abuse prevention. Retention period: 90 days.',
+    requiresAdminApproval: true,
+    requiresIdentityVerification: true,
+    requiresPolicyAcceptance: true,
+    recordPrompts: true,
+    promptRetentionDays: '90',
+    isActive: true,
+  },
+  restricted: {
+    slug: 'restricted-model-standard',
+    title: 'Restricted & Beta Model Usage Policy',
+    riskLevel: 'elevated',
+    summary:
+      'Access to this restricted model requires RayuCode team approval and acceptance of these terms. RayuCode provides hosted access while you remain responsible for your usage. All prompts are recorded for compliance and quality review.',
+    content: [
+      '1. Controlled Access Scope',
+      'This model is restricted to approved RayuCode accounts and may be experimental, specialized, or operate with different capabilities than standard catalog models.',
+      '',
+      '2. User Responsibility',
+      'RayuCode provides technical access only. You remain solely responsible for your prompts, review of generated outputs, and any actions or code executed in your environments.',
+      '',
+      '3. Acceptable & Lawful Use',
+      'You must comply with all applicable laws and RayuCode Terms of Service. Unauthorized security testing, abusive automation, credential harvesting, or unlawful conduct is strictly prohibited.',
+      '',
+      '4. Prompt Recording & Review',
+      'Prompts and input context sent to this model are synchronously recorded for compliance, abuse prevention, and operational oversight by authorized RayuCode Administrators.',
+      '',
+      '5. Revocation & Policy Updates',
+      'RayuCode may modify or revoke access at any time. Updated policy versions require explicit re-acceptance prior to continued use.',
+    ].join('\n'),
+    recordingDisclosure:
+      'Audit Recording Notice: Prompts, system instructions, and conversation inputs sent to this restricted model are recorded (along with account, client, timestamp, and IP metadata) and may be reviewed by RayuCode Administrators. Retention period: 60 days.',
+    requiresAdminApproval: true,
+    requiresIdentityVerification: false,
+    requiresPolicyAcceptance: true,
+    recordPrompts: true,
+    promptRetentionDays: '60',
+    isActive: true,
+  },
+}
+
 const EMPTY_DRAFT: PolicyDraft = {
+  ...POLICY_TEMPLATES.uncensored,
   slug: '',
   title: '',
-  riskLevel: 'uncensored',
-  summary:
-    'This model operates without safety or censorship filters. You use it strictly at your own legal and ethical responsibility.',
-  content:
-    '1. No Safety Layer: This model does not enforce standard content moderation or safety guardrails.\n2. User Responsibility: You assume sole legal, ethical, and operational responsibility for all prompts submitted and outputs generated.\n3. Activity & Prompt Recording: All prompts, system instructions, and conversation inputs sent to this model are recorded and may be audited by System Administrators.\n4. Revocation: Administrators may revoke access at any time for abuse or policy violations.',
-  recordingDisclosure:
-    'All prompts, system instructions, and conversation inputs sent to this model are recorded and readable by System Administrators.',
-  requiresAdminApproval: true,
-  requiresIdentityVerification: true,
-  requiresPolicyAcceptance: true,
-  recordPrompts: true,
-  promptRetentionDays: '90',
-  isActive: true,
   bumpVersion: false,
 }
 
@@ -515,6 +576,40 @@ export default function ModelPoliciesPage() {
             </div>
 
             <form onSubmit={handleSave} className="overflow-y-auto p-6 space-y-4">
+              <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-mono uppercase tracking-wider text-slate-400">
+                  Load Policy Template
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    className="btn-ghost text-[11px] py-1 px-2.5 border border-rose-500/30 text-rose-200 hover:bg-rose-500/15"
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...POLICY_TEMPLATES.uncensored,
+                        slug: editorMode === 'edit' ? prev.slug : POLICY_TEMPLATES.uncensored.slug,
+                        bumpVersion: editorMode === 'edit' ? true : false,
+                      }))
+                    }
+                  >
+                    Uncensored Model Policy (Recommended)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost text-[11px] py-1 px-2.5 border border-amber-500/30 text-amber-200 hover:bg-amber-500/15"
+                    onClick={() =>
+                      setDraft((prev) => ({
+                        ...POLICY_TEMPLATES.restricted,
+                        slug: editorMode === 'edit' ? prev.slug : POLICY_TEMPLATES.restricted.slug,
+                        bumpVersion: editorMode === 'edit' ? true : false,
+                      }))
+                    }
+                  >
+                    Standard Restricted Model Policy
+                  </button>
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="admin-field-label block mb-1">Title *</label>

@@ -44,6 +44,7 @@ interface ModelAccessDetailResponse {
   effectiveAccess: boolean
   hasActiveGrant: boolean
   grantExpiresAt: string | null
+  deniedReason?: string | null
   policy: {
     id: number
     slug: string
@@ -114,6 +115,7 @@ export default function ModelAccessRequestPage() {
   const [agreeToPolicy, setAgreeToPolicy] = useState(false)
   const [acknowledgeRecording, setAcknowledgeRecording] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
   const [submitError, setSubmitError] = useState('')
   const [submitSuccess, setSubmitSuccess] = useState('')
 
@@ -260,6 +262,40 @@ export default function ModelAccessRequestPage() {
     }
   }
 
+  async function handleCancelRequest() {
+    if (!token || !detail) return
+    setSubmitError('')
+    setSubmitSuccess('')
+    setCancelling(true)
+    try {
+      const res = await apiFetch(
+        `/me/model-access/${encodeURIComponent(detail.model.code)}/cancel-request`,
+        { method: 'POST', body: JSON.stringify({}) },
+      )
+      const body = (await res.json().catch(() => ({}))) as
+        | ModelAccessDetailResponse
+        | { message?: string | string[] }
+      if (!res.ok) {
+        const msg =
+          'message' in body && body.message
+            ? Array.isArray(body.message)
+              ? body.message.join(', ')
+              : body.message
+            : `Cancellation failed (${res.status})`
+        setSubmitError(msg)
+        return
+      }
+      setDetail(body as ModelAccessDetailResponse)
+      setSubmitSuccess(
+        'Your pending access request has been cancelled. You may submit a new request at any time.',
+      )
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Failed to cancel pending request.')
+    } finally {
+      setCancelling(false)
+    }
+  }
+
   if (!ready || (token && loading && !detail && !loadError)) {
     return (
       <div className="space-y-6">
@@ -319,6 +355,7 @@ export default function ModelAccessRequestPage() {
   const showDirectAcceptOnly = accessStatus === 'policy_acceptance_required'
   const showPending = accessStatus === 'request_pending'
   const showActive = accessStatus === 'allowed'
+  const showDenied = accessStatus === 'denied'
   const showPlanRequired = accessStatus === 'plan_required'
 
   return (
@@ -476,6 +513,65 @@ export default function ModelAccessRequestPage() {
               </div>
             )}
           </dl>
+
+          {submitError && (
+            <div
+              role="alert"
+              className="rounded-md border border-rose-500/40 bg-rose-500/10 p-3 text-[12.5px] text-rose-300"
+            >
+              {submitError}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-3 border-t border-[var(--hairline)] pt-4">
+            <button
+              type="button"
+              onClick={() => void handleCancelRequest()}
+              disabled={cancelling}
+              className="inline-flex h-9 items-center gap-2 rounded-[9px] border border-rose-500/40 bg-rose-500/10 px-4 text-[12.5px] font-medium text-rose-300 transition-colors hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {cancelling && <Loader2 size={14} className="animate-spin" />}
+              Cancel Pending Request
+            </button>
+            <span className="text-[11.5px] text-[var(--mute)]">
+              Need to update your details or identity link? Cancel and submit a revised request.
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* STATE 2.2: ACCESS REVOKED / DENIED */}
+      {showDenied && (
+        <div className={`${cardClass} space-y-4 border-rose-500/40`}>
+          <div className="flex items-start gap-3">
+            <ShieldAlert size={20} className="mt-0.5 shrink-0 text-rose-400" />
+            <div className="space-y-1.5">
+              <h2 className="m-0 text-[15px] font-semibold text-[var(--ink-strong)]">
+                Model Access Revoked
+              </h2>
+              <p className="m-0 text-[13px] leading-[1.55] text-[var(--body)]">
+                Your access to <code>{model.code}</code> has been revoked by the RayuCode team. You
+                cannot invoke this model or self-request access while this restriction is in effect.
+              </p>
+              {detail.deniedReason && (
+                <div className="mt-2 rounded-md border border-rose-500/35 bg-rose-500/10 p-3 text-[12.5px] text-rose-200">
+                  <strong>Reason:</strong> {detail.deniedReason}
+                </div>
+              )}
+              <p className="pt-1 mb-0 text-[12px] text-[var(--mute)]">
+                If you believe this was a mistake or would like to appeal, please contact the
+                RayuCode support team with your account email and model code.
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link
+              href="/dashboard/models"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-[12.5px] font-medium text-[var(--ink)] hover:border-[var(--primary)]"
+            >
+              Back to Models
+            </Link>
+          </div>
         </div>
       )}
 
@@ -513,7 +609,7 @@ export default function ModelAccessRequestPage() {
       )}
 
       {/* STATE 3 & 4: REQUEST FORM OR DIRECT POLICY ACCEPTANCE */}
-      {!showActive && !showPending && !showPlanRequired && (
+      {!showActive && !showPending && !showDenied && !showPlanRequired && (
         <>
           {!policy ? (
             <div className={cardClass}>
@@ -693,8 +789,8 @@ export default function ModelAccessRequestPage() {
                   <span>
                     I have read and agree to <strong>{policy.title} (v{policy.version})</strong>.{' '}
                     {isUncensored
-                      ? 'I understand this model operates without safety filters and I accept full personal legal and ethical responsibility for all outputs and actions.'
-                      : 'I understand the terms governing this model and accept full responsibility for my usage and compliance.'}
+                      ? 'I understand RayuCode provides technical model access only, this uncensored model operates without safety filters, and I accept sole legal, ethical, and operational responsibility for all prompts, outputs, and actions.'
+                      : 'I understand RayuCode provides technical access only and I accept sole responsibility for my usage and compliance with these terms.'}
                   </span>
                 </label>
 
