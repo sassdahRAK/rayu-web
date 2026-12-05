@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   AlertTriangle,
   CheckCircle2,
-  Eye,
   History,
   Pencil,
   Plus,
@@ -38,12 +37,9 @@ interface PolicyRow {
   version: number
   summary: string
   content: string
-  recordingDisclosure: string | null
   requiresAdminApproval: boolean
   requiresIdentityVerification: boolean
   requiresPolicyAcceptance: boolean
-  recordPrompts: boolean
-  promptRetentionDays: number | null
   isActive: boolean
   attachedModelCount: number
   totalRequests: number
@@ -71,8 +67,6 @@ interface PolicyDetail extends PolicyRow {
     title: string
     summary: string
     content: string
-    recordingDisclosure: string | null
-    recordPrompts: boolean
     contentSha256: string
     publishedByEmail: string | null
     createdAt: string
@@ -85,12 +79,9 @@ interface PolicyDraft {
   riskLevel: RiskLevel
   summary: string
   content: string
-  recordingDisclosure: string
   requiresAdminApproval: boolean
   requiresIdentityVerification: boolean
   requiresPolicyAcceptance: boolean
-  recordPrompts: boolean
-  promptRetentionDays: string
   isActive: boolean
   bumpVersion: boolean
 }
@@ -101,7 +92,7 @@ const POLICY_TEMPLATES: Record<'elevated' | 'standard', Omit<PolicyDraft, 'bumpV
     title: 'Assignment Model Elevated Terms of Use',
     riskLevel: 'elevated',
     summary:
-      'This assignment model requires System Admin approval and acceptance of these terms. RayuCode provides hosted technical access only — you remain solely responsible for your prompts, outputs, and actions. All prompts submitted to this model are captured and auditable by authorized RayuCode Administrators.',
+      'This assignment model requires System Admin approval and acceptance of these terms. RayuCode provides hosted technical access only — you remain solely responsible for your prompts, outputs, and actions.',
     content: [
       '1. Controlled Assignment Model Access',
       'This model is released as an Assignment Model and may operate with specialized, private, or unfiltered capabilities beyond standard general-release catalog models.',
@@ -117,19 +108,12 @@ const POLICY_TEMPLATES: Record<'elevated' | 'standard', Omit<PolicyDraft, 'bumpV
       '- Fraud, identity theft, phishing, impersonation, or non-consensual intimate content.',
       '- Any activity that violates applicable local, national, or international law.',
       '',
-      '4. Mandatory Prompt Capture & Administrative Review Consent',
-      'Access to this model requires fail-closed prompt audit logging. Every request synchronously captures your system prompt, latest user prompt, conversation messages, and attached files (stored in private encrypted storage), account identity, client product, policy version, timestamp, and IP metadata before inference runs. If audit storage is unavailable, requests are automatically refused.',
-      '',
-      '5. Immediate Enforcement, Revocation & Versioned Re-Acceptance',
+      '4. Immediate Enforcement, Revocation & Versioned Re-Acceptance',
       'RayuCode reserves the right to immediately revoke your assignment or suspend your account without prior notice if abuse or policy violations are detected. Any material update to these terms increments the policy version and automatically requires reviewing and accepting the new version before further inference.',
     ].join('\n'),
-    recordingDisclosure:
-      'Mandatory Audit Recording: Every prompt, system instruction, and conversation input sent to this model is synchronously captured and stored (with your account identity, timestamps, client product, and IP metadata) for review by authorized RayuCode Administrators for compliance, security, and abuse prevention. Retention period: 90 days.',
     requiresAdminApproval: true,
     requiresIdentityVerification: false,
     requiresPolicyAcceptance: true,
-    recordPrompts: true,
-    promptRetentionDays: '90',
     isActive: true,
   },
   standard: {
@@ -137,7 +121,7 @@ const POLICY_TEMPLATES: Record<'elevated' | 'standard', Omit<PolicyDraft, 'bumpV
     title: 'Assignment Model Standard Usage Policy',
     riskLevel: 'standard',
     summary:
-      'Access to this assignment model requires System Admin approval and acceptance of these terms. RayuCode provides hosted access while you remain responsible for your usage. All prompts are recorded for compliance and quality review.',
+      'Access to this assignment model requires System Admin approval and acceptance of these terms. RayuCode provides hosted access while you remain responsible for your usage.',
     content: [
       '1. Controlled Assignment Scope',
       'This model is assigned to approved RayuCode accounts and may be private, experimental, specialized, or operate with different capabilities than general catalog models.',
@@ -148,19 +132,12 @@ const POLICY_TEMPLATES: Record<'elevated' | 'standard', Omit<PolicyDraft, 'bumpV
       '3. Acceptable & Lawful Use',
       'You must comply with all applicable laws and RayuCode Terms of Service. Unauthorized security testing, abusive automation, credential harvesting, or unlawful conduct is strictly prohibited.',
       '',
-      '4. Prompt Recording & Review',
-      'Prompts and input context sent to this model are synchronously recorded for compliance, abuse prevention, and operational oversight by authorized RayuCode Administrators.',
-      '',
-      '5. Revocation & Policy Updates',
+      '4. Revocation & Policy Updates',
       'RayuCode may modify or revoke access at any time. Updated policy versions require explicit re-acceptance prior to continued use.',
     ].join('\n'),
-    recordingDisclosure:
-      'Audit Recording Notice: Prompts, system instructions, and conversation inputs sent to this assignment model are recorded (along with account, client, timestamp, and IP metadata) and may be reviewed by RayuCode Administrators. Retention period: 60 days.',
     requiresAdminApproval: true,
     requiresIdentityVerification: false,
     requiresPolicyAcceptance: true,
-    recordPrompts: true,
-    promptRetentionDays: '60',
     isActive: true,
   },
 }
@@ -190,7 +167,6 @@ export default function ModelPoliciesPage() {
   // Editor modal
   const [editorMode, setEditorMode] = useState<'create' | 'edit' | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
-  const [editingOriginalRecordPrompts, setEditingOriginalRecordPrompts] = useState(false)
   const [editingCurrentVersion, setEditingCurrentVersion] = useState(1)
   const [draft, setDraft] = useState<PolicyDraft>(EMPTY_DRAFT)
   const [previewTab, setPreviewTab] = useState<'edit' | 'preview'>('edit')
@@ -230,7 +206,6 @@ export default function ModelPoliciesPage() {
   function openCreate() {
     setEditorMode('create')
     setEditingId(null)
-    setEditingOriginalRecordPrompts(false)
     setEditingCurrentVersion(1)
     setDraft(EMPTY_DRAFT)
     setPreviewTab('edit')
@@ -240,7 +215,6 @@ export default function ModelPoliciesPage() {
   function openEdit(p: PolicyRow) {
     setEditorMode('edit')
     setEditingId(p.id)
-    setEditingOriginalRecordPrompts(p.recordPrompts)
     setEditingCurrentVersion(p.version)
     setDraft({
       slug: p.slug,
@@ -250,12 +224,9 @@ export default function ModelPoliciesPage() {
         : 'elevated'),
       summary: p.summary,
       content: p.content,
-      recordingDisclosure: p.recordingDisclosure ?? '',
       requiresAdminApproval: p.requiresAdminApproval,
       requiresIdentityVerification: p.requiresIdentityVerification,
       requiresPolicyAcceptance: p.requiresPolicyAcceptance,
-      recordPrompts: p.recordPrompts,
-      promptRetentionDays: p.promptRetentionDays != null ? String(p.promptRetentionDays) : '',
       isActive: p.isActive,
       bumpVersion: false,
     })
@@ -303,34 +274,21 @@ export default function ModelPoliciesPage() {
         setSaveErr('Full policy terms must be at least 10 characters.')
         return
       }
-      const retentionParsed = draft.promptRetentionDays.trim()
-        ? Number.parseInt(draft.promptRetentionDays.trim(), 10)
-        : null
-      if (
-        retentionParsed !== null &&
-        (Number.isNaN(retentionParsed) || retentionParsed < 1 || retentionParsed > 3650)
-      ) {
-        setSaveErr('Prompt retention days must be between 1 and 3650 (or leave blank).')
-        return
-      }
 
       const payload: Record<string, unknown> = {
         title: draft.title.trim(),
         riskLevel: draft.riskLevel,
         summary: draft.summary.trim(),
         content: draft.content.trim(),
-        recordingDisclosure: draft.recordingDisclosure.trim() || null,
         requiresAdminApproval: draft.requiresAdminApproval,
         requiresIdentityVerification: draft.requiresIdentityVerification,
         requiresPolicyAcceptance: draft.requiresPolicyAcceptance,
-        recordPrompts: draft.recordPrompts,
-        promptRetentionDays: retentionParsed,
         isActive: draft.isActive,
       }
       if (editorMode === 'create') {
         payload.slug = draft.slug.trim()
       } else if (editorMode === 'edit') {
-        payload.bumpVersion = draft.bumpVersion || (!editingOriginalRecordPrompts && draft.recordPrompts)
+        payload.bumpVersion = draft.bumpVersion
       }
 
       const res = await apiFetch(
@@ -382,13 +340,13 @@ export default function ModelPoliciesPage() {
 
   const activeCount = policies.filter((p) => p.isActive).length
   const attachedModelsTotal = policies.reduce((acc, p) => acc + p.attachedModelCount, 0)
-  const recordingCount = policies.filter((p) => p.isActive && p.recordPrompts).length
+  const acceptancesTotal = policies.reduce((acc, p) => acc + p.acceptanceCount, 0)
 
   return (
     <div className="space-y-6">
       <SectionHeader
         title="Model Access Policies"
-        subtitle="Create, version, and manage terms policies, identity verification rules, and prompt-recording disclosures attached to restricted models."
+        subtitle="Create, version, and manage terms policies and identity verification rules attached to restricted models."
         actions={
           <div className="flex items-center gap-2">
             <button type="button" className="btn-ghost text-xs" onClick={() => void load()}>
@@ -417,11 +375,11 @@ export default function ModelPoliciesPage() {
           tone="amber"
         />
         <StatCard
-          label="Prompt-Recorded Policies"
-          value={recordingCount}
-          hint="Enforce fail-closed prompt logging"
-          icon={<Eye className="w-4 h-4 text-rose-400" />}
-          tone="rose"
+          label="User Acceptances"
+          value={acceptancesTotal}
+          hint="Signed policy agreements"
+          icon={<CheckCircle2 className="w-4 h-4 text-sky-400" />}
+          tone="blue"
         />
       </StatGrid>
 
@@ -445,7 +403,7 @@ export default function ModelPoliciesPage() {
           <div className="space-y-3">
             <div className="text-sm font-semibold text-white">No model access policies yet</div>
             <p className="text-xs text-slate-400 max-w-md mx-auto">
-              Create a policy (for example, an Assignment Model Usage &amp; Prompt Recording Policy) and attach it to assignment models.
+              Create a policy (for example, an Assignment Model Usage Policy) and attach it to assignment models.
             </p>
             {canManage && (
               <button type="button" className="btn-primary text-xs" onClick={openCreate}>
@@ -489,7 +447,6 @@ export default function ModelPoliciesPage() {
                       {p.requiresAdminApproval && <Badge tone="warn">Admin Approval</Badge>}
                       {p.requiresIdentityVerification && <Badge tone="info">ID Link</Badge>}
                       {p.requiresPolicyAcceptance && <Badge tone="active">Accept Terms</Badge>}
-                      {p.recordPrompts && <Badge tone="danger">Records Prompts</Badge>}
                     </div>
                   </td>
                   <td className="font-mono text-xs text-slate-300">
@@ -633,37 +590,19 @@ export default function ModelPoliciesPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="admin-field-label block mb-1">Risk Level</label>
-                  <select
-                    className="admin-select w-full text-xs"
-                    value={draft.riskLevel}
-                    onChange={(e) =>
-                      setDraft({ ...draft, riskLevel: e.target.value as RiskLevel })
-                    }
-                  >
-                    <option value="standard">standard</option>
-                    <option value="elevated">elevated</option>
-                    <option value="uncensored">uncensored (No Safety Layer)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="admin-field-label block mb-1">
-                    Prompt Retention Days (blank = indefinite)
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={3650}
-                    className="admin-input w-full text-xs font-mono"
-                    value={draft.promptRetentionDays}
-                    onChange={(e) =>
-                      setDraft({ ...draft, promptRetentionDays: e.target.value })
-                    }
-                    placeholder="90"
-                  />
-                </div>
+              <div>
+                <label className="admin-field-label block mb-1">Risk Level</label>
+                <select
+                  className="admin-select w-full text-xs"
+                  value={draft.riskLevel}
+                  onChange={(e) =>
+                    setDraft({ ...draft, riskLevel: e.target.value as RiskLevel })
+                  }
+                >
+                  <option value="standard">standard</option>
+                  <option value="elevated">elevated</option>
+                  <option value="uncensored">uncensored (No Safety Layer)</option>
+                </select>
               </div>
 
               <div>
@@ -721,20 +660,6 @@ export default function ModelPoliciesPage() {
                 )}
               </div>
 
-              <div>
-                <label className="admin-field-label block mb-1">
-                  Prompt Recording Disclosure Notice
-                </label>
-                <textarea
-                  rows={2}
-                  className="admin-input w-full text-xs"
-                  value={draft.recordingDisclosure}
-                  onChange={(e) =>
-                    setDraft({ ...draft, recordingDisclosure: e.target.value })
-                  }
-                />
-              </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 rounded-xl border border-white/10 bg-white/[0.02] p-3.5 text-xs text-slate-200">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -766,16 +691,6 @@ export default function ModelPoliciesPage() {
                   />
                   Require Explicit Terms Acceptance
                 </label>
-                <label className="flex items-center gap-2 cursor-pointer text-rose-300 font-medium">
-                  <input
-                    type="checkbox"
-                    checked={draft.recordPrompts}
-                    onChange={(e) =>
-                      setDraft({ ...draft, recordPrompts: e.target.checked })
-                    }
-                  />
-                  Record All User Prompts (Fail-Closed)
-                </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
@@ -791,11 +706,7 @@ export default function ModelPoliciesPage() {
                   <input
                     type="checkbox"
                     className="mt-0.5"
-                    checked={
-                      draft.bumpVersion ||
-                      (!editingOriginalRecordPrompts && draft.recordPrompts)
-                    }
-                    disabled={!editingOriginalRecordPrompts && draft.recordPrompts}
+                    checked={draft.bumpVersion}
                     onChange={(e) =>
                       setDraft({ ...draft, bumpVersion: e.target.checked })
                     }
@@ -804,9 +715,6 @@ export default function ModelPoliciesPage() {
                     <strong>Publish as New Version (v{editingCurrentVersion + 1})</strong> —
                     requires all existing granted users to re-accept the updated policy before
                     their next request.
-                    {!editingOriginalRecordPrompts && draft.recordPrompts
-                      ? ' (Mandatory because Prompt Recording is being enabled.)'
-                      : ''}
                   </span>
                 </label>
               )}
@@ -880,7 +788,6 @@ export default function ModelPoliciesPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Badge tone="active">v{v.version}</Badge>
-                        {v.recordPrompts && <Badge tone="danger">Recorded</Badge>}
                       </div>
                       <span className="text-[11px] font-mono text-slate-400">
                         {fmtDateTime(v.createdAt)}

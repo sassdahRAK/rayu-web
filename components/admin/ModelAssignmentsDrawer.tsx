@@ -58,7 +58,6 @@ interface ModelAssignmentsResponse {
       title: string
       version: number
       requiresPolicyAcceptance: boolean
-      recordPrompts: boolean
     } | null
     allowedPlanCodes: string[]
   }
@@ -103,7 +102,6 @@ export function ModelAssignmentsDrawer({
 }) {
   const { apiFetch, can } = useAdmin()
   const canManage = can('models.access.manage')
-  const canViewPrompts = can('model_prompts.view')
 
   const [data, setData] = useState<ModelAssignmentsResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -671,14 +669,6 @@ export function ModelAssignmentsDrawer({
                         </td>
                         <td className="py-2 px-3 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-2.5">
-                            {canViewPrompts && (
-                              <Link
-                                href={`/admin/prompt-logs?userSearch=${encodeURIComponent(item.userEmail || String(item.userId))}&modelCode=${encodeURIComponent(model.code)}`}
-                                className="text-[11px] font-mono text-sky-300 hover:underline"
-                              >
-                                Prompts
-                              </Link>
-                            )}
                             {canManage && (
                               <button
                                 type="button"

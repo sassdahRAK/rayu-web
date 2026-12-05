@@ -8,7 +8,6 @@ import {
   ClipboardCheck,
   Clock,
   ExternalLink,
-  Eye,
   Link2,
   RefreshCw,
   Search,
@@ -49,7 +48,6 @@ interface RequestListItem {
   policyVersion: number
   currentPolicyVersion: number
   policyRiskLevel: string
-  recordPrompts: boolean
   submittedEmail: string
   emailMatchesAccount: boolean
   identityDocumentUrl: string | null
@@ -59,7 +57,6 @@ interface RequestListItem {
   identityDocDeleteAfter?: string | null
   purpose: string | null
   acceptedPolicyAt: string
-  acknowledgedPromptRecording: boolean
   requesterIp: string | null
   reviewedByEmail: string | null
   reviewedAt: string | null
@@ -89,8 +86,6 @@ interface RequestDetailExtra {
     title: string
     summary: string
     content: string
-    recordingDisclosure: string | null
-    recordPrompts: boolean
   } | null
   identityDocument?: {
     available: boolean
@@ -127,7 +122,6 @@ export default function ModelAccessRequestsPage() {
   const canReview = can('model_access_requests.review')
   const canViewIdDoc = can('models.identity_docs.read')
   const canPurgeIdDoc = can('models.identity_docs.purge')
-  const canViewPrompts = can('model_prompts.view')
 
   const [idPreviewUrl, setIdPreviewUrl] = useState<string | null>(null)
   const [idPreviewMime, setIdPreviewMime] = useState<string | null>(null)
@@ -615,7 +609,6 @@ export default function ModelAccessRequestsPage() {
                   </div>
                   <div className="text-[10.5px] font-mono text-slate-400">
                     Signed {fmtDateTime(selected.acceptedPolicyAt)}
-                    {selected.acknowledgedPromptRecording ? ' · Recording ACK ✓' : ''}
                   </div>
                 </div>
               </div>
@@ -687,14 +680,6 @@ export default function ModelAccessRequestsPage() {
                         >
                           {purgingIdDoc ? 'Purging…' : 'Purge ID Card'}
                         </button>
-                      )}
-                      {canViewPrompts && (
-                        <Link
-                          href={`/admin/prompt-logs?userSearch=${encodeURIComponent(selected.userEmail || String(selected.userId))}&modelCode=${encodeURIComponent(selected.modelCode)}`}
-                          className="btn-ghost text-xs py-1.5 px-3 text-emerald-300 ml-auto"
-                        >
-                          View User Prompts →
-                        </Link>
                       )}
                     </div>
                     {idDocErr && <div className="text-xs text-rose-300">{idDocErr}</div>}
@@ -820,16 +805,6 @@ export default function ModelAccessRequestsPage() {
                   <p className="m-0 text-xs text-slate-200 whitespace-pre-wrap leading-relaxed">
                     {selected.purpose}
                   </p>
-                </div>
-              )}
-
-              {selected.recordPrompts && (
-                <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-200 flex items-center gap-2">
-                  <Eye className="w-4 h-4 shrink-0 text-rose-400" />
-                  <span>
-                    All prompts sent by this user to <code>{selected.modelCode}</code> will be
-                    recorded in <strong>Prompt Audit Logs</strong>.
-                  </span>
                 </div>
               )}
 

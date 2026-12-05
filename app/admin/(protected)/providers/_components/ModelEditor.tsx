@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, Eye, Layers, ScrollText, Sparkles, Trash2, Wallet, X } from 'lucide-react'
+import { AlertTriangle, Layers, ScrollText, Sparkles, Trash2, Wallet, X } from 'lucide-react'
 import { useAdmin } from '../../../AdminProvider'
 import type { HostedModel, Provider, ProviderTestResult } from '../../../types'
 import { nameLeaksProvider } from '../../../providerName'
@@ -90,7 +90,6 @@ export function ModelEditor({
       requiresAdminApproval: boolean
       requiresIdentityVerification: boolean
       requiresPolicyAcceptance: boolean
-      recordPrompts: boolean
     }>
   >([])
   useEffect(() => {
@@ -538,7 +537,6 @@ export function ModelEditor({
                   {policies.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.title} (v{p.version} · {p.riskLevel}
-                      {p.recordPrompts ? ' · Records Prompts' : ''}
                       {!p.isActive ? ' · Inactive' : ''})
                     </option>
                   ))}
@@ -562,11 +560,6 @@ export function ModelEditor({
                       {selectedPolicy.requiresPolicyAcceptance && (
                         <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                           Must Accept Terms
-                        </span>
-                      )}
-                      {selectedPolicy.recordPrompts && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30">
-                          <Eye className="w-3 h-3" /> Records Prompts
                         </span>
                       )}
                     </div>

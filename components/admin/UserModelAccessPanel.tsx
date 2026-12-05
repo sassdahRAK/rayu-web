@@ -81,11 +81,9 @@ interface UserModelRowView {
     version: number
     isActive: boolean
     requiresPolicyAcceptance: boolean
-    recordPrompts: boolean
   } | null
   policyAcceptedVersion?: number | null
   policyAcceptanceRequired?: boolean
-  recordPrompts?: boolean
   pendingRequestId?: number | null
   override: UserModelOverrideView | null
 }
@@ -781,7 +779,6 @@ export function UserModelAccessPanel({
                                 {m.policyAcceptedVersion != null && m.policyAcceptedVersion >= m.policy.version
                                   ? `Policy v${m.policyAcceptedVersion} accepted`
                                   : `Needs Policy v${m.policy.version}`}
-                                {m.recordPrompts ? ' · Recorded' : ''}
                               </span>
                             )}
                           </div>

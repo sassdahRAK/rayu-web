@@ -10,7 +10,6 @@ import {
   CheckCircle2,
   Clock,
   ExternalLink,
-  Eye,
   FileCheck2,
   Link2,
   Loader2,
@@ -55,17 +54,13 @@ interface ModelAccessDetailResponse {
     version: number
     summary: string
     content: string
-    recordingDisclosure: string | null
     requiresAdminApproval: boolean
     requiresIdentityVerification: boolean
     requiresPolicyAcceptance: boolean
-    recordPrompts: boolean
-    promptRetentionDays: number | null
   } | null
   acceptance: {
     acceptedVersion: number
     acceptedAt: string
-    acknowledgedRecording: boolean
     source: string
   } | null
   latestRequest: {
@@ -130,7 +125,6 @@ export default function ModelAccessRequestPage() {
     }
   }, [uploadedIdMeta?.localPreviewUrl])
   const [agreeToPolicy, setAgreeToPolicy] = useState(false)
-  const [acknowledgeRecording, setAcknowledgeRecording] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [submitError, setSubmitError] = useState('')
@@ -217,10 +211,6 @@ export default function ModelAccessRequestPage() {
       setSubmitError('You must read and agree to the Terms & Policy to continue.')
       return
     }
-    if (detail.policy.recordPrompts && !acknowledgeRecording) {
-      setSubmitError('You must acknowledge that all prompts sent to this model are recorded.')
-      return
-    }
     const idMode =
       detail.model.identityVerificationMode ??
       (detail.policy.requiresIdentityVerification ? 'required' : 'none')
@@ -241,7 +231,6 @@ export default function ModelAccessRequestPage() {
             purpose: purpose.trim() || null,
             acceptedPolicyVersion: detail.policy.version,
             agreeToPolicy,
-            acknowledgeRecording: detail.policy.recordPrompts ? acknowledgeRecording : false,
           }),
         },
       )
@@ -279,10 +268,6 @@ export default function ModelAccessRequestPage() {
       setSubmitError('You must agree to the Terms & Policy to activate this model.')
       return
     }
-    if (detail.policy.recordPrompts && !acknowledgeRecording) {
-      setSubmitError('You must acknowledge that all prompts sent to this model are recorded.')
-      return
-    }
 
     setSubmitting(true)
     try {
@@ -293,7 +278,6 @@ export default function ModelAccessRequestPage() {
           body: JSON.stringify({
             acceptedPolicyVersion: detail.policy.version,
             agreeToPolicy,
-            acknowledgeRecording: detail.policy.recordPrompts ? acknowledgeRecording : false,
           }),
         },
       )
@@ -452,12 +436,6 @@ export default function ModelAccessRequestPage() {
             {policy.riskLevel} · Policy v{policy.version}
           </span>
         )}
-        {policy?.recordPrompts && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-0.5 font-mono text-[10.5px] text-amber-400">
-            <Eye size={11} aria-hidden />
-            All Prompts Recorded
-          </span>
-        )}
       </div>
 
       {submitSuccess && (
@@ -489,17 +467,6 @@ export default function ModelAccessRequestPage() {
               </p>
             </div>
           </div>
-
-          {policy?.recordPrompts && (
-            <div className="rounded-md border border-amber-500/35 bg-amber-500/10 p-3.5 text-[12.5px] text-amber-300 flex items-start gap-2.5">
-              <Eye size={16} className="mt-0.5 shrink-0" />
-              <div>
-                <strong>Reminder — Prompt Recording Active:</strong>{' '}
-                {policy.recordingDisclosure ||
-                  'All prompts and actions sent to this model are recorded and auditable by System Administrators.'}
-              </div>
-            </div>
-          )}
 
           <div className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-3.5 py-2.5 font-mono text-[12px] text-[var(--ink)]">
             /model {model.code}
@@ -731,24 +698,6 @@ export default function ModelAccessRequestPage() {
                   </p>
                 </div>
 
-                {policy.recordPrompts && (
-                  <div className="rounded-md border border-amber-500/45 bg-amber-500/10 p-3.5 text-[12.5px] leading-[1.55] text-amber-200 flex items-start gap-2.5">
-                    <Eye size={16} className="mt-0.5 shrink-0 text-amber-400" />
-                    <div>
-                      <div className="font-semibold text-amber-300">
-                        Notice: All Prompts &amp; Actions Will Be Recorded
-                      </div>
-                      <p className="mt-1 mb-0">
-                        {policy.recordingDisclosure ||
-                          'All prompts, system instructions, and conversation inputs sent using this model are permanently logged and readable by System Administrators.'}
-                        {policy.promptRetentionDays
-                          ? ` Retention period: ${policy.promptRetentionDays} days.`
-                          : ''}
-                      </p>
-                    </div>
-                  </div>
-                )}
-
                 <div
                   className="max-h-72 overflow-y-auto rounded-md border border-[var(--hairline)] bg-[var(--canvas)] p-4 text-[12.5px] leading-[1.65] text-[var(--body)] whitespace-pre-wrap"
                   tabIndex={0}
@@ -899,22 +848,6 @@ export default function ModelAccessRequestPage() {
                   </span>
                 </label>
 
-                {policy.recordPrompts && (
-                  <label className="flex items-start gap-2.5 cursor-pointer select-none text-[13px] leading-[1.5] text-[var(--ink)]">
-                    <input
-                      type="checkbox"
-                      checked={acknowledgeRecording}
-                      onChange={(e) => setAcknowledgeRecording(e.target.checked)}
-                      className="mt-1 h-4 w-4 rounded border-[var(--hairline)] accent-[var(--primary)]"
-                    />
-                    <span>
-                      I acknowledge and consent that <strong>all prompts and actions</strong> I
-                      send using <code>{model.code}</code> will be recorded and can be read by
-                      System Administrators.
-                    </span>
-                  </label>
-                )}
-
                 {submitError && (
                   <div
                     role="alert"
@@ -927,11 +860,7 @@ export default function ModelAccessRequestPage() {
                 <div className="pt-1 flex flex-wrap items-center gap-3">
                   <button
                     type="submit"
-                    disabled={
-                      submitting ||
-                      !agreeToPolicy ||
-                      (policy.recordPrompts && !acknowledgeRecording)
-                    }
+                    disabled={submitting || !agreeToPolicy}
                     className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-5 text-[13px] font-semibold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {submitting && <Loader2 size={14} className="animate-spin" />}
