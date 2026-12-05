@@ -1446,7 +1446,6 @@ export interface HostedModel {
     requiresAdminApproval: boolean
     requiresIdentityVerification: boolean
     requiresPolicyAcceptance: boolean
-    recordPrompts: boolean
   } | null
   /** Active non-expired per-user override counts returned by GET /admin/models. */
   activeGrantCount?: number

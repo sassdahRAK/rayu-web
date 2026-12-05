@@ -42,7 +42,6 @@ import {
   Crown,
   ScrollText,
   ClipboardCheck,
-  Eye,
 } from 'lucide-react'
 
 type NavItem = {
@@ -88,7 +87,6 @@ const NAV_GROUPS: NavSection[] = [
       { href: '/admin/models', label: 'All Models', icon: Layers, permission: 'models.view' },
       { href: '/admin/model-policies', label: 'Model Policies', icon: ScrollText, permission: 'model_policies.view' },
       { href: '/admin/model-access-requests', label: 'Access Requests', icon: ClipboardCheck, permission: 'model_access_requests.view' },
-      { href: '/admin/prompt-logs', label: 'Prompt Audit Logs', icon: Eye, permission: 'model_prompts.view' },
       { href: '/admin/media', label: 'Media Catalogs', icon: Video, permission: 'media.view' },
       { href: '/admin/studio', label: 'Studio', icon: Building2, permission: 'studio.view' },
       { href: '/admin/model-order', label: 'Model Order', icon: ArrowUpDown, permission: 'models.view' },

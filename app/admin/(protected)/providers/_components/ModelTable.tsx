@@ -238,14 +238,6 @@ export function ModelTable({
                           policy v{m.policy.version}
                         </span>
                       )}
-                      {m.policy?.isActive && m.policy.recordPrompts && (
-                        <span
-                          className="text-[10px] font-mono px-1.5 py-0.5 rounded-full border bg-rose-500/15 text-rose-300 border-rose-500/35"
-                          title="All user prompts sent to this model are recorded for System Admin review"
-                        >
-                          recorded
-                        </span>
-                      )}
                       {(m.activeGrantCount ?? 0) > 0 && (
                         <span
                           className="text-[10px] font-mono px-1.5 py-0.5 rounded-full border bg-emerald-500/15 text-emerald-300 border-emerald-500/30"

@@ -16,7 +16,6 @@ import {
   Check,
   Clock,
   Copy,
-  Eye,
   FileCheck2,
   Lock,
   Search,
@@ -59,7 +58,6 @@ interface AllowedModel extends ModelAvailabilityFields {
   accessMode?: 'public' | 'restricted'
   accessStatus?: ModelAccessStatus
   requiresPolicy?: boolean
-  recordPrompts?: boolean
   policyVersion?: number | null
   policyTitle?: string | null
   requestUrl?: string | null
@@ -267,9 +265,6 @@ export default function ModelsPage() {
                     : selectedLockedModel.accessStatus === 'request_pending'
                       ? `Your request to use ${selectedLockedModel.code} has been submitted and is waiting for an administrator to review your identity verification.`
                       : `You must request access from an administrator through the link below and accept the usage policy to use ${selectedLockedModel.code}.`}
-                  {selectedLockedModel.recordPrompts
-                    ? ' All prompts and actions sent to this model are recorded for compliance auditing.'
-                    : ''}
                 </p>
                 <div className="pt-1 flex flex-wrap items-center gap-2.5">
                   <Link
@@ -348,15 +343,6 @@ export default function ModelsPage() {
                           {m.label}
                         </div>
                         <div className="flex items-center gap-1.5">
-                          {m.recordPrompts && (
-                            <span
-                              title="Prompts sent to this model are recorded for compliance review"
-                              className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] text-amber-400"
-                            >
-                              <Eye size={10} aria-hidden />
-                              Recorded
-                            </span>
-                          )}
                           {m.creditMultiplier !== 1 && (
                             <span className="shrink-0 rounded-full border border-[var(--hairline)] px-2 py-0.5 font-mono text-[10px] text-[var(--mute)]">
                               {m.creditMultiplier}×
@@ -495,12 +481,6 @@ export default function ModelsPage() {
                       </div>
 
                       <div className="mt-4 border-t border-[var(--hairline)] pt-3 space-y-2.5">
-                        {m.recordPrompts && (
-                          <div className="flex items-center gap-1.5 text-[11px] text-amber-400">
-                            <Eye size={12} aria-hidden />
-                            <span>Prompts are recorded when using this model</span>
-                          </div>
-                        )}
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-mono text-[10.5px] text-[var(--mute)]">
                             {m.policyTitle ? `${m.policyTitle} (v${m.policyVersion ?? 1})` : 'Policy required'}
