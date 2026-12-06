@@ -1,8 +1,12 @@
 import {
+  MAX_MODEL_FALLBACKS,
   MAX_MODEL_ROUTES,
   calculateSafeCreditsFromRoutes,
   computeRouteEconomics,
   duplicateUpstreamIds,
+  eligibleFallbackTargets,
+  fallbackParityWarnings,
+  fallbacksPayload,
   blankRoute,
   codeFromModelId,
   microCentsToUsdText,
@@ -13,6 +17,7 @@ import {
   routesPayload,
   routesUsingProvider,
   usdTextToMicroCents,
+  validateFallbacks,
   validateRoutes,
   validateTokenLimits,
 } from './modelRoutes'
@@ -506,5 +511,91 @@ describe('validateTokenLimits', () => {
       validateTokenLimits({ contextWindow: 128_000, maxInputTokens: null, maxOutputTokens: 100 })
         .maxOutputError,
     ).toMatch(/256 and 2M/i)
+  })
+})
+
+describe('Tier 3 model fallbacks', () => {
+  test('fallbacksPayload orders by priority and omits empty entries', () => {
+    const out = fallbacksPayload([
+      { id: 2, fallbackModelCode: ' model-b ', priority: 2, enabled: false },
+      { id: 1, fallbackModelCode: 'model-a', priority: 1, enabled: true },
+      { id: 3, fallbackModelCode: '   ', priority: 3, enabled: true },
+    ])
+    expect(out).toEqual([
+      { fallbackModelCode: 'model-a', enabled: true },
+      { fallbackModelCode: 'model-b', enabled: false },
+    ])
+  })
+
+  test('eligibleFallbackTargets filters out self, duplicates, restricted, and mandatory-policy models', () => {
+    const catalog = [
+      model({ code: 'primary' }),
+      model({ code: 'public-ok' }),
+      model({ code: 'already-picked' }),
+      model({ code: 'restricted-model', modelType: 'assignment', accessMode: 'restricted' }),
+      model({
+        code: 'policy-gated',
+        policy: {
+          id: 1,
+          slug: 'tos',
+          title: 'Terms',
+          riskLevel: 'uncensored',
+          version: 1,
+          isActive: true,
+          requiresAdminApproval: false,
+          requiresIdentityVerification: false,
+          requiresPolicyAcceptance: true,
+        },
+      }),
+    ]
+    const eligible = eligibleFallbackTargets('primary', catalog, new Set(['already-picked']))
+    expect(eligible.map((m) => m.code)).toEqual(['public-ok'])
+  })
+
+  test('validateFallbacks rejects self-reference, duplicates, and exceeding max cap', () => {
+    expect(
+      validateFallbacks('primary', [
+        { id: 0, fallbackModelCode: 'primary', priority: 1, enabled: true },
+      ]),
+    ).toMatch(/cannot fall back to itself/i)
+    expect(
+      validateFallbacks('primary', [
+        { id: 0, fallbackModelCode: 'b', priority: 1, enabled: true },
+        { id: 0, fallbackModelCode: 'b', priority: 2, enabled: true },
+      ]),
+    ).toMatch(/more than once/i)
+    expect(
+      validateFallbacks(
+        'primary',
+        Array.from({ length: MAX_MODEL_FALLBACKS + 1 }, (_, i) => ({
+          id: 0,
+          fallbackModelCode: `m-${i}`,
+          priority: i + 1,
+          enabled: true,
+        })),
+      ),
+    ).toMatch(/at most/i)
+    expect(
+      validateFallbacks('primary', [
+        { id: 0, fallbackModelCode: 'b', priority: 1, enabled: true },
+        { id: 0, fallbackModelCode: 'c', priority: 2, enabled: false },
+      ]),
+    ).toBeNull()
+  })
+
+  test('fallbackParityWarnings flags disabled targets and missing capabilities', () => {
+    const warnings = fallbackParityWarnings(
+      { supportsImage: true, supportsReasoning: true, supportsTools: true },
+      model({
+        code: 'b',
+        enabled: false,
+        supportsImage: false,
+        supportsReasoning: false,
+        supportsTools: true,
+      }),
+    )
+    expect(warnings).toHaveLength(2)
+    expect(warnings[0]).toMatch(/disabled/i)
+    expect(warnings[1]).toMatch(/image input, thinking/i)
   })
 })

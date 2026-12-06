@@ -2,7 +2,16 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { AlertTriangle, Layers, ScrollText, Sparkles, Trash2, Wallet, X } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  Layers,
+  ScrollText,
+  Sparkles,
+  Trash2,
+  Wallet,
+  X,
+} from 'lucide-react'
 import { useAdmin } from '../../../AdminProvider'
 import type { HostedModel, Provider, ProviderTestResult } from '../../../types'
 import { nameLeaksProvider } from '../../../providerName'
@@ -16,6 +25,7 @@ import {
   type MsgTone,
 } from './fields'
 import { TIER_BADGE_CLASS, type SubagentTier } from './ModelTable'
+import { FallbackListEditor } from './FallbackListEditor'
 import { RouteListEditor } from './RouteListEditor'
 import { useOverlayDismiss } from './useOverlayDismiss'
 import {
@@ -23,9 +33,11 @@ import {
   computeRouteEconomics,
   draftCode,
   duplicateUpstreamIds,
+  modelFallbacks,
   modelRoutes,
   primaryUpstreamId,
   resolveModelCreditPrice,
+  validateFallbacks,
   validateTokenLimits,
   type ModelDraft,
 } from '../../../modelRoutes'
@@ -45,6 +57,7 @@ export function ModelEditor({
   draft,
   enabled,
   providers,
+  allModels = [],
   busy,
   message,
   messageTone = 'ok',
@@ -63,6 +76,8 @@ export function ModelEditor({
   draft: ModelDraft
   enabled: boolean
   providers: Provider[]
+  /** Full hosted model catalog for selecting Tier 3 cross-model fallback targets. */
+  allModels?: HostedModel[]
   busy?: boolean
   message?: string
   messageTone?: MsgTone
@@ -183,6 +198,7 @@ export function ModelEditor({
     ? nameLeaksProvider(draft.label || code, primaryProvider.name)
     : false
   const tokenLimits = validateTokenLimits(draft)
+  const fallbackError = validateFallbacks(code, draft.fallbacks ?? [])
 
   return (
     <div
@@ -721,6 +737,33 @@ export function ModelEditor({
             </div>
           </section>
 
+          {/* --- Fallback Models (Tier 3) --- */}
+          <section className="space-y-3">
+            <SectionTitle
+              icon={<ArrowLeftRight className="w-4 h-4 text-violet-400" />}
+              title="Fallback models"
+              hint="Tried in order only if every provider route above fails with a provider-side error. Eligible public models without mandatory policies only."
+            />
+            {fallbackError && (
+              <div className="p-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-[11px] font-mono text-rose-300">
+                {fallbackError}
+              </div>
+            )}
+            <FallbackListEditor
+              sourceCode={code}
+              primary={{
+                supportsImage: draft.supportsImage,
+                supportsReasoning: draft.supportsReasoning,
+                supportsTools: draft.supportsTools,
+              }}
+              modelCredits={modelCredits}
+              fallbacks={draft.fallbacks ?? []}
+              allModels={allModels}
+              baselineCreditsPer1M={baselineCreditsPer1M}
+              onChange={(fallbacks) => onChange({ ...draft, fallbacks })}
+            />
+          </section>
+
           {/* --- User-facing error --- */}
           <section className="space-y-3">
             <SectionTitle
@@ -760,7 +803,7 @@ export function ModelEditor({
         <div className="sticky bottom-0 bg-[var(--bg2)]/95 backdrop-blur border-t border-white/10 px-6 py-4 flex items-center gap-3 flex-wrap">
           <button
             className="btn-primary text-xs py-2 px-4 disabled:opacity-50"
-            disabled={busy || Boolean(tokenLimits.error)}
+            disabled={busy || Boolean(tokenLimits.error) || Boolean(fallbackError)}
             onClick={onSave}
           >
             {busy ? 'Saving…' : mode === 'create' ? 'Add model & test' : 'Save changes'}
@@ -874,6 +917,7 @@ export function draftFromModel(
   const credits = resolveModelCreditPrice(m, baselineCreditsPer1M)
   return {
     routes: modelRoutes(m),
+    fallbacks: modelFallbacks(m),
     errorMessage: m.errorMessage ?? '',
     code: m.code,
     codeOverridden: true,
