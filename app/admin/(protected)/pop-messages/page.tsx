@@ -20,6 +20,7 @@ import {
   type PopMessageAudience,
   type PopMessageDetail,
   type PopMessageList,
+  type PopMessageProduct,
   type PopMessageRecipient,
   type PopMessageRow,
   type PopMessageTone,
@@ -31,11 +32,19 @@ const PAGE_SIZE = 20
 
 const TONES: readonly PopMessageTone[] = ['info', 'success', 'warning', 'danger']
 const AUDIENCES: readonly PopMessageAudience[] = ['anonymous', 'authenticated', 'selected']
+const PRODUCTS: readonly PopMessageProduct[] = ['web', 'cli', 'desktop', 'vscode']
 
 const AUDIENCE_LABELS: Record<PopMessageAudience, string> = {
   anonymous: 'Anonymous visitors',
   authenticated: 'All signed-in users',
   selected: 'Selected users',
+}
+
+const PRODUCT_LABELS: Record<PopMessageProduct, string> = {
+  web: 'Web',
+  cli: 'CLI',
+  desktop: 'Desktop',
+  vscode: 'VS Code',
 }
 
 /**
@@ -48,6 +57,7 @@ interface Draft {
   body: string
   tone: PopMessageTone
   audience: PopMessageAudience
+  products: PopMessageProduct[]
   ctaLabel: string
   ctaUrl: string
   imageUrl: string
@@ -62,6 +72,7 @@ const EMPTY_DRAFT: Draft = {
   body: '',
   tone: 'info',
   audience: 'anonymous',
+  products: [...PRODUCTS],
   ctaLabel: '',
   ctaUrl: '',
   imageUrl: '',
@@ -82,6 +93,7 @@ function bodyFromDraft(d: Draft, recipientIds: number[]) {
     body: d.body,
     tone: d.tone,
     audience: d.audience,
+    products: PRODUCTS.filter((p) => d.products.includes(p)),
     ctaLabel: d.ctaLabel.trim() || null,
     ctaUrl: d.ctaUrl.trim() || null,
     imageUrl: d.imageUrl.trim() || null,
@@ -102,6 +114,7 @@ function validateDraft(d: Draft, recipientIds: number[]): string | null {
   if (!d.body.trim()) return 'Body is required.'
   if (d.body.length > 4000) return 'Body must be 4000 characters or fewer.'
   if (d.title.length > 200) return 'Title must be 200 characters or fewer.'
+  if (d.products.length === 0) return 'Select at least one target product.'
 
   const label = d.ctaLabel.trim()
   const url = d.ctaUrl.trim()
@@ -142,12 +155,19 @@ function toLocalInput(iso: string | null): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+function asProducts(value: readonly string[] | undefined): PopMessageProduct[] {
+  if (!Array.isArray(value) || value.length === 0) return [...PRODUCTS]
+  const valid = PRODUCTS.filter((p) => value.includes(p))
+  return valid.length > 0 ? valid : [...PRODUCTS]
+}
+
 function draftFromRow(r: PopMessageRow): Draft {
   return {
     title: r.title ?? '',
     body: r.body,
     tone: asTone(r.tone),
     audience: asAudience(r.audience),
+    products: asProducts(r.products),
     ctaLabel: r.ctaLabel ?? '',
     ctaUrl: r.ctaUrl ?? '',
     imageUrl: r.imageUrl ?? '',
@@ -345,6 +365,7 @@ export default function PopMessagesPage() {
   const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
   const [audience, setAudience] = useState<'all' | PopMessageAudience>('all')
+  const [productFilter, setProductFilter] = useState<'all' | PopMessageProduct>('all')
   const [activeFilter, setActiveFilter] = useState<'all' | 'true' | 'false'>('all')
 
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
@@ -369,6 +390,7 @@ export default function PopMessagesPage() {
     qs.set('pageSize', String(PAGE_SIZE))
     if (query) qs.set('search', query)
     if (audience !== 'all') qs.set('audience', audience)
+    if (productFilter !== 'all') qs.set('product', productFilter)
     if (activeFilter !== 'all') qs.set('active', activeFilter)
 
     const res = await apiFetch(`/admin/pop-messages?${qs.toString()}`)
@@ -380,7 +402,7 @@ export default function PopMessagesPage() {
       flash('list', `Error: ${await errorText(res)}`)
     }
     setLoaded(true)
-  }, [apiFetch, page, query, audience, activeFilter, flash])
+  }, [apiFetch, page, query, audience, productFilter, activeFilter, flash])
 
   useEffect(() => {
     if (token) void load()
@@ -513,7 +535,7 @@ export default function PopMessagesPage() {
     <div className="space-y-6">
       <SectionHeader
         title="Pop Messages"
-        subtitle="A pop message is shown once per browser session on rayucode.com and in the dashboard. Multiple matching messages appear together in one modal with Back / Next."
+        subtitle="Announcements delivered across rayucode.com, CLI, Desktop app, and VS Code extension. Target all products or choose specific surfaces; Desktop, VS Code, and CLI each show a message once until dismissed."
       />
 
       {/* Create / edit form — one form, keyed by editingId */}
@@ -602,6 +624,50 @@ export default function PopMessagesPage() {
             </select>
           </Field>
 
+          <div className="md:col-span-2 lg:col-span-3">
+            <Field label="Target Products">
+              <div className="flex items-center gap-2 flex-wrap pt-1">
+                <button
+                  type="button"
+                  onClick={() => patchDraft({ products: [...PRODUCTS] })}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
+                    draft.products.length === PRODUCTS.length
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                      : 'bg-white/5 text-slate-400 border-white/10 hover:bg-white/10 hover:text-slate-200'
+                  }`}
+                >
+                  All products
+                </button>
+                {PRODUCTS.map((p) => {
+                  const checked = draft.products.includes(p)
+                  return (
+                    <label
+                      key={p}
+                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-mono border cursor-pointer transition-colors ${
+                        checked
+                          ? 'bg-emerald-500/10 text-slate-100 border-emerald-500/35'
+                          : 'bg-white/[0.03] text-slate-400 border-white/10 hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                        checked={checked}
+                        onChange={() => {
+                          const next = checked
+                            ? draft.products.filter((item) => item !== p)
+                            : PRODUCTS.filter((item) => draft.products.includes(item) || item === p)
+                          patchDraft({ products: next })
+                        }}
+                      />
+                      <span>{PRODUCT_LABELS[p]}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            </Field>
+          </div>
+
           {draft.audience === 'selected' && (
             <div className="md:col-span-2 lg:col-span-3">
               <RecipientPicker
@@ -686,7 +752,7 @@ export default function PopMessagesPage() {
         <div className="flex items-center gap-3 pt-2 flex-wrap">
           <button
             className="btn-primary inline-flex items-center gap-2 text-xs py-2 px-4"
-            disabled={saving || !draft.body.trim()}
+            disabled={saving || !draft.body.trim() || draft.products.length === 0}
             onClick={save}
           >
             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
@@ -760,7 +826,7 @@ export default function PopMessagesPage() {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[var(--border)]">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[var(--border)]">
           <Field label="Audience Filter">
             <select
               className="admin-select w-full text-xs font-mono"
@@ -774,6 +840,23 @@ export default function PopMessagesPage() {
               {AUDIENCES.map((a) => (
                 <option key={a} value={a}>
                   {AUDIENCE_LABELS[a]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Product Filter">
+            <select
+              className="admin-select w-full text-xs font-mono"
+              value={productFilter}
+              onChange={(e) => {
+                setPage(1)
+                setProductFilter(e.target.value as 'all' | PopMessageProduct)
+              }}
+            >
+              <option value="all">All products</option>
+              {PRODUCTS.map((p) => (
+                <option key={p} value={p}>
+                  {PRODUCT_LABELS[p]}
                 </option>
               ))}
             </select>
@@ -877,6 +960,22 @@ export default function PopMessagesPage() {
                           <Badge tone={r.audience === 'selected' ? 'info' : 'default'}>
                             {audienceLabel(r)}
                           </Badge>
+                          <div className="flex items-center gap-1 flex-wrap mt-1.5">
+                            {asProducts(r.products).length === PRODUCTS.length ? (
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
+                                All products
+                              </span>
+                            ) : (
+                              asProducts(r.products).map((p) => (
+                                <span
+                                  key={p}
+                                  className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300"
+                                >
+                                  {PRODUCT_LABELS[p]}
+                                </span>
+                              ))
+                            )}
+                          </div>
                           <div className="text-[10px] text-slate-500 font-mono mt-1">#{r.id}</div>
                         </td>
                         <td className="py-3 px-4">
