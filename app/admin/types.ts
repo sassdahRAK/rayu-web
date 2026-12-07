@@ -470,6 +470,9 @@ export interface LandingTestimonial {
 /** Who a pop message is shown to. */
 export type PopMessageAudience = 'anonymous' | 'authenticated' | 'selected'
 
+/** Product surfaces eligible to receive a pop message. */
+export type PopMessageProduct = 'web' | 'cli' | 'desktop' | 'vscode'
+
 /** Visual accent of the popup. */
 export type PopMessageTone = 'info' | 'success' | 'warning' | 'danger'
 
@@ -484,6 +487,7 @@ export interface PopMessageRow {
   body: string
   tone: PopMessageTone
   audience: PopMessageAudience
+  products: PopMessageProduct[]
   ctaLabel: string | null
   ctaUrl: string | null
   imageUrl: string | null

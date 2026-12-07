@@ -99,7 +99,7 @@ function parseItem(raw: unknown): PopMessageItem | null {
 async function requestActive(token: string | null): Promise<Response> {
   const headers: Record<string, string> = {}
   if (token) headers.Authorization = `Bearer ${token}`
-  return fetch(apiUrl('/pop-messages/active'), { cache: 'no-store', headers })
+  return fetch(apiUrl('/pop-messages/active?product=web'), { cache: 'no-store', headers })
 }
 
 async function fetchActive(token: string | null): Promise<PopMessageItem[]> {
