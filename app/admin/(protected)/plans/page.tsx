@@ -579,10 +579,14 @@ export default function PlansAndCreditsPage() {
                       ≈ {(selected.limits.creditsPerPeriod * tokensPerCredit).toLocaleString()} baseline tokens
                     </div>
                   )}
-                  {selected.code === 'free' && (
+                  {selected.code === 'free' ? (
                     <div className="text-[11px] font-mono text-slate-400 mt-1 leading-snug">
                       Given to every Free user each month and reset on renewal — unused credit
                       expires, exactly like a paid period. Leave empty for BYOK-only.
+                    </div>
+                  ) : (
+                    <div className="text-[11px] font-mono text-[var(--muted)] mt-1 leading-snug">
+                      Monthly allowance when Use All Credits mode is turned on (not divided by 4).
                     </div>
                   )}
                 </Field>
@@ -602,7 +606,7 @@ export default function PlansAndCreditsPage() {
                     }
                   />
                   <div className="text-[11px] font-mono text-[var(--muted)] mt-1">
-                    Credits released per week. Empty = no weekly window.
+                    Credits granted each 7-day week in default weekly mode (not capped by monthly total). Empty = no weekly window.
                   </div>
                 </Field>
 

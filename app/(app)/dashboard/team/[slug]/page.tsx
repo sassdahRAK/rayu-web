@@ -29,6 +29,7 @@ import {
   type TeamTopupQuote,
 } from '@/lib/team'
 import { isPacingEnforced } from '@/lib/billingApi'
+import { FullCreditsPreviewBreakdown } from '@/components/billing/PacingSwitch'
 import {
   normalizePlan,
   purchasableTeamTiers,
@@ -339,6 +340,8 @@ export default function TeamDetailPage() {
   // Soft-delete team: the typed slug is the confirmation, not a browser confirm().
   const [deleteOpen, setDeleteOpen] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState('')
+  // Confirmation dialog before turning team pacing OFF (locked until next renewal).
+  const [pacingConfirmOpen, setPacingConfirmOpen] = useState(false)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   // `?plan=<code>` set by a pricing-page team card. The buyer already has this
   // team, so the plan is bought HERE rather than by creating another team.
@@ -782,6 +785,21 @@ export default function TeamDetailPage() {
     personalEntitlements.plan?.code === 'free' &&
     personalEntitlements.topupBalance <= 0
   const teamPacingOn = isPacingEnforced(team?.limitMode)
+  const teamLockedUntil = team?.limitModeLockedUntil ?? null
+  const teamPacingLocked =
+    !teamPacingOn &&
+    teamLockedUntil != null &&
+    new Date(teamLockedUntil).getTime() > Date.now()
+  const teamLockDate = teamPacingLocked
+    ? new Date(teamLockedUntil).toISOString().slice(0, 10)
+    : null
+  const teamRenewalIso =
+    team?.pacingPreview?.lockedUntil ??
+    team?.subscription?.currentPeriodEnd ??
+    teamLockedUntil
+  const teamRenewalDate = teamRenewalIso
+    ? new Date(teamRenewalIso).toISOString().slice(0, 10)
+    : null
   const pool = team?.creditPool ?? null
   const split = allowanceSplit(pool)
   const activeMembers = (team?.members ?? []).filter((m) => m.status === 'active')
@@ -951,18 +969,19 @@ export default function TeamDetailPage() {
                   <div className={sectionTitle}>Credit pacing</div>
                   <p className="mt-2 max-w-2xl text-[13px] leading-[1.5] text-[var(--body)]">
                     {teamPacingOn
-                      ? `Each member gets roughly ${
+                      ? `Weekly pacing is on. Each member gets up to ${
                           pacing.session?.toLocaleString() ?? 'None'
                         } credits per session and ${
                           pacing.weekly?.toLocaleString() ?? 'None'
-                        } a week. Reaching either pauses that member until it resets.`
-                      : 'Pacing is off. Every member can spend their share of the credits at once, with no session or weekly limit.'}
+                        } credits every 7-day week. Reaching either pauses that member until it resets.`
+                      : 'Use all credits mode is on. Every member can draw from the remaining monthly team pool with no session or weekly limits.'}
                   </p>
                   <p className="mt-1.5 hidden max-w-2xl text-[12px] leading-[1.45] text-[var(--mute)] sm:block">
-                    {/* Stated because it is the reasonable misreading, and because
-                        the shared credits are what actually limit the team. */}
-                    This only changes how fast a member can spend. The team&apos;s shared credits are
-                    unchanged, and they are still the hard limit.
+                    {teamPacingOn
+                      ? 'Weekly mode resets every 7 days from the team billing start date. Turning pacing off moves the team onto its remaining monthly credits until renewal.'
+                      : teamLockDate
+                        ? `Weekly pacing is locked off until the team's next renewal on ${teamLockDate}.`
+                        : 'Weekly pacing will resume automatically on the next renewal.'}
                   </p>
                 </div>
                 <label className="flex shrink-0 cursor-pointer items-center gap-2.5">
@@ -971,31 +990,78 @@ export default function TeamDetailPage() {
                     role="switch"
                     aria-label="Turn off credit pacing for the team"
                     className="h-4 w-4 cursor-pointer accent-[var(--primary)] disabled:opacity-50"
-                    // Checked means "no pacing", i.e. NOT gated. Inverted here so the
-                    // control's own semantics stay obvious, like the personal switch.
                     checked={!teamPacingOn}
-                    disabled={busy}
-                    onChange={(e) =>
+                    disabled={busy || teamPacingLocked}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setPacingConfirmOpen(true)
+                        return
+                      }
                       void act(
                         `/organizations/${slug}/limit-mode`,
                         {
                           method: 'PUT',
-                          body: JSON.stringify({
-                            mode: e.target.checked ? 'full_credits' : 'gated',
-                          }),
+                          body: JSON.stringify({ mode: 'gated' }),
                         },
-                        e.target.checked
-                          ? 'Credit pacing is off for the team.'
-                          : 'Credit pacing is on for the team.',
+                        'Credit pacing is on for the team.',
                       )
-                    }
+                    }}
                   />
-                  <span className="text-[13px] text-[var(--body)]">No pacing</span>
+                  <span className="text-[13px] text-[var(--body)]">
+                    {teamLockDate ? `Locked until ${teamLockDate}` : 'Use all credits'}
+                  </span>
                 </label>
               </div>
               <p className="mt-3 hidden text-[12px] leading-[1.45] text-[var(--mute)] sm:block">
                 Members cannot change this themselves. Only a team admin can.
               </p>
+
+              <Dialog
+                open={pacingConfirmOpen}
+                onClose={() => !busy && setPacingConfirmOpen(false)}
+                title="Switch team to Use all credits?"
+                footer={
+                  <>
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => setPacingConfirmOpen(false)}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      disabled={busy}
+                      onClick={async () => {
+                        setPacingConfirmOpen(false)
+                        await act(
+                          `/organizations/${slug}/limit-mode`,
+                          {
+                            method: 'PUT',
+                            body: JSON.stringify({ mode: 'full_credits' }),
+                          },
+                          'Use all credits mode is on for the team.',
+                        )
+                      }}
+                    >
+                      {busy ? 'Saving…' : 'Yes, use all credits'}
+                    </Button>
+                  </>
+                }
+              >
+                <p className="m-0 text-[13px] leading-[1.5] text-[var(--mute)]">
+                  Session and weekly limits will stop applying for all members, and the team
+                  will spend its remaining monthly credits calculated from elapsed billing
+                  weeks and current week usage.
+                </p>
+                {team?.pacingPreview && (
+                  <FullCreditsPreviewBreakdown preview={team.pacingPreview} scope="team" />
+                )}
+                <p className="m-0 mt-3 text-[13px] leading-[1.5] text-[var(--warn)]">
+                  Warning: you cannot switch the team back to weekly pacing until the next
+                  renewal{teamRenewalDate ? ` (${teamRenewalDate})` : ''}. Renewing or
+                  changing the team plan resets this immediately.
+                </p>
+              </Dialog>
             </div>
           )}
 

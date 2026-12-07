@@ -23,6 +23,25 @@ import { cachedJson } from './clientReadCache'
 // Wire types — these mirror the backend responses field for field.
 // ---------------------------------------------------------------------------
 
+export interface FullCreditsSwitchPreview {
+  /** Current 1-based 7-day week within the billing period (1..4). */
+  weekNumber: number
+  /** Completed weeks deducted at `weeklyCap` each (0..3). */
+  pastWeeks: number
+  /** Full monthly plan allowance (whole credits). */
+  totalMonthly: number
+  /** Admin-configured weekly pacing cap (whole credits). */
+  weeklyCap: number
+  /** Credits already consumed in the current 7-day week (whole credits). */
+  currentWeekUsed: number
+  /** Remaining credits in the current 7-day week. */
+  currentWeekRemaining: number
+  /** Monthly credits remaining if switched to `full_credits` right now. */
+  remainingMonthlyIfSwitched: number
+  /** Renewal date (ISO string) until which switching back to weekly mode is locked. */
+  lockedUntil: string | null
+}
+
 export interface BillingOverview {
   subscription: {
     id: number | null
@@ -107,6 +126,9 @@ export interface BillingOverview {
     /** The same window as the credits it releases — what the gateway enforces. */
     creditsPer5h: number | null
     sessionWindowMinutes: number
+    weekNumber?: number
+    weekResetAt?: string | null
+    fullCreditsPreview?: FullCreditsSwitchPreview | null
   }
 }
 
