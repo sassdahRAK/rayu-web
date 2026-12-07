@@ -1,4 +1,4 @@
-import type { HostedModel, HostedModelRoute, Provider } from './types'
+import type { HostedModel, HostedModelFallback, HostedModelRoute, Provider } from './types'
 
 /**
  * Pure model/route helpers shared by the providers page, the cross-provider
@@ -10,6 +10,9 @@ import type { HostedModel, HostedModelRoute, Provider } from './types'
 
 /** A model may have at most this many routes (mirrors the backend limit). */
 export const MAX_MODEL_ROUTES = 8
+
+/** A model may have at most this many Tier 3 fallback models (mirrors the backend limit). */
+export const MAX_MODEL_FALLBACKS = 5
 
 /** The reference agentic turn used by the backend/gateway pricing reconciliation surface. */
 export const REF_FRESH_TOKENS = 20_000
@@ -27,6 +30,7 @@ export interface ModelCreditPrice {
 
 export interface ModelDraft extends ModelCreditPrice {
   routes: HostedModelRoute[]
+  fallbacks: HostedModelFallback[]
   errorMessage: string
   code: string
   codeOverridden: boolean
@@ -67,6 +71,7 @@ export function blankRoute(providerId: number): HostedModelRoute {
 export function blankModel(p?: Provider): ModelDraft {
   return {
     routes: p ? [blankRoute(p.id)] : [],
+    fallbacks: [],
     errorMessage: '',
     code: '',
     codeOverridden: false,
@@ -281,6 +286,93 @@ export function validateRoutes(
   }
   if (modelEnabled && !routes.some((r) => r.enabled)) {
     return 'An enabled model needs at least one enabled route.'
+  }
+  return null
+}
+
+/** Fallback models ordered by priority ascending (tie-broken by id). */
+export function orderedFallbacks(fallbacks: HostedModelFallback[]): HostedModelFallback[] {
+  return [...fallbacks].sort((a, b) => a.priority - b.priority || a.id - b.id)
+}
+
+/** Editor view of a model's Tier 3 fallbacks. */
+export function modelFallbacks(m: HostedModel): HostedModelFallback[] {
+  if (!m.fallbacks || m.fallbacks.length === 0) return []
+  return orderedFallbacks(m.fallbacks)
+}
+
+/** Declarative fallback list sent on POST/PATCH /admin/models (array order is priority). */
+export function fallbacksPayload(fallbacks: HostedModelFallback[]) {
+  return orderedFallbacks(fallbacks)
+    .map((f) => ({
+      fallbackModelCode: f.fallbackModelCode.trim(),
+      enabled: f.enabled !== false,
+    }))
+    .filter((f) => f.fallbackModelCode.length > 0)
+}
+
+/** Whether `m` is eligible as a Tier 3 fallback target (public, no mandatory policy). */
+export function isEligibleFallbackModel(m: HostedModel): boolean {
+  if (m.modelType === 'assignment' || m.accessMode === 'restricted') return false
+  if (m.policy?.isActive && m.policy?.requiresPolicyAcceptance) return false
+  return true
+}
+
+/** Eligible fallback targets for `sourceCode`, excluding self and already-selected targets. */
+export function eligibleFallbackTargets(
+  sourceCode: string,
+  allModels: HostedModel[],
+  excludeCodes: Set<string>,
+): HostedModel[] {
+  const self = sourceCode.trim().toLowerCase()
+  const excluded = new Set(Array.from(excludeCodes, (c) => c.trim().toLowerCase()))
+  return allModels.filter((m) => {
+    const code = m.code.trim().toLowerCase()
+    return code !== self && !excluded.has(code) && isEligibleFallbackModel(m)
+  })
+}
+
+/** Capability parity and enablement hints shown inline next to a configured fallback. */
+export function fallbackParityWarnings(
+  primary: Pick<ModelDraft, 'supportsImage' | 'supportsReasoning' | 'supportsTools'>,
+  target:
+    | Pick<HostedModel, 'enabled' | 'supportsImage' | 'supportsReasoning' | 'supportsTools'>
+    | undefined,
+): string[] {
+  if (!target) return []
+  const warnings: string[] = []
+  if (!target.enabled) {
+    warnings.push('Target model is currently disabled — skipped until enabled.')
+  }
+  const missing: string[] = []
+  if (primary.supportsImage && !target.supportsImage) missing.push('image input')
+  if (primary.supportsTools && !target.supportsTools) missing.push('tools')
+  if (primary.supportsReasoning && !target.supportsReasoning) missing.push('thinking')
+  if (missing.length > 0) {
+    warnings.push(
+      `Lacks ${missing.join(', ')} — requests using ${missing.length === 1 ? 'that capability' : 'those capabilities'} will skip this fallback.`,
+    )
+  }
+  return warnings
+}
+
+/** Mirrors backend fallback validation so the editor fails fast before saving. */
+export function validateFallbacks(
+  sourceCode: string,
+  fallbacks: HostedModelFallback[],
+): string | null {
+  if (fallbacks.length > MAX_MODEL_FALLBACKS) {
+    return `A model supports at most ${MAX_MODEL_FALLBACKS} fallback models.`
+  }
+  const self = sourceCode.trim().toLowerCase()
+  const seen = new Set<string>()
+  for (const f of fallbacks) {
+    const raw = f.fallbackModelCode.trim()
+    if (!raw) return 'Choose a target model for every fallback row.'
+    const norm = raw.toLowerCase()
+    if (self && norm === self) return 'A model cannot fall back to itself.'
+    if (seen.has(norm)) return `Fallback model "${raw}" is listed more than once.`
+    seen.add(norm)
   }
   return null
 }

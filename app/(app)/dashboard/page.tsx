@@ -625,9 +625,11 @@ export default function DashboardOverviewPage() {
           the plan sets no window. */}
       <PacingSwitch
         token={token}
-        limitMode={ent?.pacing?.limitMode ?? usage?.limitMode}
-        lockedUntil={ent?.pacing?.limitModeLockedUntil ?? null}
+        limitMode={overview?.limitMode ?? ent?.pacing?.limitMode ?? usage?.limitMode}
+        lockedUntil={overview?.limitModeLockedUntil ?? ent?.pacing?.limitModeLockedUntil ?? null}
+        periodEnd={periodEnd}
         canDisable={ent?.pacing?.canDisable}
+        preview={overview?.pacing?.fullCreditsPreview ?? null}
         windows={{
           creditsPerWeek: usage?.creditsPerWeek,
           weekUsedCredits: usage?.weekUsedCredits,

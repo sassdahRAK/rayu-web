@@ -6,7 +6,7 @@
 // Billing figures are the last place you want to discover a display bug from a
 // user's screenshot.
 
-import type { LimitMode } from './billingApi'
+import type { FullCreditsSwitchPreview, LimitMode } from './billingApi'
 import type { Plan } from './plans'
 
 export type OrgRole = 'admin' | 'member'
@@ -90,6 +90,10 @@ export interface Team {
    * gateway's own fail-safe direction.
    */
   limitMode?: TeamLimitMode | null
+  /** Renewal date until which switching back to weekly pacing is locked. */
+  limitModeLockedUntil?: string | null
+  /** Live preview of remaining monthly credits if switched to `full_credits`. */
+  pacingPreview?: FullCreditsSwitchPreview | null
 }
 
 export interface TeamMember {

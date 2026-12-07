@@ -163,6 +163,9 @@ export function ModelTable({
           {models.map((m) => {
             const routes = modelRoutes(m)
             const fallbacks = Math.max(0, routes.filter((r) => r.enabled).length - 1)
+            const enabledModelFallbacks = (m.fallbacks ?? []).filter(
+              (f) => f.enabled && f.fallbackModelEnabled !== false,
+            )
             const b = busy[`model:${m.code}`]
             const test = tests?.[`model:${m.code}`]
             const isOpen = !!expanded[m.code]
@@ -270,6 +273,14 @@ export function ModelTable({
                         {routes.length} {routes.length === 1 ? 'provider' : 'providers'} ·{' '}
                         {fallbacks > 0 ? `${fallbacks} fallback${fallbacks > 1 ? 's' : ''}` : 'no fallback'}
                       </span>
+                      {enabledModelFallbacks.length > 0 && (
+                        <span
+                          className="text-[10px] font-mono px-1.5 py-0.2 rounded-full border bg-violet-500/15 text-violet-300 border-violet-500/30"
+                          title={`Model fallbacks: ${enabledModelFallbacks.map((f) => f.fallbackModelCode).join(' → ')}`}
+                        >
+                          +{enabledModelFallbacks.length} model{enabledModelFallbacks.length === 1 ? '' : 's'}
+                        </span>
+                      )}
                       <button
                         type="button"
                         onClick={(e) => toggleExpand(m.code, e)}

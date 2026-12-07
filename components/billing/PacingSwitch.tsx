@@ -55,7 +55,64 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { AlertCircle, Gauge, Loader2, Zap } from 'lucide-react'
-import { billingApi, isPacingEnforced, type LimitMode } from '@/lib/billingApi'
+import {
+  billingApi,
+  isPacingEnforced,
+  type FullCreditsSwitchPreview,
+  type LimitMode,
+} from '@/lib/billingApi'
+
+/**
+ * Shared breakdown panel rendered inside BOTH the personal (`PacingSwitch`) and
+ * team (`team/[slug]`) confirmation dialogs before switching to `full_credits`.
+ * One component so the formula explanation and formatting never drift.
+ */
+export function FullCreditsPreviewBreakdown({
+  preview,
+  scope = 'personal',
+}: {
+  preview: FullCreditsSwitchPreview
+  scope?: 'personal' | 'team'
+}) {
+  const pastDeduction = preview.pastWeeks * preview.weeklyCap
+  return (
+    <div className="mt-3 space-y-1.5 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] p-3 font-mono text-[11.5px] tabular-nums text-[var(--body)]">
+      <div className="flex items-baseline justify-between gap-3 text-[var(--mute)]">
+        <span>Current billing week</span>
+        <span>Week {preview.weekNumber} of 4</span>
+      </div>
+      <div className="flex items-baseline justify-between gap-3">
+        <span>{scope === 'team' ? 'Monthly team pool' : 'Monthly plan allowance'}</span>
+        <span>{preview.totalMonthly.toLocaleString()} cr</span>
+      </div>
+      {preview.pastWeeks > 0 && (
+        <div className="flex items-baseline justify-between gap-3 text-[var(--mute)]">
+          <span>
+            Past {preview.pastWeeks} week{preview.pastWeeks === 1 ? '' : 's'} ({preview.pastWeeks} ×{' '}
+            {preview.weeklyCap.toLocaleString()})
+          </span>
+          <span>−{pastDeduction.toLocaleString()} cr</span>
+        </div>
+      )}
+      <div className="flex items-baseline justify-between gap-3 text-[var(--mute)]">
+        <span>Used this week</span>
+        <span>−{preview.currentWeekUsed.toLocaleString()} cr</span>
+      </div>
+      <div className="flex items-baseline justify-between gap-3 border-t border-[var(--hairline)] pt-1.5 font-semibold text-[var(--ink-strong)]">
+        <span>Remaining if you switch now</span>
+        <span
+          className={
+            preview.remainingMonthlyIfSwitched <= 0
+              ? 'text-[var(--danger)]'
+              : 'text-[var(--primary-text)]'
+          }
+        >
+          {preview.remainingMonthlyIfSwitched.toLocaleString()} cr
+        </span>
+      </div>
+    </div>
+  )
+}
 
 export interface PacingWindows {
   creditsPerWeek?: number | null
@@ -124,35 +181,21 @@ export default function PacingSwitch({
   token,
   limitMode,
   lockedUntil,
+  periodEnd,
   canDisable,
   windows,
+  preview,
   onChanged,
 }: {
   token: string | null
-  /**
-   * The account's current mode, from the BACKEND, the service that owns
-   * `users.limit_mode`. (The gateway's `/v1/credits` reports its own cached
-   * copy, which is what paces requests. Reading the mode here and the lock
-   * below from one response keeps the switch's state internally consistent.)
-   */
   limitMode: LimitMode | null | undefined
-  /**
-   * ISO instant before which pacing cannot be re-enabled, or `null`. Enforced
-   * by `PUT /billing/limit-mode`. Read here so the control is disabled with a
-   * date instead of letting the user toggle it into a 400.
-   */
   lockedUntil: string | null
-  /**
-   * Whether this account may switch pacing off at all, from
-   * `GET /me/entitlements` (`pacing.canDisable`). Free is `false`: it has no
-   * hosted credits to pace, so the switch explains what it needs instead of
-   * writing. The write path refuses the same call, so this only decides what to
-   * render, never whether the rule holds.
-   *
-   * `undefined` (an older backend) keeps the previous behaviour.
-   */
+  /** Subscription renewal date (`periodEnd`), shown in the lock warning before switching. */
+  periodEnd?: string | null
   canDisable?: boolean
   windows: PacingWindows
+  /** Live server-computed preview of remaining monthly credits if switched to `full_credits`. */
+  preview?: FullCreditsSwitchPreview | null
   /** Called after a successful write, so the page can refetch live counters. */
   onChanged: () => void | Promise<void>
 }) {
@@ -172,6 +215,8 @@ export default function PacingSwitch({
   // The lock only bites in the direction it was set: it stops a switch BACK ON.
   const locked = !gated && lockedUntil != null && new Date(lockedUntil).getTime() > Date.now()
   const lockDate = locked ? new Date(lockedUntil).toISOString().slice(0, 10) : null
+  const renewalIso = preview?.lockedUntil ?? periodEnd ?? lockedUntil
+  const renewalDate = renewalIso ? new Date(renewalIso).toISOString().slice(0, 10) : null
 
   async function apply(next: boolean) {
     if (!token) return
@@ -309,26 +354,22 @@ export default function PacingSwitch({
         {blocked
           ? 'Free uses your own API keys, so there are no monthly credits to pace. Turning pacing off comes with Basic and higher.'
           : gated
-            ? `Your credits are released over time.${
+            ? `Weekly pacing is on.${
                 perSession != null
-                  ? ` About ${perSession.toLocaleString()} every ${sessionHours}h.`
+                  ? ` Up to ${perSession.toLocaleString()} credits every ${sessionHours}h.`
                   : ''
-              }${perWeek != null ? ` ${perWeek.toLocaleString()} a week.` : ''} Reaching either limit pauses new requests until it resets.`
-            : 'Pacing is off. All your monthly credits are available at once, with no session or weekly window.'}
+              }${perWeek != null ? ` ${perWeek.toLocaleString()} credits every 7-day week.` : ''} Reaching either limit pauses new requests until it resets.`
+            : 'Use all credits mode is on. Your remaining monthly allowance is available at once with no session or weekly limits.'}
       </p>
       {paced && (
         <p className="m-0 mt-1 hidden max-w-2xl text-[12px] leading-[1.45] text-[var(--mute)] sm:block">
-          {/* Stated explicitly because it is the reasonable misreading. */}
-          Same total credits either way. This only changes how fast you can spend
-          them.
+          {gated
+            ? 'Weekly mode resets every 7 days from your billing start date. Switching to Use all credits moves you onto your remaining monthly credits until renewal.'
+            : 'Weekly and session pacing will resume automatically on your next renewal.'}
         </p>
       )}
 
-      {/* The confirmation. Switching pacing off is one-way until the weekly
-          reset, because the gateway's window counters keep running while it is
-          off, so re-enabling it mid-week would re-gate the user against usage
-          they were told to ignore. Saying so BEFORE the switch is the whole
-          point; afterwards would be too late. */}
+      {/* Confirmation dialog before switching to full_credits (one-way until next renewal). */}
       {confirming && (
         <div
           role="dialog"
@@ -343,17 +384,19 @@ export default function PacingSwitch({
                 id="pacing-confirm-title"
                 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]"
               >
-                Use all credits at once?
+                Switch to Use all credits?
               </h3>
             </div>
             <p className="m-0 mt-2 text-[13px] leading-[1.5] text-[var(--mute)]">
-              Your session and weekly limits stop applying, so you can spend your whole
-              total without waiting. Your credits do not change.
+              Your 5-hour session and weekly limits will stop applying, and your account
+              will use your remaining monthly credits calculated from your elapsed billing
+              weeks and current week usage.
             </p>
+            {preview && <FullCreditsPreviewBreakdown preview={preview} scope="personal" />}
             <p className="m-0 mt-3 text-[13px] leading-[1.5] text-[var(--warn)]">
-              This cannot be undone until the next weekly reset
-              {lockDate ? ` (${lockDate})` : ''}. Buying a new plan lifts it
-              immediately.
+              Warning: you cannot switch back to weekly pacing until your next renewal
+              {renewalDate ? ` (${renewalDate})` : ''}. Buying or renewing a plan resets
+              this immediately.
             </p>
             {error && (
               <p className="m-0 mt-3 font-mono text-[11px] text-[var(--danger)]">{error}</p>
@@ -449,24 +492,25 @@ export default function PacingSwitch({
         )}
         {perWeek != null && (
           <WindowBar
-            label="This week"
+            label={
+              preview?.weekNumber
+                ? `This week (Week ${preview.weekNumber} of 4)`
+                : 'This week'
+            }
             used={windows.weekUsedCredits ?? 0}
             cap={perWeek}
             resetSeconds={windows.weekResetSeconds}
-            windowLabel="Monday"
+            windowLabel="next week"
           />
         )}
       </div>
 
       {!gated && (
         <p className="m-0 mt-4 text-[12px] leading-[1.45] text-[var(--mute)]">
-          {/* The counters above keep counting while pacing is off, so say it. This
-              is also WHY switching back is locked: re-enabling pacing would
-              re-gate the user against usage they were told to ignore. */}
-          These bars keep counting while pacing is off
+          Weekly pacing is locked off
           {lockDate
-            ? `, and pacing cannot be switched back on until the weekly reset on ${lockDate}.`
-            : '. Switching it back on does not reset them.'}
+            ? ` until your next renewal on ${lockDate}.`
+            : ' until your next renewal.'}
         </p>
       )}
     </div>

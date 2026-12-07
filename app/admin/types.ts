@@ -1374,6 +1374,31 @@ export interface HostedModelRoute {
   enabled: boolean
 }
 
+export interface HostedModelFallback {
+  id: number
+  hostedModelId?: number
+  fallbackModelId?: number
+  fallbackModelCode: string
+  fallbackModelLabel?: string | null
+  fallbackModelEnabled?: boolean
+  fallbackModelCapabilities?: {
+    supportsImage: boolean
+    supportsTools: boolean
+    supportsReasoning: boolean
+    contextWindow: number | null
+    maxInputTokens: number | null
+    maxOutputTokens: number | null
+  } | null
+  fallbackModelCredits?: {
+    inputCreditsPer1M: number
+    outputCreditsPer1M: number
+    cacheReadCreditsPer1M: number
+  } | null
+  /** 1 = first fallback tried after all primary routes fail. */
+  priority: number
+  enabled: boolean
+}
+
 export interface HostedModel {
   id: number
   code: string
@@ -1455,6 +1480,11 @@ export interface HostedModel {
    * synthesized from the legacy providerId/upstreamModelId/cost fields for display.
    */
   routes?: HostedModelRoute[]
+  /**
+   * Ordered Tier 3 fallback models tried 1-hop non-transitively after all routes of
+   * this model fail with provider-side errors.
+   */
+  fallbacks?: HostedModelFallback[]
   /**
    * Plain text shown in the CLI and VS Code when every route fails. Null (or
    * absent) keeps the default message.

@@ -338,6 +338,7 @@ export default function ModelsPage() {
           draft={editDraft}
           enabled={editEnabled}
           providers={llmProviders.length > 0 ? llmProviders : providers}
+          allModels={models}
           creditsPerDollar={settings?.creditsPerDollar ?? 0}
           baselineCreditsPer1M={settings?.baselineCreditsPer1M ?? 1000}
           busy={busy[`model:${editModel.code}`]}

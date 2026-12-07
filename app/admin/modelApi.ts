@@ -1,4 +1,10 @@
-import { draftCode, primaryUpstreamId, routesPayload, type ModelDraft } from './modelRoutes'
+import {
+  draftCode,
+  fallbacksPayload,
+  primaryUpstreamId,
+  routesPayload,
+  type ModelDraft,
+} from './modelRoutes'
 
 /**
  * The model write requests, in one place. The providers page, the models page and
@@ -26,6 +32,7 @@ function body(input: ModelPayloadInput) {
     label: draft.label.trim() || primaryUpstreamId(draft.routes).trim(),
     description: draft.description.trim() || null,
     routes: routesPayload(draft.routes),
+    fallbacks: fallbacksPayload(draft.fallbacks ?? []),
     errorMessage: errorMessage || null,
     contextWindow: draft.contextWindow,
     maxInputTokens: draft.maxInputTokens,
