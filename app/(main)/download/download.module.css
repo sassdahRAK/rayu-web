@@ -82,30 +82,18 @@
 
 /* ── Dark command bar ────────────────────────────────────── */
 .cmdBar{
-  display:flex;align-items:center;gap:10px;
-  margin-top:20px;padding:8px;
-  border-radius:12px;
-  background:var(--term-bg);color:var(--term-fg);
-  min-height:56px;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;
+  margin-top:20px;padding:12px 16px 16px;border-radius:12px;
+  background:var(--term-bg);color:var(--term-fg)
 }
-.installBtn{
-  flex:none;height:40px;padding:0 18px;border-radius:8px;
-  background:rgba(255,255,255,.12);color:#fff;
-  font:600 13.5px/1 var(--sans);
-  transition:background-color .15s var(--ease),color .15s var(--ease);
-}
-.installBtn:hover{background:rgba(255,255,255,.2)}
-.installBtn[data-copied="true"]{background:var(--term-g);color:var(--term-bg)}
-.cmdText{flex:1;min-width:0;padding:0 4px;font:400 13px/1.5 var(--mono);color:var(--term-fg);overflow-wrap:anywhere}
-.cmdCopyBtn{
-  flex:none;width:36px;height:36px;border-radius:8px;
-  display:grid;place-items:center;
-  color:var(--term-fg);opacity:.8;
-  transition:background-color .15s var(--ease),opacity .15s var(--ease);
-}
-.cmdCopyBtn:hover{background:rgba(255,255,255,.1);opacity:1}
-.cmdHint{margin-top:8px;font:400 12.5px/1.5 var(--mono);color:var(--muted)}
-
+.commandLabel{font:600 14px/1.4 var(--sans);color:var(--term-fg)}
+.cmdText{grid-column:1/-1;min-width:0;font:400 14px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+.cmdBar .cmdCopyBtn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 12px;border:1px solid currentColor;border-radius:8px;color:var(--term-fg);font:500 14px/1 var(--sans)}
+.cmdBar .cmdCopyBtn:hover{background:rgba(255,255,255,.12)}
+.cmdHint,.page .note{font:400 15px/1.6 var(--sans);color:var(--body);max-width:68ch}
+.cmdHint{margin-top:12px}
+.page .guideBtn{color:var(--primary-text);font-weight:500;text-decoration:underline;text-underline-offset:3px}
+.card .cardSub,.osPicker .osLabel{font-family:var(--sans)}
 /* ── Product body ────────────────────────────────────────── */
 .note{margin-top:12px;font-size:13px;line-height:1.55;color:var(--body)}
 .note a{text-decoration:underline;text-underline-offset:2px;color:var(--ink)}
@@ -222,25 +210,13 @@
 .foot code{font-size:12.5px;background:var(--canvas-soft);padding:1px 5px;border-radius:5px;border:1px solid var(--hairline-soft)}
 
 /* ── Responsive ───────────────────────────────────────────── */
-/* The rail turns horizontal here, and icon-only: four square targets sharing the
-   width (1fr each), so nothing scrolls sideways and the last product is always
-   reachable. No `overflow` override is needed — the columns divide the track
-   exactly, and leaving overflow visible keeps focus rings unclipped.
-
-   `.railLabel` is visually hidden (clip-path, not display:none) so it stays in
-   the accessibility tree, and the button also carries `aria-label` (page.tsx):
-   the panel is `aria-labelledby` the selected tab and would otherwise announce
-   nothing. `.railIcon` is centred on its own, which is why the glyph reads at
-   20px. */
 @media (max-width:900px){
   .installer{grid-template-columns:1fr}
   .rail{grid-auto-flow:column;grid-auto-columns:1fr;padding:4px;gap:2px;margin-bottom:12px}
   .railItem{justify-content:center;padding:10px 0;min-height:44px;white-space:nowrap}
   .railChevron{display:none}
-  .railLabel{
-    position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;
-    overflow:hidden;clip-path:inset(50%);white-space:nowrap;
-  }
+  .railLabel{font-size:13px;flex:none}
+  .railItem{flex-direction:column;gap:5px}
   .railIcon svg{width:20px;height:20px}
   .next{grid-template-columns:1fr}
 }
@@ -277,11 +253,14 @@
   .pageHead{order:-1}
   .card{padding:16px;margin-top:16px}
   .cardControls{width:100%;justify-content:space-between}
-  .cmdBar{flex-wrap:wrap}
-  .cmdText{order:3;flex-basis:100%;padding:4px 6px 2px}
-  .page :global(.cmd){font-size:12px}
-  .page :global(.cmd) > span:first-child{text-overflow:clip}
-  .osPicker button{padding:0 8px}
+  .cardControls{justify-content:flex-start}
+  .osPicker{flex-wrap:wrap;max-width:100%}
+  .osPicker button{min-height:44px;padding:0 7px}
+  .cmdBar{padding:8px 12px 14px}
+  .cmdText{font-size:13.5px}
+  .page :global(.cmd){height:auto;min-height:44px;font-size:13px}
+  .page :global(.cmd) > span:first-child{white-space:normal;overflow-wrap:anywhere}
+
 }
 
 @media (prefers-reduced-motion:reduce){

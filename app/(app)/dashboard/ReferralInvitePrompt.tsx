@@ -135,7 +135,7 @@ export default function ReferralInvitePrompt({
           <button
             type="button"
             onClick={onClose}
-            className="h-9 flex-1 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+            className="h-9 flex-1 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
           >
             Continue
           </button>

@@ -546,7 +546,7 @@ export function ForecastTab({
                 key={key}
                 className={`rounded-xl p-4 border space-y-2 ${
                   highlight
-                    ? 'border-[rgba(0,255,136,0.4)] bg-[rgba(0,255,136,0.05)]'
+                    ? 'border-[rgba(137,94,246,0.4)] bg-[rgba(137,94,246,0.05)]'
                     : 'border-[var(--border)] bg-[var(--bg3)]'
                 }`}
               >
@@ -567,7 +567,7 @@ export function ForecastTab({
                 {sc.grossMarginUsd !== null && (
                   <div
                     className={`text-xs font-mono font-semibold ${
-                      sc.grossMarginUsd >= 0 ? 'text-[#5fd19c]' : 'text-rose-300'
+                      sc.grossMarginUsd >= 0 ? 'text-[#bda2ff]' : 'text-rose-300'
                     }`}
                   >
                     Est. Gross Profit: {sc.grossMarginUsd >= 0 ? '+' : ''}
@@ -858,7 +858,7 @@ export function ForecastTab({
                               ? 'text-rose-300'
                               : p.runwayDays < 14
                                 ? 'text-amber-300'
-                                : 'text-[#5fd19c]'
+                                : 'text-[#bda2ff]'
                           }
                         >
                           {p.runwayDays.toFixed(1)}d

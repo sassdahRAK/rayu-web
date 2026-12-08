@@ -6,7 +6,7 @@ import { fmtCredits, fmtTokens, fmtUsd } from './format'
 import type { DailyBucketRow, ForecastTrajectoryPoint } from './types'
 
 const SERIES_PALETTE = [
-  '#00FF88',
+  '#895ef6',
   '#36c5ff',
   '#a78bfa',
   '#ffbd2e',
@@ -223,7 +223,7 @@ export function DailyStackedComputeChart({
                       height={innerH}
                       fill={
                         isSelected
-                          ? 'rgba(0,255,136,0.09)'
+                          ? 'rgba(137,94,246,0.09)'
                           : isHovered
                             ? 'rgba(255,255,255,0.04)'
                             : 'transparent'
@@ -479,12 +479,12 @@ export function ForecastTrajectoryChart({
         {actualArea && <path d={actualArea} fill="#36c5ff" opacity={0.12} />}
         {actualLine && <path d={actualLine} fill="none" stroke="#36c5ff" strokeWidth={2} />}
 
-        {bandPolygon && <path d={bandPolygon} fill="#00FF88" opacity={0.12} />}
+        {bandPolygon && <path d={bandPolygon} fill="#895ef6" opacity={0.12} />}
         {forecastLine && (
           <path
             d={forecastLine}
             fill="none"
-            stroke="#00FF88"
+            stroke="#895ef6"
             strokeWidth={2}
             strokeDasharray="5 4"
           />
@@ -515,7 +515,7 @@ export function ForecastTrajectoryChart({
                     cx={cx}
                     cy={yAt(p.val)}
                     r={4}
-                    fill={p.kind === 'actual' ? '#36c5ff' : '#00FF88'}
+                    fill={p.kind === 'actual' ? '#36c5ff' : '#895ef6'}
                   />
                 </>
               )}
@@ -542,10 +542,10 @@ export function ForecastTrajectoryChart({
             <span className="w-3 h-0.5 bg-[#36c5ff]" /> Actual daily
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-0.5 border-t-2 border-dashed border-[#00FF88]" /> Expected forecast
+            <span className="w-3 h-0.5 border-t-2 border-dashed border-[#895ef6]" /> Expected forecast
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="w-3 h-2.5 rounded-sm bg-[#00FF88]/20" /> Conservative–Ceiling band
+            <span className="w-3 h-2.5 rounded-sm bg-[#895ef6]/20" /> Conservative–Ceiling band
           </span>
         </div>
 

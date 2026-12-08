@@ -95,7 +95,7 @@ export default function TeamPage() {
         actions={
           <Link
             href="/dashboard/team/new"
-            className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+            className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
           >
             Create a team
           </Link>
@@ -124,7 +124,7 @@ export default function TeamPage() {
           </ul>
           <Link
             href="/dashboard/team/new"
-            className="mt-5 inline-flex h-9 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+            className="mt-5 inline-flex h-9 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
           >
             Create a team
           </Link>

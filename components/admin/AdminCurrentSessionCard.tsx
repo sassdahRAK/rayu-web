@@ -72,13 +72,13 @@ export function AdminCurrentSessionCard({
 
   return (
     <div
-      className={`rounded-2xl border border-[rgba(0,255,136,0.22)] bg-gradient-to-br from-[rgba(0,255,136,0.06)] via-[var(--bg2)] to-[var(--bg2)] ${
+      className={`rounded-2xl border border-[rgba(137,94,246,0.22)] bg-gradient-to-br from-[rgba(137,94,246,0.06)] via-[var(--bg2)] to-[var(--bg2)] ${
         compact ? 'p-4' : 'p-5'
       }`}
     >
       <div className="flex items-start justify-between gap-3 flex-wrap mb-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[rgba(0,255,136,0.12)] border border-[rgba(0,255,136,0.28)] flex items-center justify-center text-[var(--green)] shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-[rgba(137,94,246,0.12)] border border-[rgba(137,94,246,0.28)] flex items-center justify-center text-[var(--green)] shrink-0">
             <AdminDeviceIcon deviceType={session.deviceType} size={17} />
           </div>
           <div className="min-w-0">

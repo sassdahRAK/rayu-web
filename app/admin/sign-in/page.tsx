@@ -272,12 +272,12 @@ export default function AdminSignInPage() {
   return (
     <main className="min-h-screen flex flex-col items-center justify-center p-4 relative z-10">
       {/* Background ambient lighting */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-[radial-gradient(circle,rgba(0,255,136,0.06)_0%,transparent_70%)] pointer-events-none -z-10" />
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-[radial-gradient(circle,rgba(137,94,246,0.06)_0%,transparent_70%)] pointer-events-none -z-10" />
 
       <div className="w-full max-w-[440px]">
         {/* Header Branding */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[rgba(0,255,136,0.06)] border border-[rgba(0,255,136,0.2)] text-[var(--green)] text-xs font-mono font-medium mb-4 shadow-[0_0_15px_rgba(0,255,136,0.1)]">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[rgba(137,94,246,0.06)] border border-[rgba(137,94,246,0.2)] text-[var(--green)] text-xs font-mono font-medium mb-4 shadow-[0_0_15px_rgba(137,94,246,0.1)]">
             <ShieldCheck size={14} />
             <span>SECURITY GATEWAY</span>
           </div>
@@ -301,7 +301,7 @@ export default function AdminSignInPage() {
 
               {setupStatus !== 'code_sent' ? (
                 <>
-                  <div className="rounded-xl border border-[rgba(0,255,136,0.2)] bg-[rgba(0,255,136,0.04)] p-4 space-y-3">
+                  <div className="rounded-xl border border-[rgba(137,94,246,0.2)] bg-[rgba(137,94,246,0.04)] p-4 space-y-3">
                     <div className="flex items-center justify-between text-xs font-mono">
                       <span className="inline-flex items-center gap-1.5 text-[var(--green)] font-semibold">
                         <Smartphone size={14} />
@@ -368,7 +368,7 @@ export default function AdminSignInPage() {
                       type="button"
                       onClick={() => submitCredentials()}
                       disabled={loading}
-                      className="w-full py-2.5 px-4 rounded-lg bg-[var(--green)] hover:bg-[var(--green-dim)] text-[#030507] font-semibold text-sm cursor-pointer disabled:opacity-60"
+                      className="w-full py-2.5 px-4 rounded-lg bg-[var(--green)] hover:bg-[var(--green-dim)] text-white font-semibold text-sm cursor-pointer disabled:opacity-60"
                     >
                       Generate Fresh Pairing Link
                     </button>
@@ -386,7 +386,7 @@ export default function AdminSignInPage() {
                 </>
               ) : (
                 <form onSubmit={submitSetupConfirm} className="flex flex-col gap-4">
-                  <div className="rounded-xl border border-[rgba(0,255,136,0.25)] bg-[rgba(0,255,136,0.06)] p-3.5 text-xs text-slate-200">
+                  <div className="rounded-xl border border-[rgba(137,94,246,0.25)] bg-[rgba(137,94,246,0.06)] p-3.5 text-xs text-slate-200">
                     <div className="font-mono text-[var(--green)] font-semibold mb-1">
                       STEP 2 OF 2 · CONFIRM SETUP CODE
                     </div>
@@ -430,7 +430,7 @@ export default function AdminSignInPage() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[var(--green)] hover:bg-[var(--green-dim)] text-[#030507] font-semibold text-sm font-sans shadow-[0_0_16px_var(--green-glow-btn)] transition-all cursor-pointer disabled:opacity-60"
+                    className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[var(--green)] hover:bg-[var(--green-dim)] text-white font-semibold text-sm font-sans shadow-[0_0_16px_var(--green-glow-btn)] transition-all cursor-pointer disabled:opacity-60"
                   >
                     {loading ? (
                       <>
@@ -498,7 +498,7 @@ export default function AdminSignInPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[var(--green)] hover:bg-[var(--green-dim)] text-[#030507] font-semibold text-sm font-sans shadow-[0_0_16px_var(--green-glow-btn)] hover:shadow-[0_0_24px_rgba(0,255,136,0.45)] transition-all duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[var(--green)] hover:bg-[var(--green-dim)] text-white font-semibold text-sm font-sans shadow-[0_0_16px_var(--green-glow-btn)] hover:shadow-[0_0_24px_rgba(137,94,246,0.45)] transition-all duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <>
@@ -596,7 +596,7 @@ export default function AdminSignInPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[var(--green)] hover:bg-[var(--green-dim)] text-[#030507] font-semibold text-sm font-sans shadow-[0_0_16px_var(--green-glow-btn)] hover:shadow-[0_0_24px_rgba(0,255,136,0.45)] transition-all duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[var(--green)] hover:bg-[var(--green-dim)] text-white font-semibold text-sm font-sans shadow-[0_0_16px_var(--green-glow-btn)] hover:shadow-[0_0_24px_rgba(137,94,246,0.45)] transition-all duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 {loading ? (
                   <>

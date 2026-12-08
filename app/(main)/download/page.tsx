@@ -55,16 +55,16 @@ const RAIL_ORDER: ProductId[] = ["cli", "desktop", "vscode", "studio"];
 
 /** Rail labels, short enough to stay on one line on narrow screens. */
 const RAIL_LABEL: Record<ProductId, string> = {
-  cli: "CLI / Terminal",
-  desktop: "Desktop App",
-  vscode: "VS Code extension",
-  studio: "Website",
+  cli: "CLI",
+  desktop: "Desktop",
+  vscode: "VS Code",
+  studio: "Web",
 };
 
 /** Mono sub-line under the card title. */
 const CARD_SUB: Record<ProductId, string> = {
-  cli: "Install via CLI / Terminal",
-  desktop: "Install via CLI / Terminal",
+  cli: "Install from your terminal",
+  desktop: "Install from your terminal",
   vscode: "Install from the Marketplace or a terminal",
   studio: "Runs in your browser, nothing to install",
 };
@@ -173,13 +173,6 @@ function OsIcon({ id }: { id: InstallOs }) {
   }
 }
 
-/** Short OS tag shown next to the icon inside the picker. */
-const OS_SHORT: Record<InstallOs, string> = {
-  macos: "mac",
-  linux: "Linux",
-  windows: "win",
-};
-
 /** "v3 · Rust" -> "v3"; "Legacy · Node v2" -> "Legacy". */
 function channelName(meta: CliChannelMeta): string {
   return meta.shortLabel.split("·")[0].trim();
@@ -207,6 +200,14 @@ function fallbackCopy(text: string): boolean {
 
 export default function DownloadPage() {
   const { os, setOs } = useInstallOs();
+  const [horizontalTabs, setHorizontalTabs] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia("(max-width: 900px)");
+    const update = () => setHorizontalTabs(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
 
   // Desktop leads: it is the least technical surface to install.
   const [product, setProduct] = useState<ProductId>("desktop");
@@ -337,7 +338,7 @@ export default function DownloadPage() {
         <p className={s.note}>
           {opt.note}{" "}
           <a className={s.inlineLink} href={opt.scriptPath}>
-            Read {opt.scriptLabel} first
+            View installer script
           </a>
         </p>
 
@@ -400,7 +401,7 @@ export default function DownloadPage() {
         <p className={s.note}>
           {opt.note}{" "}
           <a className={s.inlineLink} href={opt.scriptPath}>
-            Read {opt.scriptLabel} first
+            View installer script
           </a>
         </p>
 
@@ -562,7 +563,7 @@ export default function DownloadPage() {
             <nav
               className={s.rail}
               role="tablist"
-              aria-orientation="vertical"
+              aria-orientation={horizontalTabs ? "horizontal" : "vertical"}
               aria-label="Rayu products"
             >
               {RAIL_ORDER.map((id) => (
@@ -573,10 +574,6 @@ export default function DownloadPage() {
                   id={`product-tab-${id}`}
                   aria-selected={product === id}
                   aria-controls="install-panel"
-                  /* The label text is hidden on the horizontal rail, and the
-                     panel is `aria-labelledby` this tab, so the button has to
-                     carry the name itself or the tab would announce nothing. */
-                  aria-label={RAIL_LABEL[id]}
                   tabIndex={product === id ? 0 : -1}
                   className={s.railItem}
                   onKeyDown={(e) =>
@@ -651,7 +648,7 @@ export default function DownloadPage() {
                         <span className={s.osIcon}>
                           <OsIcon id={osId} />
                         </span>
-                        <span className={s.osLabel}>{OS_SHORT[osId]}</span>
+                        <span className={s.osLabel}>{INSTALL_OS_LABEL[osId]}</span>
                       </button>
                     ))}
                   </div>
@@ -659,37 +656,25 @@ export default function DownloadPage() {
               </div>
 
               <div className={s.cmdBar}>
-                <button
-                  type="button"
-                  className={s.installBtn}
-                  data-copied={copiedKey === installKey}
-                  onClick={startInstall}
-                >
-                  {copiedKey === installKey
-                    ? "Copied"
-                    : product === "studio"
-                      ? "Copy"
-                      : "Install"}
-                </button>
-                <code className={s.cmdText}>{command}</code>
+                <span className={s.commandLabel}>
+                  {product === "studio" ? "Session command" : currentOs === "windows" ? "PowerShell command" : "Terminal command"}
+                </span>
                 <button
                   type="button"
                   className={s.cmdCopyBtn}
                   aria-label={`Copy the ${RAIL_LABEL[product]} command`}
                   onClick={() => void copy(command, installKey)}
                 >
-                  <Copy size={15} aria-hidden="true" />
+                  <Copy size={15} aria-hidden="true" /> {copiedKey === installKey ? "Copied" : "Copy"}
                 </button>
+                <code className={s.cmdText}>{command}</code>
               </div>
-
-              <p className={s.cmdHint} aria-live="polite">
-                {product === "studio"
-                  ? "Copies the command to run inside a CLI or VS Code session."
-                  : "Copies the command and shows exactly what to press."}
-                <span className="sr-only">
-                  {copiedKey === installKey ? `${active.name} command copied.` : ""}
-                </span>
+              <p className={s.cmdHint}>
+                {product === "studio" ? "Paste into your CLI or VS Code session." :
+                  `Paste into ${currentOs === "windows" ? "PowerShell" : "your terminal"} and press Enter.`}
+                {product !== "studio" && <> <button type="button" className={s.guideBtn} onClick={startInstall}>Show install steps</button></>}
               </p>
+              <span className="sr-only" role="status">{copiedKey === installKey ? "Command copied." : ""}</span>
 
               {product === "desktop" && renderDesktop()}
               {product === "cli" && renderCli()}

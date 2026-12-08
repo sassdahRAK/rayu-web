@@ -858,3 +858,17 @@
   .searchOverlay, .searchPanel { animation: none; }
   .themeThumb { transition: none; }
 }
+
+.docsTools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.docsTools .searchBtn { width: auto; }
+@media (max-width: 960px) {
+  .docsTools .mobileSheet { z-index: 8; max-height: min(60vh, 480px); }
+  .docsTools .searchBtn { flex: none; min-height: 36px; }
+  .docsTools .searchBtn kbd { display: none; }
+}

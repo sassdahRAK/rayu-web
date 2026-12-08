@@ -22,7 +22,7 @@ interface Msg {
 const TOOL_COLOR: Record<ToolKind, string> = {
   bash: '#e5c07b',
   read: '#61afef',
-  write: '#00FF88',
+  write: '#895ef6',
   edit: '#ff5f57',
   glob: '#c678dd',
   grep: '#56b6c2',
@@ -81,10 +81,10 @@ function pickResponse(input: string): { text: string; toolCalls?: ToolCall[] } {
 }
 
 function lineColor(line: string): string {
-  if (line.startsWith('+')) return '#00FF88'
+  if (line.startsWith('+')) return '#00d992'
   if (line.startsWith('-')) return '#ff5f57'
   if (line.startsWith('$')) return '#e5c07b'
-  if (line.startsWith('✓')) return '#00FF88'
+  if (line.startsWith('✓')) return '#00d992'
   return '#4a5568'
 }
 
@@ -108,6 +108,8 @@ function ToolBlock({ tc }: { tc: ToolCall }) {
   )
 }
 
+const DEMO_INPUTS = ['fix the auth bug', 'build the project', 'run the tests', 'list files']
+
 export default function HeroTerminal() {
   const [messages, setMessages] = useState<Msg[]>(BOOT)
   const [input, setInput] = useState('')
@@ -128,7 +130,6 @@ export default function HeroTerminal() {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight
   }, [messages])
 
-  const DEMO_INPUTS = ['fix the auth bug', 'build the project', 'run the tests', 'list files']
   const demoIdxRef = useRef(0)
 
   const runDemoLoop = useCallback(async () => {
@@ -191,7 +192,7 @@ export default function HeroTerminal() {
   useEffect(() => {
     runDemoLoop()
     return () => { if (autoRef.current) clearTimeout(autoRef.current) }
-  }, [])
+  }, [runDemoLoop])
 
   const streamText = useCallback(async (id: string, full: string) => {
     for (let i = 1; i <= full.length; i++) {
@@ -258,7 +259,7 @@ export default function HeroTerminal() {
         @keyframes htPulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
       `}</style>
       <div
-        className="w-full max-w-2xl bg-[#101010] border border-[#3d3a39] rounded-[8px] overflow-hidden font-mono text-xs sm:text-sm flex flex-col h-[420px] sm:h-[460px] shadow-[0_25px_60px_rgba(0,0,0,0.8),0_0_35px_rgba(0,217,146,0.05)] transition-all hover:border-[#00d992]/40"
+        className="w-full max-w-2xl bg-[#101010] border border-[#3d3a39] rounded-[8px] overflow-hidden font-mono text-xs sm:text-sm flex flex-col h-[420px] sm:h-[460px] shadow-[0_25px_60px_rgba(0,0,0,0.8),0_0_35px_rgba(137,94,246,0.05)] transition-all hover:border-[#895ef6]/40"
         onClick={() => {
           if (viewMode === 'terminal') {
             setUserActive(true)
@@ -272,11 +273,11 @@ export default function HeroTerminal() {
             <div className="flex gap-1.5">
               <div className="w-3 h-3 rounded-full bg-[#ff5f57]/80 hover:bg-[#ff5f57] transition-colors" />
               <div className="w-3 h-3 rounded-full bg-[#ffbd2e]/80 hover:bg-[#ffbd2e] transition-colors" />
-              <div className="w-3 h-3 rounded-full bg-[#00d992]/80 hover:bg-[#00d992] transition-colors" />
+              <div className="w-3 h-3 rounded-full bg-[#895ef6]/80 hover:bg-[#895ef6] transition-colors" />
             </div>
             <span className="text-[#8b949e] text-xs ml-2 hidden sm:inline-flex items-center gap-1.5">
               <span>~/rayu-engine</span>
-              <span className="text-[#00d992]">git:(main)</span>
+              <span className="text-[#895ef6]">git:(main)</span>
               <span className="text-[#3d3a39]">&bull;</span>
               <span className="text-[#8b949e]">Node v22.11</span>
             </span>
@@ -290,11 +291,11 @@ export default function HeroTerminal() {
                 e.stopPropagation()
                 setModelDropdownOpen(!modelDropdownOpen)
               }}
-              className="flex items-center gap-1.5 text-[11px] font-mono px-2 py-1 rounded-[4px] bg-[#101010] text-[#00d992] border border-[#3d3a39] hover:border-[#00d992]/50 transition-colors"
+              className="flex items-center gap-1.5 text-[11px] font-mono px-2 py-1 rounded-[4px] bg-[#101010] text-[#895ef6] border border-[#3d3a39] hover:border-[#895ef6]/50 transition-colors"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-[#00d992] animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#895ef6] animate-pulse" />
               {selectedModel}
-              <span className="text-[10px] text-[#00d992]/60">&darr;</span>
+              <span className="text-[10px] text-[#895ef6]/60">&darr;</span>
             </button>
 
             {modelDropdownOpen && (
@@ -310,7 +311,7 @@ export default function HeroTerminal() {
                     }}
                     className={`w-full text-left px-3 py-1.5 text-xs font-mono transition-colors ${
                       selectedModel === m
-                        ? 'bg-[#00d992]/15 text-[#00d992] font-bold'
+                        ? 'bg-[#895ef6]/15 text-[#895ef6] font-bold'
                         : 'text-[#bdbdbd] hover:bg-[#101010] hover:text-white'
                     }`}
                   >
@@ -332,7 +333,7 @@ export default function HeroTerminal() {
             }}
             className={`px-3 py-2 text-xs font-mono font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
               viewMode === 'terminal'
-                ? 'border-[#00d992] text-[#00d992] bg-[#1a1a1a]'
+                ? 'border-[#895ef6] text-[#895ef6] bg-[#1a1a1a]'
                 : 'border-transparent text-[#8b949e] hover:text-[#f2f2f2]'
             }`}
           >
@@ -347,13 +348,13 @@ export default function HeroTerminal() {
             }}
             className={`px-3 py-2 text-xs font-mono font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
               viewMode === 'diff'
-                ? 'border-[#00d992] text-[#00d992] bg-[#1a1a1a]'
+                ? 'border-[#895ef6] text-[#895ef6] bg-[#1a1a1a]'
                 : 'border-transparent text-[#8b949e] hover:text-[#f2f2f2]'
             }`}
           >
-            <span className="text-[#00d992]">&plusmn;</span>
+            <span className="text-[#895ef6]">&plusmn;</span>
             <span>Smart Diff</span>
-            <span className="text-[10px] px-1 rounded bg-[#00d992]/20 text-[#00d992]">+4 -2</span>
+            <span className="text-[10px] px-1 rounded bg-[#895ef6]/20 text-[#895ef6]">+4 -2</span>
           </button>
           <button
             type="button"
@@ -363,13 +364,13 @@ export default function HeroTerminal() {
             }}
             className={`px-3 py-2 text-xs font-mono font-medium border-b-2 transition-colors flex items-center gap-1.5 ${
               viewMode === 'mcp'
-                ? 'border-[#00d992] text-[#00d992] bg-[#1a1a1a]'
+                ? 'border-[#895ef6] text-[#895ef6] bg-[#1a1a1a]'
                 : 'border-transparent text-[#8b949e] hover:text-[#f2f2f2]'
             }`}
           >
-            <span className="text-[#2fd6a1]">&curren;</span>
+            <span className="text-[#ae8eff]">&curren;</span>
             <span>MCP Traces</span>
-            <span className="text-[10px] px-1 rounded bg-[#1a1a1a] border border-[#3d3a39] text-[#00d992]">RPC</span>
+            <span className="text-[10px] px-1 rounded bg-[#1a1a1a] border border-[#3d3a39] text-[#895ef6]">RPC</span>
           </button>
         </div>
 
@@ -385,7 +386,7 @@ export default function HeroTerminal() {
               </div>
               {messages.map(msg => msg.role === 'user' ? (
                 <div key={msg.id} className="flex gap-2 mt-1.5 mb-0.5">
-                  <span className="text-emerald-400 font-bold select-none">&gt;</span>
+                  <span className="text-[#bda2ff] font-bold select-none">&gt;</span>
                   <span className="text-white font-mono whitespace-pre-wrap">{msg.text}</span>
                 </div>
               ) : (
@@ -393,10 +394,10 @@ export default function HeroTerminal() {
                   {msg.toolCalls?.map((tc, i) => <ToolBlock key={i} tc={tc} />)}
                   {(msg.text || msg.streaming) && (
                     <div className="flex gap-2 mt-1">
-                      <span className="text-emerald-400 text-xs">✦</span>
+                      <span className="text-[#bda2ff] text-xs">✦</span>
                       <span className="text-slate-200 whitespace-pre-wrap font-mono text-xs sm:text-sm leading-relaxed">
                         {msg.text}
-                        {msg.streaming && <span className="inline-block w-2 h-4 bg-emerald-400 ml-1 align-middle animate-[htBlink_1s_step-end_infinite]" />}
+                        {msg.streaming && <span className="inline-block w-2 h-4 bg-[#bda2ff] ml-1 align-middle animate-[htBlink_1s_step-end_infinite]" />}
                       </span>
                     </div>
                   )}
@@ -404,7 +405,7 @@ export default function HeroTerminal() {
               ))}
               {busy && messages[messages.length - 1]?.role === 'user' && (
                 <div className="flex items-center gap-2 text-slate-500 text-xs animate-[htPulse_0.8s_infinite] ml-4 font-mono">
-                  <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                  <span className="inline-block w-2 h-2 rounded-full bg-[#bda2ff] animate-ping" />
                   <span>analyzing AST &amp; generating patches...</span>
                 </div>
               )}
@@ -415,7 +416,7 @@ export default function HeroTerminal() {
               className="flex items-center gap-2.5 pt-2 pb-2.5 px-3.5 border-t border-[#3d3a39] bg-[#1a1a1a] shrink-0"
               onClick={e => e.stopPropagation()}
             >
-              <span className="font-bold font-mono text-sm text-[#00d992]">&gt;</span>
+              <span className="font-bold font-mono text-sm text-[#895ef6]">&gt;</span>
               <input
                 ref={inputRef}
                 disabled={busy}
@@ -428,10 +429,10 @@ export default function HeroTerminal() {
                 style={{ caretColor: userActive ? 'var(--green)' : 'transparent' }}
               />
               {!userActive && !busy && !input && (
-                <span className="text-emerald-400 animate-[htBlink_1s_step-end_infinite] -ml-1 select-none">▒</span>
+                <span className="text-[#bda2ff] animate-[htBlink_1s_step-end_infinite] -ml-1 select-none">▒</span>
               )}
               {busy && (
-                <span className="text-emerald-400/70 text-xs font-mono animate-[htPulse_0.8s_infinite]">
+                <span className="text-[#bda2ff]/70 text-xs font-mono animate-[htPulse_0.8s_infinite]">
                   executing...
                 </span>
               )}

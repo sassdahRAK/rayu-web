@@ -435,7 +435,7 @@ export function BudgetDialog({
                 aria-pressed={budgetType === 'usd_budget'}
                 className={`px-3 py-2.5 rounded-lg border text-left transition-all cursor-pointer ${
                   budgetType === 'usd_budget'
-                    ? 'border-[var(--green)] bg-[rgba(0,217,146,0.1)] text-white'
+                    ? 'border-[var(--green)] bg-[rgba(137,94,246,0.1)] text-white'
                     : 'border-[var(--border)] bg-[var(--bg3)] text-[var(--muted)] hover:text-white'
                 }`}
               >
@@ -451,7 +451,7 @@ export function BudgetDialog({
                 aria-pressed={budgetType === 'token_quota'}
                 className={`px-3 py-2.5 rounded-lg border text-left transition-all cursor-pointer ${
                   budgetType === 'token_quota'
-                    ? 'border-[var(--green)] bg-[rgba(0,217,146,0.1)] text-white'
+                    ? 'border-[var(--green)] bg-[rgba(137,94,246,0.1)] text-white'
                     : 'border-[var(--border)] bg-[var(--bg3)] text-[var(--muted)] hover:text-white'
                 }`}
               >
@@ -581,7 +581,7 @@ export function BudgetDialog({
           <label className="inline-flex items-center gap-2.5 text-xs font-mono text-slate-200 cursor-pointer select-none">
             <input
               type="checkbox"
-              className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+              className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
               checked={active}
               disabled={working}
               onChange={(e) => setActive(e.target.checked)}

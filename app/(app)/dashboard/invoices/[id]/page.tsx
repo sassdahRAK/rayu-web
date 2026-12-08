@@ -93,7 +93,7 @@ export default function InvoiceDetailPage() {
               onClick={() => void download()}
               disabled={downloadBusy}
               aria-label="Download receipt"
-              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:opacity-50"
             >
               <Download size={15} aria-hidden="true" />
               <span className="hidden sm:inline">

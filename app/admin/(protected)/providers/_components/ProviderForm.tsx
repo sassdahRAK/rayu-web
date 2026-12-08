@@ -305,7 +305,7 @@ function DefaultToggle({
     <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
       <input
         type="checkbox"
-        className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+        className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
         checked={value}
         onChange={(e) => onChange(e.target.checked)}
       />
@@ -363,7 +363,7 @@ export function ProviderForm({
       <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
         <input
           type="checkbox"
-          className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+          className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
           checked={draft.enabled}
           onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
         />

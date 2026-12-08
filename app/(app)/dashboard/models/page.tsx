@@ -269,7 +269,7 @@ export default function ModelsPage() {
                 <div className="pt-1 flex flex-wrap items-center gap-2.5">
                   <Link
                     href={`/dashboard/models/request/${encodeURIComponent(selectedLockedModel.code)}`}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--primary)] px-3 text-[12px] font-semibold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--primary)] px-3 text-[12px] font-semibold text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
                   >
                     {selectedLockedModel.accessStatus === 'policy_acceptance_required'
                       ? 'Review & Accept Policy'
@@ -314,7 +314,7 @@ export default function ModelsPage() {
           action={
             <Link
               href="/dashboard/plan"
-              className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+              className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
             >
               View plans
             </Link>

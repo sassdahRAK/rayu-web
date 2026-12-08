@@ -135,7 +135,7 @@ export default function UsageDashboardSection({ token }: { token: string | null 
                 aria-pressed={days === w}
                 className={`h-8 cursor-pointer rounded-md px-2.5 font-mono text-[12px] font-medium transition-colors ${
                   days === w
-                    ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                    ? 'bg-[var(--primary)] text-[var(--on-primary-button)]'
                     : 'text-[var(--mute)] hover:bg-[var(--canvas-soft)] hover:text-[var(--ink)]'
                 }`}
               >

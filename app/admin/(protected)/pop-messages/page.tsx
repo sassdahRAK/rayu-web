@@ -651,7 +651,7 @@ export default function PopMessagesPage() {
                     >
                       <input
                         type="checkbox"
-                        className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                        className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
                         checked={checked}
                         onChange={() => {
                           const next = checked
@@ -740,7 +740,7 @@ export default function PopMessagesPage() {
             <label className="flex items-center gap-2.5 cursor-pointer h-10 text-xs font-mono text-slate-200">
               <input
                 type="checkbox"
-                className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
                 checked={draft.active}
                 onChange={(e) => patchDraft({ active: e.target.checked })}
               />

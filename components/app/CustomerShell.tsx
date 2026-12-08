@@ -398,7 +398,7 @@ function Gate({
         <div className="mt-8">
           <Link
             href={signInHref}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--on-primary)] shadow-[0_1px_0_rgba(255,255,255,0.22)_inset,0_10px_24px_-12px_rgba(var(--sh),0.5)] transition-colors hover:bg-[var(--primary-soft)]"
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-[var(--primary)] px-5 text-sm font-semibold text-[var(--on-primary-button)] shadow-[0_1px_0_rgba(255,255,255,0.22)_inset,0_10px_24px_-12px_rgba(var(--sh),0.5)] transition-colors hover:bg-[var(--primary-soft)]"
           >
             Sign in to continue
             <ArrowRight size={15} aria-hidden />

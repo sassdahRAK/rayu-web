@@ -899,7 +899,7 @@ export default function AccessControlPage() {
         <div
           className={`flex items-center justify-between gap-3 px-4 py-3 rounded-xl border text-xs font-mono ${
             banner.tone === 'ok'
-              ? 'bg-[rgba(0,255,136,0.08)] border-[rgba(0,255,136,0.28)] text-[var(--green)]'
+              ? 'bg-[rgba(137,94,246,0.08)] border-[rgba(137,94,246,0.28)] text-[var(--green)]'
               : 'bg-[rgba(255,51,102,0.08)] border-[rgba(255,51,102,0.3)] text-[var(--red)]'
           }`}
         >
@@ -1607,7 +1607,7 @@ export default function AccessControlPage() {
                       onClick={() => setSelectedCandidate(c)}
                       className={`w-full text-left px-4 py-2.5 flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                         isSel
-                          ? 'bg-[rgba(0,255,136,0.12)] text-white'
+                          ? 'bg-[rgba(137,94,246,0.12)] text-white'
                           : 'hover:bg-white/[0.04] text-slate-300'
                       }`}
                     >

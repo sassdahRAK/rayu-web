@@ -964,7 +964,7 @@ export function OverviewTab({
               <div className="flex items-center gap-2.5 shrink-0">
                 <Link
                   href={`/admin/users/${selectedUser.userId}`}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-[var(--green)] bg-[rgba(0,255,136,0.1)] hover:bg-[rgba(0,255,136,0.16)] border border-[rgba(0,255,136,0.3)] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-[var(--green)] bg-[rgba(137,94,246,0.1)] hover:bg-[rgba(137,94,246,0.16)] border border-[rgba(137,94,246,0.3)] transition-colors"
                 >
                   <span>Full User Profile</span>
                   <ArrowUpRight size={13} />

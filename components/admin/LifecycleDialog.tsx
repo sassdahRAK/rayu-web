@@ -235,8 +235,8 @@ export function TemporaryPasswordDialog({
           style={{
             fontFamily: 'DM Mono, monospace',
             fontSize: '0.95rem',
-            background: 'rgba(0,255,136,0.06)',
-            border: '1px solid rgba(0,255,136,0.25)',
+            background: 'rgba(137,94,246,0.06)',
+            border: '1px solid rgba(137,94,246,0.25)',
             borderRadius: 6,
             padding: '0.8rem 1rem',
             overflowWrap: 'anywhere',

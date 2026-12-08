@@ -171,7 +171,7 @@ export default function AdminInvoiceDetailPage() {
       <div className="grid gap-4 md:grid-cols-2">
         <Panel title="Owner identity">
           <div className="flex items-center gap-3 mb-3">
-            <div className="w-9 h-9 rounded-lg bg-[rgba(0,255,136,0.08)] border border-[rgba(0,255,136,0.2)] flex items-center justify-center text-[var(--green)]">
+            <div className="w-9 h-9 rounded-lg bg-[rgba(137,94,246,0.08)] border border-[rgba(137,94,246,0.2)] flex items-center justify-center text-[var(--green)]">
               <OwnerIcon size={16} />
             </div>
             <div className="min-w-0">

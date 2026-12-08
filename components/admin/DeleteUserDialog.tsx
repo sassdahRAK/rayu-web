@@ -230,7 +230,7 @@ function ModeOption({
           selected
             ? danger
               ? 'rgba(255,51,102,0.45)'
-              : 'rgba(0,255,136,0.4)'
+              : 'rgba(137,94,246,0.4)'
             : 'rgba(255,255,255,0.08)'
         }`,
         borderRadius: 6,

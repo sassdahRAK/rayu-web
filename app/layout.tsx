@@ -86,7 +86,8 @@ export default function WebLayout({
       <head>
         <InlineScript html={THEME_SCRIPT} />
       </head>
-      <body className={`${display.variable} ${sans.variable} ${mono.variable} ${serif.variable}`}>{children}</body>
+      {/* Grammarly can add body attributes before React hydrates. */}
+      <body suppressHydrationWarning className={`${display.variable} ${sans.variable} ${mono.variable} ${serif.variable}`}>{children}</body>
     </html>
   )
 }

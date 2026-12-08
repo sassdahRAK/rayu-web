@@ -294,7 +294,7 @@ export default function AdminBillingPage() {
         subtitle="Unfinished webhook transactions requiring manual retry or inspection"
       >
         {stuck.length === 0 ? (
-          <div className="p-4 rounded-lg bg-[rgba(0,255,136,0.04)] border border-[rgba(0,255,136,0.18)] flex items-center gap-3">
+          <div className="p-4 rounded-lg bg-[rgba(137,94,246,0.04)] border border-[rgba(137,94,246,0.18)] flex items-center gap-3">
             <CheckCircle2 size={18} className="text-[var(--green)] shrink-0" />
             <span className="text-xs font-mono text-white">
               Queue clear. All provider payment events completed successfully.

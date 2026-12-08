@@ -159,7 +159,7 @@ export function FallbackListEditor({
                 <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
                   <input
                     type="checkbox"
-                    className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                    className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
                     checked={f.enabled}
                     onChange={(e) => patchAt(i, { enabled: e.target.checked })}
                   />

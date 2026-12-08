@@ -270,7 +270,7 @@ export default function VSCodeVideoAnimation() {
                       display: "inline-block",
                       width: 1,
                       height: 12,
-                      background: "#3dbd84",
+                      background: "#895ef6",
                     }}
                   />
                 )}
@@ -339,8 +339,8 @@ export default function VSCodeVideoAnimation() {
                   style={{
                     fontSize: 10,
                     fontFamily: "var(--mono)",
-                    background: "rgba(61,189,132,0.15)",
-                    color: "#5fd19c",
+                    background: "rgba(137,94,246,0.15)",
+                    color: "#bda2ff",
                     padding: "2px 5px",
                     borderRadius: 4,
                   }}

@@ -389,7 +389,7 @@ export function UsersBurnTab({
               <span className="text-[var(--muted)]">
                 {data?.totals ? 'All matching' : 'On this page'}:
               </span>{' '}
-              <strong className="font-mono text-[#5fd19c]">
+              <strong className="font-mono text-[#bda2ff]">
                 {fmtTokens(
                   data?.totals?.remainingCredits ??
                     items.reduce((sum, u) => sum + (u.remainingCredits ?? u.paygBalanceCredits ?? 0), 0),
@@ -602,7 +602,7 @@ export function UsersBurnTab({
                             const pctLeft = total > 0 ? Math.min(100, Math.round((rem / total) * 100)) : 0
                             return (
                               <>
-                                <div className="text-[#5fd19c] font-semibold">
+                                <div className="text-[#bda2ff] font-semibold">
                                   {fmtTokens(rem)} credits
                                 </div>
                                 <div className="text-xs text-[var(--muted)] mt-0.5">
@@ -611,7 +611,7 @@ export function UsersBurnTab({
                                 {total > 0 && (
                                   <div className="w-24 ml-auto h-1.5 rounded bg-white/10 overflow-hidden mt-1">
                                     <div
-                                      className="h-full bg-[#3dbd84] rounded"
+                                      className="h-full bg-[#895ef6] rounded"
                                       style={{ width: `${pctLeft}%` }}
                                     />
                                   </div>
@@ -754,7 +754,7 @@ export function UsersBurnTab({
               <div className="flex items-center gap-2.5 shrink-0">
                 <Link
                   href={`/admin/users/${selectedUser.userId}`}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-[var(--green)] bg-[rgba(0,255,136,0.1)] hover:bg-[rgba(0,255,136,0.16)] border border-[rgba(0,255,136,0.3)] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-[var(--green)] bg-[rgba(137,94,246,0.1)] hover:bg-[rgba(137,94,246,0.16)] border border-[rgba(137,94,246,0.3)] transition-colors"
                 >
                   <span>Open Full User Profile</span>
                   <ArrowUpRight size={13} />
