@@ -7,7 +7,7 @@
 export type DocIcon =
   | 'book' | 'download' | 'rocket' | 'plug' | 'cpu' | 'settings' | 'terminal' | 'slash'
   | 'network' | 'workflow' | 'image' | 'code' | 'send' | 'key' | 'credit' | 'gauge'
-  | 'calculator' | 'shield' | 'life' | 'binary' | 'server'
+  | 'calculator' | 'shield' | 'life' | 'binary' | 'server' | 'audio'
 
 interface NavEntry { slug: string; title: string; icon: DocIcon }
 export interface NavGroup { label: string; items: NavEntry[] }
@@ -44,6 +44,7 @@ const GROUPS: NavGroup[] = [
       { slug: '04-models', title: 'Models', icon: 'cpu' },
       { slug: '03-providers', title: 'Providers', icon: 'plug' },
       { slug: '15-api-keys', title: 'API keys and the Rayu API', icon: 'key' },
+      { slug: '33-audio-api', title: 'Audio API (STT, TTS & Live Translation)', icon: 'audio' },
     ],
   },
   {

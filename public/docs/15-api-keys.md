@@ -1270,7 +1270,11 @@ The same key also works for non-chat modalities. Their catalogs are selected on
 | POST | `/v1/audio/transcriptions` | `GET /v1/models?modality=audio&operation=stt_batch` |
 | POST | `/v1/audio/speech` | `GET /v1/models?modality=audio&operation=tts_batch` |
 | POST | `/v1/ocr` | `GET /v1/models?modality=ocr` |
-| POST | `/v1/realtime/ticket` | `GET /v1/models?modality=audio&operation=stt_realtime` |
+| POST | `/v1/realtime/ticket` | `GET /v1/models?modality=audio&operation=stt_realtime` (or `speech_to_speech` / `live_translation`) |
+
+For full cURL, Python, and Node.js examples covering Speech-to-Text,
+Text-to-Speech, Realtime Voice, and Live Translation with your API key, see
+[Audio API (STT, TTS & Live Translation)](./33-audio-api.md).
 
 Chat is the default catalog. `modality=` selects one modality's catalog;
 `media=image|video|all` is the older filter that merges the BYO and hosted
@@ -1497,6 +1501,7 @@ header with the same reason. Retry with backoff; do not retry `400` or `403`.
 
 ## Related
 
+- [Audio API (STT, TTS & Live Translation)](./33-audio-api.md) — STT, TTS, realtime streaming, and live translation examples
 - [Subscription plans](./18-subscription-plans.md) — plans that include API access
 - [Credits and limits](./19-credits-and-limits.md) — allowances and top-ups
 - [How tokens are charged](./20-how-token-credit-charge.md) — per-model credit math

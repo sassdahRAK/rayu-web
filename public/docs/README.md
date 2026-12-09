@@ -72,6 +72,7 @@ See [Headless & CI](./30-headless-and-ci.md).
 
 - [Providers](./03-providers.md)
 - [API keys and the Rayu API](./15-api-keys.md)
+- [Audio API (STT, TTS & Live Translation)](./33-audio-api.md)
 
 ### Plans and billing
 
