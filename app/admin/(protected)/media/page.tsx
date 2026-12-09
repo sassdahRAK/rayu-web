@@ -41,12 +41,7 @@ import {
 import { notifyGatewayConfigChanged } from '@/lib/gatewayNotify'
 import { useAdmin } from '../../AdminProvider'
 import {
-  AUDIO_FORMAT_OPERATIONS,
-  AUDIO_OPERATION_LABELS,
-  AudioModel,
-  AudioOperation,
   ImageModel,
-  MAX_AUDIO_CREDITS_PER_SECOND,
   MAX_COST_MICRO_CENTS,
   MAX_DURATION_SECONDS,
   MAX_IMAGES_PER_REQUEST,
@@ -66,7 +61,6 @@ import {
   readPlanList,
 } from '../../types'
 import {
-  AUDIO_TEST_COST_NOTE,
   IMAGE_TEST_COST_NOTE,
   ProviderTestResultDialog,
   VIDEO_TEST_COST_NOTE,
@@ -93,59 +87,6 @@ import {
 // --- money conversion ---------------------------------------------------------
 /** 1 USD = 1e8 micro-cents (1 micro-cent = 1e-6 cent = 1e-8 USD). */
 const MICRO_CENTS_PER_USD = 1e8
-/** 1 USD = 1e11 nano-cents (1 nano-cent = 1e-9 cent = 1e-11 USD; 1000 nano-cents = 1 µ¢). */
-const NANO_CENTS_PER_USD = 1e11
-
-/** Dollars text → whole nano-cents. Null when blank. */
-function usdTextToNanoCents(text: string): number | null {
-  const trimmed = text.trim()
-  if (trimmed === '') return null
-  const usd = Number(trimmed)
-  if (!Number.isFinite(usd)) return null
-  return Math.round(usd * NANO_CENTS_PER_USD)
-}
-
-/** Nano-cents (string | number from BigInt JSON) → plain non-scientific dollars text. */
-function nanoCentsToUsdText(raw: string | number | null | undefined): string {
-  const n = Number(raw ?? 0)
-  if (!Number.isFinite(n) || n <= 0) return '0'
-  // Avoid JS scientific notation (e.g. "1e-7") inside `<input type="number">`.
-  return (n / NANO_CENTS_PER_USD).toFixed(11).replace(/\.?0+$/, '')
-}
-
-function fmtUsdFromNanoCents(raw: string | number | null | undefined): string {
-  const n = Number(raw ?? 0)
-  if (!Number.isFinite(n) || n <= 0) return '$0'
-  return `$${(n / NANO_CENTS_PER_USD).toLocaleString(undefined, {
-    maximumFractionDigits: 11,
-  })}`
-}
-
-function audioOperationMeters(op: AudioOperation): { input: boolean; output: boolean } {
-  switch (op) {
-    case 'stt_batch':
-    case 'stt_realtime':
-      return { input: true, output: false }
-    case 'tts_batch':
-    case 'tts_realtime':
-      return { input: false, output: true }
-    case 'speech_to_speech':
-      return { input: true, output: true }
-  }
-}
-
-function operationForAudioProvider(p: Provider | undefined): AudioOperation {
-  if (!p) return 'stt_batch'
-  const op = AUDIO_FORMAT_OPERATIONS[p.format as keyof typeof AUDIO_FORMAT_OPERATIONS]
-  return op ?? 'stt_batch'
-}
-
-function parseCsvList(raw: string): string[] {
-  return raw
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-}
 
 /** Dollars text → whole micro-cents. Null when blank (field not set). */
 function usdTextToMicroCents(text: string): number | null {
@@ -271,28 +212,7 @@ function collisionAwareError(res: Response, message: string): string {
 // Page
 // =============================================================================
 
-type TabId = 'images' | 'video' | 'audio'
-
-interface AudioDraft {
-  code: string
-  label: string
-  providerId: number
-  upstreamModelId: string
-  operation: AudioOperation
-  creditsPerInputSecond: string
-  creditsPerOutputSecond: string
-  costUsdPerInputSecond: string
-  costUsdPerOutputSecond: string
-  maxDurationSeconds: string
-  maxBytesMb: string
-  inCodecs: string
-  outCodec: string
-  voices: string
-  defaultParams: string
-  allowedPlanCodes: string[]
-  sortOrder: number
-  enabled: boolean
-}
+type TabId = 'images' | 'video'
 
 interface ImageDraft {
   code: string
@@ -333,55 +253,11 @@ interface VideoDraft {
  * are read from the configuration the probe is meant to verify.
  */
 interface MediaProbeTarget {
-  kind: 'image' | 'video' | 'audio'
+  kind: 'image' | 'video'
   providerId: number
   code: string
   /** Display name for the cost warning; never sent to the gateway. */
   providerName: string
-}
-
-const BLANK_AUDIO: AudioDraft = {
-  code: '',
-  label: '',
-  providerId: 0,
-  upstreamModelId: '',
-  operation: 'stt_batch',
-  creditsPerInputSecond: '0.01',
-  creditsPerOutputSecond: '0.02',
-  costUsdPerInputSecond: '',
-  costUsdPerOutputSecond: '',
-  maxDurationSeconds: '',
-  maxBytesMb: '',
-  inCodecs: 'mp3, m4a, wav, aac, flac, ogg, opus, webm',
-  outCodec: 'mp3',
-  voices: '',
-  defaultParams: '',
-  allowedPlanCodes: [],
-  sortOrder: 0,
-  enabled: true,
-}
-
-function audioToDraft(m: AudioModel): AudioDraft {
-  return {
-    code: m.code,
-    label: m.label,
-    providerId: m.providerId,
-    upstreamModelId: m.upstreamModelId,
-    operation: m.operation,
-    creditsPerInputSecond: String(m.creditsPerInputSecond ?? 0),
-    creditsPerOutputSecond: String(m.creditsPerOutputSecond ?? 0),
-    costUsdPerInputSecond: nanoCentsToUsdText(m.costPerInputSecondNanoCents),
-    costUsdPerOutputSecond: nanoCentsToUsdText(m.costPerOutputSecondNanoCents),
-    maxDurationSeconds: m.maxDurationSeconds != null ? String(m.maxDurationSeconds) : '',
-    maxBytesMb: m.maxBytes != null ? String(Math.round((m.maxBytes / (1024 * 1024)) * 100) / 100) : '',
-    inCodecs: Array.isArray(m.inCodecs) ? m.inCodecs.join(', ') : '',
-    outCodec: m.outCodec ?? '',
-    voices: Array.isArray(m.voices) ? m.voices.join(', ') : '',
-    defaultParams: m.defaultParams ? JSON.stringify(m.defaultParams) : '',
-    allowedPlanCodes: m.allowedPlanCodes ?? [],
-    sortOrder: m.sortOrder,
-    enabled: m.enabled,
-  }
 }
 
 const BLANK_IMAGE: ImageDraft = {
@@ -461,7 +337,6 @@ export default function MediaPage() {
   const [providers, setProviders] = useState<Provider[]>([])
   const [images, setImages] = useState<ImageModel[]>([])
   const [videos, setVideos] = useState<VideoModel[]>([])
-  const [audios, setAudios] = useState<AudioModel[]>([])
   /** Plan codes for the "Allowed Plans" picker, derived from the plan catalogue. */
   const [planCodes, setPlanCodes] = useState<string[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -470,21 +345,18 @@ export default function MediaPage() {
   const [busy, setBusy] = useState<Record<string, boolean>>({})
   const [imageDialog, setImageDialog] = useState<{ draft: ImageDraft; editing: ImageModel | null } | null>(null)
   const [videoDialog, setVideoDialog] = useState<{ draft: VideoDraft; editing: VideoModel | null } | null>(null)
-  const [audioDialog, setAudioDialog] = useState<{ draft: AudioDraft; editing: AudioModel | null } | null>(null)
   const [delImage, setDelImage] = useState<ImageModel | null>(null)
   const [delVideo, setDelVideo] = useState<VideoModel | null>(null)
-  const [delAudio, setDelAudio] = useState<AudioModel | null>(null)
   /** A media probe whose cost warning the operator has not confirmed yet. */
   const [pendingTest, setPendingTest] = useState<MediaProbeTarget | null>(null)
   /** The last finished probe, kept with its kind so the dialog footnotes the right cost. */
-  const [testResult, setTestResult] = useState<{ kind: 'image' | 'video' | 'audio'; result: ProviderTestResult } | null>(null)
+  const [testResult, setTestResult] = useState<{ kind: 'image' | 'video'; result: ProviderTestResult } | null>(null)
 
   const refresh = useCallback(async () => {
-    const [pRes, iRes, vRes, aRes, plRes] = await Promise.all([
+    const [pRes, iRes, vRes, plRes] = await Promise.all([
       canViewProviders ? apiFetch('/admin/providers') : Promise.resolve(null),
       apiFetch('/admin/image-models'),
       apiFetch('/admin/video-models'),
-      apiFetch('/admin/audio-models'),
       canViewPlans ? apiFetch('/admin/plans') : Promise.resolve(null),
     ])
     const errors: string[] = []
@@ -496,8 +368,6 @@ export default function MediaPage() {
     else errors.push(`image models: ${await errorText(iRes)}`)
     if (vRes.ok) setVideos((await vRes.json()) as VideoModel[])
     else errors.push(`video models: ${await errorText(vRes)}`)
-    if (aRes.ok) setAudios((await aRes.json()) as AudioModel[])
-    else errors.push(`audio models: ${await errorText(aRes)}`)
     if (plRes?.ok) {
       const plans = readPlanList(await plRes.json())
       plans.sort((a, b) => {
@@ -530,10 +400,6 @@ export default function MediaPage() {
   )
   const videoProviders = useMemo(
     () => providers.filter((p) => (p.kind ?? 'llm') === 'video'),
-    [providers],
-  )
-  const audioProviders = useMemo(
-    () => providers.filter((p) => (p.kind ?? 'llm') === 'audio'),
     [providers],
   )
 
@@ -569,17 +435,6 @@ export default function MediaPage() {
     await afterWrite()
   }
 
-  async function toggleAudio(m: AudioModel) {
-    working(`aud:${m.code}`, true)
-    const res = await apiFetch(`/admin/audio-models/${m.code}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ enabled: !m.enabled }),
-    })
-    say(`aud:${m.code}`, res.ok ? '' : await errorText(res))
-    working(`aud:${m.code}`, false)
-    await afterWrite()
-  }
-
   async function removeImage(m: ImageModel) {
     const res = await apiFetch(`/admin/image-models/${m.code}`, { method: 'DELETE' })
     setDelImage(null)
@@ -591,13 +446,6 @@ export default function MediaPage() {
     const res = await apiFetch(`/admin/video-models/${m.code}`, { method: 'DELETE' })
     setDelVideo(null)
     if (!res.ok) say(`vid:${m.code}`, await errorText(res))
-    await afterWrite()
-  }
-
-  async function removeAudio(m: AudioModel) {
-    const res = await apiFetch(`/admin/audio-models/${m.code}`, { method: 'DELETE' })
-    setDelAudio(null)
-    if (!res.ok) say(`aud:${m.code}`, await errorText(res))
     await afterWrite()
   }
 
@@ -618,15 +466,6 @@ export default function MediaPage() {
   function askTestVideo(m: VideoModel) {
     setPendingTest({
       kind: 'video',
-      providerId: m.providerId,
-      code: m.code,
-      providerName: m.provider?.label ?? m.provider?.name ?? `#${m.providerId}`,
-    })
-  }
-
-  function askTestAudio(m: AudioModel) {
-    setPendingTest({
-      kind: 'audio',
       providerId: m.providerId,
       code: m.code,
       providerName: m.provider?.label ?? m.provider?.name ?? `#${m.providerId}`,
@@ -666,12 +505,21 @@ export default function MediaPage() {
     <div className="space-y-6">
       <SectionHeader
         title="Media Catalogs"
-        subtitle="Hosted image, video, and audio (STT / TTS / Realtime) models. Prices are per image or per SECOND — and the customer credit price is the field that decides what a user pays."
+        subtitle="Hosted image and video models. Prices are per image or per SECOND — and the customer credit price is the field that decides what a user pays."
         actions={
-          <button className="btn-ghost inline-flex items-center gap-1.5 text-xs" onClick={() => void refresh()}>
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Reload</span>
-          </button>
+          <>
+            <Link
+              href="/admin/audio"
+              className="btn-ghost inline-flex items-center gap-1.5 text-xs border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/10"
+            >
+              <AudioLines className="w-3.5 h-3.5" />
+              <span>TTS &amp; STT Models →</span>
+            </Link>
+            <button className="btn-ghost inline-flex items-center gap-1.5 text-xs" onClick={() => void refresh()}>
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Reload</span>
+            </button>
+          </>
         }
       />
 
@@ -686,7 +534,6 @@ export default function MediaPage() {
         tabs={[
           { id: 'images', label: 'Images', badge: images.length },
           { id: 'video', label: 'Video', badge: videos.length },
-          { id: 'audio', label: 'Audio (STT / TTS)', badge: audios.length },
         ]}
         active={tab}
         onChange={(id) => setTab(id as TabId)}
@@ -705,7 +552,7 @@ export default function MediaPage() {
           onToggle={toggleImage}
           onTest={askTestImage}
         />
-      ) : tab === 'video' ? (
+      ) : (
         <VideoCatalogTab
           videos={videos}
           providers={videoProviders}
@@ -717,29 +564,6 @@ export default function MediaPage() {
           onDelete={(m) => setDelVideo(m)}
           onToggle={toggleVideo}
           onTest={askTestVideo}
-        />
-      ) : (
-        <AudioCatalogTab
-          audios={audios}
-          providers={audioProviders}
-          msg={msg}
-          busy={busy}
-          canEdit={canEditMedia}
-          onCreate={() => {
-            const firstProv = audioProviders[0]
-            setAudioDialog({
-              draft: {
-                ...BLANK_AUDIO,
-                providerId: firstProv?.id ?? 0,
-                operation: operationForAudioProvider(firstProv),
-              },
-              editing: null,
-            })
-          }}
-          onEdit={(m) => setAudioDialog({ draft: audioToDraft(m), editing: m })}
-          onDelete={(m) => setDelAudio(m)}
-          onToggle={toggleAudio}
-          onTest={askTestAudio}
         />
       )}
 
@@ -771,20 +595,6 @@ export default function MediaPage() {
           }}
         />
       )}
-      {audioDialog && (
-        <AudioModelDialog
-          apiFetch={apiFetch}
-          state={audioDialog}
-          providers={audioProviders}
-          planCodes={planCodes}
-          onClose={() => setAudioDialog(null)}
-          onSaved={async (what) => {
-            setAudioDialog(null)
-            await afterWrite()
-            setMsg((x) => ({ ...x, 'dialog:audio': `${what} saved.` }))
-          }}
-        />
-      )}
 
       <ConfirmDialog
         open={!!delImage}
@@ -804,15 +614,6 @@ export default function MediaPage() {
         onConfirm={() => delVideo && removeVideo(delVideo)}
         onCancel={() => setDelVideo(null)}
       />
-      <ConfirmDialog
-        open={!!delAudio}
-        title="Delete audio model?"
-        message={`Remove hosted audio model "${delAudio?.code}". Callers using it for STT, TTS, or realtime voice will no longer be able to invoke it.`}
-        confirmLabel="Delete Model"
-        tone="danger"
-        onConfirm={() => delAudio && removeAudio(delAudio)}
-        onCancel={() => setDelAudio(null)}
-      />
 
       {/* Cost warning first: a media probe is a REAL billed call upstream. */}
       <ConfirmDialog
@@ -820,27 +621,17 @@ export default function MediaPage() {
         title={
           pendingTest?.kind === 'video'
             ? 'Run a real video generation?'
-            : pendingTest?.kind === 'audio'
-              ? 'Run a live audio provider probe?'
-              : 'Run a real image generation?'
+            : 'Run a real image generation?'
         }
         message={
           pendingTest
             ? `Testing "${pendingTest.code}" on ${pendingTest.providerName}. ${
-                pendingTest.kind === 'video'
-                  ? VIDEO_TEST_COST_NOTE
-                  : pendingTest.kind === 'audio'
-                    ? AUDIO_TEST_COST_NOTE
-                    : IMAGE_TEST_COST_NOTE
+                pendingTest.kind === 'video' ? VIDEO_TEST_COST_NOTE : IMAGE_TEST_COST_NOTE
               }`
             : ''
         }
         confirmLabel={
-          pendingTest?.kind === 'video'
-            ? 'Generate 480P Clip & Test'
-            : pendingTest?.kind === 'audio'
-              ? 'Run Audio Test'
-              : 'Generate Test Image'
+          pendingTest?.kind === 'video' ? 'Generate 480P Clip & Test' : 'Generate Test Image'
         }
         tone="danger"
         onConfirm={() => pendingTest && void runMediaTest(pendingTest)}
@@ -851,11 +642,7 @@ export default function MediaPage() {
       <ProviderTestResultDialog
         result={testResult?.result ?? null}
         footnote={
-          testResult?.kind === 'video'
-            ? VIDEO_TEST_COST_NOTE
-            : testResult?.kind === 'audio'
-              ? AUDIO_TEST_COST_NOTE
-              : IMAGE_TEST_COST_NOTE
+          testResult?.kind === 'video' ? VIDEO_TEST_COST_NOTE : IMAGE_TEST_COST_NOTE
         }
         onClose={() => setTestResult(null)}
       />
@@ -2088,615 +1875,6 @@ function VideoModelDialog({
           <button className="btn-primary inline-flex items-center gap-2 text-xs py-2 px-4" disabled={working} onClick={submit}>
             <Check className="w-4 h-4" />
             <span>{working ? 'Saving…' : editing ? 'Save Changes' : 'Create Video Model'}</span>
-          </button>
-        </div>
-      </div>
-    </DialogShell>
-  )
-}
-
-// =============================================================================
-// Audio tab (STT / TTS / Realtime)
-// =============================================================================
-
-function AudioCatalogTab({
-  audios,
-  providers,
-  msg,
-  busy,
-  canEdit,
-  onCreate,
-  onEdit,
-  onDelete,
-  onToggle,
-  onTest,
-}: {
-  audios: AudioModel[]
-  providers: Provider[]
-  msg: Record<string, string>
-  busy: Record<string, boolean>
-  canEdit: boolean
-  onCreate: () => void
-  onEdit: (m: AudioModel) => void
-  onDelete: (m: AudioModel) => void
-  onToggle: (m: AudioModel) => void
-  onTest: (m: AudioModel) => void
-}) {
-  return (
-    <Panel
-      title="Audio Models (STT / TTS / Realtime)"
-      subtitle="Proxied through /v1/audio/transcriptions, /v1/audio/speech, and /v1/realtime. Billed per SECOND per direction (input seconds for STT, output seconds for TTS, both for speech-to-speech)."
-      right={
-        canEdit ? (
-          <button
-            className="btn-primary inline-flex items-center gap-1.5 text-xs py-2 px-3.5"
-            onClick={onCreate}
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>Add Audio Model</span>
-          </button>
-        ) : undefined
-      }
-    >
-      <div className="mb-3 flex items-center gap-2 flex-wrap text-xs text-slate-400 font-mono">
-        <AudioLines className="w-3.5 h-3.5 text-emerald-400" />
-        <span>
-          {providers.length} audio-kind {providers.length === 1 ? 'provider' : 'providers'} available
-        </span>
-        <MsgLine text={msg['dialog:audio']} />
-      </div>
-      {providers.length === 0 && (
-        <div className="mb-4">
-          <NoProvidersHint kind="audio" formats={PROVIDER_FORMATS_BY_KIND.audio} />
-        </div>
-      )}
-
-      {audios.length === 0 ? (
-        <div className="p-4 rounded-xl border border-dashed border-white/10 bg-white/[0.02] text-xs font-mono text-slate-400 flex items-center gap-2">
-          <Info className="w-4 h-4 text-sky-400 flex-shrink-0" />
-          <span>No hosted audio models yet. Add an audio-kind provider on the Providers page first.</span>
-        </div>
-      ) : (
-        <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
-                <th className="py-2.5 px-3 w-10 text-center">Live</th>
-                <th className="py-2.5 px-3">Code &amp; Operation</th>
-                <th className="py-2.5 px-3">Customer Name</th>
-                <th className="py-2.5 px-3">Provider</th>
-                <th className="py-2.5 px-3">Upstream Model ID</th>
-                <th className="py-2.5 px-2.5 text-right">Credits / sec</th>
-                <th className="py-2.5 px-2.5 text-right">Buy / sec</th>
-                <th className="py-2.5 px-3">Plans</th>
-                <th className="py-2.5 px-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5 font-sans">
-              {audios.map((m) => {
-                const meters = audioOperationMeters(m.operation)
-                return (
-                  <tr key={m.code} className="hover:bg-white/[0.02] transition-colors align-top">
-                    <td className="py-2 px-3 text-center">
-                      <EnabledToggle
-                        on={m.enabled}
-                        disabled={!canEdit || !!busy[`aud:${m.code}`]}
-                        onChange={() => onToggle(m)}
-                      />
-                    </td>
-                    <td className="py-2 px-3">
-                      <div className="font-mono text-emerald-400 font-semibold">{m.code}</div>
-                      <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                        <span className="px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-500/30 text-sky-300 font-mono text-[10px]">
-                          {AUDIO_OPERATION_LABELS[m.operation] ?? m.operation}
-                        </span>
-                        {m.maxDurationSeconds ? (
-                          <span className="text-[10px] text-slate-500 font-mono">
-                            ≤{m.maxDurationSeconds}s
-                          </span>
-                        ) : null}
-                        {m.maxBytes ? (
-                          <span className="text-[10px] text-slate-500 font-mono">
-                            ≤{Math.round((m.maxBytes / (1024 * 1024)) * 10) / 10}MB
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
-                    <td className="py-2 px-3 text-slate-200">{m.label}</td>
-                    <td className="py-2 px-3">
-                      <div className="text-slate-300 font-mono">
-                        {m.provider?.label ?? m.provider?.name ?? `#${m.providerId}`}
-                      </div>
-                      {m.provider && (
-                        <div className="text-[10px] text-slate-500 font-mono">
-                          {PROVIDER_FORMAT_LABELS[m.provider.format]}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-2 px-3 font-mono text-slate-300">{m.upstreamModelId}</td>
-                    <td className="py-2 px-2.5 text-right font-mono">
-                      {meters.input && (
-                        <div>
-                          <span className="text-[10px] text-slate-400 mr-1">in</span>
-                          <span className="text-[var(--green)] font-bold">
-                            {fmtCredits(m.creditsPerInputSecond)}
-                          </span>
-                          <div className="text-[10px] text-slate-500">
-                            ≈ {fmtCredits(m.creditsPerInputSecond * 60)}/min
-                          </div>
-                        </div>
-                      )}
-                      {meters.output && (
-                        <div className={meters.input ? 'mt-1' : ''}>
-                          <span className="text-[10px] text-slate-400 mr-1">out</span>
-                          <span className="text-[var(--green)] font-bold">
-                            {fmtCredits(m.creditsPerOutputSecond)}
-                          </span>
-                          <div className="text-[10px] text-slate-500">
-                            ≈ {fmtCredits(m.creditsPerOutputSecond * 60)}/min
-                          </div>
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-2 px-2.5 text-right font-mono">
-                      {meters.input && (
-                        <div className="text-slate-200">
-                          <span className="text-[10px] text-slate-500 mr-1">in</span>
-                          {fmtUsdFromNanoCents(m.costPerInputSecondNanoCents)}
-                        </div>
-                      )}
-                      {meters.output && (
-                        <div className="text-slate-200">
-                          <span className="text-[10px] text-slate-500 mr-1">out</span>
-                          {fmtUsdFromNanoCents(m.costPerOutputSecondNanoCents)}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-2 px-3">
-                      <PlanScopeChips codes={m.allowedPlanCodes} />
-                    </td>
-                    <td className="py-2 px-3 text-right">
-                      <div className="flex items-center justify-end gap-1.5">
-                        <button
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/20 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                          onClick={() => onTest(m)}
-                          disabled={!!busy[`test:${m.code}`]}
-                          title="Live probe through the gateway audio/realtime adapter (no Rayu credits)"
-                        >
-                          <Play className="w-3 h-3" />
-                          <span>{busy[`test:${m.code}`] ? 'Testing…' : 'Test'}</span>
-                        </button>
-                        {canEdit && (
-                          <>
-                            <button
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
-                              onClick={() => onEdit(m)}
-                              title="Edit"
-                            >
-                              <Pencil className="w-3 h-3" />
-                              <span>Edit</span>
-                            </button>
-                            <button
-                              className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 transition-colors"
-                              onClick={() => onDelete(m)}
-                              title="Delete"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                      <MsgLine text={msg[`aud:${m.code}`]} block />
-                      <MsgLine text={msg[`test:${m.code}`]} block />
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </Panel>
-  )
-}
-
-function validateAudioCredits(text: string, unit: string): string | null {
-  const v = Number(text.trim())
-  if (text.trim() === '' || !Number.isFinite(v) || v <= 0) {
-    return `credits per ${unit} must be a positive number — a zero-priced model bills nothing while the upstream still charges`
-  }
-  if (v > MAX_AUDIO_CREDITS_PER_SECOND) {
-    return `credits per ${unit} must be at most ${MAX_AUDIO_CREDITS_PER_SECOND.toLocaleString()}`
-  }
-  return null
-}
-
-function validateAudioCostUsd(text: string): string | null {
-  const trimmed = text.trim()
-  if (trimmed === '') return null
-  const usd = Number(trimmed)
-  if (!Number.isFinite(usd) || usd < 0) return 'must be a non-negative USD amount'
-  const nano = Math.round(usd * NANO_CENTS_PER_USD)
-  if (!Number.isSafeInteger(nano) || nano < 0) {
-    return 'buy price exceeds the safe integer nano-cent ceiling'
-  }
-  return null
-}
-
-function validateAudioDraft(draft: AudioDraft, editing: boolean): FieldErrors {
-  const errs: FieldErrors = {}
-  if (!editing) {
-    const code = validateText(draft.code, 'code', 64)
-    if (code) errs.code = code
-  }
-  const label = validateText(draft.label, 'label', 128)
-  if (label) errs.label = label
-  const provider = validateProviderSelection(draft.providerId)
-  if (provider) errs.providerId = provider
-  const upstream = validateText(draft.upstreamModelId, 'upstreamModelId', 128)
-  if (upstream) errs.upstreamModelId = upstream
-
-  const meters = audioOperationMeters(draft.operation)
-  if (meters.input) {
-    const c = validateAudioCredits(draft.creditsPerInputSecond, 'input second')
-    if (c) errs.creditsPerInputSecond = c
-    const costIn = validateAudioCostUsd(draft.costUsdPerInputSecond)
-    if (costIn) errs.costInput = costIn
-  }
-  if (meters.output) {
-    const c = validateAudioCredits(draft.creditsPerOutputSecond, 'output second')
-    if (c) errs.creditsPerOutputSecond = c
-    const costOut = validateAudioCostUsd(draft.costUsdPerOutputSecond)
-    if (costOut) errs.costOutput = costOut
-  }
-  if (draft.maxDurationSeconds.trim() !== '') {
-    const d = Number(draft.maxDurationSeconds)
-    if (!Number.isInteger(d) || d < 1 || d > 86_400) {
-      errs.maxDurationSeconds = 'must be an integer between 1 and 86,400 seconds'
-    }
-  }
-  if (draft.maxBytesMb.trim() !== '') {
-    const mb = Number(draft.maxBytesMb)
-    if (!Number.isFinite(mb) || mb < 0.1 || mb > 2048) {
-      errs.maxBytesMb = 'must be between 0.1 and 2048 MB'
-    }
-  }
-  if (draft.outCodec.trim().length > 16) {
-    errs.outCodec = 'output codec must be at most 16 characters'
-  }
-  const params = validateJsonParams(draft.defaultParams)
-  if (params) errs.defaultParams = params
-  const sort = validateSortOrder(draft.sortOrder)
-  if (sort) errs.sortOrder = sort
-  return errs
-}
-
-function AudioModelDialog({
-  apiFetch,
-  state,
-  providers,
-  planCodes,
-  onClose,
-  onSaved,
-}: {
-  apiFetch: (path: string, init?: RequestInit) => Promise<Response>
-  state: { draft: AudioDraft; editing: AudioModel | null }
-  providers: Provider[]
-  planCodes: string[]
-  onClose: () => void
-  onSaved: (what: string) => Promise<void>
-}) {
-  const [draft, setDraft] = useState<AudioDraft>(state.draft)
-  const [errs, setErrs] = useState<FieldErrors>({})
-  const [serverError, setServerError] = useState('')
-  const [working, setWorking] = useState(false)
-  const editing = state.editing
-
-  function patch(p: Partial<AudioDraft>) {
-    setDraft((d) => ({ ...d, ...p }))
-  }
-
-  const meters = audioOperationMeters(draft.operation)
-  const isStt = draft.operation === 'stt_batch' || draft.operation === 'stt_realtime'
-  const hasOutputAudio = draft.operation !== 'stt_batch' && draft.operation !== 'stt_realtime'
-
-  async function submit() {
-    const errors = validateAudioDraft(draft, !!editing)
-    setErrs(errors)
-    setServerError('')
-    if (Object.keys(errors).length > 0) {
-      setServerError('Fix the highlighted fields — nothing was saved.')
-      return
-    }
-    setWorking(true)
-    const maxBytes =
-      draft.maxBytesMb.trim() === ''
-        ? null
-        : Math.max(1, Math.round(Number(draft.maxBytesMb) * 1024 * 1024))
-    const body = {
-      label: draft.label.trim(),
-      providerId: draft.providerId,
-      upstreamModelId: draft.upstreamModelId.trim(),
-      operation: draft.operation,
-      creditsPerInputSecond: meters.input ? Number(draft.creditsPerInputSecond) : 0,
-      creditsPerOutputSecond: meters.output ? Number(draft.creditsPerOutputSecond) : 0,
-      costPerInputSecondNanoCents: meters.input ? (usdTextToNanoCents(draft.costUsdPerInputSecond) ?? 0) : 0,
-      costPerOutputSecondNanoCents: meters.output ? (usdTextToNanoCents(draft.costUsdPerOutputSecond) ?? 0) : 0,
-      maxDurationSeconds:
-        draft.maxDurationSeconds.trim() === '' ? null : Number(draft.maxDurationSeconds),
-      maxBytes,
-      inCodecs: isStt ? parseCsvList(draft.inCodecs) : [],
-      outCodec: hasOutputAudio && draft.outCodec.trim() ? draft.outCodec.trim() : null,
-      voices: hasOutputAudio ? parseCsvList(draft.voices) : [],
-      defaultParams: draft.defaultParams.trim() === '' ? null : JSON.parse(draft.defaultParams),
-      allowedPlanCodes: draft.allowedPlanCodes,
-      sortOrder: draft.sortOrder,
-      enabled: draft.enabled,
-    }
-    const res = editing
-      ? await apiFetch(`/admin/audio-models/${editing.code}`, {
-          method: 'PATCH',
-          body: JSON.stringify(body),
-        })
-      : await apiFetch('/admin/audio-models', {
-          method: 'POST',
-          body: JSON.stringify({ ...body, code: draft.code.trim() }),
-        })
-    setWorking(false)
-    if (!res.ok) {
-      setServerError(collisionAwareError(res, await errorText(res)))
-      return
-    }
-    await onSaved(editing ? `Audio model "${editing.code}"` : `Audio model "${draft.code.trim()}"`)
-  }
-
-  return (
-    <DialogShell
-      title={editing ? `Edit audio model — ${editing.code}` : 'New hosted audio model'}
-      subtitle="Routed through an audio-kind provider and billed per second in its metered direction(s)."
-      onClose={onClose}
-    >
-      <div className="space-y-4 mt-3">
-        <ServerErrorBanner text={serverError} />
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          <CodeField value={draft.code} editing={!!editing} error={errs.code} onChange={(v) => patch({ code: v })} />
-          <div>
-            <Field label="Customer Name (label)">
-              <input
-                className="admin-input w-full font-sans text-xs"
-                placeholder="Rayu Transcribe (Smean)"
-                value={draft.label}
-                onChange={(e) => patch({ label: e.target.value })}
-              />
-            </Field>
-            <FieldError text={errs.label} />
-          </div>
-          <ProviderSelectField
-            value={draft.providerId}
-            providers={providers}
-            kind="audio"
-            error={errs.providerId}
-            onChange={(id) => {
-              const p = providers.find((item) => item.id === id)
-              const op = operationForAudioProvider(p)
-              patch({ providerId: id, operation: op })
-            }}
-          />
-          <div>
-            <Field label="Upstream Model ID (sent verbatim)">
-              <input
-                className="admin-input w-full font-mono text-xs"
-                placeholder="gpt-4o-mini-transcribe / smean-stt-v2.5"
-                value={draft.upstreamModelId}
-                onChange={(e) => patch({ upstreamModelId: e.target.value })}
-              />
-            </Field>
-            <FieldError text={errs.upstreamModelId} />
-          </div>
-        </div>
-
-        <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-200 flex items-center justify-between gap-2 flex-wrap">
-          <span>
-            Operation (derived from provider wire format):{' '}
-            <strong className="font-mono text-white">{AUDIO_OPERATION_LABELS[draft.operation]}</strong>{' '}
-            <span className="font-mono text-sky-300/80">({draft.operation})</span>
-          </span>
-          <span className="text-[11px] font-mono text-sky-300/80">
-            {draft.operation === 'stt_batch'
-              ? 'POST /v1/audio/transcriptions'
-              : draft.operation === 'tts_batch'
-                ? 'POST /v1/audio/speech'
-                : 'POST /v1/realtime/ticket → WS /v1/realtime'}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          {meters.input && (
-            <>
-              <CreditsField
-                label="Credits per INPUT second (STT / user speech)"
-                hint="What the customer pays per second of audio transcribed or streamed in."
-                value={draft.creditsPerInputSecond}
-                error={errs.creditsPerInputSecond}
-                onChange={(v) => patch({ creditsPerInputSecond: v })}
-              />
-              <div>
-                <Field label="Buy price per INPUT second (USD)">
-                  <div className="relative">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-400">$</span>
-                    <input
-                      type="number"
-                      min={0}
-                      step={0.00001}
-                      className="admin-input w-full font-mono text-xs pl-6"
-                      placeholder="0.0001"
-                      value={draft.costUsdPerInputSecond}
-                      onChange={(e) => patch({ costUsdPerInputSecond: e.target.value })}
-                    />
-                  </div>
-                </Field>
-                <p className="text-[10px] text-slate-500 mt-1 mb-0 font-mono">
-                  Stored in nano-cents (1 USD = 1e11 n¢):{' '}
-                  <span className="text-slate-300">
-                    {(usdTextToNanoCents(draft.costUsdPerInputSecond) ?? 0).toLocaleString()}
-                  </span>
-                </p>
-                <FieldError text={errs.costInput} />
-              </div>
-            </>
-          )}
-          {meters.output && (
-            <>
-              <CreditsField
-                label="Credits per OUTPUT second (TTS / assistant speech)"
-                hint="What the customer pays per second of audio synthesized."
-                value={draft.creditsPerOutputSecond}
-                error={errs.creditsPerOutputSecond}
-                onChange={(v) => patch({ creditsPerOutputSecond: v })}
-              />
-              <div>
-                <Field label="Buy price per OUTPUT second (USD)">
-                  <div className="relative">
-                    <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono text-slate-400">$</span>
-                    <input
-                      type="number"
-                      min={0}
-                      step={0.00001}
-                      className="admin-input w-full font-mono text-xs pl-6"
-                      placeholder="0.0002"
-                      value={draft.costUsdPerOutputSecond}
-                      onChange={(e) => patch({ costUsdPerOutputSecond: e.target.value })}
-                    />
-                  </div>
-                </Field>
-                <p className="text-[10px] text-slate-500 mt-1 mb-0 font-mono">
-                  Stored in nano-cents (1 USD = 1e11 n¢):{' '}
-                  <span className="text-slate-300">
-                    {(usdTextToNanoCents(draft.costUsdPerOutputSecond) ?? 0).toLocaleString()}
-                  </span>
-                </p>
-                <FieldError text={errs.costOutput} />
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-          <div>
-            <Field label="Max Duration (seconds, optional)">
-              <input
-                type="number"
-                min={1}
-                max={86400}
-                className="admin-input w-full font-mono text-xs"
-                placeholder="3600 (5400 for 90 min)"
-                value={draft.maxDurationSeconds}
-                onChange={(e) => patch({ maxDurationSeconds: e.target.value })}
-              />
-            </Field>
-            <p className="text-[10px] text-slate-500 mt-1 mb-0 font-mono">Blank = gateway default (3600s).</p>
-            <FieldError text={errs.maxDurationSeconds} />
-          </div>
-          <div>
-            <Field label="Max File Size (MB, optional)">
-              <input
-                type="number"
-                min={0.1}
-                max={2048}
-                step="any"
-                className="admin-input w-full font-mono text-xs"
-                placeholder="64 (200 for Smean)"
-                value={draft.maxBytesMb}
-                onChange={(e) => patch({ maxBytesMb: e.target.value })}
-              />
-            </Field>
-            <p className="text-[10px] text-slate-500 mt-1 mb-0 font-mono">Blank = gateway default (64 MiB).</p>
-            <FieldError text={errs.maxBytesMb} />
-          </div>
-          <IntField
-            label="Sort Order"
-            hint="Display order; 0–100,000."
-            value={draft.sortOrder}
-            min={0}
-            max={MAX_MEDIA_SORT_ORDER}
-            error={errs.sortOrder}
-            onChange={(v) => patch({ sortOrder: v })}
-          />
-        </div>
-
-        {isStt ? (
-          <div>
-            <Field label="Accepted Input Codecs (comma-separated, optional)">
-              <input
-                className="admin-input w-full font-mono text-xs"
-                placeholder="mp3, m4a, wav, aac, flac, ogg, opus, webm"
-                value={draft.inCodecs}
-                onChange={(e) => patch({ inCodecs: e.target.value })}
-              />
-            </Field>
-            <p className="text-[10px] text-slate-500 mt-1 mb-0 font-mono">
-              Checked against sniffed file contents on batch STT. Blank = format defaults.
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            <div>
-              <Field label="Output Codec (optional)">
-                <input
-                  className="admin-input w-full font-mono text-xs"
-                  placeholder="mp3 / pcm16"
-                  value={draft.outCodec}
-                  onChange={(e) => patch({ outCodec: e.target.value })}
-                />
-              </Field>
-              <FieldError text={errs.outCodec} />
-            </div>
-            <div>
-              <Field label="Voices (comma-separated)">
-                <input
-                  className="admin-input w-full font-mono text-xs"
-                  placeholder="alloy, echo, fable, onyx, nova, shimmer"
-                  value={draft.voices}
-                  onChange={(e) => patch({ voices: e.target.value })}
-                />
-              </Field>
-            </div>
-          </div>
-        )}
-
-        <ParamsField
-          value={draft.defaultParams}
-          error={errs.defaultParams}
-          onChange={(v) => patch({ defaultParams: v })}
-        />
-        <PlanScopeField
-          value={draft.allowedPlanCodes}
-          codes={planCodes}
-          onChange={(v) => patch({ allowedPlanCodes: v })}
-        />
-
-        <label className="flex items-center gap-2 cursor-pointer font-sans text-xs text-slate-300">
-          <input
-            type="checkbox"
-            className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
-            checked={draft.enabled}
-            onChange={(e) => patch({ enabled: e.target.checked })}
-          />
-          <span>Enabled (visible to users immediately)</span>
-        </label>
-
-        <div className="flex items-center justify-end gap-3 pt-2 border-t border-white/10">
-          <button className="btn-ghost text-xs" onClick={onClose} disabled={working}>
-            Cancel
-          </button>
-          <button
-            className="btn-primary inline-flex items-center gap-2 text-xs py-2 px-4"
-            disabled={working}
-            onClick={submit}
-          >
-            <Check className="w-4 h-4" />
-            <span>{working ? 'Saving…' : editing ? 'Save Changes' : 'Create Audio Model'}</span>
           </button>
         </div>
       </div>

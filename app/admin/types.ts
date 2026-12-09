@@ -1626,6 +1626,7 @@ export const AUDIO_OPERATIONS = [
   'tts_batch',
   'tts_realtime',
   'speech_to_speech',
+  'live_translation',
 ] as const
 export type AudioOperation = (typeof AUDIO_OPERATIONS)[number]
 
@@ -1635,22 +1636,39 @@ export const AUDIO_OPERATION_LABELS: Record<AudioOperation, string> = {
   tts_batch: 'TTS (Batch)',
   tts_realtime: 'TTS (Realtime)',
   speech_to_speech: 'Speech-to-Speech',
+  live_translation: 'Live Translation',
 }
 
-/** Maps every audio wire format to the AudioOperation it serves. */
-export const AUDIO_FORMAT_OPERATIONS: Record<
+export type AudioFormat =
   | 'stt_openai_multipart'
   | 'stt_smean_multipart'
   | 'tts_openai_speech'
   | 'realtime_openai_ws'
-  | 'stt_smean_stream',
-  AudioOperation
-> = {
+  | 'stt_smean_stream'
+
+/** Maps every audio wire format to its default/primary AudioOperation. */
+export const AUDIO_FORMAT_OPERATIONS: Record<AudioFormat, AudioOperation> = {
   stt_openai_multipart: 'stt_batch',
   stt_smean_multipart: 'stt_batch',
   tts_openai_speech: 'tts_batch',
   realtime_openai_ws: 'speech_to_speech',
   stt_smean_stream: 'stt_realtime',
+}
+
+/**
+ * Every AudioOperation a wire format is legally allowed to serve.
+ * Mirrors `AUDIO_FORMAT_ALLOWED_OPERATIONS` in `rayu-backend/src/common/enums.ts`.
+ */
+export const AUDIO_FORMAT_ALLOWED_OPERATIONS: Record<AudioFormat, readonly AudioOperation[]> = {
+  stt_openai_multipart: ['stt_batch'],
+  stt_smean_multipart: ['stt_batch'],
+  tts_openai_speech: ['tts_batch'],
+  realtime_openai_ws: ['speech_to_speech', 'live_translation'],
+  stt_smean_stream: ['stt_realtime'],
+}
+
+export function audioOperationsForFormat(format: string): readonly AudioOperation[] {
+  return AUDIO_FORMAT_ALLOWED_OPERATIONS[format as AudioFormat] ?? []
 }
 
 /** A hosted audio model (GET /admin/audio-models; billed per second per direction). */

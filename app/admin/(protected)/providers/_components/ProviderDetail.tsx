@@ -2,11 +2,14 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { ArrowLeft, Cpu, Info, Pencil, Play, Trash2 } from 'lucide-react'
+import { ArrowLeft, AudioLines, Cpu, Info, Pencil, Play, Trash2 } from 'lucide-react'
 import { EmptyState } from '@/components/admin/ui'
 import {
+  AUDIO_OPERATION_LABELS,
   PROVIDER_FORMAT_LABELS,
   PROVIDER_KIND_LABELS,
+  audioOperationsForFormat,
+  type AudioModel,
   type HostedModel,
   type Provider,
   type ProviderHealth,
@@ -15,6 +18,8 @@ import {
 } from '../../../types'
 import type { TestSubject } from '../../../providerTest'
 import { routesUsingProvider } from '../../../modelRoutes'
+import { AudioModelTable } from '../../audio/AudioModelTable'
+import { audioTransportLabel } from '../../audio/audioUtils'
 import { HealthBadge, InlineMsg, TestLine, type MsgTone } from './fields'
 import { ProviderForm, providerKind } from './ProviderForm'
 import { ProviderKeys } from './ProviderKeys'
@@ -22,14 +27,16 @@ import { ModelTable } from './ModelTable'
 
 /**
  * The detail pane for one provider: metadata, its API keys and the models it
- * serves. Everything that used to be a permanently-open inline form now opens on
- * request, so the default state is readable.
+ * serves. Both LLM providers and Audio (STT / TTS / Realtime / Live Translation)
+ * providers get inline model management right here.
  */
 export function ProviderDetail({
   provider,
   allProviders,
   allModels,
   models,
+  audioModels = [],
+  audioMsg = {},
   keys,
   health,
   busy,
@@ -47,17 +54,28 @@ export function ProviderDetail({
   onEditModel,
   onTestModel,
   onDeleteModel,
+  onAddAudioModel,
+  onEditAudioModel,
+  onDuplicateAudioModel,
+  onToggleAudioModel,
+  onTestAudioModel,
+  onDeleteAudioModel,
   creditsPerDollar = 0,
   baselineCreditsPer1M = 1000,
   canEditProviders = true,
   canManageKeys = true,
   canEditModels = true,
+  canViewAudio = false,
+  canEditAudio = false,
 }: {
   provider: Provider
   allProviders: Provider[]
   allModels: HostedModel[]
-  /** Models this provider serves, primary first. */
+  /** Chat models this provider serves, primary first. */
   models: HostedModel[]
+  /** Audio models routed through this provider (when kind === 'audio'). */
+  audioModels?: AudioModel[]
+  audioMsg?: Record<string, string>
   keys: ProviderKeyView[]
   health?: ProviderHealth
   busy: Record<string, boolean>
@@ -75,18 +93,53 @@ export function ProviderDetail({
   onEditModel: (m: HostedModel) => void
   onTestModel: (m: HostedModel) => void
   onDeleteModel: (m: HostedModel) => void
+  onAddAudioModel?: () => void
+  onEditAudioModel?: (m: AudioModel) => void
+  onDuplicateAudioModel?: (m: AudioModel) => void
+  onToggleAudioModel?: (m: AudioModel) => void
+  onTestAudioModel?: (m: AudioModel) => void
+  onDeleteAudioModel?: (m: AudioModel) => void
   creditsPerDollar?: number
   baselineCreditsPer1M?: number
   canEditProviders?: boolean
   canManageKeys?: boolean
   canEditModels?: boolean
+  canViewAudio?: boolean
+  canEditAudio?: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const kind = providerKind(provider)
   const routeCount = routesUsingProvider(allModels, provider.id)
-  const deleteBlocked = routeCount > 0
+  const audioCount = canViewAudio ? audioModels.length : provider.modelCount
+  const blockingCount =
+    kind === 'llm'
+      ? routeCount
+      : kind === 'audio'
+        ? Math.max(audioCount, provider.modelCount)
+        : provider.modelCount
+  const deleteBlocked = blockingCount > 0
+  const blockingUnit =
+    kind === 'llm'
+      ? `model route${blockingCount === 1 ? '' : 's'}`
+      : kind === 'audio'
+        ? `audio model${blockingCount === 1 ? '' : 's'}`
+        : `model${blockingCount === 1 ? '' : 's'}`
+
   const providerMsg = msg[`prov:${provider.name}`]
   const test = tests[`prov:${provider.id}`]
+  const audioOps = kind === 'audio' ? audioOperationsForFormat(provider.format) : []
+
+  const testTooltip =
+    keys.length === 0
+      ? 'Add a key before testing'
+      : kind === 'llm'
+        ? 'Send a 1-token diagnostic'
+        : kind === 'audio'
+          ? 'Run a live audio probe (silent WAV / short TTS / realtime handshake — no Rayu credits)'
+          : 'Run a live diagnostic probe (no Rayu credits)'
+
+  const displayedModelCount =
+    kind === 'llm' ? models.length : kind === 'audio' ? audioCount : provider.modelCount
 
   return (
     <div className="space-y-6">
@@ -109,6 +162,14 @@ export function ProviderDetail({
             <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300">
               {PROVIDER_KIND_LABELS[kind]}
             </span>
+            {audioOps.map((op) => (
+              <span
+                key={op}
+                className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-300"
+              >
+                {AUDIO_OPERATION_LABELS[op]}
+              </span>
+            ))}
             <HealthBadge health={health} />
             {!provider.enabled && (
               <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 border border-amber-500/25 text-amber-300">
@@ -127,9 +188,7 @@ export function ProviderDetail({
               className="btn-ghost inline-flex items-center gap-1.5 text-xs py-1.5 px-3"
               disabled={busy[`prov:${provider.id}`] || keys.length === 0}
               onClick={() => onTest(`prov:${provider.id}`, { providerId: provider.id })}
-              title={
-                keys.length === 0 ? 'Add a key before testing' : 'Send a 1-token diagnostic'
-              }
+              title={testTooltip}
             >
               <Play className="w-3.5 h-3.5 text-emerald-400" />
               {busy[`prov:${provider.id}`] ? 'Testing…' : 'Test connection'}
@@ -149,7 +208,7 @@ export function ProviderDetail({
                   onClick={onDelete}
                   title={
                     deleteBlocked
-                      ? `Used by ${routeCount} model route${routeCount > 1 ? 's' : ''} — remove those first`
+                      ? `Used by ${blockingCount} ${blockingUnit} — remove or move those first`
                       : 'Delete this provider'
                   }
                 >
@@ -165,8 +224,8 @@ export function ProviderDetail({
       {deleteBlocked && !editing && (
         <div className="p-3 rounded-xl border border-white/10 bg-white/[0.02] text-[11px] text-slate-400 flex items-center gap-2">
           <Info className="w-4 h-4 text-sky-400 flex-shrink-0" />
-          In use by {routeCount} model route{routeCount > 1 ? 's' : ''} — it cannot be deleted
-          until those routes are moved or removed.
+          In use by {blockingCount} {blockingUnit} — it cannot be deleted until those are moved or
+          removed.
         </div>
       )}
 
@@ -177,6 +236,7 @@ export function ProviderDetail({
       {editing ? (
         <div className="rounded-xl border border-white/10 bg-black/30 p-4">
           <ProviderForm
+            key={provider.name}
             provider={provider}
             busy={busy[`prov:${provider.name}`]}
             message={providerMsg?.text}
@@ -193,15 +253,23 @@ export function ProviderDetail({
           <Meta label="Base URL" value={provider.baseUrl} mono />
           <Meta label="Endpoint path" value={provider.endpointPath ?? '(adapter default)'} mono />
           <Meta label="Auth scheme" value={provider.authScheme} mono />
-          <Meta
-            label="New-model defaults"
-            value={[
-              provider.supportsReasoning ? 'thinking' : null,
-              provider.supportsImage ? 'image' : null,
-            ]
-              .filter(Boolean)
-              .join(' · ') || 'none'}
-          />
+          {kind === 'llm' ? (
+            <Meta
+              label="New-model defaults"
+              value={
+                [
+                  provider.supportsReasoning ? 'thinking' : null,
+                  provider.supportsImage ? 'image' : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || 'none'
+              }
+            />
+          ) : kind === 'audio' ? (
+            <Meta label="Audio transport" value={audioTransportLabel(provider.format)} mono />
+          ) : (
+            <Meta label="Modality" value={PROVIDER_KIND_LABELS[kind]} />
+          )}
         </dl>
       )}
 
@@ -225,32 +293,91 @@ export function ProviderDetail({
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2 text-xs font-mono font-bold tracking-wider uppercase text-slate-200">
-            <Cpu className="w-4 h-4 text-emerald-400" />
-            <span>Models ({models.length})</span>
+            {kind === 'audio' ? (
+              <AudioLines className="w-4 h-4 text-emerald-400" />
+            ) : (
+              <Cpu className="w-4 h-4 text-emerald-400" />
+            )}
+            <span>
+              {kind === 'audio' ? 'Audio Models' : 'Models'} ({displayedModelCount})
+            </span>
           </div>
           <div className="flex items-center gap-2">
-            <Link
-              href="/admin/models"
-              className="text-[11px] font-mono text-slate-400 hover:text-slate-200 underline underline-offset-2"
-            >
-              All models
-            </Link>
-            {kind === 'llm' && canEditModels && (
-              <button className="btn-primary text-xs py-1.5 px-3" onClick={onAddModel}>
-                Add model
-              </button>
+            {kind === 'audio' ? (
+              <>
+                <Link
+                  href="/admin/audio"
+                  className="text-[11px] font-mono text-slate-400 hover:text-slate-200 underline underline-offset-2"
+                >
+                  TTS &amp; STT Catalog
+                </Link>
+                {canEditAudio && onAddAudioModel && (
+                  <button className="btn-primary text-xs py-1.5 px-3" onClick={onAddAudioModel}>
+                    Add audio model
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/admin/models"
+                  className="text-[11px] font-mono text-slate-400 hover:text-slate-200 underline underline-offset-2"
+                >
+                  All models
+                </Link>
+                {kind === 'llm' && canEditModels && (
+                  <button className="btn-primary text-xs py-1.5 px-3" onClick={onAddModel}>
+                    Add model
+                  </button>
+                )}
+              </>
             )}
           </div>
         </div>
 
-        {kind !== 'llm' ? (
+        {kind === 'audio' ? (
+          !canViewAudio ? (
+            <div className="p-3 rounded-xl border border-dashed border-white/10 bg-white/[0.02] text-xs text-slate-300 flex items-center gap-2">
+              <Info className="w-4 h-4 text-sky-400 flex-shrink-0" />
+              <span>
+                You need <code className="text-slate-200">media.view</code> permission to view or
+                manage this provider&apos;s audio models.
+              </span>
+            </div>
+          ) : (
+            <AudioModelTable
+              models={audioModels}
+              showProviderColumn={false}
+              msg={audioMsg}
+              busy={busy}
+              canEdit={canEditAudio}
+              onToggle={(m) => onToggleAudioModel?.(m)}
+              onTest={(m) => onTestAudioModel?.(m)}
+              onEdit={(m) => onEditAudioModel?.(m)}
+              onDuplicate={onDuplicateAudioModel}
+              onDelete={(m) => onDeleteAudioModel?.(m)}
+              emptyMessage="No audio models served by this provider yet."
+              emptyAction={
+                canEditAudio && onAddAudioModel ? (
+                  <button
+                    type="button"
+                    className="btn-primary text-xs py-1.5 px-3"
+                    onClick={onAddAudioModel}
+                  >
+                    Add audio model
+                  </button>
+                ) : undefined
+              }
+            />
+          )
+        ) : kind !== 'llm' ? (
           <div className="p-3 rounded-xl border border-dashed border-white/10 bg-white/[0.02] text-xs text-slate-300 flex items-center gap-2 flex-wrap">
             <Info className="w-4 h-4 text-sky-400 flex-shrink-0" />
             <span>
               This is a {PROVIDER_KIND_LABELS[kind].toLowerCase()} provider — its models are priced
               per image / second / page in their own catalog, not here.
             </span>
-            {(kind === 'image' || kind === 'video' || kind === 'audio') && (
+            {(kind === 'image' || kind === 'video') && (
               <Link href="/admin/media" className="text-[var(--green)] underline underline-offset-2">
                 Open Media Catalogs
               </Link>

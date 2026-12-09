@@ -8,8 +8,8 @@ import { PROVIDER_KIND_LABELS, type Provider, type ProviderKind } from '../../..
 import { InlineMsg, type MsgTone } from './fields'
 import { useOverlayDismiss } from './useOverlayDismiss'
 import {
-  BLANK_PROVIDER,
   ProviderFields,
+  blankProviderForKind,
   providerKind,
   type ProviderDraft,
 } from './ProviderForm'
@@ -28,16 +28,19 @@ import {
 export function AddProviderWizard({
   open,
   apiFetch,
+  initialKind = 'llm',
   onClose,
   onCreated,
 }: {
   open: boolean
   apiFetch: (path: string, init?: RequestInit) => Promise<Response>
+  /** Pre-selects a modality when opened from a specific tab or /admin/audio. */
+  initialKind?: ProviderKind
   onClose: () => void
   onCreated: (created: Provider) => Promise<void> | void
 }) {
   const [step, setStep] = useState(1)
-  const [draft, setDraft] = useState<ProviderDraft>(BLANK_PROVIDER)
+  const [draft, setDraft] = useState<ProviderDraft>(() => blankProviderForKind(initialKind))
   const [created, setCreated] = useState<Provider | null>(null)
   const [secret, setSecret] = useState('')
   const [enableNow, setEnableNow] = useState(true)
@@ -55,7 +58,7 @@ export function AddProviderWizard({
 
   function reset() {
     setStep(1)
-    setDraft(BLANK_PROVIDER)
+    setDraft(blankProviderForKind(initialKind))
     setCreated(null)
     setSecret('')
     setEnableNow(true)
@@ -210,7 +213,9 @@ export function AddProviderWizard({
                   placeholder={
                     draft.format === 'kiro-provider'
                       ? 'ksk_…'
-                      : 'sk-ant-… , gsk_… , or a bearer token'
+                      : draft.format === 'stt_smean_multipart' || draft.format === 'stt_smean_stream'
+                        ? 'sk_… (Smean Speech API key)'
+                        : 'sk-… , gsk_… , or a bearer token'
                   }
                   aria-label="First API key"
                   value={secret}
@@ -232,11 +237,20 @@ export function AddProviderWizard({
                 Add this provider&apos;s first model from its panel next — the model is tested against
                 the gateway before it goes live.
               </div>
+            ) : kind === 'audio' ? (
+              <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-200">
+                Add and live-test this provider&apos;s first STT, TTS, Realtime Voice, or Live
+                Translation model directly from its panel next — or open{' '}
+                <Link href="/admin/audio" className="text-[var(--green)] underline underline-offset-2">
+                  TTS &amp; STT Models
+                </Link>
+                .
+              </div>
             ) : (
               <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-200">
                 {PROVIDER_KIND_LABELS[kind]} models are priced per image / second / page in their own
                 catalog.{' '}
-                {(kind === 'image' || kind === 'video' || kind === 'audio') && (
+                {(kind === 'image' || kind === 'video') && (
                   <>
                     <Link href="/admin/media" className="text-[var(--green)] underline underline-offset-2">
                       Open Media Catalogs
@@ -255,7 +269,7 @@ export function AddProviderWizard({
                 onChange={(e) => setEnableNow(e.target.checked)}
               />
               Enable this provider now
-              {kind === 'llm' && (
+              {(kind === 'llm' || kind === 'audio') && (
                 <span className="text-slate-500">
                   — it starts routing as soon as it has a model
                 </span>
