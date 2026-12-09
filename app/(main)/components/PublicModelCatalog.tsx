@@ -36,23 +36,23 @@ function ModelCard({ model }: { model: PublicHostedModel }) {
   ].filter(Boolean) as string[]
 
   return (
-    <article className="flex h-full flex-col rounded-[8px] border border-[#3d3a39] bg-[#101010] p-5 transition-all hover:-translate-y-0.5 hover:border-[#00d992]/50 hover:bg-[#1a1a1a]">
+    <article className="flex h-full flex-col rounded-[8px] border border-[#3d3a39] bg-[#101010] p-5 transition-all hover:-translate-y-0.5 hover:border-[#895ef6]/50 hover:bg-[#1a1a1a]">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="text-base font-semibold text-white">{model.name}</h3>
           <p className="mt-1 font-mono text-xs text-[#8b949e]">Rayu model ID</p>
         </div>
-        <span className="rounded border border-[#00d992]/25 bg-[#00d992]/10 px-2 py-1 font-mono text-[10px] text-[#00d992]">LIVE</span>
+        <span className="rounded border border-[#895ef6]/25 bg-[#895ef6]/10 px-2 py-1 font-mono text-[10px] text-[#895ef6]">LIVE</span>
       </div>
 
       <button
         type="button"
         onClick={() => void copyModelId()}
         aria-label={`Copy model ID ${model.id}`}
-        className="mt-3 flex w-full items-center justify-between gap-3 rounded-[6px] border border-[#3d3a39] bg-black/30 px-3 py-2 text-left font-mono text-xs text-white hover:border-[#00d992]/40"
+        className="mt-3 flex w-full items-center justify-between gap-3 rounded-[6px] border border-[#3d3a39] bg-black/30 px-3 py-2 text-left font-mono text-xs text-white hover:border-[#895ef6]/40"
       >
         <code className="min-w-0 break-all">{model.id}</code>
-        {copied ? <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-[#00d992]" /> : <Copy aria-hidden="true" className="h-4 w-4 shrink-0 text-[#8b949e]" />}
+        {copied ? <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-[#895ef6]" /> : <Copy aria-hidden="true" className="h-4 w-4 shrink-0 text-[#8b949e]" />}
       </button>
       <span aria-live="polite" className="sr-only">{copied ? `${model.id} copied` : ''}</span>
 
@@ -80,7 +80,7 @@ function ModelCard({ model }: { model: PublicHostedModel }) {
           <span key={capability} className="rounded border border-[#3d3a39] px-2 py-1">{capability}</span>
         ))}
       </div>
-      <Link href={`/models/${encodeURIComponent(model.id)}`} className="mt-4 text-sm font-medium text-[#00d992] hover:underline">
+      <Link href={`/models/${encodeURIComponent(model.id)}`} className="mt-4 text-sm font-medium text-[#895ef6] hover:underline">
         View {model.name} API details →
       </Link>
     </article>

@@ -1,12 +1,13 @@
 ---
 # gstack: design-md-format=spec
 name: Rayu Code
-description: A calm, editor-like developer site in warm paper and graphite, with one green accent that marks price, savings and the next action, and live product UI doing the selling.
+description: A calm, editor-like developer site in warm paper and graphite, with one purple accent that marks price, savings and the next action, and live product UI doing the selling.
 colors:
-  primary: "#0f7b4f"
-  primary-hover: "#0b6e45"
-  primary-text: "#0d7449"
-  on-primary: "#ffffff"
+  primary: "#895ef6"
+  primary-hover: "#a582ff"
+  primary-text: "#6339bb"
+  on-primary: "#10091e"
+  on-primary-button: "#ffffff"
   ink: "#26251e"
   body: "#5a5852"
   muted: "#6f6c62"
@@ -18,10 +19,10 @@ colors:
   hairline: "#e6e5e0"
   hairline-soft: "#efeee8"
   hairline-strong: "#cfcdc4"
-  dark-primary: "#3dbd84"
-  dark-primary-hover: "#52c993"
-  dark-primary-text: "#5fd19c"
-  dark-on-primary: "#06140c"
+  dark-primary: "#895ef6"
+  dark-primary-hover: "#a582ff"
+  dark-primary-text: "#bda2ff"
+  dark-on-primary: "#10091e"
   dark-ink: "#eceae3"
   dark-body: "#b4b0a5"
   dark-muted: "#8f8b80"
@@ -108,7 +109,7 @@ components:
     height: 56px
   button-primary:
     backgroundColor: "{colors.primary}"
-    textColor: "{colors.on-primary}"
+    textColor: "{colors.on-primary-button}"
     rounded: "{rounded.md}"
     height: 40px
   button-primary-hover:
@@ -138,7 +139,7 @@ components:
 
 ## Overview
 
-**Creative North Star:** A product page that reads like the product: calm editor chrome, real sessions and real prices, with green reserved for the moment money is saved.
+**Creative North Star:** A product page that reads like the product: calm editor chrome, real sessions and real prices, with purple reserved for the moment money is saved.
 **Product context:** Rayu Code is an AI coding agent for the terminal and VS Code, sold on a hosted credit balance (Free, Basic $3, Pro $10, Plus $20, Max $50) or used with your own keys. Visitors are developers deciding whether to trust a new name. The one thing they should remember: you can assign a model to each job, and the cheap ones are cheap.
 **Mode per surface:** Home and pricing persuade. Dashboard and admin are operate surfaces (still on the old dark system, see Decisions). Docs and changelog are read surfaces.
 **Reference sites:** Base system from awesome-design-md `cursor/DESIGN.md` (cursor.com). Component patterns from hoplite.sh: floating glass nav, app window bleeding off the edge, tilted task board, numbered steps joined by circuit lines, tab-driven demo stage, FAQ cards, orbiting closing line.
@@ -153,9 +154,9 @@ components:
 **Strategy:** Restrained. One accent plus warm neutrals.
 **Light or dark:** Light is the server default. The page follows the visitor's OS setting on first visit and remembers the sun/moon toggle (`localStorage["rayu-theme"]`), applied before first paint by the inline script in `app/layout.tsx`.
 
-`primary` fills the main button and marks the best price and savings. `primary-text` is the same hue darkened for text on tints (4.9:1 on the green tint). Dark mode is its own palette, not an inversion: the green lifts to `dark-primary` with near-black text on it (7.9:1), surfaces step up from `dark-canvas` to `dark-surface` to `dark-surface-strong`, and the featured pricing card flips to light so it still stands out. The step pills (Thinking, Grepping, Reading, Editing, Done) use pastel fills in light and 15% tints with coloured text in dark. They appear only inside product UI, never as actions.
+The primary brand color is `#895ef6` in both themes. Solid purple buttons use white labels in both themes. Accent text uses a deeper purple on light surfaces and lavender on dark surfaces. The step pills (Thinking, Grepping, Reading, Editing, Done) use pastel fills in light and 15% tints with coloured text in dark. They appear only inside product UI, never as actions.
 
-The fox logo is purple and blue and stays as drawn. It sits next to the green without competing because it is small and the green is used sparingly.
+The purple accent complements the blue and violet fox logo.
 
 All text pairs pass WCAG AA in both themes. `muted` is the lowest colour allowed for readable text; nothing smaller uses `muted-soft`.
 
@@ -181,9 +182,9 @@ Buttons and inputs 10px, product windows 12px, cards and stages 16 to 18px, pill
 
 - **Glass nav:** fox mark, wordmark and version tag on one centre line with links and buttons. Shows Dashboard instead of Sign in when signed in. Collapses to a menu button below 900px.
 - **Live session:** scripted Orchestrator run. The most expensive catalog model plans, the cheapest does the edits, and the receipt compares the mix with running everything on the planner. The model chip opens a picker; choosing a model replays with new costs.
-- **Price race:** three job sizes; bars show credits per model from the live rates; the cheapest bar is green.
+- **Price race:** three job sizes; bars show credits per model from the live rates; the cheapest bar is purple.
 - **Roadmap:** three stops on one line: current version (CLI and VS Code), 3.0 in the browser, 4.0 on desktop.
-- **Testimonials:** admin-published quotes between Roadmap and Pricing; one card per published row with an optional 1–5 star row, quote, name and role. Stars are ink, never green; the whole section is hidden when nothing is published.
+- **Testimonials:** admin-published quotes between Roadmap and Pricing; one card per published row with an optional 1–5 star row, quote, name and role. Stars are ink, never purple; the whole section is hidden when nothing is published.
 - **Pricing tiers:** one card per active plan from `/plans`; Pro is featured.
 - **FAQ:** native `<details>` cards.
 
@@ -192,7 +193,7 @@ States: every interactive element has hover, `:focus-visible` (2px primary outli
 ## Do's and Don'ts
 
 - Do read model names, rates and plan prices from the API; fall back to the defaults in `app/(main)/_home/data.ts` and say so on the page.
-- Do keep green for the main action, the cheapest option and savings.
+- Do keep purple for the main action, the cheapest option and savings.
 - Do scope home styles under `.rh` (`app/(main)/_home/home.css`), because Next keeps stylesheets loaded across navigations.
 - Don't invent testimonials, customer logos, benchmark numbers or uptime claims. Real testimonials published by an admin through the dashboard are allowed; never seed placeholder or example quotes.
 - Don't name models as hosted that are not in the catalog; Claude, GPT and Gemini are bring-your-own-key providers.

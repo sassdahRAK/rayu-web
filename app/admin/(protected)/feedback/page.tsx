@@ -67,7 +67,7 @@ export default function FeedbackPage() {
                   onClick={() => setType(t)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono font-medium transition-all ${
                     active
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shadow-[0_0_10px_rgba(0,255,136,0.15)] font-bold'
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 shadow-[0_0_10px_rgba(137,94,246,0.15)] font-bold'
                       : 'text-slate-400 hover:text-white border border-transparent'
                   }`}
                 >

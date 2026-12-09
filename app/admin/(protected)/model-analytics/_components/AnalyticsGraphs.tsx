@@ -11,7 +11,7 @@ import type {
 } from './types'
 
 const DONUT_PALETTE = [
-  '#3dbd84',
+  '#895ef6',
   '#60a5fa',
   '#a78bfa',
   '#f5b942',
@@ -78,7 +78,7 @@ export function ModelProfitChart({
               <span className="text-[var(--muted)]">cost =</span>
               <span
                 className={`font-bold font-mono ${
-                  totals.net >= 0 ? 'text-[#5fd19c]' : 'text-rose-300'
+                  totals.net >= 0 ? 'text-[#bda2ff]' : 'text-rose-300'
                 }`}
               >
                 {totals.net >= 0 ? `+${fmtUsd(totals.net)} profit` : `${fmtUsd(totals.net)} loss`}
@@ -114,7 +114,7 @@ export function ModelProfitChart({
                     </span>
                     <span
                       className={`font-mono font-semibold whitespace-nowrap ${
-                        isLoss ? 'text-rose-300' : 'text-[#5fd19c]'
+                        isLoss ? 'text-rose-300' : 'text-[#bda2ff]'
                       }`}
                     >
                       {net >= 0 ? `+${fmtUsd(net)}` : fmtUsd(net)}{' '}
@@ -300,7 +300,7 @@ export function ProviderSpendDonutAndCache({
                 Without cache:{' '}
                 <strong className="text-white font-mono">{fmtUsd(beforeUsd)}</strong>
               </span>
-              <span className="text-[#5fd19c] font-semibold font-mono">
+              <span className="text-[#bda2ff] font-semibold font-mono">
                 Paid {fmtUsd(afterUsd)} · Saved {fmtUsd(savedUsd)} (
                 {((savedUsd / beforeUsd) * 100).toFixed(1)}%)
               </span>
@@ -312,7 +312,7 @@ export function ProviderSpendDonutAndCache({
                 title={`Actual paid: ${fmtUsd(afterUsd)}`}
               />
               <div
-                className="h-full bg-[#3dbd84]"
+                className="h-full bg-[#895ef6]"
                 style={{ width: `${Math.max(0, 100 - paidSharePct)}%` }}
                 title={`Saved by cache: ${fmtUsd(savedUsd)}`}
               />
@@ -435,7 +435,7 @@ export function UserCreditGraph({
                       <div className="font-mono text-[11px] flex items-center gap-1.5 shrink-0 whitespace-nowrap">
                         {total > 0 ? (
                           <>
-                            <span className="text-[#5fd19c] font-semibold">
+                            <span className="text-[#bda2ff] font-semibold">
                               {fmtTokens(remaining)} cr left
                             </span>
                             <span className="text-[var(--muted)]">
@@ -455,7 +455,7 @@ export function UserCreditGraph({
                         <>
                           {remShareOfBar > 0 && (
                             <div
-                              className="h-full bg-[#3dbd84]"
+                              className="h-full bg-[#895ef6]"
                               style={{ width: `${remShareOfBar}%` }}
                             />
                           )}
@@ -474,7 +474,7 @@ export function UserCreditGraph({
             </div>
             <div className="flex items-center gap-4 pt-1 text-[11px] font-sans text-[var(--muted)] border-t border-[var(--border)]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#3dbd84]" /> Remaining credits
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#895ef6]" /> Remaining credits
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-sm bg-slate-600/75" /> Used credits
@@ -506,7 +506,7 @@ export function UserCreditGraph({
                   </span>
                   <span
                     className={`font-mono font-semibold ${
-                      isLoss ? 'text-rose-300' : 'text-[#5fd19c]'
+                      isLoss ? 'text-rose-300' : 'text-[#bda2ff]'
                     }`}
                   >
                     Paid {fmtUsd(paid)} vs Cost {fmtUsd(cost)} ({isLoss ? fmtUsd(profit) : `+${fmtUsd(profit)}`})
@@ -521,7 +521,7 @@ export function UserCreditGraph({
                   </div>
                   <div className="h-2 rounded bg-white/5 overflow-hidden">
                     <div
-                      className={`h-full rounded ${isLoss ? 'bg-[#f46b7d]' : 'bg-[#3dbd84]'}`}
+                      className={`h-full rounded ${isLoss ? 'bg-[#f46b7d]' : 'bg-[#895ef6]'}`}
                       style={{ width: `${Math.max(cost > 0 ? 2 : 0, (cost / maxUsd) * 100)}%` }}
                     />
                   </div>
@@ -588,7 +588,7 @@ export function TurnSimulatorWaterfall({ sim }: { sim: SimulatePricingResponse }
           <div key={row.label} className="space-y-1">
             <div className="flex items-center justify-between gap-2 text-xs font-sans">
               <span className="text-[var(--muted)]">{row.label}</span>
-              <span className={`font-mono font-semibold ${isLoss ? 'text-rose-300' : 'text-[#5fd19c]'}`}>
+              <span className={`font-mono font-semibold ${isLoss ? 'text-rose-300' : 'text-[#bda2ff]'}`}>
                 Cost {fmtUsd(row.cost)} · {isLoss ? `Loss ${fmtUsd(profit)}` : `Profit +${fmtUsd(profit)}`}
               </span>
             </div>
@@ -598,7 +598,7 @@ export function TurnSimulatorWaterfall({ sim }: { sim: SimulatePricingResponse }
                 style={{ width: `${Math.max(2, costWidth)}%` }}
               />
               {profitWidth > 0 && (
-                <div className="h-full bg-[#3dbd84]" style={{ width: `${profitWidth}%` }} />
+                <div className="h-full bg-[#895ef6]" style={{ width: `${profitWidth}%` }} />
               )}
             </div>
           </div>

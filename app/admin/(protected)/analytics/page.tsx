@@ -102,7 +102,7 @@ export default function AnalyticsPage() {
     .map((p, i) => ({
       label: p.name,
       value: p.users,
-      color: ['#00FF88', '#36c5ff', '#ffbd2e', '#FF3366', '#9b8cff', '#00cc6e'][i % 6],
+      color: ['#895ef6', '#36c5ff', '#ffbd2e', '#FF3366', '#9b8cff', '#a582ff'][i % 6],
     }))
 
   const marginPositive = a.profit.marginCents >= 0
@@ -129,7 +129,7 @@ export default function AnalyticsPage() {
                 key={r}
                 className={`px-2.5 py-1 text-xs font-mono font-medium rounded-md transition-all cursor-pointer ${
                   days === r
-                    ? 'bg-[var(--green)] text-[#030507] shadow-sm font-semibold'
+                    ? 'bg-[var(--green)] text-white shadow-sm font-semibold'
                     : 'text-[var(--muted)] hover:text-white hover:bg-white/5'
                 }`}
                 onClick={() => setDays(r)}
@@ -215,7 +215,7 @@ export default function AnalyticsPage() {
                 label: productLabel(row.product),
                 value: row.requests,
               }))}
-              color="#00FF88"
+              color="#895ef6"
             />
           ) : (
             <EmptyState>No gateway product events recorded in this period.</EmptyState>
@@ -281,7 +281,7 @@ export default function AnalyticsPage() {
           <Donut
             data={[
               { label: 'Free', value: a.paidVsFree.free, color: '#36c5ff' },
-              { label: 'Paid', value: a.paidVsFree.paid, color: '#00FF88' },
+              { label: 'Paid', value: a.paidVsFree.paid, color: '#895ef6' },
             ]}
           />
         </Panel>

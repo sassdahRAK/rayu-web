@@ -207,7 +207,7 @@ export default function ModelOrderPage() {
                   <div
                     className={`w-8 h-8 rounded-lg flex items-center justify-center font-mono text-xs font-bold border flex-shrink-0 ${
                       isFirst
-                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-[0_0_10px_rgba(0,255,136,0.15)]'
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-[0_0_10px_rgba(137,94,246,0.15)]'
                         : idx === 1
                           ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
                           : idx === 2

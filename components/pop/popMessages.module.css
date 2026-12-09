@@ -38,7 +38,7 @@
   border-radius: 50%;
   background: radial-gradient(
     closest-side,
-    var(--pm-accent-glow, rgba(0, 217, 146, 0.3)),
+    var(--pm-accent-glow, rgba(137, 94, 246, 0.3)),
     transparent 72%
   );
   opacity: 0.55;
@@ -99,8 +99,8 @@
 }
 
 .segOn {
-  background: var(--pm-accent, var(--primary, #00d992));
-  box-shadow: 0 0 14px var(--pm-accent-glow, rgba(0, 217, 146, 0.3));
+  background: var(--pm-accent, var(--primary, #895ef6));
+  box-shadow: 0 0 14px var(--pm-accent-glow, rgba(137, 94, 246, 0.3));
 }
 
 /* One light sweep across the ribbon on entry — the foil-edge "gift" moment. */
@@ -136,10 +136,10 @@
   width: 44px;
   height: 44px;
   flex: none;
-  border: 1px solid var(--pm-accent-soft, rgba(0, 217, 146, 0.16));
+  border: 1px solid var(--pm-accent-soft, rgba(137, 94, 246, 0.16));
   border-radius: 14px;
-  background: var(--pm-accent-soft, rgba(0, 217, 146, 0.12));
-  color: var(--pm-accent, var(--primary, #00d992));
+  background: var(--pm-accent-soft, rgba(137, 94, 246, 0.12));
+  color: var(--pm-accent, var(--primary, #895ef6));
   animation: pmRise 340ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
 }
 
@@ -194,7 +194,7 @@
 .close:focus-visible,
 .cta:focus-visible,
 .footer button:focus-visible {
-  outline: 2px solid var(--pm-accent, var(--primary, #00d992));
+  outline: 2px solid var(--pm-accent, var(--primary, #895ef6));
   outline-offset: 2px;
 }
 
@@ -277,11 +277,11 @@
 }
 
 .markdown li::marker {
-  color: var(--pm-accent, var(--primary, #00d992));
+  color: var(--pm-accent, var(--primary, #895ef6));
 }
 
 .markdown a {
-  color: var(--primary-text, var(--primary, #00d992));
+  color: var(--primary-text, var(--primary, #895ef6));
   text-decoration: underline;
   text-underline-offset: 2px;
 }

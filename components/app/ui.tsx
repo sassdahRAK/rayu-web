@@ -260,9 +260,9 @@ export type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'danger'
 export type ButtonSize = 'sm' | 'md'
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  // DESIGN.md button-primary: brand green fill, contrasting label.
+  // DESIGN.md button-primary: brand purple fill, contrasting label.
   primary:
-    'bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-soft)] disabled:hover:bg-[var(--primary)]',
+    'bg-[var(--primary)] text-[var(--on-primary-button)] hover:bg-[var(--primary-soft)] disabled:hover:bg-[var(--primary)]',
   // DESIGN.md button-outline: hairline border on the canvas.
   outline:
     'border border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--ink)] hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]',

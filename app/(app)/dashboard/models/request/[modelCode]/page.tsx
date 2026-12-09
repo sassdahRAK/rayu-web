@@ -618,7 +618,7 @@ export default function ModelAccessRequestPage() {
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/dashboard/plan"
-              className="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-[var(--primary)] px-4 text-[12.5px] font-semibold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-[var(--primary)] px-4 text-[12.5px] font-semibold text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
             >
               View Plans &amp; Upgrade
             </Link>
@@ -861,7 +861,7 @@ export default function ModelAccessRequestPage() {
                   <button
                     type="submit"
                     disabled={submitting || !agreeToPolicy}
-                    className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-5 text-[13px] font-semibold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-5 text-[13px] font-semibold text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {submitting && <Loader2 size={14} className="animate-spin" />}
                     {showDirectAcceptOnly

@@ -10,12 +10,12 @@
  */
 .rs{--sans:var(--font-sans),"Inter",system-ui,"Helvetica Neue",Arial,sans-serif;--mono:var(--font-mono),"JetBrains Mono","Fira Code",monospace;--serif:var(--font-serif),"Instrument Serif",Georgia,serif}
 .rs{color-scheme:light;
-  --primary:#0f7b4f; --primary-hover:#0b6e45; --on-primary:#fff; --primary-text:#0d7449;
-  --primary-tint:rgba(15,123,79,.09); --primary-line:rgba(15,123,79,.5);
+  --primary:var(--brand-purple); --primary-hover:#a582ff; --on-primary:#10091e; --primary-text:#6339bb;
+  --primary-tint:rgba(137,94,246,.09); --primary-line:rgba(137,94,246,.5);
   --ink:#26251e; --ink-hover:#000; --body:#5a5852; --muted:#6f6c62; --faint:#77736a;
   --hairline:#e6e5e0; --hairline-soft:#efeee8; --hairline-strong:#cfcdc4;
   --canvas:#f7f7f4; --canvas-soft:#fafaf7; --card:#fff; --strong:#e6e5e0;
-  --invert-bg:#26251e; --invert-fg:#f7f7f4; --invert-muted:#c9c7bd; --invert-check:#8fd3b3;
+  --invert-bg:#26251e; --invert-fg:#f7f7f4; --invert-muted:#c9c7bd; --invert-check:#c6b0ff;
   --glass:rgba(255,255,255,.55); --glass-strong:rgba(255,255,255,.72); --glass-line:rgba(38,37,30,.08); --glass-hi:rgba(255,255,255,.85);
   --sh:38,37,30; --sh-a:.32;
   --dot:rgba(38,37,30,.09); --stage-a:#f1f1ed; --stage-b:#f8f8f5; --hover:rgba(38,37,30,.05);
@@ -28,7 +28,7 @@
      app/(app)/console.css) so a dialog looks the same in docs/marketing as in the
      console. The danger TRIPLE is needed here because the docs header bar's
      account menu opens the shared sign-out confirm, and that button is red on
-     purpose (the user asked for green Cancel / red Log out); without these three
+     purpose (the user asked for purple Cancel / red Log out); without these three
      declarations the button would resolve to no colour at all on exactly the
      surface it appears on. `--warn` stays amber and is used for the dialog's
      icon tile, so the dialog still opens as a warning rather than an error. */
@@ -38,12 +38,12 @@
   --overlay:rgba(38,37,30,.45);
   --ease:cubic-bezier(.2,.7,.2,1);}
 [data-theme="dark"] .rs{color-scheme:dark;
-  --primary:#3dbd84; --primary-hover:#52c993; --on-primary:#06140c; --primary-text:#5fd19c;
-  --primary-tint:rgba(61,189,132,.12); --primary-line:rgba(61,189,132,.5);
+  --primary:var(--brand-purple); --primary-hover:#a582ff; --on-primary:#10091e; --primary-text:#bda2ff;
+  --primary-tint:rgba(137,94,246,.12); --primary-line:rgba(137,94,246,.5);
   --ink:#eceae3; --ink-hover:#fff; --body:#b4b0a5; --muted:#8f8b80; --faint:#8f8b80;
   --hairline:#2a2924; --hairline-soft:#22211d; --hairline-strong:#3a3832;
   --canvas:#11110e; --canvas-soft:#161613; --card:#1b1b17; --strong:#2a2924;
-  --invert-bg:#eceae3; --invert-fg:#1b1b17; --invert-muted:#55524a; --invert-check:#0f7b4f;
+  --invert-bg:#eceae3; --invert-fg:#1b1b17; --invert-muted:#55524a; --invert-check:#895ef6;
   --glass:rgba(27,27,23,.55); --glass-strong:rgba(27,27,23,.74); --glass-line:rgba(255,255,255,.08); --glass-hi:rgba(255,255,255,.06);
   --sh:0,0,0; --sh-a:.7;
   --dot:rgba(236,234,227,.06); --stage-a:#181815; --stage-b:#12120f; --hover:rgba(255,255,255,.06);
@@ -79,7 +79,7 @@
 .rs .glyph{display:inline-block;color:var(--primary)}
 .rs .hbtn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:40px;padding:0 16px;border-radius:10px;font:500 14px/1 var(--sans);letter-spacing:0;white-space:nowrap;border:1px solid transparent;transition:background-color .15s,transform .15s var(--ease),border-color .15s}
 .rs .hbtn:active{transform:translateY(1px)}
-.rs .hbtn-primary{background:var(--primary);color:var(--on-primary);box-shadow:0 1px 0 rgba(255,255,255,.22) inset,0 6px 16px -8px rgba(var(--sh),.5)}
+.rs .hbtn-primary{background:var(--primary);color:var(--on-primary-button);box-shadow:0 1px 0 rgba(255,255,255,.22) inset,0 6px 16px -8px rgba(var(--sh),.5)}
 .rs .hbtn-primary:hover{background:var(--primary-hover)}
 .rs .hnav .hbtn-primary[aria-current="page"]{background:#000;color:#fff;box-shadow:none}
 .rs .hnav .hbtn-primary[aria-current="page"]:hover{background:#1a1a1a;color:#fff}
@@ -155,7 +155,7 @@
 .rs .tier li .glyph{flex:none}
 .rs .tier.feat li .glyph{color:var(--invert-check)}
 .rs .tier .hbtn{margin-top:auto;width:100%;height:44px}
-[data-theme="dark"] .rs .tier.feat .hbtn-primary{background:#0f7b4f;color:#fff}
+[data-theme="dark"] .rs .tier.feat .hbtn-primary{background:#895ef6;color:#fff}
 .rs .faq{display:grid;grid-template-columns:4fr 7fr;gap:64px}
 .rs .faq-head .lead{margin-top:16px}
 .rs .faq-list{display:grid;gap:8px}

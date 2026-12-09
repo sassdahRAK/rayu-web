@@ -210,7 +210,7 @@ export function AnalyticsFilterBar({
             }}
             className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-sans border transition-colors cursor-pointer ${
               excludeFreePlan || cohort === 'paid'
-                ? 'bg-[rgba(0,255,136,0.12)] text-[var(--green)] border-[rgba(0,255,136,0.35)] font-semibold'
+                ? 'bg-[rgba(137,94,246,0.12)] text-[var(--green)] border-[rgba(137,94,246,0.35)] font-semibold'
                 : 'bg-[var(--bg3)] text-[var(--text)] border-[var(--border)] hover:border-white/20'
             }`}
           >
@@ -223,7 +223,7 @@ export function AnalyticsFilterBar({
             type="checkbox"
             checked={includeMedia}
             onChange={(e) => onIncludeMediaChange(e.target.checked)}
-            className="rounded border-white/20 text-[#3dbd84] focus:ring-[#3dbd84]/20"
+            className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
           />
           <span>Include media</span>
         </label>

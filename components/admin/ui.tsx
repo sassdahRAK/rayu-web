@@ -51,8 +51,8 @@ export function StatCard({
       icon: 'text-[var(--text)] opacity-70 bg-white/5 border border-white/5',
     },
     green: {
-      card: 'border-[rgba(0,255,136,0.18)] hover:border-[var(--green)] hover:shadow-[0_0_24px_rgba(0,255,136,0.12)]',
-      icon: 'text-[var(--green)] bg-[rgba(0,255,136,0.08)] border border-[rgba(0,255,136,0.2)]',
+      card: 'border-[rgba(137,94,246,0.18)] hover:border-[var(--green)] hover:shadow-[0_0_24px_rgba(137,94,246,0.12)]',
+      icon: 'text-[var(--green)] bg-[rgba(137,94,246,0.08)] border border-[rgba(137,94,246,0.2)]',
     },
     blue: {
       card: 'border-[rgba(54,197,255,0.18)] hover:border-[#36c5ff] hover:shadow-[0_0_24px_rgba(54,197,255,0.12)]',
@@ -96,7 +96,7 @@ export function StatCard({
           <span
             className={`inline-flex items-center px-2 py-0.5 rounded font-sans font-medium ${
               trend.positive
-                ? 'text-[var(--green)] bg-[rgba(0,255,136,0.1)]'
+                ? 'text-[var(--green)] bg-[rgba(137,94,246,0.1)]'
                 : 'text-[var(--red)] bg-[rgba(255,51,102,0.1)]'
             }`}
           >
@@ -178,7 +178,7 @@ export function Badge({
 }) {
   const toneClasses: Record<BadgeTone, string> = {
     default: 'bg-white/5 text-[var(--text)] border-white/10',
-    active: 'bg-[rgba(0,255,136,0.1)] text-[var(--green)] border-[rgba(0,255,136,0.25)] shadow-[0_0_10px_rgba(0,255,136,0.1)]',
+    active: 'bg-[rgba(137,94,246,0.1)] text-[var(--green)] border-[rgba(137,94,246,0.25)] shadow-[0_0_10px_rgba(137,94,246,0.1)]',
     warn: 'bg-[rgba(255,189,46,0.1)] text-[#ffbd2e] border-[rgba(255,189,46,0.25)]',
     danger: 'bg-[rgba(255,51,102,0.1)] text-[var(--red)] border-[rgba(255,51,102,0.25)]',
     info: 'bg-[rgba(54,197,255,0.1)] text-[#36c5ff] border-[rgba(54,197,255,0.25)]',

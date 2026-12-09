@@ -204,7 +204,7 @@ function RouteSubTable({
   }
 
   return (
-    <div className="bg-white/[0.02] border-l-2 border-[#3dbd84]/50">
+    <div className="bg-white/[0.02] border-l-2 border-[#895ef6]/50">
       <div className="px-4 py-2 border-b border-[var(--border)] flex items-center justify-between gap-2 flex-wrap bg-white/[0.015]">
         <span className="text-xs font-sans font-medium text-[var(--text)]">
           Routes for <span className="font-mono text-white">{modelCode}</span>{' '}
@@ -663,7 +663,7 @@ export function ModelsCacheTab({
                   onClick={() => setIssueFilter(f.id)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-sans border transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[rgba(61,189,132,0.14)] text-[#5fd19c] border-[rgba(61,189,132,0.4)] font-semibold'
+                      ? 'bg-[rgba(137,94,246,0.14)] text-[#bda2ff] border-[rgba(137,94,246,0.4)] font-semibold'
                       : 'bg-white/[0.03] text-[var(--muted)] border-[var(--border)] hover:text-white'
                   }`}
                 >
@@ -684,7 +684,7 @@ export function ModelsCacheTab({
                   aria-pressed={active}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-sans border transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[rgba(61,189,132,0.14)] text-[#5fd19c] border-[rgba(61,189,132,0.4)] font-semibold'
+                      ? 'bg-[rgba(137,94,246,0.14)] text-[#bda2ff] border-[rgba(137,94,246,0.4)] font-semibold'
                       : 'bg-white/[0.03] text-[var(--muted)] border-[var(--border)] hover:text-white'
                   }`}
                 >

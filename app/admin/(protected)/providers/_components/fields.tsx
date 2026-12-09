@@ -285,7 +285,7 @@ export function Chip({
 }) {
   const activeStyles = {
     emerald:
-      'bg-emerald-500/15 text-emerald-300 border-emerald-500/40 shadow-[0_0_10px_rgba(0,255,136,0.15)]',
+      'bg-emerald-500/15 text-emerald-300 border-emerald-500/40 shadow-[0_0_10px_rgba(137,94,246,0.15)]',
     sky: 'bg-sky-500/15 text-sky-300 border-sky-500/40',
     purple: 'bg-purple-500/15 text-purple-300 border-purple-500/40',
   }

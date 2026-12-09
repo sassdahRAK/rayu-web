@@ -669,7 +669,7 @@ function EnabledToggle({
   return (
     <input
       type="checkbox"
-      className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+      className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
       checked={on}
       disabled={disabled}
       onChange={onChange}
@@ -752,7 +752,7 @@ function CreditsField({
   onChange: (v: string) => void
 }) {
   return (
-    <div className="p-3.5 rounded-xl bg-[rgba(0,255,136,0.05)] border border-[rgba(0,255,136,0.25)]">
+    <div className="p-3.5 rounded-xl bg-[rgba(137,94,246,0.05)] border border-[rgba(137,94,246,0.25)]">
       <Field label={label}>
         <input
           type="number"
@@ -1526,7 +1526,7 @@ function ImageModelDialog({
         <label className="flex items-center gap-2 cursor-pointer font-sans text-xs text-slate-300">
           <input
             type="checkbox"
-            className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+            className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
             checked={draft.enabled}
             onChange={(e) => patch({ enabled: e.target.checked })}
           />
@@ -1804,7 +1804,7 @@ function VideoModelDialog({
                   }
                   className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-medium border transition-all cursor-pointer ${
                     on
-                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40 shadow-[0_0_10px_rgba(0,255,136,0.15)]'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40 shadow-[0_0_10px_rgba(137,94,246,0.15)]'
                       : 'bg-white/5 text-slate-400 border-white/10 hover:border-white/20'
                   }`}
                 >
@@ -1842,7 +1842,7 @@ function VideoModelDialog({
         <label className="flex items-center gap-2 cursor-pointer font-sans text-xs text-slate-300">
           <input
             type="checkbox"
-            className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+            className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
             checked={draft.enabled}
             onChange={(e) => patch({ enabled: e.target.checked })}
           />

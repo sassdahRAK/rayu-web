@@ -228,7 +228,7 @@ export default function PaymentsPage() {
           className={`p-3.5 rounded-xl text-xs font-mono border ${
             msg.includes('already') || msg.includes('failed') || msg.includes('initiated')
               ? 'bg-[rgba(255,189,46,0.08)] border-[rgba(255,189,46,0.25)] text-[#ffbd2e]'
-              : 'bg-[rgba(0,255,136,0.08)] border-[rgba(0,255,136,0.25)] text-[var(--green)]'
+              : 'bg-[rgba(137,94,246,0.08)] border-[rgba(137,94,246,0.25)] text-[var(--green)]'
           }`}
         >
           {msg}
@@ -284,7 +284,7 @@ export default function PaymentsPage() {
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-[rgba(0,255,136,0.12)] to-white/5 border border-[var(--border)] flex items-center justify-center text-[10px] font-mono font-bold text-[var(--green)] shrink-0">
+                        <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-[rgba(137,94,246,0.12)] to-white/5 border border-[var(--border)] flex items-center justify-center text-[10px] font-mono font-bold text-[var(--green)] shrink-0">
                           {(p.userEmail?.[0] || 'U').toUpperCase()}
                         </div>
                         <span className="font-mono text-xs text-white truncate max-w-[200px]">

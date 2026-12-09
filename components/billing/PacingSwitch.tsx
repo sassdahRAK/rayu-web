@@ -412,7 +412,7 @@ export default function PacingSwitch({
               </button>
               <button
                 type="button"
-                className="inline-flex h-9 items-center justify-center rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:opacity-50"
+                className="inline-flex h-9 items-center justify-center rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:opacity-50"
                 disabled={saving}
                 onClick={() => void apply(false)}
               >
@@ -461,7 +461,7 @@ export default function PacingSwitch({
               </button>
               <Link
                 href="/plans"
-                className="inline-flex h-9 items-center justify-center gap-1 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+                className="inline-flex h-9 items-center justify-center gap-1 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
               >
                 See plans <span aria-hidden>→</span>
               </Link>

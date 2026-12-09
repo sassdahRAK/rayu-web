@@ -20,8 +20,7 @@ import { AlertTriangle } from 'lucide-react'
  * Why the labels are solid fills rather than tints: measured, `--danger` text on
  * `--danger-tint` over `--canvas-soft` is 4.00:1 in the light theme, under the
  * 4.5:1 floor for this size, so a tinted red button cannot carry its own label.
- * Solid `--danger` with `--on-danger` is 4.85:1 light and 6.52:1 dark, and
- * `--primary` with `--on-primary` is 5.12:1 light / 8.96:1 dark. `--on-danger` is
+ * Solid `--danger` with `--on-danger` is 4.85:1 light and 6.52:1 dark. `--on-danger` is
  * a token rather than `#fff` because the dark theme's `--danger` is a light pink
  * where white text is only 3.0:1.
  *
@@ -166,7 +165,7 @@ function SignOutDialog({ open, onCancel, onConfirm }: { open: boolean; onCancel:
             type="button"
             onClick={onCancel}
             className="h-10 rounded-[10px] px-4 text-[13.5px] font-semibold transition-opacity hover:opacity-90 sm:min-w-[92px]"
-            style={{ background: 'var(--primary)', color: 'var(--on-primary)' }}
+            style={{ background: 'var(--primary)', color: 'var(--on-primary-button)' }}
           >
             Cancel
           </button>

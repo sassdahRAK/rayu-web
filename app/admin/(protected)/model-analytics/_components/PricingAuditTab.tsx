@@ -523,7 +523,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
 
       {/* Critical Banners (only inverted cache or unset $/credit) + Verdict Filter Strip */}
       {!hasAnyWarning && lossCount === 0 ? (
-        <div className="rounded-xl border border-[rgba(61,189,132,0.3)] bg-[rgba(61,189,132,0.06)] px-4 py-3 flex items-center gap-2.5 text-xs font-sans text-emerald-200">
+        <div className="rounded-xl border border-[rgba(137,94,246,0.3)] bg-[rgba(137,94,246,0.06)] px-4 py-3 flex items-center gap-2.5 text-xs font-sans text-emerald-200">
           <CheckCircle2 size={16} className="text-[var(--green)] shrink-0" />
           <span>
             All pricing checks passed: cache discounts, upstream $/1M prices, and dollar conversion
@@ -610,7 +610,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
               aria-pressed={!showDisabled}
               className={`px-2.5 py-1.5 rounded-lg text-xs font-sans border transition-colors cursor-pointer ${
                 !showDisabled
-                  ? 'bg-[rgba(61,189,132,0.14)] text-[#5fd19c] border-[rgba(61,189,132,0.4)] font-semibold'
+                  ? 'bg-[rgba(137,94,246,0.14)] text-[#bda2ff] border-[rgba(137,94,246,0.4)] font-semibold'
                   : 'bg-white/[0.03] text-[var(--muted)] border-[var(--border)] hover:text-white'
               }`}
             >
@@ -639,7 +639,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                 onClick={() => setAuditFilter(f.id)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-sans border transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[rgba(61,189,132,0.14)] text-[#5fd19c] border-[rgba(61,189,132,0.4)] font-semibold'
+                    ? 'bg-[rgba(137,94,246,0.14)] text-[#bda2ff] border-[rgba(137,94,246,0.4)] font-semibold'
                     : 'bg-white/[0.03] text-[var(--muted)] border-[var(--border)] hover:text-white'
                 }`}
               >
@@ -798,7 +798,7 @@ export function PricingAuditTab({ refreshTick = 0 }: { refreshTick?: number }) {
                         {isExpanded && m.routes.length > 0 && (
                           <tr>
                             <td colSpan={10} className="p-0">
-                              <div className="bg-white/[0.02] border-l-2 border-[#3dbd84]/50">
+                              <div className="bg-white/[0.02] border-l-2 border-[#895ef6]/50">
                                 <div className="px-4 py-2 border-b border-[var(--border)] bg-white/[0.015] text-xs font-sans font-medium text-[var(--text)]">
                                   Routes for <span className="font-mono text-white">{m.code}</span>{' '}
                                   <span className="text-[var(--muted)]">({m.routes.length})</span>

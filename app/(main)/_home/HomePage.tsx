@@ -1,10 +1,11 @@
 'use client'
 
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import Glyph from './Glyph'
 import LiveSession from './LiveSession'
+import HeroInstall from './HeroInstall'
 import BrandMark from '../components/BrandMark'
 import ModelApiExample from '../components/ModelApiExample'
 import {
@@ -126,13 +127,6 @@ export default function HomePage({ data }: { data: HomeData }) {
     return () => clearTimeout(t)
   }, [tab, paused, tabStarted])
 
-  const [copied, setCopied] = useState(false)
-  const copy = useCallback(() => {
-    void navigator.clipboard?.writeText(INSTALL_CMD)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 1200)
-  }, [])
-
   const { main, subagent } = pickAgentRoles(models)
   const rows = boardRows(models)
   const ringNames = models.slice(0, 9).map((m) => m.name)
@@ -140,39 +134,29 @@ export default function HomePage({ data }: { data: HomeData }) {
   const featured = paid.find((p) => p.code === 'pro')?.code ?? paid[1]?.code ?? paid[0]?.code
   const cheapestPaid = paid.length ? Math.min(...paid.map((p) => p.priceCents)) : null
 
-  const Cmd = () => (
-    <span className="cmd">
-      <span><span className="p">$</span> {INSTALL_CMD}</span>
-      <button className="copy" type="button" onClick={copy}>{copied ? 'Copied' : 'Copy'}</button>
-    </span>
-  )
-
   return (
     <div className="rh" ref={root}>
       {/* hero */}
       <header className="hero">
-        <div className="c">
-          <div className="hero-copy">
-            <h1 className="d-mega hook">Your smartest model plans. Let the <em className="s">cheaper</em> one edit your code.</h1>
-            <p className="lead">
-              Rayu Code is an AI coding agent for your terminal and VS Code. Put {main.name} in charge with <code>/model</code>, hand the edits to{' '}
-              {subagent.name} with <code>/agents swarm</code>, and pay from one credit balance
-              {cheapestPaid ? `, from ${priceLabel(cheapestPaid)} a month` : ''}.
-            </p>
-            <div className="hero-ctas">
-              <Link className="hbtn hbtn-ink" href="/download">Install Rayu</Link>
-              <a className="hbtn hbtn-primary" href="#models" style={{ height: 44, padding: '0 18px' }}>Compare prices <Glyph /></a>
+        <div className="discovery">
+          {cheapestPaid !== null && <a className="discovery-strip" href="#pricing">Explore Rayu plans from {priceLabel(cheapestPaid)} a month <span aria-hidden="true">↗</span></a>}
+          <div className="discovery-stage">
+            <div className="discovery-art" aria-hidden="true" />
+            <div className="c">
+              <div className="hero-copy">
+                <h1 className="d-mega hook">One model plans.<br /><span className="hero-line">A swarm <em className="s">builds.</em></span></h1>
+                <p className="lead">Choose a planner. Find your workers. Build in your terminal or VS Code.</p>
+                <HeroInstall />
+              </div>
             </div>
-            <div className="hero-cmd"><Cmd /></div>
-            <p className="small" style={{ marginTop: 10 }}>
-              Standalone Rust CLI for macOS, Linux &amp; Windows &middot; Prefer the legacy Node v2 CLI?{' '}
-              <Link href="/download#legacy" style={{ textDecoration: 'underline', textUnderlineOffset: '2px' }}>
-                Install legacy &rarr;
-              </Link>
-            </p>
           </div>
         </div>
-
+        <nav className="c discovery-links" aria-label="Explore Rayu Code">
+          <Link href="/download">Install Rayu <span aria-hidden="true">↗</span></Link>
+          <a href="#walkthrough">Watch the swarm <span aria-hidden="true">↓</span></a>
+          <a href="#models" onClick={() => setFilters([])}>Compare model prices <span aria-hidden="true">↓</span></a>
+          <Link href="/docs">Read the docs <span aria-hidden="true">↗</span></Link>
+        </nav>
         <LiveSession models={models} />
 
         <div className="board-wrap" aria-hidden="true">
@@ -192,7 +176,7 @@ export default function HomePage({ data }: { data: HomeData }) {
       </header>
 
       {/* price race */}
-      <section className="sec" id="models">
+      <section className="sec" id="models" tabIndex={-1}>
         <div className="c">
           <div className="sec-head rv">
             <span className="label"><Glyph />Model prices</span>
@@ -237,8 +221,8 @@ export default function HomePage({ data }: { data: HomeData }) {
 
             {lanes.length === 0 ? (
               <p className="race-empty">
-                No hosted model matches {filters.map((f) => MODEL_FILTER_LABELS[f]).join(' + ')}.{' '}
-                <button type="button" className="lane-api" onClick={() => setFilters([])}>Clear filters</button>
+                No hosted model matches these filters.{' '}
+                <button type="button" className="lane-api" onClick={() => setFilters([])}>Show all models</button>
               </p>
             ) : (
             <div className="lanes">
@@ -498,7 +482,7 @@ export default function HomePage({ data }: { data: HomeData }) {
           <h2 className="d-lg">Right model.<br />Right <em className="s">price</em>.</h2>
           <p className="lead">Install the CLI, pick a plan{cheapestPaid ? ` from ${priceLabel(cheapestPaid)}` : ''}, and give every job the model it needs.</p>
           <div className="hero-ctas"><Link className="hbtn hbtn-primary" href="/download" style={{ height: 44, padding: '0 18px' }}>Install Rayu Code <Glyph /></Link></div>
-          <div style={{ marginTop: 14 }}><Cmd /></div>
+          <div className="orbit-install"><HeroInstall /></div>
         </div>
       </section>
 

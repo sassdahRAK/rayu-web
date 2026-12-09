@@ -478,7 +478,7 @@ export function UserModelUsagePanel({
                 type="checkbox"
                 checked={localIncludeMedia}
                 onChange={(e) => setLocalIncludeMedia(e.target.checked)}
-                className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
               />
               <span>Include Media</span>
             </label>
@@ -680,11 +680,11 @@ export function UserModelUsagePanel({
               </div>
             </div>
 
-            <div className="rounded-lg border border-[rgba(61,189,132,0.35)] bg-[rgba(61,189,132,0.06)] p-3">
-              <div className="text-[11px] font-sans text-[#5fd19c] font-medium">
+            <div className="rounded-lg border border-[rgba(137,94,246,0.35)] bg-[rgba(137,94,246,0.06)] p-3">
+              <div className="text-[11px] font-sans text-[#bda2ff] font-medium">
                 Remaining Credits
               </div>
-              <div className="text-lg font-bold font-mono text-[#5fd19c] mt-0.5">
+              <div className="text-lg font-bold font-mono text-[#bda2ff] mt-0.5">
                 {fmtCredits(remainingUserCredits)} cr{' '}
                 <span className="text-xs font-normal text-[var(--text)]">({remainingPct}%)</span>
               </div>
@@ -699,7 +699,7 @@ export function UserModelUsagePanel({
             <div className="flex items-center justify-between text-xs font-mono">
               <span className="text-[var(--muted)]">Credit Pool Allocation Graph</span>
               <span className="text-white">
-                <strong className="text-[#5fd19c]">{fmtCredits(remainingUserCredits)}</strong> /{' '}
+                <strong className="text-[#bda2ff]">{fmtCredits(remainingUserCredits)}</strong> /{' '}
                 {fmtCredits(totalUserCredits)} credits remaining
               </span>
             </div>
@@ -708,7 +708,7 @@ export function UserModelUsagePanel({
                 <>
                   {remainingExactPct > 0 && (
                     <div
-                      className="h-full bg-[#3dbd84]"
+                      className="h-full bg-[#895ef6]"
                       style={{ width: `${remainingExactPct}%` }}
                       title={`Remaining: ${fmtCredits(remainingUserCredits)} cr (${remainingPct}%)`}
                     />
@@ -729,7 +729,7 @@ export function UserModelUsagePanel({
             </div>
             <div className="flex items-center gap-4 flex-wrap text-[11px] font-sans text-[var(--muted)]">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-[#3dbd84]" /> Remaining Credits (
+                <span className="w-2.5 h-2.5 rounded-sm bg-[#895ef6]" /> Remaining Credits (
                 {fmtCredits(remainingUserCredits)} · {remainingPct}%)
               </span>
               <span className="inline-flex items-center gap-1.5">
@@ -848,7 +848,7 @@ export function UserModelUsagePanel({
                     ? '#a78bfa'
                     : summary.isLossMaking && !allActualCostUnknown
                       ? '#FF3366'
-                      : '#00FF88'
+                      : '#895ef6'
               }
               valueFormat={(v) =>
                 dailyMetric === 'tokens'

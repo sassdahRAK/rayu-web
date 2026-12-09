@@ -374,7 +374,7 @@ export default function PlansAndCreditsPage() {
                 onClick={() => setSelectedCode(plan.code)}
                 className={`w-full text-left px-3.5 py-3 rounded-xl border transition-colors ${
                   active
-                    ? 'bg-emerald-500/10 border-emerald-500/40 shadow-[0_0_12px_rgba(0,255,136,0.08)]'
+                    ? 'bg-emerald-500/10 border-emerald-500/40 shadow-[0_0_12px_rgba(137,94,246,0.08)]'
                     : 'bg-white/[0.03] border-white/10 hover:bg-white/[0.06]'
                 }`}
               >
@@ -643,7 +643,7 @@ export default function PlansAndCreditsPage() {
                   <label className="flex items-center gap-2 cursor-pointer h-10 text-sm font-sans text-slate-200">
                     <input
                       type="checkbox"
-                      className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                      className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
                       checked={selected.limits.topUpEnabled ?? false}
                       onChange={(e) => patchLimits(selected.code, { topUpEnabled: e.target.checked })}
                     />
@@ -720,7 +720,7 @@ export default function PlansAndCreditsPage() {
                             >
                               <input
                                 type="checkbox"
-                                className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                                className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
                                 checked={b.included}
                                 onChange={(e) => patchBenefit(selected.code, i, { included: e.target.checked })}
                               />
@@ -803,7 +803,7 @@ export default function PlansAndCreditsPage() {
                         >
                           <input
                             type="checkbox"
-                            className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                            className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
                             checked={locked ? true : ent.enabled}
                             disabled={locked}
                             onChange={(e) => patchFeature(selected.code, feat.key, { enabled: e.target.checked })}
@@ -909,7 +909,7 @@ export default function PlansAndCreditsPage() {
                                 >
                                   <input
                                     type="checkbox"
-                                    className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                                    className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
                                     checked={checked}
                                     disabled={locked}
                                     onChange={(e) => toggleModel(selected.code, m.code, e.target.checked)}
