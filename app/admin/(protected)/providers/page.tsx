@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import {
   AlertTriangle,
   ChevronRight,
@@ -13,20 +14,32 @@ import { gatewayUrl } from '@/lib/config'
 import { notifyGatewayConfigChanged, type ConfigChangeReason } from '@/lib/gatewayNotify'
 import { useAdmin } from '../../AdminProvider'
 import {
+  AUDIO_TEST_COST_NOTE,
   ProviderTestResultDialog,
   failedTestResult,
   requestProviderTest,
   type TestSubject,
 } from '../../providerTest'
 import {
+  PROVIDER_KINDS,
+  readPlanList,
   type AppSettings,
+  type AudioModel,
   type HostedModel,
   type HostedModelRoute,
   type Provider,
   type ProviderHealth,
   type ProviderKeyView,
+  type ProviderKind,
   type ProviderTestResult,
 } from '../../types'
+import { AudioModelDialog } from '../audio/AudioModelDialog'
+import {
+  audioToDraft,
+  blankAudioDraft,
+  duplicateAudioDraft,
+  type AudioDraft,
+} from '../audio/audioUtils'
 import {
   blankModel,
   draftCode,
@@ -68,39 +81,89 @@ interface Note {
  * Every request in this file is unchanged from the previous version of the page —
  * same URLs, methods and bodies. Only the presentation moved out.
  */
+type KindFilter = 'all' | ProviderKind
+
+const KIND_FILTER_LABELS: Record<KindFilter, string> = {
+  all: 'All',
+  llm: 'LLM',
+  audio: 'Audio',
+  image: 'Image',
+  video: 'Video',
+  ocr: 'OCR',
+}
+
+function providerShortTag(p: Provider): string {
+  const k = providerKind(p)
+  if (k === 'llm') return 'LLM'
+  if (k === 'audio') {
+    if (p.format.startsWith('stt_')) return 'STT'
+    if (p.format.startsWith('tts_')) return 'TTS'
+    return 'LIVE'
+  }
+  return k.toUpperCase()
+}
+
 export default function ProvidersPage() {
   const { apiFetch, token, can } = useAdmin()
+  const searchParams = useSearchParams()
   const canEditProviders = can('providers.edit')
   const canManageKeys = can('provider_keys.manage')
   const canEditModels = can('models.edit')
   const canViewModels = can('models.view')
+  const canViewMedia = can('media.view')
+  const canEditMedia = can('media.edit')
   const canViewPlans = can('plans.view')
   const [providers, setProviders] = useState<Provider[]>([])
   const [keys, setKeys] = useState<Record<number, ProviderKeyView[]>>({})
   const [models, setModels] = useState<HostedModel[]>([])
+  const [audioModels, setAudioModels] = useState<AudioModel[]>([])
+  const [planCodes, setPlanCodes] = useState<string[]>([])
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [health, setHealth] = useState<Record<number, ProviderHealth>>({})
   const [healthError, setHealthError] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [loadError, setLoadError] = useState('')
   const [msg, setMsg] = useState<Record<string, Note>>({})
+  const [audioMsg, setAudioMsg] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<Record<string, boolean>>({})
   const [tests, setTests] = useState<Record<string, ProviderTestResult>>({})
   /** The result popup. Every test — provider, key, model, route — opens it. */
   const [testModal, setTestModal] = useState<ProviderTestResult | null>(null)
-  const [selected, setSelected] = useState<string | null>(null)
+  const [kindFilter, setKindFilter] = useState<KindFilter>(() => {
+    const raw = searchParams.get('kind')
+    return raw && (PROVIDER_KINDS as readonly string[]).includes(raw) ? (raw as ProviderKind) : 'all'
+  })
+  const [selected, setSelected] = useState<string | null>(() => searchParams.get('provider'))
   const [search, setSearch] = useState('')
   const [wizardOpen, setWizardOpen] = useState(false)
 
-  // Model drawer: either an existing model or a draft for a provider being added to.
+  // Chat model drawer: either an existing model or a draft for a provider being added to.
   const [editModel, setEditModel] = useState<HostedModel | null>(null)
   const [editDraft, setEditDraft] = useState<ModelDraft | null>(null)
   const [editEnabled, setEditEnabled] = useState(true)
   const [createFor, setCreateFor] = useState<Provider | null>(null)
 
+  // Audio model dialog + test/delete targets (inline inside audio ProviderDetail).
+  const [audioDialog, setAudioDialog] = useState<{
+    draft: AudioDraft
+    editing: AudioModel | null
+    provider: Provider
+  } | null>(null)
+  const [delAudioModel, setDelAudioModel] = useState<AudioModel | null>(null)
+  const [testAudioModel, setTestAudioModel] = useState<AudioModel | null>(null)
+
   const [delProvider, setDelProvider] = useState<Provider | null>(null)
   const [delKey, setDelKey] = useState<{ provider: Provider; key: ProviderKeyView } | null>(null)
   const [delModel, setDelModel] = useState<HostedModel | null>(null)
+
+  useEffect(() => {
+    const rawKind = searchParams.get('kind')
+    if (rawKind && (PROVIDER_KINDS as readonly string[]).includes(rawKind)) {
+      setKindFilter(rawKind as ProviderKind)
+    }
+    const rawProv = searchParams.get('provider')
+    if (rawProv) setSelected(rawProv)
+  }, [searchParams])
 
   const reload = useCallback(
     async (reason?: ConfigChangeReason): Promise<HostedModel[]> => {
@@ -108,10 +171,12 @@ export default function ProvidersPage() {
         await notifyGatewayConfigChanged(token, reason)
       }
 
-      const [pRes, mRes, sRes] = await Promise.all([
+      const [pRes, mRes, aRes, sRes, plRes] = await Promise.all([
         apiFetch('/admin/providers'),
         canViewModels ? apiFetch('/admin/models') : Promise.resolve(null),
+        canViewMedia ? apiFetch('/admin/audio-models') : Promise.resolve(null),
         canViewPlans ? apiFetch('/admin/credit-settings') : Promise.resolve(null),
+        canViewPlans ? apiFetch('/admin/plans') : Promise.resolve(null),
       ])
       let list: Provider[] = []
       if (pRes.ok) {
@@ -126,8 +191,14 @@ export default function ProvidersPage() {
         fetched = (await mRes.json()) as HostedModel[]
         setModels(fetched)
       }
+      if (aRes?.ok) {
+        setAudioModels((await aRes.json()) as AudioModel[])
+      }
       if (sRes?.ok) {
         setSettings((await sRes.json()) as AppSettings)
+      }
+      if (plRes?.ok) {
+        setPlanCodes(readPlanList(await plRes.json()).map((p) => p.code))
       }
       setLoaded(true)
 
@@ -160,7 +231,7 @@ export default function ProvidersPage() {
       }
       return fetched
     },
-    [apiFetch, token, canManageKeys, canViewModels, canViewPlans],
+    [apiFetch, token, canManageKeys, canViewModels, canViewMedia, canViewPlans],
   )
 
   useEffect(() => {
@@ -179,16 +250,38 @@ export default function ProvidersPage() {
     [providers],
   )
 
+  const audioProviders = useMemo(
+    () => providers.filter((p) => providerKind(p) === 'audio'),
+    [providers],
+  )
+
+  const kindCounts = useMemo(() => {
+    const counts: Record<KindFilter, number> = {
+      all: providers.length,
+      llm: 0,
+      audio: 0,
+      image: 0,
+      video: 0,
+      ocr: 0,
+    }
+    for (const p of providers) {
+      counts[providerKind(p)] += 1
+    }
+    return counts
+  }, [providers])
+
   const visibleProviders = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return providers
-    return providers.filter(
-      (p) =>
+    return providers.filter((p) => {
+      if (kindFilter !== 'all' && providerKind(p) !== kindFilter) return false
+      if (!q) return true
+      return (
         p.name.toLowerCase().includes(q) ||
         p.label.toLowerCase().includes(q) ||
-        p.format.toLowerCase().includes(q),
-    )
-  }, [providers, search])
+        p.format.toLowerCase().includes(q)
+      )
+    })
+  }, [providers, kindFilter, search])
 
   const active = providers.find((p) => p.name === selected) ?? null
 
@@ -429,18 +522,66 @@ export default function ProvidersPage() {
     await reload('models')
   }
 
+  // --- Audio model mutations (inline inside audio ProviderDetail) ------------
+
+  async function toggleAudioModel(m: AudioModel) {
+    const k = `aud:${m.code}`
+    working(k, true)
+    const res = await apiFetch(`/admin/audio-models/${m.code}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ enabled: !m.enabled }),
+    })
+    working(k, false)
+    if (!res.ok) {
+      const err = await errorText(res)
+      setAudioMsg((cur) => ({ ...cur, [k]: err }))
+      return
+    }
+    setAudioMsg((cur) => ({ ...cur, [k]: !m.enabled ? 'Enabled.' : 'Disabled.' }))
+    await reload('models')
+  }
+
+  async function removeAudioModel(m: AudioModel) {
+    const k = `aud:${m.code}`
+    working(k, true)
+    const res = await apiFetch(`/admin/audio-models/${m.code}`, { method: 'DELETE' })
+    working(k, false)
+    setDelAudioModel(null)
+    if (!res.ok) {
+      const err = await errorText(res)
+      setAudioMsg((cur) => ({ ...cur, [k]: err }))
+      return
+    }
+    await reload('models')
+  }
+
+  async function probeAudioModel(m: AudioModel) {
+    setTestAudioModel(null)
+    const subject = `test:${m.code}`
+    const result = await runTest(subject, { providerId: m.providerId, modelCode: m.code })
+    setAudioMsg((cur) => ({
+      ...cur,
+      [subject]: result
+        ? ''
+        : 'Probe failed — see error details above or verify gateway connectivity.',
+    }))
+  }
+
   // --- Render ----------------------------------------------------------------
 
   if (!loaded) return <CardSkeleton rows={5} />
 
   const served = active ? modelsServedBy(models, active.id) : []
+  const activeAudioModels = active
+    ? audioModels.filter((m) => m.providerId === active.id)
+    : []
   const activeKeys = active ? (keys[active.id] ?? []) : []
 
   return (
     <div className="space-y-6">
       <SectionHeader
         title="Providers"
-        subtitle="Upstream providers, their API keys, and the hosted models they serve."
+        subtitle="Upstream LLM, Audio (STT · TTS · Live Translation), Image, Video, and OCR providers, their API keys, and hosted models."
       />
 
       {healthError && (
@@ -492,18 +633,46 @@ export default function ProvidersPage() {
             )}
           </div>
 
+          {/* Kind filter tabs */}
+          <div className="flex flex-wrap gap-1">
+            {(['all', ...PROVIDER_KINDS] as KindFilter[]).map((k) => {
+              const activeTab = kindFilter === k
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setKindFilter(k)}
+                  className={`px-2 py-1 rounded-md text-[11px] font-mono border transition-colors ${
+                    activeTab
+                      ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 font-semibold'
+                      : 'bg-white/[0.02] border-white/10 text-slate-400 hover:text-slate-200 hover:bg-white/[0.05]'
+                  }`}
+                >
+                  {KIND_FILTER_LABELS[k]} ({kindCounts[k]})
+                </button>
+              )
+            })}
+          </div>
+
           {visibleProviders.length === 0 ? (
             <EmptyState>
               {providers.length === 0
                 ? 'No providers yet — add one to start routing traffic.'
-                : 'No provider matches that search.'}
+                : 'No provider matches that filter.'}
             </EmptyState>
           ) : (
             <ul className="m-0 p-0 list-none rounded-xl border border-white/10 overflow-hidden divide-y divide-white/5">
               {visibleProviders.map((p) => {
                 const pKeys = keys[p.id] ?? []
-                const served = modelsServedBy(models, p.id)
+                const pKind = providerKind(p)
+                const pModelCount =
+                  pKind === 'llm'
+                    ? modelsServedBy(models, p.id).length
+                    : pKind === 'audio' && canViewMedia
+                      ? audioModels.filter((m) => m.providerId === p.id).length
+                      : p.modelCount
                 const isActive = p.name === selected
+                const tag = providerShortTag(p)
                 return (
                   <li key={p.name}>
                     <button
@@ -535,7 +704,20 @@ export default function ProvidersPage() {
                         }
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-sm text-white truncate">{p.label}</span>
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <span className="text-sm text-white truncate">{p.label}</span>
+                          <span
+                            className={`text-[9px] font-mono px-1.5 py-0.5 rounded border flex-shrink-0 ${
+                              pKind === 'audio'
+                                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                                : pKind === 'llm'
+                                  ? 'bg-sky-500/10 border-sky-500/25 text-sky-300'
+                                  : 'bg-white/5 border-white/10 text-slate-400'
+                            }`}
+                          >
+                            {tag}
+                          </span>
+                        </span>
                         <span className="block text-[11px] font-mono text-slate-500 truncate">
                           {p.name} · {p.format}
                         </span>
@@ -545,7 +727,7 @@ export default function ProvidersPage() {
                           {pKeys.length} {pKeys.length === 1 ? 'key' : 'keys'}
                         </span>
                         <span className="block text-[11px] font-mono text-slate-500">
-                          {served.length} {served.length === 1 ? 'model' : 'models'}
+                          {pModelCount} {pModelCount === 1 ? 'model' : 'models'}
                         </span>
                       </span>
                       <ChevronRight
@@ -565,10 +747,13 @@ export default function ProvidersPage() {
         <div className={active ? '' : 'hidden lg:block'}>
           {active ? (
             <ProviderDetail
+              key={active.name}
               provider={active}
               allProviders={providers}
               allModels={models}
               models={served}
+              audioModels={activeAudioModels}
+              audioMsg={audioMsg}
               keys={activeKeys}
               health={health[active.id]}
               busy={busy}
@@ -577,6 +762,8 @@ export default function ProvidersPage() {
               canEditProviders={canEditProviders}
               canManageKeys={canManageKeys}
               canEditModels={canEditModels}
+              canViewAudio={canViewMedia}
+              canEditAudio={canEditMedia}
               onBack={() => setSelected(null)}
               onSave={saveProvider}
               onDelete={() => setDelProvider(active)}
@@ -604,6 +791,30 @@ export default function ProvidersPage() {
                 })
               }
               onDeleteModel={(m) => setDelModel(m)}
+              onAddAudioModel={() =>
+                setAudioDialog({
+                  draft: blankAudioDraft(audioProviders, undefined, active),
+                  editing: null,
+                  provider: active,
+                })
+              }
+              onEditAudioModel={(m) =>
+                setAudioDialog({
+                  draft: audioToDraft(m),
+                  editing: m,
+                  provider: active,
+                })
+              }
+              onDuplicateAudioModel={(m) =>
+                setAudioDialog({
+                  draft: duplicateAudioDraft(m),
+                  editing: null,
+                  provider: active,
+                })
+              }
+              onToggleAudioModel={(m) => void toggleAudioModel(m)}
+              onTestAudioModel={(m) => setTestAudioModel(m)}
+              onDeleteAudioModel={(m) => setDelAudioModel(m)}
             />
           ) : (
             <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] p-8">
@@ -619,10 +830,30 @@ export default function ProvidersPage() {
         <AddProviderWizard
           open={wizardOpen}
           apiFetch={apiFetch}
+          initialKind={kindFilter === 'all' ? 'llm' : kindFilter}
           onClose={() => setWizardOpen(false)}
           onCreated={async (created) => {
             await reload('providers')
+            if (kindFilter !== 'all' && providerKind(created) !== kindFilter) {
+              setKindFilter(providerKind(created))
+            }
             setSelected(created.name)
+          }}
+        />
+      )}
+
+      {audioDialog && (
+        <AudioModelDialog
+          apiFetch={apiFetch}
+          initialDraft={audioDialog.draft}
+          editing={audioDialog.editing}
+          providers={audioProviders}
+          lockedProvider={audioDialog.provider}
+          planCodes={planCodes}
+          onClose={() => setAudioDialog(null)}
+          onSaved={async () => {
+            setAudioDialog(null)
+            await reload('models')
           }}
         />
       )}
@@ -677,7 +908,15 @@ export default function ProvidersPage() {
         />
       )}
 
-      <ProviderTestResultDialog result={testModal} onClose={() => setTestModal(null)} />
+      <ProviderTestResultDialog
+        result={testModal}
+        footnote={
+          testModal?.operation || (active && providerKind(active) === 'audio')
+            ? AUDIO_TEST_COST_NOTE
+            : undefined
+        }
+        onClose={() => setTestModal(null)}
+      />
 
       <ConfirmDialog
         open={delProvider !== null}
@@ -705,6 +944,23 @@ export default function ProvidersPage() {
         tone="danger"
         onConfirm={() => delModel && void removeModel(delModel)}
         onCancel={() => setDelModel(null)}
+      />
+      <ConfirmDialog
+        open={testAudioModel !== null}
+        title={`Live probe ${testAudioModel?.code ?? ''}`}
+        message={`Send a live diagnostic probe for ${testAudioModel?.code ?? ''}? ${AUDIO_TEST_COST_NOTE}`}
+        confirmLabel="Run probe"
+        onConfirm={() => testAudioModel && void probeAudioModel(testAudioModel)}
+        onCancel={() => setTestAudioModel(null)}
+      />
+      <ConfirmDialog
+        open={delAudioModel !== null}
+        title="Delete audio model"
+        message={`Permanently delete “${delAudioModel?.code ?? ''}”. Callers will lose access to it immediately.`}
+        confirmLabel="Delete"
+        tone="danger"
+        onConfirm={() => delAudioModel && void removeAudioModel(delAudioModel)}
+        onCancel={() => setDelAudioModel(null)}
       />
     </div>
   )

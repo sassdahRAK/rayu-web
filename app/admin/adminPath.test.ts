@@ -11,6 +11,7 @@ describe('normalizeAdminPathname', () => {
 
   it('prefixes subdomain admin paths so guards & nav match identically', () => {
     expect(normalizeAdminPathname('/access-control')).toBe('/admin/access-control')
+    expect(normalizeAdminPathname('/audio')).toBe('/admin/audio')
     expect(normalizeAdminPathname('/login-logs/')).toBe('/admin/login-logs')
     expect(normalizeAdminPathname('/users/42')).toBe('/admin/users/42')
   })
@@ -25,11 +26,13 @@ describe('toAdminHref', () => {
   it('keeps /admin prefix on main/localhost host', () => {
     expect(toAdminHref('/admin', false)).toBe('/admin')
     expect(toAdminHref('/admin/users', false)).toBe('/admin/users')
+    expect(toAdminHref('/admin/audio', false)).toBe('/admin/audio')
   })
 
   it('strips /admin prefix on admin.* subdomain', () => {
     expect(toAdminHref('/admin', true)).toBe('/')
     expect(toAdminHref('/admin/users', true)).toBe('/users')
+    expect(toAdminHref('/admin/audio', true)).toBe('/audio')
     expect(toAdminHref('/access-control', true)).toBe('/access-control')
   })
 })
