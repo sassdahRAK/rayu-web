@@ -62,8 +62,10 @@ export const FORMAT_DEFAULTS: Record<
   ocr_openai_chat: { endpointPath: '/v1/chat/completions', authScheme: 'bearer' },
   ocr_anthropic_messages: { endpointPath: '/v1/messages', authScheme: 'x_api_key' },
   stt_openai_multipart: { endpointPath: '/v1/audio/transcriptions', authScheme: 'bearer' },
+  stt_smean_multipart: { endpointPath: '/api/v1/speech/transcriptions/', authScheme: 'bearer' },
   tts_openai_speech: { endpointPath: '/v1/audio/speech', authScheme: 'bearer' },
   realtime_openai_ws: { endpointPath: '/v1/realtime', authScheme: 'bearer' },
+  stt_smean_stream: { endpointPath: '/api/v1/speech/stream/start/', authScheme: 'bearer' },
   openai_images: { endpointPath: '/v1/images/generations', authScheme: 'bearer' },
   dashscope_multimodal: {
     endpointPath: '/api/v1/services/aigc/multimodal-generation/generation',
@@ -109,12 +111,22 @@ export const FORMAT_REQUIREMENTS: Record<ProviderFormat, string> = {
   stt_openai_multipart:
     'OpenAI-compatible POST /v1/audio/transcriptions (multipart upload). Covers OpenAI, xAI and ' +
     'Groq transcription and any compatible host. stream=true yields SSE transcript deltas.',
+  stt_smean_multipart:
+    'Multipart audio upload returning an enveloped JSON body ({success, body: {text, segments, ' +
+    'speakers, duration_seconds}}) — Smean Speech API v2.5 (Base URL: https://api.smean.ai, ' +
+    'default path /api/v1/speech/transcriptions/) and any compatible host. Up to 200 MB / 90 min, ' +
+    'diarized segments normalized automatically.',
   tts_openai_speech:
     'OpenAI-compatible POST /v1/audio/speech returning raw audio bytes. Covers OpenAI TTS and ' +
     'xAI grok-tts.',
   realtime_openai_ws:
     'The OpenAI Realtime WebSocket surface (/v1/realtime). Live bidirectional audio; the ' +
     'gateway upgrades the connection itself.',
+  stt_smean_stream:
+    'Hybrid HTTP-POST + SSE realtime speech-to-text (Base URL: https://api.smean.ai, default path ' +
+    '/api/v1/speech/stream/start/, X-STT-Session-Token raw PCM16LE chunk uplink, SSE partial/final ' +
+    'downlink) — Smean Speech API v2.5 and compatible hosts. Bridged cleanly onto Rayu’s unified ' +
+    '/v1/realtime WebSocket.',
   openai_images:
     'OpenAI-compatible POST /v1/images/generations — synchronous JSON in/out with the result in ' +
     'data[].url or data[].b64_json. Covers OpenAI, Together, Qwen Cloud compatible-mode, and any ' +

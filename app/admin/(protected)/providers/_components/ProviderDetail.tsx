@@ -250,7 +250,7 @@ export function ProviderDetail({
               This is a {PROVIDER_KIND_LABELS[kind].toLowerCase()} provider — its models are priced
               per image / second / page in their own catalog, not here.
             </span>
-            {(kind === 'image' || kind === 'video') && (
+            {(kind === 'image' || kind === 'video' || kind === 'audio') && (
               <Link href="/admin/media" className="text-[var(--green)] underline underline-offset-2">
                 Open Media Catalogs
               </Link>

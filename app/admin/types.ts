@@ -1159,8 +1159,10 @@ export const PROVIDER_FORMATS = [
   'ocr_openai_chat',
   'ocr_anthropic_messages',
   'stt_openai_multipart',
+  'stt_smean_multipart',
   'tts_openai_speech',
   'realtime_openai_ws',
+  'stt_smean_stream',
   'openai_images',
   'dashscope_multimodal',
   'dashscope_video',
@@ -1190,7 +1192,13 @@ export const PROVIDER_FORMATS_BY_KIND: Record<
 > = {
   llm: ['anthropic_messages', 'openai_chat', 'openai_responses', 'genai', 'bedrock_anthropic', 'kiro-provider'],
   ocr: ['ocr_openai_chat', 'ocr_anthropic_messages'],
-  audio: ['stt_openai_multipart', 'tts_openai_speech', 'realtime_openai_ws'],
+  audio: [
+    'stt_openai_multipart',
+    'stt_smean_multipart',
+    'tts_openai_speech',
+    'realtime_openai_ws',
+    'stt_smean_stream',
+  ],
   image: ['openai_images', 'dashscope_multimodal'],
   video: ['dashscope_video'],
 }
@@ -1209,8 +1217,10 @@ export const PROVIDER_FORMAT_LABELS: Record<ProviderFormat, string> = {
   ocr_openai_chat: 'OCR — OpenAI compatible (chat/completions)',
   ocr_anthropic_messages: 'OCR — Anthropic Messages',
   stt_openai_multipart: 'Speech-to-text (OpenAI /v1/audio/transcriptions)',
+  stt_smean_multipart: 'Speech-to-text batch (Smean /api/v1/speech/transcriptions/)',
   tts_openai_speech: 'Text-to-speech (OpenAI /v1/audio/speech)',
   realtime_openai_ws: 'Realtime audio (OpenAI WebSocket)',
+  stt_smean_stream: 'Speech-to-text realtime (Smean HTTP + SSE stream)',
   openai_images: 'OpenAI compatible (images/generations)',
   dashscope_multimodal: 'DashScope multimodal generation (Qwen Token Plan — generate & edit)',
   dashscope_video: 'DashScope video synthesis (Qwen Token Plan — async task)',
@@ -1333,6 +1343,14 @@ export interface ProviderTestResult {
   seconds?: number
   /** Video probes only: the produced clip's URL. */
   videoUrl?: string
+  /** Audio probes only: operation tested (`stt_batch`, `tts_batch`, `stt_realtime`, etc.). */
+  operation?: string
+  /** TTS probes only: number of audio bytes returned. */
+  audioBytes?: number
+  /** Realtime audio probes only: negotiated PCM16 sample rate in Hz. */
+  sampleRate?: number
+  /** Realtime audio probes only: whether upstream emits provisional partial transcripts. */
+  supportsPartials?: boolean
 }
 
 /** One API key's live health as the GATEWAY sees it (masked, never the secret). */
@@ -1520,6 +1538,8 @@ export interface HostedModel {
 export const MAX_COST_MICRO_CENTS = 2_147_483_647
 /** Largest sane per-unit credit price; mirrors the backend DTO @Max(10_000). */
 export const MAX_MEDIA_CREDITS_PER_UNIT = 10_000
+/** Mirrors AudioModelFieldsDto `@Max(1_000)` on creditsPerInputSecond/creditsPerOutputSecond. */
+export const MAX_AUDIO_CREDITS_PER_SECOND = 1_000
 /** sortOrder bounds, mirrors the backend DTO @Min(0) @Max(100_000). */
 export const MAX_MEDIA_SORT_ORDER = 100_000
 
@@ -1593,6 +1613,67 @@ export interface VideoModel {
   /** EMPTY/null = every plan. */
   allowedPlanCodes: string[] | null
   pricingVersion?: number
+  sortOrder: number
+  enabled: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
+/** Audio operations supported by the gateway (`audio_models.operation`). */
+export const AUDIO_OPERATIONS = [
+  'stt_batch',
+  'stt_realtime',
+  'tts_batch',
+  'tts_realtime',
+  'speech_to_speech',
+] as const
+export type AudioOperation = (typeof AUDIO_OPERATIONS)[number]
+
+export const AUDIO_OPERATION_LABELS: Record<AudioOperation, string> = {
+  stt_batch: 'STT (Batch)',
+  stt_realtime: 'STT (Realtime)',
+  tts_batch: 'TTS (Batch)',
+  tts_realtime: 'TTS (Realtime)',
+  speech_to_speech: 'Speech-to-Speech',
+}
+
+/** Maps every audio wire format to the AudioOperation it serves. */
+export const AUDIO_FORMAT_OPERATIONS: Record<
+  | 'stt_openai_multipart'
+  | 'stt_smean_multipart'
+  | 'tts_openai_speech'
+  | 'realtime_openai_ws'
+  | 'stt_smean_stream',
+  AudioOperation
+> = {
+  stt_openai_multipart: 'stt_batch',
+  stt_smean_multipart: 'stt_batch',
+  tts_openai_speech: 'tts_batch',
+  realtime_openai_ws: 'speech_to_speech',
+  stt_smean_stream: 'stt_realtime',
+}
+
+/** A hosted audio model (GET /admin/audio-models; billed per second per direction). */
+export interface AudioModel {
+  id: number
+  code: string
+  label: string
+  providerId: number
+  provider?: Provider | null
+  upstreamModelId: string
+  operation: AudioOperation
+  creditsPerInputSecond: number
+  creditsPerOutputSecond: number
+  /** BigInt in Prisma; serialized as string over JSON by bigint-json.ts. */
+  costPerInputSecondNanoCents: string | number
+  costPerOutputSecondNanoCents: string | number
+  maxDurationSeconds: number | null
+  maxBytes: number | null
+  inCodecs: string[] | null
+  outCodec: string | null
+  voices: string[] | null
+  defaultParams: Record<string, unknown> | null
+  allowedPlanCodes: string[] | null
   sortOrder: number
   enabled: boolean
   createdAt?: string
