@@ -51,6 +51,11 @@ export const VIDEO_TEST_COST_NOTE =
   'provider charges us for it. Rendering can take minutes. No Rayu credits are ' +
   'deducted and no ledger row is written.'
 
+export const AUDIO_TEST_COST_NOTE =
+  'This probe runs one REAL minimal audio request (0.5s silent WAV for STT, a short ' +
+  'phrase for TTS, or a quick session handshake for realtime) at the provider. No Rayu ' +
+  'credits are deducted and no ledger row is written.'
+
 const CHAT_TEST_FOOTNOTE =
   'The test sent one 1-token request through the same adapter and key rotation as ' +
   'production. It charged no credits and used no daily turn.'
@@ -215,6 +220,18 @@ export function ProviderTestResultDialog({
   }
   if (typeof result.seconds === 'number') {
     rows.push(['Duration', `${result.seconds}s`])
+  }
+  if (result.operation) {
+    rows.push(['Audio operation', result.operation])
+  }
+  if (typeof result.audioBytes === 'number') {
+    rows.push(['Audio bytes returned', result.audioBytes.toLocaleString()])
+  }
+  if (typeof result.sampleRate === 'number') {
+    rows.push(['Sample rate', `${result.sampleRate.toLocaleString()} Hz`])
+  }
+  if (typeof result.supportsPartials === 'boolean') {
+    rows.push(['Partials supported', result.supportsPartials ? 'yes' : 'no'])
   }
   return (
     <div className="dialog-overlay" onClick={onClose}>

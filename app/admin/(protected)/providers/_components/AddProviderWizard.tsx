@@ -236,7 +236,7 @@ export function AddProviderWizard({
               <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-200">
                 {PROVIDER_KIND_LABELS[kind]} models are priced per image / second / page in their own
                 catalog.{' '}
-                {(kind === 'image' || kind === 'video') && (
+                {(kind === 'image' || kind === 'video' || kind === 'audio') && (
                   <>
                     <Link href="/admin/media" className="text-[var(--green)] underline underline-offset-2">
                       Open Media Catalogs
