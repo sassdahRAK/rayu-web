@@ -2,10 +2,11 @@
 export const dynamic = 'force-dynamic'
 
 import { signIn, useSession } from 'next-auth/react'
-import { Suspense, useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { apiUrl } from '@/lib/config'
 import { buildVscodeRedirect, parseVscodeLoginParams } from '@/lib/vscodeLogin'
+import { consumeAutoReauthAttempt, exchangeDeviceLoginCode } from '@/lib/loginExchange'
 import AuthShell, { AuthLoading, ClientCard, Status, Steps, authStyles as s, type StepState } from '../_auth/AuthShell'
 import { CodeXml } from 'lucide-react'
 
@@ -34,11 +35,13 @@ function VscodeLoginInner() {
   const [message, setMessage] = useState<string>('')
   const [redirect, setRedirect] = useState<string>('')
   const started = useRef(false)
+  const reauthDispatched = useRef(false)
 
-  const params = parseVscodeLoginParams(search)
+  const params = useMemo(() => parseVscodeLoginParams(search), [search])
 
   useEffect(() => {
     if (status === 'loading') return
+    if (reauthDispatched.current) return
     if (!params) {
       setPhase('invalid')
       return
@@ -47,36 +50,48 @@ function VscodeLoginInner() {
       setPhase('signin')
       return
     }
+    if (!session?.idToken || session?.tokenError) {
+      if (consumeAutoReauthAttempt(params.state)) {
+        reauthDispatched.current = true
+        setPhase('loading')
+        void signIn('google', { callbackUrl: window.location.href })
+      } else {
+        setPhase('signin')
+      }
+      return
+    }
     if (started.current) return
     started.current = true
     setPhase('exchanging')
     void (async () => {
-      try {
-        const idToken = session?.idToken
-        if (!idToken) throw new Error('Could not get a Google ID token')
-        const res = await fetch(apiUrl('/vscode/exchange'), {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`,
-          },
-          body: JSON.stringify({ state: params.state }),
-        })
-        if (!res.ok) {
-          throw new Error(`Exchange failed (${res.status})`)
+      const result = await exchangeDeviceLoginCode({
+        url: apiUrl('/vscode/exchange'),
+        idToken: session.idToken,
+        state: params.state,
+      })
+      if (!result.ok) {
+        if (result.reauthRequired) {
+          if (consumeAutoReauthAttempt(params.state)) {
+            reauthDispatched.current = true
+            setPhase('loading')
+            void signIn('google', { callbackUrl: window.location.href })
+          } else {
+            started.current = false
+            setPhase('signin')
+          }
+          return
         }
-        const { code } = (await res.json()) as { code: string }
-        const target = buildVscodeRedirect(code, params.state)
-        setRedirect(target)
-        setPhase('done')
-        // Hand the code back to the waiting extension. Some browsers require a
-        // user gesture before following a custom scheme, which is why the manual
-        // link below is rendered rather than relying on this alone.
-        window.location.href = target
-      } catch (err) {
-        setMessage(err instanceof Error ? err.message : String(err))
+        setMessage(result.message)
         setPhase('error')
+        return
       }
+      const target = buildVscodeRedirect(result.code, params.state)
+      setRedirect(target)
+      setPhase('done')
+      // Hand the code back to the waiting extension. Some browsers require a
+      // user gesture before following a custom scheme, which is why the manual
+      // link below is rendered rather than relying on this alone.
+      window.location.href = target
     })()
   }, [status, session, params])
 
@@ -134,10 +149,19 @@ function VscodeLoginInner() {
         </>
       )}
       {phase === 'error' && (
-        <Status tone="error" title="Login failed" detail={message}>
-          The sign-in request may have expired or already been used. Start
-          sign-in again from VS Code.
-        </Status>
+        <>
+          <Status tone="error" title="Login failed" detail={message}>
+            The sign-in request could not be completed. Try signing in with Google
+            again, or start sign-in again from VS Code.
+          </Status>
+          <button
+            type="button"
+            className={`hbtn hbtn-primary ${s.primary}`}
+            onClick={() => void signIn('google', { callbackUrl: window.location.href })}
+          >
+            Sign in with Google again
+          </button>
+        </>
       )}
     </AuthShell>
   )
