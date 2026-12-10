@@ -24,16 +24,22 @@ import {
   blankAudioDraft,
   duplicateAudioDraft,
   nanoCentsToUsdText,
+  switchAudioDraftOperation,
   updateDefaultParamsKey,
   usdTextToNanoCents,
   validateAudioDraft,
 } from './(protected)/audio/audioUtils'
 
 describe('audio provider wire-format registration', () => {
-  const smeanFormats = ['stt_smean_multipart', 'stt_smean_stream'] as const
+  const unifiedAndSmeanFormats = [
+    'openai_audio',
+    'smean_audio',
+    'stt_smean_multipart',
+    'stt_smean_stream',
+  ] as const
 
   it('registers all audio formats once and scopes them to audio kind only', () => {
-    for (const format of smeanFormats) {
+    for (const format of unifiedAndSmeanFormats) {
       expect(PROVIDER_FORMATS.filter((f) => f === format)).toHaveLength(1)
       expect(PROVIDER_FORMATS_BY_KIND.audio).toContain(format)
       expect(PROVIDER_FORMATS_BY_KIND.llm).not.toContain(format)
@@ -52,9 +58,23 @@ describe('audio provider wire-format registration', () => {
       expect(audioOperationsForFormat(format)).toEqual(allowed)
       expect(PROVIDER_FORMAT_LABELS[format].trim().length).toBeGreaterThan(0)
       expect(FORMAT_DEFAULTS[format]).toBeDefined()
-      expect(FORMAT_DEFAULTS[format].endpointPath?.startsWith('/')).toBe(true)
+      if (format === 'openai_audio' || format === 'smean_audio') {
+        expect(FORMAT_DEFAULTS[format].endpointPath).toBeNull()
+      } else {
+        expect(FORMAT_DEFAULTS[format].endpointPath?.startsWith('/')).toBe(true)
+      }
       expect(FORMAT_REQUIREMENTS[format].trim().length).toBeGreaterThan(0)
     }
+    expect(AUDIO_FORMAT_ALLOWED_OPERATIONS.openai_audio).toEqual([
+      'stt_batch',
+      'tts_batch',
+      'speech_to_speech',
+      'live_translation',
+    ])
+    expect(AUDIO_FORMAT_ALLOWED_OPERATIONS.smean_audio).toEqual([
+      'stt_batch',
+      'stt_realtime',
+    ])
     expect(AUDIO_FORMAT_ALLOWED_OPERATIONS.realtime_openai_ws).toEqual([
       'speech_to_speech',
       'live_translation',
@@ -214,18 +234,88 @@ describe('audioUtils — pricing, categorization, presets, and validation', () =
     expect(copy.costUsdPerInputSecond).toBe('0.0001')
   })
 
-  it('provides valid audio provider presets and audio-scoped blank drafts', () => {
+  it('provides unified audio provider presets and defaults blank audio provider to openai_audio', () => {
     const blankAudio = blankProviderForKind('audio')
     expect(blankAudio.kind).toBe('audio')
+    expect(blankAudio.format).toBe('openai_audio')
+    expect(blankAudio.endpointPath).toBeNull()
     expect(PROVIDER_FORMATS_BY_KIND.audio).toContain(blankAudio.format)
     expect(blankAudio.supportsReasoning).toBe(false)
     expect(blankAudio.supportsImage).toBe(false)
 
-    expect(AUDIO_PROVIDER_PRESETS.length).toBeGreaterThanOrEqual(5)
+    expect(AUDIO_PROVIDER_PRESETS.length).toBeGreaterThanOrEqual(4)
     for (const preset of AUDIO_PROVIDER_PRESETS) {
       expect(PROVIDER_FORMATS_BY_KIND.audio).toContain(preset.format)
       expect(preset.baseUrl.startsWith('https://')).toBe(true)
       expect(preset.slug).toMatch(/^[a-z0-9-]+$/)
     }
+  })
+
+  it('switches to matching protocol-family provider when applying a preset across unified openai_audio and smean_audio providers', () => {
+    const unifiedProviders: Provider[] = [
+      {
+        ...MOCK_PROVIDERS[1],
+        id: 10,
+        name: 'openai-audio',
+        label: 'OpenAI Audio',
+        format: 'openai_audio',
+        endpointPath: null,
+      },
+      {
+        ...MOCK_PROVIDERS[0],
+        id: 11,
+        name: 'smean',
+        label: 'Smean Speech',
+        format: 'smean_audio',
+        endpointPath: null,
+      },
+    ]
+    const initial = blankAudioDraft(unifiedProviders, 'stt')
+    expect(initial.providerId).toBe(10) // starts on openai-audio
+
+    const smeanBatchPreset = AUDIO_MODEL_PRESETS.find((p) => p.id === 'smean-stt-batch')!
+    const afterSmean = applyAudioPreset(initial, smeanBatchPreset, unifiedProviders)
+    expect(afterSmean.providerId).toBe(11) // switched to smean, not stuck on openai-audio
+    expect(afterSmean.operation).toBe('stt_batch')
+
+    const openaiSttPreset = AUDIO_MODEL_PRESETS.find((p) => p.id === 'openai-stt-batch')!
+    const afterOpenAi = applyAudioPreset(afterSmean, openaiSttPreset, unifiedProviders)
+    expect(afterOpenAi.providerId).toBe(10) // switched back to openai-audio
+  })
+
+  it('populates voices, outCodec, defaultParams, and non-zero prices when switching operations on a unified provider', () => {
+    const unifiedOpenAi: Provider = {
+      ...MOCK_PROVIDERS[1],
+      id: 20,
+      name: 'openai-audio',
+      format: 'openai_audio',
+      endpointPath: null,
+    }
+    const start = blankAudioDraft([unifiedOpenAi], 'stt')
+    expect(start.operation).toBe('stt_batch')
+    expect(start.outCodec).toBe('')
+    expect(start.voices).toBe('')
+
+    const tts = switchAudioDraftOperation(start, 'tts_batch', false)
+    expect(tts.outCodec).toBe('mp3')
+    expect(tts.voices).toContain('alloy')
+    expect(Number(tts.creditsPerOutputSecond)).toBeGreaterThan(0)
+
+    const translate = switchAudioDraftOperation(tts, 'live_translation', false)
+    expect(translate.outCodec).toBe('pcm16')
+    expect(JSON.parse(translate.defaultParams)).toEqual({
+      source_language: 'km-KH',
+      target_language: 'en',
+    })
+
+    // Editing mode preserves custom fields while still ensuring non-zero metered prices.
+    const edited = switchAudioDraftOperation(
+      { ...start, creditsPerOutputSecond: '0', outCodec: 'wav', voices: 'custom-voice' },
+      'tts_batch',
+      true,
+    )
+    expect(edited.outCodec).toBe('wav')
+    expect(edited.voices).toBe('custom-voice')
+    expect(Number(edited.creditsPerOutputSecond)).toBeGreaterThan(0)
   })
 })

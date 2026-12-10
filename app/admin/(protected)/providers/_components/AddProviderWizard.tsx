@@ -213,7 +213,9 @@ export function AddProviderWizard({
                   placeholder={
                     draft.format === 'kiro-provider'
                       ? 'ksk_…'
-                      : draft.format === 'stt_smean_multipart' || draft.format === 'stt_smean_stream'
+                      : draft.format === 'smean_audio' ||
+                          draft.format === 'stt_smean_multipart' ||
+                          draft.format === 'stt_smean_stream'
                         ? 'sk_… (Smean Speech API key)'
                         : 'sk-… , gsk_… , or a bearer token'
                   }

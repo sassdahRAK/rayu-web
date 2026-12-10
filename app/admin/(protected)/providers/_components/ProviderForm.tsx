@@ -54,6 +54,8 @@ export const FORMAT_DEFAULTS: Record<
   // the request body, not the URL.
   ocr_openai_chat: { endpointPath: '/v1/chat/completions', authScheme: 'bearer' },
   ocr_anthropic_messages: { endpointPath: '/v1/messages', authScheme: 'x_api_key' },
+  openai_audio: { endpointPath: null, authScheme: 'bearer' },
+  smean_audio: { endpointPath: null, authScheme: 'bearer' },
   stt_openai_multipart: { endpointPath: '/v1/audio/transcriptions', authScheme: 'bearer' },
   stt_smean_multipart: { endpointPath: '/api/v1/speech/transcriptions/', authScheme: 'bearer' },
   tts_openai_speech: { endpointPath: '/v1/audio/speech', authScheme: 'bearer' },
@@ -104,73 +106,46 @@ export interface AudioProviderPreset {
 }
 
 /**
- * One-click audio provider templates covering STT (batch + realtime), TTS, and
- * Live Translation / Realtime Voice. Every field remains editable after picking
- * a preset so any compatible upstream host works with zero code changes.
+ * One-click audio provider templates — one unified provider row + one API key per
+ * vendor, matching LLM providers. Every field remains editable after picking a
+ * preset so any compatible upstream host works with zero code changes.
  */
 export const AUDIO_PROVIDER_PRESETS: readonly AudioProviderPreset[] = [
   {
-    id: 'openai-stt',
-    slug: 'openai-stt',
-    label: 'OpenAI STT',
-    capability: 'STT Batch',
-    format: 'stt_openai_multipart',
+    id: 'openai-audio',
+    slug: 'openai-audio',
+    label: 'OpenAI Audio',
+    capability: 'STT · TTS · Voice · Live Translation',
+    format: 'openai_audio',
     baseUrl: 'https://api.openai.com',
-    hint: 'OpenAI /v1/audio/transcriptions (Whisper, gpt-4o-mini-transcribe)',
+    hint: 'One OpenAI provider row serving /v1/audio/transcriptions, /v1/audio/speech, and /v1/realtime',
   },
   {
-    id: 'groq-stt',
-    slug: 'groq-stt',
-    label: 'Groq Whisper STT',
-    capability: 'STT Batch',
-    format: 'stt_openai_multipart',
+    id: 'groq-audio',
+    slug: 'groq-audio',
+    label: 'Groq Audio',
+    capability: 'OpenAI-compatible STT/TTS',
+    format: 'openai_audio',
     baseUrl: 'https://api.groq.com/openai',
-    hint: 'Groq OpenAI-compatible Whisper transcription endpoint',
+    hint: 'Groq OpenAI-compatible audio host (Whisper STT & TTS under one provider row)',
   },
   {
-    id: 'smean-stt',
-    slug: 'smean-stt',
-    label: 'Smean Speech (Batch)',
-    capability: 'STT Batch',
-    format: 'stt_smean_multipart',
-    baseUrl: 'https://api.smean.ai',
-    hint: 'Smean Speech API v2.5 multipart Khmer & multilingual transcription',
-  },
-  {
-    id: 'smean-realtime',
-    slug: 'smean-realtime',
-    label: 'Smean Speech (Realtime)',
-    capability: 'STT Realtime',
-    format: 'stt_smean_stream',
-    baseUrl: 'https://api.smean.ai',
-    hint: 'Smean Speech API v2.5 live PCM16LE HTTP + SSE streaming STT',
-  },
-  {
-    id: 'openai-tts',
-    slug: 'openai-tts',
-    label: 'OpenAI TTS',
-    capability: 'TTS Batch',
-    format: 'tts_openai_speech',
-    baseUrl: 'https://api.openai.com',
-    hint: 'OpenAI /v1/audio/speech text-to-speech synthesis',
-  },
-  {
-    id: 'xai-tts',
-    slug: 'xai-tts',
-    label: 'xAI Grok TTS',
-    capability: 'TTS Batch',
-    format: 'tts_openai_speech',
+    id: 'xai-audio',
+    slug: 'xai-audio',
+    label: 'xAI Audio',
+    capability: 'OpenAI-compatible TTS/Voice',
+    format: 'openai_audio',
     baseUrl: 'https://api.x.ai',
-    hint: 'xAI OpenAI-compatible speech synthesis (grok-tts)',
+    hint: 'xAI OpenAI-compatible audio host (grok-tts & realtime under one provider row)',
   },
   {
-    id: 'openai-realtime',
-    slug: 'openai-realtime',
-    label: 'OpenAI Realtime / Live Translation',
-    capability: 'Voice & Live Translation',
-    format: 'realtime_openai_ws',
-    baseUrl: 'https://api.openai.com',
-    hint: 'OpenAI Realtime WebSocket (/v1/realtime) for voice & live translation',
+    id: 'smean',
+    slug: 'smean',
+    label: 'Smean Speech',
+    capability: 'Batch & Realtime STT',
+    format: 'smean_audio',
+    baseUrl: 'https://api.smean.ai',
+    hint: 'One Smean Speech API v2.5 provider row serving both batch and realtime streaming STT',
   },
 ] as const
 
@@ -217,6 +192,16 @@ const FORMAT_PLACEHOLDERS: Record<
     slug: 'claude-ocr',
     label: 'Claude Vision OCR',
     baseUrl: 'https://api.anthropic.com',
+  },
+  openai_audio: {
+    slug: 'openai-audio',
+    label: 'OpenAI Audio',
+    baseUrl: 'https://api.openai.com',
+  },
+  smean_audio: {
+    slug: 'smean',
+    label: 'Smean Speech',
+    baseUrl: 'https://api.smean.ai',
   },
   stt_openai_multipart: {
     slug: 'openai-stt',
@@ -291,6 +276,15 @@ export const FORMAT_REQUIREMENTS: Record<ProviderFormat, string> = {
   ocr_anthropic_messages:
     'Any host speaking Anthropic Messages with an image content block. Same chat-shaped body, ' +
     'served at the /v1/messages endpoint with x-api-key auth.',
+  openai_audio:
+    'Unified OpenAI-compatible audio host (OpenAI, Groq, xAI, Fireworks, self-hosted). Leave ' +
+    'endpoint path blank — one provider row and one API key automatically routes STT ' +
+    '(/v1/audio/transcriptions), TTS (/v1/audio/speech), and Realtime Voice / Live Translation ' +
+    '(/v1/realtime) based on each model’s operation.',
+  smean_audio:
+    'Unified Smean Speech API v2.5 host (Base URL: https://api.smean.ai) and compatible servers. ' +
+    'Leave endpoint path blank — one provider row and one API key routes both batch STT ' +
+    '(/api/v1/speech/transcriptions/) and realtime streaming STT (/api/v1/speech/stream/start/).',
   stt_openai_multipart:
     'OpenAI-compatible POST /v1/audio/transcriptions (multipart upload). Covers OpenAI, xAI and ' +
     'Groq transcription and any compatible host. stream=true yields SSE transcript deltas.',
@@ -367,6 +361,10 @@ export function ProviderFields({
   }
 
   function applyAudioPreset(preset: AudioProviderPreset) {
+    const isPresetSlug =
+      !draft.name || AUDIO_PROVIDER_PRESETS.some((p) => p.slug === draft.name)
+    const isPresetLabel =
+      !draft.label || AUDIO_PROVIDER_PRESETS.some((p) => p.label === draft.label)
     onChange({
       ...draft,
       kind: 'audio',
@@ -374,8 +372,8 @@ export function ProviderFields({
       baseUrl: preset.baseUrl,
       endpointPath: FORMAT_DEFAULTS[preset.format].endpointPath,
       authScheme: FORMAT_DEFAULTS[preset.format].authScheme,
-      name: !nameLocked && !draft.name ? preset.slug : draft.name,
-      label: !draft.label ? preset.label : draft.label,
+      name: !nameLocked && isPresetSlug ? preset.slug : draft.name,
+      label: isPresetLabel ? preset.label : draft.label,
       supportsReasoning: false,
       supportsImage: false,
     })
@@ -539,10 +537,23 @@ export function ProviderFields({
             </span>
           </div>
         ) : (
-          <LabeledField label="Endpoint path" hint="Blank = the adapter's default for this format.">
+          <LabeledField
+            label="Endpoint path"
+            hint={
+              draft.format === 'openai_audio' || draft.format === 'smean_audio'
+                ? 'Leave blank — each model operation automatically uses its standard path.'
+                : "Blank = the adapter's default for this format."
+            }
+            error={
+              (draft.format === 'openai_audio' || draft.format === 'smean_audio') &&
+              draft.endpointPath?.trim()
+                ? 'Warning: setting a fixed path on a unified audio format overrides every operation (STT, TTS, Realtime) to that single path.'
+                : null
+            }
+          >
             <input
               className="admin-input w-full font-mono text-sm"
-              placeholder={FORMAT_DEFAULTS[draft.format].endpointPath ?? 'built by adapter'}
+              placeholder={FORMAT_DEFAULTS[draft.format].endpointPath ?? 'auto per operation'}
               value={draft.endpointPath ?? ''}
               onChange={(e) => onChange({ ...draft, endpointPath: e.target.value || null })}
             />

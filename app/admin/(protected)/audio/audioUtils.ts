@@ -65,7 +65,7 @@ export const AUDIO_MODEL_PRESETS: readonly AudioModelPreset[] = [
     name: 'Smean Batch STT',
     badge: 'STT Batch',
     category: 'stt',
-    format: 'stt_smean_multipart',
+    format: 'smean_audio',
     operation: 'stt_batch',
     description: 'Khmer & multilingual file transcription (up to 90 min / 200 MB, diarized).',
     defaults: {
@@ -87,7 +87,7 @@ export const AUDIO_MODEL_PRESETS: readonly AudioModelPreset[] = [
     name: 'Smean Live Stream STT',
     badge: 'STT Realtime',
     category: 'stt',
-    format: 'stt_smean_stream',
+    format: 'smean_audio',
     operation: 'stt_realtime',
     description: 'Low-latency PCM16LE live streaming transcription bridged to /v1/realtime.',
     defaults: {
@@ -109,7 +109,7 @@ export const AUDIO_MODEL_PRESETS: readonly AudioModelPreset[] = [
     name: 'OpenAI / Groq Batch STT',
     badge: 'STT Batch',
     category: 'stt',
-    format: 'stt_openai_multipart',
+    format: 'openai_audio',
     operation: 'stt_batch',
     description: 'OpenAI-compatible /v1/audio/transcriptions (OpenAI, Groq Whisper, xAI).',
     defaults: {
@@ -131,7 +131,7 @@ export const AUDIO_MODEL_PRESETS: readonly AudioModelPreset[] = [
     name: 'OpenAI / xAI TTS',
     badge: 'TTS Batch',
     category: 'tts',
-    format: 'tts_openai_speech',
+    format: 'openai_audio',
     operation: 'tts_batch',
     description: 'OpenAI-compatible /v1/audio/speech returning MP3/audio bytes.',
     defaults: {
@@ -153,7 +153,7 @@ export const AUDIO_MODEL_PRESETS: readonly AudioModelPreset[] = [
     name: 'Live Speech Translator',
     badge: 'Live Translation',
     category: 'live_translation',
-    format: 'realtime_openai_ws',
+    format: 'openai_audio',
     operation: 'live_translation',
     description: 'Simultaneous live speech-to-speech & text translation over /v1/realtime.',
     defaults: {
@@ -180,7 +180,7 @@ export const AUDIO_MODEL_PRESETS: readonly AudioModelPreset[] = [
     name: 'Realtime Voice Assistant',
     badge: 'Speech-to-Speech',
     category: 'voice',
-    format: 'realtime_openai_ws',
+    format: 'openai_audio',
     operation: 'speech_to_speech',
     description: 'Bidirectional conversational voice session over /v1/realtime.',
     defaults: {
@@ -328,6 +328,10 @@ export function audioEndpointForOperation(op: AudioOperation): string {
 
 export function audioTransportLabel(format: ProviderFormat): string {
   switch (format) {
+    case 'openai_audio':
+      return 'Unified OpenAI audio (HTTP + /v1/realtime WS)'
+    case 'smean_audio':
+      return 'Unified Smean Speech v2.5 (HTTP multipart + SSE stream)'
     case 'stt_openai_multipart':
     case 'stt_smean_multipart':
       return 'Multipart HTTP upload'
@@ -427,9 +431,84 @@ export function duplicateAudioDraft(m: AudioModel): AudioDraft {
   }
 }
 
+/** Protocol family for matching audio model presets to the right provider family. */
+function audioProtocolFamily(format: ProviderFormat): 'smean' | 'openai' | 'other' {
+  if (
+    format === 'smean_audio' ||
+    format === 'stt_smean_multipart' ||
+    format === 'stt_smean_stream'
+  ) {
+    return 'smean'
+  }
+  if (
+    format === 'openai_audio' ||
+    format === 'stt_openai_multipart' ||
+    format === 'tts_openai_speech' ||
+    format === 'realtime_openai_ws'
+  ) {
+    return 'openai'
+  }
+  return 'other'
+}
+
 /**
- * Applies a preset onto a draft without clobbering a locked provider or an already-selected
- * compatible provider.
+ * Updates `draft.operation` and, when creating a new model (or when newly metered
+ * prices are zero/blank), populates sensible starter defaults for the newly visible
+ * fields so switching operations on a unified provider (`openai_audio` / `smean_audio`)
+ * never leaves required voices, codecs, or prices empty.
+ */
+export function switchAudioDraftOperation(
+  draft: AudioDraft,
+  nextOp: AudioOperation,
+  editing: boolean,
+): AudioDraft {
+  const next: AudioDraft = { ...draft, operation: nextOp }
+  const meters = audioOperationMeters(nextOp)
+  const isZeroOrBlank = (v: string) => {
+    const t = v.trim()
+    return t === '' || Number(t) <= 0
+  }
+
+  if (meters.input && isZeroOrBlank(next.creditsPerInputSecond)) {
+    next.creditsPerInputSecond =
+      nextOp === 'stt_realtime'
+        ? '0.015'
+        : nextOp === 'live_translation' || nextOp === 'speech_to_speech'
+          ? '0.02'
+          : '0.01'
+  }
+  if (meters.output && isZeroOrBlank(next.creditsPerOutputSecond)) {
+    next.creditsPerOutputSecond =
+      nextOp === 'live_translation' || nextOp === 'speech_to_speech' ? '0.04' : '0.02'
+  }
+
+  if (!editing) {
+    if (nextOp === 'stt_batch' && !next.inCodecs.trim()) {
+      next.inCodecs = 'mp3, m4a, wav, aac, flac, ogg, opus, webm'
+    }
+    if (nextOp === 'tts_batch') {
+      if (!next.outCodec.trim()) next.outCodec = 'mp3'
+      if (!next.voices.trim()) next.voices = 'alloy, echo, fable, onyx, nova, shimmer'
+    }
+    if (nextOp === 'speech_to_speech' || nextOp === 'live_translation') {
+      if (!next.outCodec.trim() || next.outCodec.trim() === 'mp3') next.outCodec = 'pcm16'
+      if (!next.voices.trim()) next.voices = 'alloy, echo, shimmer'
+    }
+    if (nextOp === 'stt_realtime' && !next.defaultParams.trim()) {
+      next.defaultParams = JSON.stringify({ language: 'km-KH', sample_rate: 16000 })
+    }
+    if (nextOp === 'live_translation' && !next.defaultParams.trim()) {
+      next.defaultParams = JSON.stringify({ source_language: 'km-KH', target_language: 'en' })
+    }
+  }
+  return next
+}
+
+/**
+ * Applies a preset onto a draft without clobbering a locked provider.
+ * When unlocked, prefers a provider in the same wire-protocol family as the preset
+ * (e.g., picking a Smean provider for a Smean preset even if an OpenAI provider was
+ * previously selected) before falling back to any provider supporting the operation.
  */
 export function applyAudioPreset(
   current: AudioDraft,
@@ -437,17 +516,28 @@ export function applyAudioPreset(
   providers: Provider[],
   lockedProvider?: Provider,
 ): AudioDraft {
+  const presetFamily = audioProtocolFamily(preset.format)
   const currentProvider = lockedProvider ?? providers.find((p) => p.id === current.providerId)
-  const currentCompatible =
+  const currentMatchesPreset =
     currentProvider &&
-    allowedOperationsForAudioProvider(currentProvider).includes(preset.operation)
+    allowedOperationsForAudioProvider(currentProvider).includes(preset.operation) &&
+    audioProtocolFamily(currentProvider.format) === presetFamily
+
+  const sameFamilyOp = (p: Provider) =>
+    audioProtocolFamily(p.format) === presetFamily &&
+    allowedOperationsForAudioProvider(p).includes(preset.operation)
 
   const matchingProvider =
     lockedProvider ??
-    (currentCompatible
+    (currentMatchesPreset
       ? currentProvider
       : providers.find((p) => p.format === preset.format && p.enabled) ??
         providers.find((p) => p.format === preset.format) ??
+        providers.find((p) => sameFamilyOp(p) && p.enabled) ??
+        providers.find((p) => sameFamilyOp(p)) ??
+        providers.find(
+          (p) => allowedOperationsForAudioProvider(p).includes(preset.operation) && p.enabled,
+        ) ??
         providers.find((p) => allowedOperationsForAudioProvider(p).includes(preset.operation)))
 
   return {
