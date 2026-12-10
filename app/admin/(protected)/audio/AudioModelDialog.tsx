@@ -24,6 +24,7 @@ import {
   fmtCreditsPerMinute,
   fmtUsdPerMinute,
   parseDefaultParamsObject,
+  switchAudioDraftOperation,
   updateDefaultParamsKey,
   usdTextToNanoCents,
   validateAudioDraft,
@@ -281,7 +282,10 @@ export function AudioModelDialog({
                       const nextOp = nextAllowed.includes(draft.operation)
                         ? draft.operation
                         : defaultOperationForAudioProvider(p, preferredCategory)
-                      patch({ providerId: id, operation: nextOp })
+                      setDraft((cur) => ({
+                        ...switchAudioDraftOperation(cur, nextOp, !!editing),
+                        providerId: id,
+                      }))
                     }}
                   >
                     <option value={0}>Select an audio provider…</option>
@@ -321,7 +325,11 @@ export function AudioModelDialog({
                       <button
                         key={op}
                         type="button"
-                        onClick={() => patch({ operation: op as AudioOperation })}
+                        onClick={() =>
+                          setDraft((cur) =>
+                            switchAudioDraftOperation(cur, op as AudioOperation, !!editing),
+                          )
+                        }
                         className={`px-2.5 py-1 rounded-md font-mono text-[11px] transition-colors ${
                           draft.operation === op
                             ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'

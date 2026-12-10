@@ -1158,6 +1158,8 @@ export const PROVIDER_FORMATS = [
   'kiro-provider',
   'ocr_openai_chat',
   'ocr_anthropic_messages',
+  'openai_audio',
+  'smean_audio',
   'stt_openai_multipart',
   'stt_smean_multipart',
   'tts_openai_speech',
@@ -1193,6 +1195,8 @@ export const PROVIDER_FORMATS_BY_KIND: Record<
   llm: ['anthropic_messages', 'openai_chat', 'openai_responses', 'genai', 'bedrock_anthropic', 'kiro-provider'],
   ocr: ['ocr_openai_chat', 'ocr_anthropic_messages'],
   audio: [
+    'openai_audio',
+    'smean_audio',
     'stt_openai_multipart',
     'stt_smean_multipart',
     'tts_openai_speech',
@@ -1216,11 +1220,13 @@ export const PROVIDER_FORMAT_LABELS: Record<ProviderFormat, string> = {
   'kiro-provider': 'Kiro (AWS CodeWhisperer — API key)',
   ocr_openai_chat: 'OCR — OpenAI compatible (chat/completions)',
   ocr_anthropic_messages: 'OCR — Anthropic Messages',
-  stt_openai_multipart: 'Speech-to-text (OpenAI /v1/audio/transcriptions)',
-  stt_smean_multipart: 'Speech-to-text batch (Smean /api/v1/speech/transcriptions/)',
-  tts_openai_speech: 'Text-to-speech (OpenAI /v1/audio/speech)',
-  realtime_openai_ws: 'Realtime audio (OpenAI WebSocket)',
-  stt_smean_stream: 'Speech-to-text realtime (Smean HTTP + SSE stream)',
+  openai_audio: 'OpenAI-compatible Audio (STT · TTS · Realtime · Live Translation)',
+  smean_audio: 'Smean Speech v2.5 (Batch & Realtime STT)',
+  stt_openai_multipart: 'Legacy — STT only (OpenAI /v1/audio/transcriptions)',
+  stt_smean_multipart: 'Legacy — STT batch only (Smean /api/v1/speech/transcriptions/)',
+  tts_openai_speech: 'Legacy — TTS only (OpenAI /v1/audio/speech)',
+  realtime_openai_ws: 'Legacy — Realtime only (OpenAI WebSocket)',
+  stt_smean_stream: 'Legacy — STT stream only (Smean HTTP + SSE)',
   openai_images: 'OpenAI compatible (images/generations)',
   dashscope_multimodal: 'DashScope multimodal generation (Qwen Token Plan — generate & edit)',
   dashscope_video: 'DashScope video synthesis (Qwen Token Plan — async task)',
@@ -1640,6 +1646,8 @@ export const AUDIO_OPERATION_LABELS: Record<AudioOperation, string> = {
 }
 
 export type AudioFormat =
+  | 'openai_audio'
+  | 'smean_audio'
   | 'stt_openai_multipart'
   | 'stt_smean_multipart'
   | 'tts_openai_speech'
@@ -1648,6 +1656,8 @@ export type AudioFormat =
 
 /** Maps every audio wire format to its default/primary AudioOperation. */
 export const AUDIO_FORMAT_OPERATIONS: Record<AudioFormat, AudioOperation> = {
+  openai_audio: 'stt_batch',
+  smean_audio: 'stt_batch',
   stt_openai_multipart: 'stt_batch',
   stt_smean_multipart: 'stt_batch',
   tts_openai_speech: 'tts_batch',
@@ -1660,6 +1670,8 @@ export const AUDIO_FORMAT_OPERATIONS: Record<AudioFormat, AudioOperation> = {
  * Mirrors `AUDIO_FORMAT_ALLOWED_OPERATIONS` in `rayu-backend/src/common/enums.ts`.
  */
 export const AUDIO_FORMAT_ALLOWED_OPERATIONS: Record<AudioFormat, readonly AudioOperation[]> = {
+  openai_audio: ['stt_batch', 'tts_batch', 'speech_to_speech', 'live_translation'],
+  smean_audio: ['stt_batch', 'stt_realtime'],
   stt_openai_multipart: ['stt_batch'],
   stt_smean_multipart: ['stt_batch'],
   tts_openai_speech: ['tts_batch'],
