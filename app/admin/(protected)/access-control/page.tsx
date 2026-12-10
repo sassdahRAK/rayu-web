@@ -22,6 +22,12 @@ import {
   AdminDeviceIcon,
 } from '@/components/admin/AdminCurrentSessionCard'
 import {
+  canAssignPermission,
+  canKickActiveSession,
+  canManageRole,
+  getStaffActionPolicy,
+} from './accessControlRules'
+import {
   Crown,
   ShieldCheck,
   UserPlus,
@@ -162,13 +168,14 @@ function ModalShell({
  * Grouped permission checkbox matrix supporting BOTH:
  *  - Role mode: toggle exact permissions assigned to a role.
  *  - User override mode: displays the selected base role's baseline and lets the
- *    Super Admin explicitly Grant (+) or Revoke (-) individual delegable keys.
- * Hard-locked Super-Admin-only keys are visibly marked with a lock badge so the
- * security boundary is always transparent.
+ *    admin explicitly Grant (+) or Revoke (-) individual assignable keys.
+ * Super Admin can assign all catalog permissions; delegated admins are bounded
+ * to permissions they themselves hold (`canAssign`).
  */
 function PermissionMatrix({
   catalog,
   mode,
+  canAssign = (def) => !def.superAdminOnly,
   selected = [],
   onChangeSelected,
   roleBaseline = [],
@@ -178,6 +185,7 @@ function PermissionMatrix({
 }: {
   catalog: PermissionDef[]
   mode: 'role' | 'override'
+  canAssign?: (def: PermissionDef) => boolean
   selected?: string[]
   onChangeSelected?: (next: string[]) => void
   roleBaseline?: string[]
@@ -191,9 +199,13 @@ function PermissionMatrix({
   const grantSet = useMemo(() => new Set(grants), [grants])
   const revokeSet = useMemo(() => new Set(revokes), [revokes])
 
-  const delegable = useMemo(
-    () => catalog.filter((d) => !d.superAdminOnly),
-    [catalog],
+  const assignable = useMemo(
+    () => catalog.filter((d) => canAssign(d)),
+    [catalog, canAssign],
+  )
+  const assignableKeySet = useMemo(
+    () => new Set(assignable.map((d) => d.key)),
+    [assignable],
   )
 
   const toggleRoleKey = (key: string) => {
@@ -231,7 +243,7 @@ function PermissionMatrix({
             type="button"
             onClick={() =>
               onChangeSelected(
-                delegable.filter((d) => d.kind === 'view').map((d) => d.key),
+                assignable.filter((d) => d.kind === 'view').map((d) => d.key),
               )
             }
             className="px-2.5 py-1 rounded-md bg-white/5 hover:bg-white/10 border border-[var(--border)] text-slate-200 cursor-pointer"
@@ -240,10 +252,10 @@ function PermissionMatrix({
           </button>
           <button
             type="button"
-            onClick={() => onChangeSelected(delegable.map((d) => d.key))}
+            onClick={() => onChangeSelected(assignable.map((d) => d.key))}
             className="px-2.5 py-1 rounded-md bg-white/5 hover:bg-white/10 border border-[var(--border)] text-slate-200 cursor-pointer"
           >
-            Select All Delegable
+            Select All
           </button>
           <button
             type="button"
@@ -253,7 +265,7 @@ function PermissionMatrix({
             Clear All
           </button>
           <span className="ml-auto text-[var(--muted)]">
-            {selectedSet.size} / {delegable.length} delegable enabled
+            {selectedSet.size} / {assignable.length} enabled
           </span>
         </div>
       )}
@@ -263,16 +275,46 @@ function PermissionMatrix({
           <span>
             Checkboxes show effective permissions (base role + per-user overrides).
           </span>
-          {(grants.length > 0 || revokes.length > 0) && onChangeOverrides && (
-            <button
-              type="button"
-              onClick={() => onChangeOverrides({ grants: [], revokes: [] })}
-              className="text-sky-400 hover:text-white cursor-pointer"
-            >
-              Reset overrides ({grants.length > 0 ? `+${grants.length}` : ''}
-              {grants.length > 0 && revokes.length > 0 ? ' / ' : ''}
-              {revokes.length > 0 ? `-${revokes.length}` : ''})
-            </button>
+          {onChangeOverrides && (
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeOverrides({
+                    grants: assignable
+                      .filter((d) => !baselineSet.has(d.key))
+                      .map((d) => d.key),
+                    revokes: [],
+                  })
+                }
+                className="text-emerald-400 hover:text-white cursor-pointer"
+              >
+                Grant All
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onChangeOverrides({
+                    grants: [],
+                    revokes: [...baselineSet].filter((k) => assignableKeySet.has(k)),
+                  })
+                }
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                Clear All
+              </button>
+              {(grants.length > 0 || revokes.length > 0) && (
+                <button
+                  type="button"
+                  onClick={() => onChangeOverrides({ grants: [], revokes: [] })}
+                  className="text-sky-400 hover:text-white cursor-pointer"
+                >
+                  Reset overrides ({grants.length > 0 ? `+${grants.length}` : ''}
+                  {grants.length > 0 && revokes.length > 0 ? ' / ' : ''}
+                  {revokes.length > 0 ? `-${revokes.length}` : ''})
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}
@@ -288,16 +330,18 @@ function PermissionMatrix({
                 {groupName}
               </span>
               <span className="text-[10px] font-mono text-[var(--muted)]">
-                {items.filter((i) => !i.superAdminOnly).length} delegable
+                {items.filter((i) => canAssign(i)).length} / {items.length} assignable
               </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:gap-px bg-white/[0.04]">
               {items.map((def) => {
-                const locked = def.superAdminOnly
+                const superLocked = def.superAdminOnly
+                const outsideCeiling = !superLocked && !canAssign(def)
+                const locked = superLocked || outsideCeiling
                 const inBase = baselineSet.has(def.key)
                 const isGranted = grantSet.has(def.key)
                 const isRevoked = revokeSet.has(def.key)
-                const checked = locked
+                const checked = superLocked
                   ? false
                   : mode === 'role'
                     ? selectedSet.has(def.key)
@@ -337,10 +381,16 @@ function PermissionMatrix({
                         >
                           {def.kind}
                         </span>
-                        {locked && (
+                        {superLocked && (
                           <span className="inline-flex items-center gap-1 text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-rose-500/10 text-rose-300 border border-rose-500/30">
                             <Lock size={9} />
                             Super Admin Only
+                          </span>
+                        )}
+                        {outsideCeiling && (
+                          <span className="inline-flex items-center gap-1 text-[9px] font-mono uppercase px-1.5 py-0.2 rounded bg-white/5 text-slate-400 border border-white/15">
+                            <Lock size={9} />
+                            Not in your role
                           </span>
                         )}
                         {!locked && mode === 'override' && isGranted && (
@@ -370,7 +420,7 @@ function PermissionMatrix({
 }
 
 export default function AccessControlPage() {
-  const { apiFetch, token, me, adminSession, refreshAccess, logout } = useAdmin()
+  const { apiFetch, token, me, isSuperAdmin, can, adminSession, refreshAccess, logout } = useAdmin()
   const [tab, setTab] = useState<'staff' | 'sessions' | 'roles'>('staff')
   const [catalog, setCatalog] = useState<PermissionDef[]>([])
   const [roles, setRoles] = useState<AdminRoleItem[]>([])
@@ -509,10 +559,20 @@ export default function AccessControlPage() {
     return () => clearTimeout(timer)
   }, [promoteOpen, candidateQuery, apiFetch, token])
 
+  const canAssignDef = useCallback(
+    (def: PermissionDef) => canAssignPermission(def, isSuperAdmin, can),
+    [isSuperAdmin, can],
+  )
+
+  const assignableRoles = useMemo(
+    () => roles.filter((r) => canManageRole(r, isSuperAdmin, can)),
+    [roles, isSuperAdmin, can],
+  )
+
   const defaultRoleId = useMemo(() => {
-    const viewer = roles.find((r) => r.slug === 'viewer')
-    return viewer?.id ?? roles[0]?.id ?? 0
-  }, [roles])
+    const viewer = assignableRoles.find((r) => r.slug === 'viewer')
+    return viewer?.id ?? assignableRoles[0]?.id ?? 0
+  }, [assignableRoles])
 
   const roleBaselineFor = useCallback(
     (roleId: number) => roles.find((r) => r.id === roleId)?.permissions ?? [],
@@ -1024,7 +1084,7 @@ export default function AccessControlPage() {
                               <span>Super Admin (Full Control)</span>
                             </Badge>
                             <div className="text-[11px] font-mono text-[var(--muted)]">
-                              All {member.effectivePermissions.length} permissions · non-delegable locks
+                              All {member.effectivePermissions.length} permissions · Super Admin owner
                             </div>
                           </div>
                         ) : (
@@ -1112,58 +1172,82 @@ export default function AccessControlPage() {
                         <Badge tone={statusTone(member.status)}>{member.status}</Badge>
                       </td>
                       <td>
-                        <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                          <button
-                            type="button"
-                            onClick={() => openEditStaffModal(member)}
-                            title="Edit role, permissions & profile"
-                            className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-[var(--border)] text-xs font-mono text-white inline-flex items-center gap-1 cursor-pointer"
-                          >
-                            <Pencil size={12} />
-                            <span>Edit</span>
-                          </button>
-                          {!member.isSuperAdmin && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActionReason('')
-                                  setActionModal({ kind: 'kick', target: member })
-                                }}
-                                title="Instant kick — revoke active JWT & refresh tokens immediately"
-                                className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs font-mono text-amber-300 inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <LogOut size={12} />
-                                <span>Kick</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActionReason('')
-                                  setActionModal({ kind: 'reset-2fa', target: member })
-                                }}
-                                title="Reset Telegram 2FA binding and force re-pairing on next login"
-                                className="px-2.5 py-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-xs font-mono text-sky-300 inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <KeyRound size={12} />
-                                <span>Reset 2FA</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActionReason('')
-                                  setRemoveMode('demote')
-                                  setActionModal({ kind: 'remove', target: member })
-                                }}
-                                title="Demote back to regular user or suspend"
-                                className="px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-mono text-rose-300 inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <Trash2 size={12} />
-                                <span>Remove</span>
-                              </button>
-                            </>
-                          )}
-                        </div>
+                        {(() => {
+                          const policy = getStaffActionPolicy(member, me?.id, isSuperAdmin, can)
+                          const hasAnyControl =
+                            policy.canEdit ||
+                            policy.canKick ||
+                            policy.canResetTwoFactor ||
+                            policy.canRemove
+                          if (!hasAnyControl) {
+                            return (
+                              <div className="flex items-center justify-end">
+                                <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[var(--muted)]">
+                                  <Lock size={11} />
+                                  <span>{member.id === me?.id ? 'Current Account' : 'Protected'}</span>
+                                </span>
+                              </div>
+                            )
+                          }
+                          return (
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                              {policy.canEdit && (
+                                <button
+                                  type="button"
+                                  onClick={() => openEditStaffModal(member)}
+                                  title="Edit role, permissions & profile"
+                                  className="px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-[var(--border)] text-xs font-mono text-white inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Pencil size={12} />
+                                  <span>Edit</span>
+                                </button>
+                              )}
+                              {policy.canKick && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActionReason('')
+                                    setActionModal({ kind: 'kick', target: member })
+                                  }}
+                                  title="Instant kick — revoke active JWT & refresh tokens immediately"
+                                  className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs font-mono text-amber-300 inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <LogOut size={12} />
+                                  <span>Kick</span>
+                                </button>
+                              )}
+                              {policy.canResetTwoFactor && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActionReason('')
+                                    setActionModal({ kind: 'reset-2fa', target: member })
+                                  }}
+                                  title="Reset Telegram 2FA binding and force re-pairing on next login"
+                                  className="px-2.5 py-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 text-xs font-mono text-sky-300 inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <KeyRound size={12} />
+                                  <span>Reset 2FA</span>
+                                </button>
+                              )}
+                              {policy.canRemove && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActionReason('')
+                                    setRemoveMode('demote')
+                                    setActionModal({ kind: 'remove', target: member })
+                                  }}
+                                  title="Demote back to regular user or suspend"
+                                  className="px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-mono text-rose-300 inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Trash2 size={12} />
+                                  <span>Remove</span>
+                                </button>
+                              )}
+                            </div>
+                          )
+                        })()}
                       </td>
                     </tr>
                   ))}
@@ -1172,39 +1256,41 @@ export default function AccessControlPage() {
             </TableScroll>
           </div>
 
-          {/* Ownership Transfer Danger Zone */}
-          <Panel
-            title="Super Admin Ownership Transfer"
-            subtitle="Only one active Super Admin may exist at any time. Transfer requires your current password and a fresh Telegram 2FA OTP."
-            right={
-              <button
-                type="button"
-                disabled={eligibleSuccessors.length === 0}
-                onClick={() => {
-                  setTransferTargetId(eligibleSuccessors[0]?.id ?? 0)
-                  setTransferPassword('')
-                  setTransferReason('')
-                  setTransferChallenge(null)
-                  setTransferCode('')
-                  setTransferOpen(true)
-                }}
-                className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-xs font-mono inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <ArrowRightLeft size={13} />
-                <span>Transfer Super Admin</span>
-              </button>
-            }
-          >
-            <p className="m-0 text-xs text-[var(--muted)] leading-relaxed">
-              Transferring ownership atomically promotes the chosen active Admin to Super Admin and demotes your account to Operations Admin, ending both active sessions immediately.
-              {eligibleSuccessors.length === 0 && (
-                <span className="text-amber-300">
-                  {' '}
-                  Create or promote at least one active Admin first to enable transfer.
-                </span>
-              )}
-            </p>
-          </Panel>
+          {/* Ownership Transfer Danger Zone — Super Admin only */}
+          {isSuperAdmin && (
+            <Panel
+              title="Super Admin Ownership Transfer"
+              subtitle="Only one active Super Admin may exist at any time. Transfer requires your current password and a fresh Telegram 2FA OTP."
+              right={
+                <button
+                  type="button"
+                  disabled={eligibleSuccessors.length === 0}
+                  onClick={() => {
+                    setTransferTargetId(eligibleSuccessors[0]?.id ?? 0)
+                    setTransferPassword('')
+                    setTransferReason('')
+                    setTransferChallenge(null)
+                    setTransferCode('')
+                    setTransferOpen(true)
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-300 text-xs font-mono inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <ArrowRightLeft size={13} />
+                  <span>Transfer Super Admin</span>
+                </button>
+              }
+            >
+              <p className="m-0 text-xs text-[var(--muted)] leading-relaxed">
+                Transferring ownership atomically promotes the chosen active Admin to Super Admin and demotes your account to Operations Admin, ending both active sessions immediately.
+                {eligibleSuccessors.length === 0 && (
+                  <span className="text-amber-300">
+                    {' '}
+                    Create or promote at least one active Admin first to enable transfer.
+                  </span>
+                )}
+              </p>
+            </Panel>
+          )}
         </div>
       ) : tab === 'sessions' ? (
         <div className="space-y-4">
@@ -1330,28 +1416,51 @@ export default function AccessControlPage() {
                             </div>
                           </td>
                           <td>
-                            <div className="flex items-center justify-end">
-                              {session.isCurrentSession ? (
-                                <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-300">
-                                  Current Device
-                                </span>
-                              ) : (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActionReason('')
-                                    setActionModal({
-                                      kind: 'kick-session',
-                                      targetSession: session,
-                                    })
-                                  }}
-                                  className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs font-mono text-amber-300 inline-flex items-center gap-1 cursor-pointer"
-                                >
-                                  <LogOut size={12} />
-                                  <span>Kick Session</span>
-                                </button>
-                              )}
-                            </div>
+                            {(() => {
+                              const sessionMember = staff.find((s) => s.id === session.userId)
+                              const canManageTarget =
+                                isSuperAdmin ||
+                                (!session.isSuperAdmin &&
+                                  session.userId !== me?.id &&
+                                  Boolean(
+                                    sessionMember &&
+                                      sessionMember.effectivePermissions.every((p) => can(p)),
+                                  ))
+                              const kickAllowed = canKickActiveSession(
+                                session,
+                                isSuperAdmin,
+                                canManageTarget,
+                              )
+                              return (
+                                <div className="flex items-center justify-end">
+                                  {session.isCurrentSession ? (
+                                    <span className="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-emerald-300">
+                                      Current Device
+                                    </span>
+                                  ) : kickAllowed ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setActionReason('')
+                                        setActionModal({
+                                          kind: 'kick-session',
+                                          targetSession: session,
+                                        })
+                                      }}
+                                      className="px-2.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-xs font-mono text-amber-300 inline-flex items-center gap-1 cursor-pointer"
+                                    >
+                                      <LogOut size={12} />
+                                      <span>Kick Session</span>
+                                    </button>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[var(--muted)]">
+                                      <Lock size={11} />
+                                      <span>Protected</span>
+                                    </span>
+                                  )}
+                                </div>
+                              )
+                            })()}
                           </td>
                         </tr>
                       )
@@ -1366,7 +1475,7 @@ export default function AccessControlPage() {
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <p className="m-0 text-xs text-[var(--muted)]">
-              Create custom permission levels or tune built-in presets. All 6 high-risk categories (Money/Credits/Refunds, Secrets/Keys, Catalog Writes, Destructive Deletes, Logs/Audit, Admin Staff CRUD) stay locked to Super Admin.
+              Create custom permission levels or tune built-in presets. Super Admin can assign any permission across all modules; delegated admins can manage roles within their own permissions.
             </p>
             <button
               type="button"
@@ -1416,30 +1525,45 @@ export default function AccessControlPage() {
                       )}
                     </div>
                     <div className="pt-2 border-t border-white/10 flex items-center justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => openEditRoleModal(role)}
-                        className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-[var(--border)] text-xs font-mono text-white inline-flex items-center gap-1.5 cursor-pointer"
-                      >
-                        <Pencil size={12} />
-                        <span>Edit Permissions</span>
-                      </button>
-                      {!role.isSystem && (
-                        <button
-                          type="button"
-                          disabled={role.memberCount > 0}
-                          onClick={() => void handleDeleteRole(role)}
-                          title={
-                            role.memberCount > 0
-                              ? 'Reassign admins using this role before deleting'
-                              : 'Delete custom role'
-                          }
-                          className="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-mono text-rose-300 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                        >
-                          <Trash2 size={12} />
-                          <span>Delete</span>
-                        </button>
-                      )}
+                      {(() => {
+                        const editable = canManageRole(role, isSuperAdmin, can)
+                        return (
+                          <>
+                            <button
+                              type="button"
+                              disabled={!editable}
+                              onClick={() => openEditRoleModal(role)}
+                              title={
+                                editable
+                                  ? 'Edit role permissions'
+                                  : 'Requires all permissions held by this role'
+                              }
+                              className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-[var(--border)] text-xs font-mono text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                            >
+                              <Pencil size={12} />
+                              <span>Edit Permissions</span>
+                            </button>
+                            {!role.isSystem && (
+                              <button
+                                type="button"
+                                disabled={!editable || role.memberCount > 0}
+                                onClick={() => void handleDeleteRole(role)}
+                                title={
+                                  !editable
+                                    ? 'Requires all permissions held by this role'
+                                    : role.memberCount > 0
+                                      ? 'Reassign admins using this role before deleting'
+                                      : 'Delete custom role'
+                                }
+                                className="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs font-mono text-rose-300 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                              >
+                                <Trash2 size={12} />
+                                <span>Delete</span>
+                              </button>
+                            )}
+                          </>
+                        )
+                      })()}
                     </div>
                   </div>
                 </Panel>
@@ -1499,7 +1623,7 @@ export default function AccessControlPage() {
                     setCreateRevokes([])
                   }}
                 >
-                  {roles.map((r) => (
+                  {assignableRoles.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.name} ({r.slug})
                     </option>
@@ -1539,6 +1663,7 @@ export default function AccessControlPage() {
             <PermissionMatrix
               catalog={catalog}
               mode="override"
+              canAssign={canAssignDef}
               roleBaseline={roleBaselineFor(createRoleId)}
               grants={createGrants}
               revokes={createRevokes}
@@ -1644,7 +1769,7 @@ export default function AccessControlPage() {
                         setPromoteRevokes([])
                       }}
                     >
-                      {roles.map((r) => (
+                      {assignableRoles.map((r) => (
                         <option key={r.id} value={r.id}>
                           {r.name} ({r.slug})
                         </option>
@@ -1693,6 +1818,7 @@ export default function AccessControlPage() {
                 <PermissionMatrix
                   catalog={catalog}
                   mode="override"
+                  canAssign={canAssignDef}
                   roleBaseline={roleBaselineFor(promoteRoleId)}
                   grants={promoteGrants}
                   revokes={promoteRevokes}
@@ -1730,7 +1856,7 @@ export default function AccessControlPage() {
           title={`Edit Admin: ${editingStaff.email ?? `#${editingStaff.id}`}`}
           subtitle={
             editingStaff.isSuperAdmin
-              ? 'Super Admin always holds full non-delegable access. You can update display name, password, or Telegram Chat ID.'
+              ? 'Super Admin always holds all permissions. You can update display name, password, or Telegram Chat ID.'
               : 'Change assigned role, toggle per-user permission checkboxes, suspend/activate, or reset credentials.'
           }
           onClose={() => setEditingStaff(null)}
@@ -1769,11 +1895,17 @@ export default function AccessControlPage() {
                         setEditRevokes([])
                       }}
                     >
-                      {roles.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name} ({r.slug})
-                        </option>
-                      ))}
+                      {roles
+                        .filter(
+                          (r) =>
+                            canManageRole(r, isSuperAdmin, can) ||
+                            r.id === editingStaff.adminRole?.id,
+                        )
+                        .map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name} ({r.slug})
+                          </option>
+                        ))}
                     </select>
                   </Field>
                   <Field label="Notes">
@@ -1821,6 +1953,7 @@ export default function AccessControlPage() {
               <PermissionMatrix
                 catalog={catalog}
                 mode="override"
+                canAssign={canAssignDef}
                 roleBaseline={roleBaselineFor(editRoleId)}
                 grants={editGrants}
                 revokes={editRevokes}
@@ -2049,7 +2182,7 @@ export default function AccessControlPage() {
               ? 'Create Custom Admin Role'
               : `Edit Role: ${roleModal.role?.name}`
           }
-          subtitle="Select exactly which modules this role may View or Modify. Non-delegable Super Admin permissions are shown locked for clarity."
+          subtitle="Select exactly which modules this role may View or Modify."
           onClose={() => setRoleModal(null)}
         >
           <form onSubmit={handleSaveRole} className="space-y-5">
@@ -2092,6 +2225,7 @@ export default function AccessControlPage() {
             <PermissionMatrix
               catalog={catalog}
               mode="role"
+              canAssign={canAssignDef}
               selected={rolePermissions}
               onChangeSelected={setRolePermissions}
             />

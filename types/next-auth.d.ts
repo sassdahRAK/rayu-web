@@ -5,11 +5,13 @@ declare module '@auth/core/types' {
     idToken?: string
     provider?: string
     providerAccountId?: string
+    tokenError?: 'RefreshTokenError'
   }
 
   interface JWT {
     idToken?: string
     provider?: string
     providerAccountId?: string
+    tokenError?: 'RefreshTokenError'
   }
 }
