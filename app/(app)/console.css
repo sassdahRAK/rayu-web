@@ -2,7 +2,7 @@
  * Console theme layer for the authenticated app shell (app/(app)).
  *
  * Same DESIGN.md world as the public site (.rs in app/(main)/_site/site.css):
- * warm paper in light, warm graphite in dark, one green accent. The console
+ * warm paper in light, warm graphite in dark, one purple accent. The console
  * re-declares THE EXISTING console variable names with the new values, so
  * every dashboard page and billing component rethemes without markup edits.
  * Light is the default; [data-theme="dark"] on <html> switches palettes (set
@@ -10,7 +10,7 @@
  * sidebar-footer theme switch in CustomerShell).
  *
  * New tokens compared to the old dark-only set:
- *   --primary-text/-tint/-line  green for text on tints, tint fills, tint borders
+ *   --primary-text/-tint/-line  purple for text on tints, tint fills, tint borders
  *   --on-primary                text on the primary fill
  *   --warn/-tint/-line          pacing/caution state (was hardcoded #ffbd2e)
  *   --danger-tint/-line         error fills/borders (was hardcoded rgba(255,77,94,*))
@@ -25,12 +25,12 @@
   color-scheme: light;
   --font-display: var(--font-sans);
 
-  --primary: #0f7b4f;
-  --primary-soft: #0b6e45;
-  --primary-text: #0d7449;
-  --on-primary: #ffffff;
-  --primary-tint: rgba(15, 123, 79, 0.09);
-  --primary-line: rgba(15, 123, 79, 0.5);
+  --primary: var(--brand-purple);
+  --primary-soft: #a582ff;
+  --primary-text: #6339bb;
+  --on-primary: #10091e;
+  --primary-tint: rgba(137, 94, 246, 0.09);
+  --primary-line: rgba(137, 94, 246, 0.5);
 
   --canvas: #f7f7f4;
   --canvas-soft: #ffffff;
@@ -104,12 +104,12 @@
 
 [data-theme='dark'] .rc {
   color-scheme: dark;
-  --primary: #3dbd84;
-  --primary-soft: #52c993;
-  --primary-text: #5fd19c;
-  --on-primary: #06140c;
-  --primary-tint: rgba(61, 189, 132, 0.12);
-  --primary-line: rgba(61, 189, 132, 0.5);
+  --primary: var(--brand-purple);
+  --primary-soft: #a582ff;
+  --primary-text: #bda2ff;
+  --on-primary: #10091e;
+  --primary-tint: rgba(137, 94, 246, 0.12);
+  --primary-line: rgba(137, 94, 246, 0.5);
 
   --canvas: #11110e;
   --canvas-soft: #1b1b17;

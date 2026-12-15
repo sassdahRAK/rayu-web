@@ -115,7 +115,7 @@ const inputClass =
   'h-9 min-w-0 flex-1 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3 text-[13px] text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]'
 
 const linkButtonClass =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]'
+  'inline-flex h-9 items-center justify-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]'
 
 export default function PlanPage() {
   const { token, authError, ready } = useCustomer()

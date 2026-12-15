@@ -342,7 +342,7 @@ export function ParityPanel({
                       ? 'Make the new engine authoritative'
                       : 'Blocked while differences are unexplained'
                   }
-                  className="rounded-md bg-[var(--primary)] px-3 py-1.5 text-sm font-semibold text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:opacity-40"
+                  className="rounded-md bg-[var(--primary)] px-3 py-1.5 text-sm font-semibold text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:opacity-40"
                 >
                   {busy ? 'Working…' : 'Promote the new engine'}
                 </button>

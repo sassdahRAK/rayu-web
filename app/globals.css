@@ -7,7 +7,7 @@
 
 /* =========================================================================
    DESIGN.md tokens — the single source of truth for color across the site.
-   Values are the DESIGN.md alpha spec (#00d992 primary on a #101010
+   Values are the DESIGN.md alpha spec (#895ef6 primary on a #101010
    dark-only canvas, #3d3a39 hairlines, no light mode).
    The legacy names below are kept as ALIASES so every existing marketing,
    dashboard, and admin rule continues to resolve — just through tokens
@@ -15,9 +15,11 @@
    ========================================================================= */
 :root {
   /* brand */
-  --primary:        #00d992;
-  --primary-soft:   #2fd6a1;
-  --primary-deep:   #10b981;
+  --brand-purple:   #895ef6;
+  --on-primary-button: #fff;
+  --primary:        var(--brand-purple);
+  --primary-soft:   #ae8eff;
+  --primary-deep:   #a582ff;
   /* surfaces */
   --canvas:         #101010;
   --canvas-soft:    #1a1a1a;
@@ -56,13 +58,13 @@
   /* legacy aliases — retained for existing pages/components */
   --green:          var(--primary);
   --green-dim:      var(--primary-deep);
-  --green-glow:     rgba(0,217,146,0.18);
-  --green-glow-btn: rgba(0,217,146,0.35);
+  --green-glow:     rgba(137,94,246,0.18);
+  --green-glow-btn: rgba(137,94,246,0.35);
   --bg:             var(--canvas);
   --bg2:            var(--canvas-soft);
   --bg3:            var(--canvas-3);
   --border:         var(--hairline);
-  --border-bright:  rgba(0,217,146,0.35);
+  --border-bright:  rgba(137,94,246,0.35);
   --text:           var(--ink);
   --muted:          var(--mute);
   --red:            var(--danger);
@@ -90,8 +92,8 @@
    `.rs` / `.rc` values for the matching theme so the dialog looks identical in
    every scope. */
 [data-rayu-dialog] {
-  --primary:       #0f7b4f;
-  --on-primary:    #fff;
+  --primary:       var(--brand-purple);
+  --on-primary:    #10091e;
   --danger:        #cf2d56;
   --on-danger:     #fff;
   --warn:          #8a6a02;
@@ -103,8 +105,8 @@
   --body:          #5a5852;
 }
 [data-theme="dark"] [data-rayu-dialog] {
-  --primary:       #3dbd84;
-  --on-primary:    #06140c;
+  --primary:       var(--brand-purple);
+  --on-primary:    #10091e;
   --danger:        #f47b97;
   --on-danger:     #3d0713;
   --warn:          #f0b64e;
@@ -143,8 +145,8 @@ body::before {
   bottom: 0;
   z-index: 0;
   background-image:
-    linear-gradient(rgba(0, 255, 136, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 255, 136, 0.03) 1px, transparent 1px);
+    linear-gradient(rgba(137, 94, 246, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(137, 94, 246, 0.03) 1px, transparent 1px);
   background-size: 60px 60px;
   -webkit-mask-image: radial-gradient(ellipse 90% 65% at 50% 0%, black 25%, transparent 78%);
   mask-image: radial-gradient(ellipse 90% 65% at 50% 0%, black 25%, transparent 78%);
@@ -164,7 +166,7 @@ body::after {
   z-index: 0;
   background-image:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(0, 255, 136, 0.05) 0%, transparent 70%),
+    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(137, 94, 246, 0.05) 0%, transparent 70%),
     radial-gradient(ellipse 40% 40% at 80% 80%, rgba(255, 51, 102, 0.04) 0%, transparent 60%);
   pointer-events: none;
 }
@@ -183,14 +185,14 @@ a {
    intentional rather than a browser default. :focus-visible only fires for
    keyboard navigation, so mouse users never see it. */
 :focus-visible {
-  outline: 2px solid #00d992;
+  outline: 2px solid #895ef6;
   outline-offset: 2px;
   border-radius: 2px;
 }
 
 /* Brand-tinted text selection */
 ::selection {
-  background: rgba(0, 217, 146, 0.28);
+  background: rgba(137, 94, 246, 0.28);
   color: #ffffff;
 }
 
@@ -209,13 +211,13 @@ a {
   background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(0, 217, 146, 0.4);
+  background-color: rgba(137, 94, 246, 0.4);
 }
 
 /* Gradient text — used for the one emphasized phrase per page (hero
    headline, final CTA headline). bg-clip-text with transparent color. */
 .text-gradient {
-  background: linear-gradient(92deg, #00d992 0%, #2fd6a1 45%, #9af5d3 100%);
+  background: linear-gradient(92deg, #895ef6 0%, #ae8eff 45%, #deceff 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -225,7 +227,7 @@ a {
    that carries the accent without a full-width hard rule. */
 .hairline {
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(0, 217, 146, 0.35), transparent);
+  background: linear-gradient(90deg, transparent, rgba(137, 94, 246, 0.35), transparent);
 }
 
 /* Nav Styles */
@@ -396,7 +398,7 @@ p {
   position: relative;
   overflow: hidden;
   background: var(--green);
-  color: #030507;
+  color: var(--on-primary-button);
   border: none;
   padding: 10px 20px;
   font-size: 1.08rem;
@@ -412,7 +414,7 @@ p {
 
 .btn-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 0 18px rgba(0, 255, 136, 0.5);
+  box-shadow: 0 0 18px rgba(137, 94, 246, 0.5);
   background-color: var(--green-dim);
 }
 
@@ -442,7 +444,7 @@ p {
   position: relative;
   overflow: hidden;
   background: var(--green);
-  color: #030507;
+  color: var(--on-primary-button);
   border: none;
   padding: 14px 28px;
   font-size: 1.26rem;
@@ -459,7 +461,7 @@ p {
 
 .btn-hero-primary:hover {
   transform: translateY(-1px);
-  box-shadow: 0 0 24px rgba(0, 255, 136, 0.6);
+  box-shadow: 0 0 24px rgba(137, 94, 246, 0.6);
   background-color: var(--green-dim);
 }
 
@@ -529,7 +531,7 @@ p {
 .btn-terminal:hover {
   border-color: var(--green);
   background: #111823;
-  box-shadow: 0 0 12px rgba(0, 255, 136, 0.2);
+  box-shadow: 0 0 12px rgba(137, 94, 246, 0.2);
 }
 
 /* Legacy .btn mapping for backward compatibility */
@@ -538,7 +540,7 @@ p {
   padding: 0.6rem 1.1rem;
   border-radius: 6px;
   background: var(--green);
-  color: #030507;
+  color: var(--on-primary-button);
   font-weight: 600;
   border: none;
   cursor: pointer;
@@ -548,7 +550,7 @@ p {
 
 .btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 0 18px rgba(0, 255, 136, 0.5);
+  box-shadow: 0 0 18px rgba(137, 94, 246, 0.5);
   background-color: var(--green-dim);
 }
 
@@ -617,7 +619,7 @@ p {
 .card:hover {
   transform: translateY(-3px);
   border-color: var(--border-bright);
-  box-shadow: 0 10px 30px rgba(0, 255, 136, 0.05);
+  box-shadow: 0 10px 30px rgba(137, 94, 246, 0.05);
 }
 
 .card:hover::before {
@@ -626,7 +628,7 @@ p {
 
 .card.highlight {
   border-color: var(--border-bright);
-  box-shadow: 0 4px 20px rgba(0, 255, 136, 0.05);
+  box-shadow: 0 4px 20px rgba(137, 94, 246, 0.05);
 }
 
 .card.highlight::before {
@@ -707,7 +709,7 @@ p {
 }
 
 .badge.active {
-  background: rgba(0, 255, 136, 0.08);
+  background: rgba(137, 94, 246, 0.08);
   color: var(--green);
   border-color: var(--border-bright);
 }
@@ -802,7 +804,7 @@ input.btn.secondary {
 input.btn.secondary:focus {
   outline: none !important;
   border-color: var(--green) !important;
-  box-shadow: 0 0 10px rgba(0, 255, 136, 0.1) !important;
+  box-shadow: 0 0 10px rgba(137, 94, 246, 0.1) !important;
 }
 
 /* Ticker Container & Animation */
@@ -929,7 +931,7 @@ input.btn.secondary:focus {
 }
 
 .compare-table td.rayu-col {
-  background: rgba(0, 255, 136, 0.08);
+  background: rgba(137, 94, 246, 0.08);
   color: var(--green);
   font-weight: 700;
   border-left: 1px solid var(--border-bright);
@@ -941,7 +943,7 @@ input.btn.secondary:focus {
 }
 
 .compare-table tbody tr:nth-child(odd) td.rayu-col {
-  background: rgba(0, 255, 136, 0.06);
+  background: rgba(137, 94, 246, 0.06);
 }
 
 .compare-table tbody tr:last-child td {
@@ -953,7 +955,7 @@ input.btn.secondary:focus {
 }
 
 .compare-table tbody tr:hover td.rayu-col {
-  background: rgba(0, 255, 136, 0.12);
+  background: rgba(137, 94, 246, 0.12);
 }
 
 .compare-table .row-label {
@@ -978,9 +980,9 @@ input.btn.secondary:focus {
 }
 
 .compare-table .cmp-icon.yes {
-  background: rgba(0, 255, 136, 0.15);
+  background: rgba(137, 94, 246, 0.15);
   color: var(--green);
-  box-shadow: 0 0 10px rgba(0, 255, 136, 0.15);
+  box-shadow: 0 0 10px rgba(137, 94, 246, 0.15);
 }
 
 .compare-table .cmp-icon.no {
@@ -1035,7 +1037,7 @@ input.btn.secondary:focus {
   border-radius: 24px;
   box-shadow:
     0 24px 60px -24px rgba(0, 0, 0, 0.7),
-    0 0 0 1px rgba(0, 255, 136, 0.04);
+    0 0 0 1px rgba(137, 94, 246, 0.04);
   padding: 0 24px 28px;
   position: relative;
   overflow: visible;
@@ -1047,7 +1049,7 @@ input.btn.secondary:focus {
   border-color: var(--border-bright);
   box-shadow:
     0 32px 72px -28px rgba(0, 0, 0, 0.8),
-    0 0 32px rgba(0, 255, 136, 0.12);
+    0 0 32px rgba(137, 94, 246, 0.12);
 }
 
 .testimonial-card-top {
@@ -1066,10 +1068,10 @@ input.btn.secondary:focus {
   right: -24px;
   width: calc(100% + 48px);
   height: 88px;
-  background: linear-gradient(100deg, rgba(0, 255, 136, 0.18) 0%, rgba(0, 204, 110, 0.12) 100%);
+  background: linear-gradient(100deg, rgba(137, 94, 246, 0.18) 0%, rgba(137, 94, 246, 0.12) 100%);
   border-radius: 24px 24px 0 0;
   clip-path: polygon(0 0, 100% 0, 100% 58%, 88% 100%, 0 100%);
-  border-bottom: 1px solid rgba(0, 255, 136, 0.25);
+  border-bottom: 1px solid rgba(137, 94, 246, 0.25);
   margin-bottom: -28px;
 }
 
@@ -1091,7 +1093,7 @@ input.btn.secondary:focus {
   letter-spacing: 1px;
   box-shadow:
     0 10px 24px -8px rgba(0, 0, 0, 0.6),
-    0 0 0 1px rgba(0, 255, 136, 0.2);
+    0 0 0 1px rgba(137, 94, 246, 0.2);
   flex-shrink: 0;
 }
 
@@ -1136,7 +1138,7 @@ input.btn.secondary:focus {
   opacity: 0.9;
   display: block;
   margin-bottom: 4px;
-  text-shadow: 0 0 20px rgba(0, 255, 136, 0.3);
+  text-shadow: 0 0 20px rgba(137, 94, 246, 0.3);
 }
 
 .testimonial-text {
@@ -1210,7 +1212,7 @@ input.btn.secondary:focus {
 .provider-chip:hover {
   border-color: var(--border-bright);
   transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0, 255, 136, 0.06);
+  box-shadow: 0 6px 20px rgba(137, 94, 246, 0.06);
 }
 
 .provider-chip:hover .provider-dot {
@@ -1472,8 +1474,8 @@ input.btn.secondary:focus {
 
 /* --- Rayu column subtle pulse --- */
 @keyframes rayuPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(0, 255, 136, 0); }
-  50% { box-shadow: inset 0 0 20px rgba(0, 255, 136, 0.06); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(137, 94, 246, 0); }
+  50% { box-shadow: inset 0 0 20px rgba(137, 94, 246, 0.06); }
 }
 
 .compare-table thead th.rayu-col {
@@ -1662,7 +1664,7 @@ input.btn.secondary:focus {
 .admin-nav-link.active {
   opacity: 1;
   color: var(--green);
-  background: rgba(0, 255, 136, 0.08);
+  background: rgba(137, 94, 246, 0.08);
   border-left-color: var(--green);
   font-weight: 600;
 }
@@ -1978,8 +1980,8 @@ input.btn.secondary:focus {
 
 /* --- Rayu column subtle pulse --- */
 @keyframes rayuPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(0, 255, 136, 0); }
-  50% { box-shadow: inset 0 0 20px rgba(0, 255, 136, 0.06); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(137, 94, 246, 0); }
+  50% { box-shadow: inset 0 0 20px rgba(137, 94, 246, 0.06); }
 }
 
 .compare-table thead th.rayu-col {
@@ -2092,9 +2094,9 @@ input.btn.secondary:focus {
   border-radius: 999px;
   background:
     linear-gradient(var(--bg2), var(--bg2)) padding-box,
-    linear-gradient(115deg, var(--green), rgba(0, 255, 136, 0.15) 45%, var(--green)) border-box;
+    linear-gradient(115deg, var(--green), rgba(137, 94, 246, 0.15) 45%, var(--green)) border-box;
   border: 1px solid transparent;
-  box-shadow: 0 0 28px rgba(0, 255, 136, 0.16);
+  box-shadow: 0 0 28px rgba(137, 94, 246, 0.16);
 }
 
 .promo-banner::after {
@@ -2104,7 +2106,7 @@ input.btn.secondary:focus {
   left: 0;
   width: 32%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(0, 255, 136, 0.22), transparent);
+  background: linear-gradient(90deg, transparent, rgba(137, 94, 246, 0.22), transparent);
   transform: skewX(-25deg);
   animation: ribbonShimmer 3.5s ease-in-out infinite;
   pointer-events: none;
@@ -2147,7 +2149,7 @@ input.btn.secondary:focus {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   padding: 0.22rem 0.6rem;
-  box-shadow: 0 0 14px rgba(0, 255, 136, 0.45);
+  box-shadow: 0 0 14px rgba(137, 94, 246, 0.45);
 }
 
 /* Struck-through original price */
@@ -2185,20 +2187,20 @@ input.btn.secondary:focus {
 }
 
 @keyframes promoGlowPulse {
-  0%, 100% { box-shadow: 0 0 12px rgba(0, 255, 136, 0.38); }
-  50%      { box-shadow: 0 0 26px rgba(0, 255, 136, 0.85); }
+  0%, 100% { box-shadow: 0 0 12px rgba(137, 94, 246, 0.38); }
+  50%      { box-shadow: 0 0 26px rgba(137, 94, 246, 0.85); }
 }
 
 .plan-discount-tag {
-  background: linear-gradient(100deg, var(--green) 32%, #b9ffdb 50%, var(--green) 68%);
+  background: linear-gradient(100deg, var(--green) 32%, #deceff 50%, var(--green) 68%);
   background-size: 220% 100%;
   animation: tagSheen 3.2s linear infinite, promoGlowPulse 2.6s ease-in-out infinite;
 }
 
 /* Sale price: slow neon glow breathe. */
 @keyframes priceGlow {
-  0%, 100% { text-shadow: 0 0 18px rgba(0, 255, 136, 0.28); }
-  50%      { text-shadow: 0 0 34px rgba(0, 255, 136, 0.7); }
+  0%, 100% { text-shadow: 0 0 18px rgba(137, 94, 246, 0.28); }
+  50%      { text-shadow: 0 0 34px rgba(137, 94, 246, 0.7); }
 }
 
 .plan-price-now {
@@ -2251,7 +2253,7 @@ input.btn.secondary:focus {
   width: min(920px, 100%);
   height: 440px;
   transform: translateX(-50%);
-  background: radial-gradient(ellipse at center, rgba(0, 255, 136, 0.16) 0%, transparent 65%);
+  background: radial-gradient(ellipse at center, rgba(137, 94, 246, 0.16) 0%, transparent 65%);
   pointer-events: none;
   z-index: -1;
   animation: promoHaloDrift 7s ease-in-out infinite;
@@ -2282,8 +2284,8 @@ input.btn.secondary:focus {
   border-color: var(--border-bright);
   box-shadow:
     0 22px 55px rgba(0, 0, 0, 0.6),
-    0 0 34px rgba(0, 255, 136, 0.2),
-    inset 0 1px 0 rgba(0, 255, 136, 0.45);
+    0 0 34px rgba(137, 94, 246, 0.2),
+    inset 0 1px 0 rgba(137, 94, 246, 0.45);
   z-index: 5;
 }
 
@@ -2310,8 +2312,8 @@ input.btn.secondary:focus {
   --bg3: #1d1d19;
   --border: #2a2924;
   --border-bright: #3d3b33;
-  --green: #3dbd84;
-  --green-dim: #2b9c6a;
+  --green: #895ef6;
+  --green-dim: #a582ff;
   --muted: #9b978c;
   --text: #eceae3;
   --red: #f46b7d;
@@ -2386,7 +2388,7 @@ input.btn.secondary:focus {
 }
 
 .ma-page .seg button.active {
-  background: rgba(61, 189, 132, 0.14);
-  color: #5fd19c;
-  border-color: rgba(61, 189, 132, 0.35);
+  background: rgba(137, 94, 246, 0.14);
+  color: #bda2ff;
+  border-color: rgba(137, 94, 246, 0.35);
 }

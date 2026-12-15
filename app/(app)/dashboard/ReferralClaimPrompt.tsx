@@ -163,7 +163,7 @@ export default function ReferralClaimPrompt({
             </p>
             <button
               onClick={finish}
-              className="h-9 w-full rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+              className="h-9 w-full rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
             >
               Continue
             </button>
@@ -207,7 +207,7 @@ export default function ReferralClaimPrompt({
               <button
                 type="submit"
                 disabled={submitting}
-                className="h-9 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-60"
+                className="h-9 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {submitting ? 'Applying…' : 'Apply code'}
               </button>

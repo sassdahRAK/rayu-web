@@ -295,7 +295,7 @@ export default function UsersPage() {
           className={`p-3 rounded-lg text-xs font-mono border ${
             msg.startsWith('Export failed')
               ? 'bg-[rgba(255,51,102,0.08)] border-[rgba(255,51,102,0.25)] text-[var(--red)]'
-              : 'bg-[rgba(0,255,136,0.08)] border-[rgba(0,255,136,0.25)] text-[var(--green)]'
+              : 'bg-[rgba(137,94,246,0.08)] border-[rgba(137,94,246,0.25)] text-[var(--green)]'
           }`}
         >
           {msg}
@@ -304,7 +304,7 @@ export default function UsersPage() {
 
       {/* Bulk action toolbar */}
       {canBulkStatus && selected.size > 0 && (
-        <div className="p-3 px-4 rounded-xl border border-[rgba(0,255,136,0.25)] bg-[rgba(0,255,136,0.05)] backdrop-blur-md flex items-center justify-between gap-4 flex-wrap shadow-lg">
+        <div className="p-3 px-4 rounded-xl border border-[rgba(137,94,246,0.25)] bg-[rgba(137,94,246,0.05)] backdrop-blur-md flex items-center justify-between gap-4 flex-wrap shadow-lg">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[var(--green)] animate-pulse" />
             <span className="text-xs font-mono font-medium text-white">
@@ -313,7 +313,7 @@ export default function UsersPage() {
           </div>
           <div className="flex items-center gap-2">
             <button
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/10 hover:bg-[rgba(0,255,136,0.15)] hover:text-[var(--green)] text-white border border-white/10 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono bg-white/10 hover:bg-[rgba(137,94,246,0.15)] hover:text-[var(--green)] text-white border border-white/10 transition-colors"
               onClick={() => setBulk({ status: 'active' })}
             >
               <CheckCircle2 size={13} />
@@ -398,7 +398,7 @@ export default function UsersPage() {
                     <tr
                       key={u.id}
                       className={`hover:bg-white/[0.03] transition-colors group ${
-                        isSelected ? 'bg-[rgba(0,255,136,0.03)]' : ''
+                        isSelected ? 'bg-[rgba(137,94,246,0.03)]' : ''
                       }`}
                     >
                       {canBulkStatus && (
@@ -413,7 +413,7 @@ export default function UsersPage() {
                       )}
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[rgba(0,255,136,0.15)] to-white/5 border border-[var(--border)] flex items-center justify-center text-xs font-mono font-bold text-[var(--green)] shrink-0">
+                          <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[rgba(137,94,246,0.15)] to-white/5 border border-[var(--border)] flex items-center justify-center text-xs font-mono font-bold text-[var(--green)] shrink-0">
                             {(u.displayName?.[0] || u.email?.[0] || '?').toUpperCase()}
                           </div>
                           <div className="min-w-0">

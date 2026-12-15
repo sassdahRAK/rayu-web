@@ -241,7 +241,7 @@ export default function AdminReferralsPage() {
               <label className="flex items-center gap-2.5 cursor-pointer h-10 text-xs font-mono text-slate-200">
                 <input
                   type="checkbox"
-                  className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                  className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
                   checked={draft.referralsEnabled}
                   onChange={(e) => setDraft({ ...draft, referralsEnabled: e.target.checked })}
                 />

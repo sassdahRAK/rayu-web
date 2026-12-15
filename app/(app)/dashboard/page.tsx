@@ -160,7 +160,7 @@ const OUTLINE_ACTION =
 
 /** Primary filled button, shared by the hero and the signed-out prompts. */
 const PRIMARY_ACTION =
-  'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]'
+  'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]'
 
 export default function DashboardOverviewPage() {
   // Single shared session instance (CustomerProvider). The one-shot

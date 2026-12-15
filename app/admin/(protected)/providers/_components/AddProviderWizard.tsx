@@ -266,7 +266,7 @@ export function AddProviderWizard({
             <label className="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
               <input
                 type="checkbox"
-                className="rounded border-white/20 text-emerald-500 focus:ring-emerald-500/20"
+                className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
                 checked={enableNow}
                 onChange={(e) => setEnableNow(e.target.checked)}
               />
@@ -311,7 +311,7 @@ function StepBadge({
           done
             ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
             : active
-              ? 'bg-emerald-500 text-black border-emerald-400 shadow-[0_0_12px_rgba(0,255,136,0.4)]'
+              ? 'bg-emerald-500 text-black border-emerald-400 shadow-[0_0_12px_rgba(137,94,246,0.4)]'
               : 'bg-white/5 text-slate-400 border-white/10'
         }`}
       >

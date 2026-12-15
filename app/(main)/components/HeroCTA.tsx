@@ -5,7 +5,7 @@ import { useState } from 'react'
 const AVATARS = [
   { initials: 'AK', role: 'Staff SRE', bg: '#1a2744', color: '#61afef' },
   { initials: 'SR', role: 'Full Stack', bg: '#2a1a2e', color: '#c678dd' },
-  { initials: 'MJ', role: 'Core Eng', bg: '#1a2a1a', color: '#00FF88' },
+  { initials: 'MJ', role: 'Core Eng', bg: '#231a30', color: '#895ef6' },
   { initials: 'TL', role: 'DevOps', bg: '#2a2218', color: '#e5c07b' },
 ]
 
@@ -61,13 +61,13 @@ export default function HeroCTA() {
   return (
     <div className="w-full max-w-xl flex flex-col items-start">
       {/* Terminal Box */}
-      <div className="w-full rounded-[8px] border border-[#3d3a39] bg-[#101010] shadow-2xl shadow-black/80 overflow-hidden transition-all hover:border-[#00d992]/40">
+      <div className="w-full rounded-[8px] border border-[#3d3a39] bg-[#101010] shadow-2xl shadow-black/80 overflow-hidden transition-all hover:border-[#895ef6]/40">
         {/* OS Platform Tabs */}
         <div className="flex items-center justify-between px-3 py-2 border-b border-[#3d3a39] bg-[#1a1a1a] text-xs font-mono">
           <div className="flex items-center gap-1.5">
             <div className="w-2.5 h-2.5 rounded-full bg-red-500/70" />
             <div className="w-2.5 h-2.5 rounded-full bg-yellow-500/70" />
-            <div className="w-2.5 h-2.5 rounded-full bg-[#00d992]/70" />
+            <div className="w-2.5 h-2.5 rounded-full bg-[#895ef6]/70" />
             <span className="ml-2 text-[#8b949e] text-[11px] hidden sm:inline">{meta.filename}</span>
           </div>
 
@@ -91,7 +91,7 @@ export default function HeroCTA() {
                 }}
                 className={`px-2.5 py-1 rounded-[6px] text-xs transition-all ${
                   platform === value
-                    ? 'bg-[#00d992]/15 text-[#00d992] border border-[#00d992]/30 font-semibold'
+                    ? 'bg-[#895ef6]/15 text-[#895ef6] border border-[#895ef6]/30 font-semibold'
                     : 'text-[#8b949e] hover:text-[#f2f2f2] hover:bg-[#101010]'
                 }`}
               >
@@ -104,40 +104,40 @@ export default function HeroCTA() {
         {/* Code Snippet & Copy Action */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between p-3.5 gap-3 bg-[#101010]">
           <div className="flex items-center gap-2.5 overflow-x-auto text-sm font-mono text-[#f2f2f2]">
-            <span className="text-[#00d992] select-none font-bold">$</span>
+            <span className="text-[#895ef6] select-none font-bold">$</span>
             <code className="whitespace-nowrap tracking-tight select-all">
               {platform === 'unix' && (
                 <>
-                  <span className="text-[#2fd6a1]">curl</span>
+                  <span className="text-[#ae8eff]">curl</span>
                   <span className="text-[#8b949e]"> -fsSL </span>
-                  <span className="text-[#00d992]">https://rayucode.com/install</span>
+                  <span className="text-[#895ef6]">https://rayucode.com/install</span>
                   <span className="text-[#8b949e]"> | </span>
                   <span className="text-white">bash</span>
                 </>
               )}
               {platform === 'windows' && (
                 <>
-                  <span className="text-[#2fd6a1]">irm</span>
+                  <span className="text-[#ae8eff]">irm</span>
                   <span className="text-[#8b949e]"> </span>
-                  <span className="text-[#00d992]">https://rayucode.com/install.ps1</span>
+                  <span className="text-[#895ef6]">https://rayucode.com/install.ps1</span>
                   <span className="text-[#8b949e]"> | </span>
                   <span className="text-white">iex</span>
                 </>
               )}
               {platform === 'legacyUnix' && (
                 <>
-                  <span className="text-[#2fd6a1]">curl</span>
+                  <span className="text-[#ae8eff]">curl</span>
                   <span className="text-[#8b949e]"> -fsSL </span>
-                  <span className="text-[#00d992]">https://rayucode.com/install-rayu-legacy.sh</span>
+                  <span className="text-[#895ef6]">https://rayucode.com/install-rayu-legacy.sh</span>
                   <span className="text-[#8b949e]"> | </span>
                   <span className="text-white">bash</span>
                 </>
               )}
               {platform === 'legacyWin' && (
                 <>
-                  <span className="text-[#2fd6a1]">irm</span>
+                  <span className="text-[#ae8eff]">irm</span>
                   <span className="text-[#8b949e]"> </span>
-                  <span className="text-[#00d992]">https://rayucode.com/install-rayu-legacy.ps1</span>
+                  <span className="text-[#895ef6]">https://rayucode.com/install-rayu-legacy.ps1</span>
                   <span className="text-[#8b949e]"> | </span>
                   <span className="text-white">iex</span>
                 </>
@@ -151,8 +151,8 @@ export default function HeroCTA() {
             aria-label="Copy install command"
             className={`shrink-0 flex items-center justify-center gap-2 px-3.5 py-2 rounded-[6px] font-mono text-xs font-semibold transition-all cursor-pointer ${
               copied
-                ? 'bg-[#00d992] text-[#101010] shadow-[0_0_15px_rgba(0,217,146,0.4)]'
-                : 'bg-[#1a1a1a] hover:bg-[#222222] text-[#f2f2f2] border border-[#3d3a39] hover:border-[#00d992]/40'
+                ? 'bg-[#895ef6] text-white shadow-[0_0_15px_rgba(137,94,246,0.4)]'
+                : 'bg-[#1a1a1a] hover:bg-[#222222] text-[#f2f2f2] border border-[#3d3a39] hover:border-[#895ef6]/40'
             }`}
           >
             {copied ? (
@@ -176,12 +176,12 @@ export default function HeroCTA() {
         {/* Sub-footer details */}
         <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#1a1a1a] border-t border-[#3d3a39] text-[11px] font-mono text-[#8b949e]">
           <span className="flex items-center gap-1.5">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#00d992]" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#895ef6]" />
             {meta.summary}
           </span>
           <a
             href={meta.href}
-            className="text-[#bdbdbd] hover:text-[#00d992] underline underline-offset-2 transition-colors"
+            className="text-[#bdbdbd] hover:text-[#895ef6] underline underline-offset-2 transition-colors"
           >
             inspect script &rarr;
           </a>

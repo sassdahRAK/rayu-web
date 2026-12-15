@@ -529,7 +529,7 @@ function PricingCard({
               className={cn(
                 'rounded-full px-2 py-0.5 font-semibold',
                 featured
-                  ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                  ? 'bg-[var(--primary)] text-[var(--on-primary-button)]'
                   : 'bg-[var(--primary-tint)] text-[var(--primary-text)]',
               )}
             >

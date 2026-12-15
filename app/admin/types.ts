@@ -1132,7 +1132,7 @@ export interface DeleteUserResult {
 }
 
 // Green-forward chart palette aligned to the site theme.
-export const CHART_PALETTE = ['#00FF88', '#00cc6e', '#36c5ff', '#ffbd2e', '#FF3366', '#9b8cff']
+export const CHART_PALETTE = ['#895ef6', '#a582ff', '#36c5ff', '#ffbd2e', '#FF3366', '#9b8cff']
 
 // --- Provider registry -------------------------------------------------------
 // The wire format an upstream speaks. The gateway translates its canonical

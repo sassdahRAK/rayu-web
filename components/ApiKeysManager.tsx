@@ -299,7 +299,7 @@ for await (const chunk of stream) {
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
           >
             <Plus size={14} aria-hidden />
             <span>Generate API key</span>
@@ -364,7 +364,7 @@ for await (const chunk of stream) {
                 type="button"
                 onClick={() => copyToClipboard(newKeyPlaintext)}
                 aria-label={copied ? 'Key copied' : 'Copy key'}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--primary)] px-2.5 text-[12px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--primary)] px-2.5 text-[12px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
               >
                 {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
                 <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy key'}</span>
@@ -416,7 +416,7 @@ for await (const chunk of stream) {
                     onClick={() => setCodeTab(tab)}
                     className={`h-7 rounded-[8px] px-2.5 font-mono text-[11px] transition-colors ${
                       codeTab === tab
-                        ? 'bg-[var(--primary)] font-semibold text-[var(--on-primary)]'
+                        ? 'bg-[var(--primary)] font-semibold text-[var(--on-primary-button)]'
                         : 'text-[var(--mute)] hover:bg-[var(--canvas-3)] hover:text-[var(--ink)]'
                     }`}
                   >
@@ -507,7 +507,7 @@ for await (const chunk of stream) {
               type="button"
               onClick={() => void handleCreate()}
               disabled={creating || !name.trim()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {creating ? (
                 <RotateCw size={13} aria-hidden className="animate-spin" />
@@ -542,7 +542,7 @@ for await (const chunk of stream) {
                   type="button"
                   onClick={() => copyToClipboard(rotatedKey)}
                   aria-label={copied ? 'Key copied' : 'Copy key'}
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--primary)] px-2.5 text-[12px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--primary)] px-2.5 text-[12px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
                 >
                   {copied ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}
                   <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
@@ -611,7 +611,7 @@ for await (const chunk of stream) {
                   type="button"
                   disabled={rotating}
                   onClick={() => void handleRotate(rotatingId)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <RotateCw size={13} aria-hidden className={rotating ? 'animate-spin' : undefined} />
                   <span>{rotating ? 'Rotating…' : 'Rotate key'}</span>
@@ -676,7 +676,7 @@ for await (const chunk of stream) {
           <button
             type="button"
             onClick={() => setShowCreate(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary)] transition-colors hover:bg-[var(--primary-soft)]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
           >
             <Plus size={14} aria-hidden />
             <span>Create API key</span>

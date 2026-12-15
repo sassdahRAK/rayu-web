@@ -14,12 +14,12 @@
 .page .group h2{margin-top:14px}
 
 /* ── Featured card ──────────────────────────────────────────
-   The recommended plan breathes: its drop shadow slowly gains a faint green
+   The recommended plan breathes: its drop shadow slowly gains a faint purple
    halo. Shadow (not a positioned layer) so it never paints over the
    neighbouring cards. site.css switches the animation off under
    prefers-reduced-motion, leaving the plain shadow. */
-.glowCard{--halo:rgba(15,123,79,.30);animation:plans-breath 7s ease-in-out infinite}
-:global([data-theme="dark"]) .glowCard{--halo:rgba(61,189,132,.30)}
+.glowCard{--halo:rgba(137,94,246,.30);animation:plans-breath 7s ease-in-out infinite}
+:global([data-theme="dark"]) .glowCard{--halo:rgba(137,94,246,.30)}
 @keyframes plans-breath{
   0%,100%{box-shadow:0 24px 60px -32px rgba(var(--sh),.75),0 0 22px -8px var(--halo)}
   50%{box-shadow:0 28px 64px -30px rgba(var(--sh),.8),0 0 40px -4px var(--halo)}

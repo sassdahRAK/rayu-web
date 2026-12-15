@@ -24,7 +24,7 @@ import { useEffect, useRef } from 'react'
  *    `fixed inset-0 pointer-events-none -z-10` and aria-hidden; there is no
  *    opaque #0a0a0a fill (only clearRect) so the page's own background shows
  *    through, and the canvas is never interactive.
- *  - Brand palette: green (#00d992 / #2fd6a1) instead of the original orange.
+ *  - Brand palette: purple (#895ef6 / #ae8eff) instead of the original orange.
  *  - Touch listeners are passive — the original preventDefault()s global
  *    touch events, which would break mobile scrolling on a content page.
  *  - The original's "SHAHNAB" footer markup is intentionally not copied.
@@ -207,7 +207,7 @@ export default function DragonCanvas() {
 
       ctx.save()
       ctx.shadowBlur = 18
-      ctx.shadowColor = '#00d992'
+      ctx.shadowColor = '#895ef6'
       ctx.globalCompositeOperation = 'screen'
 
       const strokePath = (fn: () => void, color: string, lw: number) => {
@@ -252,7 +252,7 @@ export default function DragonCanvas() {
             d.y
           )
         }
-      }, 'rgba(0, 217, 146, 0.25)', 0.8)
+      }, 'rgba(137, 94, 246, 0.25)', 0.8)
 
       // 2. LONGITUDINAL WIRES
       strokePath(() => {
@@ -277,7 +277,7 @@ export default function DragonCanvas() {
             leftPoints[i].x * 0.5 + dorsalPts[i].x * 0.5,
             leftPoints[i].y * 0.5 + dorsalPts[i].y * 0.5
           )
-      }, 'rgba(0, 217, 146, 0.55)', 0.9)
+      }, 'rgba(137, 94, 246, 0.55)', 0.9)
 
       // 3. DIAGONAL BRACING
       strokePath(() => {
@@ -302,7 +302,7 @@ export default function DragonCanvas() {
           ctx.moveTo(centerPoints[(i + (s / 2)) | 0].x, centerPoints[(i + (s / 2)) | 0].y)
           ctx.lineTo(rightPoints[(i + (s / 2)) | 0].x, rightPoints[(i + (s / 2)) | 0].y)
         }
-      }, 'rgba(0, 217, 146, 0.22)', 0.6)
+      }, 'rgba(137, 94, 246, 0.22)', 0.6)
 
       // 4. DORSAL FIN SPINES
       {
@@ -358,14 +358,14 @@ export default function DragonCanvas() {
             ctx.moveTo(b.tip.x, b.tip.y)
             ctx.lineTo(a.base.x, a.base.y)
           }
-        }, 'rgba(47, 214, 161, 0.30)', 0.7)
+        }, 'rgba(137, 94, 246, 0.30)', 0.7)
 
         strokePath(() => {
           for (const sp of spines) {
             ctx.moveTo(sp.base.x, sp.base.y)
             ctx.quadraticCurveTo(sp.midCtrl.x, sp.midCtrl.y, sp.tip.x, sp.tip.y)
           }
-        }, 'rgba(47, 214, 161, 0.85)', 1.3)
+        }, 'rgba(137, 94, 246, 0.85)', 1.3)
       }
 
       // 5. CLAWED LIMBS
@@ -409,7 +409,7 @@ export default function DragonCanvas() {
             }
             ctx.moveTo(shoulder.x, shoulder.y)
             ctx.lineTo(wrist.x, wrist.y)
-          }, 'rgba(47, 214, 161, 0.75)', 1.1)
+          }, 'rgba(137, 94, 246, 0.75)', 1.1)
         }
 
         for (const limb of limbSegs) drawLimb(limb.idx, limb.side, limb.scale)
@@ -456,7 +456,7 @@ export default function DragonCanvas() {
         for (const p of headPts) ctx.lineTo(p.x, p.y)
         for (let i = 0; i < numSegments; i++) ctx.lineTo(rightPoints[i].x, rightPoints[i].y)
         ctx.lineTo(centerPoints[numSegments - 1].x, centerPoints[numSegments - 1].y)
-      }, 'rgba(0, 217, 146, 0.95)', 1.4)
+      }, 'rgba(137, 94, 246, 0.95)', 1.4)
 
       // 7. HEAD INTERIOR WIREFRAME
       {
@@ -522,7 +522,7 @@ export default function DragonCanvas() {
           ctx.lineTo(pts.neckBack.x, pts.neckBack.y)
           ctx.moveTo(pts.neckFront.x, pts.neckFront.y)
           ctx.lineTo(pts.skullTopBack.x, pts.skullTopBack.y)
-        }, 'rgba(0, 217, 146, 0.50)', 0.8)
+        }, 'rgba(137, 94, 246, 0.50)', 0.8)
 
         strokePath(() => {
           ctx.moveTo(pts.mainHornBase.x, pts.mainHornBase.y)
@@ -533,7 +533,7 @@ export default function DragonCanvas() {
           ctx.lineTo(pts.secHornTip.x, pts.secHornTip.y)
           ctx.moveTo(pts.occiput.x, pts.occiput.y)
           ctx.lineTo(pts.skullTopBack.x, pts.skullTopBack.y)
-        }, 'rgba(47, 214, 161, 0.85)', 1.2)
+        }, 'rgba(137, 94, 246, 0.85)', 1.2)
 
         strokePath(() => {
           const teethCount = 6
@@ -547,7 +547,7 @@ export default function DragonCanvas() {
             ctx.moveTo(toothBot.x, toothBot.y)
             ctx.lineTo(hp(14 * HS + tf, -4 * HS).x, hp(14 * HS + tf, -4 * HS).y)
           }
-        }, 'rgba(72, 255, 204, 0.70)', 0.9)
+        }, 'rgba(137, 94, 246, 0.70)', 0.9)
 
         const eyeCenter = hp(18 * HS, 10 * HS)
         const eyeR = 5 * HS
@@ -557,7 +557,7 @@ export default function DragonCanvas() {
           ctx.lineTo(hp(26 * HS, 14 * HS).x, hp(26 * HS, 14 * HS).y)
           ctx.moveTo(hp(14 * HS, 4 * HS).x, hp(14 * HS, 4 * HS).y)
           ctx.lineTo(hp(26 * HS, 6 * HS).x, hp(26 * HS, 6 * HS).y)
-        }, 'rgba(47, 214, 161, 0.65)', 0.8)
+        }, 'rgba(137, 94, 246, 0.65)', 0.8)
 
         ctx.beginPath()
         ctx.arc(eyeCenter.x, eyeCenter.y, 2.5, 0, Math.PI * 2)
@@ -573,7 +573,7 @@ export default function DragonCanvas() {
         ctx.fill()
 
         ctx.shadowBlur = 18
-        ctx.shadowColor = '#00d992'
+        ctx.shadowColor = '#895ef6'
       }
 
       // 8. WHISKERS
@@ -629,7 +629,7 @@ export default function DragonCanvas() {
             hx + Math.cos(ha - 2.0 - wSway) * 160 * wScale,
             hy + Math.sin(ha - 2.0 - wSway) * 160 * wScale
           )
-        }, 'rgba(72, 255, 204, 0.75)', 1.0)
+        }, 'rgba(137, 94, 246, 0.75)', 1.0)
       }
 
       // 9. TAIL FIN
@@ -654,7 +654,7 @@ export default function DragonCanvas() {
             ctx.moveTo(finPt.x, finPt.y)
             ctx.lineTo(dorsalPts[i].x, dorsalPts[i].y)
           }
-        }, 'rgba(47, 214, 161, 0.55)', 0.8)
+        }, 'rgba(137, 94, 246, 0.55)', 0.8)
       }
 
       // 10. PARTICLES
@@ -682,9 +682,9 @@ export default function DragonCanvas() {
         const alpha = p.life / p.maxLife
         ctx.beginPath()
         ctx.arc(p.x, p.y, 1.2, 0, Math.PI * 2)
-        ctx.fillStyle = `rgba(0, 217, 146, ${alpha * 0.55})`
+        ctx.fillStyle = `rgba(137, 94, 246, ${alpha * 0.55})`
         ctx.shadowBlur = 6
-        ctx.shadowColor = '#00d992'
+        ctx.shadowColor = '#895ef6'
         ctx.fill()
       }
 

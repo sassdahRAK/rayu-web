@@ -180,7 +180,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg)]">
         <div className="w-full max-w-md p-8 rounded-2xl bg-[var(--bg2)] border border-[var(--border)] text-center shadow-2xl">
-          <div className="w-12 h-12 rounded-xl bg-[rgba(0,255,136,0.08)] border border-[rgba(0,255,136,0.25)] flex items-center justify-center mx-auto mb-4 text-[var(--green)]">
+          <div className="w-12 h-12 rounded-xl bg-[rgba(137,94,246,0.08)] border border-[rgba(137,94,246,0.25)] flex items-center justify-center mx-auto mb-4 text-[var(--green)]">
             <Loader2 size={24} className="animate-spin" />
           </div>
           <span className="text-xs font-mono uppercase tracking-widest text-[var(--green)]">
@@ -254,17 +254,17 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         {/* Brand header */}
         <div className="flex items-center justify-between gap-3 px-2 py-1 mb-4 border-b border-[var(--border)] pb-3.5">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[rgba(0,255,136,0.12)] border border-[rgba(0,255,136,0.25)] flex items-center justify-center text-[var(--green)] font-mono font-bold text-sm shadow-[0_0_12px_rgba(0,255,136,0.2)]">
+            <div className="w-8 h-8 rounded-lg bg-[rgba(137,94,246,0.12)] border border-[rgba(137,94,246,0.25)] flex items-center justify-center text-[var(--green)] font-mono font-bold text-sm shadow-[0_0_12px_rgba(137,94,246,0.2)]">
               R
             </div>
             <div>
               <div className="font-bold text-sm tracking-wide text-white leading-tight font-sans flex items-center gap-1.5">
-                RAYU <span className="text-[var(--green)] text-[10px] font-mono px-1.5 py-0.2 rounded bg-[rgba(0,255,136,0.1)] border border-[rgba(0,255,136,0.2)]">CORE</span>
+                RAYU <span className="text-[var(--green)] text-[10px] font-mono px-1.5 py-0.2 rounded bg-[rgba(137,94,246,0.1)] border border-[rgba(137,94,246,0.2)]">CORE</span>
               </div>
               <div className="text-[10px] text-[var(--muted)] font-mono tracking-wider">COMMAND CENTER</div>
             </div>
           </div>
-          <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-[rgba(0,255,136,0.08)] border border-[rgba(0,255,136,0.2)] text-[var(--green)]">
+          <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-[rgba(137,94,246,0.08)] border border-[rgba(137,94,246,0.2)] text-[var(--green)]">
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)] animate-pulse" />
             LIVE
           </span>
@@ -366,7 +366,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 void refreshAccess().finally(() => setRefreshingSession(false))
               }}
               title="View your current signed-in device, IP address & session details"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono border border-[rgba(0,255,136,0.22)] bg-[rgba(0,255,136,0.06)] hover:bg-[rgba(0,255,136,0.12)] text-slate-200 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono border border-[rgba(137,94,246,0.22)] bg-[rgba(137,94,246,0.06)] hover:bg-[rgba(137,94,246,0.12)] text-slate-200 transition-colors cursor-pointer"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)] animate-pulse" />
               <AdminDeviceIcon deviceType={adminSession?.deviceType} size={12} className="text-[var(--green)]" />

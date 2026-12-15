@@ -173,7 +173,7 @@
 .rh .code-box span{width:30px;height:36px;border-radius:7px;border:1px solid var(--hairline);display:grid;place-items:center;font:500 16px var(--mono);color:var(--ink);background:var(--canvas-soft)}
 .rh .mini .acts{display:flex;gap:6px;padding:0 12px 12px}
 .rh .mini .acts span{flex:1;height:30px;border-radius:7px;display:grid;place-items:center;font:500 12px var(--sans);border:1px solid var(--hairline)}
-.rh .mini .acts .ok{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.rh .mini .acts .ok{background:var(--primary);color:var(--on-primary-button);border-color:var(--primary)}
 .rh .mrow{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center;padding:6px 12px;font:400 12.5px var(--sans);color:var(--ink)}
 .rh .mrow .rd{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--hairline-strong)}
 .rh .mrow.on{background:var(--primary-tint)}
@@ -229,7 +229,9 @@
 .rh .ring text{font:500 15px var(--sans);letter-spacing:.02em;fill:var(--muted)}
 .rh .ring .hl{fill:var(--primary-text)}
 @keyframes rh-rot{to{transform:rotate(360deg)}}
-.rh .orbit-in{position:relative;text-align:center;max-width:400px;padding:0 20px}
+.rh .orbit-in{position:relative;text-align:center;width:min(100%,640px);min-width:0;padding:0 20px}
+.rh .orbit-in .lead{max-width:40ch;margin-inline:auto}
+.rh .orbit-install{margin-top:14px;text-align:left}
 .rh .orbit-in .lead{margin-top:16px}
 .rh .orbit-in .hero-ctas{justify-content:center}
 @media (max-width:1100px){
@@ -316,3 +318,99 @@ html[data-theme="dark"]:has(.rh) body{background:#11110e}
 .rh .qcard footer span{font-size:13px;color:var(--muted)}
 @media (max-width:900px){.rh .quotes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:640px){.rh .quotes{grid-template-columns:1fr}}
+
+/* Landing hero and interactive walkthrough */
+.rh .hero {padding-top:clamp(108px,10vw,152px)}
+.rh .hero .hero-copy {max-width:980px;margin:0 auto;text-align:center}
+.rh .hero-copy .hook {font-size:clamp(44px,6vw,82px);line-height:1.03;letter-spacing:-.055em}
+.rh .hero-line {display:inline-block}
+.rh .hero-copy .hook em {color:var(--primary-text)}
+.rh .hero-copy .lead {max-width:54ch;margin:18px auto 0;font-size:clamp(16px,1.4vw,19px);line-height:1.55}
+.rh .hero-copy .hero-ctas {justify-content:center;margin-top:24px}
+.rh .hero-compare {display:inline-flex;align-items:center;gap:8px;border:1px solid var(--hairline-strong);border-radius:10px;padding:0 18px;height:44px;background:var(--card);font-size:14px}
+.rh .hero-compare:hover {border-color:var(--ink)}
+.rh .hero-install {margin:12px auto 0;width:fit-content;max-width:100%;color:var(--body)}
+.rh .hero-install summary {cursor:pointer;font-size:13px;padding:6px}
+.rh .hero-install .small {margin-top:6px}
+.rh .hero-install a {text-decoration:underline}
+.rh .hero-cmd .cmd {max-width:100%;height:auto;min-height:42px;line-height:1.4}
+.rh .hero-cmd .cmd>span {white-space:normal;overflow-wrap:anywhere}
+.rh .session-workbench {
+  display:grid;grid-template-columns:minmax(0,2.3fr) minmax(230px,1fr);margin:34px auto 0;max-width:990px;
+  border:1px solid var(--hairline);border-radius:20px;overflow:hidden;background:var(--card);
+  box-shadow:0 16px 44px -30px rgba(var(--sh),.32)
+}
+.rh .session-film {margin:0;min-width:0;background:#18132a}
+.rh .session-film figcaption {display:flex;align-items:center;justify-content:space-between;padding:8px 18px;color:#eee8ff;font:13px var(--mono);border-bottom:1px solid #423957}
+.rh .film-control {display:inline-flex;align-items:center;gap:6px;padding:8px;color:#e2d8fb;border-radius:6px}
+.rh .film-control:hover,.rh .film-control:focus-visible {background:#3b3056}
+.rh .session-film video {display:block;width:100%;aspect-ratio:1000 / 590}
+.rh .session-console {display:flex;flex-direction:column;justify-content:center;gap:18px;padding:clamp(18px,2.8vw,36px);min-width:0}
+.rh .session-console h2 {font-size:22px;line-height:1.15;letter-spacing:-.035em}
+.rh .session-console label,.rh .session-console p {display:grid;gap:6px;color:var(--body);font:13px var(--sans)}
+.rh .session-console select {width:100%;appearance:auto;padding:9px 6px;border:1px solid var(--hairline-strong);border-radius:6px;background:var(--canvas);color:var(--ink);font:12px var(--mono)}
+.rh .session-console strong {font:500 18px var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+.rh .session-console p:first-of-type {padding-top:14px;border-top:1px solid var(--hairline)}
+.rh .session-console p:first-of-type strong {color:var(--primary-text)}
+.rh .hero .board-wrap {margin-top:36px}
+@media (max-width:740px) {
+  .rh .session-workbench {grid-template-columns:minmax(0,1fr)}
+  .rh .session-console {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .rh .session-console h2,.rh .session-console label {grid-column:1/-1}
+  .rh .session-console p:first-of-type {border:0;padding:0}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .rh .hero-copy .hook {animation:rayu-title-in .5s ease-out both}
+  .rh .hero-copy .hero-line {animation:rayu-title-in .55s .35s ease-out both}
+  @keyframes rayu-title-in {from {opacity:0;transform:translateY(8px)}}
+}
+
+.rh .hero {padding-top:80px}
+.rh .discovery-strip {display:flex;align-items:center;justify-content:center;gap:12px;padding:9px 16px;background:#e1d7ff;color:#23144f;font-size:13px;font-weight:650;text-align:center}
+.rh .discovery-stage {position:relative;isolation:isolate;overflow:hidden;background:#0c042a;color:white}
+.rh .discovery-art {
+  position:absolute;z-index:-1;inset:0;
+  background:#0c042a url('/media/agent-to-workers.webp') right top / auto calc(100% - 65px) no-repeat;
+}
+.rh .discovery-stage::after {
+  content:'';position:absolute;z-index:-1;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,#0c042a 12%,rgba(12,4,42,.92) 32%,transparent 66%),
+    linear-gradient(to top,#0c042a 65px,transparent 110px);
+}
+.rh .discovery .hero-copy {max-width:none;text-align:left;padding:clamp(42px,5vw,78px) 0 40px}
+.rh .discovery .hook {font-weight:600;color:#fff;letter-spacing:-.055em}
+.rh .discovery .hook em {color:#cdb5ff}
+.rh .discovery .lead {color:#f0edff;max-width:48ch;margin:16px 0 24px}
+.rh .discovery-install {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:16px;padding:7px 8px 7px 18px;background:#fff;color:#241b3c;border-radius:11px;box-shadow:0 6px 24px #0c042a33}
+.rh .discovery-install select {appearance:auto;background:white;color:#241b3c;font-weight:600;font-size:14px;padding:8px 4px;cursor:pointer}
+.rh .discovery-install .install-command {min-width:0;white-space:normal;overflow-wrap:anywhere;user-select:all;background:transparent;color:#241b3c;font:14px/1.5 var(--mono);padding:8px 0}
+.rh .discovery-install button {background:var(--primary);color:var(--on-primary-button);border-radius:7px;padding:11px 22px;font-weight:600}
+.rh .discovery-links {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-block:24px}
+.rh .discovery-links a {display:flex;justify-content:space-between;align-items:center;gap:10px;padding:18px;border:1px solid var(--hairline);border-radius:12px;background:var(--card);font-weight:600}
+.rh .discovery-links a:hover {border-color:var(--primary-text)}
+.rh .discovery-links span {color:var(--primary-text)}
+.rh #walkthrough {scroll-margin-top:88px;max-width:none;margin-top:24px}
+.rh #models {scroll-margin-top:72px}
+@media (max-width:900px) {
+  .rh .discovery-art {height:clamp(130px,22vw,180px);background-size:auto 100%;background-position:calc(50% - clamp(50px,8vw,68px)) top}
+  .rh .discovery-stage::after {height:clamp(130px,22vw,180px);background:linear-gradient(0deg,#0c042a,transparent 22%)}
+  .rh .discovery .hero-copy {padding:clamp(138px,23vw,190px) 0 24px}
+  .rh .discovery .hook {font-size:clamp(34px,7vw,56px)}
+}
+@media (max-width:740px) {
+  .rh .discovery-links {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .rh .discovery-links a {padding:14px;font-size:14px}
+  .rh .discovery .lead {margin:12px 0 18px}
+  .rh .discovery-install {grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px}
+  .rh .discovery-install select {justify-self:start;min-height:44px;max-width:100%}
+  .rh .discovery-install .install-command {grid-column:1/-1;grid-row:2;padding:10px;border-radius:6px;background:#f5f2fc;font-size:13px}
+  .rh .discovery-install button {grid-column:2;grid-row:1;min-height:44px;padding:10px 16px}
+}
+
+.rh .discovery-install button:disabled {opacity:.55;cursor:default}
+.rh .install-feedback {grid-column:1/-1}
+.rh .install-feedback:empty {display:none}
+.rh .install-feedback:not(:empty) {border-top:1px solid #ded8eb;margin-top:8px;padding:12px 0;text-align:left}
+.rh .install-instruction,.rh .install-instruction strong {display:flex;align-items:center;gap:10px}
+.rh .install-instruction>svg {flex:none;color:#6339bb}
+.rh .install-instruction p {margin:3px 0 0;font-size:14px}

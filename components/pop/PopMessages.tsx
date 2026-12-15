@@ -45,19 +45,15 @@ const SKIP_ROUTES = ['/sign-in', '/sign-up', '/cli-login', '/vscode-login', '/st
 
 const TONES: PopTone[] = ['info', 'success', 'warning', 'danger']
 
-/**
- * The accent is the only colour the message carries. `info` and `success` share
- * the brand green on purpose — an announcement is not a status field, and two
- * near-identical greens would imply a difference that does not exist.
- */
+/** Announcements use the brand accent. Status messages use their semantic tone. */
 const TONE_THEME: Record<
   PopTone,
   { accent: string; soft: string; glow: string }
 > = {
   info: {
-    accent: '#00d992',
-    soft: 'rgba(0, 217, 146, 0.12)',
-    glow: 'rgba(0, 217, 146, 0.30)',
+    accent: '#895ef6',
+    soft: 'rgba(137, 94, 246, 0.12)',
+    glow: 'rgba(137, 94, 246, 0.30)',
   },
   success: {
     accent: '#00d992',

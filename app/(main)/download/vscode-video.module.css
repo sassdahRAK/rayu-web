@@ -185,11 +185,11 @@
   top: 4px;
   bottom: 4px;
   width: 2px;
-  background: var(--primary, #3dbd84);
+  background: var(--primary, #895ef6);
 }
 
 .actRayu {
-  color: var(--primary, #3dbd84) !important;
+  color: var(--primary, #895ef6) !important;
 }
 
 .actRayuBadge {
@@ -199,8 +199,8 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #3dbd84;
-  box-shadow: 0 0 6px rgba(61, 189, 132, 0.8);
+  background: #895ef6;
+  box-shadow: 0 0 6px rgba(137, 94, 246, 0.8);
 }
 
 /* ── Primary Sidebar ── */
@@ -314,8 +314,8 @@
 }
 
 .installBtn {
-  background: var(--primary, #3dbd84);
-  color: #06140c;
+  background: var(--primary, #895ef6);
+  color: #10091e;
   font-weight: 600;
   font-size: 11px;
   padding: 3px 10px;
@@ -330,12 +330,12 @@
 
 .installedBadge {
   background: rgba(255, 255, 255, 0.08);
-  color: #5fd19c;
+  color: #bda2ff;
   font-weight: 500;
   font-size: 10.5px;
   padding: 2px 7px;
   border-radius: 4px;
-  border: 1px solid rgba(61, 189, 132, 0.3);
+  border: 1px solid rgba(137, 94, 246, 0.3);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -363,9 +363,9 @@
 }
 
 .chatBubbleAI {
-  background: rgba(61, 189, 132, 0.08);
-  border: 1px solid rgba(61, 189, 132, 0.25);
-  box-shadow: 0 0 16px rgba(61, 189, 132, 0.08);
+  background: rgba(137, 94, 246, 0.08);
+  border: 1px solid rgba(137, 94, 246, 0.25);
+  box-shadow: 0 0 16px rgba(137, 94, 246, 0.08);
   padding: 8px 10px;
   border-radius: 8px 8px 8px 2px;
   color: #dedbd0;
@@ -416,7 +416,7 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  border: 2px solid var(--primary, #3dbd84);
+  border: 2px solid var(--primary, #895ef6);
   animation: rippleFx 0.4s ease-out forwards;
 }
 
@@ -448,7 +448,7 @@
   gap: 7px;
   padding: 0 14px;
   background: #141412;
-  border-top: 2px solid var(--primary, #3dbd84);
+  border-top: 2px solid var(--primary, #895ef6);
   border-right: 1px solid rgba(255, 255, 255, 0.06);
   font-family: var(--mono);
   font-size: 12px;
@@ -570,8 +570,8 @@
   width: 64px;
   height: 64px;
   border-radius: 50%;
-  background: rgba(61, 189, 132, 0.95);
-  color: #06140c;
+  background: rgba(137, 94, 246, 0.95);
+  color: #10091e;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -598,9 +598,9 @@
 /* ── Subtle 2px Bottom Progress Line ── */
 .progressLine {
   height: 2px;
-  background: linear-gradient(90deg, var(--primary, #3dbd84), #6ee7b7);
+  background: linear-gradient(90deg, var(--primary, #895ef6), #c6b0ff);
   transition: width 0.05s linear;
-  box-shadow: 0 0 8px rgba(61, 189, 132, 0.4);
+  box-shadow: 0 0 8px rgba(137, 94, 246, 0.4);
 }
 
 /* ── Mobile adjustments ── */

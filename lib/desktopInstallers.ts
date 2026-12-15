@@ -27,7 +27,7 @@ export const DESKTOP_INSTALL_OPTIONS: Record<DesktopOs, DesktopInstallOption> =
       os: "macos",
       label: "macOS",
       cmd: "curl -fsSL https://rayucode.com/desktop | bash",
-      note: "Installs RayuCode.app to /Applications (or ~/Applications), verifies SHA-256, clears browser quarantine.",
+      note: "The installer checks the SHA-256 checksum and adds RayuCode to your Applications folder. It then clears the macOS quarantine flag.",
       scriptPath: "/install-desktop.sh",
       scriptLabel: "install-desktop.sh",
       formats: ".dmg · .zip (Apple Silicon & Intel)",

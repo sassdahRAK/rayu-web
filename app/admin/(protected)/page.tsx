@@ -163,8 +163,8 @@ export default function OverviewPage() {
       desc: 'LLM Keys & Rotation',
       icon: Cpu,
       permission: 'providers.view',
-      color: 'text-[#00FF88]',
-      borderHover: 'hover:border-[rgba(0,255,136,0.4)]',
+      color: 'text-[#895ef6]',
+      borderHover: 'hover:border-[rgba(137,94,246,0.4)]',
     },
     {
       href: '/admin/plans',
@@ -209,7 +209,7 @@ export default function OverviewPage() {
       icon: FileText,
       permission: 'audit.view',
       color: 'text-emerald-400',
-      borderHover: 'hover:border-[rgba(0,255,136,0.4)]',
+      borderHover: 'hover:border-[rgba(137,94,246,0.4)]',
     },
   ].filter((item) => can(item.permission))
 
@@ -219,7 +219,7 @@ export default function OverviewPage() {
       <div className="space-y-6 pb-12">
         <div className="flex items-center justify-between gap-4 flex-wrap pb-4 border-b border-[var(--border)]">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[rgba(0,255,136,0.15)] to-[rgba(0,255,136,0.02)] border border-[rgba(0,255,136,0.3)] flex items-center justify-center text-[var(--green)] shadow-[0_0_20px_rgba(0,255,136,0.12)] shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[rgba(137,94,246,0.15)] to-[rgba(137,94,246,0.02)] border border-[rgba(137,94,246,0.3)] flex items-center justify-center text-[var(--green)] shadow-[0_0_20px_rgba(137,94,246,0.12)] shrink-0">
               <LayoutDashboard size={22} />
             </div>
             <div>
@@ -305,7 +305,7 @@ export default function OverviewPage() {
                 label: u.provider,
                 value: u.count,
               }))}
-              color="#00FF88"
+              color="#895ef6"
             />
           ) : (
             <EmptyState>No provider execution events recorded.</EmptyState>
@@ -348,7 +348,7 @@ export default function OverviewPage() {
     .map((p, i) => ({
       label: p.name,
       value: p.users,
-      color: ['#00FF88', '#36c5ff', '#ffbd2e', '#FF3366', '#9b8cff', '#00cc6e'][i % 6],
+      color: ['#895ef6', '#36c5ff', '#ffbd2e', '#FF3366', '#9b8cff', '#a582ff'][i % 6],
     }))
 
   const computeUsers = a.topComputeUsers ?? []
@@ -362,7 +362,7 @@ export default function OverviewPage() {
       {/* 1. Header & Live Telemetry Ribbon */}
       <div className="flex items-center justify-between gap-4 flex-wrap pb-4 border-b border-[var(--border)]">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[rgba(0,255,136,0.15)] to-[rgba(0,255,136,0.02)] border border-[rgba(0,255,136,0.3)] flex items-center justify-center text-[var(--green)] shadow-[0_0_20px_rgba(0,255,136,0.12)] shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[rgba(137,94,246,0.15)] to-[rgba(137,94,246,0.02)] border border-[rgba(137,94,246,0.3)] flex items-center justify-center text-[var(--green)] shadow-[0_0_20px_rgba(137,94,246,0.12)] shrink-0">
             <LayoutDashboard size={22} />
           </div>
           <div>
@@ -370,7 +370,7 @@ export default function OverviewPage() {
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white font-sans m-0">
                 Executive Overview
               </h1>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[rgba(0,255,136,0.1)] text-[var(--green)] border border-[rgba(0,255,136,0.25)] tracking-wider uppercase">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[rgba(137,94,246,0.1)] text-[var(--green)] border border-[rgba(137,94,246,0.25)] tracking-wider uppercase">
                 <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)] animate-pulse" />
                 Live Telemetry
               </span>
@@ -504,7 +504,7 @@ export default function OverviewPage() {
                   onClick={() => setChartTab('signups')}
                   className={`px-2.5 py-1 text-xs font-mono rounded transition-all cursor-pointer ${
                     chartTab === 'signups'
-                      ? 'bg-[var(--green)] text-[#030507] font-bold shadow-sm'
+                      ? 'bg-[var(--green)] text-white font-bold shadow-sm'
                       : 'text-[var(--muted)] hover:text-white hover:bg-white/5'
                   }`}
                 >
@@ -515,7 +515,7 @@ export default function OverviewPage() {
                   onClick={() => setChartTab('active')}
                   className={`px-2.5 py-1 text-xs font-mono rounded transition-all cursor-pointer ${
                     chartTab === 'active'
-                      ? 'bg-[var(--green)] text-[#030507] font-bold shadow-sm'
+                      ? 'bg-[var(--green)] text-white font-bold shadow-sm'
                       : 'text-[var(--muted)] hover:text-white hover:bg-white/5'
                   }`}
                 >
@@ -526,7 +526,7 @@ export default function OverviewPage() {
                   onClick={() => setChartTab('revenue')}
                   className={`px-2.5 py-1 text-xs font-mono rounded transition-all cursor-pointer ${
                     chartTab === 'revenue'
-                      ? 'bg-[var(--green)] text-[#030507] font-bold shadow-sm'
+                      ? 'bg-[var(--green)] text-white font-bold shadow-sm'
                       : 'text-[var(--muted)] hover:text-white hover:bg-white/5'
                   }`}
                 >
@@ -550,7 +550,7 @@ export default function OverviewPage() {
                         label: d.date.slice(5),
                         value: d.count,
                       }))}
-                      color="#00FF88"
+                      color="#895ef6"
                       height={200}
                     />
                   ) : (
@@ -679,7 +679,7 @@ export default function OverviewPage() {
                 label: u.provider,
                 value: u.count,
               }))}
-              color="#00FF88"
+              color="#895ef6"
             />
           ) : (
             <EmptyState>No provider execution events recorded.</EmptyState>
@@ -766,7 +766,7 @@ export default function OverviewPage() {
                           <tr key={u.id} className="hover:bg-white/[0.03] transition-colors group">
                             <td className="py-3 px-4">
                               <div className="flex items-center gap-2.5">
-                                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[rgba(0,255,136,0.18)] to-white/5 border border-[rgba(0,255,136,0.3)] flex items-center justify-center text-xs font-mono font-bold text-[var(--green)] shrink-0 shadow-sm">
+                                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[rgba(137,94,246,0.18)] to-white/5 border border-[rgba(137,94,246,0.3)] flex items-center justify-center text-xs font-mono font-bold text-[var(--green)] shrink-0 shadow-sm">
                                   {avatarLetter}
                                 </div>
                                 <div className="min-w-0">
@@ -796,7 +796,7 @@ export default function OverviewPage() {
                                     ? 'bg-[rgba(255,51,102,0.1)] text-[var(--red)] border-[rgba(255,51,102,0.3)]'
                                     : isSuspended
                                     ? 'bg-[rgba(255,189,46,0.1)] text-[#ffbd2e] border-[rgba(255,189,46,0.3)]'
-                                    : 'bg-[rgba(0,255,136,0.08)] text-[var(--green)] border-[rgba(0,255,136,0.2)]'
+                                    : 'bg-[rgba(137,94,246,0.08)] text-[var(--green)] border-[rgba(137,94,246,0.2)]'
                                 }`}
                               >
                                 <span className="w-1.5 h-1.5 rounded-full bg-current" />
