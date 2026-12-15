@@ -74,7 +74,7 @@ rayu --quiet run --json "reply with exactly: OK"
 | `model` | Resolved model id |
 | `text` | Final assistant text |
 | `usage` | Token counts as the provider reported them |
-| `rayu_credits` | Credits charged. Absent for BYO-key providers and older gateways, so "no charge reported" is distinguishable from a real zero |
+| `rayu_credits` | Credits charged (omitted when a gateway does not report charge, distinguishing unknown from `0`) |
 
 `--json` always prints the pretty-printed object to stdout. Errors go to stderr
 and the process exits non-zero, so `jq -e` and `set -e` both behave.
@@ -239,9 +239,11 @@ Notes that matter in CI:
   `author_association` (`OWNER`, `MEMBER`, `COLLABORATOR`) before giving the job a
   write token.
 
-The legacy Node CLI still has a published GitHub Action
-(`Choeng-Rayu/rayu-cli/rayu-action@main`) that installs `@rayu-dev/rayu-cli` from
-npm. That action targets the v2 line and is not used by v3 installations.
+Use `/install-github-app` inside an interactive session to generate `@rayu` and
+automated PR review workflows wired cleanly to your repository secrets. Release
+binaries are published from
+[`Choeng-Rayu/rayucode-v2`](https://github.com/Choeng-Rayu/rayucode-v2) with
+verified `SHA256SUMS`.
 
 ## Cost control
 

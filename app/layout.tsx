@@ -63,11 +63,11 @@ const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("rayu-theme");i
 export const metadata: Metadata = {
   metadataBase: new URL('https://rayucode.com'),
   title: {
-    default: 'Rayu - Agentic AI Coding Agent | Multi-Provider CLI Tool',
+    default: 'RayuCode - Native AI Coding Agent for CLI, Desktop & VS Code',
     template: '%s | Rayu',
   },
   description:
-    'Rayu is a multi-provider Agentic AI coding agent. Connect any LLM, use 600+ MCP tools, and ship faster with autonomous agents that write, test, and deploy your code.',
+    'RayuCode is a high-performance AI coding agent for your terminal, desktop app, and VS Code. Assign models per job, run subagent swarms, and connect MCP servers on one credit balance.',
   icons: {
     icon: [{ url: '/icon.png', type: 'image/png' }],
     apple: [{ url: '/apple-touch-icon.png', type: 'image/png' }],

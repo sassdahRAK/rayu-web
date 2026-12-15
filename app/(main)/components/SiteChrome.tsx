@@ -94,7 +94,7 @@ export default function SiteChrome({ children }: SiteChromeProps) {
             <div className="fgrid">
               <div>
                 <Link className="mark" href={logoHref}><Image className="logo" src="/rayu-fox.png" width={28} height={28} alt="" />Rayu Code</Link>
-                <p>An AI coding agent for the terminal and VS Code. Assign a model to each job, on one credit balance or your own keys.</p>
+                <p>An AI coding agent for your terminal, desktop app, and VS Code. Assign a model to each job on one credit balance.</p>
                 <div className="socials">
                   {SOCIAL_LINKS.map((s) => (
                     <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={`Rayu on ${s.label}`} title={s.label}>
@@ -107,7 +107,7 @@ export default function SiteChrome({ children }: SiteChromeProps) {
                 <Link className="l" href="/download">Install</Link>
                 <a className="l" href="https://marketplace.visualstudio.com/items?itemName=RayuCode.rayucode">VS Code extension</a>
                 <a className="l" href="https://studio.rayucode.com">Rayu Studio</a>
-                <a className="l" href="https://github.com/Choeng-Rayu/rayu-cli">GitHub</a>
+                <a className="l" href="https://github.com/Choeng-Rayu/rayucode-v2">GitHub</a>
               </div>
               <div><div className="fh">Pricing</div>
                 <Link className="l" href="/plans">Plans</Link>

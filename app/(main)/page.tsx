@@ -103,7 +103,7 @@ export default async function Page() {
             name: 'Rayu Code',
             applicationCategory: 'DeveloperApplication',
             operatingSystem: 'macOS, Linux, Windows',
-            description: 'AI coding agent for the terminal and VS Code. Assign a model to each job, on one credit balance or your own keys.',
+            description: 'AI coding agent for the terminal, desktop app, and VS Code. Assign a model to each job on one credit balance.',
             offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
           }),
         }}

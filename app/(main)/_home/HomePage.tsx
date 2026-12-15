@@ -155,7 +155,7 @@ export default function HomePage({ data }: { data: HomeData }) {
           <div className="hero-copy">
             <h1 className="d-mega hook">Your smartest model plans. Let the <em className="s">cheaper</em> one edit your code.</h1>
             <p className="lead">
-              Rayu Code is an AI coding agent for your terminal and VS Code. Put {main.name} in charge with <code>/model</code>, hand the edits to{' '}
+              Rayu Code is an AI coding agent for your terminal, desktop app, and VS Code. Put {main.name} in charge with <code>/model</code>, hand the edits to{' '}
               {subagent.name} with <code>/agents swarm</code>, and pay from one credit balance
               {cheapestPaid ? `, from ${priceLabel(cheapestPaid)} a month` : ''}.
             </p>
@@ -376,8 +376,8 @@ export default function HomePage({ data }: { data: HomeData }) {
       <section className="sec" id="roadmap">
         <div className="c">
           <div className="sec-head rv">
-            <span className="label"><Glyph kind="cross" />Roadmap</span>
-            <h2 className="d-lg">Terminal today.<br />Browser and desktop <em className="s">next</em>.</h2>
+            <span className="label"><Glyph kind="cross" />Surfaces</span>
+            <h2 className="d-lg">Terminal and desktop today.<br />Browser <em className="s">next</em>.</h2>
             <p className="lead">The same agent, account and credits on every surface.</p>
           </div>
           <div className="road">
@@ -386,7 +386,7 @@ export default function HomePage({ data }: { data: HomeData }) {
               <div className="rcard">
                 <div className="frame"><div className="fwin"><div className="fh"><i /><i /><i />Terminal</div><div className="fb"><span className="g">$</span> rayu<br />› /model {main.id}<br />› /agents swarm {subagent.id}<br /><span className="g">✓</span> main {main.name} · subagents {subagent.name}</div></div></div>
                 <h3>CLI and VS Code</h3>
-                <p>Run Rayu in any terminal or inside VS Code. Both use one engine and one account.</p>
+                <p>Run Rayu in any terminal or inside VS Code. Both share one engine and one account.</p>
                 <div className="tags"><span className="tag g">Available</span></div>
               </div>
             </div>
@@ -399,13 +399,13 @@ export default function HomePage({ data }: { data: HomeData }) {
                 <div className="tags"><span className="tag">Coming next</span></div>
               </div>
             </div>
-            <div className="stop rv">
-              <span className="pin">4.0 · Later</span>
+            <div className="stop now rv">
+              <span className="pin">Desktop · 1.0.0</span>
               <div className="rcard">
-                <div className="frame"><div className="fwin desk"><div className="fh"><i /><i /><i />Rayu Code</div><div className="rail" /><div className="fb"><div className="bars"><i style={{ width: '85%' }} /><i style={{ width: '60%' }} /><i style={{ width: '75%' }} /></div></div></div></div>
-                <h3>Rayu Code 4.0 on desktop</h3>
-                <p>A desktop app for macOS, Windows and Linux, with the same models and credits.</p>
-                <div className="tags"><span className="tag">Planned</span></div>
+                <div className="frame"><div className="fwin desk"><div className="fh"><i /><i /><i />RayuCode Desktop</div><div className="rail" /><div className="fb"><div className="bars"><i style={{ width: '85%' }} /><i style={{ width: '60%' }} /><i style={{ width: '75%' }} /></div></div></div></div>
+                <h3>RayuCode Desktop</h3>
+                <p>A standalone desktop app for macOS, Windows and Linux with the Rust engine bundled in.</p>
+                <div className="tags"><span className="tag g">Available</span></div>
               </div>
             </div>
           </div>
@@ -480,7 +480,7 @@ export default function HomePage({ data }: { data: HomeData }) {
             <details><summary>How do credits work?<span className="pm" /></summary><p>Each hosted model charges credits per million tokens at its own rate, and cache reads cost about a tenth of fresh input. Plan credits are used first, then any top-up credits. Plan credits renew monthly; top-up credits never expire.</p></details>
             <details><summary>Can I use my own keys or local models?<span className="pm" /></summary><p>Yes, on every plan including Free, in builds compiled with external providers enabled. Run <code>rayu login &lt;provider&gt;</code> or <code>rayu provider add</code>, or point Rayu at Ollama, LM Studio or vLLM. That traffic goes straight to the provider and uses no Rayu credits. Public release binaries are Rayu-only.</p></details>
             <details><summary>How do I pay?<span className="pm" /></summary><p>By card, or by QR with Bakong KHQR in Cambodia. Open billing on rayucode.com, or run <code>/account rayu manage</code> in the CLI to jump straight there.</p></details>
-            <details><summary>When do the browser and desktop versions come?<span className="pm" /></summary><p>Rayu Code 3.0 brings the agent to the browser, and 4.0 brings a desktop app. Follow the <Link href="/changelog" style={{ textDecoration: 'underline' }}>changelog</Link> or the Telegram community for release news.</p></details>
+            <details><summary>Is there a desktop or browser version?<span className="pm" /></summary><p>Yes &mdash; RayuCode Desktop 1.0.0 is available now for macOS, Windows and Linux on the <Link href="/download#desktop" style={{ textDecoration: 'underline' }}>download page</Link>, and Rayu Studio runs in the browser. Follow the <Link href="/changelog" style={{ textDecoration: 'underline' }}>changelog</Link> or the Telegram community for release news.</p></details>
           </div>
         </div>
       </section>

@@ -21,14 +21,24 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { extractHeadings } from '../app/(main)/docs/docText.ts'
-import { docGroup, docTitle } from '../app/(main)/docs/docsNav.ts'
+import { docGroup, docTitle, parseNavManifest } from '../app/(main)/docs/docsNav.ts'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-/** The docs directory: the committed corpus, with the legacy sibling as a dev fallback. */
+/** The docs directory: the committed corpus, with the RayuCode-Docs sibling as a dev fallback. */
 function docsDir() {
   const primary = path.join(ROOT, 'public/docs')
-  return fs.existsSync(primary) ? primary : path.join(ROOT, '../documentations')
+  return fs.existsSync(primary) ? primary : path.join(ROOT, '../RayuCode-Docs')
+}
+
+function readManifest() {
+  const manifestPath = path.join(docsDir(), 'docs.json')
+  if (!fs.existsSync(manifestPath)) return undefined
+  try {
+    return parseNavManifest(JSON.parse(fs.readFileSync(manifestPath, 'utf8')))
+  } catch {
+    return undefined
+  }
 }
 
 /** Same file selection and title derivation as `getDocs()` in getDocs.ts. */
@@ -49,6 +59,7 @@ function listDocs() {
         .map((word) => {
           if (word.toUpperCase() === 'MCP') return 'MCP'
           if (word.toUpperCase() === 'CLI') return 'CLI'
+          if (word.toUpperCase() === 'SSH') return 'SSH'
           if (word.toUpperCase() === 'VSCODE') return 'VS Code'
           if (word.toUpperCase() === 'API') return 'API'
           return word.charAt(0).toUpperCase() + word.slice(1)
@@ -60,7 +71,7 @@ function listDocs() {
 function readDoc(slug) {
   const primary = path.join(docsDir(), `${slug}.md`)
   if (fs.existsSync(primary)) return fs.readFileSync(primary, 'utf8')
-  const fallback = path.join(ROOT, '../rayu/documentations', `${slug}.md`)
+  const fallback = path.join(ROOT, '../RayuCode-Docs', `${slug}.md`)
   return fs.existsSync(fallback) ? fs.readFileSync(fallback, 'utf8') : ''
 }
 
@@ -74,13 +85,14 @@ function buildSearchIndex() {
       .replace(/\s+/g, ' ')
       .trim()
 
+  const manifest = readManifest()
   const out = []
   for (const doc of listDocs()) {
     const md = readDoc(doc.slug)
     if (!md) continue
     const lines = md.split('\n')
-    const title = docTitle(doc.slug, doc.title)
-    const group = docGroup(doc.slug)
+    const title = docTitle(doc.slug, doc.title, manifest)
+    const group = docGroup(doc.slug, manifest)
     const heads = extractHeadings(md)
     const firstHead = heads.find((h) => h.depth >= 2)
     const intro = plain(lines.slice(1, firstHead ? firstHead.line - 1 : 20).join(' ')).slice(0, 160)

@@ -12,7 +12,7 @@ import path from 'path'
 export function getLatestChangelogVersion(): string {
   const changelogPaths = [
     path.join(process.cwd(), 'public/docs/CHANGELOG.md'),
-    path.join(process.cwd(), '../rayu/CHANGELOG.md'),
+    path.join(process.cwd(), '../RayuCode-Docs/CHANGELOG.md'),
     path.join(process.cwd(), 'CHANGELOG.md'),
   ]
 

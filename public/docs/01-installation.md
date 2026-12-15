@@ -1,225 +1,171 @@
 # 1. Installation
 
-RayuCode **v3** ships as a single native **Rust binary** named `rayu`. There is
-no Node.js, npm, Bun, Python or `sudo` involved: the installer downloads one
-prebuilt executable, verifies its SHA-256 checksum, and puts it on your `PATH`.
+RayuCode gives you three ways to work with one shared AI coding engine:
 
-The same `rayu` binary is the terminal agent, the background server, and the
-engine the [VS Code extension](./17-vscode-extension.md) talks to.
+- **Rayu CLI & Terminal UI (`rayu`)** — a single native Rust binary for Linux,
+  macOS, and Windows (x86_64 and aarch64), published with verified `SHA256SUMS`
+  checksums at [`Choeng-Rayu/rayucode-v2`](https://github.com/Choeng-Rayu/rayucode-v2).
+- **RayuCode Desktop** — standalone macOS, Windows, and Linux GUI app powered by
+  the same shared local `rayu` engine. See [RayuCode Desktop](./08-desktop-app.md).
+- **RayuCode for VS Code (`RayuCode.rayucode`)** — native VS Code extension that
+  auto-downloads and updates the `rayu` binary on first launch. See
+  [VS Code extension](./17-vscode-extension.md).
+
+Because CLI, Desktop, and VS Code share one daemon on your machine (`rayu serve`
+/ `rayu api-bridge`), your sessions, skills, MCP servers, and configuration stay
+in sync automatically.
+
+---
 
 ## One command, any machine
 
-**macOS / Linux**
+Run the installer for the CLI/TUI binary (no Node, npm, or root privileges
+required). Every script verifies the binary against the release's `SHA256SUMS`
+before installing it.
+
+**macOS & Linux:**
 
 ```bash
 curl -fsSL https://rayucode.com/install | bash
 ```
 
-**Windows (PowerShell)**
+Installs to `~/.rayu/builds/stable/rayu` and links `~/.local/bin/rayu` (plus
+bundled `ripgrep` so workspace search works immediately).
+
+**Windows (PowerShell):**
 
 ```powershell
 irm https://rayucode.com/install.ps1 | iex
 ```
 
-Run the PowerShell line in **Windows PowerShell 5.1 or PowerShell 7** on
-Windows 10/11. Administrator access is not required.
+Installs to `%LOCALAPPDATA%\rayu\builds\stable\rayu.exe` and links
+`%LOCALAPPDATA%\rayu\bin\rayu.exe` (added to your user `PATH`), or under
+`$RAYU_HOME\builds` if `RAYU_HOME` is set.
 
-Then open a new terminal and start it:
-
-```bash
-rayu
-```
-
-If you prefer to read the script first:
-<https://rayucode.com/install.sh> (macOS/Linux) and
-<https://rayucode.com/install.ps1> (Windows). Both are plain, auditable text and
-are byte-identical to the scripts in the public
-[`Choeng-Rayu/rayucode-v2`](https://github.com/Choeng-Rayu/rayucode-v2)
-repository.
-
-## What the installer does
-
-1. Detects your OS and CPU architecture: `linux-x86_64`, `linux-aarch64`,
-   `macos-x86_64`, `macos-aarch64`, `windows-x86_64`, `windows-aarch64`.
-2. Downloads the matching release asset from
-   [`Choeng-Rayu/rayucode-v2` releases](https://github.com/Choeng-Rayu/rayucode-v2/releases/latest)
-   and verifies it against `SHA256SUMS`. A mismatch aborts the install and
-   leaves any existing installation untouched.
-3. Installs the launcher into `~/.local/bin/rayu` on macOS/Linux (or
-   `%LOCALAPPDATA%\rayu\bin\rayu.exe` on Windows) — never a system directory —
-   and adds that directory to `PATH`.
-4. If an older **Node v2** `rayu` is installed, the new Rust binary is installed
-   and verified **first**, then the old CLI is renamed to `rayu-legacy`, keeping
-   your settings, API keys and sessions in `~/.rayu`. It then asks whether to
-   remove `rayu-legacy` or keep it.
-5. If an `npm install -g @rayu-dev/rayu-cli` copy is shadowing the new binary,
-   the installer moves it aside to `rayu-legacy` so `rayu` resolves to v3.
-
-## Verify the install
-
-```bash
-rayu --version
-rayu version --json     # machine-readable build identity
-```
-
-`rayu --version` prints a single line such as `rayu v3.0.0 (8b00e87)`.
-`rayu version` prints the version, semver, git hash, git tag, build time and
-whether this is a release build.
-
-## Supported platforms
-
-| Target | Triple | Installer detects it as |
-|--------|--------|------------------------|
-| Linux x86_64 | `x86_64-unknown-linux-gnu` | `linux-x86_64` |
-| Linux ARM64 | `aarch64-unknown-linux-gnu` | `linux-aarch64` |
-| macOS Apple Silicon | `aarch64-apple-darwin` | `macos-aarch64` |
-| macOS Intel | `x86_64-apple-darwin` | `macos-x86_64` |
-| Windows x64 | `x86_64-pc-windows-msvc` | `windows-x86_64` |
-| Windows ARM64 | `aarch64-pc-windows-msvc` | `windows-aarch64` |
-
-Linux builds are produced in a manylinux2014 image and run on glibc 2.17+.
-On Windows, use **Git Bash**, **WSL**, or PowerShell for the installer; the
-installed `rayu.exe` needs no shell at all.
-
-## Options
-
-Installer flags go after `-s --` when you pipe the script:
-
-```bash
-# a specific v3 release
-curl -fsSL https://rayucode.com/install | bash -s -- --version v3.0.0
-
-# somewhere else, and leave my shell profiles alone
-curl -fsSL https://rayucode.com/install | bash -s -- --dir ~/bin --no-modify-path
-
-# automatically remove the legacy Node CLI after upgrading
-curl -fsSL https://rayucode.com/install | bash -s -- --remove-legacy
-
-# keep the legacy Node CLI as `rayu-legacy` without prompting
-curl -fsSL https://rayucode.com/install | bash -s -- --keep-legacy
-
-# all options
-curl -fsSL https://rayucode.com/install | bash -s -- --help
-```
-
-| Flag | Meaning |
-|------|---------|
-| `--version <v>` | Install an exact v3.x release tag, e.g. `v3.0.0` |
-| `--dir <path>` | Launcher directory (default `~/.local/bin`) |
-| `--no-modify-path` | Do not touch shell startup profiles |
-| `--remove-legacy` | Uninstall the legacy Node CLI as part of the upgrade |
-| `--keep-legacy` | Keep it as `rayu-legacy`, no prompt |
-| `--uninstall` (alias `--remove`) | Remove RayuCode binaries, keep `~/.rayu` |
-| `--quiet`, `-q` | Less output, non-interactive |
-
-Environment equivalents: `RAYU_INSTALL_DIR`, `RAYU_HOME`, `RAYU_VERSION`,
-`RAYU_RELEASE_REPO`, `RAYU_RELEASE_METADATA_BASE`, `RAYU_REMOVE_LEGACY`,
-`RAYU_KEEP_LEGACY`.
-
-On Windows, `irm | iex` cannot forward arguments. Download the script first:
-
-```powershell
-irm https://rayucode.com/install.ps1 -OutFile install.ps1
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Version v3.0.0
-```
-
-That `-ExecutionPolicy Bypass` applies to the installer process only, and it
-also works when the current window blocks running downloaded `.ps1` files.
-
-## Updating
-
-```bash
-rayu update
-```
-
-`rayu update` asks the release metadata endpoint for the newest build, downloads
-it, verifies `SHA256SUMS`, swaps the installed binary atomically, and reloads a
-running background server onto the new binary without dropping live sessions.
-
-Inside a session, `/update` does the same thing in the background, and
-`/reload` reloads into the newest available binary. `rayu server reload` is the
-shell equivalent and preserves in-flight work.
-
-Auto-update is on by default for release builds. Turn the startup check off
-either per run with `rayu --no-update` or permanently:
-
-```toml
-# ~/.rayu/config.toml
-[features]
-check_updates = false
-```
-
-Pin an update channel with `rayu update --channel stable` or
-`rayu update --channel preview`, or in `[features] update_channel`.
-
-## Uninstalling
-
-```bash
-curl -fsSL https://rayucode.com/install | bash -s -- --uninstall
-```
-
-This removes the installed binaries and launcher. Your data stays in `~/.rayu`
-(settings, sessions, memories, skills) so a reinstall picks up where you left
-off. Delete `~/.rayu` yourself if you want a clean slate.
-
-## Legacy Node CLI (v2)
-
-Only if you specifically need the older Node/Bun CLI:
+**RayuCode Desktop:**
 
 ```bash
 # macOS / Linux
-curl -fsSL https://rayucode.com/install-rayu-legacy.sh | bash
-```
-
-```powershell
-# Windows PowerShell
-irm https://rayucode.com/install-rayu-legacy.ps1 | iex
-```
-
-The legacy installer provisions its own Node runtime under `~/.rayu` and
-installs into `~/.rayu/bin`. It is also available from npm
-(`npm install -g @rayu-dev/rayu-cli`). Running `rayu update`, or re-running the
-v3 installer, upgrades a legacy install to v3 and keeps the old binary as
-`rayu-legacy`.
-
-## Desktop app
-
-Install the standalone **RayuCode Desktop** application (backed by the Rust `rayu` engine) with one command:
-
-**macOS / Linux**
-
-```bash
 curl -fsSL https://rayucode.com/desktop | bash
 ```
 
-**Windows (PowerShell)**
-
 ```powershell
+# Windows (PowerShell)
 irm https://rayucode.com/install-desktop.ps1 | iex
 ```
 
-Direct auditable script URLs: <https://rayucode.com/install-desktop.sh> (macOS/Linux) and <https://rayucode.com/install-desktop.ps1> (Windows).
+You can also download Desktop installers directly from
+<https://rayucode.com/download> or
+[`Choeng-Rayu/rayucode-app` Releases](https://github.com/Choeng-Rayu/rayucode-app/releases).
 
-On Linux, the default install downloads a verified `.AppImage` into `~/.local/share/rayucode` with a launcher at `~/.local/bin/rayucode-desktop` (no `sudo`). For a compiled portable `.tar.gz` binary archive or native system package, pass `--format tar.gz`, `--format deb`, or `--format rpm` after `-s --`:
+### After installing the CLI
+
+1. Open a new terminal so `PATH` reloads, and verify the binary:
 
 ```bash
-curl -fsSL https://rayucode.com/desktop | bash -s -- --format tar.gz
+rayu version
 ```
 
-On Windows, pass `-Portable` to extract the compiled `.zip` binary archive to `%LOCALAPPDATA%\RayuCode` instead of launching the setup `.exe`:
+2. On Linux or macOS, ensure `~/.local/bin` comes **before** `~/.cargo/bin` or
+   old npm global directories in `PATH`. Check with `which rayu`:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+3. On Windows, if Windows SmartScreen prompts when running an unsigned preview or
+   direct executable download, verify the checksum from `SHA256SUMS` or install
+   Desktop via the **Microsoft Store** when published.
+
+4. If a legacy Node v2 install (`@rayu-dev/rayu-cli` / `rayu-legacy`) is still
+   shadowing your `PATH`, remove the old npm package so the native binary wins:
+
+```bash
+npm uninstall -g @rayu-dev/rayu-cli
+```
+
+---
+
+## Where files live on disk
+
+| Path (Linux / macOS) | Path (Windows) | Purpose |
+|---|---|---|
+| `~/.local/bin/rayu` | `%LOCALAPPDATA%\rayu\bin\rayu.exe` | Launcher symlink / shim on `PATH` |
+| `~/.rayu/builds/stable/rayu` | `%LOCALAPPDATA%\rayu\builds\stable\rayu.exe` | Stable release binary |
+| `~/.rayu/builds/versions/<ver>/` | `%LOCALAPPDATA%\rayu\builds\versions\<ver>\` | Unified immutable version store shared by CLI, Desktop, and VS Code |
+| `~/.rayu/config.toml` | `%USERPROFILE%\.rayu\config.toml` | Main TOML configuration |
+| `~/.rayu/rayu-auth.json` | `%USERPROFILE%\.rayu\rayu-auth.json` | CLI Rayu account credentials (`0600`) |
+| `~/.rayu/auth/{desktop,vscode}.json` | `%USERPROFILE%\.rayu\auth\{desktop,vscode}.json` | Independent Desktop & VS Code Rayu sign-in files |
+| `~/.config/rayucode/rayu.env` | `%APPDATA%\rayu\config\rayucode\rayu.env` | Stored `RAYU_API_KEY` and `RAYU_FALLBACK_MODEL` |
+| `~/.rayu/sessions/` | `%USERPROFILE%\.rayu\sessions\` | Saved conversation transcripts |
+
+---
+
+## Updating and release channels
+
+Release builds check for updates automatically in the background (with
+SHA-256 verification and idle daemon reload so running sessions keep going).
+
+To update manually or switch between `stable` and `preview` channels:
+
+```bash
+rayu update                     # update on current channel
+rayu update --channel preview   # opt into preview releases
+rayu update --channel stable    # switch back to stable releases
+```
+
+You can also run `/update` inside an active TUI session, pass `--no-update` for
+a single command, or set `update_channel = "preview"` in `~/.rayu/config.toml`.
+The VS Code extension checks for `rayu` engine updates automatically on startup
+and every hour.
+
+---
+
+## Linux and WSL clipboard setup
+
+To paste images from your clipboard (`Ctrl+V` / `Alt+V`) on Linux:
+
+- **Wayland:** install `wl-clipboard` (`sudo apt install wl-clipboard`)
+- **X11:** install `xclip` (`sudo apt install xclip`)
+- **WSL:** install `xclip` or copy via Windows clipboard forwarding
+
+---
+
+## Uninstalling
+
+To remove the CLI binary and its managed downloads:
+
+```bash
+# macOS / Linux
+rm -f ~/.local/bin/rayu
+rm -rf ~/.rayu/builds ~/.rayu/builds-lock
+```
 
 ```powershell
-& ([scriptblock]::Create((irm https://rayucode.com/install-desktop.ps1))) -Portable
+# Windows (PowerShell)
+Remove-Item "$env:LOCALAPPDATA\rayu\bin\rayu.exe" -Force -ErrorAction SilentlyContinue
+Remove-Item "$env:LOCALAPPDATA\rayu\builds" -Recurse -Force -ErrorAction SilentlyContinue
 ```
 
-To uninstall a macOS `.app` or Linux AppImage / `.tar.gz` install (preserving `~/.rayu`):
+Remove `~/.rayu` (`%USERPROFILE%\.rayu`) and `~/.config/rayucode` as well if you
+want to delete saved sessions, auth files, and configuration.
+
+---
+
+## Building from source
+
+Public builds are compiled with Rust (`cargo`) from
+[`Choeng-Rayu/rayucode-v2`](https://github.com/Choeng-Rayu/rayucode-v2):
 
 ```bash
-curl -fsSL https://rayucode.com/desktop | bash -s -- --uninstall
+git clone https://github.com/Choeng-Rayu/rayucode-v2.git
+cd rayucode-v2
+cargo build --release --bin rayu
 ```
+
+To build RayuCode Desktop or the VS Code extension from source, see
+[`Choeng-Rayu/rayucode-app`](https://github.com/Choeng-Rayu/rayucode-app).
 
 ## Next
 
-Start with the [Quickstart](./02-quickstart.md), or read
-[Providers](./03-providers.md) if you want to know exactly which model
-credentials v3 accepts.
+Next: [Quickstart →](./02-quickstart.md)

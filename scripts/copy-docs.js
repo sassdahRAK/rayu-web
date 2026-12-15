@@ -1,26 +1,36 @@
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
 
-// `public/docs` is the authoritative docs corpus in this repo and the source of
-// the support bot's retrieval knowledge. The old sibling copies
-// (`../documentations`, `../../documentations`, `../rayu/documentations`) are
-// stale and use a different numbering, so copying them back would silently
-// overwrite the live docs. Never do that again.
+// `public/docs` holds the committed public documentation corpus synced from
+// `https://github.com/Rayu-Code/RayuCode-Docs` (via `scripts/sync-public-docs.mjs`
+// and `.github/workflows/docs-sync.yml`). Offline builds (`npm run build` / CI)
+// stay deterministic by reading the committed files and regenerating only the
+// gitignored search index. Opt into live syncing locally via `SYNC_LOCAL_DOCS=1`
+// or `SYNC_REMOTE_DOCS=1`.
 
-const docsDir = path.join(__dirname, '../public/docs');
+const rootDir = path.join(__dirname, '..');
+const docsDir = path.join(rootDir, 'public/docs');
 
 if (!fs.existsSync(docsDir)) {
   fs.mkdirSync(docsDir, { recursive: true });
 }
 
-// Optional local convenience only. CI updates the committed changelog through
-// .github/workflows/changelog-sync.yml, which commits directly to main.
-const cliChangelog = path.join(__dirname, '../../rayu-cli/rayu/CHANGELOG.md');
-if (process.env.SYNC_CHANGELOG === '1' && fs.existsSync(cliChangelog)) {
-  fs.copyFileSync(cliChangelog, path.join(docsDir, 'CHANGELOG.md'));
-  console.log('Refreshed public/docs/CHANGELOG.md from rayu-cli.');
+if (process.env.SYNC_REMOTE_DOCS === '1' || process.env.SYNC_LOCAL_DOCS === '1') {
+  const args = [path.join(__dirname, 'sync-public-docs.mjs'), '--skip-index'];
+  if (process.env.SYNC_LOCAL_DOCS === '1') args.push('--local');
+  execFileSync(process.execPath, args, {
+    cwd: rootDir,
+    stdio: 'inherit',
+  });
 } else {
-  console.log('public/docs is authoritative; nothing copied.');
+  const localChangelog = path.join(rootDir, '../RayuCode-Docs/CHANGELOG.md');
+  if (process.env.SYNC_CHANGELOG === '1' && fs.existsSync(localChangelog)) {
+    fs.copyFileSync(localChangelog, path.join(docsDir, 'CHANGELOG.md'));
+    console.log('Refreshed public/docs/CHANGELOG.md from ../RayuCode-Docs.');
+  } else {
+    console.log('public/docs is authoritative; nothing copied.');
+  }
 }
 
 console.log('Docs copy task complete.');
@@ -28,10 +38,9 @@ console.log('Docs copy task complete.');
 // The docs search index is a build artifact, not a source file: it is derived
 // from the markdown that was just validated above. Regenerating it here means
 // `dev` and `build` can never serve an index older than the corpus.
-const { execFileSync } = require('child_process');
 try {
   const out = execFileSync(process.execPath, [path.join(__dirname, 'build-search-index.mjs')], {
-    cwd: path.join(__dirname, '..'),
+    cwd: rootDir,
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   });

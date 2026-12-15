@@ -20,8 +20,11 @@ session_end   = ""                            # observer
 pre_tool      = "~/bin/rayu-tool-policy"     # gate
 post_tool     = ""                            # observer
 post_tool_feedback = "~/bin/rayu-vale"       # feeds output back to the model
+session_start_context = ""                   # stdout injected at session start
+turn_start_context = ""                      # stdout injected before each turn
 pre_tool_timeout_ms = 5000
 post_tool_feedback_timeout_ms = 10000
+context_timeout_ms = 2000
 ```
 
 Every command key accepts either a string or an array, so independent scripts can
@@ -55,7 +58,7 @@ Every hook receives:
 
 | Variable | Meaning |
 |----------|---------|
-| `RAYU_HOOK_EVENT` | `turn_start`, `turn_end`, `session_start`, `session_end`, `pre_tool`, `post_tool`, `post_tool_feedback`, `pre_tool_transform` |
+| `RAYU_HOOK_EVENT` | `turn_start`, `turn_end`, `session_start`, `session_end`, `pre_tool`, `post_tool`, `post_tool_feedback`, `pre_tool_transform`, `session_start_context`, `turn_start_context` |
 | `RAYU_HOOK_SESSION_ID` | Session the event belongs to |
 | `RAYU_HOOK_CWD` | Session working directory |
 | `RAYU_HOOK_PAYLOAD` | The whole event as JSON, capped at 16 KB |
@@ -253,6 +256,23 @@ input unchanged. Transformers compose in configuration order and run **before**
 `pre_tool`, so policies evaluate the final input. Keep them small and
 tool-specific: a transformer that rewrites everything is a bug waiting to happen.
 
+## `session_start_context` and `turn_start_context`
+
+Inject dynamic repository context (for example current git status, open issues,
+or build reminders) automatically when a session starts or before each user
+turn:
+
+```toml
+[hooks]
+session_start_context = "~/bin/rayu-session-context"
+turn_start_context = "~/bin/rayu-turn-context"
+context_timeout_ms = 2000
+```
+
+Anything printed on stdout (within `context_timeout_ms`, default `2000` ms) is
+appended into session/turn context cleanly. Empty output or non-zero exits do
+not block the turn.
+
 ## Environment overrides
 
 Every command has an env override, and the override wins over the config file. An
@@ -268,6 +288,9 @@ run.
 | `RAYU_HOOK_PRE_TOOL` | `pre_tool` |
 | `RAYU_HOOK_POST_TOOL` | `post_tool` |
 | `RAYU_HOOK_POST_TOOL_FEEDBACK` | `post_tool_feedback` |
+| `RAYU_HOOK_TURN_START_CONTEXT` | `turn_start_context` |
+| `RAYU_HOOK_SESSION_START_CONTEXT` | `session_start_context` |
+| `RAYU_HOOK_CONTEXT_TIMEOUT_MS` | `context_timeout_ms` |
 | `RAYU_HOOK_PRE_TOOL_TRANSFORM` | `pre_tool_transform` |
 | `RAYU_HOOK_PRE_TOOL_TIMEOUT_MS` | `pre_tool_timeout_ms` |
 | `RAYU_HOOK_POST_TOOL_FEEDBACK_TIMEOUT_MS` | `post_tool_feedback_timeout_ms` |

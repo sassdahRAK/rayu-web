@@ -1,226 +1,176 @@
 # 5. Configuration
 
-RayuCode v3 is configured in **TOML** at `~/.rayu/config.toml`. There is one file,
-not a JSON settings hierarchy, and no `settings.json` merge chain.
+Rayu stores settings in readable **TOML** at `~/.rayu/config.toml` (relocated by
+`RAYU_HOME` or `RAYU_CONFIG_DIR` when set). CLI flags override TOML settings for
+a single invocation, and project-level overrides can live in `.rayu/config.toml`.
 
-Three ways to change it:
+Inside an interactive TUI session, run `/config` to inspect and edit common
+settings without leaving the terminal, or open **Settings (`Cmd/Ctrl+,`)** in
+Desktop and VS Code.
 
-1. **In a session** — `/config` shows the active configuration, `/config init`
-   creates the default file, `/config edit` opens it in `$EDITOR`.
-2. **By editing `~/.rayu/config.toml`** — every key below is optional.
-3. **Per run, with flags** — `--model`, `--provider`, `--tool-profile`,
-   `--tools`, `--disabled-tools`, `--mcp-tools`, `--no-update`.
-
-Environment overrides exist for the settings you would normally script:
-`RAYU_TOOL_PROFILE`, `RAYU_TOOLS`, `RAYU_DISABLED_TOOLS`, `RAYU_WAKE_MODE`,
-`RAYU_BROWSER_HANDOFF`, `RAYU_HOOK_*`, and the keybinding keys. Environment wins
-over the file.
+---
 
 ## Where Rayu stores state
 
-Everything user-level lives under `~/.rayu`, unless `RAYU_HOME` or
-`RAYU_CONFIG_DIR` redirects it.
+| Location | What lives there |
+|---|---|
+| `~/.rayu/config.toml` | Global settings (`[agents]`, `[hooks]`, `[tools]`, `[features]`, `[session]`, `[display]`, `[ambient]`, `[keybindings]`, `[compaction]`) |
+| `./.rayu/config.toml` | Project-local overrides for this repository |
+| `~/.rayu/rayu-auth.json` | CLI Rayu OAuth credentials (`0600`) |
+| `~/.rayu/auth/desktop.json` | RayuCode Desktop OAuth credentials |
+| `~/.rayu/auth/vscode.json` | RayuCode for VS Code OAuth credentials |
+| `~/.config/rayucode/rayu.env` | Optional `RAYU_API_KEY` and `RAYU_FALLBACK_MODEL` env file (`%APPDATA%\rayu\config\rayucode\rayu.env` on Windows) |
+| `~/.config/rayucode/nari.env` | Optional `NARI_API_KEY` env file for voice dictation / Nari transcription |
+| `~/.rayu/sessions/` | Saved conversation transcripts (shared across CLI, Desktop, VS Code) |
+| `~/.rayu/mcp.json` | Global MCP server definitions (`./.mcp.json` or `./.rayu/mcp.json` per project) |
+| `~/.rayu/skills/` | Personal global skills (`./.rayu/skills/` per project) |
+| `~/.rayu/memory/` | Auto-memory store |
 
-| Path | Purpose |
-|------|---------|
-| `config.toml` | The configuration file described on this page |
-| `sessions/` | Session transcripts, one JSON file per session |
-| `rayu-auth.json` | Rayu account session (tokens refresh automatically) |
-| `providers.json` | Provider/credential metadata |
-| `mcp.json` | Global MCP server definitions |
-| `skills/` | Global skills (`<name>/SKILL.md`) |
-| `agents/` | Imported agent profiles |
-| `memory/` | Auto-memory store |
-| `plans/` | Saved plans |
-| `plugins/` | Plugin and marketplace cache |
-| `logs/` | Debug and trace logs |
-| `state/` | Durable coordination state (swarm plans, member records) |
-| `device.json`, `devices.json` | Paired devices for the iOS/web client |
+---
 
-Provider API keys for third-party providers live one directory over, in
-`~/.config/rayucode/<provider>.env`. When `RAYU_HOME` is set, that becomes
-`$RAYU_HOME/config/rayucode`.
+## Key sections of `config.toml`
 
-## The file, section by section
+### `[session]` and `[compaction]`
 
 ```toml
-[cloud]
-local_access_seconds = 86400
-
 [session]
-hibernation_idle_secs = 1800     # 0 disables idle hibernation
+hibernation_idle_secs = 1800     # 0 disables idle memory hibernation
 hibernation_mode = "caches"      # caches | transcript | exit
-
-[server]
 wake_mode = "internal"           # internal | external
-mobile_push = true               # send mobile push when an account key exists
+mobile_push = true               # send mobile push notifications when paired
 
-[features]
-check_updates = true
-memory = true
-swarm = true
-mermaid = true
-auto_poke = true
-message_timestamps = true
-kv_cache_miss_notices = true
-update_channel = "stable"         # stable | preview
-
-[provider]
-default_model = "deepseek-v4.1-flash-cloud"
-default_provider = "rayu"
-stream_idle_timeout_secs = 180
-max_retries = 8
-retry_backoff_cap_secs = 30
-cross_provider_failover = "ask"
+[compaction]
+mode = "reactive"                # reactive | proactive | semantic
+reactive_threshold = 0.80        # fraction of context window before compacting
+reactive_threshold_tokens = 400000
+lookahead_turns = 15
 ```
 
-### `[display]`
+### `[features]` and `[display]`
 
-The TUI look and interaction defaults. Most of these have a slash command that
-writes the same key.
+```toml
+[features]
+memory = true
+persist_memory_injections = false
+message_timestamps = true
+auto_poke = false
+update_channel = "stable"        # stable | preview
 
-| Key | Meaning |
-|-----|---------|
-| `diff_mode` | `off`, `inline`, `full-inline` (default `inline`). `/diff` cycles it. |
-| `queue_mode` | Send without interrupting the running turn (default `false`). `Ctrl+Tab`. |
-| `auto_server_reload` | Reload the shared server when a newer binary appears. |
-| `mouse_capture` | Mouse wheel scroll and click (default `true`). Disable to keep native text selection. |
-| `debug_socket` | Enable the debug socket. |
-| `emoji` | Render emoji. |
-| `centered` | Center the conversation column. `/alignment`. |
-| `show_thinking` | Show reasoning by default. `/thinking-display`. |
-| `compact_thinking` | Drop blank rows before thinking. |
-| `diagram_mode` | `none`, `margin`, `pinned`. |
-| `markdown_spacing` | `compact` or `document`. |
-| `show_link_urls` | Append link destinations after labels. |
-| `latex_rendering` | `image`, `unicode`, or `none`. `/latex`. |
-| `pin_images` | Pin read images to the side pane. |
-| `pin_todos` | Pin the todo list. |
+[display]
+theme = "dark"                   # preview interactively with /theme
+thinking_display = "current"     # off | full | current
+compact_notifications = false
+tool_call_details = false
+latex = "unicode"                # none | unicode | image
+```
 
 ### `[tools]`
 
-Controls which tools the model can see.
+Control which built-in tools and MCP tools are exposed to the model:
 
 ```toml
 [tools]
-profile = "full"          # full | acp | minimal | lite | none
-enabled = []              # explicit allow-list; [] means the profile decides
-disabled = []             # remove these after the profile is applied
-disable_base_tools = false
-mcp_tools = "auto"        # auto | eager | deferred
-codemode = true
-browser_handoff = false
-auto_background_timeout_ms = 3000
+profile = "full"                 # full | coding | acp | minimal | lite | none
+enabled = []                     # explicit allow-list ([] = governed by profile)
+disabled = []                    # tools hidden after applying profile
+mcp_tools = "auto"               # auto | eager | deferred
 ```
 
-The same keys map to CLI flags: `--tool-profile`, `--tools`,
-`--disabled-tools`, `--disable-base-tools`, `--mcp-tools`. `mcp_tools = "auto"`
-advertises MCP tool names up front and loads schemas on demand; `eager` sends
-every schema immediately; `deferred` fetches schemas with a tool search first.
+You can override these per run via `--tool-profile`, `--tools`,
+`--disabled-tools`, `--disable-base-tools`, and `--mcp-tools`. See
+[CLI reference](./06-cli-reference.md).
 
 ### `[agents]`
 
-Model policy for spawned work.
+Configure models, worker concurrency, and spawn mode for Orchestrator & subagents:
 
 ```toml
 [agents]
-swarm_model = "deepseek-v4.1-flash-cloud"  # omit/"inherit" to follow the parent
-swarm_model_selection = false              # allow the agent to choose worker models
-swarm_model_allowlist = []                 # strict allowlist when selection is on
-swarm_model_autoselect = true
-swarm_effort = "low"
-profile_setup_hint = true
-
-[[agents.profiles]]
-name = "fast-edit"
-model = "deepseek-v4.1-flash-cloud"
-notes = "Mechanical multi-file edits"
+swarm_model = "deepseek-v4.1-flash-cloud"
+swarm_model_selection = false
+swarm_model_allowlist = []
+swarm_spawn_mode = "inline"      # inline | visible | headless | auto
+swarm_max_concurrent_agents = 32 # 0 = unbounded (hard swarm cap: 1000)
+subagent_model = ""
+review_model = ""
+judge_model = ""
+memory_model = ""
+ambient_model = ""
+autoselect = true
 ```
 
 ### `[hooks]`
 
-External commands at fixed lifecycle points. See [Hooks](./29-hooks.md) for the
-contract, the variables, and the exit-code rules.
+Run external scripts or inject context at lifecycle points. See [Hooks](./29-hooks.md)
+for the complete JSON payload and `RAYU_HOOK_*` environment variable contract.
 
 ```toml
 [hooks]
-turn_start = "~/bin/rayu-turn-busy"
-turn_end = "~/bin/rayu-turn-notify"
 session_start = ""
 session_end = ""
-pre_tool = "~/bin/rayu-tool-policy"          # exit 2 blocks the tool
+turn_start = ""
+turn_end = ""
+pre_tool = ""                    # exit 2 blocks the tool call
 post_tool = ""
-post_tool_feedback = ""                       # stdout is fed back to the model
-pre_tool_transform = ""
-pre_tool_timeout_ms = 5000
-post_tool_feedback_timeout_ms = 10000
-pre_tool_transform_timeout_ms = 500
-```
+pre_tool_transform = ""          # rewrite tool inputs on stdout
+post_tool_feedback = ""          # stdout appended for the model
+session_start_context = ""       # stdout appended at session start
+turn_start_context = ""          # stdout appended at each turn start
 
-Every key accepts a string or an array of strings, and every key has an
-environment override (`RAYU_HOOK_TURN_START`, `RAYU_HOOK_PRE_TOOL`, …).
+pre_tool_timeout_ms = 5000
+pre_tool_transform_timeout_ms = 500
+post_tool_feedback_timeout_ms = 10000
+context_timeout_ms = 2000
+```
 
 ### `[ambient]`
 
-See [CLI reference → Ambient mode](./06-cli-reference.md#ambient-mode).
-
-### `[providers.<name>]`
-
-Named OpenAI-compatible profiles, created by `rayu provider add`:
+Controls the background maintenance & proactive worker loop (`rayu ambient` — off
+by default):
 
 ```toml
-[providers.my-gateway]
-type = "openai-compatible"
-base_url = "https://llm.example.com/v1"
-api_key_env = "MY_GATEWAY_API_KEY"
-default_model = "qwen3-coder"
+[ambient]
+enabled = false
+provider = ""
+model = ""
+allow_api_keys = false
+min_interval_minutes = 5
+max_interval_minutes = 120
+pause_on_active_session = true
+proactive_work = true
+work_branch_prefix = "ambient/"
+visible = true
 ```
 
-Use with `--provider-profile my-gateway`.
+See [CLI reference → Ambient mode](./06-cli-reference.md#ambient-mode) and
+[Remote SSH, ACP & bridges](./11-remote-ssh-and-bridges.md#ambient-background-mode).
 
-### Keybindings, dictation, power, notifications
+### `[claude_bridge]`
+
+Optional slot pinning when bridging Claude Desktop (`rayu --claude-app`) to
+non-Claude Rayu models (`[claude_bridge].desktop_routes`):
 
 ```toml
-[keybindings]
-side_panel_toggle = "alt+m"
-new_terminal = "alt+shift+;"
-voice_input = "ctrl+space"
-
-[dictation]
-command = ""
-mode = "send"
-key = "off"
-timeout_secs = 90
-
-[power]
-prevent_sleep_while_streaming = true
+[claude_bridge.desktop_routes]
+claude-opus-5 = "deepseek-v4-pro"
 ```
 
-Run `/keys` to see which bindings collide with your terminal and OS, and
-`/terminal-setup` to fix `Shift+Enter` in terminals that need it.
+### `[keybindings]` and voice/power/notifications
 
-## Project-level configuration
+Customize key combinations (such as `model_switch_next = "Ctrl+Tab"`,
+`model_switch_prev = "Ctrl+Shift+Tab"`, `fallback_switch = "Ctrl+Y"`), dictation
+commands, and desktop completion alerts. Run `/keys` inside the TUI to audit
+terminal keybinding conflicts and `/config` to browse defaults.
 
-`~/.rayu/config.toml` is user-level. Project-level instructions are markdown,
-not config: `AGENTS.md`, `RAYU.md`, `.rayu/RAYU.md`, `RAYU.local.md`, and the
-optional `.rayu/prompt-overlay.md`. MCP servers can be project-scoped in
-`./.mcp.json` or `./.rayu/mcp.json`. See
+---
+
+## Project-level settings
+
+Add `./.rayu/config.toml` inside a repository to tune `[tools]`, `[hooks]`,
+`[agents]`, or workspace permissions for that project only. For agent rules and
+style instructions, use `AGENTS.md` / `RAYU.md` instead of `config.toml` — see
 [Memory & project instructions](./25-memory-and-project-instructions.md).
 
-Legacy `~/.rayu/settings.json` and `.rayu/settings.json` from the Node v2 CLI are
-still **read** for compatibility (plans directory, extra skill dirs, effort
-level, fast mode, and similar), but v3 never writes them. New settings belong in
-`config.toml`.
-
-## Migrating from Node v2
-
-When v3 first starts after an upgrade it:
-
-- reads `~/.rayu/settings.json` read-only if it exists,
-- reads legacy credentials from `~/.rayu/providers.json`,
-- imports known provider keys from the environment,
-- keeps your sessions and `~/.rayu` intact.
-
-Nothing in `~/.rayu` is deleted by the upgrade.
+## Next
 
 Next: [CLI Reference →](./06-cli-reference.md)

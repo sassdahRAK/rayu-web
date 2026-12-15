@@ -89,7 +89,7 @@ describe("installProducts · catalog", () => {
     expect(PRODUCTS.vscode.installCommand).toBe(
       "code --install-extension RayuCode.rayucode",
     );
-    expect(PRODUCTS.vscode.requirement).toBe("VS Code 1.85+");
+    expect(PRODUCTS.vscode.requirement).toBe("VS Code 1.106+");
     expect(PRODUCTS.vscode.docsPath).toBe("/docs/17-vscode-extension");
     expect(installCommandFor("vscode", "linux")).toBe(
       "code --install-extension RayuCode.rayucode",

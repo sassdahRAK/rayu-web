@@ -8,16 +8,25 @@ export type DocIcon =
   | 'book' | 'download' | 'rocket' | 'plug' | 'cpu' | 'settings' | 'terminal' | 'slash'
   | 'network' | 'workflow' | 'image' | 'code' | 'send' | 'key' | 'credit' | 'gauge'
   | 'calculator' | 'shield' | 'life' | 'binary' | 'server' | 'audio'
+  | 'monitor' | 'globe' | 'lock'
 
-interface NavEntry { slug: string; title: string; icon: DocIcon }
+export interface NavEntry { slug: string; title: string; icon: DocIcon }
 export interface NavGroup { label: string; items: NavEntry[] }
 
-const GROUPS: NavGroup[] = [
+const VALID_ICONS = new Set<DocIcon>([
+  'book', 'download', 'rocket', 'plug', 'cpu', 'settings', 'terminal', 'slash',
+  'network', 'workflow', 'image', 'code', 'send', 'key', 'credit', 'gauge',
+  'calculator', 'shield', 'life', 'binary', 'server', 'audio',
+  'monitor', 'globe', 'lock',
+])
+
+export const GROUPS: NavGroup[] = [
   {
     label: 'Get started',
     items: [
       { slug: '01-installation', title: 'Installation', icon: 'download' },
       { slug: '02-quickstart', title: 'Quickstart', icon: 'rocket' },
+      { slug: '08-desktop-app', title: 'Desktop app', icon: 'monitor' },
       { slug: '17-vscode-extension', title: 'VS Code extension', icon: 'code' },
       { slug: '16-telegram', title: 'Telegram bot', icon: 'send' },
     ],
@@ -31,10 +40,11 @@ const GROUPS: NavGroup[] = [
       { slug: '25-memory-and-project-instructions', title: 'Memory & project instructions', icon: 'book' },
       { slug: '26-skills-and-plugins', title: 'Skills & plugins', icon: 'plug' },
       { slug: '27-mcp', title: 'MCP servers', icon: 'server' },
-      { slug: '28-subagents-and-orchestrator', title: 'Subagents & swarm', icon: 'network' },
+      { slug: '28-subagents-and-orchestrator', title: 'Subagents & orchestrator', icon: 'network' },
       { slug: '29-hooks', title: 'Hooks', icon: 'settings' },
       { slug: '30-headless-and-ci', title: 'Headless & CI', icon: 'binary' },
       { slug: '31-ide-and-terminals', title: 'IDEs & terminals', icon: 'code' },
+      { slug: '11-remote-ssh-and-bridges', title: 'Remote SSH & bridges', icon: 'globe' },
       { slug: '32-media-generation', title: 'Media generation', icon: 'image' },
     ],
   },
@@ -42,7 +52,7 @@ const GROUPS: NavGroup[] = [
     label: 'Models and providers',
     items: [
       { slug: '04-models', title: 'Models', icon: 'cpu' },
-      { slug: '03-providers', title: 'Providers', icon: 'plug' },
+      { slug: '03-providers', title: 'Providers & authentication', icon: 'plug' },
       { slug: '15-api-keys', title: 'API keys and the Rayu API', icon: 'key' },
       { slug: '33-audio-api', title: 'Audio API (STT, TTS & Live Translation)', icon: 'audio' },
     ],
@@ -62,40 +72,84 @@ const GROUPS: NavGroup[] = [
       { slug: '06-cli-reference', title: 'CLI reference', icon: 'terminal' },
       { slug: '07-slash-commands', title: 'Slash commands', icon: 'slash' },
       { slug: '05-configuration', title: 'Configuration', icon: 'settings' },
+      { slug: '09-telemetry-and-privacy', title: 'Telemetry & privacy', icon: 'lock' },
       { slug: '10-troubleshooting', title: 'Troubleshooting', icon: 'life' },
     ],
   },
 ]
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/**
+ * Parses an optional `public/docs/docs.json` manifest into validated NavGroups.
+ * Browser-safe (pure data transform, no fs) so DocsSearch and server modules can
+ * share this module cleanly. Falls back per-item to built-in icons if omitted.
+ */
+export function parseNavManifest(raw: unknown): NavGroup[] | undefined {
+  const rawGroups = Array.isArray(raw)
+    ? raw
+    : isRecord(raw) && Array.isArray(raw.groups)
+      ? raw.groups
+      : null
+  if (!rawGroups) return undefined
+
+  const fallbackIcon = new Map<string, DocIcon>()
+  for (const g of GROUPS) for (const i of g.items) fallbackIcon.set(i.slug, i.icon)
+
+  const groups: NavGroup[] = []
+  for (const group of rawGroups) {
+    if (!isRecord(group) || typeof group.label !== 'string' || !Array.isArray(group.items)) continue
+    const label = group.label.trim()
+    if (!label) continue
+    const items: NavEntry[] = []
+    for (const item of group.items) {
+      if (!isRecord(item) || typeof item.slug !== 'string' || typeof item.title !== 'string') continue
+      const slug = item.slug.trim()
+      const title = item.title.trim()
+      if (!slug || !title) continue
+      const candidateIcon = typeof item.icon === 'string' ? (item.icon.trim() as DocIcon) : undefined
+      const icon = candidateIcon && VALID_ICONS.has(candidateIcon)
+        ? candidateIcon
+        : (fallbackIcon.get(slug) ?? 'book')
+      items.push({ slug, title, icon })
+    }
+    if (items.length) groups.push({ label, items })
+  }
+
+  return groups.length ? groups : undefined
+}
+
 /** Title shown in the sidebar, page header and search for a slug. */
-export function docTitle(slug: string, fallback: string): string {
-  for (const g of GROUPS) for (const i of g.items) if (i.slug === slug) return i.title
+export function docTitle(slug: string, fallback: string, groups: NavGroup[] = GROUPS): string {
+  for (const g of groups) for (const i of g.items) if (i.slug === slug) return i.title
   return fallback
 }
 
 /** Position of a slug in sidebar order (unlisted docs sort last). */
-export function docRank(slug: string): number {
-  const at = GROUPS.flatMap((g) => g.items.map((i) => i.slug)).indexOf(slug)
+export function docRank(slug: string, groups: NavGroup[] = GROUPS): number {
+  const at = groups.flatMap((g) => g.items.map((i) => i.slug)).indexOf(slug)
   return at < 0 ? Number.MAX_SAFE_INTEGER : at
 }
 
 /** Sidebar icon name for a slug. */
-export function docIconName(slug: string): DocIcon {
-  for (const g of GROUPS) for (const i of g.items) if (i.slug === slug) return i.icon
+export function docIconName(slug: string, groups: NavGroup[] = GROUPS): DocIcon {
+  for (const g of groups) for (const i of g.items) if (i.slug === slug) return i.icon
   return 'book'
 }
 
 /** Group label used as the small section label above a page title. */
-export function docGroup(slug: string): string {
-  for (const g of GROUPS) if (g.items.some((i) => i.slug === slug)) return g.label
+export function docGroup(slug: string, groups: NavGroup[] = GROUPS): string {
+  for (const g of groups) if (g.items.some((i) => i.slug === slug)) return g.label
   return 'More'
 }
 
 /** Groups in reading order, limited to docs that exist, plus any unlisted docs. */
-export function buildNav(docs: { slug: string; title: string }[]): NavGroup[] {
+export function buildNav(docs: { slug: string; title: string }[], baseGroups: NavGroup[] = GROUPS): NavGroup[] {
   const exists = new Set(docs.map((d) => d.slug))
-  const listed = new Set(GROUPS.flatMap((g) => g.items.map((i) => i.slug)))
-  const groups = GROUPS
+  const listed = new Set(baseGroups.flatMap((g) => g.items.map((i) => i.slug)))
+  const groups = baseGroups
     .map((g) => ({ label: g.label, items: g.items.filter((i) => exists.has(i.slug)) }))
     .filter((g) => g.items.length)
   const rest = docs.filter((d) => !listed.has(d.slug))

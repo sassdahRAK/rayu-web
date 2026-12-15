@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { createSlugger, extractHeadings } from './docText'
+import { createSlugger, extractHeadings, resolveDocHref, resolveDocImageSrc } from './docText'
 import BrandMark from '../components/BrandMark'
 import { brandLogo } from '@/lib/brandLogo'
 import { codeLangLabel, extractCodeGroups, type DocCodeBlock } from '@/lib/docsCodeGroups'
@@ -185,11 +185,8 @@ function buildComponents(variant: 'docs' | 'changelog', content: string): Compon
     h3: heading('h3', s.h3),
     h4: heading('h4', s.h4),
     a: ({ children, href }) => {
-      // Relative markdown links point at the matching docs page.
-      let resolvedHref = href
-      if (href && href.endsWith('.md') && !href.startsWith('http')) {
-        resolvedHref = `/docs/${href.replace(/\.md$/, '')}`
-      }
+      // Relative markdown links point at the matching docs page (or /docs, /changelog), preserving #fragments.
+      const resolvedHref = resolveDocHref(href)
       const external = !!resolvedHref && /^https?:\/\//.test(resolvedHref)
       return (
         <a
@@ -253,7 +250,7 @@ function buildComponents(variant: 'docs' | 'changelog', content: string): Compon
     },
     blockquote: ({ children }) => <blockquote className={s.quote}>{children}</blockquote>,
     // eslint-disable-next-line @next/next/no-img-element -- markdown images have unknown sizes
-    img: ({ src, alt, title }) => <img className={s.img} src={typeof src === 'string' ? src : undefined} alt={alt ?? ''} title={title} loading="lazy" />,
+    img: ({ src, alt, title }) => <img className={s.img} src={resolveDocImageSrc(typeof src === 'string' ? src : undefined)} alt={alt ?? ''} title={title} loading="lazy" />,
   }
 }
 

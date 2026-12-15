@@ -1,6 +1,6 @@
-# Rayu-CLI Changelog
+# RayuCode Changelog
 
-All notable user-facing changes to Rayu-CLI are documented here, newest first.
+All notable user-facing changes to RayuCode (`rayu` CLI/TUI, engine, and clients) are documented here, newest first.
 
 ## 3.0.0 - 2026-11-21
 
@@ -60,8 +60,9 @@ if you are coming from v2.
   `pre_tool_transform`, with a documented `RAYU_HOOK_*` environment contract.
 - **Headless JSON and streaming** through `rayu run --json` and
   `rayu run --ndjson`, including credit reporting.
-- **Rayu-only release builds** via `ENABLE_OTHER_PROVIDER=false`. Public builds
-  ship the Rayu provider; bring-your-own-provider builds set the flag to `true`.
+- **Unified Rayu-hosted gateway defaults.** Public release binaries connect directly
+  to Rayu's gateway using your Rayu account or `RAYU_API_KEY`, with live catalog
+  discovery and consistent cross-surface auth across CLI, Desktop, and VS Code.
 - **Transcript inspection and search**, per-tool transcripts, and Bash telemetry
   with per-row metrics.
 - **Telegram remote control** with session and model pickers, chat approvals, and

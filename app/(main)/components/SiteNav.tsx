@@ -121,7 +121,7 @@ export default function SiteNav() {
         <div className="drawer-group">Product</div>
         <Link href="/download" className="drawer-item">
           <SquareTerminal size={17} strokeWidth={1.6} aria-hidden="true" />
-          <span><b>Install</b><small>CLI, VS Code extension and Web Bridge</small></span>
+          <span><b>Install</b><small>Desktop, CLI, VS Code and Studio</small></span>
         </Link>
         <div className="drawer-group">Rayu Code</div>
         {SITE_NAV.map((n) => <Link key={n.label} href={n.href}>{n.label}</Link>)}

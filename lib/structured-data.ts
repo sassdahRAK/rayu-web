@@ -6,7 +6,7 @@ export function getOrganizationSchema() {
     url: 'https://rayucode.com',
     logo: 'https://rayucode.com/rayucode-logo.png',
     sameAs: [
-      'https://github.com/Choeng-Rayu/rayu-cli',
+      'https://github.com/Choeng-Rayu/rayucode-v2',
     ],
   }
 }
@@ -32,7 +32,7 @@ export function getSoftwareApplicationSchema() {
   return {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: 'Rayu CLI',
+    name: 'RayuCode',
     applicationCategory: 'DeveloperApplication',
     operatingSystem: 'Cross-platform',
     offers: {
