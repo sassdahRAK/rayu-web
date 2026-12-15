@@ -17,7 +17,7 @@ const nextConfig = {
   outputFileTracingIncludes: {
     '/install': ['./public/install.sh', './public/install.ps1'],
     '/desktop': ['./public/install-desktop.sh', './public/install-desktop.ps1'],
-    '/api/support-chat': ['./public/docs/**/*.md'],
+    '/api/support-chat': ['./public/docs/**/*.md', './public/docs/docs.json'],
   },
   async redirects() {
     return [
@@ -40,6 +40,10 @@ const nextConfig = {
       { source: '/docs/14-binaries', destination: '/docs', permanent: true },
       { source: '/docs/16-telegram-bot', destination: '/docs', permanent: true },
       { source: '/docs/deploy-coolify', destination: '/docs', permanent: true },
+      // External & legacy route aliases referenced by CLI / README / docs.
+      { source: '/docs/cli', destination: '/docs/06-cli-reference', permanent: true },
+      { source: '/pricing', destination: '/plans', permanent: true },
+      { source: '/account', destination: '/dashboard', permanent: true },
       // Typo-tolerant aliases for legacy installer scripts.
       { source: '/install-rayu-lagacy.sh', destination: '/install-rayu-legacy.sh', permanent: true },
       { source: '/install-rayu-lagacy.ps1', destination: '/install-rayu-legacy.ps1', permanent: true },

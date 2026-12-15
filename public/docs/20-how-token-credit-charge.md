@@ -116,8 +116,6 @@ cost would be 9.9 credits.
 - **Failed or errored requests** — you are charged for actual usage, so a turn
   that never completes costs 0. A request refused up front (limit, unavailable
   model, no plan access) costs nothing and burns no daily turn.
-- **BYOK traffic** — going straight to your own provider bypasses Rayu billing
-  entirely; you pay your provider, not us.
 - **Anything beyond actual usage** — you are never billed for a request's
   estimate.
 

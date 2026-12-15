@@ -6,8 +6,9 @@ is spent down as you use them. This page explains what credits are, which
 limits apply on top of them, and what happens when you hit any of them.
 
 > TL;DR
-> - Credits are only consumed by **Rayu-hosted** traffic. Bring-your-own-key
->   (BYOK) traffic goes straight to your provider and costs zero credits.
+> - Credits are consumed by **Rayu-hosted** traffic (`rayu login`, Desktop,
+>   VS Code, or `RAYU_API_KEY`).
+>   See [How tokens are charged](./20-how-token-credit-charge.md) for exact per-token math.
 > - Your **plan allowance per billing period** is the money limit. On top of it,
 >   paid plans have **pacing limits**: a weekly cap and a per-session (5-hour)
 >   cap. These delay spending; they never reduce what the period grants.
@@ -19,7 +20,7 @@ limits apply on top of them, and what happens when you hit any of them.
 > - Spending order is fixed: plan credits first, then your pay-as-you-go
 >   balance. The two balances **never merge**.
 > - All numbers below are current defaults and can change — check
->   `/account rayu status`, `/usage`, or rayucode.com for what applies to you
+>   `/usage`, `rayu account status`, or rayucode.com for what applies to you
 >   right now.
 
 ---
@@ -43,8 +44,8 @@ Nothing is rounded up to a whole credit per request.
 
 | Traffic | Path | Credits? |
 |---|---|---|
-| Rayu-hosted models (a Rayu account + a plan) | Your CLI → Rayu's hosted service → model provider | Yes — metered against your plan allowance and PAYG balance. |
-| BYOK (your own provider API key, e.g. DeepSeek, OpenRouter, Anthropic direct) | Your CLI → the provider directly | No — you pay your provider. Rayu plan limits do not apply. Only in builds with `ENABLE_OTHER_PROVIDER=true`. |
+| Rayu-hosted models (Rayu account OAuth) | CLI / Desktop / VS Code → Rayu's gateway → model provider | Yes — metered against your plan allowance, team pool, or PAYG balance. |
+| Rayu API key (`RAYU_API_KEY`) | Scripts / SDK / headless CI → Rayu's gateway → model provider | Yes — billed to the owning plan or team pool (`Pro`, `Plus`, `Max`, or eligible team plans). |
 
 Limits apply to hosted traffic only. The CLI shows your balances and usage,
 but Rayu's hosted service is what decides whether a hosted request
@@ -55,7 +56,7 @@ may proceed.
 ### Plan allowance (per billing period)
 
 Each paid plan grants a monthly credit allowance. The allowance resets when your
-billing period renews. Free has no hosted allowance at all — it is a BYOK plan.
+billing period renews. Free has no monthly credit pool unless you sit on a paid team seat.
 
 On a team, the allowance is a single shared **pool** the whole team draws from.
 A new team starts with an empty pool and cannot spend until the owner buys a
@@ -85,8 +86,8 @@ usage still counts against the windows in the background, so turning the
 setting back on does not buy a fresh window. Renewing or upgrading a plan clears
 the weekly window immediately.
 
-**Turning pacing off is a Basic-and-above control.** Free is bring-your-own-key
-with no hosted credit allowance, so it has no pacing windows to switch off. The
+**Turning pacing off is a Basic-and-above control.** The Free tier
+has no monthly credit allowance, so it has no pacing windows to switch off. The
 switch is still visible on Free, but clicking it explains that it needs Basic and
 points at the plans page — and the API refuses the same request.
 
@@ -98,8 +99,7 @@ back on is always allowed, on any plan.
 ### Daily turn cap (Free plan)
 
 Free is capped at **50 turns per UTC day**, resetting at midnight UTC. Paid plans
-have no daily turn cap by default — their bound is credits. This cap applies to
-hosted usage; your BYOK requests are never hosted turns.
+have no daily turn cap by default — their bound is credits. Every Free-tier request counts toward this daily cap.
 
 ### Concurrency
 

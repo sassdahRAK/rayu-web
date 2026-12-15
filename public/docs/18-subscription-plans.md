@@ -10,21 +10,20 @@ check your account (see
 [Checking your plan & balance](#checking-your-plan--balance)) for what applies
 to you today.
 
-## Two ways to use Rayu
+## Two ways to authenticate
 
-You can run Rayu in two modes, in either the [CLI](./02-quickstart.md) or the
-[VS Code extension](./17-vscode-extension.md):
+You can use Rayu across the [CLI](./02-quickstart.md),
+[RayuCode Desktop](./08-desktop-app.md), and the
+[VS Code extension](./17-vscode-extension.md) via either method:
 
-| | **Rayu account (hosted)** | **Bring your own key (BYOK)** |
+| | **Rayu account (OAuth)** | **Rayu API key (`RAYU_API_KEY`)** |
 |---|---|---|
-| What it is | Sign in with a Rayu account. Model requests go to a curated set of models hosted by Rayu. | You add your own provider API keys (`rayu login <provider>`, or `rayu provider add`). Requests go straight from your machine to the provider. |
-| Billing | In **credits**, drawn from your plan's monthly allowance (plus an optional pay-as-you-go wallet). BYOK traffic is not metered by Rayu — you pay your provider. | Nothing to Rayu. |
-| Works on | Any paid plan, or a seat on a team with a live team plan. | **Every plan, including Free** — Free is BYOK-first. |
-| Available in | Every build. | Only in builds compiled with `ENABLE_OTHER_PROVIDER=true`. Public release binaries are Rayu-only. |
-| Extras | Daily-turn caps don't apply on paid plans; features like Telegram and swarm workers unlock with the plan. | The full tool set of the agent itself (files, shell, MCP, skills) is yours on every plan. |
+| What it is | Interactive sign-in (`rayu login`, Desktop, or VS Code). Stores product-scoped OAuth credentials locally. | Bearer token (`rayu_sk_live_…`) created in Dashboard → API Keys for headless CI, scripts, and your own code. |
+| Billing | In **credits**, drawn from your plan's monthly allowance, team pool, or pay-as-you-go wallet. | Billed in **credits** against the owning plan or team pool (plus per-key caps/allowlists). |
+| Works on | Every plan (Free up to Team Max). | **Pro, Plus, Max**, or a seat on a team whose plan includes API access. |
+| Extras | Instant switching across all models in your plan catalog via `/model` and live catalog updates. | Programmatic OpenAI & Anthropic gateway endpoints (`https://gateway.rayucode.com`). |
 
-You can switch models at any time with `/model`. On a Rayu-only build, provider
-keys are unavailable, so the hosted path is the only one.
+You can switch hosted models at any time with `/model` (or `GET /v1/models` when calling the gateway directly).
 
 ## The plan ladder
 
@@ -32,7 +31,7 @@ Every plan sits on one ladder. There are eight rungs, plus Enterprise:
 
 | Plan | Audience | Price | Credits per period | Daily turns | Weekly pacing budget | Per-5h window | Top-ups |
 |---|---|---|---|---|---|---|---|
-| **Free** | personal | $0 | none (BYOK only) | 50 turns/day | not applicable | not applicable | no |
+| **Free** | personal | $0 | none | 50 turns/day | not applicable | not applicable | no |
 | **Basic** | personal | $3/mo | 15,000 | unlimited | 3,750 | 5% of the weekly budget | yes |
 | **Pro** | personal | $10/mo | 50,000 | unlimited | 12,500 | 5% of the weekly budget | yes |
 | **Plus** | personal | $20/mo | 115,000 | unlimited | 28,750 | 5% of the weekly budget | yes |
@@ -65,11 +64,10 @@ How to read the pacing columns:
   budget — e.g. Pro releases at most ~625 credits per 5-hour window from a
   12,500 weekly budget). When a window is exhausted, requests wait until it
   frees; your credits are not lost.
-- Free's limit is different in kind: a **50-turn-per-day cap** that applies to
-  hosted turns (your BYOK requests never count toward it), and no hosted models
-  at all. Because there is no hosted allowance to pace, Free cannot use the
-  dashboard's **Use all credits** switch either — switching pacing off is a
-  Basic-and-above control.
+- Free's limit is different in kind: a **50-turn-per-day cap** rather than a
+  monthly credit pool. Because there is no hosted credit allowance to pace, Free
+  cannot use the dashboard's **Use all credits** switch either — switching pacing
+  off is a Basic-and-above control.
 - On a team, the weekly and 5-hour windows apply **per member**, not to the team
   as a whole.
 - Concurrency (how many requests stream at once) and the session-window length
@@ -84,7 +82,7 @@ How to read the pacing columns:
 | Members | n/a | Unlimited — the pool is the only limit |
 | Per-person ceiling | n/a | Each member gets an even split by default; the admin can set anyone's quota |
 | Renewal | Manual (see [When a team plan ends](#when-a-team-plan-ends)) | Manual, by the team admin |
-| Where to buy | [rayucode.com/plans](https://rayucode.com/plans) or `/account rayu manage` | Your team's dashboard page |
+| Where to buy | [rayucode.com/plans](https://rayucode.com/plans) or `rayu account manage` | Your team's dashboard page |
 
 A team **member** can hold a personal plan and a team seat at the same time;
 their personal plan is a floor, and the team plan can add to it. For the team
@@ -106,7 +104,7 @@ team plan.**
   `team_plan_required` and the message **"This team has no credit until you buy
   a team plan."** The CLI and the dashboard use that to offer the plan purchase
   instead of showing a generic payment failure.
-- Until the plan exists, members can still use their own plans and BYOK keys.
+- Until the plan exists, members can still use their own paid personal plans.
   Nothing about joining a team blocks personal usage.
 
 Teams created before this rule are **owner-funded**: they spend the owner's
@@ -333,8 +331,8 @@ Notes:
 ## Hosted models and example credit rates
 
 With a Rayu account on **Basic, Pro, Plus, Max, or any team tier**, you get the
-hosted model catalog — the models Rayu hosts for you, billed in credits. The Free
-plan has no hosted models (BYOK only).
+hosted model catalog — the models Rayu hosts for you, billed in credits. Free
+accounts do not include a monthly credit pool unless paired with a paid team seat.
 
 Model access follows the same inheritance rule: a model available on a lower
 tier is available on every tier above it. A team seat gets the **team plan's
@@ -371,25 +369,25 @@ long sessions — on DeepSeek V4 Pro a cached input token costs a tenth of an
 uncached one, and agentic loops hit cache for most of the prompt.
 
 > **Note:** these are current default rates. Plans, prices, model availability,
-> and every rate can change. For live values check `/account rayu status` or
-> `/usage` in the CLI, or [rayucode.com/plans](https://rayucode.com/plans).
+> and every rate can change. For live values check `/usage`, `rayu account status`
+> in the CLI, or [rayucode.com/plans](https://rayucode.com/plans).
 
-## Which providers exist per path
+## Models across your tools
 
-| Path | Providers |
+| Surface | Model access |
 |---|---|
-| Hosted (Rayu account) | The curated catalog above — models hosted by Rayu. The exact set follows what Rayu offers at the time. |
-| BYOK ([Providers](./03-providers.md)) | Any of the ~30 provider presets regardless of plan — Anthropic, OpenAI, NVIDIA, DeepSeek, Kimi, Gemini, Bedrock, Azure, Vertex, Copilot, OpenRouter, Fireworks, Together, Cerebras, DeepInfra, HuggingFace, xAI, Groq, MiniMax, local OpenAI-compatible servers, and custom endpoints. Requires a build with `ENABLE_OTHER_PROVIDER=true`. |
+| CLI, Desktop, VS Code (OAuth) & `RAYU_API_KEY` | Live hosted catalog enabled for your plan (`GET /v1/models` and `/model`), plus automatic catalog refresh without a binary release. See [Providers & authentication](./03-providers.md). |
 
-A single session can mix them: main agent on a hosted model, a swarm worker on
-your own provider key (paid plans include per-role model routing).
+A single session can mix models per role: main agent on a flagship reasoning
+model, swarm or subagent workers on a fast model (paid plans include per-role
+model routing via `/agents` and `[agents]`).
 
 ## Top-ups and pay-as-you-go
 
 Beyond your plan allowance, you can buy **pay-as-you-go (PAYG) credits** from the
 dashboard:
 
-- Open [rayucode.com](https://rayucode.com) → billing, or run `/account rayu
+- Open [rayucode.com](https://rayucode.com) → billing, or run `rayu account
   manage` in the CLI to open the dashboard in your browser.
 - For a **team**: the team page has its own "Buy credits" panel. Team PAYG goes
   into the team's pool (optionally earmarked for one member) and never expires.
@@ -415,8 +413,8 @@ How money is spent, per request:
    permanent top-up balance. (This split happens *within* a single request, so
    the last few credits of a period are never wasted.)
 3. **Then refusal.** If neither balance covers the cost, the request is denied
-   rather than silently over-billed — top up, wait for the window to free, or
-   switch to BYOK.
+   rather than silently over-billed — add a top-up or wait for the weekly/5-hour
+   pacing window to free.
 
 Two important properties:
 

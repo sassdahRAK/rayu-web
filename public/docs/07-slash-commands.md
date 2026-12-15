@@ -1,183 +1,132 @@
-# 7. Slash Commands
+# 7. Slash commands
 
-Slash commands run **inside an interactive session** (the terminal TUI, or the
-RayuCode editor panel). Type `/` to open the menu, keep typing to filter, press
-`Enter` to run.
+Type `/` at an empty prompt inside the CLI/TUI, **RayuCode Desktop**, or **VS Code**
+to open the command menu. Built-in commands, loaded [skills](./26-skills-and-plugins.md),
+and MCP prompt templates all appear in the same searchable palette.
 
-`/help` lists every command and every keybinding; `/help <command>` prints
-detailed help for one command. The tables below group the commands by what they
-are for. A command that is missing from your build is one whose backend is not
-present: public v3 builds are Rayu-only, so provider-management commands are not
-registered.
-
-Arguments in `[brackets]` are optional; `<angle>` means required.
+> **SSH note:** Over `rayu --ssh`, commands run against the remote daemon. UI
+> commands affect your local display, while local-only controls like
+> `/telegram-bot` and nested `/ssh` are blocked cleanly. See
+> [Remote SSH, ACP & bridges](./11-remote-ssh-and-bridges.md).
 
 ---
 
-## Getting help and changing the UI
+## Models, auth & accounts
 
-| Command | Description |
-|---------|-------------|
-| `/help`, `/?`, `/commands` | Show the help overlay. |
-| `/help <command>` | Detailed help for one command. |
-| `/theme` | Preview and save a terminal theme. |
-| `/colors` (alias `/color`) | List, configure and score every TUI color. |
-| `/alignment [status\|centered\|left]` | Set the text alignment preference. |
-| `/diff` | Cycle diff display: off, inline, full, file. |
-| `/latex [on\|off\|status\|none\|unicode\|image]` | Toggle LaTeX rendering. |
-| `/thinking-display [off\|full\|current]` (alias `/thinking`, `/reasoning`) | Show or hide the model's reasoning text. |
-| `/tool-call-details` | Toggle dimmed technical detail on tool rows. |
-| `/show-agentgrep-output [on\|off\|status]` | Render full search output inline. |
-| `/compact-notifications [on\|off\|status]` | Collapse swarm and file-activity notices to one line. |
-| `/splitview [on\|off\|status]` (alias `/split-view`) | Mirror the conversation in the side panel. |
-| `/observe` | Show the latest tool context in the side panel. |
-| `/keys [refresh]` (alias `/keybindings`) | Show keybinding conflicts with your terminal and OS. |
-| `/hotkeys` | List hotkeys with your personal usage counts. |
-| `/terminal-setup` | Fix `Shift+Enter` in terminals that need it. |
-| `/screenshot-mode`, `/screenshot`, `/record` | Debug capture modes for demos and bug reports. |
-| `/debug-visual` | Visual debug overlay. |
+| Command | Does |
+|---|---|
+| `/model`, `/models` | Open the interactive model picker; `/model <id>` switches immediately |
+| `/refresh-model-list` | Bypass the catalog cache and fetch fresh models from the gateway |
+| `/effort [low\|medium\|high\|max]` | Show or change reasoning effort |
+| `/fast` | Toggle fast service tier when available |
+| `/provider-test-coverage` (`/model-status`) | Show live verification evidence for the active model |
+| `/login`, `/connect` | Sign in with your Rayu account (or import local credentials over SSH) |
+| `/logout` | Clear local Rayu sign-in state |
+| `/usage` | Show plan allowance, credits, and pacing window usage |
+| `/productivity`, `/wrapped` | Generate a usage summary and dashboard visual |
 
-## Model, effort and speed
+---
 
-| Command | Description |
-|---------|-------------|
-| `/model` | Open the model picker. |
-| `/model <name>` | Switch to a model directly. |
-| `/models` | Alias for `/model`. |
-| `/refresh-model-list` | Re-fetch the provider's model catalog now. |
-| `/effort <level>` | Set reasoning effort: `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`, `swarm`. |
-| `/fast [on\|off\|flex\|status]` | Toggle fast/priority mode where supported. |
-| `/transport [auto\|https\|websocket]` | Set the connection transport. |
-| `/provider-test-coverage` (alias `/model-status`) | Show live-test evidence for the current model. |
-| `/agents [global] [role] [model\|inherit]` | Configure models per agent role. |
-| `/subagent-model` | Show or change the spawned-worker model policy. |
-| `/autoreview [on\|off\|status]` | Toggle the automatic end-of-turn review. |
-| `/autojudge [on\|off\|status]` | Toggle the automatic end-of-turn judge. |
-| `/review [--model]` | Launch a one-shot headed review session. |
-| `/judge [--model]` | Launch a one-shot headed judge session. |
-| `/subagent [prompt]` | Launch a subagent manually. |
-| `/cache [stats\|extend\|1h\|5m]` | Cache stats; save Anthropic TTL preferences. |
+## Modes, tasks & the swarm
 
-## Context and conversation
+> **Swarm commands in v3:** The old `/swarm` toggle was replaced by **Orchestrator**
+> permission mode (press `Shift+Tab` in the TUI or pick **Orchestrator** in
+> Desktop/VS Code) and the **Project Activity Dashboard** (`/activity`, `Alt+N`).
 
-| Command | Description |
-|---------|-------------|
-| `/context` | Full snapshot: system prompt sections, tools, messages, window use. |
-| `/compact [mode]` | Compact context now, or show/set the compaction mode. |
-| `/clear` | Clear the conversation and start a fresh session. |
-| `/cls`, `/clear-view` | Clear the rendered view only; context is kept. |
-| `/rewind` | Show numbered history; `/rewind N` rewinds to message N; `/rewind undo` reverts. |
-| `/cancel` | Cancel the current prompt or operation. |
-| `/fix` | Recovery when the model cannot continue. |
-| `/poke [on\|off\|status]` | Auto-resume when the model stops with incomplete todos. |
-| `/plan [goal]` | Draft a plan-only proposal as a plan card, no edits. |
-| `/improve` | Autonomously improve the repo until returns diminish; `/improve resume`. |
-| `/refactor` | Safe refactor loop with independent review; `/refactor resume`. |
-| `/test [claim]` | Layered verification producing proof. |
-| `/initiatives` | Overview of tracked initiatives (alias `/goals`). |
-| `/overnight` | Supervised overnight coordinator. |
-| `/productivity` (alias `/wrapped`) | Usage report and dashboard image. |
+| Command | Does |
+|---|---|
+| `/plan` | Generate a structured implementation plan as a plan card |
+| `/activity` (`Alt+N`) | Open the Project Activity Dashboard (all sessions, background tasks, swarm workers) |
+| `/bg` | Jump straight to Background Tasks & Watchers |
+| `/agents` | Configure model overrides per agent role |
+| `/subagent` | Launch a manual in-process subagent (`/review`, `/judge`, etc.) |
+| `/subagent-model` | Inspect or set default subagent model policy |
+| `/swarm-prompt` | View or customize the routing instructions passed to Orchestrator workers |
+| `/autoreview`, `/autojudge` | Toggle automatic end-of-turn review or judging |
+| `/review`, `/judge` | Run a one-shot review or judge pass on current changes |
+| `/todos`, `/todo` | Show the session's todo list card in chat |
+| `/poke [on\|off\|status]` | Resume work on open todos or toggle automatic continuation |
+| `/improve`, `/refactor`, `/test` | Launch autonomous improvement, refactoring, or verification loops |
+| `/overnight` | Supervise a multi-step overnight coordinator run |
 
-## Sessions and workspaces
+---
 
-| Command | Description |
-|---------|-------------|
-| `/resume`, `/sessions`, `/session` | Browse and resume previous sessions. |
-| `/active` | Live sessions: which are working vs ready. |
-| `/catchup [next]`, `/back` | Jump into finished sessions, then return. |
-| `/save [label]`, `/unsave` | Bookmark or unbookmark the current session. |
-| `/rename <name>\|--clear` | Set or clear the session name. |
-| `/fork [prompt]` (alias `/split`) | Fork the conversation into a new window. |
-| `/transfer` | Open a fresh session with only compacted context and copied todos. |
-| `/workspace [status\|on\|off\|add]` | Niri-style session workspace. |
-| `/desktop` | Open this session in RayuCode Desktop. |
-| `/btw <question>` | Ask a side question without interrupting the main turn. |
-| `/todos` (alias `/todo`) | Show the session todo list as a card. |
-| `/git [status]` | Branch and working-tree status. |
-| `/commit`, `/commit-push` (alias `/commit-and-push`), `/merge` | Make logical commits; push; merge into main. |
-| `/transcript` | Open the current session transcript file. |
+## Sessions, memory & context
 
-## Memory, swarm and autonomy
+| Command | Does |
+|---|---|
+| `/resume`, `/sessions`, `/session` | Open the session picker |
+| `/active`, `/catchup`, `/back` | Inspect live running sessions or jump back to finished sessions |
+| `/save [label]`, `/unsave` | Bookmark or unbookmark the active session |
+| `/rename <name>` | Rename the current session |
+| `/fork`, `/split` | Fork the conversation into a new parallel session |
+| `/transfer` | Open a fresh session carrying compacted context and open todos |
+| `/rewind [n\|undo]` | Rewind conversation messages (or `Esc` on an empty prompt) |
+| `/compact [mode <m>]` | Compact conversation history (`reactive`, `proactive`, or `semantic`) |
+| `/clear` | Clear conversation history and start fresh |
+| `/cls`, `/clear-view` | Clear the visual viewport without dropping conversation context |
+| `/context` | Inspect the full assembled prompt, active tools, and window usage |
+| `/info` | Compact summary of session id, model, and token counters |
+| `/transcript` | Open or print the current session's JSON transcript |
+| `/memory [on\|off]` | Toggle auto-memory retrieval/extraction for this session |
+| `/skills` | List loaded skills and endorsed recommendations |
+| `/initiatives` | View tracked multi-session initiatives |
 
-| Command | Description |
-|---------|-------------|
-| `/memory [on\|off]` | Toggle memory features. |
-| `/skills` | Loaded skills plus the endorsed catalog. |
-| `/swarm [on\|off]` | Toggle swarm features. |
-| `/swarm-prompt` | Open the swarm routing prompt in your editor. |
-| `/ssh` | Connect to a remote machine using system SSH. |
-| `/remote` | Reach this session from another machine. |
-| `/telegram-bot` | Link, check or disconnect Telegram. |
-| `/disconnect-telegram` | Unlink the Telegram chat from this host. |
-| `/telegram-remote-uninstall` | Allow or refuse remote uninstall from Telegram. Terminal only. |
-| `/voice` | Voice input: speak, then send (`Ctrl+Space`). |
-| `/dictate` (alias `/dictation`) | Run configured external dictation. |
+---
 
-## Account, usage and support
+## Code review, files & git
 
-| Command | Description |
-|---------|-------------|
-| `/login` | Sign in with a Rayu account or API key. |
-| `/logout` | Log out of the current provider. |
-| `/auth` | Authentication status. |
-| `/account` (alias `/accounts`) | Account picker; `/account rayu status` for plan and credits. |
-| `/usage` | Usage limits for connected providers. |
-| `/info` | Session info and token usage. |
-| `/version` | Version and build details. |
-| `/changelog` | Recent changes in this build. |
-| `/telemetry` | Show or change what rayu sends. |
-| `/feedback` | Send feedback about rayu. |
-| `/support` | Email support with diagnostics prefilled. |
-| `/config` | Show the active configuration; `/config init`, `/config edit`. |
-| `/log` | Mark the current location in the rayu logs. |
-| `/reset` | Review a banked usage-limit reset (builds with third-party providers). |
+| Command | Does |
+|---|---|
+| `/diff [off\|inline\|full\|file]` | Cycle or set diff display mode |
+| `/changes` (`Alt+R`) | Open the interactive file-changes review overlay |
+| `/keep [path\|all]` | Accept tracked file changes |
+| `/undo [--force] [path\|all]` | Revert tracked file changes made by the agent |
+| `/redo [path\|all]` | Re-apply undone file changes |
+| `/git` | Print `git status --short --branch` for the workspace |
+| `/commit`, `/commit-push`, `/merge` | Stage logical commits, push, or merge into your main branch |
+| `/triage` | Triage GitHub issues and fix safe candidates |
 
-## System and lifecycle
+---
 
-| Command | Description |
-|---------|-------------|
-| `/reload` | Reload into the newest available binary. |
-| `/restart` | Restart with the current binary. |
-| `/rebuild` | Background rebuild and auto-reload (self-dev). |
-| `/update` | Background update and auto-reload. |
-| `/selfdev` | Open a new self-dev session. |
-| `/onboarding-preview`, `/onboarding-sim` | Preview or rehearse first-run onboarding. |
-| `/update-sim` | Preview the update UI safely. |
-| `/update-rehearsal` | Rehearse an update against the real release path. |
-| `/quit`, `/exit` | Exit rayu. |
-| `/continue` (aliases `/resumeall`, `/resume-all`) | Continue interrupted live sessions. |
-| `/client-reload`, `/server-reload` | Force reload the client or server binary. |
+## View, input & panels
 
-## Release and maintenance (self-dev builds)
+| Command | Does |
+|---|---|
+| `/btw <question>` | Ask a quick side question in the side panel without touching main chat |
+| `/observe` | Inspect live tool context in the side panel |
+| `/splitview`, `/split-view` | Mirror chat in the side panel |
+| `/theme`, `/colors` | Preview and customize TUI color themes |
+| `/thinking-display [off\|full\|current]` | Control visibility of model thinking text |
+| `/compact-notifications` | Toggle single-line swarm and file-activity banners |
+| `/show-agentgrep-output` | Toggle inline full output for `agentgrep` searches |
+| `/tool-call-details` | Show or hide extra technical arguments on tool rows |
+| `/latex [on\|off\|status\|none\|unicode\|image]` | Configure inline LaTeX rendering |
+| `/alignment` | Change centered vs left-aligned chat layout |
+| `/voice` (`Ctrl+Space`), `/dictate` | Dictate a prompt via microphone or external command |
+| `/cancel` | Cancel the current generation or pending remote flow |
+| `/fix` | Recover a stalled session turn |
 
-These exist because RayuCode develops itself. They are inert outside a
-self-development checkout.
+---
 
-| Command | Description |
-|---------|-------------|
-| `/fast-release` (aliases `/cut-release`, `/commit-push-release`) | Publish Linux immediately from the warm self-dev cache; CI adds other platforms. |
-| `/fast-macos-release` | Publish a prepared macOS arm64 build. |
-| `/remote-release`, `/merge-remote-release` | Push the release tag, or merge, validate and push first. CI builds every platform. |
-| `/triage` | Triage new GitHub issues and fix the safe ones. |
+## Bridges, SSH, system & privacy
 
-## Custom commands from skills
+| Command | Does |
+|---|---|
+| `/claude-code [restore \| <model>]` | Configure or launch Anthropic's Claude Code CLI against Rayu (CLI/TUI, Desktop, VS Code) |
+| `/claude-desktop [restore]` | Configure or restore Claude Desktop's Rayu profile bridge (CLI/TUI, Desktop, VS Code) |
+| `/ssh` | Connect interactively to a remote machine over SSH |
+| `/remote` | Manage LAN/Tailscale remote pairing and WebSocket gateway |
+| `/telegram-bot`, `/disconnect-telegram` | Pair or unlink Telegram directly from TUI |
+| `/config` | Open interactive `config.toml` settings |
+| `/keys`, `/hotkeys` | Inspect personal key usage and check terminal keybinding conflicts |
+| `/terminal-setup` | Configure your terminal so `Shift+Enter` inserts newlines cleanly |
+| `/telemetry` | Inspect or change telemetry & optional transcript-sharing preferences |
+| `/feedback`, `/support` | Send product feedback or prefill diagnostics for support |
+| `/version`, `/changelog`, `/notifications` | Inspect version info, release notes, and announcements |
+| `/update`, `/reload`, `/restart`, `/rebuild` | Update the binary or hot-reload the daemon |
+| `/help`, `/?`, `/commands` | Browse built-in slash command help |
 
-Any skill installed under `~/.rayu/skills/<name>/SKILL.md`, `./.rayu/skills/`, or
-`./.claude/skills/` becomes a slash command named after the skill. `/skills`
-lists what is loaded and what Rayu endorses. See
-[Skills & plugins](./26-skills-and-plugins.md).
+## Next
 
-## Input prefixes
-
-Two prefixes on the prompt line are not slash commands but change what sending
-does:
-
-| Prefix | Effect |
-|--------|--------|
-| `!` | Run the rest as a shell command and show its output. |
-| `/` | Run a slash command. |
-
-Pasting an image attaches it to the next prompt. `Ctrl+V` pastes text or an
-image from the clipboard.
-
-Next: [Troubleshooting →](./10-troubleshooting.md)
+Next: [RayuCode Desktop →](./08-desktop-app.md)

@@ -13,7 +13,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { docTitle } from '@/app/(main)/docs/docsNav'
+import { docTitle, parseNavManifest, type NavGroup } from '@/app/(main)/docs/docsNav'
 
 export interface RetrievedChunk {
   slug: string
@@ -134,7 +134,7 @@ function splitSection(text: string, max = MAX_SECTION_CHARS): string[] {
 }
 
 const STOPWORDS = new Set([
-  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'but', 'by', 'can', 'do', 'does',
+  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'best', 'but', 'by', 'can', 'do', 'does',
   'for', 'from', 'how', 'i', 'if', 'in', 'into', 'is', 'it', 'its', 'me', 'my',
   'of', 'on', 'or', 'our', 'the', 'their', 'then', 'there', 'these', 'this',
   'to', 'was', 'we', 'what', 'when', 'where', 'which', 'who', 'why', 'will',
@@ -173,11 +173,22 @@ interface Section {
   bodyTokens: string[]
 }
 
-function parseDoc(slug: string, markdown: string): Section[] {
+function loadManifest(): NavGroup[] | undefined {
+  const manifestPath = path.join(DOCS_DIR, 'docs.json')
+  try {
+    if (!fs.existsSync(manifestPath)) return undefined
+    const raw: unknown = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
+    return parseNavManifest(raw)
+  } catch {
+    return undefined
+  }
+}
+
+function parseDoc(slug: string, markdown: string, manifest?: NavGroup[]): Section[] {
   const lines = markdown.split(/\r?\n/)
   const h1 = /^#\s+(.+)$/m.exec(markdown)?.[1]?.trim()
   const fallbackTitle = (h1 ?? slug).replace(/^\d+[.)]\s*/, '')
-  const title = docTitle(slug, fallbackTitle)
+  const title = docTitle(slug, fallbackTitle, manifest)
 
   const heads = extractHeadings(lines)
   const firstSection = heads.findIndex((h) => h.depth >= 2)
@@ -227,12 +238,13 @@ function loadCorpus(): Section[] {
     return []
   }
 
+  const manifest = loadManifest()
   const sections: Section[] = []
   for (const file of files.sort()) {
     if (!file.endsWith('.md') || EXCLUDED_FILES.has(file)) continue
     const slug = file.replace(/\.md$/, '')
     try {
-      const parsed = parseDoc(slug, fs.readFileSync(path.join(DOCS_DIR, file), 'utf8'))
+      const parsed = parseDoc(slug, fs.readFileSync(path.join(DOCS_DIR, file), 'utf8'), manifest)
       sections.push(...parsed)
       if (parsed.length) {
         // Whole-document tokens: a doc that discusses the query across many

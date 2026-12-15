@@ -2,7 +2,7 @@ import React from 'react'
 import Link from 'next/link'
 import DocsLayout from './DocsLayout'
 import { extractHeadings, slugify } from './docText'
-import { getDocContent, getDocs } from './getDocs'
+import { getDocContent, getDocs, getDocsNavManifest } from './getDocs'
 import { buildNav, type NavGroup } from './docsNav'
 import s from './docs.module.css'
 
@@ -32,16 +32,17 @@ function introOf(slug: string): string {
 /** Docs home: what Rayu is, then one card per sidebar group linking to its pages. */
 export default function DocsPage() {
   const docs = getDocs()
-  const nav: NavGroup[] = buildNav(docs)
+  const nav: NavGroup[] = buildNav(docs, getDocsNavManifest())
 
   const toc = nav.map((g, i) => ({ id: slugify(g.label), text: g.label, depth: 2, line: i }))
 
   return (
     <DocsLayout docs={docs} activeSlug="" toc={toc}>
       <p className={s.lede}>
-        Rayu Code v3 is a native terminal AI coding agent: one binary, no runtime to
-        install. Sign in once to use hosted models on one credit balance, narrow the
-        tools it may use, and script it headless with <code>rayu run</code>.
+        Rayu Code v3 runs as a native Rust binary across your terminal, RayuCode
+        Desktop, and VS Code. Sign in once to use hosted models on one credit
+        balance, narrow the tools it may use, and script it headless with{' '}
+        <code>rayu run</code>.
       </p>
       <div className={s.startRow}>
         <Link href="/docs/01-installation" className="hbtn hbtn-primary">Install Rayu</Link>

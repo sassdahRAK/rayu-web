@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import DocsLayout from '../DocsLayout'
 import DocsRenderer from '../DocsRenderer'
-import { getDocs, getDocContent } from '../getDocs'
+import { getDocs, getDocContent, getDocsNavManifest } from '../getDocs'
 import { docTitle } from '../docsNav'
 
 interface PageProps {
@@ -23,7 +23,7 @@ export async function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params
   const found = getDocs().find((item) => item.slug === slug)
-  const doc = found && { ...found, title: docTitle(found.slug, found.title) }
+  const doc = found && { ...found, title: docTitle(found.slug, found.title, getDocsNavManifest()) }
 
   if (!doc) {
     return {

@@ -48,6 +48,19 @@ is the point: fifty skills cost almost nothing until one is used.
 | `description` | yes | When to use it; the model matches on this |
 | `allowed-tools` | no | Comma-separated or YAML list restricting the tools this skill may use |
 
+## Managing skills from the CLI
+
+Use `rayu skills` to inspect, install, or toggle skills without leaving your shell:
+
+```bash
+rayu skills list
+rayu skills install obsidian                              # Obsidian Connectors catalog
+rayu skills install owner/repo --skill release-check       # GitHub skill
+rayu skills install owner/repo --project                   # install into ./.rayu/skills
+rayu skills disable release-check
+rayu skills enable release-check
+```
+
 ## Invoking skills
 
 - Type `/` and the skill appears in the command menu alongside built-in commands.
@@ -89,11 +102,8 @@ picks them up.
 A plugin packages skills together with commands, agents and MCP servers, so a team
 can distribute a workflow as one unit. Plugins are installed as directories under
 `~/.rayu/plugins` or `~/.claude/plugins`; the loader scans both roots and registers
-the `skills/<name>/SKILL.md` entries it finds.
-
-There is no `rayu plugin` subcommand in v3. Install a plugin by placing its
-directory in the plugin root, or by pointing your existing Claude Code plugin
-install at it, then reload the registry.
+the `skills/<name>/SKILL.md` entries it finds, or you can manage skills directly
+with `rayu skills install|enable|disable`.
 
 ## Choosing between a skill and an instruction file
 

@@ -8,6 +8,7 @@ import SiteNav from '../components/SiteNav'
 import SidebarFocus from './SidebarFocus'
 import ThemeSwitch from './ThemeSwitch'
 import { buildNav, docGroup, docTitle, readingOrder, type NavGroup } from './docsNav'
+import { getDocsNavManifest } from './getDocs'
 import { ICONS } from './docIcons'
 import s from './docs.module.css'
 
@@ -70,14 +71,15 @@ export default function DocsLayout({
   /** Rail items for pages without markdown (the docs home); defaults to the content's h2/h3. */
   toc?: Heading[]
 }) {
-  const nav = buildNav(docs)
+  const manifest = getDocsNavManifest()
+  const nav = buildNav(docs, manifest)
   const order = readingOrder(nav)
   const at = order.indexOf(activeSlug)
   const prev = at > 0 ? order[at - 1] : undefined
   const next = at >= 0 && at < order.length - 1 ? order[at + 1] : activeSlug === '' ? order[0] : undefined
-  const titleOf = (slug: string) => docTitle(slug, docs.find((d) => d.slug === slug)?.title ?? slug)
+  const titleOf = (slug: string) => docTitle(slug, docs.find((d) => d.slug === slug)?.title ?? slug, manifest)
   const toc = tocItems ?? extractHeadings(content).filter((h) => h.depth === 2 || h.depth === 3)
-  const label = activeSlug ? docGroup(activeSlug) : 'Start here'
+  const label = activeSlug ? docGroup(activeSlug, manifest) : 'Start here'
   const title = activeSlug ? titleOf(activeSlug) : 'Rayu Code documentation'
   return (
     <>

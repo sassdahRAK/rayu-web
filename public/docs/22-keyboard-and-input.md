@@ -1,119 +1,100 @@
 # 22. Keyboard & input
 
-The prompt is a small editor. This page is the key map; the behaviour behind
-some keys lives in other pages.
+Shortcuts below are for the interactive terminal UI (`rayu`). For Desktop app
+bindings see [RayuCode Desktop](./08-desktop-app.md); for IDE bindings see
+[VS Code extension](./17-vscode-extension.md).
 
-`/help` inside a session shows the same map, filtered to the keys that actually
-work in your terminal. `/config edit` opens `~/.rayu/config.toml` in `$EDITOR` if
-you want to remap a key.
+Run `/keys` (or `/keys refresh`) inside the TUI to check for conflicts with
+your terminal emulator, tmux, or OS global shortcuts, and `/hotkeys` to view
+personal usage.
+
+---
 
 ## Sending
 
-| Key | Action |
-|-----|--------|
+| Key | Does |
+|-----|------|
 | `Enter` | Send the prompt |
-| `Shift+Enter` | Insert a newline (needs a terminal that reports modified keys, or `/terminal-setup`) |
-| `Option+Enter` / `Alt+Enter` | Insert a newline |
-| `\` then `Enter` | Insert a newline; works in every terminal |
-| `Ctrl+Enter` / `Cmd+Enter` | Send with the opposite mode while a turn is running |
-| `Ctrl+Tab` / `Ctrl+T` | Toggle queue mode: the next prompt waits instead of interrupting |
-| `Ctrl+Up` | Pull a queued message back for editing |
+| `Shift+Enter` or `Alt+Enter` | Insert a newline without sending |
+| `\` then `Enter` | Universal fallback newline if `Shift+Enter` sends |
+| `Ctrl+Enter` / `Cmd+Enter` | Use the opposite send mode (queue vs steer) while a turn is running |
+| `Ctrl+Tab` / `Ctrl+T` | Toggle queue vs steer mode (`queue` waits until turn ends; `steer` sends now) |
+| `Ctrl+Up` | Pull your last queued message back into the input box for editing |
 
-If `Shift+Enter` sends instead of breaking the line, run `/terminal-setup` once.
-Until then use the trailing-backslash form.
+If `Shift+Enter` submits instead of inserting a newline, run `/terminal-setup`
+to configure your terminal automatically.
+
+---
 
 ## Stopping and clearing
 
-| Key | Action |
-|-----|--------|
-| `Esc` | Stop the running turn; the partial answer stays |
-| `Esc` on an empty prompt | Open the message selector (`/rewind`) |
-| `Ctrl+C` | Clear a non-empty prompt |
-| `Ctrl+C` twice | Exit rayu |
-| `Ctrl+D` twice | Exit from an empty prompt |
-| `Ctrl+L` | Clear the screen; history stays in scrollback |
-| `Ctrl+U` | Clear the input line |
-| `Ctrl+K` | Delete from the cursor to the end of the input |
+| Key | Does |
+|-----|------|
+| `Esc` (while streaming) | Interrupt the active turn |
+| `Esc` (at an empty prompt) | Open the conversation rewind selector (`/rewind`) |
+| `Ctrl+C` / `Ctrl+D` | Quit the TUI (press `Ctrl+C` twice when text is in the box) |
+
+Active background tasks and Orchestrator sessions continue running inside the
+daemon after you quit; reopen them with `rayu --resume`.
+
+---
 
 ## Editing
 
-| Key | Action |
-|-----|--------|
-| `Ctrl+A` | Copy the visible viewport plus nearby context |
-| `Ctrl+X` | Cut the whole input line to the clipboard |
-| `Ctrl+V` | Paste text or an image from the clipboard |
-| `Ctrl+Z` / `Cmd+Z` | Undo the last input edit |
-| `Ctrl+W`, `Alt+Backspace` | Delete the previous word |
-| `Ctrl+B` / `Ctrl+F` | Move by word |
-| `Ctrl+Left` / `Ctrl+Right` | Move by word |
-| `Home` / `End` | Move to start / end of the input |
-| `Ctrl+S` | Stash the input; press again to pop it back |
-| `Ctrl+R` | Fuzzy reverse search over prompt history |
-| `Tab` | Autocomplete the current token |
+| Key | Does |
+|-----|------|
+| `Ctrl+B` / `Ctrl+F` (or `Ctrl+Left` / `Ctrl+Right`) | Move by word left / right |
+| `Alt+Backspace` / `Alt+Delete` / `Ctrl+Backspace` | Delete previous word |
+| `Ctrl+U` | Clear the input line |
+| `Ctrl+K` | Delete from cursor to end of line |
+| `Ctrl+X` | Cut the entire input line to clipboard |
+| `Ctrl+S` | Stash draft prompt / pop stashed prompt back |
+| `Cmd/Super+Z` | Undo edit in input |
+| `Ctrl+R` | Search prompt history across sessions |
+| `@` | Search and attach workspace files |
+| `!` | Run a quick local shell command without starting an agent turn |
+| `/` | Open slash commands and installed [skills](./26-skills-and-plugins.md) |
+
+---
 
 ## Scrolling and navigation
 
-| Key | Action |
-|-----|--------|
-| `Up` / `Down` | Scroll history when the input is empty |
-| `PageUp` / `PageDown` | Page the transcript |
-| `Ctrl+J` / `Ctrl+K` | Jump to the next / previous prompt |
-| `Alt+U` / `Alt+D` | Page up / down |
-| `Ctrl+G` | Bookmark a scroll position |
-| `Ctrl+P` | Toggle typing scroll lock |
-| `Alt+X` | Show or dismiss the todo card |
-| `Alt+I` | Toggle the info widget |
-| `Alt+J` / `Alt+K` | Move between workspace panes |
+| Key | Does |
+|-----|------|
+| `PageUp` / `PageDown` | Scroll chat viewport by page |
+| `Up` / `Down` | Cycle prompt history when cursor is at top/bottom edge |
+| `Alt+S` | Lock scroll position while the model streams |
+| `Alt+Y` | Toggle selection / copy mode in chat |
+| `Ctrl+A` / `Alt+A` | Quick-copy visible viewport + nearby context |
+| `Ctrl+V` / `Alt+V` | Paste clipboard text or image |
 
-The default bindings live in `[keybindings]` in `~/.rayu/config.toml`, and each
-one has an environment override (`RAYU_SCROLL_UP_KEY`, `RAYU_SIDE_PANEL_TOGGLE_KEY`,
-…). `/keys` reports bindings that your terminal or OS swallows, and
-`/hotkeys` lists them with your own usage counts.
+---
 
-## Models, effort and modes
+## Models, modes & panels
 
-| Key | Action |
-|-----|--------|
-| `Shift+Tab` | Cycle favorite models |
-| `Ctrl+N` | Toggle a favorite (inside the model picker) |
-| `Ctrl+O` | Set the session default model (inside the picker) |
-| `Alt+Left` / `Alt+Right` | Decrease / increase reasoning effort |
-| `Alt+Up` / `Alt+Down` | Faster / slower speed tier where supported |
-| `Alt+Shift+M` | Show or hide the diagram pane |
-| `Alt+M` | Cycle the side panel: split, fullscreen, hidden |
-| `Alt+Y` | Toggle selection/copy mode |
-| `Alt+C` | Toggle centered layout |
+| Key | Does |
+|-----|------|
+| `Shift+Tab` | Cycle permission modes (`Full Manage → Plan → Ask → Auto-edit → Orchestrator`) |
+| `Ctrl+Y` | Accept post-error fallback model switch and resend (`[keybindings].fallback_switch`) |
+| `Ctrl+O` (in `/model` picker) | Set selected model as default |
+| `Ctrl+N` (in `/model` picker) | Toggle selected model as favorite |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` (in `/model` picker) | Step through models (`model_switch_next` / `model_switch_prev`) |
+| `Alt+N` | Open the Project Activity Dashboard (`/activity`) |
+| `Ctrl+P` | Toggle auto-poke continuation for open todos |
+| `Alt+X` | Show or dismiss the todo list card in chat |
+| `Alt+R` | Open interactive file-changes review overlay (`/changes`) |
+| `Alt+G` | Show recent project git commits |
+| `[` / `]` (diagram focused), `+` / `-` | Zoom / resize inline Mermaid diagrams in the side panel |
+| `Ctrl+Space` | Start voice input (`/voice`) |
 
-`Shift+Tab` is **model favorites**, not permission modes. v3 asks for no tool
-permissions during a normal turn; see
-[Permissions & safety](./23-permissions-and-plan-mode.md).
+---
 
-## Side panel, diagrams and diffs
+## Side panel & diffs
 
-| Key | Action |
-|-----|--------|
-| `Ctrl+1`..`Ctrl+4` | Resize the side panel to 25/50/75/100% |
-| `Ctrl+H` / `Ctrl+L` | Focus chat / diagram / diffs |
-| `Ctrl+Left` / `Ctrl+Right` | Cycle diagrams when the diagram pane is focused |
-| `h` `j` `k` `l` or arrows | Pan a focused diagram |
-| `[` / `]` | Zoom a diagram |
-| `+` / `-` | Resize the diagram pane |
-| `Alt+G` | Show the project's git commit log |
+Run `/btw <question>`, `/observe`, or `/splitview` to open the side panel,
+navigate panes with `Alt+H/J/K/L`, and toggle diff layouts with
+`/diff [off|inline|full|file]`.
 
-## Images and voice
-
-Paste an image with `Ctrl+V`; it attaches to the next prompt and the model sees
-it if it is vision-capable. `Alt+Shift+I` shows or hides inline images.
-
-`Ctrl+Space` starts voice input when a voice backend is configured (`/voice`).
-`/dictate` runs the external dictation command from `[dictation]`; the global
-key for that is whatever you set in `[dictation] key`.
-
-## Terminals
-
-Rayu renders best in a truecolor terminal with the Kitty keyboard protocol:
-Ghostty, Kitty, WezTerm, iTerm2, Alacritty, and recent Windows Terminal. Inside
-tmux, set `default-terminal "tmux-256color"` and enable RGB or the theme will
-look wrong and rows may drift.
+## Next
 
 Next: [Permissions & safety →](./23-permissions-and-plan-mode.md)

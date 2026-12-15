@@ -164,14 +164,14 @@ const vscode: VscodeProduct = {
     "The same agent inside Visual Studio Code: editor tabs, session history, an editor-native diff view, and every slash command the CLI has. It signs in separately from the CLI.",
   oneLiner: "The same agent inside your editor.",
   shortLabel: "VS Code · extension",
-  platforms: "VS Code 1.85+ · macOS · Linux · Windows",
+  platforms: "VS Code 1.106+ · macOS · Linux · Windows",
   icon: "code",
   osDependent: false,
   protocolUrl: "vscode:extension/RayuCode.rayucode",
   marketplaceUrl:
     "https://marketplace.visualstudio.com/items?itemName=RayuCode.rayucode",
   installCommand: "code --install-extension RayuCode.rayucode",
-  requirement: "VS Code 1.85+",
+  requirement: "VS Code 1.106+",
   docsPath: "/docs/17-vscode-extension",
 };
 

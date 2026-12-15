@@ -84,3 +84,39 @@ export function extractHeadings(markdown: string): Heading[] {
   }
   return out
 }
+
+/**
+ * Rewrites markdown file hrefs into web docs routes while preserving query
+ * strings and `#fragment` anchors:
+ *   ./01-installation.md#install -> /docs/01-installation#install
+ *   ./README.md                  -> /docs
+ *   ./CHANGELOG.md               -> /changelog
+ */
+export function resolveDocHref(href: string | undefined): string | undefined {
+  if (!href) return href
+  if (href.startsWith('#') || href.startsWith('//') || /^[a-z][a-z0-9+.-]*:/i.test(href)) {
+    return href
+  }
+  const match = /^([^?#]*)(\?[^#]*)?(#.*)?$/.exec(href)
+  if (!match) return href
+  const [, rawPath, query = '', hash = ''] = match
+  if (!rawPath || !/\.md$/i.test(rawPath)) return href
+
+  const normalized = rawPath
+    .replace(/^\/docs\//i, '')
+    .replace(/^(?:\.\.?\/)+/, '')
+    .replace(/\.md$/i, '')
+
+  if (!normalized) return href
+  if (/^readme$/i.test(normalized)) return `/docs${query}${hash}`
+  if (/^changelog$/i.test(normalized)) return `/changelog${query}${hash}`
+  return `/docs/${normalized}${query}${hash}`
+}
+
+/** Maps relative doc image paths (e.g. `./images/foo.png`) onto `/docs/...`. */
+export function resolveDocImageSrc(src: string | undefined): string | undefined {
+  if (!src) return undefined
+  if (src.startsWith('/') || /^(?:https?:|data:|blob:)/i.test(src)) return src
+  const clean = src.replace(/^(?:\.\.?\/)+/, '')
+  return clean ? `/docs/${clean}` : undefined
+}

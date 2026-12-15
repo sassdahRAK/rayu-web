@@ -23,9 +23,9 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: 'https://rayucode.com',
     siteName: 'Rayu',
-    title: 'Rayu - Agentic AI Coding Agent | Multi-Provider CLI Tool',
+    title: 'RayuCode - Native AI Coding Agent for CLI, Desktop & VS Code',
     description:
-      'Rayu is a multi-provider Agentic AI coding agent. Connect any LLM, use 600+ MCP tools, and ship faster with autonomous agents that write, test, and deploy your code.',
+      'RayuCode is a high-performance AI coding agent for your terminal, desktop app, and VS Code. Assign models per job, run subagent swarms, and connect MCP servers on one credit balance.',
     images: [
       {
         url: '/og-image.png',
@@ -39,9 +39,9 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     site: '@rayucode',
     creator: '@rayucode',
-    title: 'Rayu - Agentic AI Coding Agent | Multi-Provider CLI Tool',
+    title: 'RayuCode - Native AI Coding Agent for CLI, Desktop & VS Code',
     description:
-      'Rayu is a multi-provider Agentic AI coding agent. Connect any LLM, use 600+ MCP tools, and ship faster with autonomous agents.',
+      'RayuCode is a high-performance AI coding agent for your terminal, desktop app, and VS Code. Assign models per job, run subagent swarms, and connect MCP servers.',
     images: ['/og-image.png'],
   },
   alternates: {

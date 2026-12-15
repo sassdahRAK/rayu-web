@@ -1,145 +1,122 @@
 # 4. Models
 
-RayuCode v3 reads its model catalog **live** from the provider. With a Rayu
-credential, that catalog is whatever your account or key may use: labels,
-descriptions, context windows, thinking support and vision support all come from
-the server, so a new model appears without updating `rayu`.
+Rayu discovers available hosted models dynamically from your account's live
+catalog so new releases and capability updates appear immediately without a CLI
+update.
 
-The authoritative list for your account is in the picker and at
-<https://rayucode.com/models>. Model ids and availability change; treat any id in
-these docs as an example.
+---
 
 ## Choosing a model
 
-In a session, type:
+Inside an interactive session:
 
 ```text
-/model
+/model                           # open the interactive model picker (searchable)
+/model deepseek-v4.1-flash-cloud # switch immediately by exact model id
+/refresh-model-list              # bypass the catalog cache and fetch new models
 ```
 
-The picker:
+Inside the `/model` picker:
 
-- filters by typing, matching the model id,
-- moves with `↑` / `↓`, selects with `Enter`, closes with `Esc`,
-- shows the context window and capability badges for each entry.
+- Press `Ctrl+O` to set the selected model as your default.
+- Press `Ctrl+N` to toggle a model as a favorite (favorites pin to the top).
+- Press `Ctrl+Tab` / `Ctrl+Shift+Tab` (configurable via `[keybindings]`) to cycle models.
 
-`Ctrl+N` toggles a favorite, `Ctrl+O` sets the session default, and `Shift+Tab`
-cycles favorites without opening the picker.
+> **Note on `Shift+Tab`:** In the TUI, `Shift+Tab` cycles **permission modes**
+> (`Full Manage → Plan → Ask → Auto-edit → Orchestrator`), not models.
 
-Set a model without the picker:
-
-```text
-/model deepseek-v4.1-flash-cloud
-```
-
-or at launch:
+From the command line:
 
 ```bash
 rayu --model deepseek-v4.1-flash-cloud
-rayu model list                # every id you can pass to --model
-rayu model list --json
+rayu model list                # every model id you can pass to --model
+rayu model list --json         # machine-readable catalog output
 rayu model list --verbose      # include the provider selection summary
 ```
 
-Your choice persists across sessions and is written to `[provider]` in
-`~/.rayu/config.toml`.
+In **RayuCode Desktop** and **VS Code**, pick any discovered model directly from
+the Composer's model dropdown; selection and per-role defaults sync cleanly with
+the engine.
+
+---
 
 ## Model ids vs labels
 
-Use the **id** anywhere Rayu takes a model: `--model`, `/model`, the `"model"`
-field of a Rayu API request, and `[provider] default_model`. The label in the
-picker is display only.
+Pickers show human-friendly labels (such as `DeepSeek V4.1 Flash` or `Grok 4.7`),
+while CLI flags, `config.toml`, and API calls take the exact `id` reported by
+`rayu model list` or `GET /v1/models`:
 
-Example ids from a real catalog (yours may differ):
+| Model id | Typical strengths |
+|---|---|
+| `deepseek-v4.1-flash-cloud` | Fast everyday coding, 1M context, thinking |
+| `deepseek-v4.1-flash-1017-cloud` | Pinned snapshot of the same family |
+| `deepseek-v4-pro` | Deeper reasoning for architecture and tough bugs |
+| `us.anthropic.claude-sonnet-4-6` | Balanced speed and coding precision |
+| `us.anthropic.claude-opus-4-6` | Heavy architectural planning and synthesis |
+| `grok-4.7` | High-throughput thinking and synthesis |
+| `longcat-2.5` | Extra-long context and large codebase passes |
 
-| Id | Notes |
-|----|-------|
-| `deepseek-v4.1-flash-cloud` | fast, 1M context, thinking |
-| `deepseek-v4.1-flash-1017-cloud` | pinned build of the same family |
-| `longcat-2.5` | long context |
-| `kimi-k3.1-pro` | code-oriented |
-| `glm-5.3-flash-cloud` | thinking |
-| `claude-sonnet-5.5` | thinking, vision |
-| `claude-opus-5.5` | strongest Claude route |
-| `claude-haiku-5.5` | fastest Claude route |
-| `gpt-6-astra` | thinking, vision |
-| `grok-4.7` | thinking |
-| `minimax-m3.1-flash-cloud` | thinking |
-| `qwen4-max-preview` | long context |
+Short aliases like `sonnet` or `opus` are not accepted on raw `--model` flags or
+[API calls](./15-api-keys.md); always pass an `id` from `rayu model list`.
 
-Aliases like `sonnet`, `opus` and `haiku` resolve to the Claude routes when the
-catalog carries them.
+---
 
 ## Reasoning effort
 
-Reasoning-capable models expose an effort level. Higher effort spends more
-reasoning tokens; it is not free.
+For models that support adjustable reasoning effort (such as `low`, `medium`,
+`high`, or `max`), control how hard the model thinks before answering:
 
 ```text
-/effort none
-/effort minimal
-/effort low
-/effort medium
-/effort high
-/effort xhigh
-/effort max
-/effort swarm
+/effort               # cycle or pick the current effort level
+/effort high          # raise reasoning depth for complex debugging
+/effort low           # minimize latency on quick edits
 ```
 
-`swarm` runs the turn in swarm mode (see
-[Subagents & the swarm](./28-subagents-and-orchestrator.md)). The current level
-is shown in `/info`, and `Alt+Left` / `Alt+Right` cycles it.
+Higher effort uses more output/thinking tokens per turn and increases quality on
+hard planning or multi-file refactors. You can also set the default per surface
+or in `~/.rayu/config.toml` (`effort` / `thinking`).
 
-Fast mode is separate: `/fast` toggles a provider priority tier when the model
-and account support one.
+---
 
-## Context windows
+## Context windows and compaction
 
-`/context` prints the session's assembled system prompt sections, the effective
-tool list, the active messages, and how much of the context window is used.
-`/compact` summarizes older messages to free room; `/clear` starts a new
-conversation.
+Each catalog entry declares its supported context window (for example 200K or 1M
+tokens). When an interactive conversation approaches the compaction threshold,
+Rayu automatically summarizes earlier turns so work continues seamlessly, or you
+can manage it explicitly with `/compact`, `/compact mode semantic`, and `/context`.
+See [Sessions & checkpoints](./24-sessions-and-checkpoints.md).
 
-The header shows a live context meter. When it approaches the model's limit,
-Rayu compacts automatically according to `[compaction]`.
+---
 
 ## Vision and file attachments
 
-Paste an image into the prompt, or reference one, and any vision-capable model
-sees it. The picker marks which models accept images. Sending an image to a
-text-only model fails with a clear error.
+Models marked with vision support accept images pasted directly from your
+clipboard (`Ctrl+V` / `Alt+V` in TUI, drag-and-drop or paste in Desktop/VS Code)
+or attached via `@path/to/image.png`. Use `@file` anywhere in a prompt to attach
+source files with autocomplete.
 
-Images that tools return (screenshots, rendered diagrams, PDFs) also render
-inline in the transcript.
+---
 
 ## Per-role models
 
-Rayu uses more than one model: the main conversation, spawned swarm workers,
-the automatic reviewer, the automatic judge, and memory extraction.
-
-```text
-/agents
-```
-
-`/agents` shows the configured roles and lets you set a model per role. Global
-defaults live in `config.toml`:
+You do not have to run your fastest or most expensive model for every background
+job. Configure separate model defaults for swarm workers, subagents, review,
+judging, auto-memory, and ambient cycles in `~/.rayu/config.toml` or via
+`/agents` and `/subagent-model`:
 
 ```toml
 [agents]
-swarm_model = "deepseek-v4.1-flash-cloud"   # spawned workers
-swarm_effort = "low"
+swarm_model = "deepseek-v4.1-flash-cloud"  # spawned workers ("" or "inherit" matches parent)
+subagent_model = "deepseek-v4.1-flash-cloud"
+review_model = ""
+judge_model = ""
 memory_model = "deepseek-v4.1-flash-cloud"
-autoselect = true                            # or false to always inherit
-
-[autoreview]
-enabled = false
-
-[autojudge]
-enabled = false
+ambient_model = ""
+autoselect = true                            # choose per-role defaults from catalog
 ```
 
-`/subagent-model` shows or changes the worker policy for this session, and
-`/autoreview` / `/autojudge` toggle the end-of-turn review and judge passes.
+See [Subagents & the swarm](./28-subagents-and-orchestrator.md) for role tuning
+and worker allowlists.
 
 ## Next
 

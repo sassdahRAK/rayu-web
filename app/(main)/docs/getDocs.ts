@@ -1,5 +1,6 @@
 import fs from 'fs'
 import path from 'path'
+import { parseNavManifest, type NavGroup } from './docsNav'
 
 export interface DocItem {
   slug: string     // e.g. "01-installation"
@@ -7,20 +8,35 @@ export interface DocItem {
   title: string    // e.g. "Installation"
 }
 
-export function getDocs(): DocItem[] {
-  const docsDir = path.join(process.cwd(), 'public/docs')
-  let filenames: string[] = []
+const LOCAL_DOCS_FALLBACK = '../RayuCode-Docs'
 
-  if (fs.existsSync(docsDir)) {
-    filenames = fs.readdirSync(docsDir)
-  } else {
-    // Fallback during dev if the copy task hasn't run yet. Docs live at the repo
-    // root (documentations/), which is also what scripts/copy-docs.js reads.
-    const fallbackDir = path.join(process.cwd(), '../documentations')
-    if (fs.existsSync(fallbackDir)) {
-      filenames = fs.readdirSync(fallbackDir)
-    }
+function resolveDocsDir(): string | null {
+  const primary = path.join(process.cwd(), 'public/docs')
+  if (fs.existsSync(primary)) return primary
+  const fallback = path.join(process.cwd(), LOCAL_DOCS_FALLBACK)
+  return fs.existsSync(fallback) ? fallback : null
+}
+
+/**
+ * Optional sidebar manifest synced from `RayuCode-Docs/docs.json`.
+ * Falls back to the built-in `GROUPS` in `docsNav.ts` when absent or invalid.
+ */
+export function getDocsNavManifest(): NavGroup[] | undefined {
+  const dir = resolveDocsDir()
+  if (!dir) return undefined
+  const manifestPath = path.join(dir, 'docs.json')
+  if (!fs.existsSync(manifestPath)) return undefined
+  try {
+    const raw: unknown = JSON.parse(fs.readFileSync(manifestPath, 'utf-8'))
+    return parseNavManifest(raw)
+  } catch {
+    return undefined
   }
+}
+
+export function getDocs(): DocItem[] {
+  const dir = resolveDocsDir()
+  const filenames = dir ? fs.readdirSync(dir) : []
 
   return filenames
     .filter(file => file.endsWith('.md') && file !== 'README.md' && file !== 'CHANGELOG.md')
@@ -35,6 +51,7 @@ export function getDocs(): DocItem[] {
         .map(word => {
           if (word.toUpperCase() === 'MCP') return 'MCP'
           if (word.toUpperCase() === 'CLI') return 'CLI'
+          if (word.toUpperCase() === 'SSH') return 'SSH'
           if (word.toUpperCase() === 'VSCODE') return 'VS Code'
           if (word.toUpperCase() === 'API') return 'API'
           return word.charAt(0).toUpperCase() + word.slice(1)
@@ -50,6 +67,10 @@ export function getDocs(): DocItem[] {
 }
 
 export function getDocContent(slug: string): string {
+  if (!slug || /[\\/]/.test(slug)) {
+    return '# Document Not Found\nThe requested documentation could not be loaded.'
+  }
+
   const docsDir = path.join(process.cwd(), 'public/docs')
   const filePath = path.join(docsDir, `${slug}.md`)
 
@@ -57,8 +78,8 @@ export function getDocContent(slug: string): string {
     return fs.readFileSync(filePath, 'utf-8')
   }
 
-  // Fallback to source dir
-  const fallbackDir = path.join(process.cwd(), '../rayu/documentations')
+  // Fallback to sibling RayuCode-Docs checkout if sync hasn't populated public/docs yet.
+  const fallbackDir = path.join(process.cwd(), LOCAL_DOCS_FALLBACK)
   const fallbackPath = path.join(fallbackDir, `${slug}.md`)
 
   if (fs.existsSync(fallbackPath)) {

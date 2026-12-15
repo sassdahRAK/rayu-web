@@ -4,9 +4,10 @@ This page is for **your own code** calling Rayu-hosted models with a Rayu API
 key. One key works across every model your plan allows — you choose the model
 on each request.
 
-If you are looking for how to connect an external provider's key (Anthropic,
-OpenAI, Google, etc.) to the Rayu CLI, see [Providers](./03-providers.md). That
-is a different credential and is not covered here.
+If you are signing in with a Rayu account for interactive coding in the CLI,
+Desktop app, or VS Code extension rather than calling the gateway from your own
+code, see [Providers](./03-providers.md). That uses OAuth session credentials and
+is separate from API keys.
 
 ## Call Rayu from your own code
 

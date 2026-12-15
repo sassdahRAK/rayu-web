@@ -21,14 +21,14 @@ function docMtime(slug: string): Date {
   const docsDir = path.join(process.cwd(), 'public/docs')
   return fileMtime(
     path.join(docsDir, `${slug}.md`),
-    fileMtime(path.join(process.cwd(), '../rayu/documentations', `${slug}.md`)),
+    fileMtime(path.join(process.cwd(), '../RayuCode-Docs', `${slug}.md`)),
   )
 }
 
 function changelogMtime(): Date {
   return fileMtime(
     path.join(process.cwd(), 'public/docs/CHANGELOG.md'),
-    fileMtime(path.join(process.cwd(), '../rayu/CHANGELOG.md')),
+    fileMtime(path.join(process.cwd(), '../RayuCode-Docs/CHANGELOG.md')),
   )
 }
 

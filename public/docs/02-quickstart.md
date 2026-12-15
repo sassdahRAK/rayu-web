@@ -1,157 +1,129 @@
 # 2. Quickstart
 
-The fastest path is a Rayu account: sign in once and Rayu's hosted models are
-ready to use — no provider keys, no per-provider setup.
+You have `rayu` installed. This page takes you from zero to your first solved
+task in about two minutes — whether you start in the **terminal (CLI/TUI)**,
+**[RayuCode Desktop](./08-desktop-app.md)**, or the **[VS Code extension](./17-vscode-extension.md)**.
 
-## 1. Install and start
+---
+
+## 1. Sign in
+
+Start `rayu` inside any project folder:
 
 ```bash
+cd ~/projects/my-app
 rayu
 ```
 
-(Not installed yet? See [Installation](./01-installation.md).)
+On first launch, Rayu walks you through signing in with your Rayu account
+(OAuth in your browser) or pasting a `RAYU_API_KEY` (`rayu_sk_live_…`).
 
-The first launch walks you through two short steps: pick a terminal theme, then
-choose how to authenticate.
-
-## 2. Sign in
-
-RayuCode asks you to choose a Rayu credential:
-
-1. **Sign in with Rayu account** — opens your browser (recommended)
-2. **Enter Rayu API key** — paste a key from
-   `rayucode.com/dashboard/api-keys`
-
-Choose the first one. Rayu opens your browser, you approve, and the terminal
-finishes on its own.
-
-You can do the same thing from the shell at any time:
+You can also sign in directly from the shell:
 
 ```bash
-rayu login --provider rayu
+rayu login               # opens browser sign-in
+rayu login --no-browser  # prints QR code / URL for SSH or headless boxes
+rayu account status      # check your signed-in account, plan, and credits
 ```
 
-What just happened:
-
-- Your session is stored on your machine in `~/.rayu/rayu-auth.json` and is
-  refreshed automatically. Sign out with `/logout`.
-- If a browser cannot open (SSH, WSL, containers), Rayu prints the sign-in URL
-  for you to copy, or you can run `rayu login --provider rayu --no-browser` to
-  get a QR code for another device.
-- The Rayu hosted provider is activated automatically, so its models show up in
-  `/model` with no further setup. See
-  [Subscription plans](./18-subscription-plans.md).
-
-For headless or CI use, skip the browser entirely:
+If you prefer an API key (`Pro`, `Plus`, `Max`, or team plans with API access):
 
 ```bash
-export RAYU_API_KEY=rayu_sk_live_...
-rayu run "Say hello from rayu"
+export RAYU_API_KEY="rayu_sk_live_your_key_here"
 ```
 
-A Rayu API key and a Rayu account session are two ways to present the same
-credential; you do not need both.
+---
 
-## 3. Pick a model
+## 2. Ask your first question
+
+Type directly into the prompt bar at the bottom of the screen and press `Enter`:
 
 ```text
-/model
+Explain how authentication works in this repo. Give me file paths.
 ```
 
-The picker lists every model your plan allows, read live from Rayu's catalog.
-Type to filter, `↑`/`↓` to move, `Enter` to choose, `Esc` to cancel. Your choice
-appears in the status line and persists across sessions.
+Rayu explores the workspace using its built-in tools (`read`, `glob`, `grep`,
+`agentgrep`, `bash`), streams its thinking and answer, and tracks file diffs and
+token/credit totals cleanly.
 
-You can also pick directly:
+---
+
+## 3. Useful everyday workflows
+
+Reference specific files or symbols with `@` (autocomplete triggers as you type):
 
 ```text
-/model deepseek-v4.1-flash-cloud
+@src/auth/session.rs check if expired refresh tokens can race
 ```
 
-or at launch:
-
-```bash
-rayu --model deepseek-v4.1-flash-cloud
-```
-
-The catalog is live, so a newly added or renamed model appears without updating
-`rayu`. See [Models](./04-models.md).
-
-## 4. Ask for your first task
+Run a quick shell check inline without starting an agent turn using `!`:
 
 ```text
-> explain what this project does and list its main modules
+!git status --short
 ```
 
-Rayu streams its answer, reads files, and edits them with visible diffs. Use:
+Ask a quick side question without interrupting or cluttering your main thread:
 
-| Key | Action |
-|-----|--------|
-| `Enter` | Send the prompt |
-| `Shift+Enter` or `\` then `Enter` | Insert a newline |
-| `Esc` | Stop the current turn (the partial answer is kept) |
-| `Ctrl+C` twice | Exit |
-| `Shift+Tab` | Cycle your favorite models |
-| `Ctrl+Tab` | Toggle queue mode (send without interrupting) |
+```text
+/btw what does the retry helper return on 429?
+```
 
-Type `/` to open the command menu and `/help` to see every command and key.
+Let Rayu plan before making changes — press `Shift+Tab` in the TUI to cycle
+permission modes (`Full Manage → Plan → Ask → Auto-edit → Orchestrator`), or use
+`/plan`:
 
-## 5. Useful first commands
+```text
+/plan split the config parser into validation and loading modules
+```
 
-| Command | Action |
-|---------|--------|
-| `/model` | Search and switch models |
-| `/effort <level>` | Set reasoning effort (`low`, `medium`, `high`, `max`, …) |
-| `/usage` | Credits and plan usage for connected providers |
-| `/account` | Open the account picker; `/account rayu status` shows plan and credits |
-| `/context` | Show the full context snapshot for this session |
-| `/compact` | Summarize older messages to free context |
-| `/clear` | Start a fresh conversation |
-| `/resume` | Browse and resume earlier sessions |
-| `/quit` | Exit |
+---
 
-## 6. Resume and branch
+## 4. Keys you will actually use
 
-- `rayu --resume` with no ID opens the session picker.
-- `rayu --resume <id>` resumes a specific session.
-- `/resume` does the same from inside a session.
-- `/fork` opens the current conversation in a new window, leaving this one
-  untouched.
+| Key (TUI) | Action |
+|---|---|
+| `Enter` | Send prompt |
+| `Shift+Enter` or `Alt+Enter` | Insert newline (run `/terminal-setup` if `Shift+Enter` sends instead of breaking a line) |
+| `Shift+Tab` | Cycle permission mode (`Full Manage / Plan / Ask / Auto-edit / Orchestrator`) |
+| `Ctrl+Tab` / `Ctrl+T` | Toggle queue vs steer mode while a turn is running |
+| `Alt+N` | Open the Project Activity Dashboard (`/activity`) for background tasks & swarm workers |
+| `Alt+R` | Review pending file changes (`/changes`) |
+| `Esc` | Cancel an active turn, or rewind conversation history on an empty prompt |
+| `Ctrl+C` (twice) / `Ctrl+D` | Quit the TUI (live background sessions stay in the daemon) |
 
-Sessions are stored per project under `~/.rayu/sessions`. See
-[Sessions & checkpoints](./24-sessions-and-checkpoints.md).
+See [Keyboard & input](./22-keyboard-and-input.md) for the full TUI keymap,
+[RayuCode Desktop](./08-desktop-app.md) for Desktop shortcuts, and
+[VS Code extension](./17-vscode-extension.md) for IDE shortcuts.
 
-## 7. Run one prompt from a script
+---
 
-Non-interactive use is a subcommand in v3, not a flag:
+## 5. Run one-shot tasks from scripts
+
+Skip the interactive UI whenever you want a single command or JSON output:
 
 ```bash
-rayu run "write a one-line summary of package.json"
-rayu run --json "list the top-level modules" | jq -r '.text'
+rayu run "summarize the last 5 commits"
+rayu run --json "list all TODO comments in src/"
 ```
 
-`rayu run` signs in with the same credential as the interactive UI, prints the
-answer, and exits with `0` on success. See
-[Headless & CI](./30-headless-and-ci.md) for the JSON and NDJSON event shapes.
+See [Headless & CI](./30-headless-and-ci.md) for `rayu run --ndjson`, CI scripts,
+and GitHub Actions workflows.
 
-## In VS Code instead?
+---
 
-**RayuCode** is the same engine inside VS Code. Sign-in is **per surface**: the
-extension keeps its own auth profile, so signing into the terminal does not sign
-you into the editor, or the other way round. Sessions, settings, skills and
-project instructions in `~/.rayu` are shared. See
-[VS Code extension](./17-vscode-extension.md).
+## 6. Use Desktop or VS Code with the same engine
 
-## Which providers does this build support?
+All three official products connect to the **same shared `rayu` daemon** on your
+machine while storing independent Rayu sign-in sessions per product:
 
-Public RayuCode v3 builds are **Rayu-only**: the only provider is Rayu, reached
-with an account session or a Rayu API key. Everything in this documentation is
-written for that build.
+- **CLI/TUI:** `~/.rayu/rayu-auth.json`
+- **Desktop App:** `~/.rayu/auth/desktop.json` ([Desktop guide](./08-desktop-app.md))
+- **VS Code Extension (`RayuCode.rayucode`):** `~/.rayu/auth/vscode.json` ([VS Code guide](./17-vscode-extension.md))
 
-Sources built with `ENABLE_OTHER_PROVIDER=true` additionally accept
-Anthropic, OpenAI, Google, DeepSeek and other provider keys through
-`rayu login <provider>`, and the extra commands appear in `/help`. If a command
-in the provider docs is missing, your binary was built Rayu-only. See
-[Providers](./03-providers.md).
+Your saved sessions (`~/.rayu/sessions/`), MCP servers (`~/.rayu/mcp.json`),
+skills (`~/.rayu/skills/`), and settings (`~/.rayu/config.toml`) are shared
+across all three surfaces automatically.
+
+## Next
 
 Next: [Providers →](./03-providers.md)
