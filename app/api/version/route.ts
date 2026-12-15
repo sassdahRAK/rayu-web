@@ -4,7 +4,7 @@ import { getLatestChangelogVersion } from '@/lib/version'
 export const dynamic = 'force-dynamic'
 
 export async function GET(): Promise<Response> {
-  const version = getLatestChangelogVersion()
+  const version = await getLatestChangelogVersion()
   return NextResponse.json(
     { version },
     {

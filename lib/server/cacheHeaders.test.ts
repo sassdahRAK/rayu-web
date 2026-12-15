@@ -28,6 +28,7 @@ describe('Cache-Control policy', () => {
         '/plans',
         '/docs',
         '/docs/01-installation',
+        '/api/docs-search',
         '/models',
         '/models/claude-haiku-5.5',
         '/about',

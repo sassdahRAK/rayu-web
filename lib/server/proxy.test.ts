@@ -89,6 +89,7 @@ describe('public marketing pages skip NextAuth', () => {
     '/refund-policy',
     '/docs',
     '/docs/01-installation',
+    '/api/docs-search',
     '/models',
     '/models/claude-sonnet-4-5',
     '/chatbot',

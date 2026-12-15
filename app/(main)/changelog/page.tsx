@@ -1,26 +1,15 @@
 import React from 'react'
-import fs from 'fs'
-import path from 'path'
 import Glyph from '../_home/Glyph'
 import DocsRenderer from '../docs/DocsRenderer'
 import s from '../docs/docs.module.css'
+import { getChangelogMarkdown } from '@/lib/docsSource'
 
-export default function ChangelogPage() {
-  let content = ''
-  const docsDir = path.join(process.cwd(), 'public/docs')
-  const filePath = path.join(docsDir, 'CHANGELOG.md')
+export const revalidate = 300
 
-  if (fs.existsSync(filePath)) {
-    content = fs.readFileSync(filePath, 'utf-8')
-  } else {
-    // Fallback to sibling RayuCode-Docs checkout if sync hasn't populated public/docs yet
-    const srcChangelog = path.join(process.cwd(), '../RayuCode-Docs/CHANGELOG.md')
-    if (fs.existsSync(srcChangelog)) {
-      content = fs.readFileSync(srcChangelog, 'utf-8')
-    } else {
-      content = '# Changelog Not Found\nThe changelog file could not be loaded.'
-    }
-  }
+export default async function ChangelogPage() {
+  const content =
+    (await getChangelogMarkdown()) ??
+    '# Changelog Unavailable\nThe changelog could not be loaded from GitHub right now. Please try again in a moment.'
 
   return (
     <main className={s.single}>

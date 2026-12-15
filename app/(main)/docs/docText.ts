@@ -113,10 +113,36 @@ export function resolveDocHref(href: string | undefined): string | undefined {
   return `/docs/${normalized}${query}${hash}`
 }
 
-/** Maps relative doc image paths (e.g. `./images/foo.png`) onto `/docs/...`. */
+const DEFAULT_DOCS_REPO = 'Rayu-Code/RayuCode-Docs'
+const DEFAULT_DOCS_REF = 'main'
+
+/** Strips markdown syntax into normalized single-line plain text for cards and search snippets. */
+export function plainDocText(markdown: string): string {
+  return markdown
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[`*_>#|~-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Extracts the leading intro paragraph before the first H2+ heading, matching DocsPage cards and search index entries. */
+export function extractDocIntro(markdown: string, maxChars = 160): string {
+  const lines = markdown.split('\n')
+  const firstHead = extractHeadings(markdown).find((h) => h.depth >= 2)
+  return plainDocText(lines.slice(1, firstHead ? firstHead.line - 1 : 20).join(' ')).slice(0, maxChars)
+}
+
+/** Maps relative doc image paths (e.g. `./images/foo.png`) onto raw GitHub URLs in `RayuCode-Docs`. */
 export function resolveDocImageSrc(src: string | undefined): string | undefined {
   if (!src) return undefined
   if (src.startsWith('/') || /^(?:https?:|data:|blob:)/i.test(src)) return src
   const clean = src.replace(/^(?:\.\.?\/)+/, '')
-  return clean ? `/docs/${clean}` : undefined
+  if (!clean) return undefined
+  const repo = process.env.NEXT_PUBLIC_RAYU_DOCS_REPO?.trim() || DEFAULT_DOCS_REPO
+  const ref = (process.env.NEXT_PUBLIC_RAYU_DOCS_REF?.trim() || DEFAULT_DOCS_REF)
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/')
+  return `https://raw.githubusercontent.com/${repo}/${ref}/${clean}`
 }

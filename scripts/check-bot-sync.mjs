@@ -29,10 +29,9 @@ const SKIP_LABEL = 'bot:skip'
 /**
  * Paths whose change can invalidate the bot's answers.
  *
- * `public/docs/**` is deliberately NOT here: those files are the retrieval
- * corpus itself, so editing them already updates the bot. The gate exists for
- * the sources that feed the corpus/prompt indirectly (terms, pricing/model
- * wiring, public config).
+ * The canonical docs corpus lives in `Rayu-Code/RayuCode-Docs`. This gate exists
+ * for the sources in `rayu-web` that feed the prompt or policy drift checks
+ * (terms, pricing/model wiring, public config).
  */
 const BOT_RELEVANT = [
   { re: /^app\/\(main\)\/terms\//, why: 'terms page' },
@@ -43,10 +42,10 @@ const BOT_RELEVANT = [
 ]
 
 /**
- * A change here counts as the companion bot update: either the prompt/facts/
- * tests, or the policy page that lives in the corpus.
+ * A change here counts as the companion bot update: prompt/facts/tests under
+ * `lib/supportBot/`.
  */
-const COMPANION_RE = /^(lib\/supportBot\/|public\/docs\/21-policies\.md$)/
+const COMPANION_RE = /^lib\/supportBot\//
 
 function fail(message) {
   console.error(`::error::${message}`)

@@ -2,18 +2,17 @@
  * Docs retrieval for the support bot.
  *
  * Plain TypeScript (no React / no Next imports) so it runs under jest's node
- * environment. The corpus is `public/docs`, which `output: 'standalone'` copies
- * next to `server.js` (see `app/install/route.ts`), so `process.cwd()` is the
- * right base in both `next start` and the Docker image.
+ * environment. The corpus comes from GitHub (`Rayu-Code/RayuCode-Docs`) via
+ * `lib/docsSource.ts`, keeping runtime and build synced without duplicating
+ * markdown inside `public/docs/`.
  *
  * Chunking mirrors the docs site: ATX headings outside code fences become
  * section anchors using the same slugify + `-1`/`-2` de-duplication rules as
  * `app/(main)/docs/DocsLayout.tsx`.
  */
 
-import fs from 'node:fs'
-import path from 'node:path'
-import { docTitle, parseNavManifest, type NavGroup } from '@/app/(main)/docs/docsNav'
+import { docTitle, type NavGroup } from '@/app/(main)/docs/docsNav'
+import { getDocsSnapshot, type DocsSnapshot } from '@/lib/docsSource'
 
 export interface RetrievedChunk {
   slug: string
@@ -25,8 +24,6 @@ export interface RetrievedChunk {
   score: number
 }
 
-const DOCS_DIR = path.join(process.cwd(), 'public', 'docs')
-const EXCLUDED_FILES = new Set(['README.md', 'CHANGELOG.md'])
 const MAX_SECTION_CHARS = 1800
 const MAX_TOTAL_CHARS = 6000
 const DEFAULT_LIMIT = 5
@@ -173,17 +170,6 @@ interface Section {
   bodyTokens: string[]
 }
 
-function loadManifest(): NavGroup[] | undefined {
-  const manifestPath = path.join(DOCS_DIR, 'docs.json')
-  try {
-    if (!fs.existsSync(manifestPath)) return undefined
-    const raw: unknown = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
-    return parseNavManifest(raw)
-  } catch {
-    return undefined
-  }
-}
-
 function parseDoc(slug: string, markdown: string, manifest?: NavGroup[]): Section[] {
   const lines = markdown.split(/\r?\n/)
   const h1 = /^#\s+(.+)$/m.exec(markdown)?.[1]?.trim()
@@ -227,39 +213,41 @@ function parseDoc(slug: string, markdown: string, manifest?: NavGroup[]): Sectio
   return sections
 }
 
-function loadCorpus(): Section[] {
-  let files: string[]
-  try {
-    files = fs.readdirSync(DOCS_DIR)
-  } catch (error) {
-    // Missing corpus (e.g. a dev checkout that never ran `predev`) must not
-    // break the route: log once and serve an empty corpus.
-    console.error('[supportBot] docs directory unavailable:', DOCS_DIR, error)
-    return []
-  }
-
-  const manifest = loadManifest()
-  const sections: Section[] = []
-  for (const file of files.sort()) {
-    if (!file.endsWith('.md') || EXCLUDED_FILES.has(file)) continue
-    const slug = file.replace(/\.md$/, '')
-    try {
-      const parsed = parseDoc(slug, fs.readFileSync(path.join(DOCS_DIR, file), 'utf8'), manifest)
-      sections.push(...parsed)
-      if (parsed.length) {
-        // Whole-document tokens: a doc that discusses the query across many
-        // sections is a stronger match than one passing mention.
-        DOC_TOKENS.set(slug, tokenize(`${parsed[0].title}\n${parsed.map((s) => s.text).join('\n')}`))
-      }
-    } catch (error) {
-      console.error(`[supportBot] could not read ${file}`, error)
-    }
-  }
-  return sections
+interface CorpusIndex {
+  snapshot: DocsSnapshot
+  sections: Section[]
+  docTokens: Map<string, string[]>
 }
 
-const DOC_TOKENS = new Map<string, string[]>()
-const CORPUS = loadCorpus()
+let cachedCorpus: CorpusIndex | null = null
+
+async function ensureCorpus(): Promise<{ sections: Section[]; docTokens: Map<string, string[]> }> {
+  const snapshot = await getDocsSnapshot()
+  if (!snapshot) {
+    return { sections: [], docTokens: new Map() }
+  }
+  if (cachedCorpus && cachedCorpus.snapshot === snapshot) {
+    return cachedCorpus
+  }
+
+  const sections: Section[] = []
+  const docTokens = new Map<string, string[]>()
+  const slugs = Array.from(snapshot.files.keys()).sort((a, b) => a.localeCompare(b))
+  for (const slug of slugs) {
+    const md = snapshot.files.get(slug)
+    if (!md) continue
+    const parsed = parseDoc(slug, md, snapshot.manifest)
+    sections.push(...parsed)
+    if (parsed.length) {
+      // Whole-document tokens: a doc that discusses the query across many
+      // sections is a stronger match than one passing mention.
+      docTokens.set(slug, tokenize(`${parsed[0].title}\n${parsed.map((s) => s.text).join('\n')}`))
+    }
+  }
+
+  cachedCorpus = { snapshot, sections, docTokens }
+  return cachedCorpus
+}
 
 function distinctMatches(queryTokens: string[], docTokens: string[]): number {
   let hits = 0
@@ -321,10 +309,12 @@ function scoreSection(section: Section, queryTokens: string[], phrase: string): 
  * Return the docs sections most relevant to `query`, best first.
  * Unrelated queries return `[]`.
  */
-export function retrieveDocs(query: string, limit: number = DEFAULT_LIMIT): RetrievedChunk[] {
+export async function retrieveDocs(query: string, limit: number = DEFAULT_LIMIT): Promise<RetrievedChunk[]> {
   const queryTokens = tokenize(query)
   if (!queryTokens.length) return []
   const phrase = query.toLowerCase().trim().replace(/\s+/g, ' ')
+  const { sections, docTokens } = await ensureCorpus()
+  if (!sections.length) return []
 
   // Whole-document coverage, computed once per slug and added to every section
   // of that doc. This makes the doc that actually covers the topic win over a
@@ -335,14 +325,14 @@ export function retrieveDocs(query: string, limit: number = DEFAULT_LIMIT): Retr
   const docBoost = (slug: string): number => {
     let hits = docHits.get(slug)
     if (hits === undefined) {
-      hits = bodyOccurrences(queryTokens, DOC_TOKENS.get(slug) ?? [], MAX_DOC_OCCURRENCES)
+      hits = bodyOccurrences(queryTokens, docTokens.get(slug) ?? [], MAX_DOC_OCCURRENCES)
       docHits.set(slug, hits)
     }
     return hits
   }
 
   const ranked: RetrievedChunk[] = []
-  for (const section of CORPUS) {
+  for (const section of sections) {
     // The section must be relevant on its own before the document-level boost
     // can lift it; unrelated sections in a matching doc stay out.
     const base = scoreSection(section, queryTokens, phrase)

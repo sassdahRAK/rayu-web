@@ -2,7 +2,7 @@
  * POST /api/support-chat — anonymous, docs-grounded RayuCode support bot.
  *
  * The browser never sees the gateway key: this route holds it server-side,
- * retrieves the most relevant `public/docs` sections, asks the gateway for a
+ * retrieves the most relevant `RayuCode-Docs` sections via `lib/docsSource.ts`, asks the gateway for a
  * streaming completion, and relays typed NDJSON events (see ChatEvent).
  *
  * Security posture:
@@ -160,7 +160,7 @@ async function handlePost(request: Request): Promise<Response> {
   //    the conversation is about, not just the words in the last line.
   const retrievalQuery =
     buildRetrievalQuery(messages) || messages[messages.length - 1].content
-  const chunks = retrieveDocs(retrievalQuery)
+  const chunks = await retrieveDocs(retrievalQuery)
   const upstreamMessages = buildMessages({ messages, chunks })
 
   // 7. Call the gateway.

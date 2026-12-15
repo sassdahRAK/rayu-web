@@ -1,36 +1,23 @@
-import fs from 'fs'
-import path from 'path'
+import { getChangelogMarkdown } from './docsSource'
+
+export const FALLBACK_VERSION = 'v3.0.0'
 
 /**
- * Parses the latest version dynamically from CHANGELOG.md.
- * Scans public/docs/CHANGELOG.md (and fallback paths) for the topmost `## <version>` entry.
- *
- * Example header in CHANGELOG.md:
- * ## 2.0.1 - 2026-09-14 (Beta)
- * -> returns 'v2.0.1'
+ * Extracts the latest `## X.Y.Z` release header from CHANGELOG markdown.
+ * Example: `## 3.0.0 - 2026-11-21` -> `'v3.0.0'`.
  */
-export function getLatestChangelogVersion(): string {
-  const changelogPaths = [
-    path.join(process.cwd(), 'public/docs/CHANGELOG.md'),
-    path.join(process.cwd(), '../RayuCode-Docs/CHANGELOG.md'),
-    path.join(process.cwd(), 'CHANGELOG.md'),
-  ]
+export function parseLatestChangelogVersion(content: string): string | null {
+  const match = content.match(/^##\s+\[?v?(\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z0-9.]+)?)/m)
+  if (!match || !match[1]) return null
+  const version = match[1].trim()
+  return version.startsWith('v') ? version : `v${version}`
+}
 
-  for (const filePath of changelogPaths) {
-    try {
-      if (fs.existsSync(filePath)) {
-        const content = fs.readFileSync(filePath, 'utf-8')
-        // Matches e.g. "## 2.0.1 - 2026-09-14" or "## [2.0.1]" or "## v2.0.1"
-        const match = content.match(/^##\s+\[?v?(\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z0-9.]+)?)/m)
-        if (match && match[1]) {
-          const version = match[1].trim()
-          return version.startsWith('v') ? version : `v${version}`
-        }
-      }
-    } catch {
-      // Continue to next path
-    }
+export async function getLatestChangelogVersion(): Promise<string> {
+  const content = await getChangelogMarkdown()
+  if (content) {
+    const parsed = parseLatestChangelogVersion(content)
+    if (parsed) return parsed
   }
-
-  return 'v2.0.1'
+  return FALLBACK_VERSION
 }

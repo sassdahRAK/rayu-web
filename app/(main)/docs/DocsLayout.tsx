@@ -55,12 +55,13 @@ function NavGroups({ nav, activeSlug }: { nav: NavGroup[]; activeSlug: string })
   )
 }
 
-export default function DocsLayout({
+export default async function DocsLayout({
   children,
   docs,
   activeSlug,
   content = '',
   toc: tocItems,
+  manifest: providedManifest,
 }: {
   children: React.ReactNode
   docs: DocItem[]
@@ -70,8 +71,10 @@ export default function DocsLayout({
   content?: string
   /** Rail items for pages without markdown (the docs home); defaults to the content's h2/h3. */
   toc?: Heading[]
+  /** Optional preloaded sidebar manifest from the same snapshot as `docs`. */
+  manifest?: NavGroup[]
 }) {
-  const manifest = getDocsNavManifest()
+  const manifest = providedManifest ?? (await getDocsNavManifest())
   const nav = buildNav(docs, manifest)
   const order = readingOrder(nav)
   const at = order.indexOf(activeSlug)

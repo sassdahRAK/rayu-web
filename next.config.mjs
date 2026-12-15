@@ -17,7 +17,6 @@ const nextConfig = {
   outputFileTracingIncludes: {
     '/install': ['./public/install.sh', './public/install.ps1'],
     '/desktop': ['./public/install-desktop.sh', './public/install-desktop.ps1'],
-    '/api/support-chat': ['./public/docs/**/*.md', './public/docs/docs.json'],
   },
   async redirects() {
     return [

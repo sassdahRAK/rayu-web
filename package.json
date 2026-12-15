@@ -8,8 +8,6 @@
     "start": "next start",
     "lint": "eslint app components lib --ext .ts,.tsx",
     "typecheck": "tsc --noEmit",
-    "prebuild": "node scripts/copy-docs.js",
-    "predev": "node scripts/copy-docs.js",
     "test": "jest",
     "hooks:install": "git config core.hooksPath .githooks",
     "bot:check": "node scripts/check-bot-sync.mjs"

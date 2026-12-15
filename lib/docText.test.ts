@@ -1,4 +1,4 @@
-import { extractHeadings, resolveDocHref, resolveDocImageSrc, slugify } from '../app/(main)/docs/docText'
+import { extractDocIntro, extractHeadings, resolveDocHref, resolveDocImageSrc, slugify } from '../app/(main)/docs/docText'
 import { buildNav, docGroup, docIconName, docTitle, parseNavManifest } from '../app/(main)/docs/docsNav'
 
 describe('resolveDocHref', () => {
@@ -29,12 +29,21 @@ describe('resolveDocHref', () => {
 })
 
 describe('resolveDocImageSrc', () => {
-  it('maps relative image paths to /docs/... while keeping absolute and remote URLs', () => {
-    expect(resolveDocImageSrc('./images/desktop.png')).toBe('/docs/images/desktop.png')
-    expect(resolveDocImageSrc('images/flow.webp')).toBe('/docs/images/flow.webp')
+  it('maps relative image paths to raw.githubusercontent.com while keeping absolute and remote URLs', () => {
+    expect(resolveDocImageSrc('./images/desktop.png')).toBe(
+      'https://raw.githubusercontent.com/Rayu-Code/RayuCode-Docs/main/images/desktop.png',
+    )
+    expect(resolveDocImageSrc('images/flow.webp')).toBe(
+      'https://raw.githubusercontent.com/Rayu-Code/RayuCode-Docs/main/images/flow.webp',
+    )
     expect(resolveDocImageSrc('/rayu-fox.png')).toBe('/rayu-fox.png')
     expect(resolveDocImageSrc('https://example.com/demo.png')).toBe('https://example.com/demo.png')
     expect(resolveDocImageSrc(undefined)).toBeUndefined()
+  })
+
+  it('extracts plain intro text cleanly for docs cards and search', () => {
+    const md = '# Title\n\nInstall `rayu` with [Quickstart](./02-quickstart.md).\n\n## Next\nMore'
+    expect(extractDocIntro(md)).toBe('Install rayu with Quickstart.')
   })
 })
 

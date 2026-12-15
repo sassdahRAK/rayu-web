@@ -81,12 +81,17 @@ async function loadTestimonials(): Promise<HomeTestimonial[]> {
 }
 
 export default async function Page() {
-  const [models, plans, testimonials] = await Promise.all([loadModels(), loadPlans(), loadTestimonials()])
+  const [models, plans, testimonials, version] = await Promise.all([
+    loadModels(),
+    loadPlans(),
+    loadTestimonials(),
+    getLatestChangelogVersion(),
+  ])
   const data: HomeData = {
     models: models ?? DEFAULT_MODELS,
     plans: plans ?? DEFAULT_PLANS,
     testimonials,
-    version: getLatestChangelogVersion(),
+    version,
     usingDefaults: !models || !plans,
   }
 
