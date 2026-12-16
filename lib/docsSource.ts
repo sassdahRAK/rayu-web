@@ -1,6 +1,8 @@
+import http from 'node:http'
+import https from 'node:https'
 import { gunzipSync } from 'node:zlib'
 import { extractDocIntro, extractHeadings, plainDocText, type DocItem } from '@/app/(main)/docs/docText'
-import { docGroup, docTitle, parseNavManifest, type NavGroup, type SearchEntry } from '@/app/(main)/docs/docsNav'
+import { docGroup, docIconName, docRank, docTitle, parseNavManifest, type NavGroup, type SearchEntry } from '@/app/(main)/docs/docsNav'
 
 export const DOCS_CACHE_TTL_MS = 5 * 60 * 1000
 const FETCH_TIMEOUT_MS = 8_000
@@ -9,6 +11,8 @@ const FALLBACK_CHANGELOG_TIMEOUT_MS = 6_000
 const DEFAULT_DOCS_REPO = 'Rayu-Code/RayuCode-Docs'
 const DEFAULT_DOCS_REF = 'main'
 const FALLBACK_CHANGELOG_REPO = 'Choeng-Rayu/rayucode-v2'
+const MAX_REDIRECTS = 5
+const MAX_RESPONSE_BYTES = 25 * 1024 * 1024
 
 export interface DocsSnapshot {
   /** Root `*.md` docs keyed by slug (excludes `README.md` and `CHANGELOG.md`). */
@@ -20,13 +24,19 @@ export interface DocsSnapshot {
 }
 
 type TestSource = DocsSnapshot | (() => Promise<DocsSnapshot>) | null
+export type DocsTransport = (url: string, timeoutMs: number) => Promise<Buffer>
 
 let testSourceOverride: TestSource = null
+let testTransportOverride: DocsTransport | null = null
 let cachedSnapshot: DocsSnapshot | null = null
 let cachedFallbackChangelog: { text: string; fetchedAt: number } | null = null
 let lastFailureAt = 0
 let inflightSnapshot: Promise<DocsSnapshot | null> | null = null
 let inflightChangelog: Promise<string | null> | null = null
+
+export function isDocsBuildPhase(): boolean {
+  return process.env.NEXT_PHASE === 'phase-production-build' || process.env.DOCS_OFFLINE === '1'
+}
 
 export function getDocsRepo(): string {
   return process.env.RAYU_DOCS_REPO?.trim() || DEFAULT_DOCS_REPO
@@ -49,21 +59,91 @@ function buildTarballUrl(repo: string, ref: string): string {
   return `https://codeload.github.com/${repo}/tar.gz/${encodeRefPath(ref)}`
 }
 
-/** Reject a promise on deadline without changing fetch caching options. */
-function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms)
-    promise.then(
-      (value) => {
-        clearTimeout(timer)
-        resolve(value)
-      },
-      (error) => {
-        clearTimeout(timer)
-        reject(error)
+/**
+ * Fetches a binary/text resource using Node's native `http`/`https` modules
+ * instead of `globalThis.fetch`.
+ *
+ * WHY: Next.js App Router monkey-patches `globalThis.fetch` and throws
+ * `DynamicServerError: Page changed from static to dynamic at runtime`
+ * (`app-static-to-dynamic-error`) whenever `cache: 'no-store'` is used inside
+ * an ISR (`revalidate = 300`) route, and enforces a 2 MiB ceiling on Data Cache
+ * entries. Using native `node:http`/`node:https` avoids both pitfalls while our
+ * in-memory snapshot cache manages single-flight refresh, TTL, and failover.
+ */
+function httpGetBuffer(urlString: string, timeoutMs: number, redirectsLeft = MAX_REDIRECTS): Promise<Buffer> {
+  return new Promise<Buffer>((resolve, reject) => {
+    let parsed: URL
+    try {
+      parsed = new URL(urlString)
+    } catch {
+      reject(new Error(`Invalid docs URL: ${urlString}`))
+      return
+    }
+
+    const client = parsed.protocol === 'https:' ? https : parsed.protocol === 'http:' ? http : null
+    if (!client) {
+      reject(new Error(`Unsupported protocol for docs URL: ${parsed.protocol}`))
+      return
+    }
+
+    let settled = false
+    const done = (fn: () => void) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      fn()
+    }
+
+    const req = client.get(
+      parsed,
+      { headers: { 'User-Agent': 'rayu-web-docs-runtime' } },
+      (res) => {
+        const status = res.statusCode ?? 0
+        const location = res.headers.location
+        if (status >= 300 && status < 400 && location && redirectsLeft > 0) {
+          res.resume()
+          const nextUrl = new URL(location, parsed).toString()
+          done(() => {
+            httpGetBuffer(nextUrl, timeoutMs, redirectsLeft - 1).then(resolve, reject)
+          })
+          return
+        }
+
+        if (status < 200 || status >= 300) {
+          res.resume()
+          done(() => reject(new Error(`HTTP ${status} fetching ${parsed.hostname}${parsed.pathname}`)))
+          return
+        }
+
+        const chunks: Buffer[] = []
+        let total = 0
+        res.on('data', (chunk: Buffer) => {
+          total += chunk.length
+          if (total > MAX_RESPONSE_BYTES) {
+            req.destroy()
+            res.destroy()
+            done(() => reject(new Error(`Docs archive exceeded ${MAX_RESPONSE_BYTES} bytes`)))
+            return
+          }
+          chunks.push(chunk)
+        })
+        res.on('end', () => done(() => resolve(Buffer.concat(chunks, total))))
+        res.on('error', (err) => done(() => reject(err)))
       },
     )
+
+    const timer = setTimeout(() => {
+      req.destroy()
+      done(() => reject(new Error(`Docs fetch timed out after ${timeoutMs}ms`)))
+    }, timeoutMs)
+
+    req.on('error', (err) => done(() => reject(err)))
   })
+}
+
+function downloadBuffer(url: string, timeoutMs: number): Promise<Buffer> {
+  if (testTransportOverride) return testTransportOverride(url, timeoutMs)
+  return httpGetBuffer(url, timeoutMs)
 }
 
 function readTarString(buf: Buffer, start: number, end: number): string {
@@ -162,9 +242,11 @@ function stripArchiveRoot(entryPath: string): string {
 }
 
 function validateDocMarkdown(raw: string): string | null {
-  const clean = raw.replace(/^\uFEFF/, '')
+  let clean = raw.replace(/^\uFEFF/, '')
+  if (/^---\r?\n/.test(clean)) {
+    clean = clean.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, '')
+  }
   if (!clean.trim()) return null
-  if (/^---\r?\n/.test(clean)) return null
   return clean
 }
 
@@ -208,18 +290,7 @@ export function buildDocsSnapshotFromEntries(
 
 async function fetchRemoteDocsSnapshot(): Promise<DocsSnapshot> {
   const url = buildTarballUrl(getDocsRepo(), getDocsRef())
-  const response = await withTimeout(
-    fetch(url, {
-      headers: { 'User-Agent': 'rayu-web-docs-runtime' },
-      cache: 'no-store',
-    }),
-    FETCH_TIMEOUT_MS,
-    'RayuCode-Docs tarball fetch',
-  )
-  if (!response.ok) {
-    throw new Error(`RayuCode-Docs fetch failed (${response.status})`)
-  }
-  const gzBuffer = Buffer.from(await response.arrayBuffer())
+  const gzBuffer = await downloadBuffer(url, FETCH_TIMEOUT_MS)
   const tarBuffer = gunzipSync(gzBuffer)
   const entries = parseTarArchive(tarBuffer)
   const snapshot = buildDocsSnapshotFromEntries(entries, Date.now())
@@ -237,8 +308,11 @@ function startSnapshotRefresh(): Promise<DocsSnapshot | null> {
       lastFailureAt = 0
       return snapshot
     })
-    .catch(() => {
+    .catch((err) => {
       lastFailureAt = Date.now()
+      if (!isDocsBuildPhase()) {
+        console.error('[docsSource] failed to refresh RayuCode-Docs snapshot:', err instanceof Error ? err.message : err)
+      }
       return cachedSnapshot
     })
     .finally(() => {
@@ -289,16 +363,11 @@ export async function getChangelogMarkdown(): Promise<string | null> {
   }
 
   if (!inflightChangelog) {
-    const ref = encodeURIComponent(getDocsRef())
+    const ref = encodeRefPath(getDocsRef())
     const url = `https://raw.githubusercontent.com/${FALLBACK_CHANGELOG_REPO}/${ref}/CHANGELOG.md`
-    inflightChangelog = withTimeout(
-      fetch(url, { headers: { 'User-Agent': 'rayu-web-docs-runtime' }, cache: 'no-store' }),
-      FALLBACK_CHANGELOG_TIMEOUT_MS,
-      'Fallback CHANGELOG fetch',
-    )
-      .then(async (res) => {
-        if (!res.ok) return cachedFallbackChangelog?.text ?? null
-        const text = (await res.text()).replace(/^\uFEFF/, '')
+    inflightChangelog = downloadBuffer(url, FALLBACK_CHANGELOG_TIMEOUT_MS)
+      .then((buf) => {
+        const text = buf.toString('utf8').replace(/^\uFEFF/, '')
         if (!text.trim()) return cachedFallbackChangelog?.text ?? null
         cachedFallbackChangelog = { text, fetchedAt: Date.now() }
         return text
@@ -330,7 +399,10 @@ export function slugToDocTitle(slug: string): string {
 
 export function listDocItemsFromSnapshot(snapshot: DocsSnapshot): DocItem[] {
   return Array.from(snapshot.files.keys())
-    .sort((a, b) => a.localeCompare(b))
+    .sort((a, b) => {
+      const rankDiff = docRank(a, snapshot.manifest) - docRank(b, snapshot.manifest)
+      return rankDiff !== 0 ? rankDiff : a.localeCompare(b)
+    })
     .map((slug) => ({
       slug,
       filename: `${slug}.md`,
@@ -352,6 +424,12 @@ export function setDocsSourceForTests(source: TestSource): void {
   clearDocsSourceCache()
 }
 
+/** Test-only transport hook for tarball/changelog fetches; pass `null` to restore. */
+export function setDocsTransportForTests(transport: DocsTransport | null): void {
+  testTransportOverride = transport
+  clearDocsSourceCache()
+}
+
 export function buildSearchEntries(snapshot: DocsSnapshot): SearchEntry[] {
   const docs = listDocItemsFromSnapshot(snapshot)
   const out: SearchEntry[] = []
@@ -362,15 +440,16 @@ export function buildSearchEntries(snapshot: DocsSnapshot): SearchEntry[] {
     const lines = md.split('\n')
     const title = docTitle(doc.slug, doc.title, snapshot.manifest)
     const group = docGroup(doc.slug, snapshot.manifest)
+    const icon = docIconName(doc.slug, snapshot.manifest)
     const heads = extractHeadings(md)
     const intro = extractDocIntro(md)
-    out.push({ slug: doc.slug, title, group, heading: null, id: null, text: intro })
+    out.push({ slug: doc.slug, title, group, icon, heading: null, id: null, text: intro })
 
     heads.forEach((h, index) => {
       if (h.depth !== 2 && h.depth !== 3) return
       const end = heads[index + 1]?.line ?? lines.length + 1
       const body = plainDocText(lines.slice(h.line, end - 1).join(' ')).slice(0, 140)
-      out.push({ slug: doc.slug, title, group, heading: h.text, id: h.id, text: body })
+      out.push({ slug: doc.slug, title, group, icon, heading: h.text, id: h.id, text: body })
     })
   }
 

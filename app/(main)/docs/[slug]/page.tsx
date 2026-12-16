@@ -6,6 +6,7 @@ import DocsLayout from '../DocsLayout'
 import DocsRenderer from '../DocsRenderer'
 import { getDocs, getDocsState } from '../getDocs'
 import { docTitle } from '../docsNav'
+import { isDocsBuildPhase } from '@/lib/docsSource'
 import s from '../docs.module.css'
 
 interface PageProps {
@@ -68,6 +69,9 @@ export default async function DocSlugPage({ params }: PageProps) {
   const { available, docs, files, manifest } = await getDocsState()
 
   if (!available) {
+    if (!isDocsBuildPhase()) {
+      throw new Error(`RayuCode-Docs snapshot unavailable while rendering /docs/${slug}`)
+    }
     return (
       <DocsLayout docs={[]} activeSlug={slug}>
         <p className={s.lede}>

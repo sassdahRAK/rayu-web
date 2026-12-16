@@ -2,13 +2,17 @@ import React from 'react'
 import Glyph from '../_home/Glyph'
 import DocsRenderer from '../docs/DocsRenderer'
 import s from '../docs/docs.module.css'
-import { getChangelogMarkdown } from '@/lib/docsSource'
+import { getChangelogMarkdown, isDocsBuildPhase } from '@/lib/docsSource'
 
 export const revalidate = 300
 
 export default async function ChangelogPage() {
+  const fetched = await getChangelogMarkdown()
+  if (!fetched && !isDocsBuildPhase()) {
+    throw new Error('RayuCode-Docs changelog unavailable while rendering /changelog')
+  }
   const content =
-    (await getChangelogMarkdown()) ??
+    fetched ??
     '# Changelog Unavailable\nThe changelog could not be loaded from GitHub right now. Please try again in a moment.'
 
   return (

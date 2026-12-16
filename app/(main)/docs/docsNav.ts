@@ -166,6 +166,7 @@ export interface SearchEntry {
   slug: string
   title: string
   group: string
+  icon?: DocIcon
   /** Section heading, or null for the page itself. */
   heading: string | null
   id: string | null

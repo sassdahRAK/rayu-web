@@ -1,3 +1,5 @@
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import {
   buildDocsSnapshotFromEntries,
@@ -6,6 +8,7 @@ import {
   getDocsSnapshot,
   parseTarArchive,
   setDocsSourceForTests,
+  setDocsTransportForTests,
 } from './docsSource'
 
 function tarHeader(name: string, size: number, typeFlag = '0'): Buffer {
@@ -47,22 +50,35 @@ describe('docsSource', () => {
     if (originalUrl === undefined) delete process.env.RAYU_DOCS_TARBALL_URL
     else process.env.RAYU_DOCS_TARBALL_URL = originalUrl
     setDocsSourceForTests(null)
+    setDocsTransportForTests(null)
     clearDocsSourceCache()
   })
 
-  it('parses GitHub-style ustar tarballs with pax_global_header and ignores non-root files', () => {
+  it('parses GitHub-style ustar tarballs, strips optional frontmatter, and orders search entries by docs.json manifest', () => {
     const archiveGz = createTarGz([
       { name: 'pax_global_header', content: '52 comment=deadbeef\n', typeFlag: 'g' },
       {
         name: 'RayuCode-Docs-main/01-installation.md',
         content: '# Installation\n\nInstall Rayu quickly.\n\n## Quick install\nRun curl.',
       },
+      {
+        name: 'RayuCode-Docs-main/99-frontmatter.md',
+        content: '---\ntitle: Frontmatter Guide\n---\n# Frontmatter Guide\n\nStill loads cleanly.',
+      },
       { name: 'RayuCode-Docs-main/README.md', content: '# RayuCode Docs' },
       { name: 'RayuCode-Docs-main/CHANGELOG.md', content: '# Changelog\n\n## 3.1.0 - 2026-12-01' },
       {
         name: 'RayuCode-Docs-main/docs.json',
         content: JSON.stringify({
-          groups: [{ label: 'Start', items: [{ slug: '01-installation', title: 'Install Rayu', icon: 'download' }] }],
+          groups: [
+            {
+              label: 'Start',
+              items: [
+                { slug: '99-frontmatter', title: 'Frontmatter First', icon: 'rocket' },
+                { slug: '01-installation', title: 'Install Rayu', icon: 'download' },
+              ],
+            },
+          ],
         }),
       },
       { name: 'RayuCode-Docs-main/nested/ignored.md', content: '# Nested' },
@@ -71,12 +87,16 @@ describe('docsSource', () => {
     const entries = parseTarArchive(gunzipSync(archiveGz))
     const snapshot = buildDocsSnapshotFromEntries(entries, 1000)
 
-    expect(Array.from(snapshot.files.keys())).toEqual(['01-installation'])
+    expect(Array.from(snapshot.files.keys()).sort()).toEqual(['01-installation', '99-frontmatter'])
+    expect(snapshot.files.get('99-frontmatter')).toMatch(/^# Frontmatter Guide/)
     expect(snapshot.readme).toBe('# RayuCode Docs')
     expect(snapshot.changelog).toContain('3.1.0')
-    expect(snapshot.manifest?.[0]?.items[0]?.title).toBe('Install Rayu')
+    expect(snapshot.manifest?.[0]?.items[0]?.title).toBe('Frontmatter First')
 
     const searchEntries = buildSearchEntries(snapshot)
+    const pageEntries = searchEntries.filter((e) => e.heading === null)
+    expect(pageEntries.map((e) => e.slug)).toEqual(['99-frontmatter', '01-installation'])
+    expect(pageEntries[0]?.icon).toBe('rocket')
     expect(searchEntries.some((e) => e.slug === '01-installation' && e.title === 'Install Rayu' && e.heading === null)).toBe(true)
     expect(searchEntries.some((e) => e.slug === '01-installation' && e.id === 'quick-install')).toBe(true)
   })
@@ -85,19 +105,57 @@ describe('docsSource', () => {
     const payload = createTarGz([
       { name: 'RayuCode-Docs-main/01-installation.md', content: '# Installation\n\nCached body.' },
     ])
-    const fetchMock = jest.fn(async () => new Response(new Uint8Array(payload), { status: 200 }))
-    global.fetch = fetchMock as unknown as typeof fetch
+    const transportMock = jest.fn(async () => payload)
+    setDocsTransportForTests(transportMock)
 
     const first = await getDocsSnapshot()
     const second = await getDocsSnapshot()
     expect(first).not.toBeNull()
     expect(second).toBe(first)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(transportMock).toHaveBeenCalledTimes(1)
 
     // Expire cached snapshot and simulate upstream failure -> preserves last good
     first!.fetchedAt = 0
-    fetchMock.mockRejectedValueOnce(new Error('network down'))
+    transportMock.mockRejectedValueOnce(new Error('network down'))
     const duringOutage = await getDocsSnapshot()
     expect(duringOutage).toBe(first)
+  })
+
+  it('fetches via native node:http (following redirects) without calling Next-patched global.fetch', async () => {
+    const payload = createTarGz([
+      { name: 'RayuCode-Docs-main/17-vscode-extension.md', content: '# VS Code extension\n\nLoaded via node:http.' },
+    ])
+    // Guard against Next.js `app-static-to-dynamic-error`: `global.fetch` must NOT be invoked.
+    global.fetch = jest.fn(() => {
+      throw new Error('DynamicServerError: revalidate: 0 fetch must not be called')
+    }) as unknown as typeof fetch
+
+    const server = http.createServer((req, res) => {
+      if (req.url === '/tar.gz') {
+        res.writeHead(302, { Location: '/archive.tar.gz' })
+        res.end()
+        return
+      }
+      if (req.url === '/archive.tar.gz') {
+        res.writeHead(200, { 'Content-Type': 'application/x-gzip' })
+        res.end(payload)
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    try {
+      const port = (server.address() as AddressInfo).port
+      process.env.RAYU_DOCS_TARBALL_URL = `http://127.0.0.1:${port}/tar.gz`
+
+      const snapshot = await getDocsSnapshot()
+      expect(snapshot).not.toBeNull()
+      expect(snapshot?.files.get('17-vscode-extension')).toContain('Loaded via node:http.')
+      expect(global.fetch).not.toHaveBeenCalled()
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+    }
   })
 })

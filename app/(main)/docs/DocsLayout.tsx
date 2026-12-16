@@ -74,7 +74,7 @@ export default async function DocsLayout({
   /** Optional preloaded sidebar manifest from the same snapshot as `docs`. */
   manifest?: NavGroup[]
 }) {
-  const manifest = providedManifest ?? (await getDocsNavManifest())
+  const manifest = providedManifest ?? (docs.length > 0 ? await getDocsNavManifest() : undefined)
   const nav = buildNav(docs, manifest)
   const order = readingOrder(nav)
   const at = order.indexOf(activeSlug)

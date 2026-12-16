@@ -4,6 +4,7 @@ import DocsLayout from './DocsLayout'
 import { extractDocIntro, slugify } from './docText'
 import { getDocsState } from './getDocs'
 import { buildNav, type NavGroup } from './docsNav'
+import { isDocsBuildPhase } from '@/lib/docsSource'
 import s from './docs.module.css'
 
 export const revalidate = 300
@@ -11,6 +12,9 @@ export const revalidate = 300
 /** Docs home: what Rayu is, then one card per sidebar group linking to its pages. */
 export default async function DocsPage() {
   const { available, docs, files, manifest } = await getDocsState()
+  if (!available && !isDocsBuildPhase()) {
+    throw new Error('RayuCode-Docs snapshot unavailable while rendering /docs')
+  }
   const nav: NavGroup[] = available ? buildNav(docs, manifest) : []
   const toc = nav.map((g, i) => ({ id: slugify(g.label), text: g.label, depth: 2, line: i }))
 

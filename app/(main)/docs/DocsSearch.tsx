@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { ArrowDown, ArrowUp, ChevronRight, CornerDownLeft, Hash, Loader2, Search } from 'lucide-react'
-import { docIconName, docRank, type SearchEntry } from './docsNav'
+import { docIconName, type SearchEntry } from './docsNav'
 import { ICONS } from './docIcons'
 import s from './docs.module.css'
 
@@ -67,7 +67,7 @@ export default function DocsSearch() {
   const readyIndex = index ?? []
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean)
   const results = useMemo(() => {
-    if (!terms.length) return readyIndex.filter((e) => e.heading === null).sort((a, b) => docRank(a.slug) - docRank(b.slug))
+    if (!terms.length) return readyIndex.filter((e) => e.heading === null)
     return readyIndex
       .map((e) => ({ e, n: score(e, terms) }))
       .filter((r) => r.n > 0)
@@ -93,7 +93,7 @@ export default function DocsSearch() {
     // deps — a helper closing over `index` would either go stale or force this
     // effect to re-run (and re-focus the input) every time the index settles.
     if (!pending) {
-      pending = fetch(SEARCH_INDEX_URL, { cache: 'force-cache' })
+      pending = fetch(SEARCH_INDEX_URL, { cache: 'default' })
         .then((res) => (res.ok ? (res.json() as Promise<SearchEntry[]>) : Promise.reject(new Error(String(res.status)))))
         .then((rows) => (Array.isArray(rows) ? rows : []))
         .catch(() => { pending = null; throw new Error('index unavailable') })
@@ -175,7 +175,7 @@ export default function DocsSearch() {
                 </li>
               )}
               {results.map((e, i) => {
-                const Icon = ICONS[docIconName(e.slug)]
+                const Icon = ICONS[e.icon ?? docIconName(e.slug)]
                 const newGroup = !terms.length && (i === 0 || results[i - 1].group !== e.group)
                 return (
                   <li key={`${e.slug}#${e.id ?? ''}`} role="presentation">
