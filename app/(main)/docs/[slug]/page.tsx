@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import DocsLayout from '../DocsLayout'
 import DocsRenderer from '../DocsRenderer'
+import { githubDocFileUrl } from '../docText'
 import { getDocs, getDocsState } from '../getDocs'
 import { docTitle } from '../docsNav'
 import { isDocsBuildPhase } from '@/lib/docsSource'
@@ -75,14 +76,18 @@ export default async function DocSlugPage({ params }: PageProps) {
     return (
       <DocsLayout docs={[]} activeSlug={slug}>
         <p className={s.lede}>
-          This documentation page could not be fetched from GitHub right now. Please refresh in a moment or view{' '}
-          <a href="https://github.com/Rayu-Code/RayuCode-Docs" target="_blank" rel="noopener noreferrer" className={s.link}>
-            Rayu-Code/RayuCode-Docs
-          </a>
-          .
+          Couldn&rsquo;t load this document right now. You can read it directly on GitHub.
         </p>
         <div className={s.startRow}>
-          <Link href="/docs" className="hbtn hbtn-white">Back to docs home</Link>
+          <a
+            href={githubDocFileUrl(slug)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hbtn hbtn-primary"
+          >
+            Read on GitHub
+          </a>
+          <Link href="/docs" className="hbtn hbtn-white">Docs home</Link>
         </div>
       </DocsLayout>
     )

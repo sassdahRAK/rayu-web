@@ -5,7 +5,7 @@ import { extractDocIntro, extractHeadings, plainDocText, type DocItem } from '@/
 import { docGroup, docIconName, docRank, docTitle, parseNavManifest, type NavGroup, type SearchEntry } from '@/app/(main)/docs/docsNav'
 
 export const DOCS_CACHE_TTL_MS = 5 * 60 * 1000
-const FETCH_TIMEOUT_MS = 8_000
+const FETCH_TIMEOUT_MS = 15_000
 const FAILURE_COOLDOWN_MS = 15_000
 const FALLBACK_CHANGELOG_TIMEOUT_MS = 6_000
 const DEFAULT_DOCS_REPO = 'Rayu-Code/RayuCode-Docs'

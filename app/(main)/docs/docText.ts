@@ -146,3 +146,21 @@ export function resolveDocImageSrc(src: string | undefined): string | undefined 
     .join('/')
   return `https://raw.githubusercontent.com/${repo}/${ref}/${clean}`
 }
+
+/** Public GitHub repository URL for `RayuCode-Docs`. */
+export function githubDocsRepoUrl(): string {
+  const repo = process.env.NEXT_PUBLIC_RAYU_DOCS_REPO?.trim() || DEFAULT_DOCS_REPO
+  return `https://github.com/${repo}`
+}
+
+/** Direct GitHub file URL for a docs slug (or `CHANGELOG`), falling back to the repo root. */
+export function githubDocFileUrl(slug?: string): string {
+  const repoUrl = githubDocsRepoUrl()
+  const clean = slug?.trim().replace(/\.md$/i, '')
+  if (!clean || /[\\/?#]/.test(clean)) return repoUrl
+  const ref = (process.env.NEXT_PUBLIC_RAYU_DOCS_REF?.trim() || DEFAULT_DOCS_REF)
+    .split('/')
+    .map((segment) => encodeURIComponent(segment))
+    .join('/')
+  return `${repoUrl}/blob/${ref}/${encodeURIComponent(clean)}.md`
+}

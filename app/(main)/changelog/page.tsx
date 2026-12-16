@@ -1,6 +1,7 @@
 import React from 'react'
 import Glyph from '../_home/Glyph'
 import DocsRenderer from '../docs/DocsRenderer'
+import { githubDocFileUrl } from '../docs/docText'
 import s from '../docs/docs.module.css'
 import { getChangelogMarkdown, isDocsBuildPhase } from '@/lib/docsSource'
 
@@ -13,7 +14,7 @@ export default async function ChangelogPage() {
   }
   const content =
     fetched ??
-    '# Changelog Unavailable\nThe changelog could not be loaded from GitHub right now. Please try again in a moment.'
+    `# Couldn't load changelog\nRead the changelog directly on [GitHub](${githubDocFileUrl('CHANGELOG')}).`
 
   return (
     <main className={s.single}>

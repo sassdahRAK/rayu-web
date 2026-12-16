@@ -1,7 +1,7 @@
 import React from 'react'
 import Link from 'next/link'
 import DocsLayout from './DocsLayout'
-import { extractDocIntro, slugify } from './docText'
+import { extractDocIntro, githubDocsRepoUrl, slugify } from './docText'
 import { getDocsState } from './getDocs'
 import { buildNav, type NavGroup } from './docsNav'
 import { isDocsBuildPhase } from '@/lib/docsSource'
@@ -32,13 +32,13 @@ export default async function DocsPage() {
       </div>
       {!available && (
         <section className={s.homeGroup}>
-          <h2 className={s.homeGroupTitle}>Documentation temporarily unavailable</h2>
+          <h2 className={s.homeGroupTitle}>Couldn&rsquo;t load documentation</h2>
           <p className={s.lede}>
-            Could not load the latest docs from GitHub right now. Please refresh in a moment or browse{' '}
-            <a href="https://github.com/Rayu-Code/RayuCode-Docs" target="_blank" rel="noopener noreferrer" className={s.link}>
-              Rayu-Code/RayuCode-Docs
-            </a>{' '}
-            directly.
+            Read all guides directly on{' '}
+            <a href={githubDocsRepoUrl()} target="_blank" rel="noopener noreferrer" className={s.link}>
+              GitHub
+            </a>
+            .
           </p>
         </section>
       )}

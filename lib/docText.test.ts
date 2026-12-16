@@ -1,4 +1,12 @@
-import { extractDocIntro, extractHeadings, resolveDocHref, resolveDocImageSrc, slugify } from '../app/(main)/docs/docText'
+import {
+  extractDocIntro,
+  extractHeadings,
+  githubDocFileUrl,
+  githubDocsRepoUrl,
+  resolveDocHref,
+  resolveDocImageSrc,
+  slugify,
+} from '../app/(main)/docs/docText'
 import { buildNav, docGroup, docIconName, docTitle, parseNavManifest } from '../app/(main)/docs/docsNav'
 
 describe('resolveDocHref', () => {
@@ -94,5 +102,17 @@ describe('docsNav manifest parsing & built-in registrations', () => {
     const heads = extractHeadings('# Title\n\n```md\n## Ignored\n```\n\n## Team Plans\n\n## Team Plans\n')
     expect(heads.map((h) => h.id)).toEqual(['title', 'team-plans', 'team-plans-1'])
     expect(slugify('Models and providers')).toBe('models-and-providers')
+  })
+
+  it('builds direct GitHub links for docs slugs and falls back safely to the repo root', () => {
+    expect(githubDocsRepoUrl()).toBe('https://github.com/Rayu-Code/RayuCode-Docs')
+    expect(githubDocFileUrl('17-vscode-extension')).toBe(
+      'https://github.com/Rayu-Code/RayuCode-Docs/blob/main/17-vscode-extension.md',
+    )
+    expect(githubDocFileUrl('CHANGELOG')).toBe(
+      'https://github.com/Rayu-Code/RayuCode-Docs/blob/main/CHANGELOG.md',
+    )
+    expect(githubDocFileUrl('../escape')).toBe('https://github.com/Rayu-Code/RayuCode-Docs')
+    expect(githubDocFileUrl(undefined)).toBe('https://github.com/Rayu-Code/RayuCode-Docs')
   })
 })
