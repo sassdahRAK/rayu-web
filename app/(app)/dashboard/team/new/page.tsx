@@ -33,7 +33,16 @@ import {
   teamTransferNotice,
   type TeamMembership,
 } from '@/lib/team'
-import { normalizePlan, purchasableTeamTiers, type Plan } from '@/lib/plans'
+import {
+  BILLING_INTERVAL_META,
+  fetchTeamTiers,
+  intervalSavingsPercent,
+  normalizeBillingInterval,
+  resolvePlanBillingOption,
+  type BillingInterval,
+  type Plan,
+} from '@/lib/plans'
+import BillingIntervalSwitcher from '@/components/BillingIntervalSwitcher'
 import { cardTaxCents, formatBpsPercent } from '@/lib/cardTax'
 import {
   payWithCard,
@@ -97,39 +106,6 @@ function planCredits(plan: Plan | null): number | null {
   return typeof credits === 'number' && credits > 0 ? credits : null
 }
 
-/**
- * Team tiers from the unified catalog, with the legacy team endpoint as a
- * fallback. Same order and shape as the pricing page's cards.
- */
-async function fetchTeamTiers(): Promise<Plan[]> {
-  try {
-    const res = await fetch(apiUrl('/plans'))
-    if (res.ok) {
-      const raw: unknown = await res.json()
-      if (Array.isArray(raw)) {
-        const tiers = purchasableTeamTiers(
-          raw.map((row) => normalizePlan(row)).filter((p): p is Plan => p != null),
-        )
-        if (tiers.length) return tiers
-      }
-    }
-  } catch {
-    // Fall through to the team-only endpoint.
-  }
-  try {
-    const res = await fetch(apiUrl('/plans/team'))
-    if (!res.ok) return []
-    const raw: unknown = await res.json()
-    return Array.isArray(raw)
-      ? purchasableTeamTiers(
-          raw.map((row) => normalizePlan(row, true)).filter((p): p is Plan => p != null),
-        )
-      : []
-  } catch {
-    return []
-  }
-}
-
 export default function NewTeamPage() {
   const router = useRouter()
   const { token, status } = useCustomer()
@@ -145,6 +121,7 @@ export default function NewTeamPage() {
   // same way the pricing page reads `?promo=`: `useSearchParams()` would force
   // this whole page into a Suspense boundary.
   const [requestedPlan, setRequestedPlan] = useState('')
+  const [billingInterval, setBillingInterval] = useState<BillingInterval>('monthly')
   // Whether this account already belongs to a team. A team plan can only be paid
   // from a team that exists, so a buyer who already has one is handed off to
   // their team's checkout before the pay buttons can appear. Otherwise they
@@ -165,13 +142,22 @@ export default function NewTeamPage() {
   const [planPaid, setPlanPaid] = useState(false)
   // Optional discount for the team purchase. The SAME preview endpoint prices
   // personal and team tiers, so this is the shared hook, not a team copy.
+  const resolvedBilling = teamPlan
+    ? resolvePlanBillingOption(teamPlan, billingInterval)
+    : null
+  const activeInterval: BillingInterval = resolvedBilling?.option.interval ?? 'monthly'
   const [promoInput, setPromoInput] = useState('')
   const {
     preview: promo,
     error: promoError,
     checking: promoChecking,
     revalidate: revalidatePromo,
-  } = usePromoPreview({ token, planCode: teamPlan?.code ?? '', code: promoInput })
+  } = usePromoPreview({
+    token,
+    planCode: teamPlan?.code ?? '',
+    code: promoInput,
+    billingInterval: activeInterval,
+  })
   const rails = useCardRailsEnabled(token)
   // A card payment redirects away and comes back, so the return has to be
   // detected here or the team would never be created. Same helper the personal
@@ -189,6 +175,8 @@ export default function NewTeamPage() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     setRequestedPlan(params.get('plan')?.trim() ?? '')
+    const rawInterval = params.get('interval')?.trim()
+    if (rawInterval) setBillingInterval(normalizeBillingInterval(rawInterval))
     // An existing team's checkout can pass its slug so the purchase step can
     // show the transfer preview; a brand-new team has none.
     setPreviewSlug(params.get('slug')?.trim() ?? '')
@@ -224,8 +212,12 @@ export default function NewTeamPage() {
         const existing = list[0]
         if (existing) {
           setMembershipCheck('has_team')
+          const intervalParam =
+            billingInterval !== 'monthly'
+              ? `&interval=${encodeURIComponent(billingInterval)}`
+              : ''
           router.replace(
-            `/dashboard/team/${existing.organization.slug}?plan=${encodeURIComponent(requestedPlan)}`,
+            `/dashboard/team/${existing.organization.slug}?plan=${encodeURIComponent(requestedPlan)}${intervalParam}`,
           )
           return
         }
@@ -240,12 +232,16 @@ export default function NewTeamPage() {
     return () => {
       cancelled = true
     }
-  }, [token, requestedPlan, router])
+  }, [token, requestedPlan, billingInterval, router])
 
   // Restore the draft a card payment interrupted, so the team can still be
-  // created on the way back. Only read once, and only if a draft exists.
+  // created on the way back. Never overwrite fresh `?plan=` / `?interval=` URL
+  // parameters when the user intentionally started a new team-tier checkout.
   useEffect(() => {
     try {
+      const params = new URLSearchParams(window.location.search)
+      const urlHasPlan = Boolean(params.get('plan')?.trim())
+      const urlHasInterval = Boolean(params.get('interval')?.trim())
       const raw = sessionStorage.getItem(DRAFT_KEY)
       if (!raw) return
       const d = JSON.parse(raw) as {
@@ -253,6 +249,7 @@ export default function NewTeamPage() {
         slug?: string
         domain?: string
         plan?: string
+        interval?: string
       }
       if (d.name) setName(d.name)
       if (d.slug) {
@@ -260,7 +257,8 @@ export default function NewTeamPage() {
         setSlugEdited(true)
       }
       if (d.domain) setDomain(d.domain)
-      if (d.plan) setRequestedPlan(d.plan)
+      if (d.plan && !urlHasPlan) setRequestedPlan(d.plan)
+      if (d.interval && !urlHasInterval) setBillingInterval(normalizeBillingInterval(d.interval))
     } catch {
       // Storage unavailable or a malformed draft: the form just starts empty.
     }
@@ -270,7 +268,7 @@ export default function NewTeamPage() {
   useEffect(() => {
     if (!requestedPlan) return
     let cancelled = false
-    void fetchTeamTiers()
+    void fetchTeamTiers(token)
       .then((tiers) => {
         if (!cancelled) setTeamPlan(tiers.find((p) => p.code === requestedPlan) ?? null)
       })
@@ -278,7 +276,7 @@ export default function NewTeamPage() {
     return () => {
       cancelled = true
     }
-  }, [requestedPlan])
+  }, [requestedPlan, token])
 
   // What a purchase would move out of the owner's personal balance: best-effort,
   // and shown for BOTH paths: an existing team through its slug, and a brand-new
@@ -399,6 +397,7 @@ export default function NewTeamPage() {
               slug: effectiveSlug,
               domain,
               plan: teamPlan.code,
+              interval: activeInterval,
             }),
           )
         } catch {
@@ -409,6 +408,7 @@ export default function NewTeamPage() {
           '/payments/team-plan',
           {
             teamPlanCode: teamPlan.code,
+            billingInterval: activeInterval,
             ...(promo ? { promoCode: promo.code } : {}),
           },
           token,
@@ -421,6 +421,7 @@ export default function NewTeamPage() {
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           teamPlanCode: teamPlan.code,
+          billingInterval: activeInterval,
           ...(promo ? { promoCode: promo.code } : {}),
         }),
       })
@@ -499,9 +500,14 @@ export default function NewTeamPage() {
   }
 
   const planSelected = Boolean(teamPlan)
+  const basePriceCents = resolvedBilling?.option.priceCents ?? teamPlan?.priceCents ?? 0
+  const cycleSavings =
+    teamPlan && resolvedBilling
+      ? intervalSavingsPercent(teamPlan, resolvedBilling.option)
+      : 0
   // Discounted total to charge. The preview is only ever shown while it matches
   // the selected tier, so this cannot drift from the code being submitted.
-  const payCents = promo?.finalCents ?? teamPlan?.priceCents ?? 0
+  const payCents = promo?.finalCents ?? basePriceCents
   const promoIsFree = promo?.isFree === true
   const credits = planCredits(teamPlan)
   // Admin-set card tax (Dodo/Visa only) from the tier's catalog row. Display
@@ -535,21 +541,41 @@ export default function NewTeamPage() {
             <div>
               <div className={cardTitle}>{teamPlan!.name}</div>
               <div className="mt-0.5 text-[12px] text-[var(--mute)]">
-                {credits ? `${credits.toLocaleString()} credits per period, ` : ''}shared by every
+                {credits ? `${credits.toLocaleString()} credits every 30 days, ` : ''}shared by every
                 member, with unlimited seats
+                {activeInterval !== 'monthly'
+                  ? ` · ${BILLING_INTERVAL_META[activeInterval].termDays}-day term`
+                  : ''}
               </div>
             </div>
             <div className="text-right">
               {promo && (
                 <div className="font-mono text-[12px] text-[var(--mute)] line-through">
-                  {usd(teamPlan!.priceCents)}
+                  {usd(basePriceCents)}
                 </div>
               )}
               <div className="font-mono text-[18px] font-semibold text-[var(--ink-strong)]">
                 {usd(payCents)}
+                <span className="ml-1 text-[12px] font-normal text-[var(--mute)]">
+                  {BILLING_INTERVAL_META[activeInterval].suffix}
+                </span>
               </div>
+              {cycleSavings > 0 && (
+                <div className="font-mono text-[11px] text-[var(--primary-text)]">
+                  Save {cycleSavings}% vs monthly
+                </div>
+              )}
             </div>
           </div>
+
+          {!planPaid && !checkout && (
+            <BillingIntervalSwitcher
+              plans={[teamPlan!]}
+              value={activeInterval}
+              onChange={setBillingInterval}
+              variant="app"
+            />
+          )}
 
           {preview && teamTransferNotice(preview.total, preview.planName) && (
             <p className="m-0 rounded-[10px] border border-[var(--primary-line)] bg-[var(--primary-tint)] p-3 text-[13px] leading-[1.5] text-[var(--primary-text)]">

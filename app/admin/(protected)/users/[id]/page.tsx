@@ -15,6 +15,10 @@ import {
   statusTone,
   usd,
 } from '@/components/admin/ui'
+import PlanOverridePicker, {
+  type OverridePlanOption,
+} from '@/components/admin/PlanOverridePicker'
+import type { BillingInterval } from '@/lib/plans'
 import { useAdmin } from '../../../AdminProvider'
 import { StudioManagement } from '../../../StudioManagement'
 import {
@@ -100,7 +104,8 @@ export default function UserDetailPage() {
   const id = params.id
   const [detail, setDetail] = useState<UserDetail | null>(null)
   const [payments, setPayments] = useState<PaymentItem[]>([])
-  const [planCodes, setPlanCodes] = useState<string[]>([])
+  const [planOptions, setPlanOptions] = useState<OverridePlanOption[]>([])
+  const [planBusy, setPlanBusy] = useState(false)
   const [audit, setAudit] = useState<AuditList | null>(null)
   const [credits, setCredits] = useState<UserCredits | null>(null)
   const [billing, setBilling] = useState<UserBilling | null>(null)
@@ -151,7 +156,18 @@ export default function UserDetailPage() {
     ])
     if (d.ok) setDetail((await d.json()) as UserDetail)
     if (p.ok) setPayments(((await p.json()) as { items: PaymentItem[] }).items)
-    if (plans?.ok) setPlanCodes(readPlanList(await plans.json()).map((x) => x.code))
+    if (plans?.ok) {
+      setPlanOptions(
+        readPlanList(await plans.json())
+          .filter((x) => !x.isTeamPlan)
+          .map((x) => ({
+            code: x.code,
+            name: x.name,
+            visibility: x.visibility,
+            availability: x.availability,
+          })),
+      )
+    }
     if (a?.ok) setAudit((await a.json()) as AuditList)
     if (c.ok) setCredits((await c.json()) as UserCredits)
     if (s?.ok) setSettings((await s.json()) as AppSettings)
@@ -164,14 +180,25 @@ export default function UserDetailPage() {
     if (token) void load()
   }, [token, load])
 
-  async function changePlan(code: string) {
+  async function changePlan(code: string, billingInterval: BillingInterval) {
     setMsg('')
-    const res = await apiFetch(`/admin/users/${id}/plan`, {
-      method: 'PATCH',
-      body: JSON.stringify({ planCode: code }),
-    })
-    setMsg(res.ok ? 'Plan updated.' : `Error (${res.status})`)
-    if (res.ok) await load()
+    setPlanBusy(true)
+    try {
+      const res = await apiFetch(`/admin/users/${id}/plan`, {
+        method: 'PATCH',
+        body: JSON.stringify({ planCode: code, billingInterval }),
+      })
+      if (!res.ok) {
+        setMsg(`Error: ${await errorText(res)}`)
+        return
+      }
+      setMsg(`Plan updated to ${code} (${billingInterval}).`)
+      await load()
+    } catch (e) {
+      setMsg(`Error: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setPlanBusy(false)
+    }
   }
 
   async function changeStatus(status: string) {
@@ -598,11 +625,14 @@ export default function UserDetailPage() {
         canModerate ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
             <Panel title="Change plan (admin override)">
-              <Field label="Plan">
-                <select className="admin-select" defaultValue={detail.plan?.code ?? 'free'} onChange={(e) => changePlan(e.target.value)} style={{ width: '100%' }}>
-                  {planCodes.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </Field>
+              <PlanOverridePicker
+                key={detail.plan?.code ?? 'free'}
+                currentCode={detail.plan?.code ?? 'free'}
+                plans={planOptions}
+                busy={planBusy}
+                helperText="Public and private custom plans can both be assigned. Multi-month terms refresh credits every 30 days."
+                onApply={(code, interval) => changePlan(code, interval)}
+              />
             </Panel>
 
             <Panel title="Moderation">

@@ -131,7 +131,11 @@ export default function HomePage({ data }: { data: HomeData }) {
   const rows = boardRows(models)
   const ringNames = models.slice(0, 9).map((m) => m.name)
   const paid = plans.filter((p) => p.priceCents > 0)
-  const featured = paid.find((p) => p.code === 'pro')?.code ?? paid[1]?.code ?? paid[0]?.code
+  const featured =
+    paid.find((p) => p.isFeatured)?.code ??
+    paid.find((p) => p.code === 'pro')?.code ??
+    paid[1]?.code ??
+    paid[0]?.code
   const cheapestPaid = paid.length ? Math.min(...paid.map((p) => p.priceCents)) : null
 
   return (
@@ -437,7 +441,7 @@ export default function HomePage({ data }: { data: HomeData }) {
                 <p className="desc">{p.credits ? `${fmt(p.credits)} credits a month.` : 'Bring your own keys.'}</p>
                 <ul>{p.features.map((f) => <li key={f}><Glyph className="glyph" />{f}</li>)}</ul>
                 <Link className={`hbtn ${p.code === featured ? 'hbtn-primary' : 'hbtn-white'}`} href={p.priceCents === 0 ? '/download' : '/plans'}>
-                  {p.priceCents === 0 ? 'Install free' : `Choose ${p.name}`}
+                  {p.ctaLabel?.trim() || (p.priceCents === 0 ? 'Install free' : `Choose ${p.name}`)}
                 </Link>
               </div>
             ))}

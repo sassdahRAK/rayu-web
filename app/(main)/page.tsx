@@ -2,7 +2,15 @@ import HomeRedirectGate from '@/components/app/HomeRedirectGate'
 import { apiUrl } from '@/lib/config'
 import { fetchPublicModelCatalogCached } from '@/lib/publicModels'
 import { fetchTestimonialsCached } from '@/lib/testimonials'
-import { ENTERPRISE_TIER, normalizePlan, planBenefits, planTier, sortLadder, type Plan } from '@/lib/plans'
+import {
+  isContactSalesPlan,
+  monthlyEquivalentCents,
+  normalizePlan,
+  planBenefits,
+  resolvePlanBillingOption,
+  sortLadder,
+  type Plan,
+} from '@/lib/plans'
 import { getLatestChangelogVersion } from '@/lib/version'
 import HomePage from './_home/HomePage'
 import { DEFAULT_MODELS, DEFAULT_PLANS, defaultFeatures, type HomeData, type HomeModel, type HomePlan, type HomeTestimonial } from './_home/data'
@@ -53,16 +61,21 @@ async function loadPlans(): Promise<HomePlan[] | null> {
     // Individual plans only: team tiers are bought for an organization, so
     // mixing them into the personal price strip would compare two audiences.
     const plans = sortLadder(data)
-      .filter((p) => p.availability === 'active' && planTier(p) < ENTERPRISE_TIER && !p.isTeamPlan)
+      .filter((p) => p.availability === 'active' && !isContactSalesPlan(p) && !p.isTeamPlan)
       .map((p) => {
         const credits = num(p.limits?.creditsPerPeriod)
         const benefits = planBenefits(p).filter((b) => b.included).map((b) => b.text).slice(0, 3)
+        const { option } = resolvePlanBillingOption(p, 'monthly')
+        const effectivePriceCents =
+          option.priceCents > 0 ? monthlyEquivalentCents(option) : p.priceCents
         return {
           code: p.code,
           name: p.name,
-          priceCents: p.priceCents,
+          priceCents: effectivePriceCents,
           credits: credits && credits > 0 ? credits : null,
           features: benefits.length ? benefits : defaultFeatures(p.code, num(p.limits?.creditsPerWeek)),
+          isFeatured: p.isFeatured === true,
+          ctaLabel: p.ctaLabel ?? null,
         }
       })
     return plans.length ? plans : null

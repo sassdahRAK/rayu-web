@@ -5,19 +5,27 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { cn } from '@/lib/utils'
 import { apiUrl } from '@/lib/config'
 import {
-  ENTERPRISE_TIER,
+  BILLING_INTERVAL_META,
   Plan,
+  enabledIntervalsForPlans,
+  fetchEligiblePlans,
   formatPrice,
+  intervalSavingsPercent,
+  isContactSalesPlan,
+  isPrivatePlan,
+  monthlyEquivalentCents,
   normalizePlan,
   planBenefits,
   planPromo,
   planTier,
   previousTier,
   purchasableTeamTiers,
+  resolvePlanBillingOption,
   sortLadder,
   teamPlanCtaHref,
-  PROMO_DISCOUNT_PERCENT,
+  type BillingInterval,
 } from '@/lib/plans'
+import BillingIntervalSwitcher from '@/components/BillingIntervalSwitcher'
 import type { TeamMembership } from '@/lib/team'
 import { isModelAvailable, type ModelAvailabilityFields } from '@/lib/modelAvailability'
 import { billingApi } from '@/lib/billingApi'
@@ -245,7 +253,17 @@ function CompareCell({ value }: { value: Cell | undefined }) {
   return <span>{value}</span>
 }
 
-function CompareTable({ plans, featuredCode, planModels }: { plans: Plan[]; featuredCode: string; planModels: PlanModels | null }) {
+function CompareTable({
+  plans,
+  featuredCode,
+  planModels,
+  billingInterval,
+}: {
+  plans: Plan[]
+  featuredCode: string
+  planModels: PlanModels | null
+  billingInterval: BillingInterval
+}) {
   const ctx: CompareCtx = { planModels }
   return (
     <section className={styles.group} aria-labelledby="compare-heading">
@@ -258,12 +276,21 @@ function CompareTable({ plans, featuredCode, planModels }: { plans: Plan[]; feat
           <thead>
             <tr>
               <th scope="col" className={styles.rowHead}><span className="sr-only">Feature</span></th>
-              {plans.map((p) => (
-                <th key={p.code} scope="col" className={p.code === featuredCode ? styles.featCol : undefined}>
-                  <span className={styles.colName}>{p.name}</span>
-                  <span className={styles.colPrice}>{p.priceCents === 0 ? '$0' : `${formatPrice(planPromo(p)?.priceCents ?? p.priceCents)}/mo`}</span>
-                </th>
-              ))}
+              {plans.map((p) => {
+                const { option } = resolvePlanBillingOption(p, billingInterval)
+                const colCents =
+                  option.priceCents > 0
+                    ? option.interval === 'monthly'
+                      ? (planPromo(p, 'monthly')?.priceCents ?? option.priceCents)
+                      : monthlyEquivalentCents(option)
+                    : p.priceCents
+                return (
+                  <th key={p.code} scope="col" className={p.code === featuredCode ? styles.featCol : undefined}>
+                    <span className={styles.colName}>{p.name}</span>
+                    <span className={styles.colPrice}>{colCents === 0 ? '$0' : `${formatPrice(colCents)}/mo`}</span>
+                  </th>
+                )
+              })}
             </tr>
           </thead>
           {COMPARE.map((g) => {
@@ -310,27 +337,42 @@ const ENTER = {
   show: { opacity: 1, y: 0, scale: 1 },
 }
 
-/** CTA state shared by the grid cards and the Enterprise row. */
+function safeCtaUrl(url: string | null | undefined): string | null {
+  if (!url) return null
+  const trimmed = url.trim()
+  if (/^(https:\/\/|mailto:|\/(?!\/))/i.test(trimmed)) return trimmed
+  return null
+}
+
+/** CTA state shared by the grid cards and the Enterprise/contact-sales row. */
 function planCta(plan: Plan, currentPlanCode?: string | null) {
   const tier = planTier(plan)
   const isFree = tier === 0
-  const isEnterprise = tier >= ENTERPRISE_TIER
+  const isSalesLed = isContactSalesPlan(plan)
   const isAvailable = plan.availability === 'active'
   const isCurrent = !!currentPlanCode && plan.code === currentPlanCode
+  const customUrl = safeCtaUrl(plan.ctaUrl)
+  const customLabel = plan.ctaLabel?.trim() || null
 
-  let ctaLabel = 'Coming soon'
+  let ctaLabel = customLabel ?? 'Coming soon'
   let ctaHref: string | null = null
-  // Paid plans have no href — clicking opens the in-page checkout modal, where
-  // the user signs in (if needed), applies a promo, and confirms to get a QR.
   let openCheckout = false
-  if (isAvailable) {
-    if (isFree)            { ctaLabel = 'Get started free'; ctaHref = '/dashboard' }
-    else if (isEnterprise) { ctaLabel = 'Contact sales'; ctaHref = 'mailto:sales@rayu.dev?subject=Enterprise%20Plan%20Inquiry' }
-    else                   { ctaLabel = 'Get started'; openCheckout = true }
-  } else if (isEnterprise) { ctaLabel = 'Contact sales'; ctaHref = 'mailto:sales@rayu.dev?subject=Enterprise%20Plan%20Inquiry' }
+  if (isSalesLed) {
+    ctaLabel = customLabel ?? 'Contact sales'
+    ctaHref = customUrl ?? 'mailto:sales@rayu.dev?subject=Enterprise%20Plan%20Inquiry'
+  } else if (isAvailable) {
+    if (isFree) {
+      ctaLabel = customLabel ?? 'Get started free'
+      ctaHref = customUrl ?? '/dashboard'
+    } else if (customUrl) {
+      ctaLabel = customLabel ?? 'Get started'
+      ctaHref = customUrl
+    } else {
+      ctaLabel = customLabel ?? 'Get started'
+      openCheckout = true
+    }
+  }
 
-  // The visitor already holds this plan: the same checkout is an early renewal
-  // (a new 30-day period), so say so instead of offering a "new" purchase.
   if (isCurrent && openCheckout) ctaLabel = 'Renew early'
 
   return { ctaLabel, ctaHref, openCheckout, isCurrent }
@@ -438,6 +480,7 @@ function PricingCard({
   plan,
   featured,
   index = 0,
+  billingInterval = 'monthly',
   onCheckout,
   currentPlanCode,
   token,
@@ -448,6 +491,8 @@ function PricingCard({
   featured?: boolean
   /** Position in the grid, used to stagger the entrance. */
   index?: number
+  /** Active billing cycle selected on the pricing page. */
+  billingInterval?: BillingInterval
   /** Paid plans open the checkout modal in place instead of redirecting to /billing. */
   onCheckout?: (plan: Plan) => void
   /** The plan the signed-in visitor already holds, if any. */
@@ -465,15 +510,39 @@ function PricingCard({
 }) {
   const reduce = useReducedMotion()
   const isFree = planTier(plan) === 0
-  const isEnterprise = planTier(plan) >= ENTERPRISE_TIER
+  const isSalesLed = isContactSalesPlan(plan)
   const isTeam = plan.isTeamPlan
-  // Promo badges are a personal-plan treatment; team prices are shown as-is.
-  const promo = isTeam || isEnterprise ? null : planPromo(plan)
+  const isCustom = isPrivatePlan(plan)
+  const { option: billingOption, fallbackToMonthly } = resolvePlanBillingOption(
+    plan,
+    billingInterval,
+  )
+  const activeInterval = billingOption.interval
+  const intervalMeta = BILLING_INTERVAL_META[activeInterval]
+  const multiMonthSavings = intervalSavingsPercent(plan, billingOption)
+  const effectiveMonthlyCents =
+    activeInterval === 'monthly'
+      ? billingOption.priceCents
+      : monthlyEquivalentCents(billingOption)
+  // Promo badges are a monthly personal-plan treatment; multi-month cycles show real cycle savings.
+  const promo =
+    isTeam || isSalesLed || activeInterval !== 'monthly'
+      ? null
+      : planPromo(plan, activeInterval)
   const { isCurrent } = planCta(plan, currentPlanCode)
   const { features, desc } = planCopy(plan)
   const credits = creditsLabel(limitsOf(plan).creditsPerPeriod)
-  const priceLabel = isEnterprise ? 'Custom' : formatPrice(promo ? promo.priceCents : plan.priceCents)
-  const period = isEnterprise ? null : isTeam ? '/ team / month' : isFree ? 'forever' : '/ month'
+  const priceLabel = isSalesLed
+    ? 'Custom'
+    : formatPrice(promo ? promo.priceCents : effectiveMonthlyCents)
+  const period = isSalesLed
+    ? null
+    : isTeam
+      ? '/ team / month'
+      : isFree
+        ? 'forever'
+        : '/ month'
+  const topBadge = plan.badgeText?.trim() || (featured ? 'Most popular' : null)
 
   return (
     <motion.div
@@ -493,15 +562,20 @@ function PricingCard({
             : 'border border-[var(--hairline)] bg-[var(--card)] text-[var(--ink)] hover:-translate-y-1 hover:border-[var(--hairline-strong)] hover:shadow-[0_22px_44px_-26px_rgba(var(--sh),.55)]',
         )}
       >
-        {featured && (
+        {topBadge && (
           <motion.span
-            className="absolute -top-3 left-6 rounded-full bg-[var(--invert-fg)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--invert-bg)]"
+            className={cn(
+              'absolute -top-3 left-6 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em]',
+              featured
+                ? 'bg-[var(--invert-fg)] text-[var(--invert-bg)]'
+                : 'bg-[var(--ink)] text-[var(--canvas)]',
+            )}
             initial={reduce ? false : { opacity: 0, scale: 0.8 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
             transition={{ type: 'spring', stiffness: 380, damping: 24, delay: reduce ? 0 : index * 0.07 + 0.35 }}
           >
-            Most popular
+            {topBadge}
           </motion.span>
         )}
 
@@ -518,6 +592,37 @@ function PricingCard({
             </span>
           )}
         </div>
+
+        {!isSalesLed && !isFree && activeInterval !== 'monthly' && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+            <span className={featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]'}>
+              Billed {formatPrice(billingOption.priceCents)} {intervalMeta.suffix}
+            </span>
+            {multiMonthSavings > 0 && (
+              <span
+                className={cn(
+                  'rounded-full px-2 py-0.5 font-semibold',
+                  featured
+                    ? 'bg-[var(--primary)] text-[var(--on-primary-button)]'
+                    : 'bg-[var(--primary-tint)] text-[var(--primary-text)]',
+                )}
+              >
+                Save {multiMonthSavings}%
+              </span>
+            )}
+          </div>
+        )}
+
+        {!isSalesLed && !isFree && fallbackToMonthly && (
+          <div
+            className={cn(
+              'mt-1.5 text-[11px] font-mono',
+              featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
+            )}
+          >
+            Monthly billing only
+          </div>
+        )}
 
         {promo && (
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
@@ -540,6 +645,18 @@ function PricingCard({
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <h3 className="text-2xl font-semibold tracking-[-0.02em]">{plan.name}</h3>
+          {isCustom && (
+            <span
+              className={cn(
+                'rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.07em]',
+                featured
+                  ? 'bg-[var(--primary)] text-[var(--on-primary-button)]'
+                  : 'bg-[var(--primary-tint)] text-[var(--primary-text)]',
+              )}
+            >
+              Custom plan
+            </span>
+          )}
           {isCurrent && (
             <span
               className={cn(
@@ -575,12 +692,12 @@ function PricingCard({
               featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
             )}
           >
-            {credits} shared credits / month
+            {credits} shared credits / 30 days
           </p>
         )}
 
         {/* Inheritance, stated the way the ladder works: this tier builds on the
-            one immediately below it (a team tier builds on Max). */}
+            one immediately below it (only when inheritLowerTier is enabled). */}
         {previous && (
           <p
             className={cn(
@@ -599,11 +716,12 @@ function PricingCard({
         <IncludedList features={features} featured={featured} />
 
         <div className="mt-auto pt-6">
-          {isTeam ? (
+          {isTeam && !isSalesLed && plan.availability === 'active' && !safeCtaUrl(plan.ctaUrl) ? (
             <a
               href={teamPlanCtaHref(plan.code, {
                 signedIn: Boolean(token),
                 teamSlug: team?.slug,
+                interval: activeInterval,
               })}
               className={cn(
                 'inline-flex min-h-[46px] w-full items-center justify-center rounded-xl px-4 py-3',
@@ -615,13 +733,14 @@ function PricingCard({
                   : '!bg-[var(--ink)] !text-[var(--canvas)] shadow-lg',
               )}
             >
-              {!token
-                ? 'Get started'
-                : team
-                  ? team.role === 'admin'
-                    ? 'Buy for your team'
-                    : 'View your team'
-                  : 'Create a team'}
+              {plan.ctaLabel?.trim() ||
+                (!token
+                  ? 'Get started'
+                  : team
+                    ? team.role === 'admin'
+                      ? 'Buy for your team'
+                      : 'View your team'
+                    : 'Create a team')}
             </a>
           ) : (
             <PlanCta
@@ -780,6 +899,8 @@ export default function PlansPage() {
   const [myTeam, setMyTeam] = useState<{ slug: string; role: 'admin' | 'member' } | null>(null)
   // Toggle between personal and team views.
   const [showTeams, setShowTeams] = useState(false)
+  // Selected billing cycle (1m / 3m / 6m / 12m).
+  const [billingInterval, setBillingInterval] = useState<BillingInterval>('monthly')
 
   useEffect(() => {
     if (!token) {
@@ -838,27 +959,17 @@ export default function PlansPage() {
 
   useEffect(() => {
     let cancelled = false
-    setLoading(true)
     setError(false)
-    setPlans([])
-    setFallbackTeamTiers([])
-    setPayg(null)
-    setPlanModels(null)
+    // Only show full-page loading skeleton on first load or explicit retry —
+    // when `token` resolves after public plans have rendered, upgrade in place
+    // without flashing back to "Loading plans…".
+    setLoading((prev) => prev || plans.length === 0)
 
     async function load() {
       try {
-        // Only the plans fetch gates the render: the page renders as soon as
-        // plans arrive. PAYG and the model catalog are loaded best-effort
-        // afterwards — a failure or hang in either only hides its section/row
-        // and must never block or error the whole pricing page.
-        const plansRes = await fetch(apiUrl('/plans'), { cache: 'no-store' })
-        if (!plansRes.ok) { if (!cancelled) setError(true); return }
-        const raw: unknown = await plansRes.json()
-        const data = Array.isArray(raw)
-          ? raw
-              .map((row) => normalizePlan(row))
-              .filter((p): p is Plan => p != null)
-          : []
+        // Fetch plans visible to this visitor (`GET /me/plans` when signed in so
+        // assigned private custom plans appear, falling back to `GET /plans`).
+        const data = await fetchEligiblePlans(token)
         if (!data.length) { if (!cancelled) setError(true); return }
         if (!cancelled) setPlans(sortLadder(data))
         void Promise.all([fetchPaygInfo(), fetchPlanModels(), fetchTeamPlans()]).then(
@@ -877,18 +988,32 @@ export default function PlansPage() {
     }
     void load()
     return () => { cancelled = true }
-  }, [retryCount])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [retryCount, token])
 
-  // Personal self-serve tiers share one grid; Enterprise (sales-led, tier 100)
-  // gets its own row. Nothing is listed by code — the ladder decides the order
-  // and the team flag decides the audience.
-  const gridPlans = useMemo(
-    () => sortLadder(plans.filter((p) => !p.isTeamPlan && planTier(p) < ENTERPRISE_TIER)),
+  // Public self-serve personal plans share the main grid; contact-sales plans
+  // get their own banner row(s); assigned private custom plans get a dedicated
+  // exclusive section for signed-in recipients.
+  const privatePlans = useMemo(
+    () => sortLadder(plans.filter((p) => isPrivatePlan(p) && p.availability === 'active')),
     [plans],
   )
 
-  const enterprisePlan = useMemo(
-    () => plans.find((p) => planTier(p) >= ENTERPRISE_TIER) ?? null,
+  const gridPlans = useMemo(
+    () =>
+      sortLadder(
+        plans.filter(
+          (p) => !isPrivatePlan(p) && !p.isTeamPlan && !isContactSalesPlan(p),
+        ),
+      ),
+    [plans],
+  )
+
+  const contactSalesPlans = useMemo(
+    () =>
+      sortLadder(
+        plans.filter((p) => !isPrivatePlan(p) && isContactSalesPlan(p)),
+      ),
     [plans],
   )
 
@@ -896,21 +1021,43 @@ export default function PlansPage() {
   // team-only endpoint is only a fallback so the page still works against an
   // older backend.
   const teamTiers = useMemo(() => {
-    const catalog = purchasableTeamTiers(plans)
+    const catalog = purchasableTeamTiers(plans.filter((p) => !isPrivatePlan(p)))
     return catalog.length ? catalog : purchasableTeamTiers(fallbackTeamTiers)
   }, [plans, fallbackTeamTiers])
 
-  // Feature the middle tier when there are 3+, otherwise the first.
+  // Respect admin `isFeatured` flag; fall back to middle tier when unset.
   const teamFeaturedCode = useMemo(() => {
     if (teamTiers.length === 0) return null
+    const explicit = teamTiers.find((p) => p.isFeatured)
+    if (explicit) return explicit.code
     return teamTiers.length >= 3 ? teamTiers[1].code : teamTiers[0].code
   }, [teamTiers])
 
-  // Feature Pro when it is listed; otherwise the second (or only) paid card.
+  // Respect admin `isFeatured` flag; fall back to Pro / second paid card when unset.
   const featuredCode = useMemo(() => {
     const paid = gridPlans.filter((p) => planTier(p) > 0)
-    return paid.find(p => p.code === FEATURED_CODE)?.code ?? paid[1]?.code ?? paid[0]?.code ?? null
+    const explicit = paid.find((p) => p.isFeatured)
+    if (explicit) return explicit.code
+    return paid.find((p) => p.code === FEATURED_CODE)?.code ?? paid[1]?.code ?? paid[0]?.code ?? null
   }, [gridPlans])
+
+  // Headline promo banner: only shown when at least one public personal plan has a display discount.
+  const maxHeadlineDiscount = useMemo(() => {
+    let max = 0
+    for (const p of gridPlans) {
+      const promo = planPromo(p, 'monthly')
+      if (promo && promo.percent > max) max = promo.percent
+    }
+    return max
+  }, [gridPlans])
+
+  // Keep the active tab's effective billing interval valid even when Personal and
+  // Teams expose different sets of enabled billing cycles (e.g. Teams monthly-only).
+  const activeTabInterval: BillingInterval = useMemo(() => {
+    const tabPlans = showTeams ? teamTiers : gridPlans
+    const available = enabledIntervalsForPlans(tabPlans)
+    return available.includes(billingInterval) ? billingInterval : available[0]
+  }, [showTeams, teamTiers, gridPlans, billingInterval])
 
   const header = (
     <header className={`${styles.head} rv`}>
@@ -919,17 +1066,17 @@ export default function PlansPage() {
           <span className="label"><Glyph />Pricing</span>
           <h1 className="d-lg mt-4">Hosted credits, <em className="s">or</em> your own keys.</h1>
           <p className="lead mt-4">
-            Plan credits pay for Rayu-hosted models and renew each billing period. Your own
+            Plan credits pay for Rayu-hosted models and renew every 30 days. Your own
             API keys work on every plan, including Free, and use no Rayu credits.
           </p>
         </div>
-        {PROMO_DISCOUNT_PERCENT > 0 && (
+        {maxHeadlineDiscount > 0 && (
           <div className="flex shrink-0 items-center gap-3 self-start rounded-full border border-[var(--hairline)] bg-[var(--card)] py-1.5 pl-1.5 pr-4">
             <span className="rounded-full bg-[var(--primary)] px-3 py-1 text-xs font-semibold text-[var(--on-primary)]">
               Limited time
             </span>
             <span className="text-sm text-[var(--body)]">
-              <strong className="font-semibold text-[var(--ink)]">{PROMO_DISCOUNT_PERCENT}% off</strong> every paid plan
+              Up to <strong className="font-semibold text-[var(--ink)]">{maxHeadlineDiscount}% off</strong> paid plans
             </span>
           </div>
         )}
@@ -965,9 +1112,9 @@ export default function PlansPage() {
 
       {/* Plans grid — Personal or Teams, switched by the pill toggle. */}
       <section className={`${styles.group} ${styles.first}`} aria-label="Plans">
-        {/* Toggle pill: only shown when team tiers have loaded. */}
-        {teamTiers.length > 0 && (
-          <div className="mb-6 flex justify-center">
+        {/* Audience toggle + multi-cycle billing switcher */}
+        <div className="mb-6 flex flex-wrap items-center justify-center gap-3">
+          {teamTiers.length > 0 && (
             <div className="inline-flex rounded-full border border-[var(--hairline)] bg-[var(--strong)] p-1 gap-0.5">
               <button
                 type="button"
@@ -994,8 +1141,15 @@ export default function PlansPage() {
                 Teams
               </button>
             </div>
-          </div>
-        )}
+          )}
+
+          <BillingIntervalSwitcher
+            plans={showTeams ? teamTiers : gridPlans}
+            value={activeTabInterval}
+            onChange={setBillingInterval}
+            variant="public"
+          />
+        </div>
 
         <div className="rounded-2xl border border-[var(--hairline)] bg-gradient-to-b from-[var(--canvas-soft)] to-[var(--strong)] p-3 sm:p-4">
           <div className="flex flex-wrap justify-center gap-4">
@@ -1005,6 +1159,7 @@ export default function PlansPage() {
                     key={plan.code}
                     plan={plan}
                     index={index}
+                    billingInterval={activeTabInterval}
                     featured={plan.code === featuredCode}
                     onCheckout={setCheckoutPlan}
                     currentPlanCode={currentPlanCode}
@@ -1016,6 +1171,7 @@ export default function PlansPage() {
                     key={plan.code}
                     plan={plan}
                     index={index}
+                    billingInterval={activeTabInterval}
                     featured={plan.code === teamFeaturedCode}
                     token={token}
                     team={myTeam}
@@ -1024,7 +1180,16 @@ export default function PlansPage() {
                 ))}
           </div>
         </div>
-        {!showTeams && enterprisePlan && <EnterpriseRow plan={enterprisePlan} currentPlanCode={currentPlanCode} />}
+        {activeTabInterval !== 'monthly' && (
+          <p className="mt-3 text-center text-xs leading-5 text-[var(--muted)]">
+            Multi-month plans lock in your discounted rate for the full term while refreshing your credit allowance every 30 days.
+          </p>
+        )}
+        {contactSalesPlans
+          .filter((p) => (showTeams ? p.isTeamPlan : !p.isTeamPlan))
+          .map((p) => (
+            <EnterpriseRow key={p.code} plan={p} currentPlanCode={currentPlanCode} />
+          ))}
         {showTeams && (
           <p className="mt-3 text-center text-xs leading-5 text-[var(--muted)]">
             One shared credit pool per team. Members keep their personal plan too.{' '}
@@ -1033,7 +1198,50 @@ export default function PlansPage() {
         )}
       </section>
 
-      {!showTeams && gridPlans.length > 1 && <CompareTable plans={gridPlans} featuredCode={featuredCode} planModels={planModels} />}
+      {/* Assigned Private / Custom Plans for the signed-in account */}
+      {privatePlans.length > 0 && (
+        <section className={styles.group} aria-labelledby="custom-plans-heading">
+          <div className="sec-head rv">
+            <span className="label"><Glyph kind="ring" />Exclusive</span>
+            <h2 id="custom-plans-heading" className="d-lg">Custom plans for <em className="s">your</em> account.</h2>
+          </div>
+          <div className="mb-4 flex justify-center">
+            <BillingIntervalSwitcher
+              plans={privatePlans}
+              value={billingInterval}
+              onChange={setBillingInterval}
+              variant="public"
+            />
+          </div>
+          <div className="rounded-2xl border border-[var(--hairline)] bg-gradient-to-b from-[var(--canvas-soft)] to-[var(--strong)] p-3 sm:p-4">
+            <div className="flex flex-wrap justify-center gap-4">
+              {privatePlans.map((plan, index) => (
+                <PricingCard
+                  key={plan.code}
+                  plan={plan}
+                  index={index}
+                  billingInterval={billingInterval}
+                  featured={plan.isFeatured}
+                  onCheckout={plan.isTeamPlan ? undefined : setCheckoutPlan}
+                  currentPlanCode={currentPlanCode}
+                  token={token}
+                  team={myTeam}
+                  previous={null}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {!showTeams && gridPlans.length > 1 && (
+        <CompareTable
+          plans={gridPlans}
+          featuredCode={featuredCode ?? ''}
+          planModels={planModels}
+          billingInterval={activeTabInterval}
+        />
+      )}
 
       {/* Pay As You Go — hidden entirely when disabled or the endpoint is down. */}
       {payg?.enabled && (
@@ -1066,6 +1274,7 @@ export default function PlansPage() {
       {checkoutPlan && (
         <PlanCheckoutModal
           plan={checkoutPlan}
+          initialInterval={billingInterval}
           onClose={() => setCheckoutPlan(null)}
           initialPromo={initialPromo}
         />

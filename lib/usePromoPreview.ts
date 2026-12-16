@@ -26,8 +26,8 @@ export const PROMO_PREVIEW_DEBOUNCE_MS = 500
  * the input. The NUL separator keeps a plan/code pair from colliding with a
  * different split of the same characters.
  */
-function resultKey(planCode: string, code: string): string {
-  return `${planCode}\u0000${code}`
+function resultKey(planCode: string, code: string, billingInterval: string): string {
+  return `${planCode}\u0000${billingInterval}\u0000${code}`
 }
 
 interface PreviewResult {
@@ -53,13 +53,14 @@ export function usePromoPreview(options: {
   token: string | null
   planCode: string
   code: string
+  billingInterval?: string
 }): {
   preview: PromoPreview | null
   error: string
   checking: boolean
   revalidate: () => void
 } {
-  const { token, planCode, code } = options
+  const { token, planCode, code, billingInterval = 'monthly' } = options
   // Trimmed up front: a whitespace-only edit must not trigger a new request,
   // and it must not change the result key either.
   const trimmed = code.trim()
@@ -85,7 +86,7 @@ export function usePromoPreview(options: {
     const immediate = immediateRef.current
     immediateRef.current = false
 
-    const requestKey = resultKey(planCode, trimmed)
+    const requestKey = resultKey(planCode, trimmed, billingInterval)
 
     let timer: ReturnType<typeof setTimeout> | null = null
     let controller: AbortController | null = null
@@ -102,14 +103,21 @@ export function usePromoPreview(options: {
           const res = await fetch(apiUrl('/payments/promo/preview'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-            body: JSON.stringify({ planCode, code: trimmed }),
+            body: JSON.stringify({
+              planCode,
+              code: trimmed,
+              ...(billingInterval && billingInterval !== 'monthly' ? { billingInterval } : {}),
+            }),
             signal,
           })
           if (signal.aborted) return
           if (!res.ok) {
-            const data = await res.json().catch(() => ({}) as { message?: string })
+            const data = await res.json().catch(() => ({}) as { message?: string | string[] })
             if (signal.aborted) return
-            next = { key: requestKey, preview: null, error: data?.message || `Error ${res.status}` }
+            const msg = Array.isArray(data?.message)
+              ? data.message.join(', ')
+              : data?.message
+            next = { key: requestKey, preview: null, error: msg || `Error ${res.status}` }
           } else {
             const data = (await res.json()) as PromoPreview
             if (signal.aborted) return
@@ -146,11 +154,11 @@ export function usePromoPreview(options: {
       // The aborted request will never clear the busy flag itself.
       setChecking(false)
     }
-  }, [token, planCode, trimmed, nonce])
+  }, [token, planCode, trimmed, billingInterval, nonce])
 
-  // Only a result that still matches the current plan + code is surfaced, so
-  // editing the input hides a stale discount/error immediately.
-  const currentKey = resultKey(planCode, trimmed)
+  // Only a result that still matches the current plan + interval + code is surfaced, so
+  // editing the input or switching billing cycles hides a stale discount/error immediately.
+  const currentKey = resultKey(planCode, trimmed, billingInterval)
   const active = !!token && !!planCode && !!trimmed
   const visible = active && result && result.key === currentKey ? result : null
 

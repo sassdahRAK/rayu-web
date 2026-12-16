@@ -25,7 +25,18 @@ import { Download } from 'lucide-react'
 import { apiUrl } from '@/lib/config'
 import { useCustomer } from '@/lib/useCustomer'
 import { usePromoPreview } from '@/lib/usePromoPreview'
-import { Plan, purchasablePlans } from '@/lib/plans'
+import {
+  BILLING_INTERVAL_META,
+  Plan,
+  fetchEligiblePlans,
+  intervalSavingsPercent,
+  isPrivatePlan,
+  normalizeBillingInterval,
+  purchasablePlans,
+  resolvePlanBillingOption,
+  type BillingInterval,
+} from '@/lib/plans'
+import BillingIntervalSwitcher from '@/components/BillingIntervalSwitcher'
 import { cardTaxCents, formatBpsPercent } from '@/lib/cardTax'
 import TeamFeatureNotice from '@/components/TeamFeatureNotice'
 import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
@@ -121,6 +132,7 @@ export default function PlanPage() {
   const { token, authError, ready } = useCustomer()
   const [plans, setPlans] = useState<Plan[]>([])
   const [selectedPlan, setSelectedPlan] = useState('')
+  const [billingInterval, setBillingInterval] = useState<BillingInterval>('monthly')
   const [khqr, setKhqr] = useState<KhqrResponse | null>(null)
   const [pollStatus, setPollStatus] = useState<PaymentStatus | null>(null)
   const [history, setHistory] = useState<PaymentHistoryItem[]>([])
@@ -133,13 +145,22 @@ export default function PlanPage() {
   const [billingRefreshKey, setBillingRefreshKey] = useState(0)
   // Promo code state. The preview is validated automatically ~500ms after the
   // user stops typing; Apply (revalidatePromo) is the manual retry path.
+  const selectedPlanForPromo = plans.find((p) => p.code === selectedPlan) ?? null
+  const activeIntervalForPromo: BillingInterval = selectedPlanForPromo
+    ? resolvePlanBillingOption(selectedPlanForPromo, billingInterval).option.interval
+    : billingInterval
   const [promoInput, setPromoInput] = useState('')
   const {
     preview: promo,
     error: promoError,
     checking: promoChecking,
     revalidate: revalidatePromo,
-  } = usePromoPreview({ token, planCode: selectedPlan, code: promoInput })
+  } = usePromoPreview({
+    token,
+    planCode: selectedPlan,
+    code: promoInput,
+    billingInterval: activeIntervalForPromo,
+  })
   // The $0 claim has its own busy/error state. The hook owns the preview only.
   const [claimBusy, setClaimBusy] = useState(false)
   const [claimError, setClaimError] = useState('')
@@ -166,13 +187,12 @@ export default function PlanPage() {
   useEffect(() => {
     if (!token) return
     void (async () => {
-      const [plansRes, historyRes] = await Promise.all([
-        fetch(apiUrl('/plans')),
+      const [eligible, historyRes] = await Promise.all([
+        fetchEligiblePlans(token).catch(() => [] as Plan[]),
         fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } }),
       ])
-      if (plansRes.ok) {
-        const data = (await plansRes.json()) as Plan[]
-        setPlans(purchasablePlans(data))
+      if (eligible.length > 0) {
+        setPlans(purchasablePlans(eligible))
       }
       if (historyRes.ok) {
         const data = (await historyRes.json()) as { items: PaymentHistoryItem[] }
@@ -413,6 +433,7 @@ export default function PlanPage() {
         body: JSON.stringify({
           planCode: selectedPlan,
           method: 'aba',
+          billingInterval: activeIntervalForPromo,
           // Apply a validated, non-free promo so the QR is for the discounted amount.
           ...(promo && !promo.isFree ? { promoCode: promo.code } : {}),
         }),
@@ -445,6 +466,7 @@ export default function PlanPage() {
         '/payments/khqr',
         {
           planCode: selectedPlan,
+          billingInterval: activeIntervalForPromo,
           ...(promo && !promo.isFree ? { promoCode: promo.code } : {}),
         },
         token,
@@ -467,7 +489,11 @@ export default function PlanPage() {
       const res = await fetch(apiUrl('/payments/promo/claim'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ planCode: selectedPlan, code: promo.code }),
+        body: JSON.stringify({
+          planCode: selectedPlan,
+          code: promo.code,
+          billingInterval: activeIntervalForPromo,
+        }),
       })
       const data = await res.json()
       if (!res.ok) {
@@ -513,6 +539,9 @@ export default function PlanPage() {
     if (!plans.some((p) => p.code === code)) return
     retry()
     setSelectedPlan(code)
+    if (overview?.subscription.billingInterval) {
+      setBillingInterval(normalizeBillingInterval(overview.subscription.billingInterval))
+    }
     setClaimError('')
     setPromoInput('')
     requestAnimationFrame(() => {
@@ -591,11 +620,17 @@ export default function PlanPage() {
   const isRenewal = !!selectedPlan && selectedPlan === currentPlanCode
   const selectedPlanRow = plans.find((p) => p.code === selectedPlan) ?? null
   const selectedPlanName = selectedPlanRow?.name ?? ''
+  const selectedBilling = selectedPlanRow
+    ? resolvePlanBillingOption(selectedPlanRow, billingInterval)
+    : null
+  const selectedBillingInterval: BillingInterval =
+    selectedBilling?.option.interval ?? billingInterval
+  const basePriceCents = selectedBilling?.option.priceCents ?? selectedPlanRow?.priceCents ?? 0
   // Admin-set card tax (Dodo/Visa only), a display mirror of the server's charge
   // math, on the AFTER-PROMO subtotal. KHQR and Stripe keep the pre-tax amount; a
   // $0 promo claim is never taxed.
   const taxBps = selectedPlanRow?.cardTaxBps ?? 0
-  const subtotalCents = promo ? promo.finalCents : selectedPlanRow?.priceCents ?? 0
+  const subtotalCents = promo ? promo.finalCents : basePriceCents
   const taxCents = cardTaxCents(subtotalCents, taxBps)
   const totalCents = subtotalCents + taxCents
   const showCardTax = rails.dodo === true && taxBps > 0 && !!selectedPlan && !promo?.isFree
@@ -811,8 +846,8 @@ export default function PlanPage() {
             Your current plan&rsquo;s remaining days will be removed when the new plan
             activates, but your unused plan credits ({remainingPlanCredits.toLocaleString()})
             will be added to your new plan&rsquo;s credits.
-            {liveSub?.periodEnd
-              ? ` Your current period ends ${new Date(liveSub.periodEnd).toLocaleDateString()}.`
+            {(liveSub?.termEnd ?? liveSub?.periodEnd)
+              ? ` Your current term ends ${new Date((liveSub!.termEnd ?? liveSub!.periodEnd)!).toLocaleDateString()}.`
               : ''}{' '}
             If you cancel or the payment does not complete, your current plan and credits stay
             exactly as they are.
@@ -823,41 +858,72 @@ export default function PlanPage() {
       {/* Plan picker: only show when no active QR */}
       {!khqr && !pollStatus && (
         <Surface className="p-4 sm:p-5">
-          <div
-            id="plan-checkout"
-            className={OVERLINE}
-          >
-            {isRenewal ? 'Renew your plan' : 'Select a plan'}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div
+              id="plan-checkout"
+              className={OVERLINE}
+            >
+              {isRenewal ? 'Renew your plan' : 'Select a plan'}
+            </div>
+            <BillingIntervalSwitcher
+              plans={plans}
+              value={billingInterval}
+              onChange={setBillingInterval}
+              variant="app"
+            />
           </div>
           {plans.length === 0 && (
             <p className="mt-3 text-[13px] leading-[1.5] text-[var(--mute)]">
               No paid plans are available right now.
             </p>
           )}
-          <div className="mt-4 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(180px,1fr))]">
-            {plans.map((p) => (
-              <button
-                key={p.code}
-                type="button"
-                onClick={() => { setSelectedPlan(p.code); setClaimError('') }}
-                aria-pressed={selectedPlan === p.code}
-                className={
-                  'flex h-9 items-center justify-between gap-2 rounded-[10px] border px-3 text-left text-[13px] transition-colors ' +
-                  (selectedPlan === p.code
-                    ? 'border-[var(--primary)] bg-[var(--primary-tint)] text-[var(--ink-strong)]'
-                    : 'border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--ink)] hover:border-[var(--hairline-soft)]')
-                }
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate font-medium">{p.name}</span>
-                  {p.code === currentPlanCode && <Pill tone="positive">Current</Pill>}
-                </span>
-                <span className="shrink-0 font-mono text-[12px] text-[var(--mute)]">
-                  {money(p.priceCents)}/mo
-                </span>
-              </button>
-            ))}
+          <div className="mt-4 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+            {plans.map((p) => {
+              const { option, fallbackToMonthly } = resolvePlanBillingOption(p, billingInterval)
+              const meta = BILLING_INTERVAL_META[option.interval]
+              const savedPct = intervalSavingsPercent(p, option)
+              return (
+                <button
+                  key={p.code}
+                  type="button"
+                  onClick={() => { setSelectedPlan(p.code); setClaimError('') }}
+                  aria-pressed={selectedPlan === p.code}
+                  className={
+                    'flex min-h-10 items-center justify-between gap-2 rounded-[10px] border px-3 py-2 text-left text-[13px] transition-colors ' +
+                    (selectedPlan === p.code
+                      ? 'border-[var(--primary)] bg-[var(--primary-tint)] text-[var(--ink-strong)]'
+                      : 'border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--ink)] hover:border-[var(--hairline-soft)]')
+                  }
+                >
+                  <span className="flex min-w-0 items-center gap-1.5 flex-wrap">
+                    <span className="truncate font-medium">{p.name}</span>
+                    {isPrivatePlan(p) && <Pill tone="info">Custom</Pill>}
+                    {p.code === currentPlanCode && <Pill tone="positive">Current</Pill>}
+                  </span>
+                  <span className="shrink-0 text-right font-mono text-[12px] text-[var(--mute)]">
+                    <span>
+                      {money(option.priceCents)}/{meta.shortLabel}
+                    </span>
+                    {savedPct > 0 && (
+                      <span className="ml-1 text-[10.5px] text-[var(--primary-text)]">
+                        -{savedPct}%
+                      </span>
+                    )}
+                    {fallbackToMonthly && (
+                      <span className="block text-[10px]">monthly only</span>
+                    )}
+                  </span>
+                </button>
+              )
+            })}
           </div>
+          {selectedBilling && selectedBilling.option.interval !== 'monthly' && (
+            <p className="mt-2.5 text-[12px] leading-[1.5] text-[var(--mute)]">
+              Activates a {BILLING_INTERVAL_META[selectedBilling.option.interval].termDays}-day{' '}
+              {selectedPlanName} term for {money(selectedBilling.option.priceCents)}. Your credit
+              allowance refreshes automatically every 30 days.
+            </p>
+          )}
 
           {/* Promo / discount code */}
           <div className="mt-6">
@@ -1033,7 +1099,7 @@ export default function PlanPage() {
             )}
             {isRenewal && !promo?.isFree && (
               <p className="mt-3 hidden text-[13px] leading-[1.5] text-[var(--mute)] sm:block">
-                This starts a fresh 30-day {selectedPlanName} period when the payment confirms.
+                This starts a fresh {BILLING_INTERVAL_META[selectedBillingInterval].termDays}-day {selectedPlanName} term when the payment confirms.
                 If the payment is not completed, your current plan and credits are unchanged.
               </p>
             )}

@@ -2,7 +2,16 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { apiUrl } from '@/lib/config'
-import { Plan, planPromo, formatPrice } from '@/lib/plans'
+import {
+  BILLING_INTERVAL_META,
+  Plan,
+  formatPrice,
+  intervalSavingsPercent,
+  planPromo,
+  resolvePlanBillingOption,
+  type BillingInterval,
+} from '@/lib/plans'
+import BillingIntervalSwitcher from '@/components/BillingIntervalSwitcher'
 import { cardTaxCents, formatBpsPercent } from '@/lib/cardTax'
 import { useRayuToken } from '@/lib/useRayuToken'
 import { usePromoPreview } from '@/lib/usePromoPreview'
@@ -65,11 +74,14 @@ export default function PlanCheckoutModal({
   plan,
   onClose,
   initialPromo,
+  initialInterval = 'monthly',
 }: {
   plan: Plan
   onClose: () => void
   /** Promo code from `/plans?promo=...` or the previously stored one. */
   initialPromo?: string
+  /** Billing cycle chosen on the pricing page. */
+  initialInterval?: BillingInterval
 }) {
   const { token, status } = useRayuToken()
   // useRayuToken resolves the stored session asynchronously; give it a beat
@@ -82,6 +94,7 @@ export default function PlanCheckoutModal({
   }, [])
 
   const [stage, setStage] = useState<Stage>('checkout')
+  const [selectedInterval, setSelectedInterval] = useState<BillingInterval>(initialInterval)
   const [khqr, setKhqr] = useState<KhqrResponse | null>(null)
   const [loading, setLoading] = useState(false)
   const [cardBusy, setCardBusy] = useState(false)
@@ -93,13 +106,23 @@ export default function PlanCheckoutModal({
   const [acceptedTerms, setAcceptedTerms] = useState(false)
   // Promo code state. The preview is validated automatically ~500ms after the
   // user stops typing; Apply (revalidatePromo) is the manual retry path.
+  const { option: billingOption } = resolvePlanBillingOption(plan, selectedInterval)
+  const activeInterval = billingOption.interval
+  const intervalMeta = BILLING_INTERVAL_META[activeInterval]
+  const cycleSavings = intervalSavingsPercent(plan, billingOption)
+
   const [promoInput, setPromoInput] = useState(initialPromo ?? '')
   const {
     preview: promo,
     error: promoError,
     checking: promoChecking,
     revalidate: revalidatePromo,
-  } = usePromoPreview({ token, planCode: plan.code, code: promoInput })
+  } = usePromoPreview({
+    token,
+    planCode: plan.code,
+    code: promoInput,
+    billingInterval: activeInterval,
+  })
   // The $0 claim has its own busy/error state — the hook owns the preview only.
   const [claimBusy, setClaimBusy] = useState(false)
   const [claimError, setClaimError] = useState('')
@@ -109,19 +132,20 @@ export default function PlanCheckoutModal({
   const [overview, setOverview] = useState<BillingOverview | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  const planPrice = (plan.priceCents / 100).toFixed(2)
+  const basePriceCents = billingOption.priceCents
+  const planPrice = (basePriceCents / 100).toFixed(2)
   const payAmount = promo ? (promo.finalCents / 100).toFixed(2) : planPrice
   // Admin-set card tax (Dodo/Visa only) — display mirror of the server's charge
   // math, on the AFTER-PROMO subtotal. KHQR keeps the pre-tax amount; a $0 promo
   // claim is never taxed.
   const taxBps = plan.cardTaxBps ?? 0
-  const subtotalCents = promo ? promo.finalCents : plan.priceCents
+  const subtotalCents = promo ? promo.finalCents : basePriceCents
   const taxCents = cardTaxCents(subtotalCents, taxBps)
   const totalCents = subtotalCents + taxCents
   const showCardTax = rails.dodo === true && taxBps > 0 && !promo?.isFree
   // Cosmetic "was" anchor for the on-page promo; the DB price (what this modal
   // charges) is unchanged — see planPromo().
-  const planSale = planPromo(plan)
+  const planSale = planPromo(plan, activeInterval)
 
   // Renewing early forfeits the current plan's remaining days but carries its unused
   // plan credits into the new plan — warn before the user pays.
@@ -203,6 +227,7 @@ export default function PlanCheckoutModal({
         body: JSON.stringify({
           planCode: plan.code,
           method: 'aba',
+          billingInterval: activeInterval,
           ...(promo && !promo.isFree ? { promoCode: promo.code } : {}),
         }),
       })
@@ -235,6 +260,7 @@ export default function PlanCheckoutModal({
         '/payments/khqr',
         {
           planCode: plan.code,
+          billingInterval: activeInterval,
           ...(promo && !promo.isFree ? { promoCode: promo.code } : {}),
         },
         token,
@@ -258,7 +284,11 @@ export default function PlanCheckoutModal({
       const res = await fetch(apiUrl('/payments/promo/claim'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ planCode: plan.code, code: promo.code }),
+        body: JSON.stringify({
+          planCode: plan.code,
+          code: promo.code,
+          billingInterval: activeInterval,
+        }),
       })
       if (!res.ok) {
         const data = (await res.json()) as { message?: string }
@@ -303,7 +333,8 @@ export default function PlanCheckoutModal({
               {planSale && (
                 <s><span className="sr-only">Was </span>{formatPrice(planSale.anchorCents)}</s>
               )}
-              {formatPrice(plan.priceCents)} / month
+              {formatPrice(basePriceCents)} {intervalMeta.suffix}
+              {cycleSavings > 0 ? ` (save ${cycleSavings}%)` : ''}
             </span>
           </div>
           <button type="button" onClick={closeModal} aria-label="Close" className={styles.close}>
@@ -336,6 +367,14 @@ export default function PlanCheckoutModal({
         {/* ── Stage: promo + confirm (signed in) ── */}
         {token && stage === 'checkout' && (
           <div>
+            <div className="mb-4">
+              <BillingIntervalSwitcher
+                plans={[plan]}
+                value={activeInterval}
+                onChange={setSelectedInterval}
+                variant="app"
+              />
+            </div>
             {showRenewEarlyWarning && (
               <div className={styles.callout}>
                 <strong>Renewing early</strong>
@@ -343,8 +382,8 @@ export default function PlanCheckoutModal({
                 activates, but your unused plan credits (
                 {remainingPlanCredits.toLocaleString()}) will be added to your new
                 plan&rsquo;s credits.
-                {liveSub?.periodEnd
-                  ? ` Your current period ends ${new Date(liveSub.periodEnd).toLocaleDateString()}.`
+                {(liveSub?.termEnd ?? liveSub?.periodEnd)
+                  ? ` Your current term ends ${new Date((liveSub!.termEnd ?? liveSub!.periodEnd)!).toLocaleDateString()}.`
                   : ''}{' '}
                 If the payment does not complete, your current plan stays active and nothing
                 changes.
@@ -498,8 +537,11 @@ export default function PlanCheckoutModal({
             )}
             <p className={styles.fine}>
               {rails.dodo === true
-                ? 'Secure card checkout (Visa / Mastercard) via Dodo Payments, or KHQR via ABA Bank. A fresh 30-day period starts on activation.'
-                : 'Secure KHQR payment via ABA Bank. A fresh 30-day period starts on activation.'}
+                ? `Secure card checkout (Visa / Mastercard) via Dodo Payments, or KHQR via ABA Bank. Activates a ${intervalMeta.termDays}-day term`
+                : `Secure KHQR payment via ABA Bank. Activates a ${intervalMeta.termDays}-day term`}
+              {activeInterval !== 'monthly'
+                ? ' with your credit allowance refreshing automatically every 30 days.'
+                : '.'}
             </p>
           </div>
         )}

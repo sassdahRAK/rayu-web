@@ -15,7 +15,42 @@
  * send `tier` yet; a plan's own `tier` always wins.
  */
 
-export type PlanAvailability = 'active' | 'coming_soon'
+import { apiUrl } from './config'
+
+export type PlanAvailability = 'active' | 'coming_soon' | 'retired'
+export type PlanVisibility = 'public' | 'private'
+export type BillingInterval = 'monthly' | 'quarterly' | 'semiannual' | 'yearly'
+
+export const BILLING_INTERVALS: readonly BillingInterval[] = [
+  'monthly',
+  'quarterly',
+  'semiannual',
+  'yearly',
+]
+
+export const BILLING_INTERVAL_META: Readonly<
+  Record<
+    BillingInterval,
+    { label: string; shortLabel: string; months: number; termDays: number; suffix: string }
+  >
+> = {
+  monthly: { label: 'Monthly', shortLabel: '1 mo', months: 1, termDays: 30, suffix: '/ month' },
+  quarterly: { label: '3 Months', shortLabel: '3 mo', months: 3, termDays: 90, suffix: '/ 3 months' },
+  semiannual: { label: '6 Months', shortLabel: '6 mo', months: 6, termDays: 180, suffix: '/ 6 months' },
+  yearly: { label: 'Yearly', shortLabel: '1 yr', months: 12, termDays: 365, suffix: '/ year' },
+}
+
+export function normalizeBillingInterval(raw: unknown): BillingInterval {
+  if (raw === 'quarterly' || raw === 'semiannual' || raw === 'yearly') return raw
+  return 'monthly'
+}
+
+export interface PlanBillingOption {
+  interval: BillingInterval
+  intervalMonths: number
+  priceCents: number
+  enabled: boolean
+}
 
 /** A single marketing bullet on the public pricing page. */
 export interface PlanBenefit {
@@ -23,12 +58,16 @@ export interface PlanBenefit {
   included: boolean
 }
 
-/** One row of `GET /plans` (shared public contract). */
+/** One row of `GET /plans` or `GET /me/plans` (shared catalog contract). */
 export interface Plan {
   code: string
   name: string
   tier: number
   isTeamPlan: boolean
+  isSystem?: boolean
+  visibility?: PlanVisibility
+  inheritLowerTier?: boolean
+  admissionPriority?: string | null
   priceCents: number
   /**
    * Admin-set card tax (Dodo/Visa only) in basis points; 1000 = 10%. Optional so
@@ -40,6 +79,14 @@ export interface Plan {
   seatCredits?: number | null
   description?: string | null
   benefits?: unknown
+  isFeatured?: boolean
+  badgeText?: string | null
+  displayDiscountPercent?: number | null
+  contactSales?: boolean
+  ctaLabel?: string | null
+  ctaUrl?: string | null
+  isAssignedPrivate?: boolean
+  billingOptions?: PlanBillingOption[]
   limits?: Record<string, unknown> | null
 }
 
@@ -101,17 +148,209 @@ export function sortLadder(plans: Plan[]): Plan[] {
   )
 }
 
+/** True when a plan is sales-led (contact sales / custom quote rather than self-serve checkout). */
+export function isContactSalesPlan(
+  plan: Pick<Plan, 'code' | 'tier' | 'contactSales'> | null | undefined,
+): boolean {
+  if (!plan) return false
+  if (typeof plan.contactSales === 'boolean') return plan.contactSales
+  return planTier(plan) >= ENTERPRISE_TIER
+}
+
+/** True when a plan is a private custom plan (hidden from public catalog). */
+export function isPrivatePlan(
+  plan: Pick<Plan, 'visibility' | 'isAssignedPrivate'> | null | undefined,
+): boolean {
+  if (!plan) return false
+  return plan.visibility === 'private' || plan.isAssignedPrivate === true
+}
+
 /**
- * The tier immediately below `plan` in the full catalog (personal AND team), or
- * null for the bottom tier. This is what "Everything in <previous tier>, plus…"
- * names — a Team plan's predecessor is Max, not Team.
+ * Parse a `billingOptions` array from public or admin APIs into canonical
+ * `PlanBillingOption[]` ordered by `BILLING_INTERVALS`. Shared by both
+ * `normalizePlan` and `normalizeAdminPlan` so there is one parser.
+ */
+export function normalizeBillingOptions(
+  raw: unknown,
+  fallbackMonthlyCents = 0,
+): PlanBillingOption[] {
+  const byInterval = new Map<BillingInterval, PlanBillingOption>()
+  const hasRawOptions = Array.isArray(raw) && raw.length > 0
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') continue
+      const row = item as Record<string, unknown>
+      const interval = row.interval
+      if (
+        interval !== 'monthly' &&
+        interval !== 'quarterly' &&
+        interval !== 'semiannual' &&
+        interval !== 'yearly'
+      ) {
+        continue
+      }
+      const priceCents = numberOrNull(row.priceCents) ?? 0
+      const intervalMonths =
+        numberOrNull(row.intervalMonths) ?? BILLING_INTERVAL_META[interval].months
+      byInterval.set(interval, {
+        interval,
+        intervalMonths,
+        priceCents: Math.max(0, Math.round(priceCents)),
+        enabled: row.enabled !== false,
+      })
+    }
+  }
+  // Only synthesize a monthly option when the API sent no billingOptions at all
+  // (legacy backend). Never fabricate a fake monthly option for yearly-only plans.
+  if (!hasRawOptions && !byInterval.has('monthly') && fallbackMonthlyCents > 0) {
+    byInterval.set('monthly', {
+      interval: 'monthly',
+      intervalMonths: 1,
+      priceCents: fallbackMonthlyCents,
+      enabled: true,
+    })
+  }
+  return BILLING_INTERVALS.map((interval) => byInterval.get(interval)).filter(
+    (opt): opt is PlanBillingOption => opt != null,
+  )
+}
+
+/** True when a plan offers at least one enabled paid billing cycle (monthly or multi-month). */
+export function hasPaidBillingOption(
+  plan: Pick<Plan, 'priceCents' | 'billingOptions'>,
+): boolean {
+  const list = plan.billingOptions ?? []
+  if (list.length > 0) {
+    return list.some((o) => o.enabled && o.priceCents > 0)
+  }
+  return plan.priceCents > 0
+}
+
+/** The enabled billing option for a given interval, or null if not offered. */
+export function billingOptionFor(
+  plan: Plan,
+  interval: BillingInterval,
+): PlanBillingOption | null {
+  const list = plan.billingOptions ?? []
+  const match = list.find((o) => o.interval === interval && o.enabled && o.priceCents > 0)
+  if (match) return match
+  if (list.length === 0 && interval === 'monthly' && plan.priceCents > 0) {
+    return {
+      interval: 'monthly',
+      intervalMonths: 1,
+      priceCents: plan.priceCents,
+      enabled: true,
+    }
+  }
+  return null
+}
+
+/**
+ * Resolve the effective billing option for a plan + chosen interval, falling
+ * back to monthly (or the first enabled paid cycle for non-monthly-only plans).
+ */
+export function resolvePlanBillingOption(
+  plan: Plan,
+  interval: BillingInterval,
+): { option: PlanBillingOption; fallbackToMonthly: boolean } {
+  const exact = billingOptionFor(plan, interval)
+  if (exact) return { option: exact, fallbackToMonthly: false }
+  const monthly = billingOptionFor(plan, 'monthly')
+  if (monthly) {
+    return { option: monthly, fallbackToMonthly: interval !== 'monthly' }
+  }
+  const firstEnabled = (plan.billingOptions ?? []).find((o) => o.enabled && o.priceCents > 0)
+  if (firstEnabled) {
+    return { option: firstEnabled, fallbackToMonthly: false }
+  }
+  return {
+    option: {
+      interval: 'monthly',
+      intervalMonths: 1,
+      priceCents: plan.priceCents,
+      enabled: plan.priceCents > 0,
+    },
+    fallbackToMonthly: interval !== 'monthly',
+  }
+}
+
+/** Equivalent monthly price in cents for a billing option (rounded to nearest cent). */
+export function monthlyEquivalentCents(
+  option: Pick<PlanBillingOption, 'intervalMonths' | 'priceCents'>,
+): number {
+  return Math.round(option.priceCents / Math.max(1, option.intervalMonths))
+}
+
+/** Percentage saved vs paying the plan's monthly price for `intervalMonths` months. */
+export function intervalSavingsPercent(
+  plan: Pick<Plan, 'priceCents'>,
+  option: Pick<PlanBillingOption, 'intervalMonths' | 'priceCents'>,
+): number {
+  if (option.intervalMonths <= 1 || plan.priceCents <= 0) return 0
+  const full = plan.priceCents * option.intervalMonths
+  if (option.priceCents >= full) return 0
+  return Math.round(((full - option.priceCents) / full) * 100)
+}
+
+/** All billing intervals enabled on at least one active, self-serve priced plan. */
+export function enabledIntervalsForPlans(plans: Plan[]): BillingInterval[] {
+  const activePriced = plans.filter(
+    (p) => p.availability === 'active' && !isContactSalesPlan(p) && hasPaidBillingOption(p),
+  )
+  if (activePriced.length === 0) return ['monthly']
+  const present = new Set<BillingInterval>()
+  for (const plan of activePriced) {
+    const list = plan.billingOptions ?? []
+    if (list.length === 0 && plan.priceCents > 0) {
+      present.add('monthly')
+      continue
+    }
+    for (const opt of list) {
+      if (opt.enabled && opt.priceCents > 0) present.add(opt.interval)
+    }
+  }
+  if (present.size === 0) return ['monthly']
+  return BILLING_INTERVALS.filter((i) => present.has(i))
+}
+
+/** Highest percentage savings any active plan offers for a given billing interval. */
+export function maxIntervalSavingsPercent(
+  plans: Plan[],
+  interval: BillingInterval,
+): number {
+  if (interval === 'monthly') return 0
+  let max = 0
+  for (const plan of plans) {
+    if (plan.availability !== 'active' || isContactSalesPlan(plan) || !hasPaidBillingOption(plan)) {
+      continue
+    }
+    const opt = billingOptionFor(plan, interval)
+    if (!opt) continue
+    const pct = intervalSavingsPercent(plan, opt)
+    if (pct > max) max = pct
+  }
+  return max
+}
+
+/**
+ * The tier immediately below `plan` in the public ladder (personal AND team), or
+ * null for the bottom tier or any plan that opts out of inheritance
+ * (`inheritLowerTier === false` or private custom plans).
  */
 export function previousTier(plan: Plan, plans: Plan[]): Plan | null {
+  if (plan.inheritLowerTier === false || isPrivatePlan(plan) || isContactSalesPlan(plan)) {
+    return null
+  }
   const tier = planTier(plan)
   let best: Plan | null = null
   let bestTier = -Infinity
   for (const candidate of plans) {
     if (candidate.code === plan.code) continue
+    if (!plan.isTeamPlan && candidate.isTeamPlan) continue
+    if (candidate.inheritLowerTier === false || isPrivatePlan(candidate) || isContactSalesPlan(candidate)) {
+      continue
+    }
+    if (candidate.availability === 'retired') continue
     const t = planTier(candidate)
     if (t < tier && t > bestTier) {
       best = candidate
@@ -130,44 +369,47 @@ export function sortPlans(plans: Plan[]): Plan[] {
 }
 
 /**
- * Plans a signed-in USER can buy personally: active, priced, and NOT a team
+ * Plans a signed-in USER can buy personally: active, self-serve, priced, and NOT a team
  * plan. Team plans fund an organization's shared pool, so offering one in the
  * personal upgrade picker would sell a pool to one person and grant nothing.
  */
 export function purchasablePlans(plans: Plan[]): Plan[] {
   return sortLadder(plans).filter(
-    (p) => p.availability === 'active' && p.priceCents > 0 && !p.isTeamPlan,
+    (p) =>
+      p.availability === 'active' &&
+      !isContactSalesPlan(p) &&
+      hasPaidBillingOption(p) &&
+      !p.isTeamPlan,
   )
 }
 
-/** Active, priced team tiers in ladder order. */
+/** Active, self-serve, priced team tiers in ladder order. */
 export function purchasableTeamTiers(plans: Plan[]): Plan[] {
   return sortLadder(plans).filter(
-    (p) => p.availability === 'active' && p.priceCents > 0 && p.isTeamPlan,
+    (p) =>
+      p.availability === 'active' &&
+      !isContactSalesPlan(p) &&
+      hasPaidBillingOption(p) &&
+      p.isTeamPlan,
   )
 }
 
 /**
  * Where a team-tier CTA sends the visitor.
- *
- * A team plan is always paid FROM a team, so the answer depends on whether the
- * buyer already has one (one team per account in this version):
- *
- *  - no team yet  → the create form, which charges first and creates the team
- *    once the money lands;
- *  - a team exists → that team's page, whose checkout rail is the only place a
- *    team can buy or change its plan. Sending them to "create a team" instead
- *    would have them pay for a team they are not allowed to make.
  */
 export function teamPlanCtaHref(
   planCode: string,
-  opts: { signedIn: boolean; teamSlug?: string | null },
+  opts: { signedIn: boolean; teamSlug?: string | null; interval?: BillingInterval },
 ): string {
   if (!opts.signedIn) return '/sign-up'
   const plan = encodeURIComponent(planCode)
+  const intervalParam =
+    opts.interval && opts.interval !== 'monthly'
+      ? `&interval=${encodeURIComponent(opts.interval)}`
+      : ''
   return opts.teamSlug
-    ? `/dashboard/team/${encodeURIComponent(opts.teamSlug)}?plan=${plan}`
-    : `/dashboard/team/new?plan=${plan}`
+    ? `/dashboard/team/${encodeURIComponent(opts.teamSlug)}?plan=${plan}${intervalParam}`
+    : `/dashboard/team/new?plan=${plan}${intervalParam}`
 }
 
 /**
@@ -229,18 +471,115 @@ export function normalizePlan(raw: unknown, teamFallback = false): Plan | null {
     }
   }
 
+  const priceCents = numberOrNull(r.priceCents) ?? 0
+  const visibility: PlanVisibility = r.visibility === 'private' ? 'private' : 'public'
+
   return {
     code,
     name,
     tier,
     isTeamPlan: team,
-    priceCents: numberOrNull(r.priceCents) ?? 0,
+    isSystem: r.isSystem === true || code === 'free',
+    visibility,
+    inheritLowerTier:
+      typeof r.inheritLowerTier === 'boolean'
+        ? r.inheritLowerTier
+        : visibility === 'public' && tier < ENTERPRISE_TIER,
+    admissionPriority: typeof r.admissionPriority === 'string' ? r.admissionPriority : null,
+    priceCents,
     cardTaxBps: numberOrNull(r.cardTaxBps) ?? 0,
     availability: typeof r.availability === 'string' ? r.availability : 'coming_soon',
     seatCredits: numberOrNull(r.seatCredits),
     description: typeof r.description === 'string' ? r.description : null,
     benefits: r.benefits,
+    isFeatured: r.isFeatured === true,
+    badgeText: typeof r.badgeText === 'string' ? r.badgeText : null,
+    displayDiscountPercent:
+      r.displayDiscountPercent === undefined
+        ? undefined
+        : numberOrNull(r.displayDiscountPercent),
+    contactSales:
+      typeof r.contactSales === 'boolean' ? r.contactSales : tier >= ENTERPRISE_TIER,
+    ctaLabel: typeof r.ctaLabel === 'string' ? r.ctaLabel : null,
+    ctaUrl: typeof r.ctaUrl === 'string' ? r.ctaUrl : null,
+    isAssignedPrivate: r.isAssignedPrivate === true || visibility === 'private',
+    billingOptions: normalizeBillingOptions(r.billingOptions, priceCents),
     limits,
+  }
+}
+
+/**
+ * Fetch plans visible to the current visitor: `GET /me/plans` when signed in
+ * (which includes any private custom plans assigned to their account or org),
+ * falling back cleanly to public `GET /plans`.
+ */
+export async function fetchEligiblePlans(
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<Plan[]> {
+  if (token) {
+    try {
+      const res = await fetch(apiUrl('/me/plans'), {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal,
+      })
+      if (res.ok) {
+        const raw: unknown = await res.json()
+        const rows = Array.isArray(raw)
+          ? raw
+          : raw && typeof raw === 'object' && Array.isArray((raw as { plans?: unknown }).plans)
+            ? (raw as { plans: unknown[] }).plans
+            : null
+        if (rows) {
+          const parsed = rows
+            .map((row) => normalizePlan(row))
+            .filter((p): p is Plan => p != null)
+          if (parsed.length > 0) return sortLadder(parsed)
+        }
+      }
+    } catch {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+      // Fall back to public catalog on older backends or transient errors.
+    }
+  }
+  const res = await fetch(apiUrl('/plans'), { cache: 'no-store', signal })
+  if (!res.ok) throw new Error(`Failed to load plans (${res.status})`)
+  const raw: unknown = await res.json()
+  return Array.isArray(raw)
+    ? sortLadder(
+        raw.map((row) => normalizePlan(row)).filter((p): p is Plan => p != null),
+      )
+    : []
+}
+
+/**
+ * Shared team-tier loader used by both `/dashboard/team/new` and
+ * `/dashboard/team/[slug]`: reads eligible plans (including private team plans
+ * assigned to the caller/org) with fallback to legacy `GET /plans/team`.
+ */
+export async function fetchTeamTiers(
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<Plan[]> {
+  try {
+    const eligible = await fetchEligiblePlans(token, signal)
+    const tiers = purchasableTeamTiers(eligible)
+    if (tiers.length > 0) return tiers
+  } catch {
+    if (signal?.aborted) return []
+  }
+  try {
+    const res = await fetch(apiUrl('/plans/team'), { cache: 'no-store', signal })
+    if (!res.ok) return []
+    const raw: unknown = await res.json()
+    return Array.isArray(raw)
+      ? purchasableTeamTiers(
+          raw.map((row) => normalizePlan(row, true)).filter((p): p is Plan => p != null),
+        )
+      : []
+  } catch {
+    return []
   }
 }
 
@@ -304,16 +643,30 @@ export function formatPrice(priceCents: number): string {
 
 /**
  * Promo display data for a plan, or null when the promo does not apply (free,
- * custom-priced, or a non-positive price). The anchor is derived so the shown
- * percentage is accurate to ~1%, rounded to a whole dollar for a clean label.
+ * custom-priced, contact-sales, non-monthly cycle, or a non-positive price).
+ *
+ * Reads the admin-configured `displayDiscountPercent` from the plan row first.
+ * Falls back to `PROMO_DISCOUNT_PERCENT` ONLY when `displayDiscountPercent` is
+ * strictly `undefined` (a payload from an older backend that predates the field);
+ * an explicit `null` or `0` from the DB disables the promo treatment cleanly.
  */
-export function planPromo(plan: Plan): PlanPromo | null {
-  if (PROMO_DISCOUNT_PERCENT <= 0) return null
+export function planPromo(
+  plan: Plan,
+  interval: BillingInterval = 'monthly',
+): PlanPromo | null {
+  if (interval !== 'monthly') return null
   const tier = planTier(plan)
-  if (tier === 0 || tier >= ENTERPRISE_TIER) return null
+  if (tier === 0 || isContactSalesPlan(plan)) return null
   if (!(plan.priceCents > 0)) return null
-  const keep = (100 - PROMO_DISCOUNT_PERCENT) / 100
+
+  const percent =
+    plan.displayDiscountPercent !== undefined
+      ? plan.displayDiscountPercent
+      : PROMO_DISCOUNT_PERCENT
+  if (percent == null || percent <= 0 || percent >= 100) return null
+
+  const keep = (100 - percent) / 100
   const anchorCents = Math.round(plan.priceCents / keep / 100) * 100
   if (anchorCents <= plan.priceCents) return null
-  return { percent: PROMO_DISCOUNT_PERCENT, priceCents: plan.priceCents, anchorCents }
+  return { percent, priceCents: plan.priceCents, anchorCents }
 }

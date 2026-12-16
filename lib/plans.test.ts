@@ -1,7 +1,15 @@
 import {
+  enabledIntervalsForPlans,
+  fetchEligiblePlans,
+  intervalSavingsPercent,
+  isContactSalesPlan,
+  monthlyEquivalentCents,
+  normalizePlan,
+  planPromo,
   previousTier,
   purchasablePlans,
   purchasableTeamTiers,
+  resolvePlanBillingOption,
   sortLadder,
   sortPlans,
   teamPlanCtaHref,
@@ -144,5 +152,139 @@ describe('purchasableTeamTiers', () => {
       plan({ code: 'team_plus', tier: 6, isTeamPlan: true }),
     ])
     expect(list.map((p) => p.code)).toEqual(['team', 'team_plus', 'team_max'])
+  })
+})
+
+describe('dynamic plan metadata & multi-cycle billing helpers', () => {
+  it('excludes contactSales plans from self-serve purchasable pickers', () => {
+    const customEnterprise = plan({
+      code: 'custom_ent',
+      tier: 20,
+      priceCents: 99_900,
+      contactSales: true,
+    })
+    expect(isContactSalesPlan(customEnterprise)).toBe(true)
+    expect(purchasablePlans([customEnterprise])).toEqual([])
+  })
+
+  it('respects inheritLowerTier=false and private visibility in previousTier', () => {
+    const plans = [
+      plan({ code: 'free', tier: 0, priceCents: 0 }),
+      plan({ code: 'pro', tier: 2 }),
+      plan({ code: 'ocr_only', tier: 3, inheritLowerTier: false }),
+      plan({ code: 'agency_vip', tier: 4, visibility: 'private' }),
+      plan({ code: 'max', tier: 5 }),
+    ]
+    expect(previousTier(plans[2], plans)).toBeNull()
+    expect(previousTier(plans[3], plans)).toBeNull()
+    // Max skips standalone/private plans and inherits from Pro.
+    expect(previousTier(plans[4], plans)?.code).toBe('pro')
+  })
+
+  it('resolves enabled multi-month billing options and computes savings', () => {
+    const pro = normalizePlan({
+      code: 'pro',
+      name: 'Pro',
+      tier: 2,
+      priceCents: 1000,
+      availability: 'active',
+      billingOptions: [
+        { interval: 'monthly', intervalMonths: 1, priceCents: 1000, enabled: true },
+        { interval: 'quarterly', intervalMonths: 3, priceCents: 2850, enabled: true },
+        { interval: 'yearly', intervalMonths: 12, priceCents: 9600, enabled: true },
+      ],
+    })!
+    expect(enabledIntervalsForPlans([pro])).toEqual(['monthly', 'quarterly', 'yearly'])
+    const yr = resolvePlanBillingOption(pro, 'yearly')
+    expect(yr.fallbackToMonthly).toBe(false)
+    expect(yr.option.priceCents).toBe(9600)
+    expect(monthlyEquivalentCents(yr.option)).toBe(800)
+    expect(intervalSavingsPercent(pro, yr.option)).toBe(20)
+
+    const semi = resolvePlanBillingOption(pro, 'semiannual')
+    expect(semi.fallbackToMonthly).toBe(true)
+    expect(semi.option.interval).toBe('monthly')
+  })
+
+  it('uses DB displayDiscountPercent on monthly and disables cosmetic promo on multi-month', () => {
+    const discounted = plan({ code: 'pro', tier: 2, priceCents: 1000, displayDiscountPercent: 50 })
+    expect(planPromo(discounted, 'monthly')?.percent).toBe(50)
+    expect(planPromo(discounted, 'yearly')).toBeNull()
+
+    const noDiscount = plan({ code: 'pro', tier: 2, priceCents: 1000, displayDiscountPercent: null })
+    expect(planPromo(noDiscount, 'monthly')).toBeNull()
+  })
+
+  it('appends interval query param to teamPlanCtaHref only for non-monthly intervals', () => {
+    expect(
+      teamPlanCtaHref('team', { signedIn: true, teamSlug: 'acme', interval: 'monthly' }),
+    ).toBe('/dashboard/team/acme?plan=team')
+    expect(
+      teamPlanCtaHref('team', { signedIn: true, teamSlug: 'acme', interval: 'yearly' }),
+    ).toBe('/dashboard/team/acme?plan=team&interval=yearly')
+  })
+
+  it('previousTier never returns a team plan as the predecessor of a personal plan', () => {
+    const plans = [
+      plan({ code: 'free', tier: 0, priceCents: 0 }),
+      plan({ code: 'max', tier: 4 }),
+      plan({ code: 'team', tier: 5, isTeamPlan: true }),
+      plan({ code: 'team_max', tier: 7, isTeamPlan: true }),
+      // Even if an older DB ever had a personal plan above team_max, it must inherit from Max.
+      plan({ code: 'ultra', tier: 8, isTeamPlan: false }),
+    ]
+    expect(previousTier(plans[4], plans)?.code).toBe('max')
+    expect(previousTier(plans[2], plans)?.code).toBe('max')
+  })
+
+  it('fetchEligiblePlans parses GET /me/plans { plans, modelsByPlan } object and preserves assigned private plans', async () => {
+    const originalFetch = global.fetch
+    const mockFetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        plans: [
+          { code: 'free', name: 'Free', tier: 0, isTeamPlan: false, priceCents: 0, availability: 'active', visibility: 'public' },
+          { code: 'vip_personal', name: 'VIP Personal', tier: 50, isTeamPlan: false, priceCents: 4900, availability: 'active', visibility: 'private', isAssignedPrivate: true },
+          { code: 'vip_team', name: 'VIP Team', tier: 70, isTeamPlan: true, priceCents: 19900, availability: 'active', visibility: 'private', isAssignedPrivate: true },
+        ],
+        modelsByPlan: {},
+      }),
+    })
+    global.fetch = mockFetch as unknown as typeof fetch
+    try {
+      const plans = await fetchEligiblePlans('tok_123')
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(mockFetch.mock.calls[0][0]).toContain('/me/plans')
+      expect(plans.map((p) => p.code)).toEqual(['free', 'vip_personal', 'vip_team'])
+      expect(plans[1].visibility).toBe('private')
+      expect(plans[2].isTeamPlan).toBe(true)
+    } finally {
+      global.fetch = originalFetch
+    }
+  })
+
+  it('supports yearly-only plans without fabricating a fake enabled monthly option', () => {
+    const yearlyOnly = normalizePlan({
+      code: 'annual_vip',
+      name: 'Annual VIP',
+      tier: 50,
+      isTeamPlan: false,
+      priceCents: 0,
+      availability: 'active',
+      visibility: 'private',
+      billingOptions: [
+        { interval: 'yearly', intervalMonths: 12, priceCents: 9600, enabled: true },
+      ],
+    })!
+
+    expect(yearlyOnly.billingOptions).toHaveLength(1)
+    expect(yearlyOnly.billingOptions?.[0].interval).toBe('yearly')
+    expect(purchasablePlans([yearlyOnly]).map((p) => p.code)).toEqual(['annual_vip'])
+    expect(enabledIntervalsForPlans([yearlyOnly])).toEqual(['yearly'])
+
+    const resolved = resolvePlanBillingOption(yearlyOnly, 'monthly')
+    expect(resolved.option.interval).toBe('yearly')
+    expect(resolved.option.priceCents).toBe(9600)
+    expect(resolved.fallbackToMonthly).toBe(false)
   })
 })

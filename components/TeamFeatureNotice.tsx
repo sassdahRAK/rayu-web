@@ -17,7 +17,8 @@ import { apiUrl } from '@/lib/config'
 import { normalizePlan, tierOfCode, type Plan } from '@/lib/plans'
 
 interface Entitlements {
-  plan?: { code?: string | null } | null
+  plan?: { code?: string | null; tier?: number | null } | null
+  effectivePlan?: { viaTeam?: boolean; code?: string | null; name?: string | null } | null
   teamPlanCode?: string | null
 }
 
@@ -89,8 +90,13 @@ export default function TeamFeatureNotice({
         const ent = (await entRes.json()) as Entitlements
         const teamCode = ent.teamPlanCode
         if (!teamCode) return
-        // Only worth saying when the team plan grants MORE than the member holds.
-        if ((tierOfCode(teamCode) ?? 0) <= (tierOfCode(ent.plan?.code) ?? 0)) return
+        // Prefer the backend's live DB-tier `effectivePlan.viaTeam` flag so
+        // admin-created and private dynamic team plans work without static codes.
+        if (typeof ent.effectivePlan?.viaTeam === 'boolean') {
+          if (!ent.effectivePlan.viaTeam) return
+        } else if ((tierOfCode(teamCode) ?? 0) <= (tierOfCode(ent.plan?.code) ?? 0)) {
+          return
+        }
 
         const memberships = (await mineRes.json()) as Membership[]
         if (!Array.isArray(memberships)) return

@@ -13,6 +13,7 @@
  * screen.
  */
 import Link from 'next/link'
+import { BILLING_INTERVAL_META, normalizeBillingInterval } from '@/lib/plans'
 import type {
   BillingOverview,
   InvoiceRow,
@@ -47,13 +48,14 @@ function statusCopy(s: BillingOverview['subscription']): {
   tone: 'ok' | 'warn' | 'bad'
   detail: string | null
 } {
+  const effectiveEnd = s.termEnd ?? s.periodEnd
   switch (s.status) {
     case 'active':
       if (s.cancelAtPeriodEnd) {
         return {
           label: 'Active, ends at period end',
           tone: 'warn',
-          detail: `You keep everything until ${date(s.periodEnd)}. Reactivate any time before then.`,
+          detail: `You keep everything until ${date(effectiveEnd)}. Reactivate any time before then.`,
         }
       }
       // Nothing renews automatically any more, so an active plan is simply time-boxed: name the
@@ -61,7 +63,11 @@ function statusCopy(s: BillingOverview['subscription']): {
       return {
         label: 'Active',
         tone: 'ok',
-        detail: s.periodEnd ? `Your current period ends ${date(s.periodEnd)}.` : null,
+        detail: effectiveEnd
+          ? (s.billingMonths ?? 1) > 1
+            ? `Your ${BILLING_INTERVAL_META[normalizeBillingInterval(s.billingInterval)].label.toLowerCase()} term ends ${date(effectiveEnd)}.`
+            : `Your current period ends ${date(effectiveEnd)}.`
+          : null,
       }
     case 'past_due': {
       const left = daysUntil(s.graceUntil)
@@ -149,20 +155,40 @@ export function SubscriptionPanel({
         <div>
           <dt className="text-[var(--mute)]">Price</dt>
           <dd className="mt-0.5 text-[var(--ink)]">
-            {s.priceCents > 0 ? `${money(s.priceCents)}/month` : 'Free'}
+            {s.priceCents > 0
+              ? `${money(s.priceCents)}/month`
+              : isPaid
+                ? BILLING_INTERVAL_META[normalizeBillingInterval(s.billingInterval)].label
+                : 'Free'}
           </dd>
         </div>
+        {isPaid && (s.billingMonths ?? 1) > 1 && (
+          <div>
+            <dt className="text-[var(--mute)]">Billing cycle</dt>
+            <dd className="mt-0.5 text-[var(--ink)]">
+              {BILLING_INTERVAL_META[normalizeBillingInterval(s.billingInterval)].label} ({s.billingMonths} months)
+            </dd>
+          </div>
+        )}
         <div>
           <dt className="text-[var(--mute)]">Billing period</dt>
           <dd className="mt-0.5 text-[var(--ink)]">
-            {date(s.periodStart)} to {date(s.periodEnd)}
+            {date(s.periodStart)} to {date(s.termEnd ?? s.periodEnd)}
           </dd>
         </div>
         <div>
-          {/* Nothing renews automatically, so the period end is always an expiry. */}
-          <dt className="text-[var(--mute)]">Expires</dt>
-          <dd className="mt-0.5 text-[var(--ink)]">{date(s.periodEnd)}</dd>
+          {/* Nothing renews automatically, so the term end is always an expiry. */}
+          <dt className="text-[var(--mute)]">
+            {(s.billingMonths ?? 1) > 1 ? 'Term ends' : 'Expires'}
+          </dt>
+          <dd className="mt-0.5 text-[var(--ink)]">{date(s.termEnd ?? s.periodEnd)}</dd>
         </div>
+        {isPaid && (s.billingMonths ?? 1) > 1 && s.creditCycleEnd && (
+          <div>
+            <dt className="text-[var(--mute)]">Next credit refresh</dt>
+            <dd className="mt-0.5 text-[var(--ink)]">{date(s.creditCycleEnd)}</dd>
+          </div>
+        )}
         <div>
           <dt className="text-[var(--mute)]">Payment method</dt>
           <dd className="mt-0.5 text-[var(--ink)]">
@@ -181,7 +207,7 @@ export function SubscriptionPanel({
           <div>
             <dt className="text-[var(--mute)]">Scheduled change</dt>
             <dd className="mt-0.5 text-[var(--ink)]">
-              {s.pendingPlanCode} on {date(s.periodEnd)}
+              {s.pendingPlanCode} on {date(s.termEnd ?? s.periodEnd)}
             </dd>
           </div>
         )}
@@ -196,7 +222,7 @@ export function SubscriptionPanel({
         <div className="mt-4 rounded-lg border border-[var(--warn-line)] bg-[var(--warn-tint)] p-3">
           <p className="text-[13px] leading-[1.5] text-[var(--body)]">
             You are scheduled to move to <strong className="text-[var(--ink-strong)]">{s.pendingPlanCode}</strong> on{' '}
-            {date(s.periodEnd)}. Until then you keep {s.planName} and all its credits.
+            {date(s.termEnd ?? s.periodEnd)}. Until then you keep {s.planName} and all its credits.
           </p>
           <button
             type="button"
@@ -225,7 +251,7 @@ export function SubscriptionPanel({
             Renew plan
           </button>
           <span className="text-[13px] leading-[1.5] text-[var(--mute)]">
-            Pay now to start a new 30-day period. Nothing changes unless payment confirms.
+            Pay now to start a fresh billing term. Nothing changes unless payment confirms.
           </span>
         </div>
       )}

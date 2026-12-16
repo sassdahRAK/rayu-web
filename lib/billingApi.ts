@@ -56,6 +56,14 @@ export interface BillingOverview {
     billingRail: string
     periodStart: string | null
     periodEnd: string | null
+    /** Active billing interval ('monthly' | 'quarterly' | 'semiannual' | 'yearly'). */
+    billingInterval?: string
+    /** Billing term length in months (1, 3, 6, or 12). */
+    billingMonths?: number
+    /** End of the current 30-day credit allowance cycle. */
+    creditCycleEnd?: string | null
+    /** End of the full paid term (matches periodEnd for monthly; > creditCycleEnd for multi-month). */
+    termEnd?: string | null
     /** Set while a failed payment is being chased. */
     graceUntil: string | null
     /** The plan a scheduled downgrade will move to at period end. */

@@ -25,6 +25,8 @@ export interface HomePlan {
   priceCents: number
   credits: number | null
   features: string[]
+  isFeatured?: boolean
+  ctaLabel?: string | null
 }
 
 export interface HomeTestimonial {

@@ -66,6 +66,10 @@ export interface TeamCreditPool {
 export interface TeamSubscription {
   status: string
   currentPeriodEnd: string | null
+  billingInterval?: string
+  billingMonths?: number
+  creditCycleStart?: string | null
+  creditCycleEnd?: string | null
 }
 
 export interface Team {

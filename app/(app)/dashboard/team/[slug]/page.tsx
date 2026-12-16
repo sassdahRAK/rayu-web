@@ -31,10 +31,16 @@ import {
 import { isPacingEnforced } from '@/lib/billingApi'
 import { FullCreditsPreviewBreakdown } from '@/components/billing/PacingSwitch'
 import {
-  normalizePlan,
-  purchasableTeamTiers,
+  BILLING_INTERVAL_META,
+  fetchTeamTiers,
+  intervalSavingsPercent,
+  isPrivatePlan,
+  normalizeBillingInterval,
+  resolvePlanBillingOption,
+  type BillingInterval,
   type Plan,
 } from '@/lib/plans'
+import BillingIntervalSwitcher from '@/components/BillingIntervalSwitcher'
 import { cardTaxCents, formatBpsPercent } from '@/lib/cardTax'
 import { useCustomer } from '@/lib/useCustomer'
 import { usePromoPreview } from '@/lib/usePromoPreview'
@@ -107,39 +113,6 @@ function usd(cents: number): string {
   return `$${(cents / 100).toFixed(cents % 100 === 0 ? 0 : 2)}`
 }
 
-/**
- * Team tiers from the unified catalog, with the legacy team-only endpoint as a
- * fallback so this page works before and after the backend switch-over.
- */
-async function fetchTeamTiers(): Promise<Plan[]> {
-  try {
-    const res = await fetch(apiUrl('/plans'))
-    if (res.ok) {
-      const raw: unknown = await res.json()
-      if (Array.isArray(raw)) {
-        const tiers = purchasableTeamTiers(
-          raw.map((row) => normalizePlan(row)).filter((p): p is Plan => p != null),
-        )
-        if (tiers.length) return tiers
-      }
-    }
-  } catch {
-    // Fall through to the team-only endpoint.
-  }
-  try {
-    const res = await fetch(apiUrl('/plans/team'))
-    if (!res.ok) return []
-    const raw: unknown = await res.json()
-    return Array.isArray(raw)
-      ? purchasableTeamTiers(
-          raw.map((row) => normalizePlan(row, true)).filter((p): p is Plan => p != null),
-        )
-      : []
-  } catch {
-    return []
-  }
-}
-
 function memberLabel(m: TeamDetail['members'][number]): string {
   return m.displayName || m.email || `User ${m.userId}`
 }
@@ -170,6 +143,7 @@ const tagBase =
  */
 function TeamPlanPurchaseRow({
   plan,
+  billingInterval,
   token,
   busy,
   stripeEnabled,
@@ -178,22 +152,42 @@ function TeamPlanPurchaseRow({
   onBuyCard,
 }: {
   plan: Plan
+  billingInterval: BillingInterval
   token: string | null
   busy: boolean
   stripeEnabled: boolean | null
   dodoEnabled: boolean | null
-  onBuy: (code: string, promoCode?: string) => void
-  onBuyCard: (code: string, promoCode: string | undefined, rail: CardRail) => void
+  onBuy: (code: string, interval: BillingInterval, promoCode?: string) => void
+  onBuyCard: (
+    code: string,
+    interval: BillingInterval,
+    promoCode: string | undefined,
+    rail: CardRail,
+  ) => void
 }) {
+  const { option: billingOption, fallbackToMonthly } = resolvePlanBillingOption(
+    plan,
+    billingInterval,
+  )
+  const activeInterval = billingOption.interval
+  const intervalMeta = BILLING_INTERVAL_META[activeInterval]
+  const savedPct = intervalSavingsPercent(plan, billingOption)
+
   const [promoInput, setPromoInput] = useState('')
   const {
     preview: promo,
     error: promoError,
     checking,
     revalidate,
-  } = usePromoPreview({ token, planCode: plan.code, code: promoInput })
+  } = usePromoPreview({
+    token,
+    planCode: plan.code,
+    code: promoInput,
+    billingInterval: activeInterval,
+  })
 
-  const payCents = promo?.finalCents ?? plan.priceCents
+  const baseCents = billingOption.priceCents
+  const payCents = promo?.finalCents ?? baseCents
   const isFree = promo?.isFree === true
   const credits = planCredits(plan)
   // Admin-set card tax (Dodo/Visa only) from the tier's catalog row. Display
@@ -207,33 +201,47 @@ function TeamPlanPurchaseRow({
     <div className="border-b border-[var(--hairline)] pb-3 pt-1 last:border-b-0 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-[13.5px] font-medium text-[var(--ink-strong)]">{plan.name}</div>
+          <div className="flex flex-wrap items-center gap-2 text-[13.5px] font-medium text-[var(--ink-strong)]">
+            <span>{plan.name}</span>
+            {isPrivatePlan(plan) && (
+              <span className="rounded-full bg-[var(--primary-tint)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[var(--primary-text)]">
+                Custom
+              </span>
+            )}
+            {savedPct > 0 && (
+              <span className="rounded-full bg-[var(--primary-tint)] px-2 py-0.5 font-mono text-[10px] font-semibold text-[var(--primary-text)]">
+                Save {savedPct}%
+              </span>
+            )}
+          </div>
           <div className="mt-0.5 text-[12px] leading-[1.45] text-[var(--mute)]">
-            {credits ? `${credits.toLocaleString()} credits per period, ` : ''}shared by every
+            {credits ? `${credits.toLocaleString()} credits every 30 days, ` : ''}shared by every
             member, with unlimited seats
+            {activeInterval !== 'monthly' ? ` · ${intervalMeta.termDays}-day term` : ''}
+            {fallbackToMonthly ? ' · monthly billing only' : ''}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {promo && (
             <span className="font-mono text-[12px] text-[var(--mute)] line-through">
-              {usd(plan.priceCents)}
+              {usd(baseCents)}
             </span>
           )}
           <Button
             size="sm"
             disabled={busy || isFree}
-            onClick={() => onBuy(plan.code, promo?.code)}
+            onClick={() => onBuy(plan.code, activeInterval, promo?.code)}
           >
-            {usd(payCents)}/mo with KHQR
+            {usd(payCents)}/{intervalMeta.shortLabel} with KHQR
           </Button>
           {stripeEnabled && (
             <Button
               variant="outline"
               size="sm"
               disabled={busy || isFree}
-              onClick={() => onBuyCard(plan.code, promo?.code, 'stripe')}
+              onClick={() => onBuyCard(plan.code, activeInterval, promo?.code, 'stripe')}
             >
-              {usd(payCents)}/mo by card
+              {usd(payCents)}/{intervalMeta.shortLabel} by card
             </Button>
           )}
           {dodoEnabled === true && (
@@ -241,9 +249,9 @@ function TeamPlanPurchaseRow({
               variant="outline"
               size="sm"
               disabled={busy || isFree}
-              onClick={() => onBuyCard(plan.code, promo?.code, 'dodo')}
+              onClick={() => onBuyCard(plan.code, activeInterval, promo?.code, 'dodo')}
             >
-              {usd(showCardTax ? totalCents : payCents)}/mo by card
+              {usd(showCardTax ? totalCents : payCents)}/{intervalMeta.shortLabel} by card
               {stripeEnabled ? ' (Dodo)' : ''}
             </Button>
           )}
@@ -346,6 +354,7 @@ export default function TeamDetailPage() {
   // `?plan=<code>` set by a pricing-page team card. The buyer already has this
   // team, so the plan is bought HERE rather than by creating another team.
   const [requestedPlan, setRequestedPlan] = useState('')
+  const [billingInterval, setBillingInterval] = useState<BillingInterval>('monthly')
   const planSectionRef = useRef<HTMLDivElement | null>(null)
   const scrolledToPlanRef = useRef(false)
 
@@ -362,7 +371,7 @@ export default function TeamDetailPage() {
     try {
       const [teamRes, tiers] = await Promise.all([
         fetch(apiUrl(`/organizations/${slug}`), { headers: authHeaders() }),
-        fetchTeamTiers(),
+        fetchTeamTiers(token),
       ])
       if (!teamRes.ok) {
         setError(
@@ -390,7 +399,10 @@ export default function TeamDetailPage() {
   // `useSearchParams()`, which would force a Suspense boundary): a team card
   // clicked by someone who already has a team lands here with the tier to buy.
   useEffect(() => {
-    setRequestedPlan(new URLSearchParams(window.location.search).get('plan')?.trim() ?? '')
+    const params = new URLSearchParams(window.location.search)
+    setRequestedPlan(params.get('plan')?.trim() ?? '')
+    const rawInterval = params.get('interval')?.trim()
+    if (rawInterval) setBillingInterval(normalizeBillingInterval(rawInterval))
   }, [])
 
   // Bring an admin straight to the plan checkout. Once only, because `load()` re-creates
@@ -665,7 +677,11 @@ export default function TeamDetailPage() {
     }
   }
 
-  async function buyTeamPlan(planCode: string, promoCode?: string) {
+  async function buyTeamPlan(
+    planCode: string,
+    interval: BillingInterval,
+    promoCode?: string,
+  ) {
     if (!token) return
     setError('')
     setNotice('')
@@ -674,7 +690,12 @@ export default function TeamDetailPage() {
       const res = await fetch(apiUrl('/payments/team-khqr'), {
         method: 'POST',
         headers: authHeaders(true),
-        body: JSON.stringify({ slug, planCode, ...(promoCode ? { promoCode } : {}) }),
+        body: JSON.stringify({
+          slug,
+          planCode,
+          billingInterval: interval,
+          ...(promoCode ? { promoCode } : {}),
+        }),
       })
       const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
       if (!res.ok) {
@@ -729,13 +750,23 @@ export default function TeamDetailPage() {
 
   // Card rail for team plan checkout: POST /payments/team-khqr with method:rail
   // and redirect to the hosted checkout page.
-  async function buyTeamPlanCard(planCode: string, promoCode: string | undefined, rail: CardRail) {
+  async function buyTeamPlanCard(
+    planCode: string,
+    interval: BillingInterval,
+    promoCode: string | undefined,
+    rail: CardRail,
+  ) {
     if (!token) return
     setError(''); setNotice(''); stopPolling()
     try {
       await payWithCard(
         '/payments/team-khqr',
-        { slug, planCode, ...(promoCode ? { promoCode } : {}) },
+        {
+          slug,
+          planCode,
+          billingInterval: interval,
+          ...(promoCode ? { promoCode } : {}),
+        },
         token,
         rail,
       )
@@ -890,7 +921,13 @@ export default function TeamDetailPage() {
                 <span className={`${tagBase} text-[var(--mute)]`}>{fundingLabel(team)}</span>
               </div>
               <span className="font-mono text-[11px] text-[var(--mute)]">
-                {team.plan ? `${team.plan.name} · ${usd(team.plan.priceCents)}/mo` : 'no plan yet'}
+                {team.plan
+                  ? `${team.plan.name} · ${usd(team.plan.priceCents)}/mo${
+                      (team.subscription?.billingMonths ?? 1) > 1
+                        ? ` · ${BILLING_INTERVAL_META[normalizeBillingInterval(team.subscription?.billingInterval)].label}`
+                        : ''
+                    }`
+                  : 'no plan yet'}
               </span>
             </div>
             <div className="mt-4">
@@ -918,7 +955,15 @@ export default function TeamDetailPage() {
               </div>
               <div className="mt-2 text-[12px] leading-[1.45] text-[var(--mute)]">
                 {split.total.toLocaleString()} credits left for the whole team
-                {pool?.periodEnd ? ` · period ends ${new Date(pool.periodEnd).toLocaleDateString()}` : ''}
+                {(team.subscription?.billingMonths ?? 1) > 1 && team.subscription?.creditCycleEnd
+                  ? ` · credits refresh ${new Date(team.subscription.creditCycleEnd).toLocaleDateString()}${
+                      team.subscription.currentPeriodEnd
+                        ? ` · plan ends ${new Date(team.subscription.currentPeriodEnd).toLocaleDateString()}`
+                        : ''
+                    }`
+                  : pool?.periodEnd
+                    ? ` · period ends ${new Date(pool.periodEnd).toLocaleDateString()}`
+                    : ''}
                 {' · '}
                 {allocatedCredits(team.members).toLocaleString()} allocated across {activeMembers.length}{' '}
                 member{activeMembers.length === 1 ? '' : 's'}
@@ -1146,19 +1191,32 @@ export default function TeamDetailPage() {
                   No team plans are on sale right now. Ask support to enable one for your account.
                 </p>
               ) : (
-                <div className="mt-4 grid gap-2.5">
-                  {teamPlans.map((p) => (
-                    <TeamPlanPurchaseRow
-                      key={p.code}
-                      plan={p}
-                      token={token}
-                      busy={busy}
-                      stripeEnabled={rails.stripe}
-                      dodoEnabled={rails.dodo}
-                      onBuy={(code, promoCode) => void buyTeamPlan(code, promoCode)}
-                      onBuyCard={(code, promoCode, rail) => void buyTeamPlanCard(code, promoCode, rail)}
-                    />
-                  ))}
+                <div className="mt-4 space-y-3">
+                  <BillingIntervalSwitcher
+                    plans={teamPlans}
+                    value={billingInterval}
+                    onChange={setBillingInterval}
+                    variant="app"
+                  />
+                  <div className="grid gap-2.5">
+                    {teamPlans.map((p) => (
+                      <TeamPlanPurchaseRow
+                        key={p.code}
+                        plan={p}
+                        billingInterval={billingInterval}
+                        token={token}
+                        busy={busy}
+                        stripeEnabled={rails.stripe}
+                        dodoEnabled={rails.dodo}
+                        onBuy={(code, interval, promoCode) =>
+                          void buyTeamPlan(code, interval, promoCode)
+                        }
+                        onBuyCard={(code, interval, promoCode, rail) =>
+                          void buyTeamPlanCard(code, interval, promoCode, rail)
+                        }
+                      />
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

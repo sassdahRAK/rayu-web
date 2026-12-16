@@ -14,11 +14,16 @@ import {
   StatCard,
   StatGrid,
   TableScroll,
+  errorText,
   fmtDate,
   fmtDateTime,
   statusTone,
   usd,
 } from '@/components/admin/ui'
+import PlanOverridePicker, {
+  type OverridePlanOption,
+} from '@/components/admin/PlanOverridePicker'
+import type { BillingInterval } from '@/lib/plans'
 import {
   allocatedCredits,
   billingStatusLabel,
@@ -86,7 +91,7 @@ export default function AdminOrganizationDetailPage() {
   const [pending, setPending] = useState<PendingAction>(null)
   const [busy, setBusy] = useState(false)
   /** The buyable team tiers, for the admin plan override. */
-  const [tiers, setTiers] = useState<Array<{ code: string; name: string }>>([])
+  const [tiers, setTiers] = useState<OverridePlanOption[]>([])
   /** Team credit adjustment form (pool grant/deduct) + per-seat deduction. */
   const [adjust, setAdjust] = useState<CreditAdjust | null>(null)
   const [adjustBusy, setAdjustBusy] = useState(false)
@@ -113,14 +118,19 @@ export default function AdminOrganizationDetailPage() {
         res.ok
           ? readPlanList(await res.json())
               .filter((p) => p.isTeamPlan)
-              .map((p) => ({ code: p.code, name: p.name }))
+              .map((p) => ({
+                code: p.code,
+                name: p.name,
+                visibility: p.visibility,
+                availability: p.availability,
+              }))
           : [],
       )
       .then(setTiers)
       .catch(() => {})
   }, [apiFetch, token, canManageOrg, canViewPlans])
 
-  async function changePlan(planCode: string) {
+  async function changePlan(planCode: string, billingInterval: BillingInterval) {
     if (!planCode) return
     setBusy(true)
     setError('')
@@ -128,14 +138,16 @@ export default function AdminOrganizationDetailPage() {
     try {
       const res = await apiFetch(`/admin/organizations/${id}/plan`, {
         method: 'PATCH',
-        body: JSON.stringify({ planCode }),
+        body: JSON.stringify({ planCode, billingInterval }),
       })
       if (!res.ok) {
-        setError(`Plan change failed (${res.status})`)
+        setError(`Plan change failed: ${await errorText(res)}`)
         return
       }
-      setNotice(`Plan changed to ${planCode} — a fresh period was seeded.`)
+      setNotice(`Plan changed to ${planCode} (${billingInterval}) — a fresh period was seeded.`)
       await load()
+    } catch (e) {
+      setError(`Plan change failed: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
       setBusy(false)
     }
@@ -335,27 +347,17 @@ export default function AdminOrganizationDetailPage() {
 
             {/* The team equivalent of the personal plan override on the user page. */}
             {canManageOrg && (
-              <Field label="Subscription plan (starting a new period)">
-                <select
-                  className="admin-select w-full text-sm max-w-sm"
-                  value={org.plan?.code ?? ''}
-                  disabled={busy || tiers.length === 0}
-                  onChange={(e) => void changePlan(e.target.value)}
-                >
-                  {org.plan?.code && !tiers.some((t) => t.code === org.plan?.code) && (
-                    <option value={org.plan.code}>{org.plan.code}</option>
-                  )}
-                  {tiers.map((t) => (
-                    <option key={t.code} value={t.code}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-                <div className="mt-1.5 text-[11px] font-mono text-slate-400 leading-snug">
-                  Changes the tier and reseeds the pool with that tier&apos;s allowance. Unused
-                  plan credit carries; purchased credit keeps what is left.
-                </div>
-              </Field>
+              <div className="max-w-xl">
+                <PlanOverridePicker
+                  key={org.plan?.code ?? 'none'}
+                  currentCode={org.plan?.code ?? ''}
+                  plans={tiers}
+                  busy={busy}
+                  label="Subscription plan (starting a new period)"
+                  helperText="Changes the tier and reseeds the pool with that tier's allowance. Unused plan credit carries; purchased credit keeps what is left. Multi-month terms refresh credits every 30 days."
+                  onApply={(code, interval) => changePlan(code, interval)}
+                />
+              </div>
             )}
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs font-mono">

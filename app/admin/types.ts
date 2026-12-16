@@ -1,6 +1,12 @@
 // Shared response types for the admin pages (mirror the backend payloads).
 
 import type { InvoiceDetail } from '@/lib/billingApi'
+import {
+  normalizeBillingOptions,
+  type BillingInterval,
+  type PlanBillingOption,
+  type PlanVisibility,
+} from '@/lib/plans'
 
 export interface AdminUser {
   id: number
@@ -129,6 +135,56 @@ export interface PlanLimitsView {
   features?: Record<string, FeatureEntitlement>
 }
 
+export type PlanModalityKey = 'ocr' | 'image' | 'video' | 'audio' | 'media'
+
+export interface PlanModalityAccessMap {
+  ocr: string[]
+  image: string[]
+  video: string[]
+  audio: string[]
+  media: string[]
+}
+
+export interface ModalityCatalogItem {
+  code: string
+  label: string
+  provider: string | null
+  operation: string | null
+  mediaType: string | null
+  enabled: boolean
+  allPlans: boolean
+  allowedPlanCodes: string[]
+}
+
+export interface ModalityCatalogs {
+  ocr: ModalityCatalogItem[]
+  image: ModalityCatalogItem[]
+  video: ModalityCatalogItem[]
+  audio: ModalityCatalogItem[]
+  media: ModalityCatalogItem[]
+}
+
+export interface PlanAssignedUserSummary {
+  userId: number
+  email: string | null
+  displayName: string | null
+  note: string | null
+  createdAt: string
+}
+
+export interface PlanAssignedOrgSummary {
+  organizationId: number
+  slug: string
+  name: string
+  note: string | null
+  createdAt: string
+}
+
+export interface PlanUsageCounts {
+  activeSubscriptions: number
+  totalReferences: number
+}
+
 /**
  * One row of `GET /admin/plans` (the shared `AdminPlanView`). Sorted by `tier`
  * ascending by the backend; `tier` is NaN when an older backend omits the ladder
@@ -140,6 +196,10 @@ export interface PlanAdminView {
   /** Ladder position: free 0, basic 1, pro 2, pro_plus 3, max 4, team 5, team_plus 6, team_max 7, enterprise 100. */
   tier: number
   isTeamPlan: boolean
+  isSystem: boolean
+  visibility: PlanVisibility
+  inheritLowerTier: boolean
+  admissionPriority: string | null
   priceCents: number
   /** Admin-set card tax for Visa/Mastercard (Dodo) checkouts, in basis points (1000 = 10%). */
   cardTaxBps?: number
@@ -147,10 +207,21 @@ export interface PlanAdminView {
   seatCredits: number | null
   description: string | null
   benefits: unknown
+  isFeatured: boolean
+  badgeText: string | null
+  displayDiscountPercent: number | null
+  contactSales: boolean
+  ctaLabel: string | null
+  ctaUrl: string | null
+  billingOptions: PlanBillingOption[]
   limits: PlanLimitsView
   models: string[]
+  modalityModels: PlanModalityAccessMap
   /** Features materialized from a lower tier, keyed by feature: the lower plan's code. */
   inheritedFrom: Record<string, string | null>
+  assignedUsers: PlanAssignedUserSummary[]
+  assignedOrganizations: PlanAssignedOrgSummary[]
+  usageCounts: PlanUsageCounts
 }
 
 /** A hosted model as it appears in the plan model-access checklist. */
@@ -166,8 +237,11 @@ export interface PlanModelOption {
 export interface PlansResponse {
   catalog: FeatureCatalogItem[]
   models: PlanModelOption[]
+  modalityCatalogs: ModalityCatalogs
   plans: PlanAdminView[]
 }
+
+export type { BillingInterval, PlanBillingOption, PlanVisibility }
 
 function finiteNumberOrNull(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null
@@ -250,18 +324,44 @@ export function normalizeAdminPlan(raw: unknown): PlanAdminView {
     typeof row.isTeamPlan === 'boolean'
       ? row.isTeamPlan
       : code.startsWith('team') || (Number.isFinite(tier) && tier >= 5 && tier < 100)
+  const priceCents = finiteNumberOrNull(row.priceCents) ?? 0
+  const modalityRaw =
+    row.modalityModels && typeof row.modalityModels === 'object'
+      ? (row.modalityModels as Record<string, unknown>)
+      : {}
+  const usageRaw =
+    row.usageCounts && typeof row.usageCounts === 'object'
+      ? (row.usageCounts as Record<string, unknown>)
+      : {}
 
   return {
     code,
     name: typeof row.name === 'string' ? row.name : code,
     tier,
     isTeamPlan,
-    priceCents: finiteNumberOrNull(row.priceCents) ?? 0,
+    isSystem: row.isSystem === true || code === 'free',
+    visibility: row.visibility === 'private' ? 'private' : 'public',
+    inheritLowerTier:
+      typeof row.inheritLowerTier === 'boolean'
+        ? row.inheritLowerTier
+        : Number.isFinite(tier) && tier < 100 && row.visibility !== 'private',
+    admissionPriority: typeof row.admissionPriority === 'string' ? row.admissionPriority : null,
+    priceCents,
     cardTaxBps: finiteNumberOrNull(row.cardTaxBps) ?? 0,
     availability: typeof row.availability === 'string' ? row.availability : 'active',
     seatCredits: finiteNumberOrNull(row.seatCredits ?? limitsRaw.seatCredits),
     description: typeof row.description === 'string' ? row.description : null,
     benefits: row.benefits ?? null,
+    isFeatured: row.isFeatured === true,
+    badgeText: typeof row.badgeText === 'string' ? row.badgeText : null,
+    displayDiscountPercent: finiteNumberOrNull(row.displayDiscountPercent),
+    contactSales:
+      typeof row.contactSales === 'boolean'
+        ? row.contactSales
+        : Number.isFinite(tier) && tier >= 100,
+    ctaLabel: typeof row.ctaLabel === 'string' ? row.ctaLabel : null,
+    ctaUrl: typeof row.ctaUrl === 'string' ? row.ctaUrl : null,
+    billingOptions: normalizeBillingOptions(row.billingOptions, priceCents),
     limits: {
       admission: limitsRaw.admission && typeof limitsRaw.admission === 'object' ? limitsRaw.admission as NonNullable<PlanLimitsView['admission']> : undefined,
       creditsPerPeriod: finiteNumberOrNull(pick('creditsPerPeriod')),
@@ -272,15 +372,41 @@ export function normalizeAdminPlan(raw: unknown): PlanAdminView {
       features,
     },
     models: stringArray(row.models !== undefined ? row.models : row.allowedModelCodes),
+    modalityModels: {
+      ocr: stringArray(modalityRaw.ocr),
+      image: stringArray(modalityRaw.image),
+      video: stringArray(modalityRaw.video),
+      audio: stringArray(modalityRaw.audio),
+      media: stringArray(modalityRaw.media),
+    },
     inheritedFrom,
+    assignedUsers: Array.isArray(row.assignedUsers)
+      ? (row.assignedUsers as PlanAssignedUserSummary[])
+      : [],
+    assignedOrganizations: Array.isArray(row.assignedOrganizations)
+      ? (row.assignedOrganizations as PlanAssignedOrgSummary[])
+      : [],
+    usageCounts: {
+      activeSubscriptions: finiteNumberOrNull(usageRaw.activeSubscriptions) ?? 0,
+      totalReferences: finiteNumberOrNull(usageRaw.totalReferences) ?? 0,
+    },
   }
+}
+
+const EMPTY_MODALITY_CATALOGS: ModalityCatalogs = {
+  ocr: [],
+  image: [],
+  video: [],
+  audio: [],
+  media: [],
 }
 
 /**
  * Read `GET /admin/plans`. The unified catalogue returns
- * `{ catalog, models, plans }`; a bare `AdminPlanView[]` (or a `{ plans }`
- * wrapper) is also accepted. When the feature/model catalog is absent it is
- * derived from the loaded plans so the editor still renders and can save.
+ * `{ catalog, models, modalityCatalogs, plans }`; a bare `AdminPlanView[]` (or
+ * a `{ plans }` wrapper) is also accepted. When the feature/model catalog is
+ * absent it is derived from the loaded plans so the editor still renders and
+ * can save.
  */
 export function readPlansResponse(body: unknown): PlansResponse {
   const wrapper =
@@ -300,8 +426,21 @@ export function readPlansResponse(body: unknown): PlansResponse {
   const models = Array.isArray(wrapper?.models)
     ? (wrapper!.models as PlanModelOption[])
     : deriveModelOptions(plans)
+  const rawMod =
+    wrapper?.modalityCatalogs && typeof wrapper.modalityCatalogs === 'object'
+      ? (wrapper.modalityCatalogs as Partial<ModalityCatalogs>)
+      : null
+  const modalityCatalogs: ModalityCatalogs = rawMod
+    ? {
+        ocr: Array.isArray(rawMod.ocr) ? rawMod.ocr : [],
+        image: Array.isArray(rawMod.image) ? rawMod.image : [],
+        video: Array.isArray(rawMod.video) ? rawMod.video : [],
+        audio: Array.isArray(rawMod.audio) ? rawMod.audio : [],
+        media: Array.isArray(rawMod.media) ? rawMod.media : [],
+      }
+    : EMPTY_MODALITY_CATALOGS
 
-  return { catalog, models, plans }
+  return { catalog, models, modalityCatalogs, plans }
 }
 
 /** The plan rows of `GET /admin/plans`, for callers that only need codes/names. */
