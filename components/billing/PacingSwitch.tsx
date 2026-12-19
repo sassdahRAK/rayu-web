@@ -185,6 +185,8 @@ export default function PacingSwitch({
   canDisable,
   windows,
   preview,
+  subscriptionId,
+  title = 'Credit pacing',
   onChanged,
 }: {
   token: string | null
@@ -196,6 +198,10 @@ export default function PacingSwitch({
   windows: PacingWindows
   /** Live server-computed preview of remaining monthly credits if switched to `full_credits`. */
   preview?: FullCreditsSwitchPreview | null
+  /** Target subscription ID when pacing an Add-on pool independently from Base. */
+  subscriptionId?: number
+  /** Optional heading override (e.g. "Add-on credit pacing"). */
+  title?: string
   /** Called after a successful write, so the page can refetch live counters. */
   onChanged: () => void | Promise<void>
 }) {
@@ -223,7 +229,7 @@ export default function PacingSwitch({
     setSaving(true)
     setError(null)
     try {
-      await billingApi.setLimitMode(token, next ? 'gated' : 'full_credits')
+      await billingApi.setLimitMode(token, next ? 'gated' : 'full_credits', subscriptionId)
       // Refetch rather than trusting local state: the backend returns the stored
       // mode AND the lock it just set, and the gateway applies the mode within its
       // user-cache TTL.
@@ -276,7 +282,7 @@ export default function PacingSwitch({
             <Zap size={16} className="text-[var(--warn)]" aria-hidden />
           )}
           <h3 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
-            Credit pacing
+            {title}
           </h3>
         </div>
 

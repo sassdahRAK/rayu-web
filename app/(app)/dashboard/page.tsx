@@ -33,7 +33,14 @@ import Link from 'next/link'
 import { ArrowRight, RefreshCw, UserPlus } from 'lucide-react'
 import { apiUrl, gatewayUrl } from '@/lib/config'
 import { useCustomer } from '@/lib/useCustomer'
-import { billingApi, usageApi, type BillingOverview, type LimitMode, type UsageSummaryV2 } from '@/lib/billingApi'
+import {
+  activeAddonSubscriptionsOf,
+  billingApi,
+  usageApi,
+  type BillingOverview,
+  type LimitMode,
+  type UsageSummaryV2,
+} from '@/lib/billingApi'
 import { isPremiumPlan, overviewPhase, periodProgress, type LedgerRow } from '@/lib/dashboard'
 import PacingSwitch from '@/components/billing/PacingSwitch'
 import TeamFeatureNotice from '@/components/TeamFeatureNotice'
@@ -113,6 +120,17 @@ interface GatewayCredits {
   windowResetSeconds?: number
   sessionWindowMinutes?: number
   limitMode?: LimitMode | null
+  addonPools?: Array<{
+    subscriptionId: number
+    slotKey: string
+    plan: string
+    planName: string
+    creditsPerPeriod: number | null
+    usedCredits: number
+    remainingCredits: number | null
+    periodEnd: string | null
+    termEnd?: string | null
+  }>
 }
 
 const QUICK_ACTIONS = [
@@ -352,6 +370,10 @@ export default function DashboardOverviewPage() {
   const cappedTurns = maxDailyTurns != null && maxDailyTurns > 0
 
   const premium = isPremiumPlan(planCode)
+  const activeAddons = activeAddonSubscriptionsOf(overview)
+  const addonLiveMap = new Map(
+    (usage?.addonPools ?? []).map((p) => [p.subscriptionId, p]),
+  )
   const usedPct = creditsPerPeriod && creditsPerPeriod > 0 ? Math.min(100, (usedCredits / creditsPerPeriod) * 100) : 0
   const meterColor = usedPct >= 90 ? 'var(--danger)' : usedPct >= 75 ? 'var(--warn)' : 'var(--primary)'
   const usedTokens = usedCredits * tokensPerCredit
@@ -595,6 +617,67 @@ export default function DashboardOverviewPage() {
                 <span className="tabular-nums">
                   {resetLabel ? `Resets in ${resetLabel}` : 'Resets soon'}
                 </span>
+              </div>
+            </div>
+          )}
+
+          {activeAddons.length > 0 && (
+            <div className="mt-5 space-y-2.5 border-t border-[var(--hairline)] pt-4">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+                  Active add-ons ({activeAddons.length})
+                </span>
+                <Link
+                  href="/dashboard/plan"
+                  className="text-[12px] font-medium text-[var(--primary-text)] hover:underline"
+                >
+                  Manage add-ons
+                </Link>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                {activeAddons.map((addon) => {
+                  const live = addonLiveMap.get(addon.id)
+                  const allocated = live?.creditsPerPeriod ?? addon.credits.allocated
+                  const remaining = live?.remainingCredits ?? addon.credits.remaining
+                  const used = live?.usedCredits ?? addon.credits.used
+                  const pct = allocated > 0 ? Math.min(100, (used / allocated) * 100) : 0
+                  const endIso = live?.termEnd ?? addon.termEnd ?? addon.periodEnd
+                  return (
+                    <div
+                      key={addon.id}
+                      className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] p-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[13px] font-semibold text-[var(--ink-strong)]">
+                          {addon.planName}
+                        </span>
+                        <Pill tone="positive">Add-on</Pill>
+                      </div>
+                      <div className="mt-1.5 flex items-baseline justify-between gap-2 font-mono text-[11.5px] tabular-nums">
+                        <span className="font-semibold text-[var(--primary-text)]">
+                          {remaining.toLocaleString()} left
+                        </span>
+                        <span className="text-[var(--mute)]">
+                          of {allocated.toLocaleString()} cr
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--canvas-3)]">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${pct}%`,
+                            background: pct >= 90 ? 'var(--danger)' : 'var(--primary)',
+                          }}
+                        />
+                      </div>
+                      {endIso && (
+                        <div className="mt-1.5 font-mono text-[10.5px] text-[var(--mute)]">
+                          Ends {fmtDate(endIso)}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             </div>
           )}

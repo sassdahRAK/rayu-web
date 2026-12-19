@@ -36,6 +36,7 @@ type ExpiryPreset = 'permanent' | '7d' | '14d' | '30d' | 'custom'
 interface RequestListItem {
   id: number
   status: 'pending' | 'approved' | 'rejected' | 'cancelled'
+  requestKind?: 'access_grant' | 'identity_verification_only'
   userId: number
   userEmail: string | null
   userDisplayName: string | null
@@ -499,6 +500,9 @@ export default function ModelAccessRequestsPage() {
                     </td>
                     <td>
                       <div className="flex flex-wrap items-center gap-1">
+                        {item.requestKind === 'identity_verification_only' && (
+                          <Badge tone="info">ID Verification Only</Badge>
+                        )}
                         <Badge tone="default">v{item.policyVersion}</Badge>
                         {item.hasUploadedIdCard ? (
                           <Badge tone="info">ID Card</Badge>
@@ -557,6 +561,9 @@ export default function ModelAccessRequestsPage() {
                   Access Request #{selected.id}
                 </h3>
                 {statusBadge(selected.status)}
+                {selected.requestKind === 'identity_verification_only' && (
+                  <Badge tone="info">ID Verification Only</Badge>
+                )}
               </div>
               <button
                 type="button"
@@ -612,6 +619,15 @@ export default function ModelAccessRequestsPage() {
                   </div>
                 </div>
               </div>
+
+              {selected.requestKind === 'identity_verification_only' && (
+                <div className="p-3 rounded-lg border border-sky-500/35 bg-sky-500/10 text-xs text-sky-200">
+                  <strong>Identity Verification Only (Plan-Included Model):</strong> This user already
+                  holds plan-granted access to <code>{selected.modelCode}</code>. Approving marks
+                  their account as identity-verified only and will <strong>NOT</strong> create a
+                  permanent model grant — access remains strictly bound to their active plan.
+                </div>
+              )}
 
               {selected.policyVersion < selected.currentPolicyVersion && (
                 <div className="p-3 rounded-lg border border-amber-500/35 bg-amber-500/10 text-xs text-amber-200">

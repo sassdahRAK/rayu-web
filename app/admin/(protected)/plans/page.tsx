@@ -22,6 +22,7 @@ import {
 import { notifyGatewayConfigChanged, type ConfigChangeReason } from '@/lib/gatewayNotify'
 import { useAdmin } from '../../AdminProvider'
 import {
+  AdminPlanPreview,
   AppSettings,
   CreditProjection,
   FeatureCatalogItem,
@@ -30,6 +31,7 @@ import {
   PlanAdminView,
   PlanBenefitView,
   PlanBillingOption,
+  PlanKind,
   PlanLimitsView,
   PlanModelOption,
   PlanVisibility,
@@ -46,6 +48,7 @@ import {
   Coins,
   Copy,
   CreditCard,
+  Eye,
   Globe,
   Lock,
   Plus,
@@ -59,8 +62,9 @@ import BillingOptionsEditor from './_components/BillingOptionsEditor'
 import CreatePlanModal from './_components/CreatePlanModal'
 import ModalityModelsPanel from './_components/ModalityModelsPanel'
 import PlanAssignmentsPanel from './_components/PlanAssignmentsPanel'
+import PlanPreviewModal from './_components/PlanPreviewPanel'
 
-type RailFilter = 'all' | 'public' | 'private' | 'retired'
+type RailFilter = 'all' | 'public' | 'addon' | 'private' | 'retired'
 
 const PRIORITY_OPTIONS = [
   { value: '', label: 'Auto (from tier/code)' },
@@ -113,6 +117,16 @@ export default function PlansAndCreditsPage() {
   const [deleting, setDeleting] = useState(false)
   const [showGlobals, setShowGlobals] = useState(false)
   const [loaded, setLoaded] = useState(false)
+  const [addonPlansEnabled, setAddonPlansEnabled] = useState(false)
+  const [addonPlansFlag, setAddonPlansFlag] = useState<{
+    effectiveEnabled: boolean
+    dbEnabled: boolean
+    envOverride: 'true' | 'false' | null
+  } | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const [previewData, setPreviewData] = useState<AdminPlanPreview | null>(null)
+  const [previewError, setPreviewError] = useState('')
 
   const reload = useCallback(
     async (reason?: ConfigChangeReason, selectCode?: string) => {
@@ -132,6 +146,8 @@ export default function PlansAndCreditsPage() {
         setModels(data.models)
         setModalityCatalogs(data.modalityCatalogs)
         setPlans(data.plans)
+        setAddonPlansEnabled(Boolean(data.addonPlansEnabled))
+        setAddonPlansFlag(data.addonPlansFlag ?? null)
         setOrderDirty(false)
         setSelectedCode((current) => {
           if (selectCode && data.plans.some((p) => p.code === selectCode)) return selectCode
@@ -194,6 +210,77 @@ export default function PlansAndCreditsPage() {
             },
       ),
     )
+  }
+  function toggleRestrictedModel(code: string, modelCode: string, on: boolean) {
+    setPlans((prev) =>
+      prev.map((p) =>
+        p.code !== code
+          ? p
+          : {
+              ...p,
+              restrictedModels: on
+                ? p.restrictedModels.includes(modelCode)
+                  ? p.restrictedModels
+                  : [...p.restrictedModels, modelCode]
+                : p.restrictedModels.filter((c) => c !== modelCode),
+            },
+      ),
+    )
+  }
+  async function openPlanPreview(plan: PlanAdminView) {
+    setPreviewOpen(true)
+    setPreviewLoading(true)
+    setPreviewError('')
+    setPreviewData(null)
+    try {
+      const billingOptionsPayload = plan.billingOptions.map((opt) => ({
+        interval: opt.interval,
+        priceCents: opt.interval === 'monthly' ? plan.priceCents : opt.priceCents,
+        enabled: opt.interval === 'monthly' && plan.priceCents <= 0 ? false : opt.enabled,
+      }))
+      const res = await apiFetch('/admin/plans/preview', {
+        method: 'POST',
+        body: JSON.stringify({
+          code: plan.code,
+          name: plan.name,
+          tier: Number.isFinite(plan.tier) ? plan.tier : undefined,
+          isTeamPlan: plan.isTeamPlan,
+          visibility: plan.visibility,
+          availability: plan.availability,
+          planKind: plan.planKind,
+          stackGroup: plan.planKind === 'addon' ? plan.stackGroup : null,
+          inheritLowerTier:
+            plan.planKind === 'addon' || plan.visibility === 'private'
+              ? false
+              : plan.inheritLowerTier,
+          strictModelSelection: plan.planKind === 'addon' ? true : plan.strictModelSelection,
+          bypassIdentityVerification: plan.bypassIdentityVerification,
+          priceCents: plan.priceCents,
+          creditsPerPeriod: plan.limits.creditsPerPeriod ?? null,
+          creditsPerWeek: plan.limits.creditsPerWeek ?? null,
+          creditsPer5hPercent: plan.limits.creditsPer5hPercent ?? null,
+          maxDailyTurns: plan.limits.maxDailyTurns ?? null,
+          topUpEnabled: plan.limits.topUpEnabled ?? false,
+          features: plan.limits.features ?? {},
+          contactSales: plan.contactSales,
+          modelCodes: plan.models,
+          restrictedModelCodes: plan.restrictedModels,
+          ...(plan.strictModelSelection ? { modalityModels: plan.modalityModels } : {}),
+          ...(!plan.contactSales && !plan.isSystem && billingOptionsPayload.length > 0
+            ? { billingOptions: billingOptionsPayload }
+            : {}),
+        }),
+      })
+      if (!res.ok) {
+        setPreviewError(await errorText(res))
+        return
+      }
+      setPreviewData((await res.json()) as AdminPlanPreview)
+    } catch (e) {
+      setPreviewError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setPreviewLoading(false)
+    }
   }
   function patchSettings(patch: Partial<AppSettings>) {
     setSettings((prev) => (prev ? { ...prev, ...patch } : prev))
@@ -316,7 +403,15 @@ export default function PlansAndCreditsPage() {
         cardTaxBps: plan.cardTaxBps ?? 0,
         availability: plan.availability,
         visibility: plan.visibility,
-        inheritLowerTier: plan.visibility === 'private' ? false : plan.inheritLowerTier,
+        planKind: plan.planKind,
+        stackGroup: plan.planKind === 'addon' ? (plan.stackGroup?.trim() || null) : null,
+        strictModelSelection: plan.planKind === 'addon' ? true : plan.strictModelSelection,
+        bypassIdentityVerification: plan.bypassIdentityVerification,
+        restrictedModelCodes: plan.restrictedModels,
+        inheritLowerTier:
+          plan.planKind === 'addon' || plan.visibility === 'private'
+            ? false
+            : plan.inheritLowerTier,
         admissionPriority: plan.admissionPriority || null,
         admission: plan.limits.admission
           ? {
@@ -429,6 +524,7 @@ export default function PlansAndCreditsPage() {
         maxAdminCreditGrant: settings.maxAdminCreditGrant,
         paygDescription: settings.paygDescription ?? undefined,
         providerErrorDefault: settings.providerErrorDefault ?? undefined,
+        addonPlansEnabled: settings.addonPlansEnabled ?? false,
       }),
     })
     const detail = res.ok ? '' : await errorText(res)
@@ -438,7 +534,10 @@ export default function PlansAndCreditsPage() {
 
   const filteredPlans = useMemo(() => {
     return plans.filter((p) => {
-      if (railFilter === 'public') return p.visibility === 'public' && p.availability !== 'retired'
+      if (railFilter === 'public') {
+        return p.visibility === 'public' && p.availability !== 'retired' && p.planKind !== 'addon'
+      }
+      if (railFilter === 'addon') return p.planKind === 'addon' && p.availability !== 'retired'
       if (railFilter === 'private') return p.visibility === 'private' && p.availability !== 'retired'
       if (railFilter === 'retired') return p.availability === 'retired'
       return true
@@ -450,6 +549,7 @@ export default function PlansAndCreditsPage() {
       .filter(
         (p) =>
           p.visibility === 'public' &&
+          p.planKind === 'base' &&
           p.availability !== 'retired' &&
           !p.isSystem &&
           !p.contactSales,
@@ -549,11 +649,12 @@ export default function PlansAndCreditsPage() {
           </div>
 
           {/* Rail visibility/status filter */}
-          <div className="grid grid-cols-4 gap-1 p-1 rounded-xl bg-black/40 border border-white/10">
+          <div className="grid grid-cols-5 gap-1 p-1 rounded-xl bg-black/40 border border-white/10">
             {(
               [
                 ['all', 'All'],
-                ['public', 'Public'],
+                ['public', 'Base'],
+                ['addon', 'Add-on'],
                 ['private', 'Custom'],
                 ['retired', 'Retired'],
               ] as const
@@ -619,12 +720,19 @@ export default function PlansAndCreditsPage() {
                         {plan.name}
                       </span>
                       <div className="flex items-center gap-1 shrink-0">
+                        {plan.planKind === 'addon' && (
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-purple-500/20 text-purple-200 border border-purple-500/35">
+                            Add-on
+                          </span>
+                        )}
                         {plan.visibility === 'private' && (
                           <Badge tone="warn">Custom</Badge>
                         )}
-                        <Badge tone={plan.isTeamPlan ? 'info' : 'default'}>
-                          {plan.isTeamPlan ? 'Team' : 'Personal'}
-                        </Badge>
+                        {plan.planKind !== 'addon' && (
+                          <Badge tone={plan.isTeamPlan ? 'info' : 'default'}>
+                            {plan.isTeamPlan ? 'Team' : 'Personal'}
+                          </Badge>
+                        )}
                       </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 mt-1 font-mono text-[11px] text-slate-400">
@@ -696,9 +804,15 @@ export default function PlansAndCreditsPage() {
                       {selected.visibility === 'private' && (
                         <Badge tone="warn">Private Custom</Badge>
                       )}
-                      <Badge tone={selected.isTeamPlan ? 'info' : 'default'}>
-                        {selected.isTeamPlan ? 'Team tier' : 'Personal tier'}
-                      </Badge>
+                      {selected.planKind === 'addon' ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-purple-500/15 text-purple-200 border border-purple-500/35">
+                          Stackable Add-on · {selected.slotKey}
+                        </span>
+                      ) : (
+                        <Badge tone={selected.isTeamPlan ? 'info' : 'default'}>
+                          {selected.isTeamPlan ? 'Team tier' : 'Base tier'}
+                        </Badge>
+                      )}
                       {Number.isFinite(selected.tier) && (
                         <span className="text-xs font-mono px-2.5 py-0.5 rounded-full bg-white/5 border border-white/10 text-slate-400">
                           Tier {selected.tier}
@@ -731,8 +845,18 @@ export default function PlansAndCreditsPage() {
                   </div>
                 </div>
 
-                {canEditPlans && (
-                  <div className="flex items-center gap-2 ml-auto flex-wrap">
+                <div className="flex items-center gap-2 ml-auto flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => void openPlanPreview(selected)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-mono bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 transition-colors"
+                    title="Preview exact customer entitlements before saving or publishing"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Preview</span>
+                  </button>
+                  {canEditPlans && (
+                    <>
                     <button
                       type="button"
                       onClick={() => setModalMode({ open: true, cloneFrom: selected })}
@@ -789,8 +913,9 @@ export default function PlansAndCreditsPage() {
                       <Check className="w-3.5 h-3.5" />
                       <span>{savingCode === selected.code ? 'Saving…' : 'Save Tier'}</span>
                     </button>
-                  </div>
-                )}
+                    </>
+                  )}
+                </div>
               </div>
 
               {/* Inline delete confirmation bar */}
@@ -926,20 +1051,105 @@ export default function PlansAndCreditsPage() {
                   </select>
                 </Field>
 
+                <Field label="Plan Role &amp; Slot">
+                  <select
+                    className="admin-select w-full text-sm"
+                    disabled={
+                      !canEditPlans ||
+                      selected.isSystem ||
+                      selected.isTeamPlan ||
+                      selected.usageCounts.totalReferences > 0
+                    }
+                    title={
+                      selected.usageCounts.totalReferences > 0
+                        ? 'Slot identity is locked once subscriptions or payments reference this plan.'
+                        : undefined
+                    }
+                    value={selected.planKind}
+                    onChange={(e) => {
+                      const nextKind: PlanKind = e.target.value === 'addon' ? 'addon' : 'base'
+                      patchPlan(selected.code, {
+                        planKind: nextKind,
+                        ...(nextKind === 'addon'
+                          ? { inheritLowerTier: false, strictModelSelection: true }
+                          : { stackGroup: null }),
+                      })
+                    }}
+                  >
+                    <option value="base">Base Plan (single base slot)</option>
+                    <option value="addon">Stackable Add-on (stacks alongside Base)</option>
+                  </select>
+                </Field>
+
+                {selected.planKind === 'addon' && (
+                  <Field label="Add-on Stack Group (optional)">
+                    <input
+                      className="admin-input w-full font-mono text-sm"
+                      disabled={!canEditPlans || selected.usageCounts.totalReferences > 0}
+                      placeholder="blank = self-slotted"
+                      value={selected.stackGroup ?? ''}
+                      onChange={(e) =>
+                        patchPlan(selected.code, {
+                          stackGroup: e.target.value.trim() ? e.target.value.trim().toLowerCase() : null,
+                        })
+                      }
+                    />
+                  </Field>
+                )}
+
                 <Field label="Ladder Inheritance">
                   <label className="flex items-center gap-2 cursor-pointer h-10 text-sm font-sans text-slate-200">
                     <input
                       type="checkbox"
                       disabled={
-                        !canEditPlans || selected.isSystem || selected.visibility === 'private'
+                        !canEditPlans ||
+                        selected.isSystem ||
+                        selected.visibility === 'private' ||
+                        selected.planKind === 'addon'
                       }
                       className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
-                      checked={selected.visibility === 'public' && selected.inheritLowerTier}
+                      checked={
+                        selected.planKind === 'base' &&
+                        selected.visibility === 'public' &&
+                        selected.inheritLowerTier
+                      }
                       onChange={(e) =>
                         patchPlan(selected.code, { inheritLowerTier: e.target.checked })
                       }
                     />
                     <span>Inherit from lower tier</span>
+                  </label>
+                </Field>
+
+                <Field label="6-Catalog Selection Mode">
+                  <label className="flex items-center gap-2 cursor-pointer h-10 text-sm font-sans text-slate-200">
+                    <input
+                      type="checkbox"
+                      disabled={!canEditPlans || selected.planKind === 'addon'}
+                      className="rounded border-white/20 text-emerald-500"
+                      checked={selected.planKind === 'addon' ? true : selected.strictModelSelection}
+                      onChange={(e) =>
+                        patchPlan(selected.code, { strictModelSelection: e.target.checked })
+                      }
+                    />
+                    <span>Strict explicit models (no All-Plans leak)</span>
+                  </label>
+                </Field>
+
+                <Field label="Restricted Model ID Bypass (Default OFF)">
+                  <label className="flex items-center gap-2 cursor-pointer h-10 text-sm font-sans text-amber-200">
+                    <input
+                      type="checkbox"
+                      disabled={!canEditPlans}
+                      className="rounded border-white/20 text-amber-500"
+                      checked={selected.bypassIdentityVerification}
+                      onChange={(e) =>
+                        patchPlan(selected.code, {
+                          bypassIdentityVerification: e.target.checked,
+                        })
+                      }
+                    />
+                    <span>Bypass ID card check for subscribers</span>
                   </label>
                 </Field>
 
@@ -1448,6 +1658,9 @@ export default function PlansAndCreditsPage() {
                 canEdit={canEditPlans}
                 apiFetch={apiFetch}
                 onToggleChatModel={(modelCode, on) => toggleModel(selected.code, modelCode, on)}
+                onToggleRestrictedModel={(modelCode, on) =>
+                  toggleRestrictedModel(selected.code, modelCode, on)
+                }
                 onModalitySaved={() => reload('plans', selected.code)}
               />
             </div>
@@ -1720,6 +1933,40 @@ export default function PlansAndCreditsPage() {
 
             <div>
               <div className="text-xs font-mono font-bold uppercase tracking-wider text-slate-200 mb-3">
+                Feature Rollout Controls
+              </div>
+              <label className="flex items-start gap-2.5 p-3.5 rounded-xl border border-purple-500/25 bg-purple-500/[0.06] cursor-pointer">
+                <input
+                  type="checkbox"
+                  disabled={!canEditPlans}
+                  className="mt-0.5 rounded border-white/20 text-purple-500"
+                  checked={settings.addonPlansEnabled === true}
+                  onChange={(e) => patchSettings({ addonPlansEnabled: e.target.checked })}
+                />
+                <div className="text-xs">
+                  <div className="font-semibold text-purple-200">
+                    Enable Stackable Add-on Plan Sales &amp; Assignments (Server Feature Flag)
+                  </div>
+                  <div className="font-mono text-[11px] text-slate-400 mt-0.5">
+                    Effective state: <strong className="text-slate-200">{addonPlansEnabled ? 'ENABLED' : 'DISABLED'}</strong>
+                    {' '}(DB toggle: {addonPlansFlag?.dbEnabled ?? settings.addonPlansEnabled ? 'ON' : 'OFF'}
+                    {addonPlansFlag?.envOverride ? `, env ADDON_PLANS_ENABLED=${addonPlansFlag.envOverride}` : ', no env override'}).
+                    Keep OFF until staged rollout &amp; QA verification complete. Turning OFF halts new Add-on purchases while keeping
+                    existing subscribers&apos; Base + Add-on billing running cleanly.
+                  </div>
+                  {addonPlansFlag?.envOverride && (
+                    <div className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 font-mono text-[11px] text-amber-200">
+                      {addonPlansFlag.envOverride === 'true'
+                        ? 'Environment override active (ADDON_PLANS_ENABLED=true): Add-on sales are FORCED ON and toggling this DB switch OFF will NOT halt purchases until the environment variable is unset or set to false.'
+                        : 'Environment kill-switch active (ADDON_PLANS_ENABLED=false): Add-on sales are FORCED OFF regardless of this DB toggle until the environment variable is unset.'}
+                    </div>
+                  )}
+                </div>
+              </label>
+            </div>
+
+            <div>
+              <div className="text-xs font-mono font-bold uppercase tracking-wider text-slate-200 mb-3">
                 Abuse &amp; Gateway Limits (0 = unlimited)
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1814,10 +2061,20 @@ export default function PlansAndCreditsPage() {
       {modalMode.open && (
         <CreatePlanModal
           plans={plans}
+          chatModels={models}
           initialCloneFrom={modalMode.cloneFrom}
           apiFetch={apiFetch}
           onClose={() => setModalMode({ open: false })}
           onCreated={(createdCode) => reload('plans', createdCode)}
+        />
+      )}
+
+      {previewOpen && (
+        <PlanPreviewModal
+          preview={previewData}
+          loading={previewLoading}
+          error={previewError}
+          onClose={() => setPreviewOpen(false)}
         />
       )}
     </div>

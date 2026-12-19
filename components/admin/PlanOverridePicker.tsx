@@ -5,6 +5,7 @@ import {
   BILLING_INTERVALS,
   BILLING_INTERVAL_META,
   type BillingInterval,
+  type PlanKind,
 } from '@/lib/plans'
 import { Field } from './ui'
 
@@ -13,6 +14,7 @@ export interface OverridePlanOption {
   name: string
   visibility: 'public' | 'private'
   availability: string
+  planKind?: PlanKind
 }
 
 /**
@@ -40,8 +42,13 @@ export default function PlanOverridePicker({
   const [interval, setInterval] = useState<BillingInterval>('monthly')
 
   const livePlans = plans.filter((p) => p.availability !== 'retired')
-  const publicPlans = livePlans.filter((p) => p.visibility !== 'private')
-  const privatePlans = livePlans.filter((p) => p.visibility === 'private')
+  const publicBasePlans = livePlans.filter(
+    (p) => p.visibility !== 'private' && p.planKind !== 'addon',
+  )
+  const addonPlans = livePlans.filter((p) => p.planKind === 'addon')
+  const privateBasePlans = livePlans.filter(
+    (p) => p.visibility === 'private' && p.planKind !== 'addon',
+  )
   const currentMissing =
     Boolean(currentCode) && !livePlans.some((p) => p.code === currentCode)
 
@@ -63,18 +70,27 @@ export default function PlanOverridePicker({
             {currentMissing && (
               <option value={currentCode}>{currentCode} (current / retired)</option>
             )}
-            {publicPlans.length > 0 && (
-              <optgroup label="Public Plans">
-                {publicPlans.map((p) => (
+            {publicBasePlans.length > 0 && (
+              <optgroup label="Public Base Plans">
+                {publicBasePlans.map((p) => (
                   <option key={p.code} value={p.code}>
                     {p.name} ({p.code})
                   </option>
                 ))}
               </optgroup>
             )}
-            {privatePlans.length > 0 && (
-              <optgroup label="Private Custom Plans">
-                {privatePlans.map((p) => (
+            {addonPlans.length > 0 && (
+              <optgroup label="Stackable Add-on Plans (keeps Base untouched)">
+                {addonPlans.map((p) => (
+                  <option key={p.code} value={p.code}>
+                    {p.name} ({p.code}) [Add-on{p.visibility === 'private' ? ' · Private' : ''}]
+                  </option>
+                ))}
+              </optgroup>
+            )}
+            {privateBasePlans.length > 0 && (
+              <optgroup label="Private Custom Base Plans">
+                {privateBasePlans.map((p) => (
                   <option key={p.code} value={p.code}>
                     {p.name} ({p.code})
                   </option>

@@ -249,8 +249,31 @@ describe('useCardReturnPoll', () => {
     await jest.advanceTimersByTimeAsync(1000)
     const settled = reread(useReturnPollForTest)
     expect(settled.status).toBe('paid')
+    expect(settled.activated).toBe(true)
     expect(settled.invoiceId).toBe(9)
     expect(settled.invoiceNumber).toBe('INV-009')
+    expect(storage.items.has(DODO_KEY)).toBe(false)
+  })
+
+  it('preserves the purchased add-on planCode and activated flag from /payments/:id/status', async () => {
+    storage.items.set(DODO_KEY, '88')
+    responder = () =>
+      jsonResponse({
+        status: 'paid',
+        planCode: 'uncensored_pack',
+        activated: true,
+        invoiceId: 15,
+        invoiceNumber: 'INV-015',
+      })
+
+    mountHook(useReturnPollForTest)
+    await jest.advanceTimersByTimeAsync(1)
+
+    const settled = reread(useReturnPollForTest)
+    expect(settled.status).toBe('paid')
+    expect(settled.planCode).toBe('uncensored_pack')
+    expect(settled.activated).toBe(true)
+    expect(settled.invoiceId).toBe(15)
     expect(storage.items.has(DODO_KEY)).toBe(false)
   })
 

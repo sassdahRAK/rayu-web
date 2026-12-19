@@ -19,7 +19,19 @@ import { apiUrl } from './config'
 
 export type PlanAvailability = 'active' | 'coming_soon' | 'retired'
 export type PlanVisibility = 'public' | 'private'
+export type PlanKind = 'base' | 'addon'
 export type BillingInterval = 'monthly' | 'quarterly' | 'semiannual' | 'yearly'
+
+/** Slot key shared with the backend (`BASE_SLOT_KEY` in `plan-slot.ts`). */
+export const BASE_SLOT_KEY = 'base'
+
+/** Requestable restricted model surfaced on a public plan card (never stealth models). */
+export interface PublicRestrictedModel {
+  id: string
+  name: string
+  riskLevel?: string | null
+  requiresPolicyAcceptance?: boolean
+}
 
 export const BILLING_INTERVALS: readonly BillingInterval[] = [
   'monthly',
@@ -66,7 +78,13 @@ export interface Plan {
   isTeamPlan: boolean
   isSystem?: boolean
   visibility?: PlanVisibility
+  planKind?: PlanKind
+  stackGroup?: string | null
+  slotKey?: string
+  strictModelSelection?: boolean
+  bypassIdentityVerification?: boolean
   inheritLowerTier?: boolean
+  restrictedModels?: PublicRestrictedModel[]
   admissionPriority?: string | null
   priceCents: number
   /**
@@ -163,6 +181,39 @@ export function isPrivatePlan(
 ): boolean {
   if (!plan) return false
   return plan.visibility === 'private' || plan.isAssignedPrivate === true
+}
+
+/** True when a plan is a stackable Add-on plan rather than a Base tier. */
+export function isAddonPlan(
+  plan: Pick<Plan, 'planKind'> | null | undefined,
+): boolean {
+  return plan?.planKind === 'addon'
+}
+
+/**
+ * Canonical slot key matching `rayu-backend/src/plans/plan-slot.ts`:
+ *  - Base plans share `'base'`
+ *  - Add-ons with a `stackGroup` share `'addon_group:<group>'`
+ *  - Standalone Add-ons occupy `'addon:<code>'`
+ */
+export function planSlotKey(
+  plan: Pick<Plan, 'code' | 'planKind' | 'stackGroup' | 'slotKey'> | null | undefined,
+): string {
+  if (!plan) return BASE_SLOT_KEY
+  if (typeof plan.slotKey === 'string' && plan.slotKey.trim()) {
+    return plan.slotKey.trim()
+  }
+  if (plan.planKind !== 'addon') return BASE_SLOT_KEY
+  const group = typeof plan.stackGroup === 'string' ? plan.stackGroup.trim() : ''
+  return group ? `addon_group:${group}` : `addon:${plan.code}`
+}
+
+/** True when two plans occupy the same subscription slot (replacement vs stacking). */
+export function samePlanSlot(
+  a: Pick<Plan, 'code' | 'planKind' | 'stackGroup' | 'slotKey'> | null | undefined,
+  b: Pick<Plan, 'code' | 'planKind' | 'stackGroup' | 'slotKey'> | null | undefined,
+): boolean {
+  return planSlotKey(a) === planSlotKey(b)
 }
 
 /**
@@ -338,7 +389,12 @@ export function maxIntervalSavingsPercent(
  * (`inheritLowerTier === false` or private custom plans).
  */
 export function previousTier(plan: Plan, plans: Plan[]): Plan | null {
-  if (plan.inheritLowerTier === false || isPrivatePlan(plan) || isContactSalesPlan(plan)) {
+  if (
+    isAddonPlan(plan) ||
+    plan.inheritLowerTier === false ||
+    isPrivatePlan(plan) ||
+    isContactSalesPlan(plan)
+  ) {
     return null
   }
   const tier = planTier(plan)
@@ -347,7 +403,12 @@ export function previousTier(plan: Plan, plans: Plan[]): Plan | null {
   for (const candidate of plans) {
     if (candidate.code === plan.code) continue
     if (!plan.isTeamPlan && candidate.isTeamPlan) continue
-    if (candidate.inheritLowerTier === false || isPrivatePlan(candidate) || isContactSalesPlan(candidate)) {
+    if (
+      isAddonPlan(candidate) ||
+      candidate.inheritLowerTier === false ||
+      isPrivatePlan(candidate) ||
+      isContactSalesPlan(candidate)
+    ) {
       continue
     }
     if (candidate.availability === 'retired') continue
@@ -473,6 +534,40 @@ export function normalizePlan(raw: unknown, teamFallback = false): Plan | null {
 
   const priceCents = numberOrNull(r.priceCents) ?? 0
   const visibility: PlanVisibility = r.visibility === 'private' ? 'private' : 'public'
+  const planKind: PlanKind = r.planKind === 'addon' ? 'addon' : 'base'
+  const stackGroup =
+    typeof r.stackGroup === 'string' && r.stackGroup.trim() ? r.stackGroup.trim() : null
+  const slotKey =
+    typeof r.slotKey === 'string' && r.slotKey.trim()
+      ? r.slotKey.trim()
+      : planSlotKey({ code, planKind, stackGroup })
+  const restrictedModels: PublicRestrictedModel[] = Array.isArray(r.restrictedModels)
+    ? r.restrictedModels
+        .map((item): PublicRestrictedModel | null => {
+          if (!item || typeof item !== 'object') return null
+          const row = item as Record<string, unknown>
+          const id =
+            typeof row.id === 'string' && row.id.trim()
+              ? row.id.trim()
+              : typeof row.code === 'string' && row.code.trim()
+                ? row.code.trim()
+                : ''
+          const label =
+            typeof row.name === 'string' && row.name.trim()
+              ? row.name.trim()
+              : typeof row.label === 'string' && row.label.trim()
+                ? row.label.trim()
+                : ''
+          if (!id || !label) return null
+          return {
+            id,
+            name: label,
+            riskLevel: typeof row.riskLevel === 'string' ? row.riskLevel : null,
+            requiresPolicyAcceptance: row.requiresPolicyAcceptance === true,
+          }
+        })
+        .filter((x): x is PublicRestrictedModel => x !== null)
+    : []
 
   return {
     code,
@@ -481,10 +576,18 @@ export function normalizePlan(raw: unknown, teamFallback = false): Plan | null {
     isTeamPlan: team,
     isSystem: r.isSystem === true || code === 'free',
     visibility,
+    planKind,
+    stackGroup,
+    slotKey,
+    strictModelSelection: r.strictModelSelection === true,
+    bypassIdentityVerification: r.bypassIdentityVerification === true,
     inheritLowerTier:
-      typeof r.inheritLowerTier === 'boolean'
-        ? r.inheritLowerTier
-        : visibility === 'public' && tier < ENTERPRISE_TIER,
+      planKind === 'addon'
+        ? false
+        : typeof r.inheritLowerTier === 'boolean'
+          ? r.inheritLowerTier
+          : visibility === 'public' && tier < ENTERPRISE_TIER,
+    restrictedModels,
     admissionPriority: typeof r.admissionPriority === 'string' ? r.admissionPriority : null,
     priceCents,
     cardTaxBps: numberOrNull(r.cardTaxBps) ?? 0,

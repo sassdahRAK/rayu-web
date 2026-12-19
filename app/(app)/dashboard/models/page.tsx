@@ -20,6 +20,7 @@ import {
   Lock,
   Search,
   ShieldAlert,
+  ShieldCheck,
   X,
 } from 'lucide-react'
 import { apiUrl } from '@/lib/config'
@@ -30,6 +31,7 @@ import { EmptyState, PageHeader, Skeleton } from '@/components/app/ui'
 type ModelAccessStatus =
   | 'allowed'
   | 'policy_acceptance_required'
+  | 'identity_verification_required'
   | 'request_required'
   | 'request_pending'
   | 'request_rejected'
@@ -87,7 +89,8 @@ function isGovernanceLocked(m: AllowedModel): boolean {
     m.accessStatus === 'request_required' ||
     m.accessStatus === 'request_pending' ||
     m.accessStatus === 'request_rejected' ||
-    m.accessStatus === 'policy_acceptance_required'
+    m.accessStatus === 'policy_acceptance_required' ||
+    m.accessStatus === 'identity_verification_required'
   )
 }
 
@@ -255,16 +258,20 @@ export default function ModelsPage() {
                 <div className="text-[13.5px] font-semibold text-[var(--ink-strong)]">
                   {selectedLockedModel.accessStatus === 'policy_acceptance_required'
                     ? `Policy acceptance required for ${selectedLockedModel.label}`
-                    : selectedLockedModel.accessStatus === 'request_pending'
-                      ? `Access request pending review for ${selectedLockedModel.label}`
-                      : `Administrator approval required for ${selectedLockedModel.label}`}
+                    : selectedLockedModel.accessStatus === 'identity_verification_required'
+                      ? `Identity verification required for ${selectedLockedModel.label}`
+                      : selectedLockedModel.accessStatus === 'request_pending'
+                        ? `Access request pending review for ${selectedLockedModel.label}`
+                        : `Administrator approval required for ${selectedLockedModel.label}`}
                 </div>
                 <p className="m-0 text-[12.5px] leading-[1.55] text-[var(--body)]">
                   {selectedLockedModel.accessStatus === 'policy_acceptance_required'
                     ? `You have been granted access to ${selectedLockedModel.code}, but you must review and accept the active usage policy${selectedLockedModel.policyVersion ? ` (v${selectedLockedModel.policyVersion})` : ''} before using this model.`
-                    : selectedLockedModel.accessStatus === 'request_pending'
-                      ? `Your request to use ${selectedLockedModel.code} has been submitted and is waiting for an administrator to review your identity verification.`
-                      : `You must request access from an administrator through the link below and accept the usage policy to use ${selectedLockedModel.code}.`}
+                    : selectedLockedModel.accessStatus === 'identity_verification_required'
+                      ? `Your active plan includes access to ${selectedLockedModel.code}. Complete one-time identity verification and accept the usage policy to activate it.`
+                      : selectedLockedModel.accessStatus === 'request_pending'
+                        ? `Your request to use ${selectedLockedModel.code} has been submitted and is waiting for an administrator to review your identity verification.`
+                        : `You must request access from an administrator through the link below (or subscribe to an eligible plan) and accept the usage policy to use ${selectedLockedModel.code}.`}
                 </p>
                 <div className="pt-1 flex flex-wrap items-center gap-2.5">
                   <Link
@@ -273,9 +280,11 @@ export default function ModelsPage() {
                   >
                     {selectedLockedModel.accessStatus === 'policy_acceptance_required'
                       ? 'Review & Accept Policy'
-                      : selectedLockedModel.accessStatus === 'request_pending'
-                        ? 'View Request Status'
-                        : 'Open Access Request & Policy Form'}
+                      : selectedLockedModel.accessStatus === 'identity_verification_required'
+                        ? 'Verify Identity & Activate'
+                        : selectedLockedModel.accessStatus === 'request_pending'
+                          ? 'View Request Status'
+                          : 'Open Access Request & Policy Form'}
                     <ArrowRight size={13} aria-hidden />
                   </Link>
                   <span className="font-mono text-[11px] text-[var(--mute)]">
@@ -434,6 +443,11 @@ export default function ModelsPage() {
                         <FileCheck2 size={10} aria-hidden />
                         Accept Policy
                       </span>
+                    ) : m.accessStatus === 'identity_verification_required' ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] text-sky-400">
+                        <ShieldCheck size={10} aria-hidden />
+                        Verify Identity
+                      </span>
                     ) : m.accessStatus === 'request_pending' ? (
                       <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] text-sky-400">
                         <Clock size={10} aria-hidden />
@@ -492,9 +506,11 @@ export default function ModelsPage() {
                           >
                             {m.accessStatus === 'policy_acceptance_required'
                               ? 'Accept policy'
-                              : m.accessStatus === 'request_pending'
-                                ? 'View status'
-                                : 'Request access'}
+                              : m.accessStatus === 'identity_verification_required'
+                                ? 'Verify identity'
+                                : m.accessStatus === 'request_pending'
+                                  ? 'View status'
+                                  : 'Request access'}
                             <ArrowRight size={12} aria-hidden />
                           </Link>
                         </div>

@@ -1,15 +1,19 @@
 import {
+  BASE_SLOT_KEY,
   enabledIntervalsForPlans,
   fetchEligiblePlans,
   intervalSavingsPercent,
+  isAddonPlan,
   isContactSalesPlan,
   monthlyEquivalentCents,
   normalizePlan,
   planPromo,
+  planSlotKey,
   previousTier,
   purchasablePlans,
   purchasableTeamTiers,
   resolvePlanBillingOption,
+  samePlanSlot,
   sortLadder,
   sortPlans,
   teamPlanCtaHref,
@@ -286,5 +290,76 @@ describe('dynamic plan metadata & multi-cycle billing helpers', () => {
     expect(resolved.option.interval).toBe('yearly')
     expect(resolved.option.priceCents).toBe(9600)
     expect(resolved.fallbackToMonthly).toBe(false)
+  })
+})
+
+describe('stackable add-on plans & slot helpers', () => {
+  it('computes canonical slot keys matching backend plan-slot rules', () => {
+    const pro = plan({ code: 'pro', tier: 2, planKind: 'base' })
+    const max = plan({ code: 'max', tier: 4, planKind: 'base' })
+    const uncensored = plan({ code: 'uncensored_pack', tier: 10, planKind: 'addon' })
+    const uncensoredPro = plan({
+      code: 'uncensored_pro',
+      tier: 11,
+      planKind: 'addon',
+      stackGroup: 'uncensored',
+    })
+    const uncensoredLite = plan({
+      code: 'uncensored_lite',
+      tier: 10,
+      planKind: 'addon',
+      stackGroup: 'uncensored',
+    })
+
+    expect(isAddonPlan(pro)).toBe(false)
+    expect(isAddonPlan(uncensored)).toBe(true)
+    expect(planSlotKey(pro)).toBe(BASE_SLOT_KEY)
+    expect(planSlotKey(uncensored)).toBe('addon:uncensored_pack')
+    expect(planSlotKey(uncensoredPro)).toBe('addon_group:uncensored')
+    expect(samePlanSlot(pro, max)).toBe(true)
+    expect(samePlanSlot(pro, uncensored)).toBe(false)
+    expect(samePlanSlot(uncensoredPro, uncensoredLite)).toBe(true)
+    expect(samePlanSlot(uncensored, uncensoredPro)).toBe(false)
+  })
+
+  it('normalizes add-on fields, forces inheritLowerTier=false, and parses restrictedModels', () => {
+    const addon = normalizePlan({
+      code: 'uncensored_pack',
+      name: 'Uncensored Pack',
+      tier: 10,
+      isTeamPlan: false,
+      priceCents: 500,
+      availability: 'active',
+      planKind: 'addon',
+      stackGroup: 'uncensored',
+      strictModelSelection: true,
+      bypassIdentityVerification: false,
+      inheritLowerTier: true, // backend forbids this on add-ons; client normalizer must also enforce false
+      restrictedModels: [
+        { id: 'uncensored-70b', name: 'Uncensored 70B', riskLevel: 'uncensored', requiresPolicyAcceptance: true },
+        { id: '', name: 'Malformed' },
+      ],
+    })!
+
+    expect(addon.planKind).toBe('addon')
+    expect(addon.stackGroup).toBe('uncensored')
+    expect(addon.slotKey).toBe('addon_group:uncensored')
+    expect(addon.strictModelSelection).toBe(true)
+    expect(addon.bypassIdentityVerification).toBe(false)
+    expect(addon.inheritLowerTier).toBe(false)
+    expect(addon.restrictedModels).toEqual([
+      { id: 'uncensored-70b', name: 'Uncensored 70B', riskLevel: 'uncensored', requiresPolicyAcceptance: true },
+    ])
+  })
+
+  it('excludes add-ons from previousTier both as target and as predecessor', () => {
+    const plans = [
+      plan({ code: 'free', tier: 0, priceCents: 0 }),
+      plan({ code: 'pro', tier: 2 }),
+      plan({ code: 'uncensored_pack', tier: 3, planKind: 'addon' }),
+      plan({ code: 'max', tier: 4 }),
+    ]
+    expect(previousTier(plans[2], plans)).toBeNull()
+    expect(previousTier(plans[3], plans)?.code).toBe('pro')
   })
 })

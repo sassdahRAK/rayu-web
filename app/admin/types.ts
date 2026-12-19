@@ -5,6 +5,7 @@ import {
   normalizeBillingOptions,
   type BillingInterval,
   type PlanBillingOption,
+  type PlanKind,
   type PlanVisibility,
 } from '@/lib/plans'
 
@@ -54,15 +55,52 @@ export interface UserList {
   pageSize: number
 }
 
+export interface AdminUserSubscriptionItem {
+  id: number
+  slotKey: string
+  planKind: PlanKind
+  planCode: string
+  planName: string
+  priceCents: number
+  status: string
+  cancelAtPeriodEnd: boolean
+  billingRail: string
+  billingInterval: string
+  billingMonths: number
+  startedAt: string
+  currentPeriodStart: string | null
+  currentPeriodEnd: string | null
+  creditCycleEnd: string | null
+  credits: {
+    allocated: number
+    used: number
+    remaining: number
+  }
+}
+
+export interface AdminUserIdentityVerification {
+  status: 'verified' | 'revoked'
+  verifiedAt: string | null
+  expiresAt: string | null
+  revokedAt: string | null
+  revokedReason: string | null
+}
+
 export interface UserDetail {
   user: AdminUser & { avatarUrl: string | null }
   plan: { code: string; name: string; priceCents: number } | null
   subscription: {
     id: number
+    slotKey?: string
     status: string
     startedAt: string
     currentPeriodEnd: string | null
+    cancelAtPeriodEnd?: boolean
+    billingInterval?: string
+    billingMonths?: number
   } | null
+  subscriptions?: AdminUserSubscriptionItem[]
+  identityVerification?: AdminUserIdentityVerification | null
 }
 
 export interface PaymentItem {
@@ -190,6 +228,8 @@ export interface PlanUsageCounts {
  * ascending by the backend; `tier` is NaN when an older backend omits the ladder
  * (the page then falls back to sorting by price and shows no inheritance locks).
  */
+export type { PlanKind }
+
 export interface PlanAdminView {
   code: string
   name: string
@@ -198,6 +238,11 @@ export interface PlanAdminView {
   isTeamPlan: boolean
   isSystem: boolean
   visibility: PlanVisibility
+  planKind: PlanKind
+  stackGroup: string | null
+  slotKey: string
+  strictModelSelection: boolean
+  bypassIdentityVerification: boolean
   inheritLowerTier: boolean
   admissionPriority: string | null
   priceCents: number
@@ -216,6 +261,7 @@ export interface PlanAdminView {
   billingOptions: PlanBillingOption[]
   limits: PlanLimitsView
   models: string[]
+  restrictedModels: string[]
   modalityModels: PlanModalityAccessMap
   /** Features materialized from a lower tier, keyed by feature: the lower plan's code. */
   inheritedFrom: Record<string, string | null>
@@ -231,14 +277,98 @@ export interface PlanModelOption {
   provider: string
   enabled: boolean
   subagentTiers?: string[] | null
+  accessMode?: 'public' | 'restricted'
+  modelType?: 'general' | 'assignment'
+  requestable?: boolean
+  identityVerificationMode?: 'none' | 'optional' | 'required'
+  policyTitle?: string | null
+  policyRiskLevel?: string | null
+  requiresPolicyAcceptance?: boolean
+}
+
+export interface AddonPlansFlagState {
+  effectiveEnabled: boolean
+  dbEnabled: boolean
+  envOverride: 'true' | 'false' | null
 }
 
 /** Response of GET /admin/plans. `plans` is sorted by `tier` ascending. */
 export interface PlansResponse {
+  addonPlansEnabled?: boolean
+  addonPlansFlag?: AddonPlansFlagState
   catalog: FeatureCatalogItem[]
   models: PlanModelOption[]
   modalityCatalogs: ModalityCatalogs
   plans: PlanAdminView[]
+}
+
+/** Response of GET /admin/plans/:code/preview and POST /admin/plans/preview. */
+export interface AdminPlanPreview {
+  code: string
+  name: string
+  planKind: PlanKind
+  slotKey: string
+  stackGroup: string | null
+  visibility: PlanVisibility
+  availability: string
+  isTeamPlan: boolean
+  inheritLowerTier: boolean
+  strictModelSelection: boolean
+  bypassIdentityVerification: boolean
+  priceCents: number
+  billingOptions: PlanBillingOption[]
+  limits: {
+    creditsPerPeriod: number | null
+    creditsPerWeek: number | null
+    creditsPer5hPercent: number | null
+    maxDailyTurns: number | null
+    topUpEnabled: boolean
+  }
+  features: Record<string, FeatureEntitlement>
+  eligibleCustomers: {
+    scope: 'public' | 'private'
+    summary: string
+    assignedUsersCount: number
+    assignedOrganizationsCount: number
+    assignedUsers: Array<{ userId: number; email: string | null; displayName: string | null }>
+    assignedOrganizations: Array<{ organizationId: number; slug: string; name: string }>
+  }
+  generalChatModels: {
+    explicit: Array<{ code: string; label: string; provider: string; enabled: boolean }>
+    inherited: Array<{
+      code: string
+      label: string
+      provider: string
+      enabled: boolean
+      fromPlanCode: string
+      fromPlanName: string
+    }>
+    totalCount: number
+  }
+  restrictedChatModels: Array<{
+    code: string
+    label: string
+    provider: string
+    enabled: boolean
+    requestable: boolean
+    policyTitle: string | null
+    policyVersion: number | null
+    policyRiskLevel: string | null
+    requiresPolicyAcceptance: boolean
+    identityVerificationMode: string
+    idVerificationBypassed: boolean
+    approvalBypassed: true
+  }>
+  modalityModels: {
+    strictMode: boolean
+    ocr: Array<{ code: string; label: string; enabled: boolean; source: 'explicit' | 'all_plans' }>
+    image: Array<{ code: string; label: string; enabled: boolean; source: 'explicit' | 'all_plans' }>
+    video: Array<{ code: string; label: string; enabled: boolean; source: 'explicit' | 'all_plans' }>
+    audio: Array<{ code: string; label: string; enabled: boolean; source: 'explicit' | 'all_plans' }>
+    media: Array<{ code: string; label: string; enabled: boolean; source: 'explicit' | 'all_plans' }>
+  }
+  addonPlansFeatureEnabled: boolean
+  warnings: string[]
 }
 
 export type { BillingInterval, PlanBillingOption, PlanVisibility }
@@ -334,6 +464,17 @@ export function normalizeAdminPlan(raw: unknown): PlanAdminView {
       ? (row.usageCounts as Record<string, unknown>)
       : {}
 
+  const planKind: PlanKind = row.planKind === 'addon' ? 'addon' : 'base'
+  const stackGroup = typeof row.stackGroup === 'string' && row.stackGroup ? row.stackGroup : null
+  const slotKey =
+    typeof row.slotKey === 'string' && row.slotKey
+      ? row.slotKey
+      : planKind === 'addon'
+        ? stackGroup
+          ? `addon_group:${stackGroup}`
+          : `addon:${code}`
+        : 'base'
+
   return {
     code,
     name: typeof row.name === 'string' ? row.name : code,
@@ -341,10 +482,17 @@ export function normalizeAdminPlan(raw: unknown): PlanAdminView {
     isTeamPlan,
     isSystem: row.isSystem === true || code === 'free',
     visibility: row.visibility === 'private' ? 'private' : 'public',
+    planKind,
+    stackGroup,
+    slotKey,
+    strictModelSelection: row.strictModelSelection === true,
+    bypassIdentityVerification: row.bypassIdentityVerification === true,
     inheritLowerTier:
-      typeof row.inheritLowerTier === 'boolean'
-        ? row.inheritLowerTier
-        : Number.isFinite(tier) && tier < 100 && row.visibility !== 'private',
+      planKind === 'addon'
+        ? false
+        : typeof row.inheritLowerTier === 'boolean'
+          ? row.inheritLowerTier
+          : Number.isFinite(tier) && tier < 100 && row.visibility !== 'private',
     admissionPriority: typeof row.admissionPriority === 'string' ? row.admissionPriority : null,
     priceCents,
     cardTaxBps: finiteNumberOrNull(row.cardTaxBps) ?? 0,
@@ -372,6 +520,7 @@ export function normalizeAdminPlan(raw: unknown): PlanAdminView {
       features,
     },
     models: stringArray(row.models !== undefined ? row.models : row.allowedModelCodes),
+    restrictedModels: stringArray(row.restrictedModels),
     modalityModels: {
       ocr: stringArray(modalityRaw.ocr),
       image: stringArray(modalityRaw.image),
@@ -440,7 +589,34 @@ export function readPlansResponse(body: unknown): PlansResponse {
       }
     : EMPTY_MODALITY_CATALOGS
 
-  return { catalog, models, modalityCatalogs, plans }
+  const rawFlag =
+    wrapper?.addonPlansFlag && typeof wrapper.addonPlansFlag === 'object'
+      ? (wrapper.addonPlansFlag as Partial<AddonPlansFlagState>)
+      : null
+  const addonPlansEnabled = rawFlag?.effectiveEnabled === true || wrapper?.addonPlansEnabled === true
+  const addonPlansFlag: AddonPlansFlagState = rawFlag
+    ? {
+        effectiveEnabled: rawFlag.effectiveEnabled === true,
+        dbEnabled: rawFlag.dbEnabled === true,
+        envOverride:
+          rawFlag.envOverride === 'true' || rawFlag.envOverride === 'false'
+            ? rawFlag.envOverride
+            : null,
+      }
+    : {
+        effectiveEnabled: addonPlansEnabled,
+        dbEnabled: addonPlansEnabled,
+        envOverride: null,
+      }
+
+  return {
+    addonPlansEnabled,
+    addonPlansFlag,
+    catalog,
+    models,
+    modalityCatalogs,
+    plans,
+  }
 }
 
 /** The plan rows of `GET /admin/plans`, for callers that only need codes/names. */
@@ -969,9 +1145,13 @@ export interface BillingRail {
 
 export interface BillingSubscription {
   id: number
+  slotKey?: string
+  planKind?: 'base' | 'addon'
   planCode: string
   planName: string
   priceCents: number
+  billingInterval?: string
+  billingMonths?: number
   status: string
   startedAt: string
   currentPeriodEnd: string | null
@@ -1878,6 +2058,8 @@ export interface AppSettings {
    * message of its own and on media routes. `null`/empty → gateway built-in text.
    */
   providerErrorDefault?: string | null
+  /** Server-side feature flag gating stackable Add-on purchases & admin assignments. */
+  addonPlansEnabled?: boolean
 }
 
 export interface ProjectionModel {

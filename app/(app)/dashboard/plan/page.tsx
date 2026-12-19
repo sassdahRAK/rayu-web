@@ -30,6 +30,7 @@ import {
   Plan,
   fetchEligiblePlans,
   intervalSavingsPercent,
+  isAddonPlan,
   isPrivatePlan,
   normalizeBillingInterval,
   purchasablePlans,
@@ -48,8 +49,11 @@ import {
   type CardRail,
 } from '@/lib/stripeCheckout'
 import {
+  activeAddonSubscriptionsOf,
+  activePlanCodesOf,
   billingApi,
   downloadInvoicePdf,
+  resolveCheckoutSlotContext,
   type BillingOverview,
   type InvoiceDetail,
 } from '@/lib/billingApi'
@@ -57,9 +61,6 @@ import { saveBlob } from '@/lib/download'
 import InvoiceDocument from '@/components/billing/InvoiceDocument'
 import BillingOverviewSection from './BillingOverviewSection'
 import { Button, money, PageHeader, Pill, Skeleton, Surface } from '@/components/app/ui'
-
-/** Statuses in which a paid plan still applies, so renewing now forfeits its time. */
-const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period']
 
 /**
  * The invoice row is issued in a follow-up step after the payment flips to
@@ -338,52 +339,67 @@ export default function PlanPage() {
   }, [])
 
   // The card checkout (Stripe or Dodo) redirects away from the page, so its
-  // shared return poll cannot reuse startPolling above. Refresh every billing
-  // view when the webhook confirms it.
+  // shared return poll cannot reuse startPolling above. Render the paid
+  // confirmation IMMEDIATELY from `/payments/:id/status` (using its exact
+  // `planCode` and `activated` fields — never overwriting an Add-on with Base),
+  // and refresh history + entitlements independently with per-request error
+  // isolation so a transient refresh failure can never block the receipt panel.
   useEffect(() => {
     const paymentId = cardReturn.pendingPaymentId
     if (!token || cardReturn.status !== 'paid' || paymentId == null) return
+
+    const initialPlanCode = cardReturn.planCode ?? ''
+    setPollStatus({
+      paymentId,
+      status: 'paid',
+      planCode: initialPlanCode,
+      activated: cardReturn.activated,
+      invoiceId: cardReturn.invoiceId ?? null,
+      invoiceNumber: cardReturn.invoiceNumber ?? null,
+    })
+    setBillingRefreshKey((key) => key + 1)
+    // Same post-settlement race as the QR poll: the card is charged before
+    // the invoice row is issued, so the returned payload can be id-less.
+    if (cardReturn.invoiceId == null) {
+      chaseInvoiceId(paymentId, INVOICE_ID_RETRY_ATTEMPTS)
+    }
+
     void (async () => {
-      const [histRes, entRes] = await Promise.all([
+      const [histOutcome, entOutcome] = await Promise.allSettled([
         fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } }),
         fetch(apiUrl('/me/entitlements'), { headers: { Authorization: `Bearer ${token}` } }),
       ])
-      // History and entitlements are a best-effort refresh. The paid confirmation
-      // below must NOT depend on either succeeding: the webhook already settled the
-      // charge and the return poll has stopped, so a transient failure here would
-      // otherwise hide the success panel and the receipt button for good.
-      let planCode = ''
-      if (histRes.ok) {
-        const items = ((await histRes.json()) as { items: PaymentHistoryItem[] }).items
-        setHistory(items)
-        // Fallback plan code from the settled payment row, so the confirmation is
-        // never blank just because the entitlements call failed.
-        planCode = items.find((item) => item.id === paymentId)?.planCode ?? ''
+      if (histOutcome.status === 'fulfilled' && histOutcome.value.ok) {
+        try {
+          const items = ((await histOutcome.value.json()) as { items: PaymentHistoryItem[] }).items
+          setHistory(items)
+          const rowPlanCode = items.find((item) => item.id === paymentId)?.planCode ?? ''
+          if (!initialPlanCode && rowPlanCode) {
+            setPollStatus((prev) =>
+              prev && prev.paymentId === paymentId && !prev.planCode
+                ? { ...prev, planCode: rowPlanCode }
+                : prev,
+            )
+          }
+        } catch {
+          /* best-effort history refresh */
+        }
       }
-      if (entRes.ok) {
-        const next = (await entRes.json()) as Entitlements
-        setMe(next)
-        planCode = next.plan.code
-      }
-      setPollStatus({
-        paymentId,
-        status: 'paid',
-        planCode,
-        activated: true,
-        invoiceId: cardReturn.invoiceId ?? null,
-        invoiceNumber: cardReturn.invoiceNumber ?? null,
-      })
-      setBillingRefreshKey((key) => key + 1)
-      // Same post-settlement race as the QR poll: the card is charged before
-      // the invoice row is issued, so the returned payload can be id-less.
-      if (cardReturn.invoiceId == null) {
-        chaseInvoiceId(paymentId, INVOICE_ID_RETRY_ATTEMPTS)
+      if (entOutcome.status === 'fulfilled' && entOutcome.value.ok) {
+        try {
+          const next = (await entOutcome.value.json()) as Entitlements
+          setMe(next)
+        } catch {
+          /* best-effort entitlements refresh */
+        }
       }
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     cardReturn.pendingPaymentId,
     cardReturn.status,
+    cardReturn.planCode,
+    cardReturn.activated,
     cardReturn.invoiceId,
     cardReturn.invoiceNumber,
     token,
@@ -529,18 +545,18 @@ export default function PlanPage() {
     stopPolling()
   }
 
-  // Renew early: preselect the plan the customer already holds and jump to the
-  // checkout that is already on this page. Nothing here touches the subscription.
-  // The backend only starts the new 30-day period once a payment confirms, so an
-  // abandoned QR or a failed card charge leaves the current plan untouched.
-  function renewPlan() {
-    const code = overview?.subscription.planCode ?? me?.plan.code ?? ''
+  // Renew early: preselect the plan the customer already holds (Base OR Add-on)
+  // and jump to the checkout on this page. Nothing here touches the subscription
+  // until payment confirms.
+  function renewPlan(planCode?: string, interval?: string) {
+    const code = planCode || overview?.subscription.planCode || me?.plan.code || ''
     // Only a plan this catalog actually sells can be renewed from here.
     if (!plans.some((p) => p.code === code)) return
     retry()
     setSelectedPlan(code)
-    if (overview?.subscription.billingInterval) {
-      setBillingInterval(normalizeBillingInterval(overview.subscription.billingInterval))
+    const targetInterval = interval ?? overview?.subscription.billingInterval
+    if (targetInterval) {
+      setBillingInterval(normalizeBillingInterval(targetInterval))
     }
     setClaimError('')
     setPromoInput('')
@@ -606,19 +622,17 @@ export default function PlanPage() {
     )
   }
 
-  // Renewing early forfeits the current plan's remaining days but carries its unused
-  // plan credits into the new plan, so warn before the user starts paying.
-  const liveSub = overview?.subscription
-  const currentPlanCode = liveSub?.planCode ?? me?.plan.code ?? ''
-  const showRenewEarlyWarning =
-    !!liveSub &&
-    LIVE_SUBSCRIPTION_STATUSES.includes(liveSub.status) &&
-    liveSub.planCode !== 'free'
-  const remainingPlanCredits = overview?.credits.subscriptionRemaining ?? 0
-  // Buying the plan you already hold is a renewal, not an upgrade, so label the
-  // checkout so the user knows the click extends the current plan.
-  const isRenewal = !!selectedPlan && selectedPlan === currentPlanCode
+  // Slot-aware checkout context: buying a new Add-on stacks alongside Base without
+  // replacing it, whereas replacing/renewing a live subscription in the SAME slot
+  // forfeits that slot's remaining days while carrying over its unused credits.
+  const activePlanCodes = activePlanCodesOf(overview)
+  if (me?.plan.code && activePlanCodes.size === 0) activePlanCodes.add(me.plan.code)
+  const activeAddons = activeAddonSubscriptionsOf(overview)
+  const basePlans = plans.filter((p) => !isAddonPlan(p))
+  const addonPlans = plans.filter((p) => isAddonPlan(p))
   const selectedPlanRow = plans.find((p) => p.code === selectedPlan) ?? null
+  const slotCtx = resolveCheckoutSlotContext(selectedPlanRow, overview)
+  const isRenewal = slotCtx.isSameSlotRenewal
   const selectedPlanName = selectedPlanRow?.name ?? ''
   const selectedBilling = selectedPlanRow
     ? resolvePlanBillingOption(selectedPlanRow, billingInterval)
@@ -716,6 +730,15 @@ export default function PlanPage() {
                   Personal plan: Free. Your team plan pays for hosted usage.
                 </div>
               )}
+              {activeAddons.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {activeAddons.map((addon) => (
+                    <Pill key={addon.id} tone="positive">
+                      Add-on: {addon.planName}
+                    </Pill>
+                  ))}
+                </div>
+              )}
             </div>
             <div className="text-right">
               <div className="font-mono text-[13px] text-[var(--ink)]">
@@ -745,8 +768,19 @@ export default function PlanPage() {
         <Surface className="p-4 text-center sm:p-5">
           <div className={CARD_TITLE}>Payment confirmed</div>
           <p className="mt-2 text-[13px] leading-[1.5] text-[var(--body)]">
-            Your <strong className="text-[var(--ink-strong)]">{pollStatus.planCode}</strong> plan
-            is active.
+            {pollStatus.activated === false ? (
+              <>
+                Payment received, but activation is pending reconciliation (a newer subscription may
+                already be active). Contact support if you need a refund or manual review.
+              </>
+            ) : pollStatus.planCode ? (
+              <>
+                Your <strong className="text-[var(--ink-strong)]">{pollStatus.planCode}</strong> plan
+                is active.
+              </>
+            ) : (
+              <>Your subscription is active.</>
+            )}
           </p>
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <Link href="/plans" className={linkButtonClass}>
@@ -834,21 +868,36 @@ export default function PlanPage() {
         </div>
       )}
 
-      {/* Renew-early warning: only once the user has actually chosen a plan to
-          buy (or arrived pre-selected via ?plan=), never on page load with a
-          merely active subscription. Hidden during QR/card checkout as before. */}
-      {!khqr && !pollStatus && !!selectedPlan && showRenewEarlyWarning && (
-        <div className="rounded-lg border border-[var(--warn-line)] bg-[var(--warn-tint)] p-4 text-[13px] sm:p-5">
-          <p className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--warn)]">
-            Renewing early
+      {/* Stacking notice for a new Add-on slot (does NOT replace Base). */}
+      {!khqr && !pollStatus && !!selectedPlan && slotCtx.isStackingNewAddon && (
+        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-[13px] sm:p-5">
+          <p className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--primary-text)]">
+            Stackable Add-on
           </p>
           <p className="mt-1 leading-[1.5] text-[var(--body)]">
-            Your current plan&rsquo;s remaining days will be removed when the new plan
-            activates, but your unused plan credits ({remainingPlanCredits.toLocaleString()})
-            will be added to your new plan&rsquo;s credits.
-            {(liveSub?.termEnd ?? liveSub?.periodEnd)
-              ? ` Your current term ends ${new Date((liveSub!.termEnd ?? liveSub!.periodEnd)!).toLocaleDateString()}.`
+            {slotCtx.activeBaseSub
+              ? `${selectedPlanName} adds alongside your active ${slotCtx.activeBaseSub.planName} plan without replacing it. It comes with its own dedicated monthly credit pool.`
+              : `${selectedPlanName} runs independently with its own dedicated monthly credit pool without replacing your base plan.`}
+          </p>
+        </div>
+      )}
+
+      {/* Renew-early warning: only when replacing/renewing a live paid subscription
+          in the EXACT same slot (Base or that specific Add-on slot). */}
+      {!khqr && !pollStatus && !!selectedPlan && slotCtx.showRenewEarlyWarning && slotCtx.sameSlotLiveSub && (
+        <div className="rounded-lg border border-[var(--warn-line)] bg-[var(--warn-tint)] p-4 text-[13px] sm:p-5">
+          <p className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--warn)]">
+            {slotCtx.isAddon ? `Renewing ${slotCtx.sameSlotLiveSub.planName} early` : 'Renewing early'}
+          </p>
+          <p className="mt-1 leading-[1.5] text-[var(--body)]">
+            Your current {slotCtx.sameSlotLiveSub.planName} slot&rsquo;s remaining days will be
+            removed when the new term activates, and its unused credits (
+            {slotCtx.sameSlotLiveSub.remainingCredits.toLocaleString()}) will carry over into your
+            new period.
+            {(slotCtx.sameSlotLiveSub.termEnd ?? slotCtx.sameSlotLiveSub.periodEnd)
+              ? ` Current term ends ${new Date((slotCtx.sameSlotLiveSub.termEnd ?? slotCtx.sameSlotLiveSub.periodEnd)!).toLocaleDateString()}.`
               : ''}{' '}
+            {slotCtx.isAddon ? 'Your base plan and other add-ons stay untouched. ' : ''}
             If you cancel or the payment does not complete, your current plan and credits stay
             exactly as they are.
           </p>
@@ -877,8 +926,8 @@ export default function PlanPage() {
               No paid plans are available right now.
             </p>
           )}
-          <div className="mt-4 grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
-            {plans.map((p) => {
+          {(() => {
+            const renderPlanTile = (p: Plan, isAddonTile: boolean) => {
               const { option, fallbackToMonthly } = resolvePlanBillingOption(p, billingInterval)
               const meta = BILLING_INTERVAL_META[option.interval]
               const savedPct = intervalSavingsPercent(p, option)
@@ -897,8 +946,11 @@ export default function PlanPage() {
                 >
                   <span className="flex min-w-0 items-center gap-1.5 flex-wrap">
                     <span className="truncate font-medium">{p.name}</span>
+                    {isAddonTile && <Pill tone="info">Add-on</Pill>}
                     {isPrivatePlan(p) && <Pill tone="info">Custom</Pill>}
-                    {p.code === currentPlanCode && <Pill tone="positive">Current</Pill>}
+                    {activePlanCodes.has(p.code) && (
+                      <Pill tone="positive">{isAddonTile ? 'Active' : 'Current'}</Pill>
+                    )}
                   </span>
                   <span className="shrink-0 text-right font-mono text-[12px] text-[var(--mute)]">
                     <span>
@@ -915,8 +967,30 @@ export default function PlanPage() {
                   </span>
                 </button>
               )
-            })}
-          </div>
+            }
+            return (
+              <>
+                {basePlans.length > 0 && (
+                  <div className="mt-4">
+                    {addonPlans.length > 0 && (
+                      <div className={`mb-2 ${OVERLINE}`}>Base plans</div>
+                    )}
+                    <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+                      {basePlans.map((p) => renderPlanTile(p, false))}
+                    </div>
+                  </div>
+                )}
+                {addonPlans.length > 0 && (
+                  <div className="mt-5">
+                    <div className={`mb-2 ${OVERLINE}`}>Stackable add-ons</div>
+                    <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+                      {addonPlans.map((p) => renderPlanTile(p, true))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )
+          })()}
           {selectedBilling && selectedBilling.option.interval !== 'monthly' && (
             <p className="mt-2.5 text-[12px] leading-[1.5] text-[var(--mute)]">
               Activates a {BILLING_INTERVAL_META[selectedBilling.option.interval].termDays}-day{' '}
