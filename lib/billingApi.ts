@@ -18,6 +18,7 @@
  */
 import { apiUrl } from './config'
 import { cachedJson } from './clientReadCache'
+import { BASE_SLOT_KEY, planSlotKey, type Plan, type PlanKind } from './plans'
 
 // ---------------------------------------------------------------------------
 // Wire types — these mirror the backend responses field for field.
@@ -42,12 +43,53 @@ export interface FullCreditsSwitchPreview {
   lockedUntil: string | null
 }
 
+export interface BillingSubscriptionItem {
+  id: number
+  slotKey: string
+  planKind: PlanKind
+  planCode: string
+  planName: string
+  status: string
+  tier: number
+  priceCents: number
+  cancelAtPeriodEnd: boolean
+  autoRenew?: boolean
+  billingRail: string
+  billingInterval: string
+  billingMonths: number
+  periodStart: string | null
+  periodEnd: string | null
+  creditCycleEnd: string | null
+  termEnd: string | null
+  graceUntil: string | null
+  pendingPlanCode: string | null
+  entitled: boolean
+  credits: {
+    allocated: number
+    used: number
+    remaining: number
+  }
+  limitMode: LimitMode
+  limitModeLockedUntil: string | null
+  pacing: {
+    creditsPerWeek: number | null
+    creditsPer5hPercent: number | null
+    creditsPer5h: number | null
+    sessionWindowMinutes: number
+    weekNumber?: number
+    weekResetAt?: string | null
+    fullCreditsPreview?: FullCreditsSwitchPreview | null
+  }
+}
+
 export interface BillingOverview {
   subscription: {
     id: number | null
+    slotKey?: string
+    planKind?: PlanKind
     planCode: string
     planName: string
-    /** 'active' | 'past_due' | 'grace_period' | 'expired' | 'canceled' */
+    /** 'active' | 'past_due' | 'grace_period' | 'expired' | 'canceled' | 'incomplete' */
     status: string
     tier: number
     priceCents: number
@@ -71,6 +113,8 @@ export interface BillingOverview {
     /** Whether the plan's entitlements currently apply. */
     entitled: boolean
   }
+  /** All active personal subscriptions (Base + stackable Add-ons) with isolated credit pools. */
+  subscriptions?: BillingSubscriptionItem[]
   credits: {
     subscriptionAllocated: number
     subscriptionUsed: number
@@ -153,6 +197,148 @@ export type LimitMode = 'gated' | 'full_credits'
  */
 export function isPacingEnforced(mode: LimitMode | null | undefined): boolean {
   return mode !== 'full_credits'
+}
+
+/** Statuses in which a subscription still entitles the user to its plan and credits. */
+export const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period'] as const
+
+export function isLiveSubscriptionStatus(status: string | null | undefined): boolean {
+  return (
+    typeof status === 'string' &&
+    (LIVE_SUBSCRIPTION_STATUSES as readonly string[]).includes(status)
+  )
+}
+
+/** Active Add-on subscriptions from a billing overview (excludes the Base slot). */
+export function activeAddonSubscriptionsOf(
+  overview: BillingOverview | null | undefined,
+): BillingSubscriptionItem[] {
+  const list = overview?.subscriptions ?? []
+  return list.filter(
+    (s) =>
+      s.slotKey !== BASE_SLOT_KEY &&
+      (s.entitled || isLiveSubscriptionStatus(s.status)),
+  )
+}
+
+/** Set of all active personal plan codes (Base + every live Add-on). */
+export function activePlanCodesOf(
+  overview: BillingOverview | null | undefined,
+): Set<string> {
+  const codes = new Set<string>()
+  if (!overview) return codes
+  if (Array.isArray(overview.subscriptions) && overview.subscriptions.length > 0) {
+    for (const s of overview.subscriptions) {
+      if (s.entitled || isLiveSubscriptionStatus(s.status)) {
+        codes.add(s.planCode)
+      }
+    }
+  }
+  if (
+    overview.subscription.planCode &&
+    (overview.subscription.entitled || isLiveSubscriptionStatus(overview.subscription.status))
+  ) {
+    codes.add(overview.subscription.planCode)
+  }
+  return codes
+}
+
+export interface CheckoutSlotContext {
+  targetSlotKey: string
+  isAddon: boolean
+  /** Existing live paid subscription occupying the EXACT same slot as `plan`, if any. */
+  sameSlotLiveSub: {
+    id: number | null
+    planCode: string
+    planName: string
+    termEnd: string | null
+    periodEnd: string | null
+    remainingCredits: number
+  } | null
+  /** Active paid Base subscription (for copy when stacking an Add-on alongside Base). */
+  activeBaseSub: {
+    planCode: string
+    planName: string
+  } | null
+  /** True when buying an Add-on on a slot the user does not currently hold. */
+  isStackingNewAddon: boolean
+  /** True when renewing the exact same plan already live in the target slot. */
+  isSameSlotRenewal: boolean
+  /** True ONLY when this checkout replaces a live paid subscription in the SAME slot. */
+  showRenewEarlyWarning: boolean
+}
+
+/**
+ * Resolve slot-aware checkout state (stacking Add-on vs same-slot renewal/replacement).
+ *
+ * Shared by both `/plans` (`PlanCheckoutModal`) and `/dashboard/plan` so the two
+ * checkout surfaces never disagree about whether a purchase stacks alongside Base or
+ * replaces an existing subscription in the same slot.
+ */
+export function resolveCheckoutSlotContext(
+  plan: Pick<Plan, 'code' | 'name' | 'planKind' | 'stackGroup' | 'slotKey'> | null | undefined,
+  overview: BillingOverview | null | undefined,
+): CheckoutSlotContext {
+  const targetSlotKey = plan ? planSlotKey(plan) : BASE_SLOT_KEY
+  const isAddon = targetSlotKey !== BASE_SLOT_KEY
+  const baseSub = overview?.subscription ?? null
+  const liveBase =
+    baseSub && isLiveSubscriptionStatus(baseSub.status) && baseSub.planCode !== 'free'
+      ? { planCode: baseSub.planCode, planName: baseSub.planName }
+      : null
+
+  if (!plan || !overview) {
+    return {
+      targetSlotKey,
+      isAddon,
+      sameSlotLiveSub: null,
+      activeBaseSub: liveBase,
+      isStackingNewAddon: isAddon,
+      isSameSlotRenewal: false,
+      showRenewEarlyWarning: false,
+    }
+  }
+
+  const allSubs = Array.isArray(overview.subscriptions) ? overview.subscriptions : []
+  const matchedFromList = allSubs.find(
+    (s) => s.slotKey === targetSlotKey && isLiveSubscriptionStatus(s.status),
+  )
+
+  let sameSlotLiveSub: CheckoutSlotContext['sameSlotLiveSub'] = null
+  if (matchedFromList && matchedFromList.planCode !== 'free') {
+    sameSlotLiveSub = {
+      id: matchedFromList.id,
+      planCode: matchedFromList.planCode,
+      planName: matchedFromList.planName,
+      termEnd: matchedFromList.termEnd ?? matchedFromList.periodEnd,
+      periodEnd: matchedFromList.periodEnd,
+      remainingCredits: matchedFromList.credits?.remaining ?? 0,
+    }
+  } else if (
+    !isAddon &&
+    baseSub &&
+    isLiveSubscriptionStatus(baseSub.status) &&
+    baseSub.planCode !== 'free'
+  ) {
+    sameSlotLiveSub = {
+      id: baseSub.id,
+      planCode: baseSub.planCode,
+      planName: baseSub.planName,
+      termEnd: baseSub.termEnd ?? baseSub.periodEnd,
+      periodEnd: baseSub.periodEnd,
+      remainingCredits: overview.credits.subscriptionRemaining ?? 0,
+    }
+  }
+
+  return {
+    targetSlotKey,
+    isAddon,
+    sameSlotLiveSub,
+    activeBaseSub: liveBase,
+    isStackingNewAddon: isAddon && sameSlotLiveSub == null,
+    isSameSlotRenewal: sameSlotLiveSub != null && sameSlotLiveSub.planCode === plan.code,
+    showRenewEarlyWarning: sameSlotLiveSub != null,
+  }
 }
 
 export interface PlanChangePreview {
@@ -635,11 +821,14 @@ export const billingApi = {
   overview: (token: string, signal?: AbortSignal) =>
     get<BillingOverview>('/billing/overview', token, signal),
 
-  previewPlanChange: (token: string, planCode: string) =>
-    get<PlanChangePreview>(
-      `/billing/plan-change/preview?planCode=${encodeURIComponent(planCode)}`,
+  previewPlanChange: (token: string, planCode: string, subscriptionId?: number) => {
+    const subQuery =
+      subscriptionId != null ? `&subscriptionId=${encodeURIComponent(String(subscriptionId))}` : ''
+    return get<PlanChangePreview>(
+      `/billing/plan-change/preview?planCode=${encodeURIComponent(planCode)}${subQuery}`,
       token,
-    ),
+    )
+  },
 
   /**
    * The credit a team-plan purchase would move, for a user with no team yet.
@@ -650,7 +839,7 @@ export const billingApi = {
   teamTransferPreview: (token: string, signal?: AbortSignal) =>
     get<TeamTransferPreview>('/billing/team-transfer/preview', token, signal),
 
-  changePlan: (token: string, planCode: string) =>
+  changePlan: (token: string, planCode: string, subscriptionId?: number) =>
     send<{
       applied: boolean
       requiresPayment: boolean
@@ -658,27 +847,52 @@ export const billingApi = {
       timing?: string
       effectiveAt?: string | null
       message: string
-    }>('POST', '/billing/plan-change', token, { planCode }),
+    }>(
+      'POST',
+      '/billing/plan-change',
+      token,
+      subscriptionId != null ? { planCode, subscriptionId } : { planCode },
+    ),
 
-  cancelPlanChange: (token: string) =>
-    send<{ canceled: boolean }>('DELETE', '/billing/plan-change', token),
+  cancelPlanChange: (token: string, subscriptionId?: number) =>
+    send<{ canceled: boolean }>(
+      'DELETE',
+      subscriptionId != null
+        ? `/billing/plan-change?subscriptionId=${encodeURIComponent(String(subscriptionId))}`
+        : '/billing/plan-change',
+      token,
+    ),
 
-  cancel: (token: string) =>
-    send<{ changed: boolean; status: string; periodEnd: string | null; message: string }>(
+  cancel: (token: string, subscriptionId?: number) =>
+    send<{
+      changed: boolean
+      subscriptionId?: number
+      status: string
+      cancelAtPeriodEnd?: boolean
+      periodEnd: string | null
+      message: string
+    }>(
       'POST',
       '/billing/cancel',
       token,
+      subscriptionId != null ? { subscriptionId } : undefined,
     ),
 
   /**
    * Undo a pending cancellation. This is the cancel-at-period-end undo — it has
    * nothing to do with automatic renewal, which no longer exists as a feature.
    */
-  reactivate: (token: string) =>
-    send<{ changed: boolean }>('POST', '/billing/reactivate', token),
+  reactivate: (token: string, subscriptionId?: number) =>
+    send<{ changed: boolean; subscriptionId?: number }>(
+      'POST',
+      '/billing/reactivate',
+      token,
+      subscriptionId != null ? { subscriptionId } : undefined,
+    ),
 
   /**
-   * Turn the plan's session/weekly PACING windows on or off for this account.
+   * Turn the plan's session/weekly PACING windows on or off for this account
+   * (or for a specific Add-on subscription when `subscriptionId` is supplied).
    *
    * `PUT` with the complete new state, so repeating the call is a no-op. Turning
    * them off does not grant credit — the period allowance is unchanged; it only
@@ -687,12 +901,12 @@ export const billingApi = {
    * The gateway picks this up on its next entitlement resolve (its user cache is
    * ~10s), so the UI should say "within a few seconds" rather than "instantly".
    */
-  setLimitMode: (token: string, mode: LimitMode) =>
+  setLimitMode: (token: string, mode: LimitMode, subscriptionId?: number) =>
     send<{ limitMode: LimitMode; limitModeLockedUntil: string | null }>(
       'PUT',
       '/billing/limit-mode',
       token,
-      { mode },
+      subscriptionId != null ? { mode, subscriptionId } : { mode },
     ),
 
   ledger: (token: string, take = 50, signal?: AbortSignal) =>

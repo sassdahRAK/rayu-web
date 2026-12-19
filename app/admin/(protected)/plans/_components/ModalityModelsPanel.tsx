@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { AlertTriangle, Check, Layers, Lock, RotateCcw } from 'lucide-react'
+import { AlertTriangle, Check, Layers, Lock, RotateCcw, ShieldAlert } from 'lucide-react'
 import { EmptyState, errorText } from '@/components/admin/ui'
 import { SubagentTierBadges } from '../../providers/_components/ModelTable'
 import type {
@@ -32,13 +32,19 @@ function inheritedModelFrom(
   modelCode: string,
   plans: PlanAdminView[],
 ): PlanAdminView | null {
-  if (!plan.inheritLowerTier || plan.visibility === 'private' || plan.availability === 'retired') {
+  if (
+    plan.planKind === 'addon' ||
+    !plan.inheritLowerTier ||
+    plan.visibility === 'private' ||
+    plan.availability === 'retired'
+  ) {
     return null
   }
   if (!Number.isFinite(plan.tier)) return null
   let best: PlanAdminView | null = null
   for (const other of plans) {
     if (other.code === plan.code) continue
+    if (other.planKind === 'addon') continue
     if (!plan.isTeamPlan && other.isTeamPlan) continue
     if (!other.inheritLowerTier || other.visibility === 'private' || other.availability === 'retired') {
       continue
@@ -48,6 +54,10 @@ function inheritedModelFrom(
     if (!best || other.tier > best.tier) best = other
   }
   return best
+}
+
+function isRestrictedOption(m: PlanModelOption): boolean {
+  return m.modelType === 'assignment' || m.accessMode === 'restricted'
 }
 
 /**
@@ -66,6 +76,7 @@ export default function ModalityModelsPanel({
   canEdit,
   apiFetch,
   onToggleChatModel,
+  onToggleRestrictedModel,
   onModalitySaved,
 }: {
   plan: PlanAdminView
@@ -76,6 +87,7 @@ export default function ModalityModelsPanel({
   canEdit: boolean
   apiFetch: (path: string, init?: RequestInit) => Promise<Response>
   onToggleChatModel: (modelCode: string, on: boolean) => void
+  onToggleRestrictedModel?: (modelCode: string, on: boolean) => void
   onModalitySaved: () => Promise<void>
 }) {
   const [tab, setTab] = useState<ModelTab>('chat')
@@ -85,15 +97,24 @@ export default function ModalityModelsPanel({
   const [savingModality, setSavingModality] = useState<PlanModalityKey | null>(null)
   const [modalityMsg, setModalityMsg] = useState<Record<string, string>>({})
 
+  const generalChatModels = useMemo(
+    () => chatModels.filter((m) => !isRestrictedOption(m)),
+    [chatModels],
+  )
+  const restrictedChatModels = useMemo(
+    () => chatModels.filter((m) => isRestrictedOption(m)),
+    [chatModels],
+  )
+
   const modelsByProvider = useMemo(() => {
     const out = new Map<string, PlanModelOption[]>()
-    for (const m of chatModels) {
+    for (const m of generalChatModels) {
       const list = out.get(m.provider) ?? []
       list.push(m)
       out.set(m.provider, list)
     }
     return [...out.entries()].sort(([a], [b]) => a.localeCompare(b))
-  }, [chatModels])
+  }, [generalChatModels])
 
   function draftKey(mod: PlanModalityKey): string {
     return `${plan.code}:${mod}`
@@ -199,7 +220,7 @@ export default function ModalityModelsPanel({
           {MODALITY_TABS.map((t) => {
             const count =
               t.id === 'chat'
-                ? `${plan.models.length}/${chatModels.length}`
+                ? `${plan.models.length + plan.restrictedModels.length}/${chatModels.length}`
                 : `${currentModalityCodes(t.id).length}/${modalityCatalogs[t.id].length}`
             const selected = tab === t.id
             return (
@@ -225,88 +246,177 @@ export default function ModalityModelsPanel({
         chatModels.length === 0 ? (
           <EmptyState>No hosted models found. Add models on the Providers page.</EmptyState>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {modelsByProvider.map(([provider, list]) => {
-              const editable = list.filter((m) => !inheritedModelFrom(plan, m.code, plans))
-              const allOn = editable.every((m) => plan.models.includes(m.code))
-              return (
-                <div
-                  key={provider}
-                  className="p-3.5 rounded-xl border border-white/10 bg-black/40 space-y-2.5"
-                >
-                  <div className="flex items-center justify-between pb-2 border-b border-white/5">
-                    <span className="text-xs font-mono font-bold text-slate-200 uppercase tracking-wider">
-                      {provider}
-                    </span>
-                    {canEdit && editable.length > 0 && (
-                      <button
-                        type="button"
-                        className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors"
-                        onClick={() => {
-                          for (const m of editable) onToggleChatModel(m.code, !allOn)
-                        }}
-                      >
-                        {allOn ? 'Disable All' : 'Enable All'}
-                      </button>
-                    )}
-                  </div>
-                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                    {list.map((m) => {
-                      const inheritedFromPlan = inheritedModelFrom(plan, m.code, plans)
-                      const checked = plan.models.includes(m.code) || inheritedFromPlan != null
-                      const locked = inheritedFromPlan != null
-                      return (
-                        <label
-                          key={m.code}
-                          className={`flex items-center gap-2 text-xs font-mono py-1 px-1.5 rounded transition-colors ${
-                            locked
-                              ? 'cursor-not-allowed opacity-75'
-                              : 'cursor-pointer hover:bg-white/5'
-                          }`}
-                          title={
-                            locked
-                              ? `Inherited from ${inheritedFromPlan.name} (tier ${inheritedFromPlan.tier})`
-                              : undefined
-                          }
-                        >
-                          <input
-                            type="checkbox"
-                            className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
-                            checked={checked}
-                            disabled={!canEdit || locked}
-                            onChange={(e) => onToggleChatModel(m.code, e.target.checked)}
-                          />
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
-                              m.enabled ? 'bg-emerald-400' : 'bg-slate-600'
-                            }`}
-                            title={
-                              m.enabled
-                                ? 'Enabled — users can select it'
-                                : 'Disabled — hidden from users'
-                            }
-                          />
-                          <span
-                            className={
-                              checked ? 'text-slate-200 font-medium' : 'text-slate-400'
-                            }
-                          >
-                            {m.label}
-                          </span>
-                          <SubagentTierBadges code={m.code} tiers={subagentTiers} />
-                          {locked && (
-                            <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-[#9b8cff]">
-                              <Lock className="w-2.5 h-2.5" />
-                              {inheritedFromPlan.name}
-                            </span>
-                          )}
-                        </label>
-                      )
-                    })}
-                  </div>
+          <div className="space-y-4">
+            {/* Explicit Restricted / Request-Required Model Grants */}
+            <div className="p-3.5 rounded-xl border border-purple-500/25 bg-purple-500/[0.06] space-y-2.5">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-purple-200">
+                  <ShieldAlert className="w-4 h-4 text-purple-400" />
+                  <span>
+                    Restricted / Request-Required Models ({plan.restrictedModels.length}/
+                    {restrictedChatModels.length})
+                  </span>
                 </div>
-              )
-            })}
+                <span className="text-[10px] font-mono text-purple-300/80">
+                  Direct subscription access (no manual approval · never inherited · never in Enable All)
+                </span>
+              </div>
+              {restrictedChatModels.length === 0 ? (
+                <p className="text-xs font-mono text-slate-400 m-0">
+                  No restricted/assignment chat models exist in the catalog.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {restrictedChatModels.map((m) => {
+                    const checked = plan.restrictedModels.includes(m.code)
+                    return (
+                      <label
+                        key={m.code}
+                        className={`flex items-start gap-2 text-xs font-mono p-2.5 rounded-lg border transition-colors ${
+                          checked
+                            ? 'bg-purple-500/15 border-purple-500/40'
+                            : 'bg-black/40 border-white/10 hover:border-purple-500/30'
+                        } ${canEdit ? 'cursor-pointer' : 'cursor-not-allowed opacity-75'}`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 rounded border-white/20 text-purple-500 focus:ring-purple-500/20"
+                          checked={checked}
+                          disabled={!canEdit || !onToggleRestrictedModel}
+                          onChange={(e) => onToggleRestrictedModel?.(m.code, e.target.checked)}
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                                m.enabled ? 'bg-emerald-400' : 'bg-slate-600'
+                              }`}
+                            />
+                            <span className="text-slate-100 font-medium truncate">{m.label}</span>
+                          </div>
+                          <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                            {m.provider} · {m.code}
+                          </div>
+                          <div className="flex items-center gap-1 flex-wrap mt-1 text-[10px]">
+                            <span className="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-200 border border-purple-500/30">
+                              {m.policyRiskLevel || 'restricted'}
+                            </span>
+                            {m.requiresPolicyAcceptance && (
+                              <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/25">
+                                1-click policy
+                              </span>
+                            )}
+                            {m.identityVerificationMode === 'required' && (
+                              <span
+                                className={`px-1.5 py-0.5 rounded border ${
+                                  plan.bypassIdentityVerification
+                                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                    : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                }`}
+                              >
+                                {plan.bypassIdentityVerification ? 'ID bypassed' : 'ID required'}
+                              </span>
+                            )}
+                            {!m.requestable && (
+                              <span className="px-1.5 py-0.5 rounded bg-slate-700/60 text-slate-300">
+                                stealth
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Standard General Chat Models */}
+            {generalChatModels.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                {modelsByProvider.map(([provider, list]) => {
+                  const editable = list.filter((m) => !inheritedModelFrom(plan, m.code, plans))
+                  const allOn = editable.every((m) => plan.models.includes(m.code))
+                  return (
+                    <div
+                      key={provider}
+                      className="p-3.5 rounded-xl border border-white/10 bg-black/40 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between pb-2 border-b border-white/5">
+                        <span className="text-xs font-mono font-bold text-slate-200 uppercase tracking-wider">
+                          {provider}
+                        </span>
+                        {canEdit && editable.length > 0 && (
+                          <button
+                            type="button"
+                            className="text-[11px] font-mono text-emerald-400 hover:text-emerald-300 transition-colors"
+                            onClick={() => {
+                              for (const m of editable) onToggleChatModel(m.code, !allOn)
+                            }}
+                          >
+                            {allOn ? 'Disable All' : 'Enable All'}
+                          </button>
+                        )}
+                      </div>
+                      <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
+                        {list.map((m) => {
+                          const inheritedFromPlan = inheritedModelFrom(plan, m.code, plans)
+                          const checked = plan.models.includes(m.code) || inheritedFromPlan != null
+                          const locked = inheritedFromPlan != null
+                          return (
+                            <label
+                              key={m.code}
+                              className={`flex items-center gap-2 text-xs font-mono py-1 px-1.5 rounded transition-colors ${
+                                locked
+                                  ? 'cursor-not-allowed opacity-75'
+                                  : 'cursor-pointer hover:bg-white/5'
+                              }`}
+                              title={
+                                locked
+                                  ? `Inherited from ${inheritedFromPlan.name} (tier ${inheritedFromPlan.tier})`
+                                  : undefined
+                              }
+                            >
+                              <input
+                                type="checkbox"
+                                className="rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
+                                checked={checked}
+                                disabled={!canEdit || locked}
+                                onChange={(e) => onToggleChatModel(m.code, e.target.checked)}
+                              />
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
+                                  m.enabled ? 'bg-emerald-400' : 'bg-slate-600'
+                                }`}
+                                title={
+                                  m.enabled
+                                    ? 'Enabled — users can select it'
+                                    : 'Disabled — hidden from users'
+                                }
+                              />
+                              <span
+                                className={
+                                  checked ? 'text-slate-200 font-medium' : 'text-slate-400'
+                                }
+                              >
+                                {m.label}
+                              </span>
+                              <SubagentTierBadges code={m.code} tiers={subagentTiers} />
+                              {locked && (
+                                <span className="ml-auto inline-flex items-center gap-1 text-[10px] text-[#9b8cff]">
+                                  <Lock className="w-2.5 h-2.5" />
+                                  {inheritedFromPlan.name}
+                                </span>
+                              )}
+                            </label>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
           </div>
         )
       )}
@@ -326,11 +436,19 @@ export default function ModalityModelsPanel({
           )}
 
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <p className="text-[11px] font-mono text-slate-400 m-0">
-              Models marked <span className="text-emerald-300">All plans</span> have an empty
-              allowlist (available to every plan with the feature flag). Unchecking one scopes
-              it explicitly to all other live plans.
-            </p>
+            {plan.strictModelSelection ? (
+              <p className="text-[11px] font-mono text-emerald-300/90 m-0">
+                <strong>Explicit Selection Mode:</strong> only checked models are included on{' '}
+                {plan.name}. Global &ldquo;All plans&rdquo; defaults never auto-apply, and toggling
+                here does not modify other plans.
+              </p>
+            ) : (
+              <p className="text-[11px] font-mono text-slate-400 m-0">
+                Models marked <span className="text-emerald-300">All plans</span> have an empty
+                allowlist (available to every plan with the feature flag). Unchecking one scopes
+                it explicitly to all other live plans.
+              </p>
+            )}
             {canEdit && modalityCatalogs[tab].length > 0 && (
               <button
                 type="button"
@@ -402,30 +520,44 @@ export default function ModalityModelsPanel({
                           {item.mediaType ? ` · ${item.mediaType}` : ''}
                         </div>
                         <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${
-                              isAllPlans
-                                ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
-                                : 'bg-sky-500/10 text-sky-300 border-sky-500/25'
-                            }`}
-                          >
-                            {isAllPlans
-                              ? 'All plans'
-                              : `Scoped (${item.allowedPlanCodes.length})`}
-                          </span>
-                          {canEdit && !isAllPlans && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.preventDefault()
-                                queueResetAllPlans(tab, item.code)
-                              }}
-                              className="inline-flex items-center gap-1 text-[10px] font-mono text-slate-400 hover:text-emerald-300"
-                              title="Reset allowlist to empty (available to all plans)"
+                          {plan.strictModelSelection ? (
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${
+                                checked
+                                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                  : 'bg-white/5 text-slate-400 border-white/10'
+                              }`}
                             >
-                              <RotateCcw className="w-2.5 h-2.5" />
-                              <span>All plans</span>
-                            </button>
+                              {checked ? 'Explicitly included' : 'Excluded'}
+                            </span>
+                          ) : (
+                            <>
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-[10px] font-mono border ${
+                                  isAllPlans
+                                    ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25'
+                                    : 'bg-sky-500/10 text-sky-300 border-sky-500/25'
+                                }`}
+                              >
+                                {isAllPlans
+                                  ? 'All plans'
+                                  : `Scoped (${item.allowedPlanCodes.length})`}
+                              </span>
+                              {canEdit && !isAllPlans && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.preventDefault()
+                                    queueResetAllPlans(tab, item.code)
+                                  }}
+                                  className="inline-flex items-center gap-1 text-[10px] font-mono text-slate-400 hover:text-emerald-300"
+                                  title="Reset allowlist to empty (available to all plans)"
+                                >
+                                  <RotateCcw className="w-2.5 h-2.5" />
+                                  <span>All plans</span>
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
                       </div>

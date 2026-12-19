@@ -16,10 +16,12 @@ import Link from 'next/link'
 import { BILLING_INTERVAL_META, normalizeBillingInterval } from '@/lib/plans'
 import type {
   BillingOverview,
+  BillingSubscriptionItem,
   InvoiceRow,
   LedgerRowV2,
   PaygHistoryRow,
 } from '@/lib/billingApi'
+import PacingSwitch from './PacingSwitch'
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
 const money = (cents: number, currency = 'USD') =>
@@ -283,7 +285,233 @@ export function SubscriptionPanel({
   )
 }
 
-export function CreditsPanel({ credits }: { credits: BillingOverview['credits'] }) {
+export function AddonSubscriptionsPanel({
+  addons,
+  token,
+  busy,
+  onCancel,
+  onReactivate,
+  onCancelPendingChange,
+  onRenew,
+  onRefresh,
+}: {
+  addons: BillingSubscriptionItem[]
+  token: string | null
+  busy: boolean
+  onCancel: (subscriptionId: number) => void
+  onReactivate: (subscriptionId: number) => void
+  onCancelPendingChange: (subscriptionId: number) => void
+  onRenew: (planCode: string, billingInterval: string) => void
+  onRefresh: () => void | Promise<void>
+}) {
+  if (addons.length === 0) return null
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+            Active add-ons ({addons.length})
+          </h2>
+          <p className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--mute)]">
+            Each add-on runs alongside your base plan with its own dedicated monthly credit pool and billing cycle.
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        {addons.map((sub) => {
+          const copy = statusCopy(sub)
+          const pct =
+            sub.credits.allocated > 0
+              ? Math.min(100, (sub.credits.used / sub.credits.allocated) * 100)
+              : 0
+          const effectiveEnd = sub.termEnd ?? sub.periodEnd
+
+          return (
+            <article
+              key={sub.id}
+              className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+                    {sub.planName}
+                  </h3>
+                  <span className="rounded-full border border-[var(--primary-line)] bg-[var(--primary-tint)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--primary-text)]">
+                    Add-on
+                  </span>
+                </div>
+                <span
+                  className="inline-flex items-center gap-1.5 rounded-full border border-[var(--hairline)] px-2 py-0.5 font-mono text-[11px] font-medium"
+                  style={{ color: toneColor[copy.tone] }}
+                >
+                  <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
+                  {copy.label}
+                </span>
+              </div>
+
+              {copy.detail && (
+                <p className="mt-1.5 text-[13px] leading-[1.5] text-[var(--body)]">{copy.detail}</p>
+              )}
+
+              {/* Isolated add-on credit pool */}
+              <div className="mt-4 rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] p-3.5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+                    Dedicated add-on credits
+                  </span>
+                  <span className="font-mono text-[12px] tabular-nums text-[var(--mute)]">
+                    {fmt(sub.credits.used)} used ({Math.round(pct)}%)
+                  </span>
+                </div>
+                <div className="mt-1 flex flex-wrap items-baseline gap-2">
+                  <span className="font-mono text-[18px] font-semibold leading-6 tabular-nums text-[var(--ink-strong)]">
+                    {fmt(sub.credits.remaining)}
+                  </span>
+                  <span className="text-[12.5px] text-[var(--mute)]">
+                    of {fmt(sub.credits.allocated)} remaining this period
+                  </span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[var(--canvas-3)]">
+                  <div
+                    className="h-1.5 rounded-full"
+                    style={{
+                      width: `${pct}%`,
+                      background: pct > 90 ? 'var(--danger)' : 'var(--primary)',
+                    }}
+                  />
+                </div>
+              </div>
+
+              <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-[13px] sm:grid-cols-3">
+                <div>
+                  <dt className="text-[var(--mute)]">Price</dt>
+                  <dd className="mt-0.5 text-[var(--ink)]">
+                    {sub.priceCents > 0
+                      ? `${money(sub.priceCents)}/month`
+                      : BILLING_INTERVAL_META[normalizeBillingInterval(sub.billingInterval)].label}
+                  </dd>
+                </div>
+                {(sub.billingMonths ?? 1) > 1 && (
+                  <div>
+                    <dt className="text-[var(--mute)]">Billing cycle</dt>
+                    <dd className="mt-0.5 text-[var(--ink)]">
+                      {BILLING_INTERVAL_META[normalizeBillingInterval(sub.billingInterval)].label} ({sub.billingMonths} months)
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt className="text-[var(--mute)]">
+                    {(sub.billingMonths ?? 1) > 1 ? 'Term ends' : 'Expires'}
+                  </dt>
+                  <dd className="mt-0.5 text-[var(--ink)]">{date(effectiveEnd)}</dd>
+                </div>
+                {(sub.billingMonths ?? 1) > 1 && sub.creditCycleEnd && (
+                  <div>
+                    <dt className="text-[var(--mute)]">Next credit refresh</dt>
+                    <dd className="mt-0.5 text-[var(--ink)]">{date(sub.creditCycleEnd)}</dd>
+                  </div>
+                )}
+                <div>
+                  <dt className="text-[var(--mute)]">Payment method</dt>
+                  <dd className="mt-0.5 text-[var(--ink)]">
+                    {sub.billingRail === 'stripe'
+                      ? 'Card'
+                      : sub.billingRail === 'khqr'
+                        ? 'KHQR (renew manually)'
+                        : sub.billingRail === 'aba'
+                          ? 'ABA (renew manually)'
+                          : sub.billingRail === 'promo'
+                            ? 'Promotional'
+                            : 'None'}
+                  </dd>
+                </div>
+              </dl>
+
+              {sub.pendingPlanCode && (
+                <div className="mt-4 rounded-lg border border-[var(--warn-line)] bg-[var(--warn-tint)] p-3">
+                  <p className="text-[13px] leading-[1.5] text-[var(--body)]">
+                    Scheduled to change to <strong className="text-[var(--ink-strong)]">{sub.pendingPlanCode}</strong> on{' '}
+                    {date(effectiveEnd)}.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onCancelPendingChange(sub.id)}
+                    disabled={busy}
+                    className="mt-1 inline-flex h-9 items-center rounded-[10px] px-3.5 text-[13px] font-medium text-[var(--primary-text)] transition-colors hover:bg-[var(--primary-tint)] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Keep {sub.planName} instead
+                  </button>
+                </div>
+              )}
+
+              {/* Independent add-on pacing control (renders only if the add-on sets weekly/session caps) */}
+              {(sub.pacing?.creditsPerWeek != null || sub.pacing?.creditsPer5h != null) && (
+                <div className="mt-4">
+                  <PacingSwitch
+                    token={token}
+                    subscriptionId={sub.id}
+                    title={`${sub.planName} pacing`}
+                    limitMode={sub.limitMode}
+                    lockedUntil={sub.limitModeLockedUntil}
+                    periodEnd={sub.creditCycleEnd ?? sub.periodEnd}
+                    canDisable={true}
+                    windows={{
+                      creditsPerWeek: sub.pacing.creditsPerWeek,
+                      creditsPer5h: sub.pacing.creditsPer5h,
+                      sessionWindowMinutes: sub.pacing.sessionWindowMinutes,
+                    }}
+                    preview={sub.pacing.fullCreditsPreview ?? null}
+                    onChanged={onRefresh}
+                  />
+                </div>
+              )}
+
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onRenew(sub.planCode, sub.billingInterval)}
+                  disabled={busy}
+                  className="inline-flex h-9 items-center justify-center rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Renew add-on
+                </button>
+                {sub.cancelAtPeriodEnd ? (
+                  <button
+                    type="button"
+                    onClick={() => onReactivate(sub.id)}
+                    disabled={busy}
+                    className="inline-flex h-9 items-center justify-center rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Reactivate add-on
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onCancel(sub.id)}
+                    disabled={busy}
+                    className="inline-flex h-9 items-center justify-center rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Cancel at period end
+                  </button>
+                )}
+              </div>
+            </article>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
+export function CreditsPanel({
+  credits,
+  addonCount = 0,
+}: {
+  credits: BillingOverview['credits']
+  addonCount?: number
+}) {
   const pct =
     credits.subscriptionAllocated > 0
       ? Math.min(100, (credits.subscriptionUsed / credits.subscriptionAllocated) * 100)
@@ -347,11 +575,18 @@ export function CreditsPanel({ credits }: { credits: BillingOverview['credits'] 
       </div>
 
       <p className="mt-4 flex items-center justify-between gap-3 border-t border-[var(--hairline)] pt-3 text-[13px] leading-[1.5]">
-        <span className="text-[var(--mute)]">Total available</span>
+        <span className="text-[var(--mute)]">
+          {addonCount > 0 ? 'Base plan + PAYG available' : 'Total available'}
+        </span>
         <strong className="font-mono font-semibold tabular-nums text-[var(--ink-strong)]">
           {fmt(credits.totalAvailable)}
         </strong>
       </p>
+      {addonCount > 0 && (
+        <p className="mt-1 text-[12px] leading-[1.5] text-[var(--mute)]">
+          Add-on credit pools are tracked independently in the Active add-ons section above.
+        </p>
+      )}
     </section>
   )
 }

@@ -58,6 +58,7 @@ import {
   type DeleteRequest,
 } from '@/components/admin/DeleteUserDialog'
 import {
+  AdminUserSubscriptionItem,
   AppSettings,
   AuditList,
   DeleteMode,
@@ -100,6 +101,7 @@ export default function UserDetailPage() {
   const canAudit = can('audit.view')
   const canStudio = can('studio.view')
   const canPlans = can('plans.view')
+  const canReviewIdentity = can('model_access_requests.review')
   const params = useParams<{ id: string }>()
   const id = params.id
   const [detail, setDetail] = useState<UserDetail | null>(null)
@@ -137,6 +139,19 @@ export default function UserDetailPage() {
   const [del, setDel] = useState<DeleteRequest | null>(null)
   const [delBusy, setDelBusy] = useState(false)
   const [delError, setDelError] = useState('')
+  // Per-subscription cancel-at-period-end / immediate revoke confirmation modal.
+  const [subAction, setSubAction] = useState<{
+    kind: 'cancel-at-period-end' | 'revoke'
+    sub: AdminUserSubscriptionItem
+  } | null>(null)
+  const [subActionReason, setSubActionReason] = useState('')
+  const [subActionBusy, setSubActionBusy] = useState(false)
+  const [subActionError, setSubActionError] = useState('')
+  // Decoupled identity verification revocation modal.
+  const [revokeIdOpen, setRevokeIdOpen] = useState(false)
+  const [revokeIdReason, setRevokeIdReason] = useState('')
+  const [revokeIdBusy, setRevokeIdBusy] = useState(false)
+  const [revokeIdError, setRevokeIdError] = useState('')
   // Set after a successful removal. The page stops rendering the account panels at
   // that point — re-fetching an anonymized user would show a hollowed-out record,
   // and a hard-deleted one 404s.
@@ -165,6 +180,7 @@ export default function UserDetailPage() {
             name: x.name,
             visibility: x.visibility,
             availability: x.availability,
+            planKind: x.planKind,
           })),
       )
     }
@@ -209,6 +225,76 @@ export default function UserDetailPage() {
     })
     setMsg(res.ok ? 'Status updated.' : `Error (${res.status})`)
     if (res.ok) await load()
+  }
+
+  async function submitSubscriptionAction() {
+    if (!subAction) return
+    const reason = subActionReason.trim()
+    if (!reason) {
+      setSubActionError('Please enter a reason for the audit log.')
+      return
+    }
+    setSubActionBusy(true)
+    setSubActionError('')
+    setMsg('')
+    try {
+      const endpoint =
+        subAction.kind === 'revoke'
+          ? `/admin/users/${id}/subscriptions/${subAction.sub.id}/revoke`
+          : `/admin/users/${id}/subscriptions/${subAction.sub.id}/cancel-at-period-end`
+      const res = await apiFetch(endpoint, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      })
+      if (!res.ok) {
+        setSubActionError(await errorText(res))
+        return
+      }
+      setMsg(
+        subAction.kind === 'revoke'
+          ? `Subscription #${subAction.sub.id} (${subAction.sub.planName}) revoked immediately. Gateway cache flushed.`
+          : `Subscription #${subAction.sub.id} (${subAction.sub.planName}) scheduled to cancel at period end.`,
+      )
+      setSubAction(null)
+      setSubActionReason('')
+      await load()
+    } catch (e) {
+      setSubActionError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setSubActionBusy(false)
+    }
+  }
+
+  async function submitRevokeIdentityVerification() {
+    const reason = revokeIdReason.trim()
+    if (!reason) {
+      setRevokeIdError('Please enter a reason for revoking identity verification.')
+      return
+    }
+    setRevokeIdBusy(true)
+    setRevokeIdError('')
+    setMsg('')
+    try {
+      const res = await apiFetch(
+        `/admin/model-access-requests/identity-verifications/${id}/revoke`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ reason }),
+        },
+      )
+      if (!res.ok) {
+        setRevokeIdError(await errorText(res))
+        return
+      }
+      setMsg('Identity verification revoked. Gateway cache flushed and legacy records overridden.')
+      setRevokeIdOpen(false)
+      setRevokeIdReason('')
+      await load()
+    } catch (e) {
+      setRevokeIdError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setRevokeIdBusy(false)
+    }
   }
 
   /**
@@ -568,6 +654,18 @@ export default function UserDetailPage() {
                 <span>{u.email ?? 'No email configured'}</span>
                 <span>·</span>
                 <span>Plan: {detail.plan ? `${detail.plan.name} (${usd(detail.plan.priceCents)}/mo)` : 'Free / Pay-as-you-go'}</span>
+                {(detail.subscriptions ?? []).filter((s) => s.slotKey !== 'base').length > 0 && (
+                  <>
+                    <span>·</span>
+                    <span className="text-emerald-300">
+                      Add-ons:{' '}
+                      {(detail.subscriptions ?? [])
+                        .filter((s) => s.slotKey !== 'base')
+                        .map((s) => s.planName)
+                        .join(', ')}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -622,34 +720,187 @@ export default function UserDetailPage() {
       {tab === 'studio' && canStudio && <StudioManagement userId={id} />}
 
       {tab === 'overview' && (
-        canModerate ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
-            <Panel title="Change plan (admin override)">
-              <PlanOverridePicker
-                key={detail.plan?.code ?? 'free'}
-                currentCode={detail.plan?.code ?? 'free'}
-                plans={planOptions}
-                busy={planBusy}
-                helperText="Public and private custom plans can both be assigned. Multi-month terms refresh credits every 30 days."
-                onApply={(code, interval) => changePlan(code, interval)}
-              />
-            </Panel>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          {/* Active Subscriptions (Base + every stackable Add-on) */}
+          <Panel title={`Active subscriptions (${(detail.subscriptions ?? []).length})`}>
+            {(detail.subscriptions ?? []).length === 0 ? (
+              <p className="m-0 text-xs text-slate-400 font-mono">
+                No active paid subscriptions (Free / Pay-as-you-go).
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {(detail.subscriptions ?? []).map((sub) => {
+                  const isAddon = sub.slotKey !== 'base' || sub.planKind === 'addon'
+                  const isFree = sub.planCode === 'free'
+                  return (
+                    <div
+                      key={sub.id}
+                      className="rounded-xl border border-white/10 bg-black/30 p-4 flex flex-col gap-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-white text-sm">
+                            {sub.planName}
+                          </span>
+                          <code className="text-[11px] text-slate-400">{sub.planCode}</code>
+                          <Badge tone={isAddon ? 'info' : 'default'}>
+                            {isAddon ? `Add-on · ${sub.slotKey}` : 'Base'}
+                          </Badge>
+                          <Badge tone={statusTone(sub.status)}>{sub.status}</Badge>
+                          {sub.cancelAtPeriodEnd && (
+                            <Badge tone="warn">Cancels at period end</Badge>
+                          )}
+                        </div>
+                        <span className="font-mono text-xs text-slate-300">
+                          #{sub.id} · {usd(sub.priceCents)}/mo · {sub.billingInterval} ({sub.billingMonths}m)
+                        </span>
+                      </div>
 
-            <Panel title="Moderation">
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <button className="btn-ghost" onClick={() => changeStatus('active')}>Activate</button>
-                <button className="btn-ghost" style={{ color: '#ffbd2e', borderColor: 'rgba(255,189,46,0.3)' }} onClick={() => changeStatus('suspended')}>Suspend</button>
-                <button className="btn-ghost" style={{ color: 'var(--red)', borderColor: 'rgba(255,51,102,0.3)' }} onClick={() => changeStatus('banned')}>Ban</button>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
+                        <div>
+                          <div className="text-[10px] uppercase text-slate-500">Credits Remaining</div>
+                          <div className="text-emerald-300 font-semibold">
+                            {sub.credits.remaining.toLocaleString()} / {sub.credits.allocated.toLocaleString()}
+                          </div>
+                          <div className="text-[10px] text-slate-500">
+                            {sub.credits.used.toLocaleString()} used
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] uppercase text-slate-500">Term End</div>
+                          <div className="text-slate-200">
+                            {sub.currentPeriodEnd ? fmtDate(sub.currentPeriodEnd) : 'No expiry'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] uppercase text-slate-500">Credit Cycle End</div>
+                          <div className="text-slate-200">
+                            {sub.creditCycleEnd ? fmtDate(sub.creditCycleEnd) : '—'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] uppercase text-slate-500">Rail</div>
+                          <div className="text-slate-200 uppercase">{sub.billingRail}</div>
+                        </div>
+                      </div>
+
+                      {canModerate && !isFree && (
+                        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-white/5">
+                          <button
+                            type="button"
+                            className="btn-ghost text-xs py-1 px-3"
+                            disabled={sub.cancelAtPeriodEnd}
+                            onClick={() => {
+                              setSubAction({ kind: 'cancel-at-period-end', sub })
+                              setSubActionReason('')
+                              setSubActionError('')
+                            }}
+                          >
+                            {sub.cancelAtPeriodEnd
+                              ? 'Already scheduled to cancel'
+                              : 'Cancel at Period End'}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-ghost text-xs py-1 px-3"
+                            style={{ color: 'var(--red)', borderColor: 'rgba(255,51,102,0.3)' }}
+                            onClick={() => {
+                              setSubAction({ kind: 'revoke', sub })
+                              setSubActionReason('')
+                              setSubActionError('')
+                            }}
+                          >
+                            Revoke Immediately
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
-            </Panel>
-          </div>
-        ) : (
-          <Panel title="Account Overview (Read-Only)">
-            <p className="m-0 text-xs text-[var(--muted)] font-mono">
-              You have read-only visibility into this account. Moderation controls require the <code>users.moderate</code> permission.
-            </p>
+            )}
           </Panel>
-        )
+
+          {/* Dedicated Decoupled Identity Verification Panel */}
+          <Panel title="Identity verification (decoupled from model grants)">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1 text-xs font-mono">
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-400">Status:</span>
+                  {detail.identityVerification?.status === 'verified' ? (
+                    <Badge tone="active">Verified</Badge>
+                  ) : detail.identityVerification?.status === 'revoked' ? (
+                    <Badge tone="danger">Revoked</Badge>
+                  ) : (
+                    <Badge tone="default">Not verified</Badge>
+                  )}
+                </div>
+                {detail.identityVerification?.verifiedAt && (
+                  <div className="text-slate-400">
+                    Verified: <span className="text-slate-200">{fmtDateTime(detail.identityVerification.verifiedAt)}</span>
+                    {detail.identityVerification.expiresAt
+                      ? ` · Expires ${fmtDateTime(detail.identityVerification.expiresAt)}`
+                      : ''}
+                  </div>
+                )}
+                {detail.identityVerification?.revokedAt && (
+                  <div className="text-rose-300">
+                    Revoked: {fmtDateTime(detail.identityVerification.revokedAt)}
+                    {detail.identityVerification.revokedReason
+                      ? ` — ${detail.identityVerification.revokedReason}`
+                      : ''}
+                  </div>
+                )}
+                <p className="m-0 pt-1 text-[11px] text-slate-500">
+                  Identity verification is stored separately from per-model grants so expiring an Add-on removes model access without creating permanent grants, and revoking ID verification overrides legacy records.
+                </p>
+              </div>
+              {canReviewIdentity && detail.identityVerification?.status === 'verified' && (
+                <button
+                  type="button"
+                  className="btn-ghost text-xs py-1.5 px-3"
+                  style={{ color: 'var(--red)', borderColor: 'rgba(255,51,102,0.3)' }}
+                  onClick={() => {
+                    setRevokeIdOpen(true)
+                    setRevokeIdReason('')
+                    setRevokeIdError('')
+                  }}
+                >
+                  Revoke Identity Verification
+                </button>
+              )}
+            </div>
+          </Panel>
+
+          {canModerate ? (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+              <Panel title="Assign or change plan (admin override)">
+                <PlanOverridePicker
+                  key={detail.plan?.code ?? 'free'}
+                  currentCode={detail.plan?.code ?? 'free'}
+                  plans={planOptions}
+                  busy={planBusy}
+                  helperText="Base plans replace the Base slot; Add-on plans stack alongside Base in their own slot (requires Add-ons feature flag). Multi-month terms refresh credits every 30 days."
+                  onApply={(code, interval) => changePlan(code, interval)}
+                />
+              </Panel>
+
+              <Panel title="Moderation">
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <button className="btn-ghost" onClick={() => changeStatus('active')}>Activate</button>
+                  <button className="btn-ghost" style={{ color: '#ffbd2e', borderColor: 'rgba(255,189,46,0.3)' }} onClick={() => changeStatus('suspended')}>Suspend</button>
+                  <button className="btn-ghost" style={{ color: 'var(--red)', borderColor: 'rgba(255,51,102,0.3)' }} onClick={() => changeStatus('banned')}>Ban</button>
+                </div>
+              </Panel>
+            </div>
+          ) : (
+            <Panel title="Account Overview (Read-Only)">
+              <p className="m-0 text-xs text-[var(--muted)] font-mono">
+                You have read-only visibility into this account. Moderation controls require the <code>users.moderate</code> permission.
+              </p>
+            </Panel>
+          )}
+        </div>
       )}
 
       {/* The full billing surface replaces the old five-column payment table:
@@ -893,6 +1144,130 @@ export default function UserDetailPage() {
           setDelError('')
         }}
       />
+
+      {/* Per-subscription cancel-at-period-end / immediate revoke confirmation modal */}
+      {subAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={
+            subAction.kind === 'revoke'
+              ? `Revoke subscription #${subAction.sub.id}`
+              : `Cancel subscription #${subAction.sub.id} at period end`
+          }
+        >
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0e1015] p-6 space-y-4 shadow-2xl">
+            <h3 className="m-0 text-base font-semibold text-white">
+              {subAction.kind === 'revoke'
+                ? `Revoke ${subAction.sub.planName} immediately?`
+                : `Schedule cancellation for ${subAction.sub.planName}?`}
+            </h3>
+            <p className="m-0 text-xs leading-relaxed text-slate-300">
+              {subAction.kind === 'revoke'
+                ? `Subscription #${subAction.sub.id} (slot: ${subAction.sub.slotKey}) will be canceled immediately, its active period credits will be voided, and the gateway entitlement cache will be flushed. Other subscriptions in other slots stay untouched.`
+                : `Subscription #${subAction.sub.id} (slot: ${subAction.sub.slotKey}) will remain active with all remaining credits until ${subAction.sub.currentPeriodEnd ? fmtDate(subAction.sub.currentPeriodEnd) : 'period end'}.`}
+            </p>
+            <div>
+              <label className="block text-[11px] font-mono uppercase text-slate-400 mb-1.5">
+                Audit Reason *
+              </label>
+              <input
+                type="text"
+                className="admin-input w-full text-xs"
+                value={subActionReason}
+                onChange={(e) => setSubActionReason(e.target.value)}
+                placeholder="e.g. Customer support request / Chargeback"
+                disabled={subActionBusy}
+              />
+            </div>
+            {subActionError && (
+              <p className="m-0 text-xs text-rose-400 font-mono">{subActionError}</p>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                className="btn-ghost text-xs py-1.5 px-3"
+                disabled={subActionBusy}
+                onClick={() => setSubAction(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-primary text-xs py-1.5 px-4"
+                style={
+                  subAction.kind === 'revoke'
+                    ? { background: 'var(--red)', color: '#fff' }
+                    : undefined
+                }
+                disabled={subActionBusy}
+                onClick={() => void submitSubscriptionAction()}
+              >
+                {subActionBusy
+                  ? 'Working…'
+                  : subAction.kind === 'revoke'
+                    ? 'Revoke Immediately'
+                    : 'Schedule Cancel'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Revoke decoupled Identity Verification confirmation modal */}
+      {revokeIdOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Revoke identity verification"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0e1015] p-6 space-y-4 shadow-2xl">
+            <h3 className="m-0 text-base font-semibold text-white">
+              Revoke identity verification?
+            </h3>
+            <p className="m-0 text-xs leading-relaxed text-slate-300">
+              This marks the user&apos;s identity verification as revoked (overriding any legacy verification records) and flushes the gateway cache. Restricted models that require identity verification will be blocked until re-verified.
+            </p>
+            <div>
+              <label className="block text-[11px] font-mono uppercase text-slate-400 mb-1.5">
+                Audit Reason *
+              </label>
+              <input
+                type="text"
+                className="admin-input w-full text-xs"
+                value={revokeIdReason}
+                onChange={(e) => setRevokeIdReason(e.target.value)}
+                placeholder="e.g. Expired document / Compliance review"
+                disabled={revokeIdBusy}
+              />
+            </div>
+            {revokeIdError && (
+              <p className="m-0 text-xs text-rose-400 font-mono">{revokeIdError}</p>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                className="btn-ghost text-xs py-1.5 px-3"
+                disabled={revokeIdBusy}
+                onClick={() => setRevokeIdOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-primary text-xs py-1.5 px-4"
+                style={{ background: 'var(--red)', color: '#fff' }}
+                disabled={revokeIdBusy}
+                onClick={() => void submitRevokeIdentityVerification()}
+              >
+                {revokeIdBusy ? 'Revoking…' : 'Revoke Verification'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -24,6 +24,7 @@ export const dynamic = 'force-dynamic'
  * email/password users and silently disabled the card rail).
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { apiUrl, gatewayUrl } from '@/lib/config'
 import { cardTaxCents, formatBpsPercent } from '@/lib/cardTax'
 import { useCustomer } from '@/lib/useCustomer'
@@ -36,6 +37,7 @@ import {
 } from '@/lib/stripeCheckout'
 import { CreditsPanel, LedgerTable, PaygHistoryTable } from '@/components/billing/BillingPanels'
 import {
+  activeAddonSubscriptionsOf,
   billingApi,
   type BillingOverview,
   type LedgerRowV2,
@@ -569,7 +571,70 @@ export default function CreditsPage() {
 
       {/* ---------------------------------------------------------------- balances */}
       {overview ? (
-        <CreditsPanel credits={overview.credits} />
+        <>
+          <CreditsPanel
+            credits={overview.credits}
+            addonCount={activeAddonSubscriptionsOf(overview).length}
+          />
+          {activeAddonSubscriptionsOf(overview).length > 0 && (
+            <Surface className="p-4 sm:p-5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <h2 className={CARD_TITLE}>
+                    Add-on credit pools ({activeAddonSubscriptionsOf(overview).length})
+                  </h2>
+                  <p className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--mute)]">
+                    Each add-on maintains an isolated monthly balance used automatically for its assigned models.
+                  </p>
+                </div>
+                <Link
+                  href="/dashboard/plan"
+                  className="text-[13px] font-medium text-[var(--primary-text)] hover:underline"
+                >
+                  Manage add-ons →
+                </Link>
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {activeAddonSubscriptionsOf(overview).map((sub) => {
+                  const pct =
+                    sub.credits.allocated > 0
+                      ? Math.min(100, (sub.credits.used / sub.credits.allocated) * 100)
+                      : 0
+                  return (
+                    <div
+                      key={sub.id}
+                      className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] p-3.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[13.5px] font-semibold text-[var(--ink-strong)]">
+                          {sub.planName}
+                        </span>
+                        <Pill tone="positive">Add-on</Pill>
+                      </div>
+                      <div className="mt-1.5 flex items-baseline justify-between gap-2 font-mono text-[12px] tabular-nums">
+                        <span className="font-semibold text-[var(--ink-strong)]">
+                          {sub.credits.remaining.toLocaleString()} remaining
+                        </span>
+                        <span className="text-[var(--mute)]">
+                          of {sub.credits.allocated.toLocaleString()} cr ({Math.round(pct)}% used)
+                        </span>
+                      </div>
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--canvas-3)]">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${pct}%`,
+                            background: pct >= 90 ? 'var(--danger)' : 'var(--primary)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </Surface>
+          )}
+        </>
       ) : billingError ? (
         <Surface className="p-4 sm:p-5">
           <p className="text-[13px] leading-[1.5] text-[var(--danger)]">

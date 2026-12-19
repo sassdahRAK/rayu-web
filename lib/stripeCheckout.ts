@@ -98,6 +98,8 @@ export function useCardReturnPoll(
   status: 'pending' | 'paid' | 'failed' | 'expired' | 'canceled' | 'refunded' | null
   // Carried from the settled status payload so a caller can offer the receipt.
   // null until the payment is paid (and null for any pre-invoice status).
+  planCode: string | null
+  activated: boolean
   invoiceId: number | null
   invoiceNumber: string | null
 } {
@@ -105,6 +107,8 @@ export function useCardReturnPoll(
   const [status, setStatus] = useState<
     'pending' | 'paid' | 'failed' | 'expired' | 'canceled' | 'refunded' | null
   >(null)
+  const [planCode, setPlanCode] = useState<string | null>(null)
+  const [activated, setActivated] = useState<boolean>(false)
   const [invoiceId, setInvoiceId] = useState<number | null>(null)
   const [invoiceNumber, setInvoiceNumber] = useState<string | null>(null)
 
@@ -138,13 +142,16 @@ export function useCardReturnPoll(
         if (!res.ok) return
         const data = (await res.json()) as {
           status: string
-          activated: boolean
+          planCode?: string | null
+          activated?: boolean
           invoiceId?: number | null
           invoiceNumber?: string | null
         }
         if (!alive) return
         if (data.status === 'paid') {
           setStatus('paid')
+          setPlanCode(typeof data.planCode === 'string' && data.planCode ? data.planCode : null)
+          setActivated(data.activated !== false)
           setInvoiceId(data.invoiceId ?? null)
           setInvoiceNumber(data.invoiceNumber ?? null)
           clearPending(stashKey)
@@ -153,6 +160,8 @@ export function useCardReturnPoll(
         }
         if (['failed', 'expired', 'canceled', 'refunded'].includes(data.status)) {
           setStatus(data.status as 'failed' | 'expired' | 'canceled' | 'refunded')
+          setPlanCode(typeof data.planCode === 'string' && data.planCode ? data.planCode : null)
+          setActivated(false)
           clearPending(stashKey)
           if (timer) clearInterval(timer)
           return
@@ -171,7 +180,7 @@ export function useCardReturnPoll(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token])
 
-  return { pendingPaymentId, status, invoiceId, invoiceNumber }
+  return { pendingPaymentId, status, planCode, activated, invoiceId, invoiceNumber }
 }
 
 function clearPending(key: string): void {

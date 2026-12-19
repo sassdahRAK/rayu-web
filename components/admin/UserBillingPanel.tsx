@@ -184,6 +184,11 @@ export function UserBillingPanel({
                   <tr key={s.id}>
                     <td>
                       {s.planName}
+                      {s.planKind === 'addon' && (
+                        <span style={{ marginLeft: '0.4rem' }}>
+                          <Badge tone="purple">Add-on</Badge>
+                        </span>
+                      )}
                       <span
                         style={{
                           opacity: 0.5,
@@ -193,6 +198,9 @@ export function UserBillingPanel({
                         }}
                       >
                         {s.planCode}
+                        {s.billingMonths && s.billingMonths > 1
+                          ? ` · ${s.billingMonths}mo`
+                          : ''}
                       </span>
                     </td>
                     <td style={{ fontFamily: 'DM Mono, monospace' }}>

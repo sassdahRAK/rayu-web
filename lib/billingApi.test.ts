@@ -16,6 +16,8 @@
  *  * query values must be encoded, or a plan code with a `+` silently becomes a space.
  */
 import {
+  activeAddonSubscriptionsOf,
+  activePlanCodesOf,
   billingApi,
   downloadInvoicePdf,
   formatInvoiceCredits,
@@ -27,7 +29,9 @@ import {
   invoicePdfPath,
   invoiceTotalLabel,
   isPacingEnforced,
+  resolveCheckoutSlotContext,
   usageApi,
+  type BillingOverview,
 } from './billingApi'
 import { API_BASE_URL } from './config'
 
@@ -430,5 +434,211 @@ describe('usageApi · opt-in cache', () => {
 
     expect(calls).toHaveLength(1)
     delete globals.window
+  })
+})
+
+describe('billingApi · multi-subscription targeting & slot helpers', () => {
+  it('forwards optional subscriptionId on cancel, reactivate, setLimitMode, and plan-change routes', async () => {
+    mockFetch({ json: async () => ({ changed: true }) })
+
+    await billingApi.cancel('tok', 42)
+    expect(calls[0][0]).toContain('/billing/cancel')
+    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ subscriptionId: 42 })
+
+    calls.length = 0
+    await billingApi.reactivate('tok', 42)
+    expect(calls[0][0]).toContain('/billing/reactivate')
+    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({ subscriptionId: 42 })
+
+    calls.length = 0
+    await billingApi.setLimitMode('tok', 'full_credits', 42)
+    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({
+      mode: 'full_credits',
+      subscriptionId: 42,
+    })
+
+    calls.length = 0
+    await billingApi.previewPlanChange('tok', 'uncensored_pro', 42)
+    expect(calls[0][0]).toContain('planCode=uncensored_pro&subscriptionId=42')
+
+    calls.length = 0
+    await billingApi.changePlan('tok', 'uncensored_pro', 42)
+    expect(JSON.parse(String(calls[0][1]?.body))).toEqual({
+      planCode: 'uncensored_pro',
+      subscriptionId: 42,
+    })
+
+    calls.length = 0
+    await billingApi.cancelPlanChange('tok', 42)
+    expect(calls[0][0]).toContain('/billing/plan-change?subscriptionId=42')
+    expect(calls[0][1]?.method).toBe('DELETE')
+  })
+
+  const makeOverview = (overrides?: Partial<BillingOverview>): BillingOverview => ({
+    subscription: {
+      id: 10,
+      slotKey: 'base',
+      planKind: 'base',
+      planCode: 'pro',
+      planName: 'Pro',
+      status: 'active',
+      tier: 2,
+      priceCents: 1000,
+      cancelAtPeriodEnd: false,
+      billingRail: 'khqr',
+      periodStart: '2026-12-01T00:00:00Z',
+      periodEnd: '2026-12-31T00:00:00Z',
+      termEnd: '2026-12-31T00:00:00Z',
+      graceUntil: null,
+      pendingPlanCode: null,
+      entitled: true,
+    },
+    subscriptions: [
+      {
+        id: 10,
+        slotKey: 'base',
+        planKind: 'base',
+        planCode: 'pro',
+        planName: 'Pro',
+        status: 'active',
+        tier: 2,
+        priceCents: 1000,
+        cancelAtPeriodEnd: false,
+        billingRail: 'khqr',
+        billingInterval: 'monthly',
+        billingMonths: 1,
+        periodStart: '2026-12-01T00:00:00Z',
+        periodEnd: '2026-12-31T00:00:00Z',
+        creditCycleEnd: '2026-12-31T00:00:00Z',
+        termEnd: '2026-12-31T00:00:00Z',
+        graceUntil: null,
+        pendingPlanCode: null,
+        entitled: true,
+        credits: { allocated: 50_000, used: 10_000, remaining: 40_000 },
+        limitMode: 'gated',
+        limitModeLockedUntil: null,
+        pacing: {
+          creditsPerWeek: 12_500,
+          creditsPer5hPercent: 20,
+          creditsPer5h: 2_500,
+          sessionWindowMinutes: 300,
+        },
+      },
+      {
+        id: 22,
+        slotKey: 'addon:uncensored_pack',
+        planKind: 'addon',
+        planCode: 'uncensored_pack',
+        planName: 'Uncensored Pack',
+        status: 'active',
+        tier: 10,
+        priceCents: 500,
+        cancelAtPeriodEnd: false,
+        billingRail: 'khqr',
+        billingInterval: 'monthly',
+        billingMonths: 1,
+        periodStart: '2026-12-05T00:00:00Z',
+        periodEnd: '2027-01-04T00:00:00Z',
+        creditCycleEnd: '2027-01-04T00:00:00Z',
+        termEnd: '2027-01-04T00:00:00Z',
+        graceUntil: null,
+        pendingPlanCode: null,
+        entitled: true,
+        credits: { allocated: 20_000, used: 3_000, remaining: 17_000 },
+        limitMode: 'gated',
+        limitModeLockedUntil: null,
+        pacing: {
+          creditsPerWeek: null,
+          creditsPer5hPercent: null,
+          creditsPer5h: null,
+          sessionWindowMinutes: 300,
+        },
+      },
+    ],
+    credits: {
+      subscriptionAllocated: 50_000,
+      subscriptionUsed: 10_000,
+      subscriptionRemaining: 40_000,
+      paygBalance: 5_000,
+      totalAvailable: 45_000,
+      lifetimePaygPurchased: 5_000,
+      lifetimePaygConsumed: 0,
+      paygEnabled: true,
+    },
+    authority: 'v2',
+    limitMode: 'gated',
+    limitModeLockedUntil: null,
+    pacing: {
+      creditsPerWeek: 12_500,
+      creditsPer5hPercent: 20,
+      creditsPer5h: 2_500,
+      sessionWindowMinutes: 300,
+    },
+    ...overrides,
+  })
+
+  it('extracts active add-ons and all active personal plan codes', () => {
+    const overview = makeOverview()
+    expect(activeAddonSubscriptionsOf(overview).map((s) => s.planCode)).toEqual([
+      'uncensored_pack',
+    ])
+    expect([...activePlanCodesOf(overview)].sort()).toEqual(['pro', 'uncensored_pack'])
+  })
+
+  it('recognizes stacking a new add-on alongside an active base plan without renew-early warning', () => {
+    const overview = makeOverview()
+    const ctx = resolveCheckoutSlotContext(
+      { code: 'vision_pack', name: 'Vision Pack', planKind: 'addon' },
+      overview,
+    )
+    expect(ctx.isAddon).toBe(true)
+    expect(ctx.isStackingNewAddon).toBe(true)
+    expect(ctx.showRenewEarlyWarning).toBe(false)
+    expect(ctx.sameSlotLiveSub).toBeNull()
+    expect(ctx.activeBaseSub).toEqual({ planCode: 'pro', planName: 'Pro' })
+  })
+
+  it('scopes renew-early warning and remaining credits to the exact target add-on slot', () => {
+    const overview = makeOverview()
+    const ctx = resolveCheckoutSlotContext(
+      { code: 'uncensored_pack', name: 'Uncensored Pack', planKind: 'addon' },
+      overview,
+    )
+    expect(ctx.isAddon).toBe(true)
+    expect(ctx.isStackingNewAddon).toBe(false)
+    expect(ctx.isSameSlotRenewal).toBe(true)
+    expect(ctx.showRenewEarlyWarning).toBe(true)
+    expect(ctx.sameSlotLiveSub?.id).toBe(22)
+    expect(ctx.sameSlotLiveSub?.remainingCredits).toBe(17_000)
+  })
+
+  it('scopes base upgrade warning to base credits while leaving add-on untouched', () => {
+    const overview = makeOverview()
+    const ctx = resolveCheckoutSlotContext(
+      { code: 'max', name: 'Max', planKind: 'base' },
+      overview,
+    )
+    expect(ctx.isAddon).toBe(false)
+    expect(ctx.isSameSlotRenewal).toBe(false)
+    expect(ctx.showRenewEarlyWarning).toBe(true)
+    expect(ctx.sameSlotLiveSub?.planCode).toBe('pro')
+    expect(ctx.sameSlotLiveSub?.remainingCredits).toBe(40_000)
+  })
+
+  it('never falsely flags an add-on as replacing base on legacy payloads without subscriptions[]', () => {
+    const legacyOverview = makeOverview({ subscriptions: undefined })
+    const addonCtx = resolveCheckoutSlotContext(
+      { code: 'uncensored_pack', name: 'Uncensored Pack', planKind: 'addon' },
+      legacyOverview,
+    )
+    expect(addonCtx.isStackingNewAddon).toBe(true)
+    expect(addonCtx.showRenewEarlyWarning).toBe(false)
+
+    const baseCtx = resolveCheckoutSlotContext(
+      { code: 'max', name: 'Max', planKind: 'base' },
+      legacyOverview,
+    )
+    expect(baseCtx.showRenewEarlyWarning).toBe(true)
+    expect(baseCtx.sameSlotLiveSub?.remainingCredits).toBe(40_000)
   })
 })

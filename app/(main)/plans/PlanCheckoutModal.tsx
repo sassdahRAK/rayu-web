@@ -7,6 +7,7 @@ import {
   Plan,
   formatPrice,
   intervalSavingsPercent,
+  isAddonPlan,
   planPromo,
   resolvePlanBillingOption,
   type BillingInterval,
@@ -15,16 +16,17 @@ import BillingIntervalSwitcher from '@/components/BillingIntervalSwitcher'
 import { cardTaxCents, formatBpsPercent } from '@/lib/cardTax'
 import { useRayuToken } from '@/lib/useRayuToken'
 import { usePromoPreview } from '@/lib/usePromoPreview'
-import { billingApi, type BillingOverview } from '@/lib/billingApi'
+import {
+  billingApi,
+  resolveCheckoutSlotContext,
+  type BillingOverview,
+} from '@/lib/billingApi'
 import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
 import { payWithCard, useCardRailsEnabled } from '@/lib/stripeCheckout'
 import KhqrCard from '@/components/KhqrCard'
 import Glyph from '../_home/Glyph'
 import styles from './plans.module.css'
 import { CreditCard, Send, X } from 'lucide-react'
-
-/** Statuses in which a paid plan still applies, so renewing now forfeits its time. */
-const LIVE_SUBSCRIPTION_STATUSES = ['active', 'past_due', 'grace_period']
 
 /**
  * Checkout modal opened directly from a pricing card on /plans, so the user
@@ -147,14 +149,12 @@ export default function PlanCheckoutModal({
   // charges) is unchanged — see planPromo().
   const planSale = planPromo(plan, activeInterval)
 
-  // Renewing early forfeits the current plan's remaining days but carries its unused
-  // plan credits into the new plan — warn before the user pays.
-  const liveSub = overview?.subscription
-  const showRenewEarlyWarning =
-    !!liveSub &&
-    LIVE_SUBSCRIPTION_STATUSES.includes(liveSub.status) &&
-    liveSub.planCode !== 'free'
-  const remainingPlanCredits = overview?.credits.subscriptionRemaining ?? 0
+  // Slot-aware checkout context: buying a new Add-on stacks alongside Base without
+  // replacing it, whereas replacing/renewing a live subscription in the SAME slot
+  // forfeits that slot's remaining days while carrying over its unused credits.
+  const slotCtx = resolveCheckoutSlotContext(plan, overview)
+  const isAddon = isAddonPlan(plan)
+  const restrictedModels = plan.restrictedModels ?? []
 
   function stopPolling() {
     if (pollRef.current) {
@@ -327,7 +327,7 @@ export default function PlanCheckoutModal({
         {/* Header */}
         <div className={styles.mHead}>
           <div>
-            <span className="label"><Glyph />Checkout</span>
+            <span className="label"><Glyph />{isAddon ? 'Add-on Checkout' : 'Checkout'}</span>
             <h2 className="d-sm">{plan.name}</h2>
             <span className={styles.mPrice}>
               {planSale && (
@@ -375,18 +375,33 @@ export default function PlanCheckoutModal({
                 variant="app"
               />
             </div>
-            {showRenewEarlyWarning && (
+            {slotCtx.isStackingNewAddon && (
               <div className={styles.callout}>
-                <strong>Renewing early</strong>
-                Your current plan&rsquo;s remaining days will be removed when the new plan
-                activates, but your unused plan credits (
-                {remainingPlanCredits.toLocaleString()}) will be added to your new
-                plan&rsquo;s credits.
-                {(liveSub?.termEnd ?? liveSub?.periodEnd)
-                  ? ` Your current term ends ${new Date((liveSub!.termEnd ?? liveSub!.periodEnd)!).toLocaleDateString()}.`
+                <strong>Stackable Add-on</strong>
+                {slotCtx.activeBaseSub
+                  ? `Adds alongside your active ${slotCtx.activeBaseSub.planName} plan without replacing it, with its own dedicated monthly credit pool.`
+                  : 'Runs independently with its own dedicated monthly credit pool and does not replace your base plan.'}
+                {restrictedModels.length > 0
+                  ? ` Unlocks ${restrictedModels.map((m) => m.name).join(', ')} once payment confirms.`
+                  : ''}
+              </div>
+            )}
+            {slotCtx.showRenewEarlyWarning && slotCtx.sameSlotLiveSub && (
+              <div className={styles.callout}>
+                <strong>
+                  {slotCtx.isAddon ? `Renewing ${slotCtx.sameSlotLiveSub.planName} early` : 'Renewing early'}
+                </strong>
+                Your current {slotCtx.sameSlotLiveSub.planName} slot&rsquo;s remaining days will be
+                replaced when the new term activates, and its unused credits (
+                {slotCtx.sameSlotLiveSub.remainingCredits.toLocaleString()}) will carry over into
+                the new period.
+                {(slotCtx.sameSlotLiveSub.termEnd ?? slotCtx.sameSlotLiveSub.periodEnd)
+                  ? ` Current term ends ${new Date((slotCtx.sameSlotLiveSub.termEnd ?? slotCtx.sameSlotLiveSub.periodEnd)!).toLocaleDateString()}.`
                   : ''}{' '}
-                If the payment does not complete, your current plan stays active and nothing
-                changes.
+                {slotCtx.isAddon
+                  ? 'Your base plan and any other add-ons stay untouched. '
+                  : ''}
+                If the payment does not complete, nothing changes.
               </div>
             )}
             <label htmlFor="checkout-promo" className={`label ${styles.fieldLabel}`}>Promo code (optional)</label>

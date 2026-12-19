@@ -7,17 +7,19 @@ import { useParams } from 'next/navigation'
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   Clock,
   ExternalLink,
   FileCheck2,
-  Link2,
   Loader2,
   Mail,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react'
 import { useCustomer } from '@/lib/useCustomer'
+import { formatPrice } from '@/lib/plans'
 import { PageHeader, Skeleton } from '@/components/app/ui'
 
 interface ModelAccessDetailResponse {
@@ -35,6 +37,7 @@ interface ModelAccessDetailResponse {
   accessStatus:
     | 'allowed'
     | 'policy_acceptance_required'
+    | 'identity_verification_required'
     | 'request_required'
     | 'request_pending'
     | 'request_rejected'
@@ -44,6 +47,21 @@ interface ModelAccessDetailResponse {
     | 'disabled'
   effectiveAccess: boolean
   hasActiveGrant: boolean
+  unlockedByPlan?: {
+    id: number
+    code: string
+    name: string
+    planKind: string
+  } | null
+  eligiblePublicPlans?: Array<{
+    code: string
+    name: string
+    planKind: 'base' | 'addon'
+    priceCents: number
+  }>
+  identityVerified?: boolean
+  userIdentityStatus?: 'verified' | 'revoked' | 'none'
+  requiresIdentityVerificationOnly?: boolean
   grantExpiresAt: string | null
   deniedReason?: string | null
   policy: {
@@ -66,6 +84,7 @@ interface ModelAccessDetailResponse {
   latestRequest: {
     id: number
     status: 'pending' | 'approved' | 'rejected' | 'cancelled'
+    requestKind?: 'access_grant' | 'identity_verification_only' | string
     submittedEmail: string
     identityDocumentUrl: string | null
     purpose: string | null
@@ -247,9 +266,13 @@ export default function ModelAccessRequestPage() {
         setSubmitError(msg)
         return
       }
-      setDetail(body as ModelAccessDetailResponse)
+      const updated = body as ModelAccessDetailResponse
+      setDetail(updated)
       setSubmitSuccess(
-        'Your access request has been submitted for administrator review. You will receive access once an admin approves it.',
+        detail.requiresIdentityVerificationOnly ||
+          detail.accessStatus === 'identity_verification_required'
+          ? `Your identity verification has been submitted. Once an administrator verifies your ID, your ${detail.unlockedByPlan?.name ?? 'plan'} access to ${detail.model.code} will unlock automatically.`
+          : 'Your access request has been submitted for administrator review. You will receive access once an admin approves it.',
       )
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Failed to submit access request.')
@@ -392,6 +415,11 @@ export default function ModelAccessRequestPage() {
   }
 
   const { model, policy, accessStatus, latestRequest, acceptance } = detail
+  const unlockedByPlan = detail.unlockedByPlan ?? null
+  const eligiblePublicPlans = detail.eligiblePublicPlans ?? []
+  const isIdVerificationOnly =
+    accessStatus === 'identity_verification_required' ||
+    Boolean(detail.requiresIdentityVerificationOnly && unlockedByPlan)
   const isUncensored = policy?.riskLevel === 'uncensored'
   const showDirectAcceptOnly = accessStatus === 'policy_acceptance_required'
   const showPending = accessStatus === 'request_pending'
@@ -436,6 +464,24 @@ export default function ModelAccessRequestPage() {
             {policy.riskLevel} · Policy v{policy.version}
           </span>
         )}
+        {unlockedByPlan && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10.5px] text-emerald-300">
+            <Sparkles size={11} aria-hidden />
+            Included with {unlockedByPlan.name}
+          </span>
+        )}
+        {detail.identityVerified && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/10 px-2.5 py-0.5 font-mono text-[10.5px] text-sky-300">
+            <ShieldCheck size={11} aria-hidden />
+            Identity Verified
+          </span>
+        )}
+        {detail.userIdentityStatus === 'revoked' && (
+          <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/35 bg-rose-500/10 px-2.5 py-0.5 font-mono text-[10.5px] text-rose-300">
+            <ShieldAlert size={11} aria-hidden />
+            ID Verification Revoked
+          </span>
+        )}
       </div>
 
       {submitSuccess && (
@@ -458,6 +504,9 @@ export default function ModelAccessRequestPage() {
                 Access Active
               </h2>
               <p className="m-0 text-[13px] leading-[1.55] text-[var(--body)]">
+                {unlockedByPlan && !detail.hasActiveGrant
+                  ? `Included with your active ${unlockedByPlan.name} plan — no manual admin approval needed. `
+                  : ''}
                 You have active permission to use <code>{model.code}</code> across Rayu CLI,
                 Desktop, VS Code, and API calls.
                 {acceptance
@@ -481,12 +530,14 @@ export default function ModelAccessRequestPage() {
             <Clock size={20} className="mt-0.5 shrink-0 text-sky-400" />
             <div className="space-y-1">
               <h2 className="m-0 text-[15px] font-semibold text-[var(--ink-strong)]">
-                Access Request Pending Administrator Review
+                {latestRequest.requestKind === 'identity_verification_only' || unlockedByPlan
+                  ? 'Identity Verification Pending Review'
+                  : 'Access Request Pending Administrator Review'}
               </h2>
               <p className="m-0 text-[13px] leading-[1.55] text-[var(--body)]">
-                We received your request on {fmtDate(latestRequest.createdAt)}. Once an
-                administrator verifies your identity document and approves the request, your
-                access will unlock automatically.
+                {latestRequest.requestKind === 'identity_verification_only' || unlockedByPlan
+                  ? `We received your identity verification on ${fmtDate(latestRequest.createdAt)}. Your ${unlockedByPlan?.name ?? 'plan'} subscription already authorizes ${model.code} — once an administrator verifies your ID document, access unlocks automatically.`
+                  : `We received your request on ${fmtDate(latestRequest.createdAt)}. Once an administrator verifies your identity document and approves the request, your access will unlock automatically.`}
               </p>
             </div>
           </div>
@@ -647,8 +698,9 @@ export default function ModelAccessRequestPage() {
               onSubmit={showDirectAcceptOnly ? handleAcceptPolicy : handleSubmitRequest}
               className="space-y-5"
             >
-              {/* Previous rejection alert */}
-              {accessStatus === 'request_rejected' && latestRequest && (
+              {/* Previous rejection alert (shown for both access_grant and identity_verification_only rejections) */}
+              {(accessStatus === 'request_rejected' || latestRequest?.status === 'rejected') &&
+                latestRequest && (
                 <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-4 text-[13px] text-rose-200 space-y-1">
                   <div className="font-semibold flex items-center gap-2 text-rose-300">
                     <AlertTriangle size={15} />
@@ -663,7 +715,68 @@ export default function ModelAccessRequestPage() {
                 </div>
               )}
 
-              {/* Direct grant / new version banner */}
+              {/* Instant access via eligible public plan (Base or Add-on) */}
+              {!showDirectAcceptOnly &&
+                !isIdVerificationOnly &&
+                !unlockedByPlan &&
+                eligiblePublicPlans.length > 0 && (
+                  <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-4 space-y-3">
+                    <div className="flex items-start gap-2.5">
+                      <Sparkles size={17} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden />
+                      <div className="space-y-1">
+                        <div className="text-[13.5px] font-semibold text-emerald-200">
+                          Instant Access via Plan
+                        </div>
+                        <p className="m-0 text-[12.5px] leading-[1.5] text-[var(--body)]">
+                          Skip manual approval by subscribing to a plan that includes{' '}
+                          <code>{model.code}</code> automatically:
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {eligiblePublicPlans.map((ep) => (
+                        <Link
+                          key={ep.code}
+                          href={`/dashboard/plan?plan=${encodeURIComponent(ep.code)}`}
+                          className="inline-flex items-center gap-2 rounded-[8px] border border-emerald-500/40 bg-[var(--canvas)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--ink-strong)] transition-colors hover:border-emerald-400"
+                        >
+                          <span>{ep.name}</span>
+                          {ep.planKind === 'addon' && (
+                            <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] uppercase text-emerald-300">
+                              Add-on
+                            </span>
+                          )}
+                          <span className="font-mono text-[11.5px] text-[var(--mute)]">
+                            {formatPrice(ep.priceCents)}/mo
+                          </span>
+                          <ArrowRight size={12} className="text-emerald-400" aria-hidden />
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+              {/* Plan-included ID verification only banner */}
+              {!showDirectAcceptOnly && isIdVerificationOnly && (
+                <div className="rounded-lg border border-sky-500/40 bg-sky-500/10 p-4 text-[13px] text-sky-200 flex items-start gap-2.5">
+                  <ShieldCheck size={17} className="mt-0.5 shrink-0 text-sky-400" aria-hidden />
+                  <div>
+                    <div className="font-semibold text-sky-200">
+                      Included with {unlockedByPlan?.name ?? 'your plan'} — Verify Identity to Unlock
+                    </div>
+                    <p className="mt-0.5 mb-0 text-[12.5px] leading-[1.5]">
+                      Your active subscription already authorizes access to <code>{model.code}</code>{' '}
+                      without manual model approval. Complete one-time identity verification below
+                      to activate it.
+                      {detail.userIdentityStatus === 'revoked'
+                        ? ' Your previous identity verification was revoked and must be completed again.'
+                        : ''}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Direct grant / plan-unlocked 1-click policy acceptance banner */}
               {showDirectAcceptOnly && (
                 <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-4 text-[13px] text-emerald-200 flex items-start gap-2.5">
                   <FileCheck2 size={17} className="mt-0.5 shrink-0 text-emerald-400" />
@@ -671,12 +784,16 @@ export default function ModelAccessRequestPage() {
                     <div className="font-semibold text-emerald-300">
                       {acceptance
                         ? `Policy Updated to v${policy.version} — Re-acceptance Required`
-                        : 'Access Granted — Accept Policy to Activate'}
+                        : unlockedByPlan
+                          ? `Included with ${unlockedByPlan.name} — Accept Policy to Activate`
+                          : 'Access Granted — Accept Policy to Activate'}
                     </div>
                     <p className="mt-0.5 mb-0 text-[12.5px]">
                       {acceptance
                         ? `You previously accepted v${acceptance.acceptedVersion}. Please review and accept v${policy.version} below to continue using ${model.code}.`
-                        : `An administrator has granted your account access to ${model.code}. Review and accept the terms below to activate it immediately.`}
+                        : unlockedByPlan
+                          ? `Your active ${unlockedByPlan.name} subscription unlocks ${model.code} immediately with no manual approval required. Accept the usage policy below to start using it.`
+                          : `An administrator has granted your account access to ${model.code}. Review and accept the terms below to activate it immediately.`}
                     </p>
                   </div>
                 </div>
@@ -811,23 +928,25 @@ export default function ModelAccessRequestPage() {
                     </div>
                   )}
 
-                  <div className="space-y-1.5">
-                    <label
-                      htmlFor="access-purpose"
-                      className="block text-[12.5px] font-medium text-[var(--ink)]"
-                    >
-                      Intended Use / Reason for Request (optional)
-                    </label>
-                    <textarea
-                      id="access-purpose"
-                      rows={3}
-                      maxLength={1000}
-                      value={purpose}
-                      onChange={(e) => setPurpose(e.target.value)}
-                      placeholder="Briefly describe your use case (e.g., authorized red-teaming, security research, creative writing)..."
-                      className="w-full rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] p-3 text-[13px] text-[var(--ink)] outline-none focus:border-[var(--primary)]"
-                    />
-                  </div>
+                  {!isIdVerificationOnly && (
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="access-purpose"
+                        className="block text-[12.5px] font-medium text-[var(--ink)]"
+                      >
+                        Intended Use / Reason for Request (optional)
+                      </label>
+                      <textarea
+                        id="access-purpose"
+                        rows={3}
+                        maxLength={1000}
+                        value={purpose}
+                        onChange={(e) => setPurpose(e.target.value)}
+                        placeholder="Briefly describe your use case (e.g., authorized red-teaming, security research, creative writing)..."
+                        className="w-full rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] p-3 text-[13px] text-[var(--ink)] outline-none focus:border-[var(--primary)]"
+                      />
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -866,7 +985,9 @@ export default function ModelAccessRequestPage() {
                     {submitting && <Loader2 size={14} className="animate-spin" />}
                     {showDirectAcceptOnly
                       ? `Accept Policy v${policy.version} & Activate Model`
-                      : 'Agree to Policy & Submit Request to Admin'}
+                      : isIdVerificationOnly
+                        ? 'Agree to Policy & Submit Identity Verification'
+                        : 'Agree to Policy & Submit Request to Admin'}
                   </button>
                   <Link
                     href="/dashboard/models"

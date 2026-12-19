@@ -13,6 +13,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
+  AddonSubscriptionsPanel,
   CreditsPanel,
   InvoicesTable,
   LedgerTable,
@@ -20,6 +21,7 @@ import {
   SubscriptionPanel,
 } from '@/components/billing/BillingPanels'
 import {
+  activeAddonSubscriptionsOf,
   billingApi,
   downloadInvoicePdf,
   type BillingOverview,
@@ -45,7 +47,7 @@ export default function BillingOverviewSection({
    */
   onOverview?: (overview: BillingOverview | null) => void
   /** Preselect this plan in the page's checkout, ready to pay for another period. */
-  onRenew?: (planCode: string) => void
+  onRenew?: (planCode: string, billingInterval?: string) => void
 }) {
   const [overview, setOverview] = useState<BillingOverview | null>(null)
   const [ledger, setLedger] = useState<LedgerRowV2[]>([])
@@ -200,21 +202,58 @@ export default function BillingOverviewSection({
         overview={overview}
         busy={busy}
         onCancel={() =>
-          void run(() => billingApi.cancel(token), 'Your plan will end at the period end.')
+          void run(
+            () => billingApi.cancel(token, overview.subscription.id ?? undefined),
+            'Your plan will end at the period end.',
+          )
         }
         onReactivate={() =>
-          void run(() => billingApi.reactivate(token), 'Your plan will stay active.')
+          void run(
+            () => billingApi.reactivate(token, overview.subscription.id ?? undefined),
+            'Your plan will stay active.',
+          )
         }
         onCancelPendingChange={() =>
           void run(
-            () => billingApi.cancelPlanChange(token),
+            () => billingApi.cancelPlanChange(token, overview.subscription.id ?? undefined),
             'The scheduled plan change was cancelled.',
           )
         }
-        onRenew={() => onRenew?.(overview.subscription.planCode)}
+        onRenew={() =>
+          onRenew?.(overview.subscription.planCode, overview.subscription.billingInterval)
+        }
       />
 
-      <CreditsPanel credits={overview.credits} />
+      <AddonSubscriptionsPanel
+        addons={activeAddonSubscriptionsOf(overview)}
+        token={token}
+        busy={busy}
+        onCancel={(subscriptionId) =>
+          void run(
+            () => billingApi.cancel(token, subscriptionId),
+            'Your add-on will end at the period end. Your base plan is unchanged.',
+          )
+        }
+        onReactivate={(subscriptionId) =>
+          void run(
+            () => billingApi.reactivate(token, subscriptionId),
+            'Your add-on will stay active.',
+          )
+        }
+        onCancelPendingChange={(subscriptionId) =>
+          void run(
+            () => billingApi.cancelPlanChange(token, subscriptionId),
+            'The scheduled add-on plan change was cancelled.',
+          )
+        }
+        onRenew={(planCode, billingInterval) => onRenew?.(planCode, billingInterval)}
+        onRefresh={() => load()}
+      />
+
+      <CreditsPanel
+        credits={overview.credits}
+        addonCount={activeAddonSubscriptionsOf(overview).length}
+      />
 
       <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
         <div className="flex flex-wrap gap-5 border-b border-[var(--hairline)]">

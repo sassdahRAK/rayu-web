@@ -11,6 +11,7 @@ import {
   fetchEligiblePlans,
   formatPrice,
   intervalSavingsPercent,
+  isAddonPlan,
   isContactSalesPlan,
   isPrivatePlan,
   monthlyEquivalentCents,
@@ -28,7 +29,7 @@ import {
 import BillingIntervalSwitcher from '@/components/BillingIntervalSwitcher'
 import type { TeamMembership } from '@/lib/team'
 import { isModelAvailable, type ModelAvailabilityFields } from '@/lib/modelAvailability'
-import { billingApi } from '@/lib/billingApi'
+import { activePlanCodesOf, billingApi } from '@/lib/billingApi'
 import { useRayuToken } from '@/lib/useRayuToken'
 import Glyph from '../_home/Glyph'
 import PlanCheckoutModal from './PlanCheckoutModal'
@@ -345,12 +346,12 @@ function safeCtaUrl(url: string | null | undefined): string | null {
 }
 
 /** CTA state shared by the grid cards and the Enterprise/contact-sales row. */
-function planCta(plan: Plan, currentPlanCode?: string | null) {
+function planCta(plan: Plan, activePlanCodes?: ReadonlySet<string> | null) {
   const tier = planTier(plan)
-  const isFree = tier === 0
+  const isFree = tier === 0 && !isAddonPlan(plan)
   const isSalesLed = isContactSalesPlan(plan)
   const isAvailable = plan.availability === 'active'
-  const isCurrent = !!currentPlanCode && plan.code === currentPlanCode
+  const isCurrent = Boolean(activePlanCodes?.has(plan.code))
   const customUrl = safeCtaUrl(plan.ctaUrl)
   const customLabel = plan.ctaLabel?.trim() || null
 
@@ -368,7 +369,7 @@ function planCta(plan: Plan, currentPlanCode?: string | null) {
       ctaLabel = customLabel ?? 'Get started'
       ctaHref = customUrl
     } else {
-      ctaLabel = customLabel ?? 'Get started'
+      ctaLabel = customLabel ?? (isAddonPlan(plan) ? 'Add to account' : 'Get started')
       openCheckout = true
     }
   }
@@ -441,14 +442,14 @@ function PlanCta({
   plan,
   featured,
   onCheckout,
-  currentPlanCode,
+  activePlanCodes,
 }: {
   plan: Plan
   featured?: boolean
   onCheckout?: (plan: Plan) => void
-  currentPlanCode?: string | null
+  activePlanCodes?: ReadonlySet<string> | null
 }) {
-  const { ctaLabel, ctaHref, openCheckout } = planCta(plan, currentPlanCode)
+  const { ctaLabel, ctaHref, openCheckout } = planCta(plan, activePlanCodes)
   // `!` because site.css's `.rs a` / `.rs button` resets outrank plain utilities.
   const cls = cn(
     'inline-flex min-h-[46px] w-full items-center justify-center rounded-xl px-4 py-3',
@@ -482,7 +483,7 @@ function PricingCard({
   index = 0,
   billingInterval = 'monthly',
   onCheckout,
-  currentPlanCode,
+  activePlanCodes,
   token,
   previous,
   team,
@@ -495,8 +496,8 @@ function PricingCard({
   billingInterval?: BillingInterval
   /** Paid plans open the checkout modal in place instead of redirecting to /billing. */
   onCheckout?: (plan: Plan) => void
-  /** The plan the signed-in visitor already holds, if any. */
-  currentPlanCode?: string | null
+  /** All active personal plan codes (Base + live Add-ons) held by this visitor. */
+  activePlanCodes?: ReadonlySet<string> | null
   /** Signed-in buyers create/download a team; visitors sign up first. */
   token?: string | null
   /** The tier below this one; its name heads the inherited line. */
@@ -509,10 +510,12 @@ function PricingCard({
   team?: { slug: string; role: 'admin' | 'member' } | null
 }) {
   const reduce = useReducedMotion()
-  const isFree = planTier(plan) === 0
+  const isAddon = isAddonPlan(plan)
+  const isFree = planTier(plan) === 0 && !isAddon
   const isSalesLed = isContactSalesPlan(plan)
   const isTeam = plan.isTeamPlan
   const isCustom = isPrivatePlan(plan)
+  const restrictedModels = plan.restrictedModels ?? []
   const { option: billingOption, fallbackToMonthly } = resolvePlanBillingOption(
     plan,
     billingInterval,
@@ -529,7 +532,7 @@ function PricingCard({
     isTeam || isSalesLed || activeInterval !== 'monthly'
       ? null
       : planPromo(plan, activeInterval)
-  const { isCurrent } = planCta(plan, currentPlanCode)
+  const { isCurrent } = planCta(plan, activePlanCodes)
   const { features, desc } = planCopy(plan)
   const credits = creditsLabel(limitsOf(plan).creditsPerPeriod)
   const priceLabel = isSalesLed
@@ -645,6 +648,18 @@ function PricingCard({
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <h3 className="text-2xl font-semibold tracking-[-0.02em]">{plan.name}</h3>
+          {isAddon && (
+            <span
+              className={cn(
+                'rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.07em]',
+                featured
+                  ? 'bg-[var(--primary)] text-[var(--on-primary-button)]'
+                  : 'bg-[var(--primary-tint)] text-[var(--primary-text)]',
+              )}
+            >
+              Add-on
+            </span>
+          )}
           {isCustom && (
             <span
               className={cn(
@@ -666,7 +681,7 @@ function PricingCard({
                   : 'bg-[var(--strong)] text-[var(--ink)]',
               )}
             >
-              Current plan
+              {isAddon ? 'Active add-on' : 'Current plan'}
             </span>
           )}
           {plan.availability !== 'active' && !isCurrent && (
@@ -694,6 +709,35 @@ function PricingCard({
           >
             {credits} shared credits / 30 days
           </p>
+        )}
+
+        {isAddon && credits && (
+          <p
+            className={cn(
+              'mt-1 font-mono text-xs',
+              featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
+            )}
+          >
+            {credits} dedicated credits / 30 days
+          </p>
+        )}
+
+        {restrictedModels.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {restrictedModels.map((rm) => (
+              <span
+                key={rm.id}
+                className={cn(
+                  'rounded-full border px-2 py-0.5 font-mono text-[10.5px]',
+                  featured
+                    ? 'border-[var(--hairline)] text-[var(--invert-fg)]'
+                    : 'border-[var(--hairline-strong)] bg-[var(--canvas-soft)] text-[var(--ink)]',
+                )}
+              >
+                {rm.name}
+              </span>
+            ))}
+          </div>
         )}
 
         {/* Inheritance, stated the way the ladder works: this tier builds on the
@@ -747,7 +791,7 @@ function PricingCard({
               plan={plan}
               featured={featured}
               onCheckout={onCheckout}
-              currentPlanCode={currentPlanCode}
+              activePlanCodes={activePlanCodes}
             />
           )}
         </div>
@@ -756,10 +800,16 @@ function PricingCard({
   )
 }
 
-function EnterpriseRow({ plan, currentPlanCode }: { plan: Plan; currentPlanCode?: string | null }) {
+function EnterpriseRow({
+  plan,
+  activePlanCodes,
+}: {
+  plan: Plan
+  activePlanCodes?: ReadonlySet<string> | null
+}) {
   const reduce = useReducedMotion()
   const { features, desc } = planCopy(plan)
-  const { isCurrent } = planCta(plan, currentPlanCode)
+  const { isCurrent } = planCta(plan, activePlanCodes)
   return (
     <motion.div
       className="mt-4 [display:grid] gap-6 rounded-2xl border border-[var(--hairline)] bg-[var(--card)] p-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_auto] md:items-center"
@@ -794,7 +844,7 @@ function EnterpriseRow({ plan, currentPlanCode }: { plan: Plan; currentPlanCode?
         ))}
       </ul>
       <div className="md:w-44 md:justify-self-end">
-        <PlanCta plan={plan} currentPlanCode={currentPlanCode} />
+        <PlanCta plan={plan} activePlanCodes={activePlanCodes} />
       </div>
     </motion.div>
   )
@@ -890,9 +940,9 @@ export default function PlansPage() {
   // Promo code prefilled into checkout: captured from `?promo=` on a share link,
   // or the last code this browser entered.
   const [initialPromo, setInitialPromo] = useState('')
-  // The plan this visitor already holds, so its card offers "Renew early".
-  // Best-effort: the cards still work as new-plan purchases if this fails.
-  const [currentPlanCode, setCurrentPlanCode] = useState<string | null>(null)
+  // All personal plans this visitor currently holds (Base + active Add-ons),
+  // so every active card displays its live badge and offers "Renew early".
+  const [activePlanCodes, setActivePlanCodes] = useState<Set<string>>(() => new Set())
   // The team this visitor already belongs to, if any. It decides whether a team
   // plan CTA pays through that team or creates one first — a viewer who is
   // merely a member is routed to the team page, where only an admin can pay.
@@ -904,7 +954,7 @@ export default function PlansPage() {
 
   useEffect(() => {
     if (!token) {
-      setCurrentPlanCode(null)
+      setActivePlanCodes(new Set())
       setMyTeam(null)
       return
     }
@@ -914,7 +964,7 @@ export default function PlansPage() {
     setMyTeam(null)
     billingApi
       .overview(token, ac.signal)
-      .then((o) => setCurrentPlanCode(o.subscription.planCode))
+      .then((o) => setActivePlanCodes(activePlanCodesOf(o)))
       .catch(() => {
         /* best-effort: no badge/label rather than a broken pricing page */
       })
@@ -1003,7 +1053,17 @@ export default function PlansPage() {
     () =>
       sortLadder(
         plans.filter(
-          (p) => !isPrivatePlan(p) && !p.isTeamPlan && !isContactSalesPlan(p),
+          (p) => !isPrivatePlan(p) && !p.isTeamPlan && !isContactSalesPlan(p) && !isAddonPlan(p),
+        ),
+      ),
+    [plans],
+  )
+
+  const addonPlans = useMemo(
+    () =>
+      sortLadder(
+        plans.filter(
+          (p) => !isPrivatePlan(p) && !p.isTeamPlan && !isContactSalesPlan(p) && isAddonPlan(p),
         ),
       ),
     [plans],
@@ -1054,10 +1114,10 @@ export default function PlansPage() {
   // Keep the active tab's effective billing interval valid even when Personal and
   // Teams expose different sets of enabled billing cycles (e.g. Teams monthly-only).
   const activeTabInterval: BillingInterval = useMemo(() => {
-    const tabPlans = showTeams ? teamTiers : gridPlans
+    const tabPlans = showTeams ? teamTiers : [...gridPlans, ...addonPlans]
     const available = enabledIntervalsForPlans(tabPlans)
     return available.includes(billingInterval) ? billingInterval : available[0]
-  }, [showTeams, teamTiers, gridPlans, billingInterval])
+  }, [showTeams, teamTiers, gridPlans, addonPlans, billingInterval])
 
   const header = (
     <header className={`${styles.head} rv`}>
@@ -1144,7 +1204,7 @@ export default function PlansPage() {
           )}
 
           <BillingIntervalSwitcher
-            plans={showTeams ? teamTiers : gridPlans}
+            plans={showTeams ? teamTiers : [...gridPlans, ...addonPlans]}
             value={activeTabInterval}
             onChange={setBillingInterval}
             variant="public"
@@ -1162,7 +1222,7 @@ export default function PlansPage() {
                     billingInterval={activeTabInterval}
                     featured={plan.code === featuredCode}
                     onCheckout={setCheckoutPlan}
-                    currentPlanCode={currentPlanCode}
+                    activePlanCodes={activePlanCodes}
                     previous={previousTier(plan, plans)}
                   />
                 ))
@@ -1188,7 +1248,7 @@ export default function PlansPage() {
         {contactSalesPlans
           .filter((p) => (showTeams ? p.isTeamPlan : !p.isTeamPlan))
           .map((p) => (
-            <EnterpriseRow key={p.code} plan={p} currentPlanCode={currentPlanCode} />
+            <EnterpriseRow key={p.code} plan={p} activePlanCodes={activePlanCodes} />
           ))}
         {showTeams && (
           <p className="mt-3 text-center text-xs leading-5 text-[var(--muted)]">
@@ -1197,6 +1257,38 @@ export default function PlansPage() {
           </p>
         )}
       </section>
+
+      {/* Stackable Add-on Packs — hidden automatically when addonPlansEnabled is OFF */}
+      {!showTeams && addonPlans.length > 0 && (
+        <section className={styles.group} aria-labelledby="addon-plans-heading">
+          <div className="sec-head rv">
+            <span className="label"><Glyph kind="dots" />Add-ons</span>
+            <h2 id="addon-plans-heading" className="d-lg">
+              Stackable <em className="s">add-on</em> packs.
+            </h2>
+            <p className="lead mt-3">
+              Add alongside any base plan (including Free) without replacing it. Each add-on
+              carries its own dedicated monthly credit pool and model access.
+            </p>
+          </div>
+          <div className="rounded-2xl border border-[var(--hairline)] bg-gradient-to-b from-[var(--canvas-soft)] to-[var(--strong)] p-3 sm:p-4">
+            <div className="flex flex-wrap justify-center gap-4">
+              {addonPlans.map((plan, index) => (
+                <PricingCard
+                  key={plan.code}
+                  plan={plan}
+                  index={index}
+                  billingInterval={activeTabInterval}
+                  featured={plan.isFeatured}
+                  onCheckout={setCheckoutPlan}
+                  activePlanCodes={activePlanCodes}
+                  previous={null}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Assigned Private / Custom Plans for the signed-in account */}
       {privatePlans.length > 0 && (
@@ -1223,7 +1315,7 @@ export default function PlansPage() {
                   billingInterval={billingInterval}
                   featured={plan.isFeatured}
                   onCheckout={plan.isTeamPlan ? undefined : setCheckoutPlan}
-                  currentPlanCode={currentPlanCode}
+                  activePlanCodes={activePlanCodes}
                   token={token}
                   team={myTeam}
                   previous={null}
