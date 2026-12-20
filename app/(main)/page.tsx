@@ -3,6 +3,8 @@ import { apiUrl } from '@/lib/config'
 import { fetchPublicModelCatalogCached } from '@/lib/publicModels'
 import { fetchTestimonialsCached } from '@/lib/testimonials'
 import {
+  defaultAddonFeatures,
+  isAddonPlan,
   isContactSalesPlan,
   monthlyEquivalentCents,
   normalizePlan,
@@ -58,26 +60,37 @@ async function loadPlans(): Promise<HomePlan[] | null> {
     const data = raw
       .map((row) => normalizePlan(row))
       .filter((p): p is Plan => p != null)
-    // Individual plans only: team tiers are bought for an organization, so
-    // mixing them into the personal price strip would compare two audiences.
-    const plans = sortLadder(data)
-      .filter((p) => p.availability === 'active' && !isContactSalesPlan(p) && !p.isTeamPlan)
-      .map((p) => {
-        const credits = num(p.limits?.creditsPerPeriod)
-        const benefits = planBenefits(p).filter((b) => b.included).map((b) => b.text).slice(0, 3)
-        const { option } = resolvePlanBillingOption(p, 'monthly')
-        const effectivePriceCents =
-          option.priceCents > 0 ? monthlyEquivalentCents(option) : p.priceCents
-        return {
-          code: p.code,
-          name: p.name,
-          priceCents: effectivePriceCents,
-          credits: credits && credits > 0 ? credits : null,
-          features: benefits.length ? benefits : defaultFeatures(p.code, num(p.limits?.creditsPerWeek)),
-          isFeatured: p.isFeatured === true,
-          ctaLabel: p.ctaLabel ?? null,
-        }
-      })
+    // Individual plans only (Base plans first, then published Add-on plans):
+    // team tiers are bought for an organization, so mixing them into the
+    // personal price strip would compare two audiences.
+    const eligible = sortLadder(data).filter(
+      (p) => p.availability === 'active' && !isContactSalesPlan(p) && !p.isTeamPlan,
+    )
+    const ordered = [
+      ...eligible.filter((p) => !isAddonPlan(p)),
+      ...eligible.filter((p) => isAddonPlan(p)),
+    ]
+    const plans = ordered.map((p) => {
+      const addon = isAddonPlan(p)
+      const credits = num(p.limits?.creditsPerPeriod)
+      const benefits = planBenefits(p).filter((b) => b.included).map((b) => b.text).slice(0, 3)
+      const fallback = addon
+        ? defaultAddonFeatures(p).map((b) => b.text).slice(0, 3)
+        : defaultFeatures(p.code, num(p.limits?.creditsPerWeek))
+      const { option } = resolvePlanBillingOption(p, 'monthly')
+      const effectivePriceCents =
+        option.priceCents > 0 ? monthlyEquivalentCents(option) : p.priceCents
+      return {
+        code: p.code,
+        name: p.name,
+        priceCents: effectivePriceCents,
+        credits: credits && credits > 0 ? credits : null,
+        features: benefits.length ? benefits : fallback,
+        isFeatured: p.isFeatured === true,
+        isAddon: addon,
+        ctaLabel: p.ctaLabel ?? null,
+      }
+    })
     return plans.length ? plans : null
   } catch {
     return null

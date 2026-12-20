@@ -729,7 +729,11 @@ export default function ModelAccessRequestPage() {
                         </div>
                         <p className="m-0 text-[12.5px] leading-[1.5] text-[var(--body)]">
                           Skip manual approval by subscribing to a plan that includes{' '}
-                          <code>{model.code}</code> automatically:
+                          <code>{model.code}</code> automatically
+                          {eligiblePublicPlans.some((ep) => ep.planKind === 'addon')
+                            ? ' — add-ons work standalone (no paid base plan required) or stacked with any base plan'
+                            : ''}
+                          :
                         </p>
                       </div>
                     </div>
@@ -746,9 +750,11 @@ export default function ModelAccessRequestPage() {
                               Add-on
                             </span>
                           )}
-                          <span className="font-mono text-[11.5px] text-[var(--mute)]">
-                            {formatPrice(ep.priceCents)}/mo
-                          </span>
+                          {ep.priceCents > 0 && (
+                            <span className="font-mono text-[11.5px] text-[var(--mute)]">
+                              {formatPrice(ep.priceCents)}/mo
+                            </span>
+                          )}
                           <ArrowRight size={12} className="text-emerald-400" aria-hidden />
                         </Link>
                       ))}

@@ -131,12 +131,17 @@ export default function HomePage({ data }: { data: HomeData }) {
   const rows = boardRows(models)
   const ringNames = models.slice(0, 9).map((m) => m.name)
   const paid = plans.filter((p) => p.priceCents > 0)
+  const paidBase = paid.filter((p) => !p.isAddon)
   const featured =
     paid.find((p) => p.isFeatured)?.code ??
-    paid.find((p) => p.code === 'pro')?.code ??
-    paid[1]?.code ??
+    paidBase.find((p) => p.code === 'pro')?.code ??
+    paidBase[1]?.code ??
+    paidBase[0]?.code ??
     paid[0]?.code
   const cheapestPaid = paid.length ? Math.min(...paid.map((p) => p.priceCents)) : null
+  const hasAddonPlans = plans.some((p) => p.isAddon)
+  const tierCols =
+    plans.length <= 5 ? Math.max(1, plans.length) : plans.length === 6 ? 3 : plans.length <= 8 ? 4 : 5
 
   return (
     <div className="rh" ref={root}>
@@ -431,17 +436,33 @@ export default function HomePage({ data }: { data: HomeData }) {
           <div className="sec-head center rv">
             <span className="label"><Glyph />Pricing</span>
             <h2 className="d-lg">Pay for tokens, <em className="s">not</em> seats.</h2>
-            <p className="lead">Plan credits renew each month. Top-up credits never expire and are used after your plan credits. Pay by card, or by QR with Bakong KHQR in Cambodia.</p>
+            <p className="lead">
+              Plan credits renew each month. Top-up credits never expire and are used after your plan credits. Pay by card, or by QR with Bakong KHQR in Cambodia.
+              {hasAddonPlans
+                ? ' Need only an add-on pack? Buy it standalone with no paid base plan required, or stack it alongside any base plan.'
+                : ''}
+            </p>
           </div>
-          <div className="tiers" style={{ ['--n' as string]: plans.length }}>
+          <div className="tiers" style={{ ['--n' as string]: tierCols }}>
             {plans.map((p) => (
               <div className={`tier${p.code === featured ? ' feat' : ''} rv`} key={p.code}>
-                <h3 className="t-md">{p.name}</h3>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <h3 className="t-md">{p.name}</h3>
+                  {p.isAddon && <span className="tag g">Add-on</span>}
+                </div>
                 <div className="hprice">{priceLabel(p.priceCents)} <small>{p.priceCents === 0 ? 'forever' : '/ month'}</small></div>
-                <p className="desc">{p.credits ? `${fmt(p.credits)} credits a month.` : 'Bring your own keys.'}</p>
+                <p className="desc">
+                  {p.isAddon
+                    ? p.credits
+                      ? `${fmt(p.credits)} dedicated credits / month. Standalone or stackable.`
+                      : 'Standalone or stackable with any base plan.'
+                    : p.credits
+                      ? `${fmt(p.credits)} credits a month.`
+                      : 'Bring your own keys.'}
+                </p>
                 <ul>{p.features.map((f) => <li key={f}><Glyph className="glyph" />{f}</li>)}</ul>
-                <Link className={`hbtn ${p.code === featured ? 'hbtn-primary' : 'hbtn-white'}`} href={p.priceCents === 0 ? '/download' : '/plans'}>
-                  {p.ctaLabel?.trim() || (p.priceCents === 0 ? 'Install free' : `Choose ${p.name}`)}
+                <Link className={`hbtn ${p.code === featured ? 'hbtn-primary' : 'hbtn-white'}`} href={p.priceCents === 0 && !p.isAddon ? '/download' : '/plans'}>
+                  {p.ctaLabel?.trim() || (p.priceCents === 0 && !p.isAddon ? 'Install free' : p.isAddon ? `Get ${p.name}` : `Choose ${p.name}`)}
                 </Link>
               </div>
             ))}

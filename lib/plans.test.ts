@@ -1,5 +1,7 @@
 import {
   BASE_SLOT_KEY,
+  applyActivatedPlanCode,
+  defaultAddonFeatures,
   enabledIntervalsForPlans,
   fetchEligiblePlans,
   intervalSavingsPercent,
@@ -9,6 +11,7 @@ import {
   normalizePlan,
   planPromo,
   planSlotKey,
+  planVisibleHostedModels,
   previousTier,
   purchasablePlans,
   purchasableTeamTiers,
@@ -361,5 +364,129 @@ describe('stackable add-on plans & slot helpers', () => {
     ]
     expect(previousTier(plans[2], plans)).toBeNull()
     expect(previousTier(plans[3], plans)?.code).toBe('pro')
+  })
+
+  it('synthesizes standalone/stackable fallback bullets for add-on plans without custom benefits', () => {
+    const uncensored = plan({
+      code: 'uncensored_pack',
+      name: 'Uncensored Pack',
+      tier: 10,
+      planKind: 'addon',
+      priceCents: 500,
+      limits: {
+        creditsPerPeriod: 20_000,
+        features: { api_access: { enabled: true } },
+      },
+      restrictedModels: [
+        { id: 'uncensored-70b', name: 'Uncensored 70B', riskLevel: 'uncensored', requiresPolicyAcceptance: false },
+        { id: 'uncensored-8b', name: 'Uncensored 8B', riskLevel: 'uncensored', requiresPolicyAcceptance: false },
+      ],
+    })
+
+    const bullets = defaultAddonFeatures(uncensored)
+    expect(bullets.map((b) => b.text)).toEqual([
+      '20,000 dedicated credits / 30 days',
+      'Buy standalone (no paid base plan required) or stack with any base plan',
+      'Includes Uncensored 70B, Uncensored 8B — no manual approval request needed',
+      'API access included',
+    ])
+    expect(bullets.every((b) => b.included)).toBe(true)
+
+    // When a restricted model requires policy acceptance, mention it accurately.
+    const policyGatedAddon = plan({
+      code: 'uncensored_policy',
+      name: 'Uncensored Policy Pack',
+      tier: 10,
+      planKind: 'addon',
+      priceCents: 500,
+      restrictedModels: [
+        { id: 'uncensored-70b', name: 'Uncensored 70B', requiresPolicyAcceptance: true },
+      ],
+    })
+    expect(defaultAddonFeatures(policyGatedAddon).map((b) => b.text)).toContain(
+      'Includes Uncensored 70B — no manual approval (one-time policy acceptance applies)',
+    )
+
+    // Non-addon plans return empty so base fallbacks remain untouched.
+    expect(defaultAddonFeatures(plan({ code: 'pro', tier: 2, planKind: 'base' }))).toEqual([])
+  })
+
+  it('allows displayDiscountPercent promo on tier-0 Add-on plans while keeping Free base unpromoed', () => {
+    const tierZeroAddon = plan({
+      code: 'uncensored_pack',
+      tier: 0,
+      planKind: 'addon',
+      priceCents: 500,
+      displayDiscountPercent: 50,
+    })
+    const freeBase = plan({
+      code: 'free',
+      tier: 0,
+      planKind: 'base',
+      priceCents: 0,
+      displayDiscountPercent: 50,
+    })
+    expect(planPromo(tierZeroAddon, 'monthly')?.percent).toBe(50)
+    expect(planPromo(freeBase, 'monthly')).toBeNull()
+  })
+
+  it('replaces only same-slot codes in applyActivatedPlanCode while keeping other slots intact', () => {
+    const catalog = [
+      plan({ code: 'free', tier: 0, planKind: 'base', priceCents: 0 }),
+      plan({ code: 'pro', tier: 2, planKind: 'base' }),
+      plan({ code: 'max', tier: 4, planKind: 'base' }),
+      plan({ code: 'uncensored_lite', tier: 10, planKind: 'addon', stackGroup: 'uncensored' }),
+      plan({ code: 'uncensored_pro', tier: 11, planKind: 'addon', stackGroup: 'uncensored' }),
+      plan({ code: 'vision_pack', tier: 12, planKind: 'addon', stackGroup: null }),
+    ]
+
+    // Upgrading Base (pro -> max) evicts pro but keeps active add-ons untouched.
+    const afterBaseUpgrade = applyActivatedPlanCode(
+      new Set(['pro', 'uncensored_lite', 'vision_pack']),
+      'max',
+      catalog,
+    )
+    expect([...afterBaseUpgrade].sort()).toEqual(['max', 'uncensored_lite', 'vision_pack'])
+
+    // Buying a standalone Add-on while on Free preserves both without replacing Free.
+    const afterStandaloneAddon = applyActivatedPlanCode(
+      new Set(['free']),
+      'vision_pack',
+      catalog,
+    )
+    expect([...afterStandaloneAddon].sort()).toEqual(['free', 'vision_pack'])
+
+    // Upgrading an Add-on within the same stackGroup replaces only its group peer.
+    const afterGroupSwap = applyActivatedPlanCode(
+      new Set(['pro', 'uncensored_lite', 'vision_pack']),
+      'uncensored_pro',
+      catalog,
+    )
+    expect([...afterGroupSwap].sort()).toEqual(['pro', 'uncensored_pro', 'vision_pack'])
+  })
+
+  it('unions normal hosted models and public restricted models per plan without duplicates', () => {
+    const uncensored = plan({
+      code: 'uncensored_pack',
+      planKind: 'addon',
+      restrictedModels: [
+        { id: 'uncensored-70b', name: 'Uncensored 70B' },
+        { id: 'shared-model', name: 'Shared Model' },
+      ],
+    })
+    const combined = planVisibleHostedModels(uncensored, {
+      uncensored_pack: [{ id: 'shared-model', name: 'Shared Model' }],
+    })
+    expect(combined).toEqual([
+      { id: 'shared-model', name: 'Shared Model', restricted: false },
+      { id: 'uncensored-70b', name: 'Uncensored 70B', restricted: true },
+    ])
+
+    // Works even when GET /plans/models has not loaded yet (restrictedModels still surface).
+    const onlyRestricted = planVisibleHostedModels(uncensored, null)
+    expect(onlyRestricted).toEqual([
+      { id: 'uncensored-70b', name: 'Uncensored 70B', restricted: true },
+      { id: 'shared-model', name: 'Shared Model', restricted: true },
+    ])
   })
 })

@@ -7,6 +7,8 @@ import { apiUrl } from '@/lib/config'
 import {
   BILLING_INTERVAL_META,
   Plan,
+  applyActivatedPlanCode,
+  defaultAddonFeatures,
   enabledIntervalsForPlans,
   fetchEligiblePlans,
   formatPrice,
@@ -19,6 +21,7 @@ import {
   planBenefits,
   planPromo,
   planTier,
+  planVisibleHostedModels,
   previousTier,
   purchasableTeamTiers,
   resolvePlanBillingOption,
@@ -185,6 +188,10 @@ const COMPARE: { group: string; rows: CompareRow[] }[] = [
   {
     group: 'Usage',
     rows: [
+      {
+        label: 'Plan type',
+        cell: (p) => (isAddonPlan(p) ? 'Add-on (standalone or stackable)' : 'Base plan'),
+      },
       { label: 'Hosted credits a month', cell: (p) => creditsLabel(limitsOf(p).creditsPerPeriod) ?? false },
       { label: 'Weekly budget', cell: (p) => creditsLabel(limitsOf(p).creditsPerWeek) ?? false },
       {
@@ -205,23 +212,24 @@ const COMPARE: { group: string; rows: CompareRow[] }[] = [
     rows: [
       {
         label: 'Rayu-hosted models',
-        // The allowed-model list is the source of truth once loaded; a credit
-        // allowance is only a proxy, and a plan can hold credits without being
-        // allowed any model. Falls back to credits when the catalog is missing,
-        // because the row below (which carries the counts) is hidden then.
-        cell: (p, { planModels }) => planModels
-          ? (planModels[p.code]?.length ?? 0) > 0
-          : creditsLabel(limitsOf(p).creditsPerPeriod) !== null,
+        // The allowed-model list (standard + public restricted models) is the source
+        // of truth once loaded; falls back to restricted models or credits when the
+        // catalog endpoint is unavailable.
+        cell: (p, { planModels }) => {
+          const models = planVisibleHostedModels(p, planModels)
+          if (planModels || models.length > 0) return models.length > 0
+          return creditsLabel(limitsOf(p).creditsPerPeriod) !== null
+        },
       },
       {
         label: 'Hosted models',
         href: '/models',
         requires: 'planModels',
         rowClass: styles.modelsRow,
-        // Names, not a count: which models a plan may use is the question this
-        // row answers. Plans allowed no models get the em dash.
+        // Names, not a count: includes standard models plus public requestable
+        // restricted models granted directly by the plan (e.g. uncensored add-ons).
         cell: (p, { planModels }) => {
-          const list = planModels?.[p.code] ?? []
+          const list = planVisibleHostedModels(p, planModels)
           if (!list.length) return false
           return (
             <ul className={styles.modelList}>
@@ -266,6 +274,7 @@ function CompareTable({
   billingInterval: BillingInterval
 }) {
   const ctx: CompareCtx = { planModels }
+  const hasAddons = plans.some(isAddonPlan)
   return (
     <section className={styles.group} aria-labelledby="compare-heading">
       <div className="sec-head rv">
@@ -287,7 +296,10 @@ function CompareTable({
                     : p.priceCents
                 return (
                   <th key={p.code} scope="col" className={p.code === featuredCode ? styles.featCol : undefined}>
-                    <span className={styles.colName}>{p.name}</span>
+                    <span className={styles.colName}>
+                      {p.name}
+                      {isAddonPlan(p) ? ' (Add-on)' : ''}
+                    </span>
                     <span className={styles.colPrice}>{colCents === 0 ? '$0' : `${formatPrice(colCents)}/mo`}</span>
                   </th>
                 )
@@ -296,7 +308,12 @@ function CompareTable({
           </thead>
           {COMPARE.map((g) => {
             // Rows whose data is still missing (e.g. the model catalog) are hidden entirely.
-            const rows = g.rows.filter((r) => !r.requires || ctx[r.requires])
+            // Only show the "Plan type" row when at least one Add-on plan is published.
+            const rows = g.rows.filter(
+              (r) =>
+                (!r.requires || ctx[r.requires]) &&
+                (r.label !== 'Plan type' || hasAddons),
+            )
             return (
               <tbody key={g.group}>
                 <tr className={styles.groupRow}><th scope="rowgroup" colSpan={plans.length + 1}>{g.group}</th></tr>
@@ -369,7 +386,7 @@ function planCta(plan: Plan, activePlanCodes?: ReadonlySet<string> | null) {
       ctaLabel = customLabel ?? 'Get started'
       ctaHref = customUrl
     } else {
-      ctaLabel = customLabel ?? (isAddonPlan(plan) ? 'Add to account' : 'Get started')
+      ctaLabel = customLabel ?? (isAddonPlan(plan) ? 'Get add-on' : 'Get started')
       openCheckout = true
     }
   }
@@ -387,8 +404,16 @@ function planCta(plan: Plan, activePlanCodes?: ReadonlySet<string> | null) {
  */
 function planCopy(plan: Plan) {
   const apiFeatures = planBenefits(plan)
-  const features = apiFeatures.length ? apiFeatures : (PLAN_FEATURES[plan.code] ?? [])
-  const desc = plan.description?.trim() ? plan.description : (PLAN_DESCRIPTIONS[plan.code] ?? '')
+  const features = apiFeatures.length
+    ? apiFeatures
+    : isAddonPlan(plan)
+      ? defaultAddonFeatures(plan)
+      : (PLAN_FEATURES[plan.code] ?? [])
+  const desc = plan.description?.trim()
+    ? plan.description
+    : isAddonPlan(plan)
+      ? 'Buy on its own (no paid base plan needed) or stack with any base plan.'
+      : (PLAN_DESCRIPTIONS[plan.code] ?? '')
   return { features, desc }
 }
 
@@ -711,14 +736,16 @@ function PricingCard({
           </p>
         )}
 
-        {isAddon && credits && (
+        {isAddon && (
           <p
             className={cn(
               'mt-1 font-mono text-xs',
               featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
             )}
           >
-            {credits} dedicated credits / 30 days
+            {credits
+              ? `${credits} dedicated credits / 30 days · Standalone or stackable`
+              : 'Standalone or stackable with any base plan'}
           </p>
         )}
 
@@ -1069,6 +1096,14 @@ export default function PlansPage() {
     [plans],
   )
 
+  // Personal pricing grid displays both Base plans and published Add-on plans
+  // together so visitors who want ONLY an Add-on (e.g. uncensored models) OR a
+  // Base + Add-on combination see every option immediately in the main grid.
+  const personalGridPlans = useMemo(
+    () => [...gridPlans, ...addonPlans],
+    [gridPlans, addonPlans],
+  )
+
   const contactSalesPlans = useMemo(
     () =>
       sortLadder(
@@ -1101,23 +1136,28 @@ export default function PlansPage() {
     return paid.find((p) => p.code === FEATURED_CODE)?.code ?? paid[1]?.code ?? paid[0]?.code ?? null
   }, [gridPlans])
 
-  // Headline promo banner: only shown when at least one public personal plan has a display discount.
+  // Headline promo banner: only shown when at least one public personal plan (Base or Add-on) has a display discount.
   const maxHeadlineDiscount = useMemo(() => {
     let max = 0
-    for (const p of gridPlans) {
+    for (const p of personalGridPlans) {
       const promo = planPromo(p, 'monthly')
       if (promo && promo.percent > max) max = promo.percent
     }
     return max
-  }, [gridPlans])
+  }, [personalGridPlans])
 
   // Keep the active tab's effective billing interval valid even when Personal and
   // Teams expose different sets of enabled billing cycles (e.g. Teams monthly-only).
   const activeTabInterval: BillingInterval = useMemo(() => {
-    const tabPlans = showTeams ? teamTiers : [...gridPlans, ...addonPlans]
+    const tabPlans = showTeams ? teamTiers : personalGridPlans
     const available = enabledIntervalsForPlans(tabPlans)
     return available.includes(billingInterval) ? billingInterval : available[0]
-  }, [showTeams, teamTiers, gridPlans, addonPlans, billingInterval])
+  }, [showTeams, teamTiers, personalGridPlans, billingInterval])
+
+  const privateTabInterval: BillingInterval = useMemo(() => {
+    const available = enabledIntervalsForPlans(privatePlans)
+    return available.includes(billingInterval) ? billingInterval : available[0]
+  }, [privatePlans, billingInterval])
 
   const header = (
     <header className={`${styles.head} rv`}>
@@ -1214,18 +1254,21 @@ export default function PlansPage() {
         <div className="rounded-2xl border border-[var(--hairline)] bg-gradient-to-b from-[var(--canvas-soft)] to-[var(--strong)] p-3 sm:p-4">
           <div className="flex flex-wrap justify-center gap-4">
             {!showTeams
-              ? gridPlans.map((plan, index) => (
-                  <PricingCard
-                    key={plan.code}
-                    plan={plan}
-                    index={index}
-                    billingInterval={activeTabInterval}
-                    featured={plan.code === featuredCode}
-                    onCheckout={setCheckoutPlan}
-                    activePlanCodes={activePlanCodes}
-                    previous={previousTier(plan, plans)}
-                  />
-                ))
+              ? personalGridPlans.map((plan, index) => {
+                  const isAddon = isAddonPlan(plan)
+                  return (
+                    <PricingCard
+                      key={plan.code}
+                      plan={plan}
+                      index={index}
+                      billingInterval={activeTabInterval}
+                      featured={isAddon ? plan.isFeatured : plan.code === featuredCode}
+                      onCheckout={setCheckoutPlan}
+                      activePlanCodes={activePlanCodes}
+                      previous={isAddon ? null : previousTier(plan, plans)}
+                    />
+                  )
+                })
               : teamTiers.map((plan, index) => (
                   <PricingCard
                     key={plan.code}
@@ -1240,6 +1283,12 @@ export default function PlansPage() {
                 ))}
           </div>
         </div>
+        {!showTeams && addonPlans.length > 0 && (
+          <p className="mt-3 text-center text-xs leading-5 text-[var(--muted)]">
+            <strong className="font-semibold text-[var(--ink)]">Mix or buy solo:</strong>{' '}
+            Buy any Add-on plan on its own with no paid base plan required, or combine a Base plan and Add-on(s) — each keeps its own dedicated monthly credit pool.
+          </p>
+        )}
         {activeTabInterval !== 'monthly' && (
           <p className="mt-3 text-center text-xs leading-5 text-[var(--muted)]">
             Multi-month plans lock in your discounted rate for the full term while refreshing your credit allowance every 30 days.
@@ -1258,38 +1307,6 @@ export default function PlansPage() {
         )}
       </section>
 
-      {/* Stackable Add-on Packs — hidden automatically when addonPlansEnabled is OFF */}
-      {!showTeams && addonPlans.length > 0 && (
-        <section className={styles.group} aria-labelledby="addon-plans-heading">
-          <div className="sec-head rv">
-            <span className="label"><Glyph kind="dots" />Add-ons</span>
-            <h2 id="addon-plans-heading" className="d-lg">
-              Stackable <em className="s">add-on</em> packs.
-            </h2>
-            <p className="lead mt-3">
-              Add alongside any base plan (including Free) without replacing it. Each add-on
-              carries its own dedicated monthly credit pool and model access.
-            </p>
-          </div>
-          <div className="rounded-2xl border border-[var(--hairline)] bg-gradient-to-b from-[var(--canvas-soft)] to-[var(--strong)] p-3 sm:p-4">
-            <div className="flex flex-wrap justify-center gap-4">
-              {addonPlans.map((plan, index) => (
-                <PricingCard
-                  key={plan.code}
-                  plan={plan}
-                  index={index}
-                  billingInterval={activeTabInterval}
-                  featured={plan.isFeatured}
-                  onCheckout={setCheckoutPlan}
-                  activePlanCodes={activePlanCodes}
-                  previous={null}
-                />
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
-
       {/* Assigned Private / Custom Plans for the signed-in account */}
       {privatePlans.length > 0 && (
         <section className={styles.group} aria-labelledby="custom-plans-heading">
@@ -1300,7 +1317,7 @@ export default function PlansPage() {
           <div className="mb-4 flex justify-center">
             <BillingIntervalSwitcher
               plans={privatePlans}
-              value={billingInterval}
+              value={privateTabInterval}
               onChange={setBillingInterval}
               variant="public"
             />
@@ -1312,7 +1329,7 @@ export default function PlansPage() {
                   key={plan.code}
                   plan={plan}
                   index={index}
-                  billingInterval={billingInterval}
+                  billingInterval={privateTabInterval}
                   featured={plan.isFeatured}
                   onCheckout={plan.isTeamPlan ? undefined : setCheckoutPlan}
                   activePlanCodes={activePlanCodes}
@@ -1326,9 +1343,9 @@ export default function PlansPage() {
         </section>
       )}
 
-      {!showTeams && gridPlans.length > 1 && (
+      {!showTeams && personalGridPlans.length > 1 && (
         <CompareTable
-          plans={gridPlans}
+          plans={personalGridPlans}
           featuredCode={featuredCode ?? ''}
           planModels={planModels}
           billingInterval={activeTabInterval}
@@ -1365,10 +1382,28 @@ export default function PlansPage() {
           and a Telegram support line while the QR is showing. */}
       {checkoutPlan && (
         <PlanCheckoutModal
+          key={checkoutPlan.code}
           plan={checkoutPlan}
-          initialInterval={billingInterval}
+          initialInterval={isPrivatePlan(checkoutPlan) ? privateTabInterval : activeTabInterval}
           onClose={() => setCheckoutPlan(null)}
           initialPromo={initialPromo}
+          companionPlans={
+            isAddonPlan(checkoutPlan)
+              ? gridPlans.filter((p) => p.availability === 'active' && planTier(p) > 0 && !activePlanCodes.has(p.code))
+              : addonPlans.filter((p) => p.availability === 'active' && !activePlanCodes.has(p.code))
+          }
+          onSelectPlan={(nextPlan) => setCheckoutPlan(nextPlan)}
+          onActivated={(activatedCode) => {
+            setActivePlanCodes((prev) => applyActivatedPlanCode(prev, activatedCode, plans))
+            if (token) {
+              billingApi
+                .overview(token)
+                .then((o) => setActivePlanCodes(activePlanCodesOf(o)))
+                .catch(() => {
+                  /* keep optimistic slot-aware state on transient network error */
+                })
+            }
+          }}
         />
       )}
 

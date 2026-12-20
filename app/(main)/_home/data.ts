@@ -26,6 +26,7 @@ export interface HomePlan {
   credits: number | null
   features: string[]
   isFeatured?: boolean
+  isAddon?: boolean
   ctaLabel?: string | null
 }
 

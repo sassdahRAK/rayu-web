@@ -371,8 +371,21 @@ export default function DashboardOverviewPage() {
 
   const premium = isPremiumPlan(planCode)
   const activeAddons = activeAddonSubscriptionsOf(overview)
+  const hasActiveAddons = activeAddons.length > 0
+  const addonOnly = !premium && hasActiveAddons
+  const hasBaseMonthlyCredits = creditsPerPeriod != null && creditsPerPeriod > 0
   const addonLiveMap = new Map(
     (usage?.addonPools ?? []).map((p) => [p.subscriptionId, p]),
+  )
+  const addonTotals = activeAddons.reduce(
+    (acc, addon) => {
+      const live = addonLiveMap.get(addon.id)
+      acc.allocated += live?.creditsPerPeriod ?? addon.credits.allocated
+      acc.used += live?.usedCredits ?? addon.credits.used
+      acc.remaining += live?.remainingCredits ?? addon.credits.remaining
+      return acc
+    },
+    { allocated: 0, used: 0, remaining: 0 },
   )
   const usedPct = creditsPerPeriod && creditsPerPeriod > 0 ? Math.min(100, (usedCredits / creditsPerPeriod) * 100) : 0
   const meterColor = usedPct >= 90 ? 'var(--danger)' : usedPct >= 75 ? 'var(--warn)' : 'var(--primary)'
@@ -554,20 +567,30 @@ export default function DashboardOverviewPage() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2 className="font-display text-[18px] font-semibold tracking-[-0.015em] text-[var(--ink-strong)]">
-                  {planName}
+                  {addonOnly
+                    ? activeAddons.length === 1
+                      ? activeAddons[0].planName
+                      : `${activeAddons.length} Active Add-ons`
+                    : planName}
                 </h2>
-                <Pill tone={premium ? 'positive' : 'default'} dot>
-                  {premium ? 'Paid plan' : 'Free plan'}
+                <Pill tone={premium || hasActiveAddons ? 'positive' : 'default'} dot>
+                  {premium
+                    ? 'Paid plan'
+                    : hasActiveAddons
+                      ? 'Standalone add-on'
+                      : 'Free plan'}
                 </Pill>
               </div>
               <p className="mt-1.5 text-[12.5px] leading-[1.5] text-[var(--mute)]">
-                {periodEnd
-                  ? `Current period ends ${fmtDate(periodEnd)}${
-                      period ? `, ${period.daysLeft} day${period.daysLeft === 1 ? '' : 's'} left` : ''
-                    }`
-                  : premium
-                    ? 'Active paid plan with monthly credits.'
-                    : 'Free community plan. Add pay as you go credits or explore paid plans.'}
+                {addonOnly
+                  ? 'Running on standalone add-on subscription(s) with no paid base plan required. You can also add a base plan any time for standard models.'
+                  : periodEnd
+                    ? `Current period ends ${fmtDate(periodEnd)}${
+                        period ? `, ${period.daysLeft} day${period.daysLeft === 1 ? '' : 's'} left` : ''
+                      }`
+                    : premium
+                      ? 'Active paid plan with monthly credits.'
+                      : 'Free community plan. Add pay as you go credits or explore paid plans.'}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -577,17 +600,17 @@ export default function DashboardOverviewPage() {
                 </Link>
               )}
               <Link href="/dashboard/plan" className={PRIMARY_ACTION}>
-                {premium ? 'Manage plan' : 'Upgrade'}
+                {premium || hasActiveAddons ? 'Manage plans' : 'Upgrade'}
                 <ArrowRight size={14} aria-hidden />
               </Link>
             </div>
           </div>
 
-          {creditsPerPeriod != null && (
+          {creditsPerPeriod != null && (!addonOnly || hasBaseMonthlyCredits) && (
             <div className="mt-5 space-y-2 border-t border-[var(--hairline)] pt-5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
-                  Monthly credits this period
+                  {hasActiveAddons ? 'Base monthly credits this period' : 'Monthly credits this period'}
                 </span>
                 <span className="font-mono text-[12px] font-semibold tabular-nums text-[var(--ink-strong)]">
                   {usedCredits.toLocaleString()} / {creditsPerPeriod.toLocaleString()} cr (
@@ -732,24 +755,38 @@ export default function DashboardOverviewPage() {
       {dataReady && (
         <StatRow>
           <Stat
-            label="Credits remaining"
-            value={remainingCredits != null ? remainingCredits.toLocaleString() : 'None'}
+            label={addonOnly && !hasBaseMonthlyCredits ? 'Add-on credits remaining' : 'Credits remaining'}
+            value={
+              addonOnly && !hasBaseMonthlyCredits
+                ? addonTotals.remaining.toLocaleString()
+                : remainingCredits != null
+                  ? remainingCredits.toLocaleString()
+                  : 'None'
+            }
             hint={
-              creditsPerPeriod != null
-                ? `of ${creditsPerPeriod.toLocaleString()} monthly credits${
-                    resetLabel ? `, resets in ${resetLabel}` : ''
-                  }`
-                : 'No monthly credits on this plan'
+              addonOnly && !hasBaseMonthlyCredits
+                ? `of ${addonTotals.allocated.toLocaleString()} monthly add-on credits`
+                : creditsPerPeriod != null
+                  ? `of ${creditsPerPeriod.toLocaleString()} monthly credits${
+                      hasActiveAddons ? ` (+${addonTotals.remaining.toLocaleString()} add-on left)` : ''
+                    }${resetLabel ? `, resets in ${resetLabel}` : ''}`
+                  : 'No monthly credits on this plan'
             }
             tone="positive"
           />
           <Stat
             label="Used this period"
-            value={usedCredits.toLocaleString()}
+            value={
+              addonOnly && !hasBaseMonthlyCredits
+                ? addonTotals.used.toLocaleString()
+                : usedCredits.toLocaleString()
+            }
             hint={
-              tokensPerCredit > 0
-                ? `About ${compact(usedTokens)} tokens used`
-                : 'Credits used this period'
+              addonOnly && !hasBaseMonthlyCredits
+                ? 'Credits used across active add-ons'
+                : tokensPerCredit > 0
+                  ? `About ${compact(usedTokens)} tokens used`
+                  : 'Credits used this period'
             }
           />
           <Stat
@@ -757,7 +794,7 @@ export default function DashboardOverviewPage() {
             value={topupBalance.toLocaleString()}
             hint="Credits, never expire"
           />
-          {cappedTurns ? (
+          {cappedTurns && !addonOnly ? (
             <Stat
               label="Turns left today"
               value={(turnsRemaining ?? 0).toLocaleString()}

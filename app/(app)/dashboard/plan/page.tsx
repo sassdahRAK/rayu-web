@@ -723,7 +723,9 @@ export default function PlanPage() {
                         ? me.effectivePlan.currentPeriodEnd
                         : me.plan.currentPeriodEnd)!,
                     ).toLocaleDateString()}`
-                  : 'No active paid period'}
+                  : activeAddons.length > 0
+                    ? 'Base plan: Free · Active standalone add-on subscription(s) below'
+                    : 'No active paid period'}
               </div>
               {me.effectivePlan?.viaTeam && me.plan.code === 'free' && (
                 <div className="mt-0.5 hidden text-[12px] leading-[1.5] text-[var(--mute)] sm:block">
@@ -764,69 +766,76 @@ export default function PlanPage() {
       )}
 
       {/* Success state */}
-      {pollStatus?.status === 'paid' && (
-        <Surface className="p-4 text-center sm:p-5">
-          <div className={CARD_TITLE}>Payment confirmed</div>
-          <p className="mt-2 text-[13px] leading-[1.5] text-[var(--body)]">
-            {pollStatus.activated === false ? (
-              <>
-                Payment received, but activation is pending reconciliation (a newer subscription may
-                already be active). Contact support if you need a refund or manual review.
-              </>
-            ) : pollStatus.planCode ? (
-              <>
-                Your <strong className="text-[var(--ink-strong)]">{pollStatus.planCode}</strong> plan
-                is active.
-              </>
-            ) : (
-              <>Your subscription is active.</>
-            )}
-          </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-            <Link href="/plans" className={linkButtonClass}>
-              Go to dashboard
-            </Link>
-            {/* Hidden until the settled payload carries an invoice id. Kept as the
-                fallback while the document below is loading or could not be fetched;
-                once it renders, the document carries the same download action. */}
-            {pollStatus.invoiceId != null && !invoiceDetail && (
-              <Button
-                variant="outline"
-                onClick={() => void downloadReceipt()}
-                disabled={receiptBusy}
-                aria-label="Download receipt"
-              >
-                <Download size={15} aria-hidden="true" />
-                <span className="hidden sm:inline">
-                  {receiptBusy ? 'Preparing…' : 'Download receipt'}
-                </span>
-              </Button>
-            )}
-          </div>
-
-          {pollStatus.invoiceId != null && (
-            <div className="mt-8 text-left">
-              {invoiceLoading && (
-                <p className="text-[13px] leading-[1.5] text-[var(--mute)]">
-                  Loading your receipt…
-                </p>
+      {pollStatus?.status === 'paid' && (() => {
+        const activatedPlanRow = pollStatus.planCode
+          ? plans.find((p) => p.code === pollStatus.planCode) ?? null
+          : null
+        const activatedLabel = activatedPlanRow?.name ?? pollStatus.planCode
+        const activatedKind = activatedPlanRow && isAddonPlan(activatedPlanRow) ? 'add-on' : 'plan'
+        return (
+          <Surface className="p-4 text-center sm:p-5">
+            <div className={CARD_TITLE}>Payment confirmed</div>
+            <p className="mt-2 text-[13px] leading-[1.5] text-[var(--body)]">
+              {pollStatus.activated === false ? (
+                <>
+                  Payment received, but activation is pending reconciliation (a newer subscription may
+                  already be active). Contact support if you need a refund or manual review.
+                </>
+              ) : activatedLabel ? (
+                <>
+                  Your <strong className="text-[var(--ink-strong)]">{activatedLabel}</strong>{' '}
+                  {activatedKind} is active.
+                </>
+              ) : (
+                <>Your subscription is active.</>
               )}
-              {invoiceError && (
-                <p className="text-[13px] leading-[1.5] text-[var(--danger)]">
-                  Could not load the receipt ({invoiceError}). You can still download the PDF.
-                </p>
-              )}
-              {invoiceDetail && (
-                <InvoiceDocument
-                  detail={invoiceDetail}
-                  onDownload={() => void downloadReceipt()}
-                  downloadBusy={receiptBusy}
-                />
+            </p>
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+              <Link href="/dashboard" className={linkButtonClass}>
+                Go to dashboard
+              </Link>
+              {/* Hidden until the settled payload carries an invoice id. Kept as the
+                  fallback while the document below is loading or could not be fetched;
+                  once it renders, the document carries the same download action. */}
+              {pollStatus.invoiceId != null && !invoiceDetail && (
+                <Button
+                  variant="outline"
+                  onClick={() => void downloadReceipt()}
+                  disabled={receiptBusy}
+                  aria-label="Download receipt"
+                >
+                  <Download size={15} aria-hidden="true" />
+                  <span className="hidden sm:inline">
+                    {receiptBusy ? 'Preparing…' : 'Download receipt'}
+                  </span>
+                </Button>
               )}
             </div>
-          )}
-        </Surface>
-      )}
+
+            {pollStatus.invoiceId != null && (
+              <div className="mt-8 text-left">
+                {invoiceLoading && (
+                  <p className="text-[13px] leading-[1.5] text-[var(--mute)]">
+                    Loading your receipt…
+                  </p>
+                )}
+                {invoiceError && (
+                  <p className="text-[13px] leading-[1.5] text-[var(--danger)]">
+                    Could not load the receipt ({invoiceError}). You can still download the PDF.
+                  </p>
+                )}
+                {invoiceDetail && (
+                  <InvoiceDocument
+                    detail={invoiceDetail}
+                    onDownload={() => void downloadReceipt()}
+                    downloadBusy={receiptBusy}
+                  />
+                )}
+              </div>
+            )}
+          </Surface>
+        )
+      })()}
 
       {/* Failed state */}
       {pollStatus && !['pending', 'paid'].includes(pollStatus.status) && (
@@ -868,16 +877,16 @@ export default function PlanPage() {
         </div>
       )}
 
-      {/* Stacking notice for a new Add-on slot (does NOT replace Base). */}
+      {/* Stacking / standalone notice for a new Add-on slot (does NOT replace Base). */}
       {!khqr && !pollStatus && !!selectedPlan && slotCtx.isStackingNewAddon && (
         <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-[13px] sm:p-5">
           <p className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--primary-text)]">
-            Stackable Add-on
+            {slotCtx.activeBaseSub ? 'Stackable Add-on' : 'Standalone Add-on'}
           </p>
           <p className="mt-1 leading-[1.5] text-[var(--body)]">
             {slotCtx.activeBaseSub
               ? `${selectedPlanName} adds alongside your active ${slotCtx.activeBaseSub.planName} plan without replacing it. It comes with its own dedicated monthly credit pool.`
-              : `${selectedPlanName} runs independently with its own dedicated monthly credit pool without replacing your base plan.`}
+              : `${selectedPlanName} works on its own — no paid base plan required. It comes with its own dedicated monthly credit pool, and you can also add a base plan any time without replacing it.`}
           </p>
         </div>
       )}
@@ -982,7 +991,7 @@ export default function PlanPage() {
                 )}
                 {addonPlans.length > 0 && (
                   <div className="mt-5">
-                    <div className={`mb-2 ${OVERLINE}`}>Stackable add-ons</div>
+                    <div className={`mb-2 ${OVERLINE}`}>Add-on plans · buy solo or stack with a base plan</div>
                     <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
                       {addonPlans.map((p) => renderPlanTile(p, true))}
                     </div>

@@ -22,7 +22,7 @@ import {
   type BillingOverview,
 } from '@/lib/billingApi'
 import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
-import { payWithCard, useCardRailsEnabled } from '@/lib/stripeCheckout'
+import { payWithCard, useCardRailsEnabled, type CardRail } from '@/lib/stripeCheckout'
 import KhqrCard from '@/components/KhqrCard'
 import Glyph from '../_home/Glyph'
 import styles from './plans.module.css'
@@ -77,6 +77,9 @@ export default function PlanCheckoutModal({
   onClose,
   initialPromo,
   initialInterval = 'monthly',
+  companionPlans = [],
+  onSelectPlan,
+  onActivated,
 }: {
   plan: Plan
   onClose: () => void
@@ -84,6 +87,12 @@ export default function PlanCheckoutModal({
   initialPromo?: string
   /** Billing cycle chosen on the pricing page. */
   initialInterval?: BillingInterval
+  /** Optional complementary plans (Add-ons after buying Base, or Base plans after buying an Add-on). */
+  companionPlans?: Plan[]
+  /** Open checkout for a complementary plan right after activating this one. */
+  onSelectPlan?: (plan: Plan) => void
+  /** Notify parent when payment confirms so active badges refresh immediately. */
+  onActivated?: (planCode: string) => void
 }) {
   const { token, status } = useRayuToken()
   // useRayuToken resolves the stored session asynchronously; give it a beat
@@ -96,13 +105,15 @@ export default function PlanCheckoutModal({
   }, [])
 
   const [stage, setStage] = useState<Stage>('checkout')
+  const [paidActivated, setPaidActivated] = useState(true)
   const [selectedInterval, setSelectedInterval] = useState<BillingInterval>(initialInterval)
   const [khqr, setKhqr] = useState<KhqrResponse | null>(null)
   const [loading, setLoading] = useState(false)
-  const [cardBusy, setCardBusy] = useState(false)
+  const [cardBusy, setCardBusy] = useState<CardRail | null>(null)
   const [error, setError] = useState('')
-  // Card rails are env-gated; only offer Visa/Mastercard when Dodo is on.
+  // Card rails are env-gated; offer Dodo and/or Stripe whenever enabled.
   const rails = useCardRailsEnabled(token)
+  const hasAnyCardRail = rails.dodo === true || rails.stripe === true
   // Every action in this modal is a local payment (KHQR or a $0 promo claim), so
   // the same acceptance gate covers both buttons.
   const [acceptedTerms, setAcceptedTerms] = useState(false)
@@ -204,7 +215,12 @@ export default function PlanCheckoutModal({
         const data = (await res.json()) as PaymentStatus
         if (data.status === 'paid') {
           stopPolling()
+          const isActivated = data.activated !== false
+          setPaidActivated(isActivated)
           setStage('paid')
+          if (isActivated) {
+            onActivated?.(data.planCode || plan.code)
+          }
         } else if (data.status !== 'pending') {
           stopPolling()
           setStage('failed')
@@ -247,13 +263,13 @@ export default function PlanCheckoutModal({
     }
   }
 
-  // Card rail: create a Dodo hosted checkout and redirect to it. The buyer pays
-  // with Visa / Mastercard on Dodo's page; the return URL lands on the dashboard,
-  // whose shared return-poll confirms the payment and activates the plan. The
-  // promo (if any and not $0) is passed so the charged amount matches the preview.
-  async function payWithVisa() {
+  // Card rail: create a Dodo or Stripe hosted checkout and redirect to it. The
+  // return URL lands on the dashboard, whose shared return-poll confirms the
+  // payment and activates the plan. The promo (if any and not $0) is passed so
+  // the charged amount matches the preview.
+  async function payByCard(rail: CardRail) {
     if (!token || !acceptedTerms) return
-    setCardBusy(true)
+    setCardBusy(rail)
     setError('')
     try {
       await payWithCard(
@@ -264,13 +280,13 @@ export default function PlanCheckoutModal({
           ...(promo && !promo.isFree ? { promoCode: promo.code } : {}),
         },
         token,
-        'dodo',
+        rail,
       )
       // On success payWithCard redirects the browser; if it ever returns, keep
       // the busy state so the button cannot be double-clicked.
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
-      setCardBusy(false)
+      setCardBusy(null)
     }
   }
 
@@ -295,7 +311,9 @@ export default function PlanCheckoutModal({
         setClaimError(data.message ?? `Error ${res.status}`)
         return
       }
+      setPaidActivated(true)
       setStage('paid')
+      onActivated?.(plan.code)
     } catch (e) {
       setClaimError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -321,7 +339,7 @@ export default function PlanCheckoutModal({
       onClick={closeModal}
       role="dialog"
       aria-modal="true"
-      aria-label={`Checkout — ${plan.name} plan`}
+      aria-label={`Checkout — ${plan.name} ${isAddon ? 'add-on' : 'plan'}`}
     >
       <div className={styles.panel} onClick={(e) => e.stopPropagation()}>
         {/* Header */}
@@ -352,8 +370,9 @@ export default function PlanCheckoutModal({
           <div className={styles.center}>
             <p className="t-md">You need to sign in first.</p>
             <p className={styles.bodyText}>
-              Sign in to continue upgrading to the <strong>{plan.name}</strong> plan. Your
-              selection will still be here.
+              Sign in to continue {isAddon ? 'getting the' : 'upgrading to the'}{' '}
+              <strong>{plan.name}</strong> {isAddon ? 'add-on' : 'plan'}. Your selection will still
+              be here.
             </p>
             <a href="/sign-in" className="hbtn hbtn-primary">Sign in</a>
             {status === 'unauthenticated' && (
@@ -377,12 +396,16 @@ export default function PlanCheckoutModal({
             </div>
             {slotCtx.isStackingNewAddon && (
               <div className={styles.callout}>
-                <strong>Stackable Add-on</strong>
+                <strong>
+                  {slotCtx.activeBaseSub ? 'Stackable Add-on' : 'Standalone Add-on'}
+                </strong>
                 {slotCtx.activeBaseSub
                   ? `Adds alongside your active ${slotCtx.activeBaseSub.planName} plan without replacing it, with its own dedicated monthly credit pool.`
-                  : 'Runs independently with its own dedicated monthly credit pool and does not replace your base plan.'}
+                  : 'Works on its own — no paid base plan required. Includes its own dedicated monthly credit pool, and you can pair it with a base plan any time.'}
                 {restrictedModels.length > 0
-                  ? ` Unlocks ${restrictedModels.map((m) => m.name).join(', ')} once payment confirms.`
+                  ? restrictedModels.some((m) => m.requiresPolicyAcceptance === true)
+                    ? ` Includes ${restrictedModels.map((m) => m.name).join(', ')} without manual approval once payment confirms (one-time policy acceptance applies).`
+                    : ` Unlocks ${restrictedModels.map((m) => m.name).join(', ')} automatically once payment confirms — no manual approval request needed.`
                   : ''}
               </div>
             )}
@@ -515,33 +538,52 @@ export default function PlanCheckoutModal({
                       <span>Total</span>
                       <span className={styles.num}>${(totalCents / 100).toFixed(2)}</span>
                     </div>
-                    <p>Visa / Mastercard includes tax. ABA KHQR is charged the pre-tax amount.</p>
+                    <p>
+                      Visa / Mastercard (Dodo) includes tax.{' '}
+                      {rails.stripe === true ? 'Stripe and ABA KHQR are' : 'ABA KHQR is'} charged the
+                      pre-tax amount.
+                    </p>
                   </div>
                 )}
                 <div className={styles.payMethods}>
                   {rails.dodo === true && (
-                    <>
-                      <button
-                        type="button"
-                        disabled={cardBusy || loading || !acceptedTerms}
-                        onClick={() => void payWithVisa()}
-                        className={`hbtn hbtn-primary ${styles.wide}`}
-                      >
-                        <span className={styles.payBtnInner}>
-                          <CreditCard size={17} strokeWidth={1.75} aria-hidden="true" />
-                          {cardBusy
-                            ? 'Opening secure checkout…'
-                            : `Pay $${showCardTax ? (totalCents / 100).toFixed(2) : payAmount} with Visa / Mastercard`}
-                        </span>
-                      </button>
-                      <div className={styles.orDivider} aria-hidden="true"><span>or</span></div>
-                    </>
+                    <button
+                      type="button"
+                      disabled={cardBusy != null || loading || !acceptedTerms}
+                      onClick={() => void payByCard('dodo')}
+                      className={`hbtn hbtn-primary ${styles.wide}`}
+                    >
+                      <span className={styles.payBtnInner}>
+                        <CreditCard size={17} strokeWidth={1.75} aria-hidden="true" />
+                        {cardBusy === 'dodo'
+                          ? 'Opening secure checkout…'
+                          : `Pay $${showCardTax ? (totalCents / 100).toFixed(2) : payAmount} with Visa / Mastercard${rails.stripe === true ? ' (Dodo)' : ''}`}
+                      </span>
+                    </button>
+                  )}
+                  {rails.stripe === true && (
+                    <button
+                      type="button"
+                      disabled={cardBusy != null || loading || !acceptedTerms}
+                      onClick={() => void payByCard('stripe')}
+                      className={`hbtn ${rails.dodo === true ? 'hbtn-white' : 'hbtn-primary'} ${styles.wide}`}
+                    >
+                      <span className={styles.payBtnInner}>
+                        <CreditCard size={17} strokeWidth={1.75} aria-hidden="true" />
+                        {cardBusy === 'stripe'
+                          ? 'Opening secure checkout…'
+                          : `Pay $${payAmount} with card${rails.dodo === true ? ' (Stripe)' : ''}`}
+                      </span>
+                    </button>
+                  )}
+                  {hasAnyCardRail && (
+                    <div className={styles.orDivider} aria-hidden="true"><span>or</span></div>
                   )}
                   <button
                     type="button"
-                    disabled={loading || cardBusy || !acceptedTerms}
+                    disabled={loading || cardBusy != null || !acceptedTerms}
                     onClick={() => void initiatePayment()}
-                    className={`hbtn ${rails.dodo === true ? 'hbtn-white' : 'hbtn-primary'} ${styles.wide}`}
+                    className={`hbtn ${hasAnyCardRail ? 'hbtn-white' : 'hbtn-primary'} ${styles.wide}`}
                   >
                     {loading
                       ? 'Generating QR…'
@@ -551,9 +593,13 @@ export default function PlanCheckoutModal({
               </>
             )}
             <p className={styles.fine}>
-              {rails.dodo === true
-                ? `Secure card checkout (Visa / Mastercard) via Dodo Payments, or KHQR via ABA Bank. Activates a ${intervalMeta.termDays}-day term`
-                : `Secure KHQR payment via ABA Bank. Activates a ${intervalMeta.termDays}-day term`}
+              {rails.dodo === true && rails.stripe === true
+                ? `Secure card checkout (Dodo / Stripe), or KHQR via ABA Bank. Activates a ${intervalMeta.termDays}-day term`
+                : rails.dodo === true
+                  ? `Secure card checkout (Visa / Mastercard) via Dodo Payments, or KHQR via ABA Bank. Activates a ${intervalMeta.termDays}-day term`
+                  : rails.stripe === true
+                    ? `Secure card checkout via Stripe, or KHQR via ABA Bank. Activates a ${intervalMeta.termDays}-day term`
+                    : `Secure KHQR payment via ABA Bank. Activates a ${intervalMeta.termDays}-day term`}
               {activeInterval !== 'monthly'
                 ? ' with your credit allowance refreshing automatically every 30 days.'
                 : '.'}
@@ -597,9 +643,62 @@ export default function PlanCheckoutModal({
             <div className={styles.done}><Glyph kind="check" size={18} /></div>
             <p className="t-md">Payment confirmed</p>
             <p className={styles.bodyText}>
-              Your <strong>{plan.name}</strong> plan has been activated.
+              {paidActivated ? (
+                <>
+                  Your <strong>{plan.name}</strong> {isAddon ? 'add-on' : 'plan'} has been activated.
+                  {isAddon && !slotCtx.activeBaseSub
+                    ? ' It works standalone right away — no paid base plan needed.'
+                    : ''}
+                </>
+              ) : (
+                <>
+                  Payment received, but activation is pending reconciliation (a newer subscription
+                  may already be active). Contact support if you need a refund or manual review.
+                </>
+              )}
             </p>
-            <a href="/dashboard" className="hbtn hbtn-primary">Go to dashboard</a>
+            <div className={styles.actions}>
+              <a href="/dashboard" className="hbtn hbtn-primary">Go to dashboard</a>
+              {!paidActivated && (
+                <a
+                  href={TELEGRAM_SUPPORT_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hbtn hbtn-white"
+                >
+                  Contact support
+                </a>
+              )}
+            </div>
+            {paidActivated && onSelectPlan && companionPlans.length > 0 && (!isAddon || !slotCtx.activeBaseSub) && (
+              <div className="mt-5 border-t border-[var(--hairline)] pt-4 text-left">
+                <p className={styles.muted}>
+                  {isAddon
+                    ? 'Also want standard hosted models? Pair with a Base plan:'
+                    : 'Want specialized or uncensored models too? Stack an Add-on:'}
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {companionPlans.slice(0, 3).map((comp) => {
+                    const { option } = resolvePlanBillingOption(comp, activeInterval)
+                    const labelSuffix =
+                      option.interval === 'monthly'
+                        ? '/mo'
+                        : `/${BILLING_INTERVAL_META[option.interval].shortLabel}`
+                    return (
+                      <button
+                        key={comp.code}
+                        type="button"
+                        onClick={() => onSelectPlan(comp)}
+                        className="hbtn hbtn-white"
+                        style={{ height: 36, fontSize: 13, padding: '0 12px', marginTop: 0 }}
+                      >
+                        + {comp.name} ({formatPrice(option.priceCents)}{labelSuffix})
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

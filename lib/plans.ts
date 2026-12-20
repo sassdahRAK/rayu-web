@@ -217,6 +217,32 @@ export function samePlanSlot(
 }
 
 /**
+ * Update the optimistic set of active plan codes after an in-page checkout
+ * confirms: evicts any previously active plan occupying the SAME slot (e.g.
+ * upgrading Base `pro` → `max`, or swapping two Add-ons in the same
+ * `stackGroup`) while keeping subscriptions in every other slot intact.
+ */
+export function applyActivatedPlanCode(
+  prevCodes: ReadonlySet<string>,
+  activatedCode: string,
+  catalog: ReadonlyArray<Pick<Plan, 'code' | 'planKind' | 'stackGroup' | 'slotKey'>>,
+): Set<string> {
+  const next = new Set(prevCodes)
+  const target = catalog.find((p) => p.code === activatedCode)
+  if (target) {
+    for (const code of prevCodes) {
+      if (code === activatedCode) continue
+      const existing = catalog.find((p) => p.code === code)
+      if (existing && samePlanSlot(existing, target)) {
+        next.delete(code)
+      }
+    }
+  }
+  next.add(activatedCode)
+  return next
+}
+
+/**
  * Parse a `billingOptions` array from public or admin APIs into canonical
  * `PlanBillingOption[]` ordered by `BILLING_INTERVALS`. Shared by both
  * `normalizePlan` and `normalizeAdminPlan` so there is one parser.
@@ -759,7 +785,7 @@ export function planPromo(
 ): PlanPromo | null {
   if (interval !== 'monthly') return null
   const tier = planTier(plan)
-  if (tier === 0 || isContactSalesPlan(plan)) return null
+  if ((tier === 0 && !isAddonPlan(plan)) || isContactSalesPlan(plan)) return null
   if (!(plan.priceCents > 0)) return null
 
   const percent =
@@ -772,4 +798,81 @@ export function planPromo(
   const anchorCents = Math.round(plan.priceCents / keep / 100) * 100
   if (anchorCents <= plan.priceCents) return null
   return { percent, priceCents: plan.priceCents, anchorCents }
+}
+
+/**
+ * Fallback inclusion bullets for a public Add-on plan when the admin has not
+ * authored custom marketing `benefits`. Shared by both `/plans` and the
+ * homepage pricing strip so dynamic add-on cards never render blank.
+ */
+export function defaultAddonFeatures(plan: Plan): PlanBenefit[] {
+  if (!isAddonPlan(plan)) return []
+  const limits = (plan.limits ?? {}) as {
+    creditsPerPeriod?: number | null
+    features?: Record<string, { enabled?: boolean } | undefined> | null
+  }
+  const out: PlanBenefit[] = []
+  const credits =
+    typeof limits.creditsPerPeriod === 'number' &&
+    Number.isFinite(limits.creditsPerPeriod) &&
+    limits.creditsPerPeriod > 0
+      ? limits.creditsPerPeriod
+      : null
+  if (credits != null) {
+    out.push({
+      text: `${credits.toLocaleString('en-US')} dedicated credits / 30 days`,
+      included: true,
+    })
+  }
+  out.push({
+    text: 'Buy standalone (no paid base plan required) or stack with any base plan',
+    included: true,
+  })
+  const restricted = (plan.restrictedModels ?? []).filter((m) => m.name.trim().length > 0)
+  if (restricted.length > 0) {
+    const names = restricted.slice(0, 2).map((m) => m.name.trim())
+    const suffix = restricted.length > 2 ? ` +${restricted.length - 2} more` : ''
+    const requiresPolicy = restricted.some((m) => m.requiresPolicyAcceptance === true)
+    out.push({
+      text: requiresPolicy
+        ? `Includes ${names.join(', ')}${suffix} — no manual approval (one-time policy acceptance applies)`
+        : `Includes ${names.join(', ')}${suffix} — no manual approval request needed`,
+      included: true,
+    })
+  }
+  if (limits.features?.api_access?.enabled) {
+    out.push({ text: 'API access included', included: true })
+  }
+  return out
+}
+
+export interface VisiblePlanModel {
+  id: string
+  name: string
+  restricted: boolean
+}
+
+/**
+ * Combine a plan's standard hosted models (from `GET /plans/models`) with its
+ * public requestable restricted models (from `plan.restrictedModels`), deduplicated
+ * by model id. Ensures restricted-only Add-on plans list their actual models in
+ * the pricing comparison table rather than an em dash.
+ */
+export function planVisibleHostedModels(
+  plan: Pick<Plan, 'code' | 'restrictedModels'>,
+  planModels: Record<string, ReadonlyArray<{ id: string; name: string }>> | null | undefined,
+): VisiblePlanModel[] {
+  const seen = new Set<string>()
+  const out: VisiblePlanModel[] = []
+  for (const m of planModels?.[plan.code] ?? []) {
+    if (!m.id || seen.has(m.id)) continue
+    seen.add(m.id)
+    out.push({ id: m.id, name: m.name, restricted: false })
+  }
+  for (const rm of plan.restrictedModels ?? []) {
+    if (!rm.id || seen.has(rm.id)) continue
+    seen.add(rm.id)
+    out.push({ id: rm.id, name: rm.name, restricted: true })
+  }
+  return out
 }

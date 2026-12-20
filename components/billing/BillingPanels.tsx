@@ -314,7 +314,7 @@ export function AddonSubscriptionsPanel({
             Active add-ons ({addons.length})
           </h2>
           <p className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--mute)]">
-            Each add-on runs alongside your base plan with its own dedicated monthly credit pool and billing cycle.
+            Each add-on works standalone or alongside a base plan, with its own dedicated monthly credit pool and billing cycle.
           </p>
         </div>
       </div>
@@ -584,7 +584,7 @@ export function CreditsPanel({
       </p>
       {addonCount > 0 && (
         <p className="mt-1 text-[12px] leading-[1.5] text-[var(--mute)]">
-          Add-on credit pools are tracked independently in the Active add-ons section above.
+          Add-on credit pools are tracked independently in your active add-ons section.
         </p>
       )}
     </section>
