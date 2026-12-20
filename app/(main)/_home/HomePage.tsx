@@ -461,7 +461,7 @@ export default function HomePage({ data }: { data: HomeData }) {
                       : 'Bring your own keys.'}
                 </p>
                 <ul>{p.features.map((f) => <li key={f}><Glyph className="glyph" />{f}</li>)}</ul>
-                <Link className={`hbtn ${p.code === featured ? 'hbtn-primary' : 'hbtn-white'}`} href={p.priceCents === 0 && !p.isAddon ? '/download' : '/plans'}>
+                <Link className={`hbtn ${p.code === featured ? 'hbtn-primary' : 'hbtn-white'}`} href={p.priceCents === 0 && !p.isAddon ? '/download' : p.isAddon ? '/plans?tab=addons' : '/plans'}>
                   {p.ctaLabel?.trim() || (p.priceCents === 0 && !p.isAddon ? 'Install free' : p.isAddon ? `Get ${p.name}` : `Choose ${p.name}`)}
                 </Link>
               </div>

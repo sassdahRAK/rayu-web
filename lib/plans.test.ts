@@ -20,6 +20,7 @@ import {
   sortLadder,
   sortPlans,
   teamPlanCtaHref,
+  toPlanView,
   type Plan,
 } from './plans'
 
@@ -488,5 +489,25 @@ describe('stackable add-on plans & slot helpers', () => {
       { id: 'uncensored-70b', name: 'Uncensored 70B', restricted: true },
       { id: 'shared-model', name: 'Shared Model', restricted: true },
     ])
+  })
+
+  it('never misclassifies tier-200+ Add-on plans as contact-sales Enterprise plans', () => {
+    const normalized = normalizePlan({
+      code: 'uncensored_pack',
+      name: 'Uncensored Pack',
+      tier: 200,
+      isTeamPlan: false,
+      visibility: 'public',
+      planKind: 'addon',
+      priceCents: 500,
+      availability: 'active',
+      // Omit `contactSales` to exercise the fallback guard.
+    })
+    expect(normalized).not.toBeNull()
+    expect(normalized!.contactSales).toBe(false)
+    expect(isContactSalesPlan(normalized)).toBe(false)
+    expect(isContactSalesPlan({ code: 'uncensored_pack', tier: 201, planKind: 'addon' })).toBe(false)
+    expect(purchasablePlans([normalized!]).map((p) => p.code)).toEqual(['uncensored_pack'])
+    expect(toPlanView(normalized!).priceLabel).toBe('$5/mo')
   })
 })

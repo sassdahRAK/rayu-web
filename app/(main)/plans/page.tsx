@@ -512,6 +512,7 @@ function PricingCard({
   token,
   previous,
   team,
+  wideCard = false,
 }: {
   plan: Plan
   featured?: boolean
@@ -533,6 +534,8 @@ function PricingCard({
    * checkout instead of the create form.
    */
   team?: { slug: string; role: 'admin' | 'member' } | null
+  /** Roomier card width for smaller grids (e.g. Add-ons / Teams with 1–3 cards). */
+  wideCard?: boolean
 }) {
   const reduce = useReducedMotion()
   const isAddon = isAddonPlan(plan)
@@ -574,7 +577,10 @@ function PricingCard({
 
   return (
     <motion.div
-      className="relative w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)] xl:w-[calc(20%-0.8rem)]"
+      className={cn(
+        'relative w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)]',
+        wideCard ? 'xl:max-w-[340px]' : 'xl:w-[calc(20%-0.8rem)]',
+      )}
       variants={ENTER}
       initial={reduce ? false : 'hidden'}
       whileInView="show"
@@ -974,8 +980,8 @@ export default function PlansPage() {
   // plan CTA pays through that team or creates one first — a viewer who is
   // merely a member is routed to the team page, where only an admin can pay.
   const [myTeam, setMyTeam] = useState<{ slug: string; role: 'admin' | 'member' } | null>(null)
-  // Toggle between personal and team views.
-  const [showTeams, setShowTeams] = useState(false)
+  // Toggle between Personal, Add-ons, and Teams views (first-class tabs).
+  const [audienceTab, setAudienceTab] = useState<'personal' | 'addons' | 'teams'>('personal')
   // Selected billing cycle (1m / 3m / 6m / 12m).
   const [billingInterval, setBillingInterval] = useState<BillingInterval>('monthly')
 
@@ -1017,7 +1023,11 @@ export default function PlansPage() {
   // would force this page's tree into a Suspense boundary. The code is stored
   // so it survives a reload; with no query parameter the stored one is used.
   useEffect(() => {
-    const fromUrl = new URLSearchParams(window.location.search).get('promo')?.trim() ?? ''
+    const params = new URLSearchParams(window.location.search)
+    const fromUrl = params.get('promo')?.trim() ?? ''
+    const tabParam = params.get('tab')?.trim().toLowerCase() ?? ''
+    if (tabParam === 'addons' || tabParam === 'addon') setAudienceTab('addons')
+    else if (tabParam === 'teams' || tabParam === 'team') setAudienceTab('teams')
     // The share link applies even when storage is unavailable, so the URL value
     // is taken first and only the persistence is best-effort.
     setInitialPromo(fromUrl)
@@ -1146,13 +1156,30 @@ export default function PlansPage() {
     return max
   }, [personalGridPlans])
 
-  // Keep the active tab's effective billing interval valid even when Personal and
-  // Teams expose different sets of enabled billing cycles (e.g. Teams monthly-only).
+  // Keep the active tab valid when a category has no published plans.
+  const effectiveTab: 'personal' | 'addons' | 'teams' =
+    audienceTab === 'addons' && addonPlans.length === 0
+      ? 'personal'
+      : audienceTab === 'teams' && teamTiers.length === 0
+        ? 'personal'
+        : audienceTab
+
+  const activeTabPlans = useMemo(
+    () =>
+      effectiveTab === 'teams'
+        ? teamTiers
+        : effectiveTab === 'addons'
+          ? addonPlans
+          : personalGridPlans,
+    [effectiveTab, teamTiers, addonPlans, personalGridPlans],
+  )
+
+  // Keep the active tab's effective billing interval valid even when Personal,
+  // Add-ons, and Teams expose different sets of enabled billing cycles.
   const activeTabInterval: BillingInterval = useMemo(() => {
-    const tabPlans = showTeams ? teamTiers : personalGridPlans
-    const available = enabledIntervalsForPlans(tabPlans)
+    const available = enabledIntervalsForPlans(activeTabPlans)
     return available.includes(billingInterval) ? billingInterval : available[0]
-  }, [showTeams, teamTiers, personalGridPlans, billingInterval])
+  }, [activeTabPlans, billingInterval])
 
   const privateTabInterval: BillingInterval = useMemo(() => {
     const available = enabledIntervalsForPlans(privatePlans)
@@ -1210,41 +1237,57 @@ export default function PlansPage() {
     <main className={`c ${styles.page}`}>
       {header}
 
-      {/* Plans grid — Personal or Teams, switched by the pill toggle. */}
+      {/* Plans grid — Personal, Add-ons, or Teams, switched by the pill toggle. */}
       <section className={`${styles.group} ${styles.first}`} aria-label="Plans">
         {/* Audience toggle + multi-cycle billing switcher */}
         <div className="mb-6 flex flex-wrap items-center justify-center gap-3">
-          {teamTiers.length > 0 && (
+          {(addonPlans.length > 0 || teamTiers.length > 0) && (
             <div className="inline-flex rounded-full border border-[var(--hairline)] bg-[var(--strong)] p-1 gap-0.5">
               <button
                 type="button"
-                onClick={() => setShowTeams(false)}
+                onClick={() => setAudienceTab('personal')}
                 className={cn(
                   'rounded-full px-5 py-1.5 text-sm font-medium transition-colors',
-                  !showTeams
+                  effectiveTab === 'personal'
                     ? 'bg-[var(--ink)] text-[var(--canvas)] shadow-sm'
                     : 'text-[var(--muted)] hover:text-[var(--body)]',
                 )}
               >
                 Personal
               </button>
-              <button
-                type="button"
-                onClick={() => setShowTeams(true)}
-                className={cn(
-                  'rounded-full px-5 py-1.5 text-sm font-medium transition-colors',
-                  showTeams
-                    ? 'bg-[var(--ink)] text-[var(--canvas)] shadow-sm'
-                    : 'text-[var(--muted)] hover:text-[var(--body)]',
-                )}
-              >
-                Teams
-              </button>
+              {addonPlans.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setAudienceTab('addons')}
+                  className={cn(
+                    'rounded-full px-5 py-1.5 text-sm font-medium transition-colors',
+                    effectiveTab === 'addons'
+                      ? 'bg-[var(--ink)] text-[var(--canvas)] shadow-sm'
+                      : 'text-[var(--muted)] hover:text-[var(--body)]',
+                  )}
+                >
+                  Add-ons
+                </button>
+              )}
+              {teamTiers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setAudienceTab('teams')}
+                  className={cn(
+                    'rounded-full px-5 py-1.5 text-sm font-medium transition-colors',
+                    effectiveTab === 'teams'
+                      ? 'bg-[var(--ink)] text-[var(--canvas)] shadow-sm'
+                      : 'text-[var(--muted)] hover:text-[var(--body)]',
+                  )}
+                >
+                  Teams
+                </button>
+              )}
             </div>
           )}
 
           <BillingIntervalSwitcher
-            plans={showTeams ? teamTiers : [...gridPlans, ...addonPlans]}
+            plans={activeTabPlans}
             value={activeTabInterval}
             onChange={setBillingInterval}
             variant="public"
@@ -1253,40 +1296,96 @@ export default function PlansPage() {
 
         <div className="rounded-2xl border border-[var(--hairline)] bg-gradient-to-b from-[var(--canvas-soft)] to-[var(--strong)] p-3 sm:p-4">
           <div className="flex flex-wrap justify-center gap-4">
-            {!showTeams
-              ? personalGridPlans.map((plan, index) => {
-                  const isAddon = isAddonPlan(plan)
-                  return (
-                    <PricingCard
-                      key={plan.code}
-                      plan={plan}
-                      index={index}
-                      billingInterval={activeTabInterval}
-                      featured={isAddon ? plan.isFeatured : plan.code === featuredCode}
-                      onCheckout={setCheckoutPlan}
-                      activePlanCodes={activePlanCodes}
-                      previous={isAddon ? null : previousTier(plan, plans)}
-                    />
-                  )
-                })
-              : teamTiers.map((plan, index) => (
+            {effectiveTab === 'personal' &&
+              gridPlans.map((plan, index) => (
+                <PricingCard
+                  key={plan.code}
+                  plan={plan}
+                  index={index}
+                  billingInterval={activeTabInterval}
+                  featured={plan.code === featuredCode}
+                  onCheckout={setCheckoutPlan}
+                  activePlanCodes={activePlanCodes}
+                  previous={previousTier(plan, plans)}
+                  wideCard={gridPlans.length <= 3}
+                />
+              ))}
+            {effectiveTab === 'addons' &&
+              addonPlans.map((plan, index) => (
+                <PricingCard
+                  key={plan.code}
+                  plan={plan}
+                  index={index}
+                  billingInterval={activeTabInterval}
+                  featured={plan.isFeatured}
+                  onCheckout={setCheckoutPlan}
+                  activePlanCodes={activePlanCodes}
+                  previous={null}
+                  wideCard={addonPlans.length <= 3}
+                />
+              ))}
+            {effectiveTab === 'teams' &&
+              teamTiers.map((plan, index) => (
+                <PricingCard
+                  key={plan.code}
+                  plan={plan}
+                  index={index}
+                  billingInterval={activeTabInterval}
+                  featured={plan.code === teamFeaturedCode}
+                  token={token}
+                  team={myTeam}
+                  previous={previousTier(plan, plans)}
+                  wideCard={teamTiers.length <= 3}
+                />
+              ))}
+          </div>
+        </div>
+
+        {/* On the Personal tab, also surface published Add-on plans right below
+            Base plans so visitors can immediately buy an Add-on standalone OR
+            pair Base + Add-on without having to hunt for another tab. */}
+        {effectiveTab === 'personal' && addonPlans.length > 0 && (
+          <div className="mt-8 space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3 px-1">
+              <div>
+                <span className="label"><Glyph kind="ring" />Add-on plans</span>
+                <h2 className="d-sm mt-2">Buy standalone, or stack with any Base plan.</h2>
+                <p className="mt-1 text-sm text-[var(--muted)]">
+                  Need only uncensored or specialized models? Buy an Add-on on its own with no paid base plan required, or combine both — each keeps its own dedicated monthly credit pool.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAudienceTab('addons')}
+                className="text-sm font-medium text-[var(--primary-text)] hover:underline whitespace-nowrap"
+              >
+                View Add-ons only →
+              </button>
+            </div>
+            <div className="rounded-2xl border border-[var(--hairline)] bg-gradient-to-b from-[var(--canvas-soft)] to-[var(--strong)] p-3 sm:p-4">
+              <div className="flex flex-wrap justify-center gap-4">
+                {addonPlans.map((plan, index) => (
                   <PricingCard
                     key={plan.code}
                     plan={plan}
                     index={index}
                     billingInterval={activeTabInterval}
-                    featured={plan.code === teamFeaturedCode}
-                    token={token}
-                    team={myTeam}
-                    previous={previousTier(plan, plans)}
+                    featured={plan.isFeatured}
+                    onCheckout={setCheckoutPlan}
+                    activePlanCodes={activePlanCodes}
+                    previous={null}
+                    wideCard={addonPlans.length <= 3}
                   />
                 ))}
+              </div>
+            </div>
           </div>
-        </div>
-        {!showTeams && addonPlans.length > 0 && (
+        )}
+
+        {effectiveTab === 'addons' && (
           <p className="mt-3 text-center text-xs leading-5 text-[var(--muted)]">
-            <strong className="font-semibold text-[var(--ink)]">Mix or buy solo:</strong>{' '}
-            Buy any Add-on plan on its own with no paid base plan required, or combine a Base plan and Add-on(s) — each keeps its own dedicated monthly credit pool.
+            <strong className="font-semibold text-[var(--ink)]">Standalone or stackable:</strong>{' '}
+            Buy any Add-on plan on its own with no paid base plan required, or combine it with any Personal Base or Team plan — each keeps its own dedicated monthly credit pool.
           </p>
         )}
         {activeTabInterval !== 'monthly' && (
@@ -1294,12 +1393,13 @@ export default function PlansPage() {
             Multi-month plans lock in your discounted rate for the full term while refreshing your credit allowance every 30 days.
           </p>
         )}
-        {contactSalesPlans
-          .filter((p) => (showTeams ? p.isTeamPlan : !p.isTeamPlan))
-          .map((p) => (
-            <EnterpriseRow key={p.code} plan={p} activePlanCodes={activePlanCodes} />
-          ))}
-        {showTeams && (
+        {effectiveTab !== 'addons' &&
+          contactSalesPlans
+            .filter((p) => (effectiveTab === 'teams' ? p.isTeamPlan : !p.isTeamPlan))
+            .map((p) => (
+              <EnterpriseRow key={p.code} plan={p} activePlanCodes={activePlanCodes} />
+            ))}
+        {effectiveTab === 'teams' && (
           <p className="mt-3 text-center text-xs leading-5 text-[var(--muted)]">
             One shared credit pool per team. Members keep their personal plan too.{' '}
             Already have a team? Buy or change the plan from the team dashboard.
@@ -1336,6 +1436,7 @@ export default function PlansPage() {
                   token={token}
                   team={myTeam}
                   previous={null}
+                  wideCard={privatePlans.length <= 3}
                 />
               ))}
             </div>
@@ -1343,10 +1444,19 @@ export default function PlansPage() {
         </section>
       )}
 
-      {!showTeams && personalGridPlans.length > 1 && (
+      {effectiveTab === 'personal' && personalGridPlans.length > 1 && (
         <CompareTable
           plans={personalGridPlans}
           featuredCode={featuredCode ?? ''}
+          planModels={planModels}
+          billingInterval={activeTabInterval}
+        />
+      )}
+
+      {effectiveTab === 'addons' && addonPlans.length > 0 && (
+        <CompareTable
+          plans={addonPlans}
+          featuredCode={addonPlans.find((p) => p.isFeatured)?.code ?? ''}
           planModels={planModels}
           billingInterval={activeTabInterval}
         />

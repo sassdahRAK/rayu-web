@@ -536,7 +536,7 @@ export function normalizeAdminPlan(raw: unknown): PlanAdminView {
     contactSales:
       typeof row.contactSales === 'boolean'
         ? row.contactSales
-        : Number.isFinite(tier) && tier >= 100,
+        : planKind !== 'addon' && Number.isFinite(tier) && tier >= 100,
     ctaLabel: typeof row.ctaLabel === 'string' ? row.ctaLabel : null,
     ctaUrl: typeof row.ctaUrl === 'string' ? row.ctaUrl : null,
     billingOptions: normalizeBillingOptions(row.billingOptions, priceCents),

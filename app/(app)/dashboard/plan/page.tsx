@@ -132,6 +132,7 @@ const linkButtonClass =
 export default function PlanPage() {
   const { token, authError, ready } = useCustomer()
   const [plans, setPlans] = useState<Plan[]>([])
+  const [planTab, setPlanTab] = useState<'all' | 'base' | 'addon'>('all')
   const [selectedPlan, setSelectedPlan] = useState('')
   const [billingInterval, setBillingInterval] = useState<BillingInterval>('monthly')
   const [khqr, setKhqr] = useState<KhqrResponse | null>(null)
@@ -553,6 +554,7 @@ export default function PlanPage() {
     // Only a plan this catalog actually sells can be renewed from here.
     if (!plans.some((p) => p.code === code)) return
     retry()
+    setPlanTab('all')
     setSelectedPlan(code)
     const targetInterval = interval ?? overview?.subscription.billingInterval
     if (targetInterval) {
@@ -923,12 +925,44 @@ export default function PlanPage() {
             >
               {isRenewal ? 'Renew your plan' : 'Select a plan'}
             </div>
-            <BillingIntervalSwitcher
-              plans={plans}
-              value={billingInterval}
-              onChange={setBillingInterval}
-              variant="app"
-            />
+            <div className="flex flex-wrap items-center gap-2">
+              {basePlans.length > 0 && addonPlans.length > 0 && (
+                <div className="inline-flex rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-0.5 text-[12px]">
+                  {(
+                    [
+                      ['all', 'All'],
+                      ['base', 'Personal'],
+                      ['addon', `Add-ons (${addonPlans.length})`],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setPlanTab(key)}
+                      className={`rounded-[8px] px-2.5 py-1 font-medium transition-colors ${
+                        planTab === key
+                          ? 'bg-[var(--primary)] text-[var(--on-primary-button)]'
+                          : 'text-[var(--mute)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <BillingIntervalSwitcher
+                plans={
+                  planTab === 'addon'
+                    ? addonPlans
+                    : planTab === 'base'
+                      ? basePlans
+                      : plans
+                }
+                value={billingInterval}
+                onChange={setBillingInterval}
+                variant="app"
+              />
+            </div>
           </div>
           {plans.length === 0 && (
             <p className="mt-3 text-[13px] leading-[1.5] text-[var(--mute)]">
@@ -940,6 +974,15 @@ export default function PlanPage() {
               const { option, fallbackToMonthly } = resolvePlanBillingOption(p, billingInterval)
               const meta = BILLING_INTERVAL_META[option.interval]
               const savedPct = intervalSavingsPercent(p, option)
+              const rawCredits =
+                p.limits && typeof p.limits === 'object'
+                  ? (p.limits as { creditsPerPeriod?: unknown }).creditsPerPeriod
+                  : null
+              const creditsPerMo =
+                typeof rawCredits === 'number' && Number.isFinite(rawCredits) && rawCredits > 0
+                  ? rawCredits
+                  : null
+              const restrictedNames = (p.restrictedModels ?? []).map((m) => m.name)
               return (
                 <button
                   key={p.code}
@@ -947,18 +990,30 @@ export default function PlanPage() {
                   onClick={() => { setSelectedPlan(p.code); setClaimError('') }}
                   aria-pressed={selectedPlan === p.code}
                   className={
-                    'flex min-h-10 items-center justify-between gap-2 rounded-[10px] border px-3 py-2 text-left text-[13px] transition-colors ' +
+                    'flex min-h-12 items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left text-[13px] transition-colors ' +
                     (selectedPlan === p.code
                       ? 'border-[var(--primary)] bg-[var(--primary-tint)] text-[var(--ink-strong)]'
                       : 'border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--ink)] hover:border-[var(--hairline-soft)]')
                   }
                 >
-                  <span className="flex min-w-0 items-center gap-1.5 flex-wrap">
-                    <span className="truncate font-medium">{p.name}</span>
-                    {isAddonTile && <Pill tone="info">Add-on</Pill>}
-                    {isPrivatePlan(p) && <Pill tone="info">Custom</Pill>}
-                    {activePlanCodes.has(p.code) && (
-                      <Pill tone="positive">{isAddonTile ? 'Active' : 'Current'}</Pill>
+                  <span className="min-w-0 space-y-1">
+                    <span className="flex min-w-0 items-center gap-1.5 flex-wrap">
+                      <span className="truncate font-medium">{p.name}</span>
+                      {isAddonTile && <Pill tone="info">Add-on</Pill>}
+                      {isPrivatePlan(p) && <Pill tone="info">Custom</Pill>}
+                      {activePlanCodes.has(p.code) && (
+                        <Pill tone="positive">{isAddonTile ? 'Active' : 'Current'}</Pill>
+                      )}
+                    </span>
+                    {(creditsPerMo || restrictedNames.length > 0 || isAddonTile) && (
+                      <span className="block truncate font-mono text-[11px] text-[var(--mute)]">
+                        {creditsPerMo ? `${creditsPerMo.toLocaleString()} cr/mo` : 'Dedicated pool'}
+                        {restrictedNames.length > 0
+                          ? ` · ${restrictedNames.slice(0, 2).join(', ')}${restrictedNames.length > 2 ? ` +${restrictedNames.length - 2}` : ''}`
+                          : isAddonTile
+                            ? ' · Standalone or stackable'
+                            : ''}
+                      </span>
                     )}
                   </span>
                   <span className="shrink-0 text-right font-mono text-[12px] text-[var(--mute)]">
@@ -977,26 +1032,36 @@ export default function PlanPage() {
                 </button>
               )
             }
+            const showBase = planTab === 'all' || planTab === 'base'
+            const showAddon = planTab === 'all' || planTab === 'addon'
             return (
               <>
-                {basePlans.length > 0 && (
+                {showBase && basePlans.length > 0 && (
                   <div className="mt-4">
                     {addonPlans.length > 0 && (
-                      <div className={`mb-2 ${OVERLINE}`}>Base plans</div>
+                      <div className={`mb-2 ${OVERLINE}`}>Personal base plans</div>
                     )}
-                    <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+                    <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
                       {basePlans.map((p) => renderPlanTile(p, false))}
                     </div>
                   </div>
                 )}
-                {addonPlans.length > 0 && (
-                  <div className="mt-5">
-                    <div className={`mb-2 ${OVERLINE}`}>Add-on plans · buy solo or stack with a base plan</div>
-                    <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(200px,1fr))]">
+                {showAddon && addonPlans.length > 0 && (
+                  <div className={showBase && basePlans.length > 0 ? 'mt-5' : 'mt-4'}>
+                    <div className={`mb-2 ${OVERLINE}`}>
+                      Add-on plans · buy standalone (no base plan needed) or stack with a base plan
+                    </div>
+                    <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
                       {addonPlans.map((p) => renderPlanTile(p, true))}
                     </div>
                   </div>
                 )}
+                <p className="mt-3 text-[12px] leading-[1.5] text-[var(--mute)]">
+                  Looking for a shared team pool?{' '}
+                  <Link href="/dashboard/team" className="font-medium text-[var(--primary-text)] hover:underline">
+                    Manage Team plans →
+                  </Link>
+                </p>
               </>
             )
           })()}

@@ -168,10 +168,11 @@ export function sortLadder(plans: Plan[]): Plan[] {
 
 /** True when a plan is sales-led (contact sales / custom quote rather than self-serve checkout). */
 export function isContactSalesPlan(
-  plan: Pick<Plan, 'code' | 'tier' | 'contactSales'> | null | undefined,
+  plan: Pick<Plan, 'code' | 'tier' | 'contactSales' | 'planKind'> | null | undefined,
 ): boolean {
   if (!plan) return false
   if (typeof plan.contactSales === 'boolean') return plan.contactSales
+  if (isAddonPlan(plan)) return false
   return planTier(plan) >= ENTERPRISE_TIER
 }
 
@@ -628,7 +629,9 @@ export function normalizePlan(raw: unknown, teamFallback = false): Plan | null {
         ? undefined
         : numberOrNull(r.displayDiscountPercent),
     contactSales:
-      typeof r.contactSales === 'boolean' ? r.contactSales : tier >= ENTERPRISE_TIER,
+      typeof r.contactSales === 'boolean'
+        ? r.contactSales
+        : planKind !== 'addon' && tier >= ENTERPRISE_TIER,
     ctaLabel: typeof r.ctaLabel === 'string' ? r.ctaLabel : null,
     ctaUrl: typeof r.ctaUrl === 'string' ? r.ctaUrl : null,
     isAssignedPrivate: r.isAssignedPrivate === true || visibility === 'private',
@@ -716,8 +719,8 @@ export async function fetchTeamTiers(
 // Prices come from the backend (priceCents) — never hardcoded here.
 export function toPlanView(plan: Plan): PlanView {
   const tier = planTier(plan)
-  const isFree = tier === 0
-  const isEnterprise = tier >= ENTERPRISE_TIER
+  const isFree = tier === 0 && !isAddonPlan(plan)
+  const isEnterprise = isContactSalesPlan(plan)
   const available = plan.availability === 'active'
 
   let priceLabel: string

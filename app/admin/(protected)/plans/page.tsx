@@ -118,6 +118,7 @@ export default function PlansAndCreditsPage() {
   const [showGlobals, setShowGlobals] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [addonPlansEnabled, setAddonPlansEnabled] = useState(false)
+  const [enablingAddons, setEnablingAddons] = useState(false)
   const [addonPlansFlag, setAddonPlansFlag] = useState<{
     effectiveEnabled: boolean
     dbEnabled: boolean
@@ -532,6 +533,34 @@ export default function PlansAndCreditsPage() {
     if (res.ok) await reload('plans')
   }
 
+  async function enableAddonPlansNow() {
+    setEnablingAddons(true)
+    setMsg((m) => ({ ...m, __addonFlag: '' }))
+    try {
+      const res = await apiFetch('/admin/credit-settings', {
+        method: 'PATCH',
+        body: JSON.stringify({ addonPlansEnabled: true }),
+      })
+      if (!res.ok) {
+        const detail = await errorText(res)
+        setMsg((m) => ({ ...m, __addonFlag: `Error: ${detail}` }))
+        return
+      }
+      setMsg((m) => ({
+        ...m,
+        __addonFlag: 'Add-on plans are now ENABLED on /plans, /, and /dashboard/plan.',
+      }))
+      await reload('plans')
+    } catch (e) {
+      setMsg((m) => ({
+        ...m,
+        __addonFlag: `Error: ${e instanceof Error ? e.message : String(e)}`,
+      }))
+    } finally {
+      setEnablingAddons(false)
+    }
+  }
+
   const filteredPlans = useMemo(() => {
     return plans.filter((p) => {
       if (railFilter === 'public') {
@@ -608,6 +637,9 @@ export default function PlansAndCreditsPage() {
 
   const canHardDelete =
     selected != null && !selected.isSystem && selected.usageCounts.totalReferences === 0
+  const liveAddonCount = plans.filter(
+    (p) => p.planKind === 'addon' && p.availability !== 'retired',
+  ).length
 
   return (
     <div className="space-y-8">
@@ -627,6 +659,42 @@ export default function PlansAndCreditsPage() {
           </button>
         )}
       </div>
+
+      {!addonPlansEnabled && liveAddonCount > 0 && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1 text-xs font-mono text-amber-100">
+            <div className="font-semibold text-amber-200">
+              Add-on plans are currently HIDDEN from customers ({liveAddonCount} active add-on{liveAddonCount === 1 ? '' : 's'} configured)
+            </div>
+            <div className="text-amber-200/85">
+              {addonPlansFlag?.envOverride === 'false'
+                ? 'Environment kill-switch ADDON_PLANS_ENABLED=false is forcing Add-on plans OFF. Remove or set it to true on the backend to publish Add-on plans.'
+                : 'The Add-on feature flag is OFF in app settings, so Add-on plans will not appear on /plans, /, or /dashboard/plan until enabled.'}
+            </div>
+            {msg.__addonFlag && (
+              <div className={msg.__addonFlag.startsWith('Error') ? 'text-rose-300' : 'text-emerald-300'}>
+                {msg.__addonFlag}
+              </div>
+            )}
+          </div>
+          {canEditPlans && addonPlansFlag?.envOverride !== 'false' && (
+            <button
+              type="button"
+              disabled={enablingAddons}
+              onClick={() => void enableAddonPlansNow()}
+              className="btn-primary text-xs py-2 px-4 whitespace-nowrap"
+            >
+              {enablingAddons ? 'Enabling…' : 'Enable Add-on Plans Now'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {addonPlansEnabled && msg.__addonFlag && (
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-mono text-emerald-300">
+          {msg.__addonFlag}
+        </div>
+      )}
 
       {/* 1. DYNAMIC PLAN CATALOG */}
       <div className="grid grid-cols-1 lg:grid-cols-[310px_minmax(0,1fr)] gap-6 items-start">
@@ -1951,8 +2019,7 @@ export default function PlansAndCreditsPage() {
                     Effective state: <strong className="text-slate-200">{addonPlansEnabled ? 'ENABLED' : 'DISABLED'}</strong>
                     {' '}(DB toggle: {addonPlansFlag?.dbEnabled ?? settings.addonPlansEnabled ? 'ON' : 'OFF'}
                     {addonPlansFlag?.envOverride ? `, env ADDON_PLANS_ENABLED=${addonPlansFlag.envOverride}` : ', no env override'}).
-                    Keep OFF until staged rollout &amp; QA verification complete. Turning OFF halts new Add-on purchases while keeping
-                    existing subscribers&apos; Base + Add-on billing running cleanly.
+                    Controls whether Add-on plans appear on /plans, /, and /dashboard/plan and can be purchased or assigned. Turning OFF acts as an instant kill-switch for new Add-on sales while keeping existing subscribers&apos; Base + Add-on billing running cleanly.
                   </div>
                   {addonPlansFlag?.envOverride && (
                     <div className="mt-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 font-mono text-[11px] text-amber-200">
@@ -2063,6 +2130,7 @@ export default function PlansAndCreditsPage() {
           plans={plans}
           chatModels={models}
           initialCloneFrom={modalMode.cloneFrom}
+          addonPlansEnabled={addonPlansEnabled}
           apiFetch={apiFetch}
           onClose={() => setModalMode({ open: false })}
           onCreated={(createdCode) => reload('plans', createdCode)}

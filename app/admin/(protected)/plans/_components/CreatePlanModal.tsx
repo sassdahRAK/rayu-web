@@ -39,6 +39,7 @@ export default function CreatePlanModal({
   plans,
   chatModels,
   initialCloneFrom,
+  addonPlansEnabled = true,
   apiFetch,
   onClose,
   onCreated,
@@ -46,6 +47,7 @@ export default function CreatePlanModal({
   plans: PlanAdminView[]
   chatModels: PlanModelOption[]
   initialCloneFrom?: PlanAdminView | null
+  addonPlansEnabled?: boolean
   apiFetch: (path: string, init?: RequestInit) => Promise<Response>
   onClose: () => void
   onCreated: (createdCode: string) => Promise<void>
@@ -348,11 +350,21 @@ export default function CreatePlanModal({
                   >
                     <option value="base">Base Plan (replaces current base plan)</option>
                     <option value="addon">
-                      Stackable Add-on (stacks alongside Base plan, own credit pool)
+                      Stackable Add-on (standalone or stacks alongside Base plan)
                     </option>
                   </select>
                 </Field>
               </div>
+
+              {planKind === 'addon' && !addonPlansEnabled && (
+                <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs font-mono text-amber-200 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <span>
+                    The Add-on feature flag is currently OFF. After creating this plan, click{' '}
+                    <strong>Enable Add-on Plans Now</strong> on the Plans page so customers can see and purchase it on /plans and /dashboard/plan.
+                  </span>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <Field label="Display Name">
