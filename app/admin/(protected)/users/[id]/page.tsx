@@ -23,6 +23,7 @@ import { useAdmin } from '../../../AdminProvider'
 import { StudioManagement } from '../../../StudioManagement'
 import {
   ArrowLeft,
+  Building2,
   User,
   Mail,
   Calendar,
@@ -32,6 +33,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Lock,
+  Sparkles,
 } from 'lucide-react'
 import { AuditTable } from '@/components/admin/AuditTable'
 import { UserCreditsPanel } from '@/components/admin/UserCreditsPanel'
@@ -68,8 +70,9 @@ import {
   UserBilling,
   UserCredits,
   UserDetail,
-  readPlanList,
+  readPlansResponse,
 } from '../../../types'
+import { TEAM_SLUG_RE, suggestTeamDefaults } from '../../../planOverride'
 
 /**
  * The six sections of the user console.
@@ -95,6 +98,7 @@ type TabId = (typeof TABS)[number]['id']
 export default function UserDetailPage() {
   const { apiFetch, token, can } = useAdmin()
   const canModerate = can('users.moderate')
+  const canManageOrg = can('organizations.manage')
   const canDelete = can('users.delete')
   const canCredits = can('credits.manage')
   const canRefunds = can('refunds.manage')
@@ -107,7 +111,14 @@ export default function UserDetailPage() {
   const [detail, setDetail] = useState<UserDetail | null>(null)
   const [payments, setPayments] = useState<PaymentItem[]>([])
   const [planOptions, setPlanOptions] = useState<OverridePlanOption[]>([])
-  const [planBusy, setPlanBusy] = useState(false)
+  const [addonPlansEnabled, setAddonPlansEnabled] = useState(false)
+  const [primaryPlanScope, setPrimaryPlanScope] = useState<'personal' | 'team'>('personal')
+  const [personalPlanBusy, setPersonalPlanBusy] = useState(false)
+  const [teamPlanBusy, setTeamPlanBusy] = useState(false)
+  const [addonPlanBusy, setAddonPlanBusy] = useState(false)
+  const [newTeamName, setNewTeamName] = useState('')
+  const [newTeamSlug, setNewTeamSlug] = useState('')
+  const [newTeamSsoDomain, setNewTeamSsoDomain] = useState('')
   const [audit, setAudit] = useState<AuditList | null>(null)
   const [credits, setCredits] = useState<UserCredits | null>(null)
   const [billing, setBilling] = useState<UserBilling | null>(null)
@@ -169,19 +180,29 @@ export default function UserDetailPage() {
       apiFetch(`/admin/users/${id}/access`),
       apiFetch(`/admin/users/${id}/activity?days=30`),
     ])
-    if (d.ok) setDetail((await d.json()) as UserDetail)
+    if (d.ok) {
+      const loaded = (await d.json()) as UserDetail
+      setDetail(loaded)
+      if (!loaded.team) {
+        const defaults = suggestTeamDefaults(loaded.user)
+        setNewTeamName((prev) => prev || defaults.name)
+        setNewTeamSlug((prev) => prev || defaults.slug)
+      }
+    }
     if (p.ok) setPayments(((await p.json()) as { items: PaymentItem[] }).items)
     if (plans?.ok) {
+      const parsed = readPlansResponse(await plans.json())
+      setAddonPlansEnabled(Boolean(parsed.addonPlansEnabled))
       setPlanOptions(
-        readPlanList(await plans.json())
-          .filter((x) => !x.isTeamPlan)
-          .map((x) => ({
-            code: x.code,
-            name: x.name,
-            visibility: x.visibility,
-            availability: x.availability,
-            planKind: x.planKind,
-          })),
+        parsed.plans.map((x) => ({
+          code: x.code,
+          name: x.name,
+          visibility: x.visibility,
+          availability: x.availability,
+          planKind: x.planKind,
+          isTeamPlan: x.isTeamPlan,
+          stackGroup: x.stackGroup,
+        })),
       )
     }
     if (a?.ok) setAudit((await a.json()) as AuditList)
@@ -193,27 +214,137 @@ export default function UserDetailPage() {
   }, [apiFetch, id, canAudit, canPlans])
 
   useEffect(() => {
+    setNewTeamName('')
+    setNewTeamSlug('')
+    setNewTeamSsoDomain('')
+    setMsg('')
+  }, [id])
+
+  useEffect(() => {
     if (token) void load()
   }, [token, load])
 
-  async function changePlan(code: string, billingInterval: BillingInterval) {
+  useEffect(() => {
+    if (!canModerate && canManageOrg) {
+      setPrimaryPlanScope('team')
+    }
+  }, [canModerate, canManageOrg])
+
+  async function changePersonalPlan(code: string, billingInterval: BillingInterval) {
     setMsg('')
-    setPlanBusy(true)
+    setPersonalPlanBusy(true)
     try {
       const res = await apiFetch(`/admin/users/${id}/plan`, {
         method: 'PATCH',
-        body: JSON.stringify({ planCode: code, billingInterval }),
+        body: JSON.stringify({
+          planCode: code,
+          billingInterval,
+          expectedPlanKind: 'base',
+        }),
       })
       if (!res.ok) {
         setMsg(`Error: ${await errorText(res)}`)
         return
       }
-      setMsg(`Plan updated to ${code} (${billingInterval}).`)
+      setMsg(`Personal base plan updated to ${code} (${billingInterval}).`)
       await load()
     } catch (e) {
       setMsg(`Error: ${e instanceof Error ? e.message : String(e)}`)
     } finally {
-      setPlanBusy(false)
+      setPersonalPlanBusy(false)
+    }
+  }
+
+  async function assignAddonPlan(code: string, billingInterval: BillingInterval) {
+    setMsg('')
+    setAddonPlanBusy(true)
+    try {
+      const res = await apiFetch(`/admin/users/${id}/plan`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          planCode: code,
+          billingInterval,
+          expectedPlanKind: 'addon',
+        }),
+      })
+      if (!res.ok) {
+        setMsg(`Error: ${await errorText(res)}`)
+        return
+      }
+      setMsg(`Add-on plan ${code} (${billingInterval}) assigned. Base and Team plans left untouched.`)
+      await load()
+    } catch (e) {
+      setMsg(`Error: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setAddonPlanBusy(false)
+    }
+  }
+
+  async function assignTeamPlan(code: string, billingInterval: BillingInterval) {
+    setMsg('')
+    const creatingTeam = !detail?.team
+    const trimmedName = newTeamName.trim()
+    const trimmedSlug = newTeamSlug.trim().toLowerCase()
+    const trimmedSso = newTeamSsoDomain.trim()
+    if (creatingTeam) {
+      if (!trimmedName) {
+        setMsg('Error: Team name is required when creating a team for this user.')
+        return
+      }
+      if (!TEAM_SLUG_RE.test(trimmedSlug)) {
+        setMsg(
+          'Error: Team slug must be 3-64 characters of lowercase letters, digits, or dashes (cannot start or end with a dash).',
+        )
+        return
+      }
+    }
+    setTeamPlanBusy(true)
+    try {
+      const res = await apiFetch(`/admin/users/${id}/team-plan`, {
+        method: 'POST',
+        body: JSON.stringify({
+          planCode: code,
+          billingInterval,
+          ...(creatingTeam
+            ? {
+                teamName: trimmedName,
+                teamSlug: trimmedSlug,
+                ...(trimmedSso ? { ssoDomain: trimmedSso } : {}),
+              }
+            : {}),
+        }),
+      })
+      if (!res.ok) {
+        setMsg(`Error: ${await errorText(res)}`)
+        return
+      }
+      const body = (await res.json().catch(() => ({}))) as {
+        teamAssignment?: {
+          organizationName: string
+          organizationSlug: string
+          createdOrganization: boolean
+          planCode: string
+          billingInterval: string
+          totalCredits: number
+        }
+      }
+      const info = body.teamAssignment
+      if (info?.createdOrganization) {
+        setMsg(
+          `Created team "${info.organizationName}" (/${info.organizationSlug}) and assigned ${info.planCode} (${info.billingInterval}, ${info.totalCredits.toLocaleString()} pool credits).`,
+        )
+      } else if (info) {
+        setMsg(
+          `Team "${info.organizationName}" (/${info.organizationSlug}) updated to ${info.planCode} (${info.billingInterval}, ${info.totalCredits.toLocaleString()} pool credits).`,
+        )
+      } else {
+        setMsg(`Team plan updated to ${code} (${billingInterval}).`)
+      }
+      await load()
+    } catch (e) {
+      setMsg(`Error: ${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setTeamPlanBusy(false)
     }
   }
 
@@ -654,6 +785,24 @@ export default function UserDetailPage() {
                 <span>{u.email ?? 'No email configured'}</span>
                 <span>·</span>
                 <span>Plan: {detail.plan ? `${detail.plan.name} (${usd(detail.plan.priceCents)}/mo)` : 'Free / Pay-as-you-go'}</span>
+                {detail.team && (
+                  <>
+                    <span>·</span>
+                    <Link
+                      href={`/admin/organizations/${detail.team.organizationId}`}
+                      className="text-sky-300 hover:underline"
+                    >
+                      Team: {detail.team.name}
+                      {detail.team.plan ? ` (${detail.team.plan.name})` : ' (No tier)'}
+                      {' · '}
+                      {detail.team.isOwner
+                        ? 'Owner'
+                        : detail.team.role === 'admin'
+                          ? 'Admin'
+                          : 'Member'}
+                    </Link>
+                  </>
+                )}
                 {(detail.subscriptions ?? []).filter((s) => s.slotKey !== 'base').length > 0 && (
                   <>
                     <span>·</span>
@@ -690,7 +839,19 @@ export default function UserDetailPage() {
           </div>
           <div className="p-3 rounded-xl bg-black/40 border border-white/5">
             <span className="text-slate-400 text-[11px] uppercase">Assigned Plan</span>
-            <div className="text-emerald-400 font-semibold truncate mt-0.5">{detail.plan ? detail.plan.name : 'None'}</div>
+            <div className="text-emerald-400 font-semibold truncate mt-0.5">
+              {detail.plan ? detail.plan.name : 'None'}
+            </div>
+            {detail.team?.plan && (
+              <div
+                className={`text-[10px] truncate ${
+                  detail.team.status === 'active' ? 'text-sky-300' : 'text-amber-300'
+                }`}
+              >
+                Team: {detail.team.plan.name}
+                {detail.team.status !== 'active' ? ` (${detail.team.status})` : ''}
+              </div>
+            )}
           </div>
           <div className="p-3 rounded-xl bg-black/40 border border-white/5">
             <span className="text-slate-400 text-[11px] uppercase">Joined</span>
@@ -721,14 +882,102 @@ export default function UserDetailPage() {
 
       {tab === 'overview' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          {/* Active Subscriptions (Base + every stackable Add-on) */}
-          <Panel title={`Active subscriptions (${(detail.subscriptions ?? []).length})`}>
-            {(detail.subscriptions ?? []).length === 0 ? (
+          {/* Active Subscriptions (Personal Base + Stackable Add-ons + Team) */}
+          <Panel
+            title={`Active subscriptions (${
+              (detail.subscriptions ?? []).length +
+              (detail.team?.status === 'active' &&
+              detail.team.subscription?.status === 'active'
+                ? 1
+                : 0)
+            })`}
+          >
+            {(detail.subscriptions ?? []).length === 0 && !detail.team ? (
               <p className="m-0 text-xs text-slate-400 font-mono">
                 No active paid subscriptions (Free / Pay-as-you-go).
               </p>
             ) : (
               <div className="space-y-3">
+                {detail.team && (
+                  <div className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-4 flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Building2 className="w-4 h-4 text-sky-400" />
+                        <span className="font-semibold text-white text-sm">
+                          {detail.team.plan?.name ?? 'Team (No tier assigned)'}
+                        </span>
+                        {detail.team.plan && (
+                          <code className="text-[11px] text-slate-400">
+                            {detail.team.plan.code}
+                          </code>
+                        )}
+                        <Badge tone="info">
+                          Team · {detail.team.isOwner ? 'Owner' : detail.team.role === 'admin' ? 'Admin' : 'Member'}
+                        </Badge>
+                        <Badge tone={statusTone(detail.team.status)}>
+                          org: {detail.team.status}
+                        </Badge>
+                        {detail.team.subscription && (
+                          <Badge tone={statusTone(detail.team.subscription.status)}>
+                            sub: {detail.team.subscription.status}
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-3 font-mono text-xs text-slate-300">
+                        <span>
+                          {detail.team.name} (/{detail.team.slug})
+                          {detail.team.plan && detail.team.subscription
+                            ? ` · ${usd(detail.team.plan.priceCents)}/mo · ${detail.team.subscription.billingInterval} (${detail.team.subscription.billingMonths}m)`
+                            : ''}
+                        </span>
+                        <Link
+                          href={`/admin/organizations/${detail.team.organizationId}`}
+                          className="text-sky-300 hover:underline whitespace-nowrap"
+                        >
+                          Manage Team →
+                        </Link>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
+                      <div>
+                        <div className="text-[10px] uppercase text-slate-500">Team Pool Remaining</div>
+                        <div className="text-sky-300 font-semibold">
+                          {detail.team.credits.remaining.toLocaleString()} / {(detail.team.credits.total + detail.team.credits.extra).toLocaleString()}
+                        </div>
+                        <div className="text-[10px] text-slate-500">
+                          {detail.team.credits.used.toLocaleString()} used
+                          {detail.team.credits.extra > 0
+                            ? ` · +${detail.team.credits.extra.toLocaleString()} extra`
+                            : ''}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] uppercase text-slate-500">Term End</div>
+                        <div className="text-slate-200">
+                          {detail.team.subscription?.currentPeriodEnd
+                            ? fmtDate(detail.team.subscription.currentPeriodEnd)
+                            : '—'}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] uppercase text-slate-500">Credit Cycle End</div>
+                        <div className="text-slate-200">
+                          {detail.team.subscription?.creditCycleEnd
+                            ? fmtDate(detail.team.subscription.creditCycleEnd)
+                            : fmtDate(detail.team.credits.periodEnd)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[10px] uppercase text-slate-500">Billing Source</div>
+                        <div className="text-slate-200 uppercase">
+                          {detail.team.billingSource} ({detail.team.funding}-funded)
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {(detail.subscriptions ?? []).map((sub) => {
                   const isAddon = sub.slotKey !== 'base' || sub.planKind === 'addon'
                   const isFree = sub.planCode === 'free'
@@ -872,31 +1121,235 @@ export default function UserDetailPage() {
             </div>
           </Panel>
 
-          {canModerate ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
-              <Panel title="Assign or change plan (admin override)">
-                <PlanOverridePicker
-                  key={detail.plan?.code ?? 'free'}
-                  currentCode={detail.plan?.code ?? 'free'}
-                  plans={planOptions}
-                  busy={planBusy}
-                  helperText="Base plans replace the Base slot; Add-on plans stack alongside Base in their own slot (requires Add-ons feature flag). Multi-month terms refresh credits every 30 days."
-                  onApply={(code, interval) => changePlan(code, interval)}
-                />
-              </Panel>
+          {canModerate || canManageOrg ? (
+            <div className="space-y-6">
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '1.5rem' }}>
+                {/* Control 1: Personal Base OR Team Plan (separate selection + action button) */}
+                <Panel title="Assign Personal or Team Plan">
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={!canModerate}
+                        onClick={() => setPrimaryPlanScope('personal')}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
+                          primaryPlanScope === 'personal'
+                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 font-semibold'
+                            : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
+                        } disabled:opacity-40`}
+                      >
+                        <User className="w-3.5 h-3.5" />
+                        <span>Personal Plan</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={!canManageOrg}
+                        onClick={() => setPrimaryPlanScope('team')}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-mono border transition-colors ${
+                          primaryPlanScope === 'team'
+                            ? 'bg-sky-500/20 text-sky-300 border-sky-500/40 font-semibold'
+                            : 'bg-white/5 text-slate-300 border-white/10 hover:bg-white/10'
+                        } disabled:opacity-40`}
+                      >
+                        <Building2 className="w-3.5 h-3.5" />
+                        <span>Team Plan</span>
+                      </button>
+                      {!canManageOrg && (
+                        <span className="text-[11px] font-mono text-slate-500">
+                          (Team plans require <code>organizations.manage</code>)
+                        </span>
+                      )}
+                    </div>
 
-              <Panel title="Moderation">
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <button className="btn-ghost" onClick={() => changeStatus('active')}>Activate</button>
-                  <button className="btn-ghost" style={{ color: '#ffbd2e', borderColor: 'rgba(255,189,46,0.3)' }} onClick={() => changeStatus('suspended')}>Suspend</button>
-                  <button className="btn-ghost" style={{ color: 'var(--red)', borderColor: 'rgba(255,51,102,0.3)' }} onClick={() => changeStatus('banned')}>Ban</button>
-                </div>
-              </Panel>
+                    {primaryPlanScope === 'personal' && canModerate ? (
+                      <PlanOverridePicker
+                        key={`personal:${detail.plan?.code ?? 'free'}`}
+                        mode="personal-base"
+                        currentCode={detail.plan?.code ?? 'free'}
+                        plans={planOptions}
+                        busy={personalPlanBusy}
+                        label="Personal Base Plan"
+                        submitLabel="Apply Personal Plan"
+                        helperText="Replaces the user's personal Base subscription slot without touching active Add-on plans or Team memberships. Multi-month terms refresh credits every 30 days."
+                        onApply={(code, interval) => changePersonalPlan(code, interval)}
+                      />
+                    ) : canManageOrg ? (
+                      <div className="space-y-4">
+                        {detail.team && !detail.team.canManagePlan ? (
+                          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs font-mono text-amber-200 space-y-1.5">
+                            <div className="font-semibold flex items-center gap-1.5">
+                              <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                              <span>
+                                {detail.team.status === 'suspended'
+                                  ? `Team "${detail.team.name}" (/${detail.team.slug}) is suspended.`
+                                  : detail.team.isOwner
+                                    ? `User owns "${detail.team.name}" (/${detail.team.slug}) without an active seat.`
+                                    : `User is a regular member of "${detail.team.name}" (/${detail.team.slug}).`}
+                              </span>
+                            </div>
+                            <p className="m-0 text-amber-200/80">
+                              {detail.team.status === 'suspended'
+                                ? 'Resume the suspended team before assigning or changing its team plan.'
+                                : detail.team.isOwner
+                                  ? 'Manage this team directly on its organization console.'
+                                  : 'Accounts can belong to only one active team. Remove this user from that team first, or change that team\'s plan on its organization console.'}
+                            </p>
+                            <Link
+                              href={`/admin/organizations/${detail.team.organizationId}`}
+                              className="inline-block text-sky-300 hover:underline pt-1"
+                            >
+                              Open Team Console →
+                            </Link>
+                          </div>
+                        ) : detail.team ? (
+                          <div className="rounded-xl border border-sky-500/25 bg-sky-500/5 px-3.5 py-2.5 text-xs font-mono flex flex-wrap items-center justify-between gap-2">
+                            <span className="text-slate-300">
+                              Target team:{' '}
+                              <strong className="text-white">{detail.team.name}</strong>{' '}
+                              <span className="text-slate-400">(/{detail.team.slug})</span>
+                              {detail.team.plan
+                                ? ` · Current: ${detail.team.plan.name}`
+                                : ' · No tier yet'}
+                            </span>
+                            <Link
+                              href={`/admin/organizations/${detail.team.organizationId}`}
+                              className="text-sky-300 hover:underline"
+                            >
+                              Manage / Renew →
+                            </Link>
+                          </div>
+                        ) : (
+                          <div className="rounded-xl border border-white/10 bg-black/30 p-3.5 space-y-3">
+                            <div className="text-[11px] font-mono text-slate-300">
+                              This user does not own a team yet. Assigning a Team plan will create a new team owned by this user and activate the selected tier immediately.
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                              <Field label="New team name">
+                                <input
+                                  type="text"
+                                  className="admin-input w-full text-sm"
+                                  value={newTeamName}
+                                  disabled={teamPlanBusy}
+                                  placeholder="e.g. Acme Engineering"
+                                  onChange={(e) => setNewTeamName(e.target.value)}
+                                />
+                              </Field>
+                              <Field label="Team slug (URL address)">
+                                <input
+                                  type="text"
+                                  className="admin-input w-full text-sm font-mono"
+                                  value={newTeamSlug}
+                                  disabled={teamPlanBusy}
+                                  placeholder="e.g. acme-team"
+                                  onChange={(e) =>
+                                    setNewTeamSlug(
+                                      e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''),
+                                    )
+                                  }
+                                />
+                              </Field>
+                            </div>
+                            <Field label="SSO domain (optional, leave blank for invite-only)">
+                              <input
+                                type="text"
+                                className="admin-input w-full text-sm font-mono"
+                                value={newTeamSsoDomain}
+                                disabled={teamPlanBusy}
+                                placeholder="company.com"
+                                onChange={(e) => setNewTeamSsoDomain(e.target.value)}
+                              />
+                            </Field>
+                            {newTeamSlug && !TEAM_SLUG_RE.test(newTeamSlug.trim().toLowerCase()) && (
+                              <div className="text-[11px] font-mono text-rose-300">
+                                Slug must be 3–64 lowercase letters, digits, or dashes (cannot start or end with a dash).
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        <PlanOverridePicker
+                          key={`team:${detail.team?.organizationId ?? 'new'}:${detail.team?.plan?.code ?? ''}`}
+                          mode="team"
+                          currentCode={detail.team?.plan?.code ?? ''}
+                          plans={planOptions}
+                          busy={teamPlanBusy}
+                          disabled={Boolean(detail.team && !detail.team.canManagePlan)}
+                          submitDisabled={
+                            !detail.team &&
+                            (!newTeamName.trim() ||
+                              !TEAM_SLUG_RE.test(newTeamSlug.trim().toLowerCase()))
+                          }
+                          label="Team Plan"
+                          submitLabel={
+                            detail.team ? 'Apply Team Plan' : 'Create Team & Apply Plan'
+                          }
+                          helperText="Team plans are stored on the user's Organization subscription and shared credit pool (never inside personal subscriptions). Unused team pool credits carry forward; personal Add-ons remain untouched."
+                          onApply={(code, interval) => assignTeamPlan(code, interval)}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                </Panel>
+
+                {/* Control 2: Dedicated Add-on Plan Assignment (separate selection + action button) */}
+                {canModerate && (
+                  <Panel title="Assign Add-on Plan (stackable)">
+                    <div className="space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                        <span className="inline-flex items-center gap-1.5 text-emerald-300">
+                          <Sparkles className="w-3.5 h-3.5" />
+                          <span>Stacks alongside Personal Base and Team plans</span>
+                        </span>
+                        <span className="text-slate-400">
+                          Active add-ons:{' '}
+                          <strong className="text-slate-200">
+                            {(detail.subscriptions ?? []).filter((s) => s.slotKey !== 'base').length}
+                          </strong>
+                        </span>
+                      </div>
+
+                      {!addonPlansEnabled && (
+                        <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-mono text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                          <span>
+                            Add-on plans feature flag is currently <strong>DISABLED</strong>. Enable it before assigning add-ons.
+                          </span>
+                          <Link href="/admin/plans" className="text-emerald-300 hover:underline">
+                            Plan Settings →
+                          </Link>
+                        </div>
+                      )}
+
+                      <PlanOverridePicker
+                        key={`addon:${(detail.subscriptions ?? []).filter((s) => s.slotKey !== 'base').map((s) => s.planCode).join(',')}`}
+                        mode="addon"
+                        currentCode=""
+                        plans={planOptions}
+                        busy={addonPlanBusy}
+                        disabled={!addonPlansEnabled}
+                        label="Add-on Plan"
+                        submitLabel="Assign Add-on Plan"
+                        helperText="Assigns a stackable Add-on in its own slot without replacing the user's Personal Base or Team plan. Assigning another plan in the same stack group replaces only that slot."
+                        onApply={(code, interval) => assignAddonPlan(code, interval)}
+                      />
+                    </div>
+                  </Panel>
+                )}
+              </div>
+
+              {canModerate && (
+                <Panel title="Moderation">
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button className="btn-ghost" onClick={() => changeStatus('active')}>Activate</button>
+                    <button className="btn-ghost" style={{ color: '#ffbd2e', borderColor: 'rgba(255,189,46,0.3)' }} onClick={() => changeStatus('suspended')}>Suspend</button>
+                    <button className="btn-ghost" style={{ color: 'var(--red)', borderColor: 'rgba(255,51,102,0.3)' }} onClick={() => changeStatus('banned')}>Ban</button>
+                  </div>
+                </Panel>
+              )}
             </div>
           ) : (
             <Panel title="Account Overview (Read-Only)">
               <p className="m-0 text-xs text-[var(--muted)] font-mono">
-                You have read-only visibility into this account. Moderation controls require the <code>users.moderate</code> permission.
+                You have read-only visibility into this account. Plan assignment requires <code>users.moderate</code> or <code>organizations.manage</code>.
               </p>
             </Panel>
           )}

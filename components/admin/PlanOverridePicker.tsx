@@ -5,125 +5,178 @@ import {
   BILLING_INTERVALS,
   BILLING_INTERVAL_META,
   type BillingInterval,
-  type PlanKind,
 } from '@/lib/plans'
+import {
+  filterPlansForPickerMode,
+  type FilteredPickerGroups,
+  type OverridePlanOption,
+  type PlanOverridePickerMode,
+} from '@/app/admin/planOverride'
 import { Field } from './ui'
 
-export interface OverridePlanOption {
-  code: string
-  name: string
-  visibility: 'public' | 'private'
-  availability: string
-  planKind?: PlanKind
+export {
+  filterPlansForPickerMode,
+  type FilteredPickerGroups,
+  type OverridePlanOption,
+  type PlanOverridePickerMode,
+}
+
+const MODE_DEFAULTS: Record<
+  PlanOverridePickerMode,
+  {
+    publicGroupLabel: string
+    privateGroupLabel: string
+    placeholder: string
+    submitLabel: string
+    busyLabel: string
+    emptyMessage: string
+  }
+> = {
+  'personal-base': {
+    publicGroupLabel: 'Public Personal Base Plans',
+    privateGroupLabel: 'Private Custom Base Plans',
+    placeholder: 'Select a personal plan…',
+    submitLabel: 'Apply Personal Plan',
+    busyLabel: 'Applying…',
+    emptyMessage: 'No active personal base plans available.',
+  },
+  team: {
+    publicGroupLabel: 'Public Team Plans',
+    privateGroupLabel: 'Private Custom Team Plans',
+    placeholder: 'Select a team plan…',
+    submitLabel: 'Apply Team Plan',
+    busyLabel: 'Applying…',
+    emptyMessage: 'No active team plans available.',
+  },
+  addon: {
+    publicGroupLabel: 'Public Add-on Plans',
+    privateGroupLabel: 'Private Custom Add-on Plans',
+    placeholder: 'Select an add-on plan…',
+    submitLabel: 'Assign Add-on Plan',
+    busyLabel: 'Assigning…',
+    emptyMessage: 'No active add-on plans configured yet.',
+  },
 }
 
 /**
- * Shared admin plan-override picker with Public vs Private Custom `<optgroup>`s
- * and a multi-cycle billing interval selector (`1m / 3m / 6m / 12m`).
+ * Shared admin plan-override picker with mode-scoped Public vs Private Custom
+ * `<optgroup>`s and a multi-cycle billing interval selector (`1m / 3m / 6m / 12m`).
  *
- * Reused on both `/admin/users/[id]` and `/admin/organizations/[id]`.
+ * Reused across `/admin/users/[id]` (Personal Base, Team, and Add-on controls)
+ * and `/admin/organizations/[id]` (Team control).
  */
 export default function PlanOverridePicker({
   currentCode,
   plans,
+  mode = 'personal-base',
   busy,
+  disabled,
+  submitDisabled,
   label = 'Plan',
+  placeholder,
+  submitLabel,
+  busyLabel,
+  emptyMessage,
   helperText,
   onApply,
 }: {
   currentCode: string
   plans: OverridePlanOption[]
+  mode?: PlanOverridePickerMode
   busy?: boolean
+  disabled?: boolean
+  submitDisabled?: boolean
   label?: string
+  placeholder?: string
+  submitLabel?: string
+  busyLabel?: string
+  emptyMessage?: string
   helperText?: string
   onApply: (planCode: string, billingInterval: BillingInterval) => Promise<void> | void
 }) {
   const [selectedCode, setSelectedCode] = useState(currentCode)
   const [interval, setInterval] = useState<BillingInterval>('monthly')
 
-  const livePlans = plans.filter((p) => p.availability !== 'retired')
-  const publicBasePlans = livePlans.filter(
-    (p) => p.visibility !== 'private' && p.planKind !== 'addon',
-  )
-  const addonPlans = livePlans.filter((p) => p.planKind === 'addon')
-  const privateBasePlans = livePlans.filter(
-    (p) => p.visibility === 'private' && p.planKind !== 'addon',
-  )
+  const meta = MODE_DEFAULTS[mode]
+  const { publicPlans, privatePlans, allLivePlans } = filterPlansForPickerMode(plans, mode)
   const currentMissing =
-    Boolean(currentCode) && !livePlans.some((p) => p.code === currentCode)
+    Boolean(currentCode) && !allLivePlans.some((p) => p.code === currentCode)
 
   const effectiveCode = selectedCode || currentCode
   const isFree = effectiveCode === 'free'
   const applyingRetired = currentMissing && effectiveCode === currentCode
+  const isEmpty = allLivePlans.length === 0 && !currentCode
+  const controlsDisabled = Boolean(busy || disabled || isEmpty)
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_180px_auto] gap-3 items-end">
-        <Field label={label}>
-          <select
-            className="admin-select w-full text-sm"
-            value={effectiveCode}
-            disabled={busy || (livePlans.length === 0 && !currentCode)}
-            onChange={(e) => setSelectedCode(e.target.value)}
-          >
-            {!effectiveCode && <option value="">Select a plan…</option>}
-            {currentMissing && (
-              <option value={currentCode}>{currentCode} (current / retired)</option>
-            )}
-            {publicBasePlans.length > 0 && (
-              <optgroup label="Public Base Plans">
-                {publicBasePlans.map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {p.name} ({p.code})
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {addonPlans.length > 0 && (
-              <optgroup label="Stackable Add-on Plans (keeps Base untouched)">
-                {addonPlans.map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {p.name} ({p.code}) [Add-on{p.visibility === 'private' ? ' · Private' : ''}]
-                  </option>
-                ))}
-              </optgroup>
-            )}
-            {privateBasePlans.length > 0 && (
-              <optgroup label="Private Custom Base Plans">
-                {privateBasePlans.map((p) => (
-                  <option key={p.code} value={p.code}>
-                    {p.name} ({p.code})
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </select>
-        </Field>
+      {isEmpty ? (
+        <div className="rounded-xl border border-white/10 bg-black/30 px-3.5 py-2.5 text-xs font-mono text-slate-400">
+          {emptyMessage ?? meta.emptyMessage}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_180px_auto] gap-3 items-end">
+          <Field label={label}>
+            <select
+              className="admin-select w-full text-sm"
+              value={effectiveCode}
+              disabled={controlsDisabled}
+              onChange={(e) => setSelectedCode(e.target.value)}
+            >
+              {!effectiveCode && (
+                <option value="">{placeholder ?? meta.placeholder}</option>
+              )}
+              {currentMissing && (
+                <option value={currentCode}>{currentCode} (current / retired)</option>
+              )}
+              {publicPlans.length > 0 && (
+                <optgroup label={meta.publicGroupLabel}>
+                  {publicPlans.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.name} ({p.code})
+                      {mode === 'addon' && p.stackGroup ? ` · ${p.stackGroup}` : ''}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {privatePlans.length > 0 && (
+                <optgroup label={meta.privateGroupLabel}>
+                  {privatePlans.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.name} ({p.code})
+                      {mode === 'addon' && p.stackGroup ? ` · ${p.stackGroup}` : ''} [Private]
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </Field>
 
-        <Field label="Billing cycle">
-          <select
-            className="admin-select w-full text-sm"
-            value={isFree ? 'monthly' : interval}
-            disabled={busy || isFree}
-            onChange={(e) => setInterval(e.target.value as BillingInterval)}
-          >
-            {BILLING_INTERVALS.map((i) => (
-              <option key={i} value={i}>
-                {BILLING_INTERVAL_META[i].label} ({BILLING_INTERVAL_META[i].termDays}d)
-              </option>
-            ))}
-          </select>
-        </Field>
+          <Field label="Billing cycle">
+            <select
+              className="admin-select w-full text-sm"
+              value={isFree ? 'monthly' : interval}
+              disabled={controlsDisabled || isFree}
+              onChange={(e) => setInterval(e.target.value as BillingInterval)}
+            >
+              {BILLING_INTERVALS.map((i) => (
+                <option key={i} value={i}>
+                  {BILLING_INTERVAL_META[i].label} ({BILLING_INTERVAL_META[i].termDays}d)
+                </option>
+              ))}
+            </select>
+          </Field>
 
-        <button
-          type="button"
-          className="btn-primary text-xs py-2.5 px-4 h-10"
-          disabled={busy || !effectiveCode || applyingRetired}
-          onClick={() => void onApply(effectiveCode, isFree ? 'monthly' : interval)}
-        >
-          {busy ? 'Applying…' : 'Apply Plan'}
-        </button>
-      </div>
+          <button
+            type="button"
+            className="btn-primary text-xs py-2.5 px-4 h-10 whitespace-nowrap"
+            disabled={controlsDisabled || Boolean(submitDisabled) || !effectiveCode || applyingRetired}
+            onClick={() => void onApply(effectiveCode, isFree ? 'monthly' : interval)}
+          >
+            {busy ? (busyLabel ?? meta.busyLabel) : (submitLabel ?? meta.submitLabel)}
+          </button>
+        </div>
+      )}
 
       {helperText && (
         <div className="text-[11px] font-mono text-slate-400 leading-snug">

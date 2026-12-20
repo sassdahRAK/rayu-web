@@ -86,6 +86,35 @@ export interface AdminUserIdentityVerification {
   revokedReason: string | null
 }
 
+export interface AdminUserTeamSummary {
+  organizationId: number
+  name: string
+  slug: string
+  status: string
+  funding: string
+  ssoDomain: string | null
+  role: 'admin' | 'member'
+  isOwner: boolean
+  canManagePlan: boolean
+  billingSource: string
+  plan: { code: string; name: string; priceCents: number } | null
+  subscription: {
+    status: string
+    billingInterval: string
+    billingMonths: number
+    startedAt: string
+    currentPeriodEnd: string | null
+    creditCycleEnd: string | null
+  } | null
+  credits: {
+    total: number
+    extra: number
+    used: number
+    remaining: number
+    periodEnd: string | null
+  }
+}
+
 export interface UserDetail {
   user: AdminUser & { avatarUrl: string | null }
   plan: { code: string; name: string; priceCents: number } | null
@@ -100,6 +129,7 @@ export interface UserDetail {
     billingMonths?: number
   } | null
   subscriptions?: AdminUserSubscriptionItem[]
+  team?: AdminUserTeamSummary | null
   identityVerification?: AdminUserIdentityVerification | null
 }
 

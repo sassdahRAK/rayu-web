@@ -123,6 +123,8 @@ export default function AdminOrganizationDetailPage() {
                 name: p.name,
                 visibility: p.visibility,
                 availability: p.availability,
+                planKind: p.planKind,
+                isTeamPlan: p.isTeamPlan,
               }))
           : [],
       )
@@ -350,10 +352,12 @@ export default function AdminOrganizationDetailPage() {
               <div className="max-w-xl">
                 <PlanOverridePicker
                   key={org.plan?.code ?? 'none'}
+                  mode="team"
                   currentCode={org.plan?.code ?? ''}
                   plans={tiers}
                   busy={busy}
                   label="Subscription plan (starting a new period)"
+                  submitLabel="Apply Team Plan"
                   helperText="Changes the tier and reseeds the pool with that tier's allowance. Unused plan credit carries; purchased credit keeps what is left. Multi-month terms refresh credits every 30 days."
                   onApply={(code, interval) => changePlan(code, interval)}
                 />
