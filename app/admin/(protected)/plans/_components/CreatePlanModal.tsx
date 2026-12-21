@@ -57,6 +57,7 @@ export default function CreatePlanModal({
   const [code, setCode] = useState(
     initialCloneFrom ? slugifyPlanCode(`${initialCloneFrom.code}_copy`) : '',
   )
+  const [description, setDescription] = useState(initialCloneFrom?.description ?? '')
   const [codeEdited, setCodeEdited] = useState(Boolean(initialCloneFrom))
   const [planKind, setPlanKind] = useState<PlanKind>(initialCloneFrom?.planKind ?? 'base')
   const [stackGroup, setStackGroup] = useState(initialCloneFrom?.stackGroup ?? '')
@@ -118,6 +119,7 @@ export default function CreatePlanModal({
     if (!nextSource) {
       setName('')
       setCode('')
+      setDescription('')
       setCodeEdited(false)
       setPlanKind('base')
       setStackGroup('')
@@ -134,6 +136,7 @@ export default function CreatePlanModal({
     }
     const src = plans.find((p) => p.code === nextSource)
     if (!src) return
+    setDescription(src.description ?? '')
     setPlanKind(src.planKind)
     setStackGroup(src.stackGroup ?? '')
     setIsTeamPlan(src.planKind === 'addon' ? false : src.isTeamPlan)
@@ -176,6 +179,7 @@ export default function CreatePlanModal({
     return {
       code: effectiveCode || 'preview_draft',
       name: name.trim() || 'Untitled Plan',
+      description: description.trim(),
       ...(cloneFromCode ? { cloneFromCode } : {}),
       planKind,
       stackGroup: planKind === 'addon' && stackGroup.trim() ? stackGroup.trim().toLowerCase() : null,
@@ -395,6 +399,23 @@ export default function CreatePlanModal({
                   </div>
                 </Field>
               </div>
+
+              <Field label="Description">
+                <textarea
+                  className="admin-input font-sans text-sm w-full min-h-16 resize-y"
+                  maxLength={500}
+                  placeholder={
+                    planKind === 'addon'
+                      ? 'Short description shown under this Add-on plan name on /plans, /, and /dashboard/plan'
+                      : 'Short marketing line shown under the plan name'
+                  }
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+                <div className="text-[10px] text-slate-500 text-right mt-0.5 font-mono">
+                  {description.length}/500
+                </div>
+              </Field>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 <Field label="Visibility">

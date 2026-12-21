@@ -4,6 +4,7 @@ import {
   defaultAddonFeatures,
   enabledIntervalsForPlans,
   fetchEligiblePlans,
+  fetchPublicPlanSettings,
   intervalSavingsPercent,
   isAddonPlan,
   isContactSalesPlan,
@@ -509,5 +510,54 @@ describe('stackable add-on plans & slot helpers', () => {
     expect(isContactSalesPlan({ code: 'uncensored_pack', tier: 201, planKind: 'addon' })).toBe(false)
     expect(purchasablePlans([normalized!]).map((p) => p.code)).toEqual(['uncensored_pack'])
     expect(toPlanView(normalized!).priceLabel).toBe('$5/mo')
+  })
+
+  it('fetchPublicPlanSettings returns addonDescription even when PAYG is disabled and fails closed on errors', async () => {
+    const origFetch = global.fetch
+    try {
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          enabled: false,
+          creditsPerDollar: 0,
+          minTopupCents: 100,
+          description: null,
+          addonDescription: '  Custom Add-on section copy  ',
+        }),
+      }) as unknown as typeof fetch
+
+      const res = await fetchPublicPlanSettings()
+      expect(res).toEqual({
+        payg: null,
+        addonDescription: 'Custom Add-on section copy',
+      })
+
+      global.fetch = jest.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          enabled: true,
+          creditsPerDollar: 5000,
+          minTopupCents: 200,
+          description: 'Custom PAYG copy',
+          addonDescription: '   ',
+        }),
+      }) as unknown as typeof fetch
+
+      const res2 = await fetchPublicPlanSettings()
+      expect(res2).toEqual({
+        payg: {
+          enabled: true,
+          creditsPerDollar: 5000,
+          minTopupCents: 200,
+          description: 'Custom PAYG copy',
+        },
+        addonDescription: null,
+      })
+
+      global.fetch = jest.fn().mockRejectedValueOnce(new Error('offline')) as unknown as typeof fetch
+      expect(await fetchPublicPlanSettings()).toEqual({ payg: null, addonDescription: null })
+    } finally {
+      global.fetch = origFetch
+    }
   })
 })

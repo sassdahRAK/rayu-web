@@ -51,7 +51,7 @@ function boardRows(models: HomeModel[]): Task[][] {
 }
 
 export default function HomePage({ data }: { data: HomeData }) {
-  const { models, plans, testimonials, version, usingDefaults } = data
+  const { models, plans, addonDescription, testimonials, version, usingDefaults } = data
   const root = useRef<HTMLDivElement>(null)
 
   /* circuit steps: spine fills with scroll */
@@ -439,7 +439,7 @@ export default function HomePage({ data }: { data: HomeData }) {
             <p className="lead">
               Plan credits renew each month. Top-up credits never expire and are used after your plan credits. Pay by card, or by QR with Bakong KHQR in Cambodia.
               {hasAddonPlans
-                ? ' Need only an add-on pack? Buy it standalone with no paid base plan required, or stack it alongside any base plan.'
+                ? ` ${addonDescription || 'Need only an add-on pack? Buy it standalone with no paid base plan required, or stack it alongside any base plan.'}`
                 : ''}
             </p>
           </div>
@@ -453,9 +453,11 @@ export default function HomePage({ data }: { data: HomeData }) {
                 <div className="hprice">{priceLabel(p.priceCents)} <small>{p.priceCents === 0 ? 'forever' : '/ month'}</small></div>
                 <p className="desc">
                   {p.isAddon
-                    ? p.credits
-                      ? `${fmt(p.credits)} dedicated credits / month. Standalone or stackable.`
-                      : 'Standalone or stackable with any base plan.'
+                    ? p.description?.trim()
+                      ? p.description
+                      : p.credits
+                        ? `${fmt(p.credits)} dedicated credits / month. Standalone or stackable.`
+                        : 'Standalone or stackable with any base plan.'
                     : p.credits
                       ? `${fmt(p.credits)} credits a month.`
                       : 'Bring your own keys.'}

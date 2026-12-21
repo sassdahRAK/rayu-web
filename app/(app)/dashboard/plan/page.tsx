@@ -29,6 +29,7 @@ import {
   BILLING_INTERVAL_META,
   Plan,
   fetchEligiblePlans,
+  fetchPublicPlanSettings,
   intervalSavingsPercent,
   isAddonPlan,
   isPrivatePlan,
@@ -132,6 +133,7 @@ const linkButtonClass =
 export default function PlanPage() {
   const { token, authError, ready } = useCustomer()
   const [plans, setPlans] = useState<Plan[]>([])
+  const [addonDescription, setAddonDescription] = useState<string | null>(null)
   const [planTab, setPlanTab] = useState<'all' | 'base' | 'addon'>('all')
   const [selectedPlan, setSelectedPlan] = useState('')
   const [billingInterval, setBillingInterval] = useState<BillingInterval>('monthly')
@@ -188,23 +190,32 @@ export default function PlanPage() {
   // Load plans and payment history once token is ready
   useEffect(() => {
     if (!token) return
+    const ac = new AbortController()
     void (async () => {
-      const [eligible, historyRes] = await Promise.all([
-        fetchEligiblePlans(token).catch(() => [] as Plan[]),
-        fetch(apiUrl('/payments/mine'), { headers: { Authorization: `Bearer ${token}` } }),
+      const [eligible, publicSettings, historyRes] = await Promise.all([
+        fetchEligiblePlans(token, ac.signal).catch(() => [] as Plan[]),
+        fetchPublicPlanSettings({ signal: ac.signal }),
+        fetch(apiUrl('/payments/mine'), {
+          headers: { Authorization: `Bearer ${token}` },
+          signal: ac.signal,
+        }).catch(() => null),
       ])
+      if (ac.signal.aborted) return
+      setAddonDescription(publicSettings.addonDescription)
       if (eligible.length > 0) {
         setPlans(purchasablePlans(eligible))
       }
-      if (historyRes.ok) {
+      if (historyRes?.ok) {
         const data = (await historyRes.json()) as { items: PaymentHistoryItem[] }
-        setHistory(data.items)
+        if (!ac.signal.aborted) setHistory(data.items)
       }
       const entRes = await fetch(apiUrl('/me/entitlements'), {
         headers: { Authorization: `Bearer ${token}` },
-      })
-      if (entRes.ok) setMe((await entRes.json()) as Entitlements)
+        signal: ac.signal,
+      }).catch(() => null)
+      if (entRes?.ok && !ac.signal.aborted) setMe((await entRes.json()) as Entitlements)
     })()
+    return () => ac.abort()
   }, [token])
 
   // Pre-select plan from query param (e.g. the dashboard's "Renew Plan" button).
@@ -983,6 +994,7 @@ export default function PlanPage() {
                   ? rawCredits
                   : null
               const restrictedNames = (p.restrictedModels ?? []).map((m) => m.name)
+              const customDesc = isAddonTile ? (p.description?.trim() || null) : null
               return (
                 <button
                   key={p.code}
@@ -1010,9 +1022,14 @@ export default function PlanPage() {
                         {creditsPerMo ? `${creditsPerMo.toLocaleString()} cr/mo` : 'Dedicated pool'}
                         {restrictedNames.length > 0
                           ? ` · ${restrictedNames.slice(0, 2).join(', ')}${restrictedNames.length > 2 ? ` +${restrictedNames.length - 2}` : ''}`
-                          : isAddonTile
+                          : isAddonTile && !customDesc
                             ? ' · Standalone or stackable'
                             : ''}
+                      </span>
+                    )}
+                    {customDesc && (
+                      <span className="block line-clamp-2 text-[11.5px] leading-snug text-[var(--mute)]">
+                        {customDesc}
                       </span>
                     )}
                   </span>
@@ -1049,8 +1066,12 @@ export default function PlanPage() {
                 {showAddon && addonPlans.length > 0 && (
                   <div className={showBase && basePlans.length > 0 ? 'mt-5' : 'mt-4'}>
                     <div className={`mb-2 ${OVERLINE}`}>
-                      Add-on plans · buy standalone (no base plan needed) or stack with a base plan
+                      Add-on plans
                     </div>
+                    <p className="mb-2.5 text-[12px] leading-[1.5] text-[var(--mute)]">
+                      {addonDescription ||
+                        'Buy standalone (no base plan needed) or stack with a base plan.'}
+                    </p>
                     <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
                       {addonPlans.map((p) => renderPlanTile(p, true))}
                     </div>

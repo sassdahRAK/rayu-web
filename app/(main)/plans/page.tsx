@@ -6,11 +6,14 @@ import { cn } from '@/lib/utils'
 import { apiUrl } from '@/lib/config'
 import {
   BILLING_INTERVAL_META,
+  DEFAULT_ADDON_PLAN_DESCRIPTION,
+  DEFAULT_ADDON_SECTION_DESCRIPTION,
   Plan,
   applyActivatedPlanCode,
   defaultAddonFeatures,
   enabledIntervalsForPlans,
   fetchEligiblePlans,
+  fetchPublicPlanSettings,
   formatPrice,
   intervalSavingsPercent,
   isAddonPlan,
@@ -28,6 +31,7 @@ import {
   sortLadder,
   teamPlanCtaHref,
   type BillingInterval,
+  type PublicPaygInfo,
 } from '@/lib/plans'
 import BillingIntervalSwitcher from '@/components/BillingIntervalSwitcher'
 import type { TeamMembership } from '@/lib/team'
@@ -41,14 +45,6 @@ import styles from './plans.module.css'
 interface PricingFeature {
   text: string
   included: boolean
-}
-
-/** Public PAYG config from GET /plans/payg. */
-interface PaygInfo {
-  enabled: boolean
-  creditsPerDollar: number
-  minTopupCents: number
-  description: string | null
 }
 
 /** Shown when the admin has not set a PAYG blurb. */
@@ -412,7 +408,7 @@ function planCopy(plan: Plan) {
   const desc = plan.description?.trim()
     ? plan.description
     : isAddonPlan(plan)
-      ? 'Buy on its own (no paid base plan needed) or stack with any base plan.'
+      ? DEFAULT_ADDON_PLAN_DESCRIPTION
       : (PLAN_DESCRIPTIONS[plan.code] ?? '')
   return { features, desc }
 }
@@ -742,16 +738,14 @@ function PricingCard({
           </p>
         )}
 
-        {isAddon && (
+        {isAddon && credits && (
           <p
             className={cn(
               'mt-1 font-mono text-xs',
               featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
             )}
           >
-            {credits
-              ? `${credits} dedicated credits / 30 days · Standalone or stackable`
-              : 'Standalone or stackable with any base plan'}
+            {credits} dedicated credits / 30 days
           </p>
         )}
 
@@ -906,25 +900,6 @@ async function fetchTeamPlans(): Promise<Plan[]> {
 }
 
 /**
- * Fetch the public PAYG config. This is fully fault-isolated: ANY failure —
- * network error, non-ok status, non-JSON body (proxy/captive portal), or a
- * payload missing the fields we render — resolves to null, so the PAYG
- * section is simply hidden and the plans fetch is never affected.
- */
-async function fetchPaygInfo(): Promise<PaygInfo | null> {
-  try {
-    const res = await fetch(apiUrl('/plans/payg'), { cache: 'no-store' })
-    if (!res.ok) return null
-    const info = (await res.json()) as Partial<PaygInfo>
-    const rate = info?.creditsPerDollar
-    if (typeof rate !== 'number' || !Number.isFinite(rate) || rate <= 0) return null
-    return info as PaygInfo
-  } catch {
-    return null
-  }
-}
-
-/**
  * Fetch the per-plan hosted-model catalog from GET /plans/models. Fault-
  * isolated like fetchPaygInfo: any failure resolves to null and the row that
  * depends on it is hidden. Keep only non-empty `{ id, name }` entries, and
@@ -965,7 +940,9 @@ export default function PlansPage() {
   const [error, setError] = useState(false)
   const [retryCount, setRetry] = useState(0)
   // PAYG config; null = not loaded / endpoint unavailable → section hidden.
-  const [payg, setPayg] = useState<PaygInfo | null>(null)
+  const [payg, setPayg] = useState<PublicPaygInfo | null>(null)
+  // Admin-editable Add-on plans section blurb; null = use DEFAULT_ADDON_SECTION_DESCRIPTION.
+  const [addonDescription, setAddonDescription] = useState<string | null>(null)
   // Hosted-model catalog; null = endpoint unavailable → comparison row hidden.
   const [planModels, setPlanModels] = useState<PlanModels | null>(null)
   // The plan whose checkout modal is open (null = closed).
@@ -1059,10 +1036,11 @@ export default function PlansPage() {
         const data = await fetchEligiblePlans(token)
         if (!data.length) { if (!cancelled) setError(true); return }
         if (!cancelled) setPlans(sortLadder(data))
-        void Promise.all([fetchPaygInfo(), fetchPlanModels(), fetchTeamPlans()]).then(
-          ([info, models, teams]) => {
+        void Promise.all([fetchPublicPlanSettings(), fetchPlanModels(), fetchTeamPlans()]).then(
+          ([publicSettings, models, teams]) => {
             if (cancelled) return
-            setPayg(info)
+            setPayg(publicSettings.payg)
+            setAddonDescription(publicSettings.addonDescription)
             setPlanModels(models)
             setFallbackTeamTiers(teams)
           },
@@ -1351,7 +1329,7 @@ export default function PlansPage() {
                 <span className="label"><Glyph kind="ring" />Add-on plans</span>
                 <h2 className="d-sm mt-2">Buy standalone, or stack with any Base plan.</h2>
                 <p className="mt-1 text-sm text-[var(--muted)]">
-                  Need only uncensored or specialized models? Buy an Add-on on its own with no paid base plan required, or combine both — each keeps its own dedicated monthly credit pool.
+                  {addonDescription || DEFAULT_ADDON_SECTION_DESCRIPTION}
                 </p>
               </div>
               <button
@@ -1384,8 +1362,16 @@ export default function PlansPage() {
 
         {effectiveTab === 'addons' && (
           <p className="mt-3 text-center text-xs leading-5 text-[var(--muted)]">
-            <strong className="font-semibold text-[var(--ink)]">Standalone or stackable:</strong>{' '}
-            Buy any Add-on plan on its own with no paid base plan required, or combine it with any Personal Base or Team plan — each keeps its own dedicated monthly credit pool.
+            {addonDescription ? (
+              addonDescription
+            ) : (
+              <>
+                <strong className="font-semibold text-[var(--ink)]">
+                  Standalone or stackable:
+                </strong>{' '}
+                {DEFAULT_ADDON_SECTION_DESCRIPTION}
+              </>
+            )}
           </p>
         )}
         {activeTabInterval !== 'monthly' && (

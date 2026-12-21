@@ -51,6 +51,9 @@ export function PlanPreviewBody({ preview }: { preview: AdminPlanPreview }) {
               slot: <strong className="text-slate-200">{preview.slotKey}</strong>
             </span>
           </div>
+          {preview.description && (
+            <p className="text-xs text-slate-300 mt-1.5 mb-0">{preview.description}</p>
+          )}
           <div className="font-mono text-[11px] text-slate-400 mt-1 flex items-center gap-3 flex-wrap">
             <span>
               {preview.inheritLowerTier ? 'Inherits lower tier' : 'Standalone (no inheritance)'}

@@ -22,6 +22,7 @@ export interface HomeModel {
 export interface HomePlan {
   code: string
   name: string
+  description?: string | null
   priceCents: number
   credits: number | null
   features: string[]
@@ -41,6 +42,8 @@ export interface HomeTestimonial {
 export interface HomeData {
   models: HomeModel[]
   plans: HomePlan[]
+  /** Admin-editable Add-on plans section blurb; null falls back to built-in copy. */
+  addonDescription?: string | null
   /** Admin-published testimonials; empty hides the section entirely. */
   testimonials: HomeTestimonial[]
   version: string
@@ -231,4 +234,3 @@ export function pickAgentRoles(models: HomeModel[]): AgentRoles {
 
   return { main, subagent }
 }
-

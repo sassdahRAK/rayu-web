@@ -4,6 +4,7 @@ import { fetchPublicModelCatalogCached } from '@/lib/publicModels'
 import { fetchTestimonialsCached } from '@/lib/testimonials'
 import {
   defaultAddonFeatures,
+  fetchPublicPlanSettings,
   isAddonPlan,
   isContactSalesPlan,
   monthlyEquivalentCents,
@@ -83,6 +84,7 @@ async function loadPlans(): Promise<HomePlan[] | null> {
       return {
         code: p.code,
         name: p.name,
+        description: p.description?.trim() || null,
         priceCents: effectivePriceCents,
         credits: credits && credits > 0 ? credits : null,
         features: benefits.length ? benefits : fallback,
@@ -107,15 +109,20 @@ async function loadTestimonials(): Promise<HomeTestimonial[]> {
 }
 
 export default async function Page() {
-  const [models, plans, testimonials, version] = await Promise.all([
+  const [models, plans, publicSettings, testimonials, version] = await Promise.all([
     loadModels(),
     loadPlans(),
+    withTimeout(fetchPublicPlanSettings({ revalidate: 300 }), FETCH_TIMEOUT_MS).catch(() => ({
+      payg: null,
+      addonDescription: null,
+    })),
     loadTestimonials(),
     getLatestChangelogVersion(),
   ])
   const data: HomeData = {
     models: models ?? DEFAULT_MODELS,
     plans: plans ?? DEFAULT_PLANS,
+    addonDescription: publicSettings.addonDescription,
     testimonials,
     version,
     usingDefaults: !models || !plans,

@@ -25,6 +25,28 @@ export type BillingInterval = 'monthly' | 'quarterly' | 'semiannual' | 'yearly'
 /** Slot key shared with the backend (`BASE_SLOT_KEY` in `plan-slot.ts`). */
 export const BASE_SLOT_KEY = 'base'
 
+/** Default Add-on plans section blurb when admin leaves `addonDescription` blank. */
+export const DEFAULT_ADDON_SECTION_DESCRIPTION =
+  'Need only uncensored or specialized models? Buy an Add-on on its own with no paid base plan required, or combine both — each keeps its own dedicated monthly credit pool.'
+
+/** Default per-plan fallback description for an Add-on card with no custom `description`. */
+export const DEFAULT_ADDON_PLAN_DESCRIPTION =
+  'Buy on its own (no paid base plan needed) or stack with any base plan.'
+
+/** Public PAYG subset returned by `GET /plans/payg`. */
+export interface PublicPaygInfo {
+  enabled: boolean
+  creditsPerDollar: number
+  minTopupCents: number
+  description: string | null
+}
+
+/** Public plan copy & PAYG settings parsed from `GET /plans/payg`. */
+export interface PublicPlanSettings {
+  payg: PublicPaygInfo | null
+  addonDescription: string | null
+}
+
 /** Requestable restricted model surfaced on a public plan card (never stealth models). */
 export interface PublicRestrictedModel {
   id: string
@@ -712,6 +734,54 @@ export async function fetchTeamTiers(
       : []
   } catch {
     return []
+  }
+}
+
+/**
+ * Single shared fault-isolated loader for `GET /plans/payg`.
+ * Returns both the PAYG config (null when top-ups are disabled) and the
+ * admin-editable Add-on plans section blurb (independent of PAYG status).
+ */
+export async function fetchPublicPlanSettings(options?: {
+  signal?: AbortSignal
+  revalidate?: number
+}): Promise<PublicPlanSettings> {
+  try {
+    const init: RequestInit & { next?: { revalidate: number } } =
+      options?.revalidate != null
+        ? { next: { revalidate: options.revalidate }, signal: options.signal }
+        : { cache: 'no-store', signal: options?.signal }
+    const res = await fetch(apiUrl('/plans/payg'), init)
+    if (!res.ok) return { payg: null, addonDescription: null }
+    const raw: unknown = await res.json()
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return { payg: null, addonDescription: null }
+    }
+    const info = raw as Record<string, unknown>
+    const rate = info.creditsPerDollar
+    const minTopupCents =
+      typeof info.minTopupCents === 'number' && Number.isFinite(info.minTopupCents)
+        ? info.minTopupCents
+        : 100
+    const payg: PublicPaygInfo | null =
+      typeof rate === 'number' && Number.isFinite(rate) && rate > 0
+        ? {
+            enabled: info.enabled !== false,
+            creditsPerDollar: rate,
+            minTopupCents,
+            description:
+              typeof info.description === 'string' && info.description.trim()
+                ? info.description.trim()
+                : null,
+          }
+        : null
+    const addonDescription =
+      typeof info.addonDescription === 'string' && info.addonDescription.trim()
+        ? info.addonDescription.trim()
+        : null
+    return { payg, addonDescription }
+  } catch {
+    return { payg: null, addonDescription: null }
   }
 }
 

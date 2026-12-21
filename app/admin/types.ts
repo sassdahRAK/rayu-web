@@ -336,6 +336,7 @@ export interface PlansResponse {
 export interface AdminPlanPreview {
   code: string
   name: string
+  description?: string | null
   planKind: PlanKind
   slotKey: string
   stackGroup: string | null
@@ -2083,6 +2084,8 @@ export interface AppSettings {
   maxAdminCreditGrant: number
   /** Public Pay As You Go blurb. `null`/empty → the page uses its default. */
   paygDescription: string | null
+  /** Public Add-on plans section blurb. `null`/empty → the website uses its default. */
+  addonDescription?: string | null
   /**
    * Global customer message for provider-side failures, shown when a model has no
    * message of its own and on media routes. `null`/empty → gateway built-in text.

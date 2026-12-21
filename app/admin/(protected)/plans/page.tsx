@@ -20,6 +20,7 @@ import {
   usd,
 } from '@/components/admin/ui'
 import { notifyGatewayConfigChanged, type ConfigChangeReason } from '@/lib/gatewayNotify'
+import { DEFAULT_ADDON_SECTION_DESCRIPTION } from '@/lib/plans'
 import { useAdmin } from '../../AdminProvider'
 import {
   AdminPlanPreview,
@@ -244,6 +245,7 @@ export default function PlansAndCreditsPage() {
         body: JSON.stringify({
           code: plan.code,
           name: plan.name,
+          description: plan.description ?? '',
           tier: Number.isFinite(plan.tier) ? plan.tier : undefined,
           isTeamPlan: plan.isTeamPlan,
           visibility: plan.visibility,
@@ -524,6 +526,7 @@ export default function PlansAndCreditsPage() {
         infraCostCentsPerUser: settings.infraCostCentsPerUser,
         maxAdminCreditGrant: settings.maxAdminCreditGrant,
         paygDescription: settings.paygDescription ?? undefined,
+        addonDescription: settings.addonDescription ?? undefined,
         providerErrorDefault: settings.providerErrorDefault ?? undefined,
         addonPlansEnabled: settings.addonPlansEnabled ?? false,
       }),
@@ -1855,6 +1858,25 @@ export default function PlansAndCreditsPage() {
           />
           <div className="text-[11px] font-mono text-slate-400 mt-1">
             Shown on the public Pay As You Go section. Leave blank to use the default blurb.
+          </div>
+        </Field>
+
+        <Field label="Public Add-on Plans Blurb">
+          <textarea
+            className="admin-input font-sans text-sm w-full min-h-16 resize-y"
+            disabled={!canEditPlans}
+            placeholder={DEFAULT_ADDON_SECTION_DESCRIPTION}
+            maxLength={500}
+            value={settings.addonDescription ?? ''}
+            onChange={(e) => patchSettings({ addonDescription: e.target.value })}
+          />
+          <div className="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-400 mt-1">
+            <span>
+              Shown on the public Add-on plans section on /plans, /, and /dashboard/plan. Leave blank to use the default blurb.
+            </span>
+            <span className="shrink-0 text-[10px] text-slate-500">
+              {(settings.addonDescription ?? '').length}/500
+            </span>
           </div>
         </Field>
 
