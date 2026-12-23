@@ -20,6 +20,7 @@ import {
   reorderModels,
 } from '../../modelApi'
 import { changedRoutes, probeRoutes, routeProbeSummary } from '../../routeProbe'
+import { validateDiscountPercent } from '@/lib/modelDiscount'
 import { ProviderTestResultDialog } from '../../providerTest'
 import {
   ModelTable,
@@ -156,6 +157,11 @@ export default function ModelsPage() {
     const invalid = validateRoutes(d.routes, enabled)
     if (invalid) {
       say(`model:${m.code}`, `Error: ${invalid}`, 'error')
+      return
+    }
+    const invalidDiscount = validateDiscountPercent(d.discountPercent)
+    if (invalidDiscount) {
+      say(`model:${m.code}`, `Error: discount ${invalidDiscount}.`, 'error')
       return
     }
     if (d.errorMessage.trim().length > 300) {

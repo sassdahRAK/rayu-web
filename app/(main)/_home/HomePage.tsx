@@ -8,6 +8,7 @@ import LiveSession from './LiveSession'
 import HeroInstall from './HeroInstall'
 import BrandMark from '../components/BrandMark'
 import ModelApiExample from '../components/ModelApiExample'
+import { ModelDiscountBadge } from '@/components/ModelDiscountBadge'
 import {
   arrangeModels,
   cost,
@@ -41,7 +42,10 @@ const TASK_STATE = {
 function boardRows(models: HomeModel[]): Task[][] {
   const { main, subagent } = pickAgentRoles(models)
   const mid = models.find((m) => m.id !== main.id && m.id !== subagent.id) ?? subagent
-  const cr = (m: HomeModel, i: number, o: number) => `${m.name} · ${fmt(Math.max(1, cost(m, i, o)))} cr`
+  const cr = (m: HomeModel, i: number, o: number) => {
+    const c = cost(m, i, o)
+    return `${m.name} · ${fmt(c === 0 ? 0 : Math.max(1, c))} cr`
+  }
   return [
     [['done', 'Fix token refresh', cr(subagent, 20_000, 3_000)], ['run', 'Add rate limiter', main.name], ['rev', 'Refactor billing query', cr(mid, 15_000, 3_000)], ['done', 'Upgrade worker', cr(subagent, 28_000, 4_000)], ['grep', 'Find dead exports', mid.name]],
     [['plan', 'Migrate auth to sessions', main.name], ['done', 'Retry webhooks', cr(subagent, 20_000, 3_000)], ['rev', 'Tune cache headers', cr(main, 20_000, 4_000)], ['done', 'Rename user fields', cr(subagent, 10_000, 2_000)]],
@@ -239,11 +243,15 @@ export default function HomePage({ data }: { data: HomeData }) {
                 <Fragment key={m.id}>
                   <div className={`lane${k === bestIndex ? ' best' : ''}`}>
                     <span className="nm">
-                      <span className="nm-row"><BrandMark of={m.id} />{m.name}</span>
+                      <span className="nm-row">
+                        <BrandMark of={m.id} />
+                        {m.name}
+                        <ModelDiscountBadge discountPercent={m.discountPercent} variant="site" />
+                      </span>
                       <small>{[ctxLabel(m.ctx), `${fmt(m.inp)} · ${fmt(m.out)} per 1M`].filter(Boolean).join(' · ')}</small>
                       <button type="button" className="lane-api" aria-expanded={openModel === m.id} aria-controls={`home-api-${k}`} onClick={() => setOpenModel(openModel === m.id ? null : m.id)}>{openModel === m.id ? 'Hide API example' : 'API example'}</button>
                     </span>
-                    <span className="track"><i style={{ width: raced ? `${Math.max(2.5, (vals[k] / max) * 100)}%` : 0 }} /></span>
+                    <span className="track"><i style={{ width: raced ? `${max > 0 ? Math.max(2.5, (vals[k] / max) * 100) : 2.5}%` : 0 }} /></span>
                     <span className="cr"><b>{fmt(vals[k])}</b><small>credits</small></span>
                   </div>
                   {openModel === m.id && (

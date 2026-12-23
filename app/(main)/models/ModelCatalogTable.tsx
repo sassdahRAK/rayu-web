@@ -4,6 +4,7 @@ import { Fragment, useState } from 'react'
 import Link from 'next/link'
 import { Code2 } from 'lucide-react'
 import type { PublicHostedModel } from '@/lib/publicModels'
+import { ModelDiscountBadge } from '@/components/ModelDiscountBadge'
 import BrandMark from '../components/BrandMark'
 import ModelApiExample, { ModelIdCopy } from '../components/ModelApiExample'
 import s from './models.module.css'
@@ -63,6 +64,7 @@ export default function ModelCatalogTable({
                     <span className={s.name}>
                       <BrandMark of={model.id} />
                       <Link href={`/models/${encodeURIComponent(model.id)}`}>{model.name}</Link>
+                      <ModelDiscountBadge discountPercent={model.discountPercent} variant="site" />
                       {best && <span className="tag g">Cheapest</span>}
                     </span>
                     <code className={s.id}><ModelIdCopy id={model.id} /></code>

@@ -1,6 +1,7 @@
 import HomeRedirectGate from '@/components/app/HomeRedirectGate'
 import { apiUrl } from '@/lib/config'
 import { fetchPublicModelCatalogCached } from '@/lib/publicModels'
+import { normalizeDiscountPercent } from '@/lib/modelDiscount'
 import { fetchTestimonialsCached } from '@/lib/testimonials'
 import {
   defaultAddonFeatures,
@@ -37,6 +38,7 @@ async function loadModels(): Promise<HomeModel[] | null> {
       inp: m.creditChargePer1M.input,
       out: m.creditChargePer1M.output,
       read: m.creditChargePer1M.cacheRead,
+      discountPercent: normalizeDiscountPercent(m.discountPercent),
       ctx: m.contextWindow,
       image: m.capabilities.image,
       tools: m.capabilities.tools,

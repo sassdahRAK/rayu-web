@@ -62,6 +62,7 @@ import {
   probeRoutes,
   routeProbeSummary,
 } from '../../routeProbe'
+import { validateDiscountPercent } from '@/lib/modelDiscount'
 import { AddProviderWizard } from './_components/AddProviderWizard'
 import { ModelEditor, draftFromModel } from './_components/ModelEditor'
 import { ProviderDetail } from './_components/ProviderDetail'
@@ -445,6 +446,11 @@ export default function ProvidersPage() {
       say(`newmodel:${p.id}`, `Error: ${invalid}`, 'error')
       return
     }
+    const invalidDiscount = validateDiscountPercent(d.discountPercent)
+    if (invalidDiscount) {
+      say(`newmodel:${p.id}`, `Error: discount ${invalidDiscount}.`, 'error')
+      return
+    }
     const errorMessage = d.errorMessage.trim()
     if (errorMessage.length > 300) {
       say(`newmodel:${p.id}`, 'Error: the user error message must be 300 characters or fewer.', 'error')
@@ -486,6 +492,11 @@ export default function ProvidersPage() {
     const invalid = validateRoutes(d.routes, enabled)
     if (invalid) {
       say(`model:${m.code}`, `Error: ${invalid}`, 'error')
+      return
+    }
+    const invalidDiscount = validateDiscountPercent(d.discountPercent)
+    if (invalidDiscount) {
+      say(`model:${m.code}`, `Error: discount ${invalidDiscount}.`, 'error')
       return
     }
     const errorMessage = d.errorMessage.trim()

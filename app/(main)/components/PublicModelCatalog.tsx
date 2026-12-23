@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Check, Copy, RefreshCw } from 'lucide-react'
 import Link from 'next/link'
 import { fetchPublicModelCatalog, type PublicHostedModel } from '@/lib/publicModels'
+import { ModelDiscountBadge } from '@/components/ModelDiscountBadge'
 
 function formatCredits(value: number): string {
   return value.toLocaleString(undefined, { maximumFractionDigits: 3 })
@@ -42,7 +43,10 @@ function ModelCard({ model }: { model: PublicHostedModel }) {
           <h3 className="text-base font-semibold text-white">{model.name}</h3>
           <p className="mt-1 font-mono text-xs text-[#8b949e]">Rayu model ID</p>
         </div>
-        <span className="rounded border border-[#895ef6]/25 bg-[#895ef6]/10 px-2 py-1 font-mono text-[10px] text-[#895ef6]">LIVE</span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <ModelDiscountBadge discountPercent={model.discountPercent} />
+          <span className="rounded border border-[#895ef6]/25 bg-[#895ef6]/10 px-2 py-1 font-mono text-[10px] text-[#895ef6]">LIVE</span>
+        </div>
       </div>
 
       <button

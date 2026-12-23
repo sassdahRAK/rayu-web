@@ -137,4 +137,22 @@ describe('arrangeModels', () => {
   it('is the identity with no filters and the default sort', () => {
     expect(arrangeModels(models, [], 'catalog', JOB).map((m) => m.id)).toEqual(models.map((m) => m.id))
   })
+
+  it('keeps 100% discounted zero-rate models and sorts them cheapest cleanly', () => {
+    const withFree = [
+      model({ id: 'paid', inp: 1000, out: 1000 }),
+      model({ id: 'free-a', inp: 0, out: 0, read: 0, discountPercent: 100 }),
+      model({ id: 'free-b', inp: 0, out: 0, read: 0, discountPercent: 100 }),
+    ]
+    expect(arrangeModels(withFree, [], 'credits-asc', JOB).map((m) => m.id)).toEqual([
+      'free-a',
+      'free-b',
+      'paid',
+    ])
+    expect(arrangeModels(withFree, [], 'credits-desc', JOB).map((m) => m.id)).toEqual([
+      'paid',
+      'free-a',
+      'free-b',
+    ])
+  })
 })

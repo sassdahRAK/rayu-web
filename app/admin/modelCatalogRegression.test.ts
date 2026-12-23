@@ -69,4 +69,36 @@ describe('dynamic customer model catalog', () => {
     expect(models).not.toMatch(/m\.provider/)
     expect(models).not.toContain('providerFilter')
   })
+
+  test('reuses one DiscountPercentField across admin editors and sends discountPercent in payloads', () => {
+    const modelEditor = read('app/admin/(protected)/providers/_components/ModelEditor.tsx')
+    const mediaPage = read('app/admin/(protected)/media/page.tsx')
+    const audioDialog = read('app/admin/(protected)/audio/AudioModelDialog.tsx')
+    const modelApi = read('app/admin/modelApi.ts')
+    const audioUtils = read('app/admin/(protected)/audio/audioUtils.ts')
+
+    expect(modelEditor).toContain('<DiscountPercentField')
+    expect(mediaPage.match(/<DiscountPercentField/g)?.length).toBe(3)
+    expect(audioDialog).toContain('<DiscountPercentField')
+    expect(modelApi).toContain('discountPercent: draft.discountPercent')
+    expect(mediaPage.match(/discountPercent: draft\.discountPercent/g)?.length).toBe(2)
+    expect(mediaPage).toContain("apiFetch(`/admin/ocr-models/${encodeURIComponent(model.code)}`")
+    expect(mediaPage).toContain('body: JSON.stringify({ discountPercent })')
+    expect(mediaPage).toContain('ocrLoadError')
+    expect(audioUtils).toContain('discountPercent: draft.discountPercent')
+  })
+
+  test('reuses one ModelDiscountBadge across public and dashboard catalogs without recalculating consumer rates', () => {
+    const home = read('app/(main)/_home/HomePage.tsx')
+    const catalog = read('app/(main)/components/PublicModelCatalog.tsx')
+    const table = read('app/(main)/models/ModelCatalogTable.tsx')
+    const detail = read('app/(main)/models/[modelCode]/page.tsx')
+    const dash = read('app/(app)/dashboard/models/page.tsx')
+
+    for (const src of [home, catalog, table, detail, dash]) {
+      expect(src).toContain('<ModelDiscountBadge')
+      expect(src).not.toContain('applyDiscountPreview')
+    }
+    expect(home).toContain('max > 0 ? Math.max(2.5, (vals[k] / max) * 100) : 2.5')
+  })
 })

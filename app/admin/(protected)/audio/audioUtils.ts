@@ -9,6 +9,7 @@ import {
   type Provider,
   type ProviderFormat,
 } from '../../types'
+import { validateDiscountPercent, normalizeDiscountPercent } from '@/lib/modelDiscount'
 
 /** 1 USD = 1e11 nano-cents (1 nano-cent = 1e-9 cent = 1e-11 USD). */
 export const NANO_CENTS_PER_USD = 1e11
@@ -35,6 +36,7 @@ export interface AudioDraft {
   creditsPerOutputSecond: string
   costUsdPerInputSecond: string
   costUsdPerOutputSecond: string
+  discountPercent: number
   maxDurationSeconds: string
   maxBytesMb: string
   inCodecs: string
@@ -379,6 +381,7 @@ export function blankAudioDraft(
     creditsPerOutputSecond: isLiveTranslation || op === 'speech_to_speech' ? '0.04' : '0.02',
     costUsdPerInputSecond: '',
     costUsdPerOutputSecond: '',
+    discountPercent: 0,
     maxDurationSeconds: '',
     maxBytesMb: '',
     inCodecs: op === 'stt_batch' ? 'mp3, m4a, wav, aac, flac, ogg, opus, webm' : '',
@@ -407,6 +410,7 @@ export function audioToDraft(m: AudioModel): AudioDraft {
     creditsPerOutputSecond: String(m.creditsPerOutputSecond ?? 0),
     costUsdPerInputSecond: nanoCentsToUsdText(m.costPerInputSecondNanoCents),
     costUsdPerOutputSecond: nanoCentsToUsdText(m.costPerOutputSecondNanoCents),
+    discountPercent: normalizeDiscountPercent(m.discountPercent),
     maxDurationSeconds: m.maxDurationSeconds != null ? String(m.maxDurationSeconds) : '',
     maxBytesMb:
       m.maxBytes != null ? String(Math.round((m.maxBytes / (1024 * 1024)) * 100) / 100) : '',
@@ -624,6 +628,9 @@ export function validateAudioDraft(
     if (costOut) errs.costOutput = costOut
   }
 
+  const discountErr = validateDiscountPercent(draft.discountPercent)
+  if (discountErr) errs.discountPercent = discountErr
+
   if (draft.maxDurationSeconds.trim() !== '') {
     const d = Number(draft.maxDurationSeconds)
     if (!Number.isInteger(d) || d < 1 || d > 86_400) {
@@ -699,6 +706,7 @@ export function buildAudioPayload(draft: AudioDraft) {
     costPerOutputSecondNanoCents: meters.output
       ? (usdTextToNanoCents(draft.costUsdPerOutputSecond) ?? 0)
       : 0,
+    discountPercent: draft.discountPercent,
     maxDurationSeconds:
       draft.maxDurationSeconds.trim() === '' ? null : Number(draft.maxDurationSeconds),
     maxBytes,

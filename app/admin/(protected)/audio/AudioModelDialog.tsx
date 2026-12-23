@@ -3,6 +3,12 @@
 import { useMemo, useRef, useState } from 'react'
 import { AlertTriangle, Sparkles, X } from 'lucide-react'
 import { Field, errorText } from '@/components/admin/ui'
+import { DiscountPercentField } from '@/components/admin/DiscountPercentField'
+import {
+  applyDiscountPreview,
+  normalizeDiscountPercent,
+  validateDiscountPercent,
+} from '@/lib/modelDiscount'
 import {
   AUDIO_OPERATION_LABELS,
   MAX_MEDIA_SORT_ORDER,
@@ -457,6 +463,51 @@ export function AudioModelDialog({
                 </div>
               </>
             )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
+            <DiscountPercentField
+              label="Discount (%)"
+              value={draft.discountPercent}
+              error={errs.discountPercent}
+              onChange={(v) => patch({ discountPercent: v })}
+            />
+            {!validateDiscountPercent(draft.discountPercent) &&
+              normalizeDiscountPercent(draft.discountPercent) > 0 && (
+                <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-2.5 text-[11px] font-mono text-emerald-200">
+                  <div className="font-semibold text-emerald-300">
+                    Effective preview ({normalizeDiscountPercent(draft.discountPercent)}% off)
+                  </div>
+                  {normalizeDiscountPercent(draft.discountPercent) === 100 ? (
+                    <div className="mt-0.5">
+                      0 credits / sec (free) — access, rate &amp; concurrency limits still apply.
+                    </div>
+                  ) : (
+                    <div className="mt-0.5 space-y-0.5">
+                      {meters.input && Number(draft.creditsPerInputSecond) > 0 && (
+                        <div>
+                          in ≈{' '}
+                          {applyDiscountPreview(
+                            Number(draft.creditsPerInputSecond),
+                            draft.discountPercent,
+                          ).toLocaleString(undefined, { maximumFractionDigits: 4 })}{' '}
+                          cr/s
+                        </div>
+                      )}
+                      {meters.output && Number(draft.creditsPerOutputSecond) > 0 && (
+                        <div>
+                          out ≈{' '}
+                          {applyDiscountPreview(
+                            Number(draft.creditsPerOutputSecond),
+                            draft.discountPercent,
+                          ).toLocaleString(undefined, { maximumFractionDigits: 4 })}{' '}
+                          cr/s
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
           </div>
 
           {/* Limits & Sort Order */}

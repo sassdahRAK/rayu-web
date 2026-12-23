@@ -1,4 +1,5 @@
 import type { HostedModel, HostedModelFallback, HostedModelRoute, Provider } from './types'
+import { applyDiscountPreview, normalizeDiscountPercent } from '@/lib/modelDiscount'
 
 /**
  * Pure model/route helpers shared by the providers page, the cross-provider
@@ -29,6 +30,7 @@ export interface ModelCreditPrice {
 }
 
 export interface ModelDraft extends ModelCreditPrice {
+  discountPercent: number
   routes: HostedModelRoute[]
   fallbacks: HostedModelFallback[]
   errorMessage: string
@@ -84,6 +86,7 @@ export function blankModel(p?: Provider): ModelDraft {
     outputCreditsPer1M: 1000,
     cacheReadCreditsPer1M: 100,
     cacheWriteCreditsPer1M: 1000,
+    discountPercent: 0,
     supportsReasoning: p?.supportsReasoning ?? false,
     supportsImage: p?.supportsImage ?? false,
     supportsTools: true,
@@ -151,6 +154,50 @@ export function resolveModelCreditPrice(
     outputCreditsPer1M: output,
     cacheReadCreditsPer1M: cacheRead,
     cacheWriteCreditsPer1M: cacheWrite,
+  }
+}
+
+/**
+ * Resolves a model's parent credit price for route previews while preserving
+ * modern two-layer sentinel markers (`outputCreditsPer1M <= 0`,
+ * `cacheReadCreditsPer1M < 0`) so `resolveRouteCreditPrice` applies them
+ * against an overridden route input. Legacy multiplier-only rows match
+ * `resolveModelCreditPrice` unchanged.
+ */
+export function modelCreditPriceForRoutes(
+  m: Pick<
+    HostedModel,
+    | 'inputCreditsPer1M'
+    | 'outputCreditsPer1M'
+    | 'cacheReadCreditsPer1M'
+    | 'cacheWriteCreditsPer1M'
+    | 'creditMultiplier'
+    | 'outputCreditMultiplier'
+    | 'cacheReadCreditMultiplier'
+    | 'cacheWriteCreditMultiplier'
+  >,
+  baselineCreditsPer1M = SEED_BASELINE_CREDITS_PER_1M,
+): ModelCreditPrice {
+  const resolved = resolveModelCreditPrice(m, baselineCreditsPer1M)
+  const hasTwoLayer =
+    typeof m.inputCreditsPer1M === 'number' &&
+    Number.isFinite(m.inputCreditsPer1M) &&
+    m.inputCreditsPer1M > 0
+  if (!hasTwoLayer) return resolved
+  return {
+    ...resolved,
+    outputCreditsPer1M:
+      typeof m.outputCreditsPer1M === 'number' &&
+      Number.isFinite(m.outputCreditsPer1M) &&
+      m.outputCreditsPer1M <= 0
+        ? m.outputCreditsPer1M
+        : resolved.outputCreditsPer1M,
+    cacheReadCreditsPer1M:
+      typeof m.cacheReadCreditsPer1M === 'number' &&
+      Number.isFinite(m.cacheReadCreditsPer1M) &&
+      m.cacheReadCreditsPer1M < 0
+        ? m.cacheReadCreditsPer1M
+        : resolved.cacheReadCreditsPer1M,
   }
 }
 
@@ -433,39 +480,55 @@ export function routeHasCreditOverride(r: HostedModelRoute): boolean {
   )
 }
 
-/** Effective 3-rate customer credit price for a route (cacheWrite always mirrors effective input). */
+/**
+ * Effective 3-rate customer credit price for a route, matching the gateway's
+ * `resolve_route_price_and_rates` + `resolve_rates`:
+ * - Omitted or negative route fields inherit the parent model's raw value.
+ * - Explicit parent `cacheReadCreditsPer1M` (including 0) is inherited even
+ *   when the route overrides `inputCreditsPer1M`.
+ * - A negative `cacheReadCreditsPer1M` sentinel after inheritance falls back to
+ *   10% of the effective route input.
+ * - `cacheWriteCreditsPer1M` always mirrors effective input.
+ */
 export function resolveRouteCreditPrice(
   r: HostedModelRoute,
   modelPrice: ModelCreditPrice,
 ): ModelCreditPrice & { hasOverride: boolean } {
   const hasOverride = routeHasCreditOverride(r)
-  if (!hasOverride) {
-    return {
-      ...modelPrice,
-      cacheWriteCreditsPer1M: modelPrice.inputCreditsPer1M,
-      hasOverride: false,
-    }
-  }
-  const input = r.inputCreditsPer1M ?? modelPrice.inputCreditsPer1M
-  const output = r.outputCreditsPer1M ?? modelPrice.outputCreditsPer1M
+  const rawInput =
+    r.inputCreditsPer1M != null && r.inputCreditsPer1M >= 0
+      ? r.inputCreditsPer1M
+      : modelPrice.inputCreditsPer1M
+  const input = rawInput < 0 ? 0 : rawInput
+
+  const rawOutput =
+    r.outputCreditsPer1M != null && r.outputCreditsPer1M >= 0
+      ? r.outputCreditsPer1M
+      : modelPrice.outputCreditsPer1M
+  const output = rawOutput <= 0 ? input : rawOutput
+
+  const rawCacheRead =
+    r.cacheReadCreditsPer1M != null && r.cacheReadCreditsPer1M >= 0
+      ? r.cacheReadCreditsPer1M
+      : modelPrice.cacheReadCreditsPer1M
   const cacheRead =
-    r.cacheReadCreditsPer1M ??
-    (r.inputCreditsPer1M != null
-      ? Math.round(r.inputCreditsPer1M * DEFAULT_CACHE_READ_RATIO * 100) / 100
-      : modelPrice.cacheReadCreditsPer1M)
+    rawCacheRead < 0 ? input * DEFAULT_CACHE_READ_RATIO : rawCacheRead
+
   const cacheWrite = input
   return {
     inputCreditsPer1M: input,
     outputCreditsPer1M: output,
     cacheReadCreditsPer1M: cacheRead,
     cacheWriteCreditsPer1M: cacheWrite,
-    hasOverride: true,
+    hasOverride,
   }
 }
 
 export interface RouteEconomicsPreview {
   costKnown: boolean
   hasCreditOverride: boolean
+  discountPercent: number
+  baseCredits: ModelCreditPrice
   effectiveCredits: ModelCreditPrice
   inputUsdPer1M: number | null
   outputUsdPer1M: number | null
@@ -482,6 +545,9 @@ export interface RouteEconomicsPreview {
  * Computes exact reference-turn (20K fresh + 80K cached + 2K output) economics
  * for ONE route, mirroring the backend's `referenceTurnEconomics` in `admin.service.ts`.
  *
+ * When `discountPercent` is > 0, it is applied ONCE after route credit overrides
+ * and BEFORE rounding; upstream provider costs remain unchanged.
+ *
  * Unknown cache-read / cache-write costs fall back pessimistically to the input cost
  * (the exact gateway `ProviderCost::cache_read_or_input` rule).
  */
@@ -490,8 +556,16 @@ export function computeRouteEconomics(
   modelPrice: ModelCreditPrice,
   creditsPerDollar: number,
   baselineCreditsPer1M = SEED_BASELINE_CREDITS_PER_1M,
+  discountPercent = 0,
 ): RouteEconomicsPreview {
-  const eff = resolveRouteCreditPrice(route, modelPrice)
+  const { hasOverride, ...baseCredits } = resolveRouteCreditPrice(route, modelPrice)
+  const discount = normalizeDiscountPercent(discountPercent)
+  const eff: ModelCreditPrice = {
+    inputCreditsPer1M: applyDiscountPreview(baseCredits.inputCreditsPer1M, discount),
+    outputCreditsPer1M: applyDiscountPreview(baseCredits.outputCreditsPer1M, discount),
+    cacheReadCreditsPer1M: applyDiscountPreview(baseCredits.cacheReadCreditsPer1M, discount),
+    cacheWriteCreditsPer1M: applyDiscountPreview(baseCredits.cacheWriteCreditsPer1M, discount),
+  }
   const b = baselineCreditsPer1M > 0 ? baselineCreditsPer1M : SEED_BASELINE_CREDITS_PER_1M
   const tpc = b > 0 ? Math.round(1_000_000 / b) : 1_000
   const billableTokens = Math.round(
@@ -511,7 +585,9 @@ export function computeRouteEconomics(
   if (!costKnown) {
     return {
       costKnown: false,
-      hasCreditOverride: eff.hasOverride,
+      hasCreditOverride: hasOverride,
+      discountPercent: discount,
+      baseCredits,
       effectiveCredits: eff,
       inputUsdPer1M: null,
       outputUsdPer1M: null,
@@ -544,7 +620,9 @@ export function computeRouteEconomics(
 
   return {
     costKnown: true,
-    hasCreditOverride: eff.hasOverride,
+    hasCreditOverride: hasOverride,
+    discountPercent: discount,
+    baseCredits,
     effectiveCredits: eff,
     inputUsdPer1M: inMicro != null ? inMicro / MICRO_CENTS_PER_USD : null,
     outputUsdPer1M: outMicro != null ? outMicro / MICRO_CENTS_PER_USD : null,
