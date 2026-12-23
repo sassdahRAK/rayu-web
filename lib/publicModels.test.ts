@@ -79,4 +79,33 @@ describe('public model catalog contract', () => {
       ],
     })).toThrow('Invalid model catalog entry')
   })
+
+  test('accepts optional integer discountPercent 0..100 and zero effective credit rates', () => {
+    const result = parsePublicModelCatalog({
+      models: [
+        { ...MODEL, id: 'missing-discount' },
+        { ...MODEL, id: 'zero-discount', discountPercent: 0 },
+        { ...MODEL, id: 'partial-discount', discountPercent: 20, creditChargePer1M: { input: 80, output: 400, cacheRead: 8, cacheWrite: 100 } },
+        { ...MODEL, id: 'free-model', discountPercent: 100, creditChargePer1M: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } },
+      ],
+    })
+    expect(result.models.map((m) => m.id)).toEqual([
+      'missing-discount',
+      'zero-discount',
+      'partial-discount',
+      'free-model',
+    ])
+    expect(result.models[0]?.discountPercent).toBeUndefined()
+    expect(result.models[1]?.discountPercent).toBe(0)
+    expect(result.models[2]?.discountPercent).toBe(20)
+    expect(result.models[2]?.creditChargePer1M.input).toBe(80)
+    expect(result.models[3]?.discountPercent).toBe(100)
+    expect(result.models[3]?.creditChargePer1M).toEqual({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 })
+
+    for (const bad of [-1, 101, 12.5, '20']) {
+      expect(() =>
+        parsePublicModelCatalog({ models: [{ ...MODEL, discountPercent: bad }] }),
+      ).toThrow('Invalid model catalog entry')
+    }
+  })
 })

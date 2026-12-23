@@ -39,9 +39,17 @@ import {
   errorText,
 } from '@/components/admin/ui'
 import { notifyGatewayConfigChanged } from '@/lib/gatewayNotify'
+import { DiscountPercentField } from '@/components/admin/DiscountPercentField'
+import { ModelDiscountBadge } from '@/components/ModelDiscountBadge'
+import {
+  applyDiscountPreview,
+  normalizeDiscountPercent,
+  validateDiscountPercent,
+} from '@/lib/modelDiscount'
 import { useAdmin } from '../../AdminProvider'
 import {
   ImageModel,
+  OcrModel,
   MAX_COST_MICRO_CENTS,
   MAX_DURATION_SECONDS,
   MAX_IMAGES_PER_REQUEST,
@@ -212,7 +220,7 @@ function collisionAwareError(res: Response, message: string): string {
 // Page
 // =============================================================================
 
-type TabId = 'images' | 'video'
+type TabId = 'images' | 'video' | 'ocr'
 
 interface ImageDraft {
   code: string
@@ -221,6 +229,7 @@ interface ImageDraft {
   upstreamModelId: string
   creditsPerImage: string
   costUsdPerImage: string
+  discountPercent: number
   maxImagesPerRequest: number
   defaultSize: string
   defaultParams: string
@@ -236,6 +245,7 @@ interface VideoDraft {
   upstreamModelId: string
   creditsPerSecond: string
   costUsdPerSecond: string
+  discountPercent: number
   defaultResolution: VideoResolution
   defaultDurationSeconds: number
   maxDurationSeconds: number
@@ -267,6 +277,7 @@ const BLANK_IMAGE: ImageDraft = {
   upstreamModelId: '',
   creditsPerImage: '5',
   costUsdPerImage: '',
+  discountPercent: 0,
   maxImagesPerRequest: 1,
   defaultSize: '',
   defaultParams: '',
@@ -282,6 +293,7 @@ const BLANK_VIDEO: VideoDraft = {
   upstreamModelId: '',
   creditsPerSecond: '2',
   costUsdPerSecond: '',
+  discountPercent: 0,
   defaultResolution: '720P',
   defaultDurationSeconds: 5,
   maxDurationSeconds: 10,
@@ -300,6 +312,7 @@ function imageToDraft(m: ImageModel): ImageDraft {
     upstreamModelId: m.upstreamModelId,
     creditsPerImage: String(m.creditsPerImage),
     costUsdPerImage: microCentsToUsdText(m.costPerImageMicroCents),
+    discountPercent: normalizeDiscountPercent(m.discountPercent),
     maxImagesPerRequest: m.maxImagesPerRequest,
     defaultSize: m.defaultSize ?? '',
     defaultParams: m.defaultParams ? JSON.stringify(m.defaultParams) : '',
@@ -317,6 +330,7 @@ function videoToDraft(m: VideoModel): VideoDraft {
     upstreamModelId: m.upstreamModelId,
     creditsPerSecond: String(m.creditsPerSecond),
     costUsdPerSecond: microCentsToUsdText(m.costPerSecondMicroCents),
+    discountPercent: normalizeDiscountPercent(m.discountPercent),
     defaultResolution: m.defaultResolution,
     defaultDurationSeconds: m.defaultDurationSeconds,
     maxDurationSeconds: m.maxDurationSeconds,
@@ -330,6 +344,7 @@ function videoToDraft(m: VideoModel): VideoDraft {
 
 export default function MediaPage() {
   const { apiFetch, token, can } = useAdmin()
+  const canViewMedia = can('media.view')
   const canEditMedia = can('media.edit')
   const canViewProviders = can('providers.view')
   const canViewPlans = can('plans.view')
@@ -337,6 +352,8 @@ export default function MediaPage() {
   const [providers, setProviders] = useState<Provider[]>([])
   const [images, setImages] = useState<ImageModel[]>([])
   const [videos, setVideos] = useState<VideoModel[]>([])
+  const [ocrModels, setOcrModels] = useState<OcrModel[]>([])
+  const [ocrLoadError, setOcrLoadError] = useState('')
   /** Plan codes for the "Allowed Plans" picker, derived from the plan catalogue. */
   const [planCodes, setPlanCodes] = useState<string[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -345,6 +362,7 @@ export default function MediaPage() {
   const [busy, setBusy] = useState<Record<string, boolean>>({})
   const [imageDialog, setImageDialog] = useState<{ draft: ImageDraft; editing: ImageModel | null } | null>(null)
   const [videoDialog, setVideoDialog] = useState<{ draft: VideoDraft; editing: VideoModel | null } | null>(null)
+  const [ocrDialog, setOcrDialog] = useState<OcrModel | null>(null)
   const [delImage, setDelImage] = useState<ImageModel | null>(null)
   const [delVideo, setDelVideo] = useState<VideoModel | null>(null)
   /** A media probe whose cost warning the operator has not confirmed yet. */
@@ -353,10 +371,11 @@ export default function MediaPage() {
   const [testResult, setTestResult] = useState<{ kind: 'image' | 'video'; result: ProviderTestResult } | null>(null)
 
   const refresh = useCallback(async () => {
-    const [pRes, iRes, vRes, plRes] = await Promise.all([
+    const [pRes, iRes, vRes, oRes, plRes] = await Promise.all([
       canViewProviders ? apiFetch('/admin/providers') : Promise.resolve(null),
       apiFetch('/admin/image-models'),
       apiFetch('/admin/video-models'),
+      canViewMedia ? apiFetch('/admin/ocr-models') : Promise.resolve(null),
       canViewPlans ? apiFetch('/admin/plans') : Promise.resolve(null),
     ])
     const errors: string[] = []
@@ -368,6 +387,18 @@ export default function MediaPage() {
     else errors.push(`image models: ${await errorText(iRes)}`)
     if (vRes.ok) setVideos((await vRes.json()) as VideoModel[])
     else errors.push(`video models: ${await errorText(vRes)}`)
+    if (oRes) {
+      if (oRes.ok) {
+        setOcrModels((await oRes.json()) as OcrModel[])
+        setOcrLoadError('')
+      } else {
+        setOcrModels([])
+        setOcrLoadError(`OCR models unavailable: ${await errorText(oRes)}`)
+      }
+    } else {
+      setOcrModels([])
+      setOcrLoadError('You need media.view permission to view OCR models.')
+    }
     if (plRes?.ok) {
       const plans = readPlanList(await plRes.json())
       plans.sort((a, b) => {
@@ -381,7 +412,7 @@ export default function MediaPage() {
     }
     setLoadError(errors.length ? `Failed to load ${errors.join(' / ')}` : '')
     setLoaded(true)
-  }, [apiFetch, canViewProviders, canViewPlans])
+  }, [apiFetch, canViewMedia, canViewProviders, canViewPlans])
 
   useEffect(() => {
     if (token) void refresh()
@@ -505,7 +536,7 @@ export default function MediaPage() {
     <div className="space-y-6">
       <SectionHeader
         title="Media Catalogs"
-        subtitle="Hosted image and video models. Prices are per image or per SECOND — and the customer credit price is the field that decides what a user pays."
+        subtitle="Hosted image, video, and OCR models. Image/video prices are per image or per SECOND; OCR discounts apply to per-page or per-token rates."
         actions={
           <>
             <Link
@@ -534,6 +565,7 @@ export default function MediaPage() {
         tabs={[
           { id: 'images', label: 'Images', badge: images.length },
           { id: 'video', label: 'Video', badge: videos.length },
+          { id: 'ocr', label: 'OCR', badge: ocrModels.length },
         ]}
         active={tab}
         onChange={(id) => setTab(id as TabId)}
@@ -552,7 +584,7 @@ export default function MediaPage() {
           onToggle={toggleImage}
           onTest={askTestImage}
         />
-      ) : (
+      ) : tab === 'video' ? (
         <VideoCatalogTab
           videos={videos}
           providers={videoProviders}
@@ -564,6 +596,27 @@ export default function MediaPage() {
           onDelete={(m) => setDelVideo(m)}
           onToggle={toggleVideo}
           onTest={askTestVideo}
+        />
+      ) : (
+        <OcrCatalogTab
+          models={ocrModels}
+          loadError={ocrLoadError}
+          msg={msg}
+          canEdit={canEditMedia}
+          onEditDiscount={(m) => setOcrDialog(m)}
+        />
+      )}
+
+      {ocrDialog && (
+        <OcrDiscountDialog
+          apiFetch={apiFetch}
+          model={ocrDialog}
+          onClose={() => setOcrDialog(null)}
+          onSaved={async (what) => {
+            setOcrDialog(null)
+            await afterWrite()
+            setMsg((x) => ({ ...x, 'dialog:ocr': `${what} saved.` }))
+          }}
         />
       )}
 
@@ -1098,7 +1151,10 @@ function ImageCatalogTab({
                     <EnabledToggle on={m.enabled} disabled={!canEdit || !!busy[`img:${m.code}`]} onChange={() => onToggle(m)} />
                   </td>
                   <td className="py-2 px-3">
-                    <div className="font-mono text-emerald-400 font-semibold">{m.code}</div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-mono text-emerald-400 font-semibold">{m.code}</span>
+                      <ModelDiscountBadge discountPercent={m.discountPercent} />
+                    </div>
                     <div className="text-[10px] text-slate-500 font-mono mt-0.5">
                       n≤{m.maxImagesPerRequest} · {m.defaultSize ?? 'upstream size'}
                     </div>
@@ -1113,6 +1169,13 @@ function ImageCatalogTab({
                   <td className="py-2 px-3 font-mono text-slate-300">{m.upstreamModelId}</td>
                   <td className="py-2 px-2.5 text-right">
                     <div className="font-mono text-[var(--green)] font-bold text-sm">{fmtCredits(m.creditsPerImage)}</div>
+                    {normalizeDiscountPercent(m.discountPercent) > 0 && (
+                      <div className="text-[10px] text-emerald-400 font-mono mt-0.5">
+                        {normalizeDiscountPercent(m.discountPercent) === 100
+                          ? 'eff free (0 cr)'
+                          : `eff ${fmtCredits(applyDiscountPreview(m.creditsPerImage, m.discountPercent))}`}
+                      </div>
+                    )}
                   </td>
                   <td className="py-2 px-2.5 text-right">
                     <div className="font-mono text-slate-200">{fmtUsd(m.costPerImageMicroCents)}</div>
@@ -1248,7 +1311,10 @@ function VideoCatalogTab({
                     <EnabledToggle on={m.enabled} disabled={!canEdit || !!busy[`vid:${m.code}`]} onChange={() => onToggle(m)} />
                   </td>
                   <td className="py-2 px-3">
-                    <div className="font-mono text-emerald-400 font-semibold">{m.code}</div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className="font-mono text-emerald-400 font-semibold">{m.code}</span>
+                      <ModelDiscountBadge discountPercent={m.discountPercent} />
+                    </div>
                     <div className="text-[10px] text-slate-500 font-mono mt-0.5">
                       {(m.capabilities && m.capabilities.length ? m.capabilities : ['text2video']).join(' + ')}
                     </div>
@@ -1267,6 +1333,13 @@ function VideoCatalogTab({
                     <div className="text-[10px] text-slate-400 font-mono mt-0.5">
                       ≈ {fmtCredits(m.creditsPerSecond * m.defaultDurationSeconds)} / {m.defaultDurationSeconds}s clip
                     </div>
+                    {normalizeDiscountPercent(m.discountPercent) > 0 && (
+                      <div className="text-[10px] text-emerald-400 font-mono mt-0.5">
+                        {normalizeDiscountPercent(m.discountPercent) === 100
+                          ? 'eff free (0 cr)'
+                          : `eff ${fmtCredits(applyDiscountPreview(m.creditsPerSecond, m.discountPercent))}/s`}
+                      </div>
+                    )}
                   </td>
                   <td className="py-2 px-3">
                     <div className="font-mono text-slate-300">
@@ -1361,6 +1434,8 @@ function validateImageDraft(draft: ImageDraft, editing: boolean): FieldErrors {
   if (credits) errs.creditsPerImage = credits
   const cost = validateCostUsd(draft.costUsdPerImage)
   if (cost) errs.cost = cost
+  const discount = validateDiscountPercent(draft.discountPercent)
+  if (discount) errs.discountPercent = discount
   if (
     !Number.isInteger(draft.maxImagesPerRequest) ||
     draft.maxImagesPerRequest < 1 ||
@@ -1419,6 +1494,7 @@ function ImageModelDialog({
       upstreamModelId: draft.upstreamModelId.trim(),
       creditsPerImage: Number(draft.creditsPerImage),
       costPerImageMicroCents: costMicro,
+      discountPercent: draft.discountPercent,
       maxImagesPerRequest: draft.maxImagesPerRequest,
       defaultSize: draft.defaultSize.trim() === '' ? null : draft.defaultSize.trim(),
       defaultParams: draft.defaultParams.trim() === '' ? null : JSON.parse(draft.defaultParams),
@@ -1500,6 +1576,29 @@ function ImageModelDialog({
             error={errs.cost}
             onChange={(v) => patch({ costUsdPerImage: v })}
           />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
+          <DiscountPercentField
+            label="Discount (%)"
+            value={draft.discountPercent}
+            error={errs.discountPercent}
+            onChange={(v) => patch({ discountPercent: v })}
+          />
+          {!validateDiscountPercent(draft.discountPercent) &&
+            normalizeDiscountPercent(draft.discountPercent) > 0 &&
+            Number(draft.creditsPerImage) > 0 && (
+              <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-2.5 text-[11px] font-mono text-emerald-200">
+                <div className="font-semibold text-emerald-300">
+                  Effective preview ({normalizeDiscountPercent(draft.discountPercent)}% off)
+                </div>
+                <div className="mt-0.5">
+                  {normalizeDiscountPercent(draft.discountPercent) === 100
+                    ? '0 credits / image (free) — access, rate & concurrency limits still apply.'
+                    : `≈ ${fmtCredits(applyDiscountPreview(Number(draft.creditsPerImage), draft.discountPercent))} credits / image`}
+                </div>
+              </div>
+            )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
@@ -1586,6 +1685,8 @@ function validateVideoDraft(draft: VideoDraft, editing: boolean): FieldErrors {
   if (credits) errs.creditsPerSecond = credits
   const cost = validateCostUsd(draft.costUsdPerSecond)
   if (cost) errs.cost = cost
+  const discount = validateDiscountPercent(draft.discountPercent)
+  if (discount) errs.discountPercent = discount
   if (!(VIDEO_RESOLUTIONS as readonly string[]).includes(draft.defaultResolution)) {
     errs.defaultResolution = `must be one of: ${VIDEO_RESOLUTIONS.join(', ')}`
   }
@@ -1668,6 +1769,7 @@ function VideoModelDialog({
       upstreamModelId: draft.upstreamModelId.trim(),
       creditsPerSecond: Number(draft.creditsPerSecond),
       costPerSecondMicroCents: costMicro,
+      discountPercent: draft.discountPercent,
       defaultResolution: draft.defaultResolution,
       defaultDurationSeconds: draft.defaultDurationSeconds,
       maxDurationSeconds: draft.maxDurationSeconds,
@@ -1765,6 +1867,29 @@ function VideoModelDialog({
             error={errs.cost}
             onChange={(v) => patch({ costUsdPerSecond: v })}
           />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
+          <DiscountPercentField
+            label="Discount (%)"
+            value={draft.discountPercent}
+            error={errs.discountPercent}
+            onChange={(v) => patch({ discountPercent: v })}
+          />
+          {!validateDiscountPercent(draft.discountPercent) &&
+            normalizeDiscountPercent(draft.discountPercent) > 0 &&
+            clipCredits !== null && (
+              <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-2.5 text-[11px] font-mono text-emerald-200">
+                <div className="font-semibold text-emerald-300">
+                  Effective preview ({normalizeDiscountPercent(draft.discountPercent)}% off)
+                </div>
+                <div className="mt-0.5">
+                  {normalizeDiscountPercent(draft.discountPercent) === 100
+                    ? '0 credits / second (free) — access, rate & concurrency limits still apply.'
+                    : `≈ ${fmtCredits(applyDiscountPreview(credits, draft.discountPercent))} credits/s (${fmtCredits(applyDiscountPreview(clipCredits, draft.discountPercent))} per ${draft.defaultDurationSeconds}s clip)`}
+                </div>
+              </div>
+            )}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
@@ -1875,6 +2000,270 @@ function VideoModelDialog({
           <button className="btn-primary inline-flex items-center gap-2 text-xs py-2 px-4" disabled={working} onClick={submit}>
             <Check className="w-4 h-4" />
             <span>{working ? 'Saving…' : editing ? 'Save Changes' : 'Create Video Model'}</span>
+          </button>
+        </div>
+      </div>
+    </DialogShell>
+  )
+}
+
+// =============================================================================
+// OCR tab (read-only list + discount-only edit)
+// =============================================================================
+
+function OcrCatalogTab({
+  models,
+  loadError,
+  msg,
+  canEdit,
+  onEditDiscount,
+}: {
+  models: OcrModel[]
+  loadError: string
+  msg: Record<string, string>
+  canEdit: boolean
+  onEditDiscount: (m: OcrModel) => void
+}) {
+  return (
+    <Panel
+      title="OCR Models"
+      subtitle="Document extraction models proxied at POST /v1/ocr (per page or per token). Base rates stay intact; edit discount percentages here."
+    >
+      <div className="mb-3 flex items-center gap-2 flex-wrap text-xs text-slate-400 font-mono">
+        <span>{models.length} OCR {models.length === 1 ? 'model' : 'models'} loaded</span>
+        <MsgLine text={msg['dialog:ocr']} />
+      </div>
+
+      {loadError ? (
+        <div className="p-4 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-400" />
+          <span>{loadError}</span>
+        </div>
+      ) : models.length === 0 ? (
+        <div className="p-4 rounded-xl border border-dashed border-white/10 bg-white/[0.02] text-xs font-mono text-slate-400 flex items-center gap-2">
+          <Info className="w-4 h-4 text-sky-400 flex-shrink-0" />
+          <span>No hosted OCR models are configured yet.</span>
+        </div>
+      ) : (
+        <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
+                <th className="py-2.5 px-3 w-12 text-center">Live</th>
+                <th className="py-2.5 px-3">Code</th>
+                <th className="py-2.5 px-3">Customer Name</th>
+                <th className="py-2.5 px-3">Provider</th>
+                <th className="py-2.5 px-3">Upstream Model ID</th>
+                <th className="py-2.5 px-2.5 text-right">Credits</th>
+                <th className="py-2.5 px-3">Plans</th>
+                <th className="py-2.5 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5 font-sans">
+              {models.map((m) => {
+                const discount = normalizeDiscountPercent(m.discountPercent)
+                const isPage = m.billingUnit === 'page'
+                return (
+                  <tr key={m.code} className="hover:bg-white/[0.02] transition-colors align-top">
+                    <td className="py-2.5 px-3 text-center">
+                      <span
+                        className={`inline-block w-2 h-2 rounded-full ${
+                          m.enabled ? 'bg-emerald-400' : 'bg-slate-600'
+                        }`}
+                        title={m.enabled ? 'Enabled' : 'Disabled'}
+                      />
+                    </td>
+                    <td className="py-2 px-3">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono text-emerald-400 font-semibold">{m.code}</span>
+                        <ModelDiscountBadge discountPercent={discount} />
+                      </div>
+                      <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                        {isPage ? 'per page' : 'per token'}
+                      </div>
+                    </td>
+                    <td className="py-2 px-3 text-slate-200">{m.label}</td>
+                    <td className="py-2 px-3">
+                      <div className="text-slate-300 font-mono">
+                        {m.provider?.label ?? m.provider?.name ?? `#${m.providerId}`}
+                      </div>
+                      {m.provider && (
+                        <div className="text-[10px] text-slate-500 font-mono">
+                          {PROVIDER_FORMAT_LABELS[m.provider.format]}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-2 px-3 font-mono text-slate-300">{m.upstreamModelId}</td>
+                    <td className="py-2 px-2.5 text-right font-mono whitespace-nowrap">
+                      {isPage ? (
+                        <>
+                          <div className="text-[var(--green)] font-bold text-sm">
+                            {fmtCredits(m.creditsPerPage)} / page
+                          </div>
+                          {discount > 0 && (
+                            <div className="text-[10px] text-emerald-400 mt-0.5">
+                              {discount === 100
+                                ? 'eff free (0 cr)'
+                                : `eff ${fmtCredits(applyDiscountPreview(m.creditsPerPage, discount))} / page`}
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-[var(--green)] font-bold">
+                            {fmtCredits(m.inputCreditsPer1M)} · {fmtCredits(m.outputCreditsPer1M)} / 1M
+                          </div>
+                          {m.cacheReadCreditsPer1M != null && (
+                            <div className="text-[10px] text-slate-500">
+                              cache {fmtCredits(m.cacheReadCreditsPer1M)}
+                            </div>
+                          )}
+                          {discount > 0 && (
+                            <div className="text-[10px] text-emerald-400 mt-0.5">
+                              {discount === 100
+                                ? 'eff free (0 cr)'
+                                : `eff ${fmtCredits(applyDiscountPreview(m.inputCreditsPer1M, discount))} · ${fmtCredits(applyDiscountPreview(m.outputCreditsPer1M, discount))} / 1M`}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </td>
+                    <td className="py-2 px-3">
+                      <PlanScopeChips codes={m.allowedPlanCodes} />
+                    </td>
+                    <td className="py-2 px-3 text-right">
+                      {canEdit && (
+                        <button
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-mono bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 transition-colors"
+                          onClick={() => onEditDiscount(m)}
+                        >
+                          <Pencil className="w-3 h-3" />
+                          <span>Edit discount</span>
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Panel>
+  )
+}
+
+function OcrDiscountDialog({
+  apiFetch,
+  model,
+  onClose,
+  onSaved,
+}: {
+  apiFetch: (path: string, init?: RequestInit) => Promise<Response>
+  model: OcrModel
+  onClose: () => void
+  onSaved: (what: string) => Promise<void>
+}) {
+  const [discountPercent, setDiscountPercent] = useState<number>(
+    normalizeDiscountPercent(model.discountPercent),
+  )
+  const [serverError, setServerError] = useState('')
+  const [working, setWorking] = useState(false)
+  const validationError = validateDiscountPercent(discountPercent)
+  const effectiveDiscount = normalizeDiscountPercent(discountPercent)
+  const isPage = model.billingUnit === 'page'
+
+  async function submit() {
+    setServerError('')
+    if (validationError) {
+      setServerError('Fix the highlighted fields — nothing was saved.')
+      return
+    }
+    setWorking(true)
+    const res = await apiFetch(`/admin/ocr-models/${encodeURIComponent(model.code)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ discountPercent }),
+    })
+    setWorking(false)
+    if (!res.ok) {
+      setServerError(await errorText(res))
+      return
+    }
+    await onSaved(`OCR model "${model.code}" discount`)
+  }
+
+  return (
+    <DialogShell
+      title={`Edit OCR discount — ${model.code}`}
+      subtitle={`${model.label} · ${isPage ? 'Billed per page' : 'Billed per token'}. Only discountPercent is updated; base rates remain unchanged.`}
+      onClose={onClose}
+    >
+      <div className="space-y-4 mt-3">
+        <ServerErrorBanner text={serverError} />
+
+        <div className="rounded-xl border border-white/10 bg-black/30 p-3 text-xs font-mono text-slate-300">
+          <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-1">
+            Stored base rate
+          </div>
+          {isPage ? (
+            <div>{fmtCredits(model.creditsPerPage)} credits / page</div>
+          ) : (
+            <div>
+              in {fmtCredits(model.inputCreditsPer1M)} · out {fmtCredits(model.outputCreditsPer1M)}
+              {model.cacheReadCreditsPer1M != null
+                ? ` · cache ${fmtCredits(model.cacheReadCreditsPer1M)}`
+                : ''}{' '}
+              credits / 1M tokens
+            </div>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 items-start">
+          <DiscountPercentField
+            label="Discount (%)"
+            value={discountPercent}
+            error={validationError}
+            onChange={setDiscountPercent}
+          />
+          {!validationError && effectiveDiscount > 0 && (
+            <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-2.5 text-[11px] font-mono text-emerald-200">
+              <div className="font-semibold text-emerald-300">
+                Effective preview ({effectiveDiscount}% off)
+              </div>
+              {effectiveDiscount === 100 ? (
+                <div className="mt-0.5">
+                  0 credits (free) — access, rate &amp; concurrency limits still apply.
+                </div>
+              ) : isPage ? (
+                <div className="mt-0.5">
+                  ≈ {fmtCredits(applyDiscountPreview(model.creditsPerPage, effectiveDiscount))}{' '}
+                  credits / page
+                </div>
+              ) : (
+                <div className="mt-0.5">
+                  in {fmtCredits(applyDiscountPreview(model.inputCreditsPer1M, effectiveDiscount))} ·
+                  out {fmtCredits(applyDiscountPreview(model.outputCreditsPer1M, effectiveDiscount))}
+                  {model.cacheReadCreditsPer1M != null
+                    ? ` · cache ${fmtCredits(applyDiscountPreview(model.cacheReadCreditsPer1M, effectiveDiscount))}`
+                    : ''}{' '}
+                  cr/1M
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-end gap-3 pt-2 border-t border-white/10">
+          <button className="btn-ghost text-xs" onClick={onClose} disabled={working}>
+            Cancel
+          </button>
+          <button
+            className="btn-primary inline-flex items-center gap-2 text-xs py-2 px-4 disabled:opacity-50"
+            disabled={working || Boolean(validationError)}
+            onClick={submit}
+          >
+            <Check className="w-4 h-4" />
+            <span>{working ? 'Saving…' : 'Save Discount'}</span>
           </button>
         </div>
       </div>

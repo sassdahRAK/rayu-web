@@ -3,9 +3,12 @@
 import { Fragment, useState } from 'react'
 import { ChevronDown, ChevronRight, Pencil, Play, Trash2, Users } from 'lucide-react'
 import type { HostedModel, HostedModelRoute, Provider, ProviderTestResult } from '../../../types'
+import { ModelDiscountBadge } from '@/components/ModelDiscountBadge'
+import { applyDiscountPreview, normalizeDiscountPercent } from '@/lib/modelDiscount'
 import { formatContextWindow } from '../../../contextWindow'
 import {
   computeRouteEconomics,
+  modelCreditPriceForRoutes,
   modelRoutes,
   primaryProviderId,
   resolveModelCreditPrice,
@@ -170,13 +173,16 @@ export function ModelTable({
             const test = tests?.[`model:${m.code}`]
             const isOpen = !!expanded[m.code]
             const modelCredits = resolveModelCreditPrice(m, baselineCreditsPer1M)
+            const routeModelCredits = modelCreditPriceForRoutes(m, baselineCreditsPer1M)
+            const discount = normalizeDiscountPercent(m.discountPercent)
             const routeEcons = routes.map((r) => ({
               route: r,
               econ: computeRouteEconomics(
                 r,
-                modelCredits,
+                routeModelCredits,
                 creditsPerDollar,
                 baselineCreditsPer1M,
+                discount,
               ),
             }))
             const enabledPriced = routeEcons.filter(
@@ -258,6 +264,7 @@ export function ModelTable({
                         </span>
                       )}
                       <SubagentTierBadges code={m.code} tiers={subagentTiers} />
+                      <ModelDiscountBadge discountPercent={discount} />
                     </div>
                     {m.description && (
                       <div className="text-[11px] text-slate-500 truncate max-w-[280px] pl-5">
@@ -299,6 +306,13 @@ export function ModelTable({
                     <div className="text-[10px] text-slate-500">
                       cache {modelCredits.cacheReadCreditsPer1M.toLocaleString()}
                     </div>
+                    {discount > 0 && (
+                      <div className="text-[10px] text-emerald-400 mt-0.5">
+                        {discount === 100
+                          ? 'eff free (0 cr)'
+                          : `eff ${applyDiscountPreview(modelCredits.inputCreditsPer1M, discount).toLocaleString(undefined, { maximumFractionDigits: 2 })} · ${applyDiscountPreview(modelCredits.outputCreditsPer1M, discount).toLocaleString(undefined, { maximumFractionDigits: 2 })}`}
+                      </div>
+                    )}
                   </td>
 
                   <td className="py-2.5 px-3 text-right font-mono whitespace-nowrap">
@@ -321,6 +335,10 @@ export function ModelTable({
                               {routes.length > 1 ? 'Worst route ' : 'Margin '}
                               {worstMarginPct >= 0 ? '+' : ''}
                               {worstMarginPct.toFixed(1)}%
+                            </span>
+                          ) : discount === 100 && primaryEcon.refTurnCostUsd !== null ? (
+                            <span className="text-rose-400 font-bold">
+                              Free (−${primaryEcon.refTurnCostUsd.toFixed(4)}/turn)
                             </span>
                           ) : null}
                           {anyUnpricedEnabled && (
@@ -505,7 +523,13 @@ export function ModelTable({
                                     {!econ.costKnown ? (
                                       <span className="text-amber-300/90">Cost unknown</span>
                                     ) : econ.refTurnMarginPct === null ? (
-                                      <span className="text-slate-500">—</span>
+                                      econ.refTurnRevenueUsd === 0 && (econ.refTurnCostUsd ?? 0) > 0 ? (
+                                        <span className="text-rose-400 font-bold">
+                                          Free (−${(econ.refTurnCostUsd ?? 0).toFixed(4)})
+                                        </span>
+                                      ) : (
+                                        <span className="text-slate-500">—</span>
+                                      )
                                     ) : (
                                       <span
                                         className={

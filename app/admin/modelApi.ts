@@ -41,6 +41,7 @@ function body(input: ModelPayloadInput) {
     outputCreditsPer1M: draft.outputCreditsPer1M,
     cacheCreditsPer1M: draft.cacheReadCreditsPer1M,
     cacheReadCreditsPer1M: draft.cacheReadCreditsPer1M,
+    discountPercent: draft.discountPercent,
     supportsReasoning: draft.supportsReasoning,
     supportsImage: draft.supportsImage,
     supportsTools: draft.supportsTools,

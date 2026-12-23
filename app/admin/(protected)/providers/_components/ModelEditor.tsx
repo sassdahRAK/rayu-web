@@ -15,6 +15,12 @@ import {
 import { useAdmin } from '../../../AdminProvider'
 import type { HostedModel, Provider, ProviderTestResult } from '../../../types'
 import { nameLeaksProvider } from '../../../providerName'
+import { DiscountPercentField } from '@/components/admin/DiscountPercentField'
+import {
+  applyDiscountPreview,
+  normalizeDiscountPercent,
+  validateDiscountPercent,
+} from '@/lib/modelDiscount'
 import {
   ContextInput,
   InlineMsg,
@@ -160,9 +166,22 @@ export function ModelEditor({
           r.providerLabel ||
           r.providerName ||
           `Route #${i + 1}`,
-        econ: computeRouteEconomics(r, modelCredits, creditsPerDollar, baselineCreditsPer1M),
+        econ: computeRouteEconomics(
+          r,
+          modelCredits,
+          creditsPerDollar,
+          baselineCreditsPer1M,
+          draft.discountPercent,
+        ),
       })),
-    [draft.routes, providers, modelCredits, creditsPerDollar, baselineCreditsPer1M],
+    [
+      draft.routes,
+      providers,
+      modelCredits,
+      creditsPerDollar,
+      baselineCreditsPer1M,
+      draft.discountPercent,
+    ],
   )
 
   const losingRoutes = useMemo(
@@ -171,8 +190,8 @@ export function ModelEditor({
         (p) =>
           p.route.enabled &&
           p.econ.costKnown &&
-          p.econ.refTurnMarginPct !== null &&
-          p.econ.refTurnMarginPct < 0,
+          ((p.econ.refTurnMarginPct !== null && p.econ.refTurnMarginPct < 0) ||
+            (p.econ.refTurnMarginUsd !== null && p.econ.refTurnMarginUsd < 0)),
       ),
     [routePreviews],
   )
@@ -198,6 +217,8 @@ export function ModelEditor({
     ? nameLeaksProvider(draft.label || code, primaryProvider.name)
     : false
   const tokenLimits = validateTokenLimits(draft)
+  const discountError = validateDiscountPercent(draft.discountPercent)
+  const effectiveDiscount = normalizeDiscountPercent(draft.discountPercent)
   const fallbackError = validateFallbacks(code, draft.fallbacks ?? [])
 
   return (
@@ -612,6 +633,35 @@ export function ModelEditor({
               />
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start pt-1">
+              <DiscountPercentField
+                id="model-discount-percent"
+                label="Discount (%)"
+                value={draft.discountPercent}
+                error={discountError}
+                onChange={(v) => onChange({ ...draft, discountPercent: v })}
+              />
+              {!discountError && effectiveDiscount > 0 && (
+                <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-2.5 text-[11px] font-mono text-emerald-200">
+                  <div className="font-semibold text-emerald-300">
+                    Effective preview ({effectiveDiscount}% off)
+                  </div>
+                  {effectiveDiscount === 100 ? (
+                    <div className="mt-0.5 text-emerald-100/90">
+                      0 credits (free) — normal access, rate, and concurrency limits still apply.
+                      Base prices above and provider costs remain unchanged.
+                    </div>
+                  ) : (
+                    <div className="mt-0.5 text-emerald-100/90">
+                      in {applyDiscountPreview(draft.inputCreditsPer1M, effectiveDiscount).toLocaleString(undefined, { maximumFractionDigits: 3 })} ·
+                      out {applyDiscountPreview(draft.outputCreditsPer1M, effectiveDiscount).toLocaleString(undefined, { maximumFractionDigits: 3 })} ·
+                      cache {applyDiscountPreview(draft.cacheReadCreditsPer1M, effectiveDiscount).toLocaleString(undefined, { maximumFractionDigits: 3 })} cr/1M
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             {draft.cacheReadCreditsPer1M > draft.inputCreditsPer1M && (
               <div className="p-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 text-[11px] font-mono text-rose-300">
                 Cache ({draft.cacheReadCreditsPer1M} cr/1M) cannot exceed Input (
@@ -684,9 +734,10 @@ export function ModelEditor({
                 </div>
                 <p className="text-[11px] text-rose-200/90 m-0">
                   {losingRoutes
-                    .map(
-                      (p) =>
-                        `${p.providerName} (#${p.index + 1}: ${p.econ.refTurnMarginPct?.toFixed(1)}% margin)`,
+                    .map((p) =>
+                      p.econ.refTurnMarginPct !== null
+                        ? `${p.providerName} (#${p.index + 1}: ${p.econ.refTurnMarginPct.toFixed(1)}% margin)`
+                        : `${p.providerName} (#${p.index + 1}: free, -$${(p.econ.refTurnCostUsd ?? 0).toFixed(4)}/turn)`,
                     )
                     .join(', ')}{' '}
                   costs more in upstream USD than the credits charged. Either click{' '}
@@ -719,6 +770,7 @@ export function ModelEditor({
               routes={draft.routes}
               providers={providers}
               modelCredits={modelCredits}
+              discountPercent={draft.discountPercent}
               creditsPerDollar={creditsPerDollar}
               baselineCreditsPer1M={baselineCreditsPer1M}
               targetMarginPct={targetMarginPct}
@@ -803,7 +855,9 @@ export function ModelEditor({
         <div className="sticky bottom-0 bg-[var(--bg2)]/95 backdrop-blur border-t border-white/10 px-6 py-4 flex items-center gap-3 flex-wrap">
           <button
             className="btn-primary text-xs py-2 px-4 disabled:opacity-50"
-            disabled={busy || Boolean(tokenLimits.error) || Boolean(fallbackError)}
+            disabled={
+              busy || Boolean(tokenLimits.error) || Boolean(discountError) || Boolean(fallbackError)
+            }
             onClick={onSave}
           >
             {busy ? 'Saving…' : mode === 'create' ? 'Add model & test' : 'Save changes'}
@@ -930,6 +984,7 @@ export function draftFromModel(
     outputCreditsPer1M: credits.outputCreditsPer1M,
     cacheReadCreditsPer1M: credits.cacheReadCreditsPer1M,
     cacheWriteCreditsPer1M: credits.cacheWriteCreditsPer1M,
+    discountPercent: normalizeDiscountPercent(m.discountPercent),
     supportsReasoning: m.supportsReasoning,
     supportsImage: m.supportsImage,
     supportsTools: m.supportsTools,

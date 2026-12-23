@@ -10,10 +10,12 @@ import {
   blankRoute,
   codeFromModelId,
   microCentsToUsdText,
+  modelCreditPriceForRoutes,
   modelRoutes,
   modelsServedBy,
   primaryProviderId,
   resolveModelCreditPrice,
+  resolveRouteCreditPrice,
   routesPayload,
   routesUsingProvider,
   usdTextToMicroCents,
@@ -352,6 +354,344 @@ describe('multi-provider credit pricing & failover economics', () => {
     const overriddenEcon = computeRouteEconomics(fallbackWithOverride, modelCredits, 1000, 1000)
     expect(overriddenEcon.hasCreditOverride).toBe(true)
     expect(overriddenEcon.refTurnMarginPct).toBeCloseTo(50, 1)
+  })
+
+  test('computeRouteEconomics applies discountPercent once after route overrides and leaves provider cost unchanged', () => {
+    const modelCredits = {
+      inputCreditsPer1M: 1000,
+      outputCreditsPer1M: 2000,
+      cacheReadCreditsPer1M: 100,
+      cacheWriteCreditsPer1M: 1000,
+    }
+    const r = route({
+      providerId: 2,
+      inputCostMicroCentsPer1M: 150_000_000,
+      outputCostMicroCentsPer1M: 300_000_000,
+      cacheReadCostMicroCentsPer1M: 150_000_000,
+      inputCreditsPer1M: 3000,
+      outputCreditsPer1M: 6000,
+      cacheReadCreditsPer1M: 3000,
+      cacheWriteCreditsPer1M: 3000,
+    })
+
+    const baseEcon = computeRouteEconomics(r, modelCredits, 1000, 1000, 0)
+    const discountedEcon = computeRouteEconomics(r, modelCredits, 1000, 1000, 20)
+    const freeEcon = computeRouteEconomics(r, modelCredits, 1000, 1000, 100)
+
+    expect(discountedEcon.discountPercent).toBe(20)
+    expect(discountedEcon.baseCredits.inputCreditsPer1M).toBe(3000)
+    expect(discountedEcon.effectiveCredits.inputCreditsPer1M).toBe(2400)
+    expect(discountedEcon.effectiveCredits.outputCreditsPer1M).toBe(4800)
+    expect(discountedEcon.effectiveCredits.cacheReadCreditsPer1M).toBe(2400)
+    expect(discountedEcon.refTurnCostUsd).toBe(baseEcon.refTurnCostUsd)
+    expect(discountedEcon.refTurnCredits).toBeCloseTo(baseEcon.refTurnCredits * 0.8, 6)
+    expect(discountedEcon.refTurnRevenueUsd).toBeCloseTo(baseEcon.refTurnRevenueUsd! * 0.8, 6)
+    expect(discountedEcon.refTurnMarginPct).toBeLessThan(baseEcon.refTurnMarginPct!)
+
+    expect(freeEcon.discountPercent).toBe(100)
+    expect(freeEcon.effectiveCredits.inputCreditsPer1M).toBe(0)
+    expect(freeEcon.effectiveCredits.outputCreditsPer1M).toBe(0)
+    expect(freeEcon.refTurnCredits).toBe(0)
+    expect(freeEcon.refTurnRevenueUsd).toBe(0)
+    expect(freeEcon.refTurnCostUsd).toBe(baseEcon.refTurnCostUsd)
+    expect(freeEcon.refTurnMarginUsd).toBeCloseTo(-baseEcon.refTurnCostUsd!, 6)
+    expect(freeEcon.refTurnMarginPct).toBeNull()
+
+    const fractionalEcon = computeRouteEconomics(
+      route({ providerId: 2 }),
+      {
+        inputCreditsPer1M: 1001,
+        outputCreditsPer1M: 1001,
+        cacheReadCreditsPer1M: 101,
+        cacheWriteCreditsPer1M: 1001,
+      },
+      1000,
+      1000,
+      33,
+    )
+    expect(fractionalEcon.effectiveCredits.inputCreditsPer1M).toBeCloseTo(670.67, 6)
+    expect(fractionalEcon.effectiveCredits.cacheReadCreditsPer1M).toBeCloseTo(67.67, 6)
+    expect(fractionalEcon.refTurnCredits).toBe(20.168)
+  })
+
+  test('resolveRouteCreditPrice matches gateway cache_read inheritance and sentinel rules', () => {
+    const partialInputOnly = route({
+      providerId: 2,
+      inputCreditsPer1M: 5000,
+      outputCreditsPer1M: null,
+      cacheReadCreditsPer1M: null,
+    })
+
+    // Explicit positive parent cacheRead is inherited even when route overrides input.
+    expect(
+      resolveRouteCreditPrice(partialInputOnly, {
+        inputCreditsPer1M: 1000,
+        outputCreditsPer1M: 2000,
+        cacheReadCreditsPer1M: 50,
+        cacheWriteCreditsPer1M: 1000,
+      }),
+    ).toEqual({
+      inputCreditsPer1M: 5000,
+      outputCreditsPer1M: 2000,
+      cacheReadCreditsPer1M: 50,
+      cacheWriteCreditsPer1M: 5000,
+      hasOverride: true,
+    })
+
+    // Explicit zero parent cacheRead is inherited (free cache hits), never bumped to 10%.
+    expect(
+      resolveRouteCreditPrice(partialInputOnly, {
+        inputCreditsPer1M: 1000,
+        outputCreditsPer1M: 2000,
+        cacheReadCreditsPer1M: 0,
+        cacheWriteCreditsPer1M: 1000,
+      }),
+    ).toEqual({
+      inputCreditsPer1M: 5000,
+      outputCreditsPer1M: 2000,
+      cacheReadCreditsPer1M: 0,
+      cacheWriteCreditsPer1M: 5000,
+      hasOverride: true,
+    })
+
+    // Explicit zero route cacheRead override is honored.
+    expect(
+      resolveRouteCreditPrice(
+        route({
+          providerId: 2,
+          inputCreditsPer1M: 5000,
+          outputCreditsPer1M: null,
+          cacheReadCreditsPer1M: 0,
+        }),
+        {
+          inputCreditsPer1M: 1000,
+          outputCreditsPer1M: 2000,
+          cacheReadCreditsPer1M: 250,
+          cacheWriteCreditsPer1M: 1000,
+        },
+      ),
+    ).toEqual({
+      inputCreditsPer1M: 5000,
+      outputCreditsPer1M: 2000,
+      cacheReadCreditsPer1M: 0,
+      cacheWriteCreditsPer1M: 5000,
+      hasOverride: true,
+    })
+
+    // Negative parent cacheRead sentinel falls back to 10% of effective route input;
+    // zero parent output falls back to effective route input.
+    expect(
+      resolveRouteCreditPrice(partialInputOnly, {
+        inputCreditsPer1M: 1000,
+        outputCreditsPer1M: 0,
+        cacheReadCreditsPer1M: -1,
+        cacheWriteCreditsPer1M: 1000,
+      }),
+    ).toEqual({
+      inputCreditsPer1M: 5000,
+      outputCreditsPer1M: 5000,
+      cacheReadCreditsPer1M: 500,
+      cacheWriteCreditsPer1M: 5000,
+      hasOverride: true,
+    })
+
+    // Explicit negative route sentinels inherit parent raw values before resolving.
+    expect(
+      resolveRouteCreditPrice(
+        route({
+          providerId: 2,
+          inputCreditsPer1M: -1,
+          outputCreditsPer1M: -1,
+          cacheReadCreditsPer1M: -1,
+        }),
+        {
+          inputCreditsPer1M: 1000,
+          outputCreditsPer1M: 2000,
+          cacheReadCreditsPer1M: 0,
+          cacheWriteCreditsPer1M: 1000,
+        },
+      ),
+    ).toEqual({
+      inputCreditsPer1M: 1000,
+      outputCreditsPer1M: 2000,
+      cacheReadCreditsPer1M: 0,
+      cacheWriteCreditsPer1M: 1000,
+      hasOverride: true,
+    })
+  })
+
+  test('computeRouteEconomics previews partial overrides with explicit parent cacheRead (incl. 0) and 20% discount once', () => {
+    const partialRoute = route({
+      providerId: 2,
+      inputCreditsPer1M: 5000,
+      outputCreditsPer1M: null,
+      cacheReadCreditsPer1M: null,
+      inputCostMicroCentsPer1M: 100_000_000,
+      outputCostMicroCentsPer1M: 200_000_000,
+      cacheReadCostMicroCentsPer1M: 10_000_000,
+    })
+
+    // Explicit 0 parent cacheRead with 20% discount.
+    const freeCacheEcon = computeRouteEconomics(
+      partialRoute,
+      {
+        inputCreditsPer1M: 1000,
+        outputCreditsPer1M: 2000,
+        cacheReadCreditsPer1M: 0,
+        cacheWriteCreditsPer1M: 1000,
+      },
+      1000,
+      1000,
+      20,
+    )
+    expect(freeCacheEcon.baseCredits).toEqual({
+      inputCreditsPer1M: 5000,
+      outputCreditsPer1M: 2000,
+      cacheReadCreditsPer1M: 0,
+      cacheWriteCreditsPer1M: 5000,
+    })
+    expect(freeCacheEcon.effectiveCredits).toEqual({
+      inputCreditsPer1M: 4000,
+      outputCreditsPer1M: 1600,
+      cacheReadCreditsPer1M: 0,
+      cacheWriteCreditsPer1M: 4000,
+    })
+    // 20K * 4 + 80K * 0 + 2K * 1.6 = 83.2 credits
+    expect(freeCacheEcon.refTurnCredits).toBe(83.2)
+
+    // Explicit positive parent cacheRead (50) with 20% discount.
+    const explicitCacheEcon = computeRouteEconomics(
+      partialRoute,
+      {
+        inputCreditsPer1M: 1000,
+        outputCreditsPer1M: 2000,
+        cacheReadCreditsPer1M: 50,
+        cacheWriteCreditsPer1M: 1000,
+      },
+      1000,
+      1000,
+      20,
+    )
+    expect(explicitCacheEcon.baseCredits.cacheReadCreditsPer1M).toBe(50)
+    expect(explicitCacheEcon.effectiveCredits.cacheReadCreditsPer1M).toBe(40)
+    // 20K * 4 + 80K * 0.04 + 2K * 1.6 = 86.4 credits
+    expect(explicitCacheEcon.refTurnCredits).toBe(86.4)
+
+    // Negative parent cacheRead sentinel + 0 parent output resolves against route input, then discounts 20% once.
+    const sentinelEcon = computeRouteEconomics(
+      partialRoute,
+      {
+        inputCreditsPer1M: 1000,
+        outputCreditsPer1M: 0,
+        cacheReadCreditsPer1M: -1,
+        cacheWriteCreditsPer1M: 1000,
+      },
+      1000,
+      1000,
+      20,
+    )
+    expect(sentinelEcon.baseCredits).toEqual({
+      inputCreditsPer1M: 5000,
+      outputCreditsPer1M: 5000,
+      cacheReadCreditsPer1M: 500,
+      cacheWriteCreditsPer1M: 5000,
+    })
+    expect(sentinelEcon.effectiveCredits).toEqual({
+      inputCreditsPer1M: 4000,
+      outputCreditsPer1M: 4000,
+      cacheReadCreditsPer1M: 400,
+      cacheWriteCreditsPer1M: 4000,
+    })
+    // 20K * 4 + 80K * 0.4 + 2K * 4 = 120 credits
+    expect(sentinelEcon.refTurnCredits).toBe(120)
+  })
+
+  test('modelCreditPriceForRoutes preserves modern sentinel markers for route overrides without changing parent display or legacy rows', () => {
+    const partialRoute = route({
+      providerId: 2,
+      inputCreditsPer1M: 5000,
+      outputCreditsPer1M: null,
+      cacheReadCreditsPer1M: null,
+      inputCostMicroCentsPer1M: 100_000_000,
+      outputCostMicroCentsPer1M: 200_000_000,
+      cacheReadCostMicroCentsPer1M: 10_000_000,
+    })
+
+    const modernWithSentinels = model({
+      code: 'modern-sentinels',
+      inputCreditsPer1M: 1000,
+      outputCreditsPer1M: 0,
+      cacheReadCreditsPer1M: -1,
+      creditMultiplier: 9,
+      outputCreditMultiplier: 9,
+      cacheReadCreditMultiplier: 9,
+    })
+
+    // Parent displayed price resolves against parent input as before.
+    expect(resolveModelCreditPrice(modernWithSentinels, 1000)).toEqual({
+      inputCreditsPer1M: 1000,
+      outputCreditsPer1M: 1000,
+      cacheReadCreditsPer1M: 100,
+      cacheWriteCreditsPer1M: 1000,
+    })
+
+    // Route preview price preserves markers so overridden route input drives fallback rates.
+    const routeBase = modelCreditPriceForRoutes(modernWithSentinels, 1000)
+    expect(routeBase).toEqual({
+      inputCreditsPer1M: 1000,
+      outputCreditsPer1M: 0,
+      cacheReadCreditsPer1M: -1,
+      cacheWriteCreditsPer1M: 1000,
+    })
+    const routeEcon = computeRouteEconomics(partialRoute, routeBase, 1000, 1000, 20)
+    expect(routeEcon.baseCredits).toEqual({
+      inputCreditsPer1M: 5000,
+      outputCreditsPer1M: 5000,
+      cacheReadCreditsPer1M: 500,
+      cacheWriteCreditsPer1M: 5000,
+    })
+    expect(routeEcon.effectiveCredits).toEqual({
+      inputCreditsPer1M: 4000,
+      outputCreditsPer1M: 4000,
+      cacheReadCreditsPer1M: 400,
+      cacheWriteCreditsPer1M: 4000,
+    })
+    expect(routeEcon.refTurnCredits).toBe(120)
+
+    // Negative output marker on a modern row is also preserved.
+    const modernNegativeOutput = model({
+      code: 'modern-neg-out',
+      inputCreditsPer1M: 1000,
+      outputCreditsPer1M: -1,
+      cacheReadCreditsPer1M: 0,
+    })
+    expect(resolveRouteCreditPrice(partialRoute, modelCreditPriceForRoutes(modernNegativeOutput, 1000))).toEqual({
+      inputCreditsPer1M: 5000,
+      outputCreditsPer1M: 5000,
+      cacheReadCreditsPer1M: 0,
+      cacheWriteCreditsPer1M: 5000,
+      hasOverride: true,
+    })
+
+    // Legacy multiplier-only rows remain completely unchanged.
+    const legacyModel = model({
+      code: 'legacy-row',
+      inputCreditsPer1M: undefined,
+      outputCreditsPer1M: 0,
+      cacheReadCreditsPer1M: -1,
+      creditMultiplier: 2,
+      outputCreditMultiplier: 3,
+      cacheReadCreditMultiplier: 0.25,
+    })
+    expect(modelCreditPriceForRoutes(legacyModel, 1000)).toEqual(
+      resolveModelCreditPrice(legacyModel, 1000),
+    )
+    expect(modelCreditPriceForRoutes(legacyModel, 1000)).toEqual({
+      inputCreditsPer1M: 2000,
+      outputCreditsPer1M: 3000,
+      cacheReadCreditsPer1M: 250,
+      cacheWriteCreditsPer1M: 2000,
+    })
   })
 
   test('calculateSafeCreditsFromRoutes computes safe 4-bucket credits from the worst enabled route', () => {

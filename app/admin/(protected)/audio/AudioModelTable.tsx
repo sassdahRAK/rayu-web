@@ -19,6 +19,8 @@ import {
   type AudioModel,
   type AudioOperation,
 } from '../../types'
+import { ModelDiscountBadge } from '@/components/ModelDiscountBadge'
+import { applyDiscountPreview, normalizeDiscountPercent } from '@/lib/modelDiscount'
 import {
   audioOperationMeters,
   fmtAudioCredits,
@@ -199,7 +201,10 @@ export function AudioModelTable({
                 </td>
 
                 <td className="py-2.5 px-3">
-                  <div className="font-mono text-emerald-400 font-semibold">{m.code}</div>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="font-mono text-emerald-400 font-semibold">{m.code}</span>
+                    <ModelDiscountBadge discountPercent={m.discountPercent} />
+                  </div>
                   <div className="text-slate-200 text-xs mt-0.5">{m.label}</div>
                   <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
                     <OperationBadge op={m.operation} />
@@ -320,6 +325,13 @@ export function AudioModelTable({
                       <div className="text-[10px] text-slate-500">
                         ≈ {fmtAudioCredits(m.creditsPerInputSecond * 60)}/min
                       </div>
+                      {normalizeDiscountPercent(m.discountPercent) > 0 && (
+                        <div className="text-[10px] text-emerald-400">
+                          {normalizeDiscountPercent(m.discountPercent) === 100
+                            ? 'eff free (0 cr)'
+                            : `eff ${fmtAudioCredits(applyDiscountPreview(m.creditsPerInputSecond, m.discountPercent))}/s`}
+                        </div>
+                      )}
                     </div>
                   )}
                   {meters.output && (
@@ -331,6 +343,13 @@ export function AudioModelTable({
                       <div className="text-[10px] text-slate-500">
                         ≈ {fmtAudioCredits(m.creditsPerOutputSecond * 60)}/min
                       </div>
+                      {normalizeDiscountPercent(m.discountPercent) > 0 && (
+                        <div className="text-[10px] text-emerald-400">
+                          {normalizeDiscountPercent(m.discountPercent) === 100
+                            ? 'eff free (0 cr)'
+                            : `eff ${fmtAudioCredits(applyDiscountPreview(m.creditsPerOutputSecond, m.discountPercent))}/s`}
+                        </div>
+                      )}
                     </div>
                   )}
                 </td>

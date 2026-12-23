@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import { apiUrl } from '@/lib/config'
 import { isModelAvailable, type ModelAvailabilityFields } from '@/lib/modelAvailability'
+import { ModelDiscountBadge } from '@/components/ModelDiscountBadge'
 import { useCustomer } from '@/lib/useCustomer'
 import { EmptyState, PageHeader, Skeleton } from '@/components/app/ui'
 
@@ -51,6 +52,7 @@ interface AllowedModel extends ModelAvailabilityFields {
     cacheRead: number
     cacheWrite: number
   }
+  discountPercent?: number
   contextWindow: number | null
   maxInputTokens?: number | null
   maxOutputTokens?: number | null
@@ -352,6 +354,7 @@ export default function ModelsPage() {
                           {m.label}
                         </div>
                         <div className="flex items-center gap-1.5">
+                          <ModelDiscountBadge discountPercent={m.discountPercent} />
                           {m.creditMultiplier !== 1 && (
                             <span className="shrink-0 rounded-full border border-[var(--hairline)] px-2 py-0.5 font-mono text-[10px] text-[var(--mute)]">
                               {m.creditMultiplier}×
@@ -484,7 +487,10 @@ export default function ModelsPage() {
                           <div className="text-[13.5px] font-medium text-[var(--ink-strong)]">
                             {m.label}
                           </div>
-                          {statusBadge}
+                          <div className="flex items-center gap-1.5">
+                            <ModelDiscountBadge discountPercent={m.discountPercent} />
+                            {statusBadge}
+                          </div>
                         </div>
                         <div className="mt-1 font-mono text-[11px] text-[var(--mute)]">
                           <code>{m.code}</code>

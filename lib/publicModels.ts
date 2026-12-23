@@ -1,5 +1,6 @@
 import { apiUrl } from './config'
 import { isModelAvailable, type ModelAvailabilityFields } from './modelAvailability'
+import { isValidDiscountPercent } from './modelDiscount'
 
 export interface PublicHostedModel extends ModelAvailabilityFields {
   id: string
@@ -7,6 +8,8 @@ export interface PublicHostedModel extends ModelAvailabilityFields {
   description: string | null
   updatedAt: string
   creditChargePer1M: { input: number; output: number; cacheRead: number; cacheWrite: number }
+  /** Additive discount percentage (integer 0..100). Missing/undefined means 0. Prices above are already effective. */
+  discountPercent?: number
   pricingVersion: number
   contextWindow: number | null
   maxInputTokens?: number | null
@@ -40,6 +43,11 @@ function parseModel(value: unknown): PublicHostedModel | null {
     !isFiniteNumber(charges.output) ||
     !isFiniteNumber(charges.cacheRead) ||
     !isFiniteNumber(charges.cacheWrite) ||
+    !(
+      value.discountPercent === undefined ||
+      value.discountPercent === null ||
+      isValidDiscountPercent(value.discountPercent)
+    ) ||
     !isFiniteNumber(value.pricingVersion) ||
     !(value.contextWindow === null || isFiniteNumber(value.contextWindow)) ||
     !(

@@ -1797,6 +1797,8 @@ export interface HostedModel {
   outputCreditsPer1M?: number
   cacheReadCreditsPer1M?: number | null
   cacheWriteCreditsPer1M?: number | null
+  /** Optional model-level discount percentage (integer 0..100). 0 disables, 100 free. */
+  discountPercent?: number
   pricingVersion?: number
   /** DEPRECATED legacy multiplier mirror (creditsPer1M / 1000). */
   creditMultiplier: number
@@ -1913,6 +1915,39 @@ export const MAX_DURATION_SECONDS = 30
 /** The OpenAI Images ceiling for `n`; no upstream accepts more. */
 export const MAX_IMAGES_PER_REQUEST = 10
 
+/** A hosted OCR model (GET /admin/ocr-models; billed per page or per token). */
+export type OcrBillingUnit = 'page' | 'token'
+
+export interface OcrModel {
+  id: number
+  code: string
+  label: string
+  providerId: number
+  provider?: Provider | null
+  upstreamModelId: string
+  billingUnit: OcrBillingUnit
+  creditsPerPage: number
+  costPerPageMicroCents: number
+  inputCostMicroCentsPer1M?: number | string | null
+  outputCostMicroCentsPer1M?: number | string | null
+  cacheReadCostMicroCentsPer1M?: number | string | null
+  cacheWriteCostMicroCentsPer1M?: number | string | null
+  inputCreditsPer1M: number
+  outputCreditsPer1M: number
+  cacheReadCreditsPer1M?: number | null
+  cacheWriteCreditsPer1M?: number | null
+  /** Optional model-level discount percentage (integer 0..100). 0 disables, 100 free. */
+  discountPercent?: number
+  pricingVersion?: number
+  maxPages?: number | null
+  maxBytes?: number | null
+  allowedPlanCodes: string[] | null
+  sortOrder: number
+  enabled: boolean
+  createdAt?: string
+  updatedAt?: string
+}
+
 /** A hosted image model (GET /admin/image-models; billed per generated image). */
 export interface ImageModel {
   id: number
@@ -1936,6 +1971,8 @@ export interface ImageModel {
   defaultParams: Record<string, unknown> | null
   /** EMPTY/null = every plan (image use is gated by the feature flag). */
   allowedPlanCodes: string[] | null
+  /** Optional model-level discount percentage (integer 0..100). 0 disables, 100 free. */
+  discountPercent?: number
   /** Bumped automatically on any price change (audit revision). */
   pricingVersion?: number
   sortOrder: number
@@ -1968,6 +2005,8 @@ export interface VideoModel {
   capabilities: VideoModelCapability[] | null
   /** EMPTY/null = every plan. */
   allowedPlanCodes: string[] | null
+  /** Optional model-level discount percentage (integer 0..100). 0 disables, 100 free. */
+  discountPercent?: number
   pricingVersion?: number
   sortOrder: number
   enabled: boolean
@@ -2054,6 +2093,8 @@ export interface AudioModel {
   voices: string[] | null
   defaultParams: Record<string, unknown> | null
   allowedPlanCodes: string[] | null
+  /** Optional model-level discount percentage (integer 0..100). 0 disables, 100 free. */
+  discountPercent?: number
   sortOrder: number
   enabled: boolean
   createdAt?: string

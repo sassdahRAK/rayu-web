@@ -7,10 +7,12 @@
 export interface HomeModel {
   id: string
   name: string
-  /** Credits per 1M tokens. */
+  /** Credits per 1M tokens (already effective from the catalog API). */
   inp: number
   out: number
   read: number
+  /** Additive discount percentage (integer 0..100). Missing/0 hides badge. */
+  discountPercent?: number
   ctx: number | null
   image: boolean
   /** Tool / function calling, from the catalog's `capabilities.tools`. */

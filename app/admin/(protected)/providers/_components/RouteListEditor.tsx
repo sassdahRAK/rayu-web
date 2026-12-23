@@ -25,6 +25,7 @@ export function RouteListEditor({
   routes,
   providers,
   modelCredits,
+  discountPercent = 0,
   creditsPerDollar = 0,
   baselineCreditsPer1M = 1000,
   targetMarginPct = 50,
@@ -38,6 +39,8 @@ export function RouteListEditor({
   providers: Provider[]
   /** Model-level customer credit prices, used to compute live per-route margin & placeholders. */
   modelCredits?: ModelCreditPrice
+  /** Model-level discount % (0..100 integer), applied once after route overrides in preview. */
+  discountPercent?: number
   /** Credits per $1 USD (from AppSettings), used for live route margin preview. */
   creditsPerDollar?: number
   baselineCreditsPer1M?: number
@@ -104,7 +107,13 @@ export function RouteListEditor({
         const testing = routeBusy?.[busyKey]
         const canTest = !!onTestRoute && r.id > 0 && r.enabled && r.providerId > 0
         const econ = modelCredits
-          ? computeRouteEconomics(r, modelCredits, creditsPerDollar, baselineCreditsPer1M)
+          ? computeRouteEconomics(
+              r,
+              modelCredits,
+              creditsPerDollar,
+              baselineCreditsPer1M,
+              discountPercent,
+            )
           : null
         const hasOverride = routeHasCreditOverride(r)
         return (
@@ -129,7 +138,9 @@ export function RouteListEditor({
                     !econ.costKnown
                       ? 'bg-white/5 text-slate-400 border-white/10'
                       : econ.refTurnMarginPct === null
-                        ? 'bg-white/5 text-slate-400 border-white/10'
+                        ? econ.refTurnRevenueUsd === 0 && (econ.refTurnCostUsd ?? 0) > 0
+                          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30 font-bold'
+                          : 'bg-white/5 text-slate-400 border-white/10'
                         : econ.refTurnMarginPct < 0
                           ? 'bg-rose-500/15 text-rose-300 border-rose-500/30 font-bold'
                           : econ.refTurnMarginPct < 20
@@ -140,14 +151,16 @@ export function RouteListEditor({
                     !econ.costKnown
                       ? 'Enter provider USD costs below to preview route margin'
                       : econ.refTurnCostUsd !== null && econ.refTurnRevenueUsd !== null
-                        ? `Ref turn (20K fresh + 80K cached + 2K out): Rayu pays $${econ.refTurnCostUsd.toFixed(4)} vs charges $${econ.refTurnRevenueUsd.toFixed(4)} (${econ.refTurnCredits.toFixed(2)} cr)`
+                        ? `Ref turn (20K fresh + 80K cached + 2K out): Rayu pays $${econ.refTurnCostUsd.toFixed(4)} vs charges $${econ.refTurnRevenueUsd.toFixed(4)} (${econ.refTurnCredits.toFixed(2)} cr${econ.discountPercent > 0 ? `, after ${econ.discountPercent}% off` : ''})`
                         : `Ref turn: ${econ.refTurnCredits.toFixed(2)} cr`
                   }
                 >
                   {!econ.costKnown
                     ? 'Cost unknown'
                     : econ.refTurnMarginPct === null
-                      ? `Ref cost $${(econ.refTurnCostUsd ?? 0).toFixed(4)}`
+                      ? econ.refTurnRevenueUsd === 0 && (econ.refTurnCostUsd ?? 0) > 0
+                        ? `Free (−$${(econ.refTurnCostUsd ?? 0).toFixed(4)}/turn)`
+                        : `Ref cost $${(econ.refTurnCostUsd ?? 0).toFixed(4)}`
                       : `${econ.refTurnMarginPct >= 0 ? '+' : ''}${econ.refTurnMarginPct.toFixed(1)}% margin ($${(econ.refTurnCostUsd ?? 0).toFixed(4)}/turn)`}
                 </span>
               )}
