@@ -104,11 +104,14 @@
 .overlay .panel .wide:disabled{opacity:.55;cursor:not-allowed}
 .overlay .panel .wide + .wide{margin-top:10px}
 
-/* Payment-method stack: card first (international), KHQR below, separated by a
+/* Payment-method stack: KHQR first (recommended), cards below, separated by a
    labelled hairline so the two rails read as distinct choices, not one blob. */
-.overlay .payMethods{display:grid;gap:0}
+.overlay .payMethods{display:grid;gap:0;padding-top:10px}
+.overlay .payPrimaryBtn{position:relative}
+.overlay .recBadge{position:absolute;top:-10px;right:12px;z-index:1;padding:3px 9px;border-radius:999px;background:var(--ink);color:var(--canvas);font:600 10px/1.4 var(--sans);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
 .overlay .payBtnInner{display:inline-flex;align-items:center;justify-content:center;gap:9px}
 .overlay .payBtnInner svg{flex:none}
+.overlay .payLogo{flex:none;display:block;width:20px;height:20px;border-radius:5px}
 .overlay .orDivider{display:flex;align-items:center;gap:12px;margin:12px 0;color:var(--muted);font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase}
 .overlay .orDivider::before,.overlay .orDivider::after{content:"";flex:1;height:1px;background:var(--hairline)}
 .overlay .fine{margin-top:12px;text-align:center;font-size:13px;color:var(--muted);letter-spacing:0}

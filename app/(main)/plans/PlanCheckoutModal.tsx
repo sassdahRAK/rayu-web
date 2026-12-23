@@ -546,12 +546,37 @@ export default function PlanCheckoutModal({
                   </div>
                 )}
                 <div className={styles.payMethods}>
+                  <button
+                    type="button"
+                    disabled={loading || cardBusy != null || !acceptedTerms}
+                    onClick={() => void initiatePayment()}
+                    className={`hbtn hbtn-primary ${styles.wide} ${styles.payPrimaryBtn}`}
+                  >
+                    <span className={styles.recBadge}>Recommended</span>
+                    <span className={styles.payBtnInner}>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- 20px static ABA mark */}
+                      <img
+                        src="/brand/aba-bank.png"
+                        alt=""
+                        width={20}
+                        height={20}
+                        className={styles.payLogo}
+                        aria-hidden="true"
+                      />
+                      {loading
+                        ? 'Generating QR…'
+                        : `Pay $${payAmount} with ABA KHQR`}
+                    </span>
+                  </button>
+                  {hasAnyCardRail && (
+                    <div className={styles.orDivider} aria-hidden="true"><span>or pay by card</span></div>
+                  )}
                   {rails.dodo === true && (
                     <button
                       type="button"
                       disabled={cardBusy != null || loading || !acceptedTerms}
                       onClick={() => void payByCard('dodo')}
-                      className={`hbtn hbtn-primary ${styles.wide}`}
+                      className={`hbtn hbtn-white ${styles.wide}`}
                     >
                       <span className={styles.payBtnInner}>
                         <CreditCard size={17} strokeWidth={1.75} aria-hidden="true" />
@@ -566,7 +591,7 @@ export default function PlanCheckoutModal({
                       type="button"
                       disabled={cardBusy != null || loading || !acceptedTerms}
                       onClick={() => void payByCard('stripe')}
-                      className={`hbtn ${rails.dodo === true ? 'hbtn-white' : 'hbtn-primary'} ${styles.wide}`}
+                      className={`hbtn hbtn-white ${styles.wide}`}
                     >
                       <span className={styles.payBtnInner}>
                         <CreditCard size={17} strokeWidth={1.75} aria-hidden="true" />
@@ -576,29 +601,16 @@ export default function PlanCheckoutModal({
                       </span>
                     </button>
                   )}
-                  {hasAnyCardRail && (
-                    <div className={styles.orDivider} aria-hidden="true"><span>or</span></div>
-                  )}
-                  <button
-                    type="button"
-                    disabled={loading || cardBusy != null || !acceptedTerms}
-                    onClick={() => void initiatePayment()}
-                    className={`hbtn ${hasAnyCardRail ? 'hbtn-white' : 'hbtn-primary'} ${styles.wide}`}
-                  >
-                    {loading
-                      ? 'Generating QR…'
-                      : `Pay $${payAmount} with ABA KHQR`}
-                  </button>
                 </div>
               </>
             )}
             <p className={styles.fine}>
               {rails.dodo === true && rails.stripe === true
-                ? `Secure card checkout (Dodo / Stripe), or KHQR via ABA Bank. Activates a ${intervalMeta.termDays}-day term`
+                ? `KHQR via ABA Bank, or secure card checkout (Dodo / Stripe). Activates a ${intervalMeta.termDays}-day term`
                 : rails.dodo === true
-                  ? `Secure card checkout (Visa / Mastercard) via Dodo Payments, or KHQR via ABA Bank. Activates a ${intervalMeta.termDays}-day term`
+                  ? `KHQR via ABA Bank, or secure card checkout (Visa / Mastercard) via Dodo Payments. Activates a ${intervalMeta.termDays}-day term`
                   : rails.stripe === true
-                    ? `Secure card checkout via Stripe, or KHQR via ABA Bank. Activates a ${intervalMeta.termDays}-day term`
+                    ? `KHQR via ABA Bank, or secure card checkout via Stripe. Activates a ${intervalMeta.termDays}-day term`
                     : `Secure KHQR payment via ABA Bank. Activates a ${intervalMeta.termDays}-day term`}
               {activeInterval !== 'monthly'
                 ? ' with your credit allowance refreshing automatically every 30 days.'
