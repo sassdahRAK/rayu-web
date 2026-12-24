@@ -44,6 +44,8 @@ export interface ModelDraft extends ModelCreditPrice {
   supportsReasoning: boolean
   supportsImage: boolean
   supportsTools: boolean
+  /** When true, new sessions rotate across all eligible keys in provider priority order. Undefined leaves unchanged on PATCH. */
+  providerFusion?: boolean
   accessMode: 'public' | 'restricted'
   modelType: 'general' | 'assignment'
   identityVerificationMode: 'none' | 'optional' | 'required'
@@ -90,6 +92,7 @@ export function blankModel(p?: Provider): ModelDraft {
     supportsReasoning: p?.supportsReasoning ?? false,
     supportsImage: p?.supportsImage ?? false,
     supportsTools: true,
+    providerFusion: false,
     accessMode: 'public',
     modelType: 'general',
     identityVerificationMode: 'none',

@@ -45,6 +45,9 @@ function body(input: ModelPayloadInput) {
     supportsReasoning: draft.supportsReasoning,
     supportsImage: draft.supportsImage,
     supportsTools: draft.supportsTools,
+    ...(typeof draft.providerFusion === 'boolean'
+      ? { providerFusion: draft.providerFusion }
+      : {}),
     modelType: draft.modelType ?? (draft.accessMode === 'restricted' ? 'assignment' : 'general'),
     accessMode: (draft.modelType ?? 'general') === 'assignment' ? 'restricted' : 'public',
     identityVerificationMode:
@@ -65,6 +68,7 @@ export function createModel(apiFetch: ApiFetch, providerId: number, draft: Model
     body: JSON.stringify({
       code: draftCode(draft),
       ...body({ draft, enabled: false }),
+      providerFusion: Boolean(draft.providerFusion),
       // The route list is the single source of truth for upstream id and cost.
       providerId,
     }),
@@ -94,6 +98,77 @@ export function patchModelFields(apiFetch: ApiFetch, code: string, fields: Recor
 
 export function deleteModel(apiFetch: ApiFetch, code: string) {
   return apiFetch(`/admin/models/${encodeURIComponent(code)}`, { method: 'DELETE' })
+}
+
+export const MAX_KEY_CONCURRENCY = 2_147_483_647
+
+export const KEY_CONCURRENCY_HELP =
+  'Shared across gateways. Full keys are skipped immediately. Counts active requests, not customer sessions.'
+
+export type MaxConcurrencyParseResult =
+  | { ok: true; value: number | null }
+  | { ok: false; error: string }
+
+/**
+ * Parses an upstream provider key `maxConcurrency` form input.
+ * Rejects HTML number input `badInput` (e.g. `"1e"`, `"abc"`, `"--"`) instead of
+ * treating the browser-sanitized empty string as blank. Blank/whitespace returns
+ * `null` (no manual hard limit); otherwise requires a positive whole integer
+ * fitting Postgres INT4.
+ */
+export function parseMaxConcurrencyInput(raw: string, badInput = false): MaxConcurrencyParseResult {
+  if (badInput) {
+    return {
+      ok: false,
+      error: 'Enter a positive whole number, or leave blank for no hard limit.',
+    }
+  }
+  const trimmed = raw.trim()
+  if (!trimmed) {
+    return { ok: true, value: null }
+  }
+  if (!/^\d+$/.test(trimmed)) {
+    return {
+      ok: false,
+      error: 'Enter a positive whole number, or leave blank for no hard limit.',
+    }
+  }
+  const n = Number(trimmed)
+  if (!Number.isSafeInteger(n) || n < 1 || n > MAX_KEY_CONCURRENCY) {
+    return {
+      ok: false,
+      error: `Enter a whole number between 1 and ${MAX_KEY_CONCURRENCY.toLocaleString()}, or leave blank.`,
+    }
+  }
+  return { ok: true, value: n }
+}
+
+/** Builds POST /admin/providers/:name/keys payload with explicit maxConcurrency (number | null). */
+export function buildAddProviderKeyPayload(input: {
+  key: string
+  label?: string
+  maxConcurrency: number | null
+}) {
+  return {
+    key: input.key,
+    label: input.label?.trim() || undefined,
+    maxConcurrency: input.maxConcurrency,
+  }
+}
+
+/** Builds PATCH /admin/providers/:name/keys/:id metadata payload. Omitted fields are retained; null clears maxConcurrency. */
+export function buildUpdateProviderKeyPayload(patch: {
+  label?: string
+  enabled?: boolean
+  priority?: number
+  maxConcurrency?: number | null
+}) {
+  const out: Record<string, unknown> = {}
+  if (patch.label !== undefined) out.label = patch.label
+  if (patch.enabled !== undefined) out.enabled = patch.enabled
+  if (patch.priority !== undefined) out.priority = patch.priority
+  if (patch.maxConcurrency !== undefined) out.maxConcurrency = patch.maxConcurrency
+  return out
 }
 
 /** PUT /admin/models/reorder — the CLI picker order. */

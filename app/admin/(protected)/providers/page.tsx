@@ -51,6 +51,8 @@ import {
   type ModelDraft,
 } from '../../modelRoutes'
 import {
+  buildAddProviderKeyPayload,
+  buildUpdateProviderKeyPayload,
   createModel,
   deleteModel,
   errorText,
@@ -378,24 +380,53 @@ export default function ProvidersPage() {
     await reload('providers')
   }
 
-  // --- Key mutations (bodies unchanged) --------------------------------------
+  // --- Key mutations ---------------------------------------------------------
 
-  async function addKey(p: Provider, secret: string, label: string) {
+  async function addKey(
+    p: Provider,
+    secret: string,
+    label: string,
+    maxConcurrency: number | null,
+  ): Promise<boolean> {
     working(`newkey:${p.id}`, true)
     const res = await apiFetch(`/admin/providers/${p.name}/keys`, {
       method: 'POST',
-      body: JSON.stringify({ key: secret, label: label || undefined }),
+      body: JSON.stringify(buildAddProviderKeyPayload({ key: secret, label, maxConcurrency })),
     })
     if (!res.ok) {
       say(`newkey:${p.id}`, await errorText(res), 'error')
       working(`newkey:${p.id}`, false)
-      return
+      return false
     }
     const created = (await res.json()) as ProviderKeyView
     say(`newkey:${p.id}`, 'Key added.', 'ok')
     working(`newkey:${p.id}`, false)
     await reload('keys')
     await runTest(`key:${created.id}`, { providerId: p.id, apiKeyId: created.id })
+    return true
+  }
+
+  async function updateKeyLimit(
+    p: Provider,
+    k: ProviderKeyView,
+    maxConcurrency: number | null,
+  ): Promise<boolean> {
+    working(`key:${k.id}`, true)
+    const res = await apiFetch(`/admin/providers/${p.name}/keys/${k.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(buildUpdateProviderKeyPayload({ maxConcurrency })),
+    })
+    say(
+      `key:${k.id}`,
+      res.ok ? (maxConcurrency == null ? 'Limit cleared.' : 'Limit updated.') : await errorText(res),
+      res.ok ? 'ok' : 'error',
+    )
+    working(`key:${k.id}`, false)
+    if (res.ok) {
+      await reload('keys')
+      return true
+    }
+    return false
   }
 
   async function replaceKey(p: Provider, k: ProviderKeyView, secret: string) {
@@ -779,8 +810,9 @@ export default function ProvidersPage() {
               onSave={saveProvider}
               onDelete={() => setDelProvider(active)}
               onTest={runTest}
-              onAddKey={(secret, label) => addKey(active, secret, label)}
+              onAddKey={(secret, label, maxConcurrency) => addKey(active, secret, label, maxConcurrency)}
               onReplaceKey={(k, secret) => replaceKey(active, k, secret)}
+              onUpdateKeyLimit={(k, maxConcurrency) => updateKeyLimit(active, k, maxConcurrency)}
               onToggleKey={(k) => void toggleKey(active, k)}
               onDeleteKey={(k) => setDelKey({ provider: active, key: k })}
               onAddModel={() => {

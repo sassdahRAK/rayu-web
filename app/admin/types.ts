@@ -1638,6 +1638,8 @@ export interface ProviderKeyView {
   label: string
   maskedKey: string
   priority: number
+  /** Optional global hard limit on active requests across all gateways; null/omitted = no manual limit. */
+  maxConcurrency?: number | null
   enabled: boolean
   status: 'active' | 'rate_limited' | 'invalid' | 'disabled'
   lastUsedAt: string | null
@@ -1878,6 +1880,8 @@ export interface HostedModel {
    * first enabled model by sortOrder.
    */
   subagentTiers?: string[] | null
+  /** Rotate new sessions across all eligible keys in provider priority order (sticky while healthy). */
+  providerFusion?: boolean
 }
 
 // --- Hosted media catalogs (image / video) ------------------------------------
