@@ -5,6 +5,11 @@ import Link from 'next/link'
 import { Check, KeyRound, Plus, Settings } from 'lucide-react'
 import { SectionHeader } from '@/components/admin/ui'
 import { PROVIDER_KIND_LABELS, type Provider, type ProviderKind } from '../../../types'
+import {
+  buildAddProviderKeyPayload,
+  KEY_CONCURRENCY_HELP,
+  parseMaxConcurrencyInput,
+} from '../../../modelApi'
 import { InlineMsg, type MsgTone } from './fields'
 import { useOverlayDismiss } from './useOverlayDismiss'
 import {
@@ -43,6 +48,9 @@ export function AddProviderWizard({
   const [draft, setDraft] = useState<ProviderDraft>(() => blankProviderForKind(initialKind))
   const [created, setCreated] = useState<Provider | null>(null)
   const [secret, setSecret] = useState('')
+  const [maxConcurrency, setMaxConcurrency] = useState('')
+  const [maxConcurrencyBad, setMaxConcurrencyBad] = useState(false)
+  const [maxConcurrencyErr, setMaxConcurrencyErr] = useState<string | null>(null)
   const [enableNow, setEnableNow] = useState(true)
   const [note, setNote] = useState<{ text: string; tone: MsgTone } | null>(null)
   const [working, setWorking] = useState(false)
@@ -61,6 +69,9 @@ export function AddProviderWizard({
     setDraft(blankProviderForKind(initialKind))
     setCreated(null)
     setSecret('')
+    setMaxConcurrency('')
+    setMaxConcurrencyBad(false)
+    setMaxConcurrencyErr(null)
     setEnableNow(true)
     setNote(null)
     setWorking(false)
@@ -94,11 +105,19 @@ export function AddProviderWizard({
 
   async function addFirstKey() {
     if (!created) return
+    const parsed = parseMaxConcurrencyInput(maxConcurrency, maxConcurrencyBad)
+    if (!parsed.ok) {
+      setMaxConcurrencyErr(parsed.error)
+      return
+    }
+    setMaxConcurrencyErr(null)
     setWorking(true)
     setNote(null)
     const res = await apiFetch(`/admin/providers/${created.name}/keys`, {
       method: 'POST',
-      body: JSON.stringify({ key: secret.trim() }),
+      body: JSON.stringify(
+        buildAddProviderKeyPayload({ key: secret.trim(), maxConcurrency: parsed.value }),
+      ),
     })
     setWorking(false)
     if (!res.ok) {
@@ -106,6 +125,9 @@ export function AddProviderWizard({
       return
     }
     setSecret('')
+    setMaxConcurrency('')
+    setMaxConcurrencyBad(false)
+    setMaxConcurrencyErr(null)
     setNote({ text: 'Key encrypted and saved.', tone: 'ok' })
   }
 
@@ -224,6 +246,26 @@ export function AddProviderWizard({
                   onChange={(e) => setSecret(e.target.value)}
                 />
               </label>
+              <label className="block w-48">
+                <span className="admin-field-label block mb-1">Max concurrent requests</span>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  inputMode="numeric"
+                  className="admin-input w-full font-mono text-xs"
+                  placeholder="No hard limit"
+                  aria-label="First API key max concurrent requests"
+                  aria-invalid={Boolean(maxConcurrencyErr)}
+                  aria-describedby="wizard-key-limit-help"
+                  value={maxConcurrency}
+                  onChange={(e) => {
+                    setMaxConcurrency(e.target.value)
+                    setMaxConcurrencyBad(e.currentTarget.validity.badInput)
+                    if (maxConcurrencyErr) setMaxConcurrencyErr(null)
+                  }}
+                />
+              </label>
               <button
                 className="btn-ghost inline-flex items-center gap-1.5 text-xs py-2 px-3"
                 disabled={!secret.trim() || working}
@@ -233,6 +275,14 @@ export function AddProviderWizard({
                 Save key
               </button>
             </div>
+            <p id="wizard-key-limit-help" className="text-[11px] text-slate-400">
+              {KEY_CONCURRENCY_HELP} Leave blank for no manual hard limit.
+            </p>
+            {maxConcurrencyErr && (
+              <p role="alert" className="text-[11px] font-mono text-rose-400">
+                {maxConcurrencyErr}
+              </p>
+            )}
 
             {kind === 'llm' ? (
               <div className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/20 text-xs text-sky-200">

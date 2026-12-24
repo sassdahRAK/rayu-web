@@ -48,6 +48,7 @@ export function ProviderDetail({
   onTest,
   onAddKey,
   onReplaceKey,
+  onUpdateKeyLimit,
   onToggleKey,
   onDeleteKey,
   onAddModel,
@@ -85,8 +86,9 @@ export function ProviderDetail({
   onSave: (next: Provider) => Promise<void>
   onDelete: () => void
   onTest: (subject: string, body: TestSubject) => void
-  onAddKey: (secret: string, label: string) => Promise<void>
+  onAddKey: (secret: string, label: string, maxConcurrency: number | null) => Promise<boolean>
   onReplaceKey: (key: ProviderKeyView, secret: string) => Promise<void>
+  onUpdateKeyLimit: (key: ProviderKeyView, maxConcurrency: number | null) => Promise<boolean>
   onToggleKey: (key: ProviderKeyView) => void
   onDeleteKey: (key: ProviderKeyView) => void
   onAddModel: () => void
@@ -284,6 +286,7 @@ export function ProviderDetail({
           onAdd={onAddKey}
           onTest={onTest}
           onReplace={onReplaceKey}
+          onUpdateLimit={onUpdateKeyLimit}
           onToggle={onToggleKey}
           onDelete={onDeleteKey}
         />

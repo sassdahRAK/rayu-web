@@ -787,6 +787,25 @@ export function ModelEditor({
             <div className="text-[11px] font-mono text-slate-500">
               Primary upstream: {primaryUpstreamId(draft.routes) || '—'}
             </div>
+            <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
+              <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 rounded border-white/20 text-[#895ef6] focus:ring-[#895ef6]/20"
+                  checked={Boolean(draft.providerFusion)}
+                  onChange={(e) => onChange({ ...draft, providerFusion: e.target.checked })}
+                />
+                <span className="space-y-0.5">
+                  <span className="block text-xs font-mono font-semibold text-slate-200">
+                    Provider Fusion
+                  </span>
+                  <span className="block text-[11px] text-slate-400">
+                    Rotate NEW sessions through all eligible keys in provider priority order.
+                    Existing sessions stay sticky while their key and route remain healthy.
+                  </span>
+                </span>
+              </label>
+            </div>
           </section>
 
           {/* --- Fallback Models (Tier 3) --- */}
@@ -988,6 +1007,7 @@ export function draftFromModel(
     supportsReasoning: m.supportsReasoning,
     supportsImage: m.supportsImage,
     supportsTools: m.supportsTools,
+    providerFusion: typeof m.providerFusion === 'boolean' ? m.providerFusion : undefined,
     accessMode: m.accessMode === 'restricted' ? 'restricted' : 'public',
     modelType:
       m.modelType === 'assignment' || m.accessMode === 'restricted' ? 'assignment' : 'general',
