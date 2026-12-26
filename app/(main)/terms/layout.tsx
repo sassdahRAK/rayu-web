@@ -1,20 +1,12 @@
-import { Metadata } from 'next'
-import { LOCAL_PAYMENT_TERMS_URL } from '@/lib/terms'
+import { pageMetadata } from '@/lib/pageMetadata'
+import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
 
-export const metadata: Metadata = {
-  title: 'Local Payment Terms',
+export const metadata = pageMetadata({
+  title: 'Local payment terms',
   description:
     'RayuCode local payment terms for subscriptions purchased with KHQR and other local payment methods, including activation, manual renewal, credits, receipts, and refunds.',
-  openGraph: {
-    title: 'Local Payment Terms | RayuCode',
-    description:
-      'RayuCode local payment terms for subscriptions purchased with KHQR and other local payment methods, including activation, manual renewal, credits, receipts, and refunds.',
-    url: LOCAL_PAYMENT_TERMS_URL,
-  },
-  alternates: {
-    canonical: LOCAL_PAYMENT_TERMS_URL,
-  },
-}
+  path: LOCAL_PAYMENT_TERMS_PATH,
+})
 
 /**
  * `/terms` lives under the public site route group; this layout only adds

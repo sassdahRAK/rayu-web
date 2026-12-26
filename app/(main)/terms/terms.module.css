@@ -29,8 +29,8 @@
 .contact{margin-top:18px;padding:20px 22px;border-radius:12px;background:var(--card);border:1px solid var(--hairline)}
 .contact > p{margin-top:0;color:var(--ink);font-weight:600}
 .contact .list{margin-top:10px}
-.link{color:var(--primary-text);text-decoration:underline;text-decoration-color:var(--primary-line);text-underline-offset:3px;text-decoration-thickness:1px;overflow-wrap:anywhere;transition:text-decoration-color .15s}
-.link:hover{text-decoration-color:currentColor}
+.page .link{color:var(--primary-text);text-decoration:underline;text-decoration-color:var(--primary-line);text-underline-offset:3px;text-decoration-thickness:1px;overflow-wrap:anywhere;transition:text-decoration-color .15s}
+.page .link:hover{text-decoration-color:currentColor}
 .closing{margin-top:40px;padding-top:28px;border-top:1px solid var(--hairline);color:var(--ink)}
 
 @media (max-width:900px){

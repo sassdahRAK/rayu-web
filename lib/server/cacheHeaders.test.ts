@@ -38,6 +38,9 @@ describe('Cache-Control policy', () => {
         '/terms',
         '/refund-policy',
         '/chatbot',
+        '/faq',
+        '/llms.txt',
+        '/llms-full.txt',
         '/robots.txt',
         '/sitemap.xml',
       ]

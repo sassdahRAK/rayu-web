@@ -1,0 +1,9 @@
+/* /faq only. The layout is the one of /terms and /privacy, tokens come from ../_site/site.css. */
+.lead{margin-top:18px}
+.answers{min-width:0}
+.entry:first-child{padding-top:0;margin-top:0;border-top:0}
+.entry p code,.commands code{font-size:14px;color:var(--ink)}
+.entry p code{padding:1px 6px;border-radius:5px;background:var(--card);border:1px solid var(--hairline-soft)}
+.commands{margin-top:18px;display:grid;gap:12px}
+.commands dt{font-size:14px;color:var(--muted);letter-spacing:0}
+.commands dd{margin:6px 0 0;padding:11px 14px;border-radius:10px;background:var(--card);border:1px solid var(--hairline);line-height:1.5;overflow-wrap:anywhere}
