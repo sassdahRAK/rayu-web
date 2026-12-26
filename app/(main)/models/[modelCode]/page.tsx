@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { fetchPublicModelCatalogCached, type PublicHostedModel } from '@/lib/publicModels'
+import { autoCompactTokens, fetchPublicModelCatalogCached, type PublicHostedModel } from '@/lib/publicModels'
 import { ModelDiscountBadge } from '@/components/ModelDiscountBadge'
 import Glyph from '../../_home/Glyph'
 import BrandMark from '../../components/BrandMark'
@@ -57,6 +57,7 @@ export default async function ModelPage({ params }: Props) {
     { '@type': 'ListItem', position: 3, name: model.name, item: url },
   ] }
   const safeJsonLd = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c')
+  const compactsAt = autoCompactTokens(model)
   const r = model.creditChargePer1M
   const EX_IN = 8_000
   const EX_OUT = 2_000
@@ -120,6 +121,11 @@ export default async function ModelPage({ params }: Props) {
                 )}
                 {model.maxOutputTokens != null && (
                   <div className={s.fact}><span>Max output</span><b>{model.maxOutputTokens.toLocaleString()} tokens</b></div>
+                )}
+                {compactsAt != null && (
+                  <div className={s.fact} title="At this size, Rayu summarizes the older part of a chat by itself. You can choose another size with /autocompact.">
+                    <span>Auto-compact</span><b>{Math.round(compactsAt).toLocaleString()} tokens</b>
+                  </div>
                 )}
                 <div className={s.fact}>
                   <span>Supports</span>

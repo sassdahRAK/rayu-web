@@ -62,6 +62,13 @@ describe('buildMessages', () => {
     expect(system).toContain('deepseek-v4.1-flash-cloud')
   })
 
+  it('knows when a long chat is compacted, and that the size depends on the model', () => {
+    const system = buildMessages({ messages: [{ role: 'user', content: 'hi' }], chunks: [] })[0]
+      .content
+    expect(system).toContain('80% of its context window, at most 400K tokens')
+    expect(system).toMatch(/\/autocompact 300k/)
+  })
+
   it('grounds policy answers and forbids inventing a refund window', () => {
     const system = buildMessages({ messages: [{ role: 'user', content: 'hi' }], chunks: [] })[0]
       .content

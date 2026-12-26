@@ -41,6 +41,11 @@ export interface ModelDraft extends ModelCreditPrice {
   contextWindow: number | null
   maxInputTokens: number | null
   maxOutputTokens: number | null
+  /**
+   * Undefined if the backend did not send it, because it is older. Then it is not
+   * sent back either: such a backend refuses a model with a field it does not know.
+   */
+  priceStepTokens?: number | null
   supportsReasoning: boolean
   supportsImage: boolean
   supportsTools: boolean
@@ -431,6 +436,7 @@ export interface TokenLimitValidation {
   contextError: string | null
   maxInputError: string | null
   maxOutputError: string | null
+  priceStepError: string | null
   error: string | null
 }
 
@@ -442,11 +448,13 @@ export function validateTokenLimits(limits: {
   contextWindow: number | null
   maxInputTokens: number | null
   maxOutputTokens: number | null
+  priceStepTokens?: number | null
 }): TokenLimitValidation {
-  const { contextWindow, maxInputTokens, maxOutputTokens } = limits
+  const { contextWindow, maxInputTokens, maxOutputTokens, priceStepTokens } = limits
   let contextError: string | null = null
   let maxInputError: string | null = null
   let maxOutputError: string | null = null
+  let priceStepError: string | null = null
 
   if (contextWindow != null && (contextWindow < 1000 || contextWindow > 20_000_000)) {
     contextError = 'Must be between 1K and 20M tokens.'
@@ -465,12 +473,50 @@ export function validateTokenLimits(limits: {
       maxOutputError = 'Cannot exceed context window.'
     }
   }
+  // It may be larger than the window. That says the model never costs more here.
+  if (priceStepTokens != null && (priceStepTokens < 1000 || priceStepTokens > 20_000_000)) {
+    priceStepError = 'Must be between 1K and 20M tokens.'
+  }
 
   return {
     contextError,
     maxInputError,
     maxOutputError,
-    error: contextError ?? maxInputError ?? maxOutputError,
+    priceStepError,
+    error: contextError ?? maxInputError ?? maxOutputError ?? priceStepError,
+  }
+}
+
+/** What models.dev lists for a model. Null where it says nothing. */
+export interface ModelFacts {
+  name: string
+  /** `provider/model` of the maker, or null if only other providers list the model. */
+  maker: string | null
+  contextWindow: number | null
+  maxInputTokens: number | null
+  maxOutputTokens: number | null
+  priceStepTokens: number | null
+}
+
+/** One line to read before taking the numbers over. */
+export function modelFactsText(facts: ModelFacts, size: (tokens: number) => string): string {
+  const parts = [
+    facts.contextWindow && `window ${size(facts.contextWindow)}`,
+    facts.maxInputTokens && `max input ${size(facts.maxInputTokens)}`,
+    facts.maxOutputTokens && `max output ${size(facts.maxOutputTokens)}`,
+    facts.priceStepTokens ? `costs more above ${size(facts.priceStepTokens)}` : 'one price for every size',
+  ].filter(Boolean)
+  return `${facts.name}: ${parts.join(', ')}${facts.maker ? '' : ' (from resellers)'}`
+}
+
+/** Takes the numbers over. What the list does not say stays as it is. */
+export function withModelFacts(draft: ModelDraft, facts: ModelFacts): ModelDraft {
+  return {
+    ...draft,
+    contextWindow: facts.contextWindow ?? draft.contextWindow,
+    maxInputTokens: facts.maxInputTokens ?? draft.maxInputTokens,
+    maxOutputTokens: facts.maxOutputTokens ?? draft.maxOutputTokens,
+    priceStepTokens: facts.priceStepTokens ?? draft.priceStepTokens,
   }
 }
 
