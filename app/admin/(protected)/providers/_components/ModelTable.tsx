@@ -353,6 +353,12 @@ export function ModelTable({
 
                   <td className="py-2.5 px-3 text-right font-mono text-slate-400 whitespace-nowrap">
                     <div>{m.contextWindow ? formatContextWindow(m.contextWindow) : '—'}</div>
+                    {m.priceStepTokens != null &&
+                      m.priceStepTokens < (m.maxInputTokens ?? m.contextWindow ?? Infinity) && (
+                        <div className="text-[10px] text-slate-500 mt-0.5">
+                          costs more above {formatContextWindow(m.priceStepTokens)}
+                        </div>
+                      )}
                     {(m.maxOutputTokens != null ||
                       (m.maxInputTokens != null && m.maxInputTokens !== m.contextWindow)) && (
                       <div className="text-[10px] text-slate-500 mt-0.5">

@@ -1827,6 +1827,12 @@ export interface HostedModel {
   maxOutputTokens?: number | null
   supportsReasoning: boolean
   supportsImage: boolean
+  /**
+   * From how many input tokens on the maker charges a higher price for the whole
+   * request (272K for GPT-6.3 Astra). Rayu compacts long chats before that. Null
+   * when nobody filled it in.
+   */
+  priceStepTokens?: number | null
   /** Whether tool/function calling may be sent to this model. */
   supportsTools: boolean
   enabled: boolean

@@ -37,6 +37,8 @@ function body(input: ModelPayloadInput) {
     contextWindow: draft.contextWindow,
     maxInputTokens: draft.maxInputTokens,
     maxOutputTokens: draft.maxOutputTokens,
+    // Left out of the JSON while it is undefined.
+    priceStepTokens: draft.priceStepTokens,
     inputCreditsPer1M: draft.inputCreditsPer1M,
     outputCreditsPer1M: draft.outputCreditsPer1M,
     cacheCreditsPer1M: draft.cacheReadCreditsPer1M,
@@ -86,6 +88,12 @@ export function patchModel(
     method: 'PATCH',
     body: JSON.stringify(body({ draft, enabled })),
   })
+}
+
+/** What models.dev says about the first of these names that it lists. */
+export function fetchModelFacts(apiFetch: ApiFetch, names: string[]) {
+  const query = new URLSearchParams(names.map((name) => ['name', name]))
+  return apiFetch(`/admin/models/facts?${query}`)
 }
 
 /** PATCH /admin/models/:code with a bare field, e.g. enabling after a green test. */

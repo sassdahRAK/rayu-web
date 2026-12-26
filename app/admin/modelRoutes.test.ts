@@ -7,10 +7,12 @@ import {
   eligibleFallbackTargets,
   fallbackParityWarnings,
   fallbacksPayload,
+  blankModel,
   blankRoute,
   codeFromModelId,
   microCentsToUsdText,
   modelCreditPriceForRoutes,
+  modelFactsText,
   modelRoutes,
   modelsServedBy,
   primaryProviderId,
@@ -22,7 +24,11 @@ import {
   validateFallbacks,
   validateRoutes,
   validateTokenLimits,
+  withModelFacts,
+  type ModelFacts,
 } from './modelRoutes'
+import { formatContextWindow } from './contextWindow'
+import { createModel, fetchModelFacts, patchModel } from './modelApi'
 import type { HostedModel, HostedModelRoute } from './types'
 import { formatTestReport } from './providerTest'
 
@@ -801,6 +807,61 @@ describe('formatTestReport', () => {
     expect(text).toContain('PASSED')
     expect(text).toContain('Model id accepted:     yes')
     expect(text).not.toContain('Fix:')
+  })
+})
+
+describe('the size from which on a model costs more', () => {
+  const draft = { ...blankModel(), code: 'gpt-9-sun', contextWindow: 400_000, maxOutputTokens: 64_000 }
+  const facts: ModelFacts = {
+    name: 'GPT-9 Sun',
+    maker: 'openai/gpt-9-sun',
+    contextWindow: 1_000_000,
+    maxInputTokens: null,
+    maxOutputTokens: 128_000,
+    priceStepTokens: 272_000,
+  }
+
+  test('can be larger than the window, but has to be a size', () => {
+    const errorFor = (priceStepTokens: number | null | undefined) =>
+      validateTokenLimits({ ...draft, priceStepTokens }).error
+    expect([undefined, null, 272_000, 2_000_000].map(errorFor)).toEqual([null, null, null, null])
+    expect(errorFor(100)).toMatch(/1K and 20M/)
+  })
+
+  test('is only sent to a backend that knows it, or if somebody typed it', async () => {
+    const sent: unknown[] = []
+    const apiFetch = async (_path: string, init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)))
+      return new Response()
+    }
+    await createModel(apiFetch, 1, draft)
+    expect(sent[0]).not.toHaveProperty('priceStepTokens')
+    for (const priceStepTokens of [null, 272_000]) {
+      await patchModel(apiFetch, 'gpt-9-sun', { ...draft, priceStepTokens }, true)
+      expect(sent.at(-1)).toHaveProperty('priceStepTokens', priceStepTokens)
+    }
+  })
+
+  test('models.dev can fill it in, and keeps what it does not know', () => {
+    expect(withModelFacts({ ...draft, maxInputTokens: 300_000 }, facts)).toMatchObject({
+      code: 'gpt-9-sun',
+      contextWindow: 1_000_000,
+      maxInputTokens: 300_000,
+      maxOutputTokens: 128_000,
+      priceStepTokens: 272_000,
+    })
+    expect(modelFactsText(facts, formatContextWindow)).toBe(
+      'GPT-9 Sun: window 1M, max output 128K, costs more above 272K',
+    )
+    expect(modelFactsText({ ...facts, maker: null, priceStepTokens: null }, formatContextWindow)).toBe(
+      'GPT-9 Sun: window 1M, max output 128K, one price for every size (from resellers)',
+    )
+  })
+
+  test('asks with the name at the provider first', async () => {
+    const asked: string[] = []
+    await fetchModelFacts(async (path) => (asked.push(path), new Response()), ['openai/gpt-9 sun', 'mine'])
+    expect(asked).toEqual(['/admin/models/facts?name=openai%2Fgpt-9+sun&name=mine'])
   })
 })
 
