@@ -1,12 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { pageMetadata } from '@/lib/pageMetadata'
 import { fetchPublicModelCatalogCached, type PublicHostedModel } from '@/lib/publicModels'
 import { ModelDiscountBadge } from '@/components/ModelDiscountBadge'
 import Glyph from '../../_home/Glyph'
 import BrandMark from '../../components/BrandMark'
 import ModelApiExample, { ModelIdCopy } from '../../components/ModelApiExample'
+import { pageMetadata } from '@/lib/pageMetadata'
 import s from '../models.module.css'
 
 export const revalidate = 300
