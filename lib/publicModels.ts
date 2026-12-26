@@ -14,6 +14,8 @@ export interface PublicHostedModel extends ModelAvailabilityFields {
   contextWindow: number | null
   maxInputTokens?: number | null
   maxOutputTokens?: number | null
+  /** From how many input tokens on the maker charges more. Missing if the backend is older. */
+  priceStepTokens?: number | null
   capabilities: { reasoning: boolean; image: boolean; tools: boolean }
 }
 
@@ -60,12 +62,34 @@ function parseModel(value: unknown): PublicHostedModel | null {
       value.maxOutputTokens === null ||
       isFiniteNumber(value.maxOutputTokens)
     ) ||
+    !(
+      value.priceStepTokens === undefined ||
+      value.priceStepTokens === null ||
+      isFiniteNumber(value.priceStepTokens)
+    ) ||
     !isRecord(capabilities) ||
     typeof capabilities.reasoning !== 'boolean' ||
     typeof capabilities.image !== 'boolean' ||
     typeof capabilities.tools !== 'boolean'
   ) return null
   return value as unknown as PublicHostedModel
+}
+
+/**
+ * The size at which Rayu compacts a long chat on this model by itself, or null if
+ * that is not known. The rule is the one of the engine: 80% of the window, at most
+ * 400K, and below the size from which on the maker charges more. See
+ * docs/CONTEXT_COMPACTION.md in rayucode-v2.
+ */
+export function autoCompactTokens(
+  model: Pick<PublicHostedModel, 'contextWindow' | 'maxInputTokens' | 'priceStepTokens'>,
+): number | null {
+  const window = model.maxInputTokens ?? model.contextWindow
+  // Without the last number it could be too high, so rather say nothing.
+  if (!window || model.priceStepTokens === undefined) return null
+  const size = Math.min(window * 0.8, 400_000)
+  const step = model.priceStepTokens
+  return step && step < window ? Math.min(size, Math.round((step * 0.9) / 5_000) * 5_000) : size
 }
 
 /**

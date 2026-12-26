@@ -1,4 +1,4 @@
-import { parsePublicModelCatalog } from './publicModels'
+import { autoCompactTokens, parsePublicModelCatalog } from './publicModels'
 
 const MODEL = {
   id: 'rayu-code-1',
@@ -107,5 +107,36 @@ describe('public model catalog contract', () => {
         parsePublicModelCatalog({ models: [{ ...MODEL, discountPercent: bad }] }),
       ).toThrow('Invalid model catalog entry')
     }
+  })
+})
+
+describe('the size at which Rayu compacts a chat by itself', () => {
+  const size = (contextWindow: number | null, priceStepTokens?: number | null, maxInputTokens?: number) =>
+    autoCompactTokens({ contextWindow, maxInputTokens, priceStepTokens })
+
+  test('is what the CLI shows with /autocompact', () => {
+    expect(size(1_000_000, null)).toBe(400_000)
+    expect(size(256_000, null)).toBe(204_800)
+    expect(size(200_000, null)).toBe(160_000)
+    expect(size(128_000, null)).toBe(102_400)
+    // GPT-6.3 Astra, Claude Haiku 5.5, MiniMax M3.
+    expect(size(1_000_000, 272_000)).toBe(245_000)
+    expect(size(1_000_000, 100_000)).toBe(90_000)
+    expect(size(1_000_000, 512_000)).toBe(400_000)
+    // The window ends before the model costs more.
+    expect(size(1_000_000, 272_000, 272_000)).toBe(217_600)
+    expect(size(1_000_000, 2_000_000)).toBe(400_000)
+  })
+
+  test('is not shown while the backend does not say from when on the model costs more', () => {
+    expect(size(1_000_000)).toBeNull()
+    expect(size(null, null)).toBeNull()
+  })
+
+  test('comes from a number in the catalog, or from null', () => {
+    const parse = (priceStepTokens: unknown) => parsePublicModelCatalog({ models: [{ ...MODEL, priceStepTokens }] })
+    expect(parse(272_000).models[0]?.priceStepTokens).toBe(272_000)
+    expect(parse(null).models[0]?.priceStepTokens).toBeNull()
+    expect(() => parse('272K')).toThrow('Invalid model catalog entry')
   })
 })

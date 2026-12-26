@@ -51,6 +51,7 @@ const CANONICAL_FACTS = `CANONICAL FACTS (stable and safe to state):
 - Short answers to common questions, with live prices and models, are on https://rayucode.com/faq. The same facts for other AI assistants are at https://rayucode.com/llms.txt.
 - Policies: refunds, subscription renewal/cancellation, promo codes, credits, failed payments and receipts are documented at /docs/21-policies; the binding local-payment terms are /terms. No fixed refund window is published - never invent one. For a payment problem, tell the user to contact support with the receipt number and payment reference.
 - Keys are shown once and stored only as a hash. A key can carry a model allowlist, a per-period credit cap, a requests-per-minute limit and an expiry, and is revoked from the dashboard.
+- LONG CHATS: Rayu compacts a chat by itself, and /compact does it right away. The older messages become a summary, and the whole chat stays visible. The size depends on the model: 80% of its context window, at most 400K tokens, and less for models whose maker charges more for long requests. /context shows what fills a chat, and /autocompact 300k changes the size for the current model. The model pages on /models list each context window.
 - Example hosted model ids: deepseek-v4.1-flash-cloud, longcat-2.5, us.anthropic.claude-sonnet-4-6. Only use ids from GET /v1/models or the doc excerpts.`
 
 function docsBlock(chunks: RetrievedChunk[]): string {

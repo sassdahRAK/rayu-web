@@ -32,6 +32,7 @@ import {
 } from './fields'
 import { TIER_BADGE_CLASS, type SubagentTier } from './ModelTable'
 import { FallbackListEditor } from './FallbackListEditor'
+import { ModelFactsLookup } from './ModelFactsLookup'
 import { RouteListEditor } from './RouteListEditor'
 import { useOverlayDismiss } from './useOverlayDismiss'
 import {
@@ -305,7 +306,7 @@ export function ModelEditor({
               {draft.description.length}/500
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <LabeledField
                 label="Context window"
                 hint="Total window (200K, 1M, or raw tokens)."
@@ -365,7 +366,29 @@ export function ModelEditor({
                   onChange={(tokens) => onChange({ ...draft, maxOutputTokens: tokens })}
                 />
               </LabeledField>
+
+              <LabeledField
+                label="Costs more above"
+                hint="Rayu compacts long chats before this size. Blank if not known."
+                error={tokenLimits.priceStepError}
+                footer={
+                  <TokenPresets
+                    tokens={draft.priceStepTokens ?? null}
+                    presets={[100_000, 128_000, 200_000, 272_000]}
+                    onChange={(tokens) => onChange({ ...draft, priceStepTokens: tokens })}
+                  />
+                }
+              >
+                <TokenLimitInput
+                  tokens={draft.priceStepTokens ?? null}
+                  placeholder="Not known"
+                  ariaLabel="Costs more above, in tokens"
+                  title="From how many input tokens on the maker charges a higher price for the whole request (e.g. 272K for GPT-6.3 Astra). A size above the context window means never. It does not change the credits."
+                  onChange={(tokens) => onChange({ ...draft, priceStepTokens: tokens })}
+                />
+              </LabeledField>
             </div>
+            <ModelFactsLookup draft={draft} onChange={onChange} />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
 
@@ -999,6 +1022,7 @@ export function draftFromModel(
     contextWindow: m.contextWindow,
     maxInputTokens: m.maxInputTokens ?? null,
     maxOutputTokens: m.maxOutputTokens ?? null,
+    priceStepTokens: m.priceStepTokens,
     inputCreditsPer1M: credits.inputCreditsPer1M,
     outputCreditsPer1M: credits.outputCreditsPer1M,
     cacheReadCreditsPer1M: credits.cacheReadCreditsPer1M,
