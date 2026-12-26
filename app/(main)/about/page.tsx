@@ -1,20 +1,16 @@
-import type { Metadata } from 'next'
+import { pageMetadata } from '@/lib/pageMetadata'
 import Link from 'next/link'
 import { Accessibility, Compass, Eye, HandCoins, Lightbulb, Mail, MapPin, Sparkles, UserRound, Users } from 'lucide-react'
 import Glyph from '../_home/Glyph'
 import s from './about.module.css'
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: 'About RayuCode',
-  description: 'RayuCode is built so the latest AI is accessible and affordable for everyone. Read the vision, mission, and five values behind Rayu.',
-  alternates: { canonical: 'https://rayucode.com/about' },
-  openGraph: {
-    title: 'About RayuCode',
-    description: 'RayuCode is built so the latest AI is accessible and affordable for everyone. Read the vision, mission, and five values behind Rayu.',
-    url: 'https://rayucode.com/about',
-    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'About RayuCode' }],
-  },
-}
+  description:
+    'RayuCode is built so the latest AI is accessible and affordable for everyone. Read the vision, mission, and five values behind Rayu.',
+  path: '/about',
+  fullTitle: true,
+})
 
 /** The five commitments, in the order they appear in the connected ledger. */
 const VALUES = [

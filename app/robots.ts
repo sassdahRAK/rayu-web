@@ -1,12 +1,20 @@
 import type { MetadataRoute } from 'next'
+import { SITE_URL } from '@/lib/site'
 
-/** Keep account and application surfaces out of search while allowing public SEO pages. */
+/**
+ * The only robots file. Do not add `public/robots.txt`: with both, `next dev`
+ * fails, and `next start` and the standalone server each serve a different one.
+ *
+ * It keeps account and application pages out of search. Everything else is open
+ * to every crawler, also to those of AI assistants.
+ */
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: {
       userAgent: '*',
       allow: '/',
       disallow: [
+        '/admin/',
         '/api/',
         '/billing/',
         '/chatbot/',
@@ -19,7 +27,7 @@ export default function robots(): MetadataRoute.Robots {
         '/vscode-login/',
       ],
     },
-    sitemap: 'https://rayucode.com/sitemap.xml',
-    host: 'https://rayucode.com',
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL,
   }
 }

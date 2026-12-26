@@ -1,4 +1,4 @@
-import type { Metadata } from 'next'
+import { pageMetadata } from '@/lib/pageMetadata'
 import Link from 'next/link'
 import { fetchPublicModelCatalogCached } from '@/lib/publicModels'
 import Glyph from '../_home/Glyph'
@@ -7,12 +7,12 @@ import s from './models.module.css'
 
 export const revalidate = 300
 
-export const metadata: Metadata = {
-  title: 'AI Model APIs hosted by Rayu',
-  description: 'Browse AI models available through the Rayu API, with live capabilities, context windows, and admin-configured credit charges.',
-  alternates: { canonical: 'https://rayucode.com/models' },
-  openGraph: { title: 'AI Model APIs hosted by Rayu', url: 'https://rayucode.com/models', description: 'Production-ready AI models through one Rayu API.' },
-}
+export const metadata = pageMetadata({
+  title: 'AI models and their rates',
+  description:
+    'Every AI model on RayuCode today, with its credits for 1M tokens, its context window and what it can do. For the coding agent and for the Rayu API.',
+  path: '/models',
+})
 
 export default async function ModelsPage() {
   const catalog = await fetchPublicModelCatalogCached().catch(() => ({ models: [] }))

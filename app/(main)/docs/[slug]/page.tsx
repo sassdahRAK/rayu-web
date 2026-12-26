@@ -7,7 +7,9 @@ import DocsRenderer from '../DocsRenderer'
 import { githubDocFileUrl } from '../docText'
 import { getDocs, getDocsState } from '../getDocs'
 import { docTitle } from '../docsNav'
+import { docSummary } from '@/lib/docSummary'
 import { isDocsBuildPhase } from '@/lib/docsSource'
+import { pageMetadata } from '@/lib/pageMetadata'
 import s from '../docs.module.css'
 
 interface PageProps {
@@ -30,7 +32,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params
-  const { available, docs, manifest } = await getDocsState()
+  const { available, docs, files, manifest } = await getDocsState()
 
   if (!available) {
     return {
@@ -50,19 +52,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     }
   }
 
-  const url = `https://rayucode.com/docs/${encodeURIComponent(doc.slug)}`
-  const description = `Read the ${doc.title} guide in the Rayu documentation.`
-
-  return {
-    title: doc.title,
-    description,
-    alternates: { canonical: url },
-    openGraph: {
-      title: `${doc.title} | Rayu Documentation`,
-      description,
-      url,
-    },
-  }
+  return pageMetadata({
+    title: `${doc.title} | RayuCode docs`,
+    description: docSummary(files.get(doc.slug) ?? '') || `${doc.title} in RayuCode.`,
+    path: `/docs/${encodeURIComponent(doc.slug)}`,
+    fullTitle: true,
+  })
 }
 
 export default async function DocSlugPage({ params }: PageProps) {

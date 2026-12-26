@@ -1,6 +1,10 @@
 import HomeRedirectGate from '@/components/app/HomeRedirectGate'
+import JsonLd from '@/components/JsonLd'
 import { apiUrl } from '@/lib/config'
+import { pageMetadata } from '@/lib/pageMetadata'
+import { fetchPublicPlansCached } from '@/lib/publicFacts'
 import { fetchPublicModelCatalogCached } from '@/lib/publicModels'
+import { getSoftwareApplicationSchema } from '@/lib/structured-data'
 import { normalizeDiscountPercent } from '@/lib/modelDiscount'
 import { fetchTestimonialsCached } from '@/lib/testimonials'
 import {
@@ -18,6 +22,14 @@ import {
 import { getLatestChangelogVersion } from '@/lib/version'
 import HomePage from './_home/HomePage'
 import { DEFAULT_MODELS, DEFAULT_PLANS, defaultFeatures, type HomeData, type HomeModel, type HomePlan, type HomeTestimonial } from './_home/data'
+
+export const metadata = pageMetadata({
+  title: 'RayuCode - AI Coding Agent for CLI, Desktop & VS Code',
+  description:
+    'RayuCode is an AI coding agent for your terminal, desktop app and VS Code. Choose an AI model for each job, run subagents and connect MCP servers, on one credit balance.',
+  path: '/',
+  fullTitle: true,
+})
 
 /** Same bound the model pages use: a stalled backend must not hold the render open. */
 const FETCH_TIMEOUT_MS = 5_000
@@ -111,9 +123,10 @@ async function loadTestimonials(): Promise<HomeTestimonial[]> {
 }
 
 export default async function Page() {
-  const [models, plans, publicSettings, testimonials, version] = await Promise.all([
+  const [models, plans, livePlans, publicSettings, testimonials, version] = await Promise.all([
     loadModels(),
     loadPlans(),
+    fetchPublicPlansCached(),
     withTimeout(fetchPublicPlanSettings({ revalidate: 300 }), FETCH_TIMEOUT_MS).catch(() => ({
       payg: null,
       addonDescription: null,
@@ -134,20 +147,7 @@ export default async function Page() {
     <>
       {/* Signed-in visitors are sent to /dashboard; see HomeRedirectGate. */}
       <HomeRedirectGate />
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            '@context': 'https://schema.org',
-            '@type': 'SoftwareApplication',
-            name: 'Rayu Code',
-            applicationCategory: 'DeveloperApplication',
-            operatingSystem: 'macOS, Linux, Windows',
-            description: 'AI coding agent for the terminal, desktop app, and VS Code. Assign a model to each job on one credit balance.',
-            offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-          }),
-        }}
-      />
+      <JsonLd schema={getSoftwareApplicationSchema(livePlans)} />
       <HomePage data={data} />
     </>
   )

@@ -1,17 +1,14 @@
-import type { Metadata } from 'next'
+import { pageMetadata } from '@/lib/pageMetadata'
 import Glyph from '../_home/Glyph'
 import s from './social.module.css'
 
-export const metadata: Metadata = {
-  title: 'Connect — Rayu',
+export const metadata = pageMetadata({
+  title: 'Follow RayuCode',
   description:
-    'Follow Rayu across social platforms. Join the community on Telegram, get updates on X, watch demos on TikTok, and connect on LinkedIn and Facebook.',
-  openGraph: {
-    title: 'Connect — Rayu',
-    description:
-      'Follow Rayu across social platforms. Join the community on Telegram, get updates on X, watch demos on TikTok, and connect on LinkedIn and Facebook.',
-  },
-}
+    'Follow RayuCode across social platforms. Join the community on Telegram, get updates on X, watch demos on TikTok, and connect on LinkedIn and Facebook.',
+  path: '/social',
+  fullTitle: true,
+})
 
 const socials = [
   {

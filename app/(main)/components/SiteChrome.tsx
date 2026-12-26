@@ -116,6 +116,7 @@ export default function SiteChrome({ children }: SiteChromeProps) {
               </div>
               <div><div className="fh">Resources</div>
                 <Link className="l" href="/docs">Docs</Link>
+                <Link className="l" href="/faq">Questions and answers</Link>
                 <Link className="l" href="/changelog">Changelog</Link>
                 <Link className="l" href="/about">About RayuCode</Link>
                 <a className="l" href="https://t.me/rayu_code">Telegram community</a>

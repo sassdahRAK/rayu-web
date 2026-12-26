@@ -1,21 +1,11 @@
-import { Metadata } from 'next'
+import { pageMetadata } from '@/lib/pageMetadata'
 
-const PRIVACY_URL = 'https://rayucode.com/privacy'
-
-export const metadata: Metadata = {
-  title: 'Privacy Policy',
+export const metadata = pageMetadata({
+  title: 'Privacy policy',
   description:
     'How RayuCode collects, uses, and protects your information — account data, payment records processed by our payment providers, usage data, and your rights.',
-  openGraph: {
-    title: 'Privacy Policy | RayuCode',
-    description:
-      'How RayuCode collects, uses, and protects your information — account data, payment records processed by our payment providers, usage data, and your rights.',
-    url: PRIVACY_URL,
-  },
-  alternates: {
-    canonical: PRIVACY_URL,
-  },
-}
+  path: '/privacy',
+})
 
 /**
  * `/privacy` lives under the public site route group; this layout only adds

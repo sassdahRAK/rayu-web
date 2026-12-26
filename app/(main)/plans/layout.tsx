@@ -1,19 +1,11 @@
-import { Metadata } from 'next'
+import { pageMetadata } from '@/lib/pageMetadata'
 
-export const metadata: Metadata = {
-  title: 'Plans & Pricing',
+export const metadata = pageMetadata({
+  title: 'Plans and prices',
   description:
-    'Choose the perfect Rayu plan. From free BYOK to hosted enterprise tiers with credits for autonomous AI coding agents.',
-  openGraph: {
-    title: 'Plans & Pricing | Rayu',
-    description:
-      'Choose the perfect Rayu plan. From free BYOK to hosted enterprise tiers with credits for autonomous AI coding agents.',
-    url: 'https://rayucode.com/plans',
-  },
-  alternates: {
-    canonical: 'https://rayucode.com/plans',
-  },
-}
+    'The free plan, plans for one person and plans for teams, with their prices and monthly credits. Pay by card, or with KHQR in Cambodia.',
+  path: '/plans',
+})
 
 export default function PlansLayout({ children }: { children: React.ReactNode }) {
   return children

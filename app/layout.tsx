@@ -64,7 +64,7 @@ export const metadata: Metadata = {
   metadataBase: new URL('https://rayucode.com'),
   title: {
     default: 'RayuCode - Native AI Coding Agent for CLI, Desktop & VS Code',
-    template: '%s | Rayu',
+    template: '%s | RayuCode',
   },
   description:
     'RayuCode is a high-performance AI coding agent for your terminal, desktop app, and VS Code. Assign models per job, run subagent swarms, and connect MCP servers on one credit balance.',

@@ -6,6 +6,7 @@ import { ModelDiscountBadge } from '@/components/ModelDiscountBadge'
 import Glyph from '../../_home/Glyph'
 import BrandMark from '../../components/BrandMark'
 import ModelApiExample, { ModelIdCopy } from '../../components/ModelApiExample'
+import { pageMetadata } from '@/lib/pageMetadata'
 import s from '../models.module.css'
 
 export const revalidate = 300
@@ -28,16 +29,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { modelCode } = await params
   const model = await modelFor(modelCode)
   if (!model) return { title: 'Model not found', robots: { index: false, follow: false } }
-  const title = `${model.name} API`
-  const description = model.description ?? `Use ${model.name} through the Rayu hosted API.`
-  const url = `https://rayucode.com/models/${encodeURIComponent(model.id)}`
-  return {
-    title,
-    description,
-    alternates: { canonical: url },
-    openGraph: { type: 'website', siteName: 'Rayu', title, description, url, images: ['/og-image.png'] },
-    twitter: { card: 'summary_large_image', title, description, images: ['/og-image.png'] },
-  }
+  const { input, output } = model.creditChargePer1M
+  const window = model.contextWindow ? ` It reads up to ${fmt(model.contextWindow)} tokens.` : ''
+  return pageMetadata({
+    title: model.name,
+    description: `Use ${model.name} in the RayuCode coding agent or through the Rayu API: ${fmt(input)} credits for 1M input tokens and ${fmt(output)} for 1M output tokens.${window}`,
+    path: `/models/${encodeURIComponent(model.id)}`,
+  })
 }
 
 export default async function ModelPage({ params }: Props) {
@@ -48,11 +46,11 @@ export default async function ModelPage({ params }: Props) {
   const capabilities = [model.capabilities.reasoning && 'Reasoning', model.capabilities.image && 'Vision', model.capabilities.tools && 'Tool calling'].filter(Boolean)
   const schema = {
     '@context': 'https://schema.org', '@type': 'Service', name: `${model.name} API`,
-    serviceType: 'Artificial Intelligence API', provider: { '@type': 'Organization', name: 'Rayu', url: 'https://rayucode.com' },
-    url, description: model.description ?? `${model.name} hosted by Rayu`,
+    serviceType: 'Artificial Intelligence API', provider: { '@type': 'Organization', name: 'RayuCode', url: 'https://rayucode.com' },
+    url, description: model.description ?? `${model.name} hosted by RayuCode`,
   }
   const breadcrumb = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
-    { '@type': 'ListItem', position: 1, name: 'Rayu', item: 'https://rayucode.com' },
+    { '@type': 'ListItem', position: 1, name: 'RayuCode', item: 'https://rayucode.com' },
     { '@type': 'ListItem', position: 2, name: 'Models', item: 'https://rayucode.com/models' },
     { '@type': 'ListItem', position: 3, name: model.name, item: url },
   ] }
