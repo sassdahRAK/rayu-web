@@ -9,10 +9,49 @@ import { persistRayuSession, type RayuSession, type TransientExchangeFields } fr
 import { stashReferralClaimable } from '@/lib/referralClaimFlag'
 import { useReferralPreview } from '@/lib/useReferralPreview'
 import AuthShell, { AuthLoading, Icon, authStyles as s } from '../_auth/AuthShell'
+import { useRelayLang } from '../components/relayLang'
+import { X } from 'lucide-react'
 
 // Persists the ?ref= invite code across navigation and the Google OAuth
 // round-trip (the code must survive leaving the site and coming back).
 const REFERRAL_CODE_KEY = 'rayu_referral_code'
+
+const COPY = {
+  en: {
+    title: 'Create your Rayu Code account',
+    intro:
+      'Sign up with Google. Free credits are added to your balance, and the account works in the CLI, VS Code and Rayu Studio.',
+    inviteTicket: 'Invite ticket',
+    optional: 'Optional',
+    referralCode: 'Referral code',
+    placeholder: 'Paste an invite code',
+    clear: 'Clear referral code',
+    applied: 'Referral code applied',
+    invalid: 'Code not recognized',
+    hint: 'Paste a friend’s invite code if you have one.',
+    creating: 'Creating your account…',
+    signUpGoogle: 'Sign up with Google',
+    haveAccount: 'Already have an account?',
+    signIn: 'Sign in',
+  },
+  km: {
+    title: 'បង្កើតគណនី Rayu Code របស់អ្នក',
+    intro:
+      'ចុះឈ្មោះដោយ Google។ ឥណទានឥតគិតថ្លៃត្រូវបានបន្ថែមទៅសមតុល្យរបស់អ្នក ហើយគណនីនេះប្រើបានក្នុង CLI, VS Code និង Rayu Studio។',
+    inviteTicket: 'សំបុត្រអញ្ជើញ',
+    optional: 'ស្រេចចិត្ត',
+    referralCode: 'កូដណែនាំ',
+    placeholder: 'បញ្ចូលកូដអញ្ជើញ',
+    clear: 'សម្អាតកូដណែនាំ',
+    applied: 'បានប្រើកូដណែនាំ',
+    invalid: 'មិនស្គាល់កូដនេះទេ',
+    hint: 'បញ្ចូលកូដអញ្ជើញពីមិត្តភក្តិ ប្រសិនបើអ្នកមាន។',
+    creating: 'កំពុងបង្កើតគណនីរបស់អ្នក…',
+    signUpGoogle: 'ចុះឈ្មោះដោយ Google',
+    haveAccount: 'មានគណនីរួចហើយមែនទេ?',
+    signIn: 'ចូលគណនី',
+  },
+} as const
 
 function SignUpInner() {
   const { data: session, status } = useSession()
@@ -34,6 +73,9 @@ function SignUpInner() {
   // True once the ?ref/stored code has been loaded — the OAuth exchange waits
   // for it so a link-borne code is never raced.
   const [refReady, setRefReady] = useState(false)
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
+  const t = COPY[lang]
 
   // Keep the submit/OAuth code in a ref so the OAuth exchange below fires once
   // and is not re-run on every keystroke.
@@ -94,80 +136,96 @@ function SignUpInner() {
 
   return (
     <AuthShell
-      title="Create your Rayu Code account"
-      intro="Sign up with Google. Free credits are added to your balance, and the account works in the CLI, VS Code and Rayu Studio."
+      title={t.title}
+      intro={t.intro}
     >
-      {refStatus === 'valid' && (
-        <div className={s.note}>
-          <Icon name="gift" />
-          <div>
-            {referrerName ? (
-              <>
-                Invited by <strong>{referrerName}</strong>. You&apos;ll get free credits when you
-                sign up.
-              </>
-            ) : (
-              'Referral code applied'
+      {/* Counterfoil: the invite field is a detachable ticket stub. The status
+          lives inline beneath the field and is announced politely. */}
+      <div className={s.stub}>
+        <div className={s.stubHead}>
+          <span>{t.inviteTicket}</span>
+          <span>{t.optional}</span>
+        </div>
+        <div className={s.field}>
+          <label className={s.fieldLabel} htmlFor="referral-code">
+            {t.referralCode}
+          </label>
+          <div className={s.inputRow}>
+            <input
+              id="referral-code"
+              type="text"
+              placeholder={t.placeholder}
+              aria-describedby="referral-hint"
+              aria-invalid={refStatus === 'invalid'}
+              value={refInput}
+              onChange={(e) => setRefInput(e.target.value.toUpperCase())}
+              autoComplete="off"
+              spellCheck={false}
+              className={s.input}
+            />
+            {refInput && (
+              <button
+                type="button"
+                className={s.clear}
+                onClick={() => setRefInput('')}
+                aria-label={t.clear}
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
             )}
           </div>
+          <p
+            id="referral-hint"
+            className={`${s.hint}${refStatus === 'valid' ? ` ${s.ok}` : ''}`}
+            aria-live="polite"
+          >
+            {refStatus === 'valid' && (
+              <>
+                <Icon name="check" size={14} />
+                {referrerName ? (
+                  km ? (
+                    <>
+                      អញ្ជើញដោយ <strong>{referrerName}</strong>
+                    </>
+                  ) : (
+                    <>
+                      Invited by <strong>{referrerName}</strong>
+                    </>
+                  )
+                ) : (
+                  t.applied
+                )}
+              </>
+            )}
+            {refStatus === 'invalid' && t.invalid}
+            {refStatus === 'idle' && !refInput && t.hint}
+          </p>
         </div>
-      )}
-
-      <div className={s.field}>
-        <label className={s.fieldLabel} htmlFor="referral-code">
-          Referral code <span>(optional)</span>
-        </label>
-        <input
-          id="referral-code"
-          type="text"
-          placeholder="Paste an invite code"
-          aria-label="Referral code (optional)"
-          aria-describedby="referral-hint"
-          value={refInput}
-          onChange={(e) => setRefInput(e.target.value.toUpperCase())}
-          autoComplete="off"
-          spellCheck={false}
-          className={s.input}
-        />
-        <p id="referral-hint" className={`${s.hint}${refStatus === 'valid' ? ` ${s.ok}` : ''}`} aria-live="polite">
-          {refStatus === 'valid' && (
-            <>
-              <Icon name="check" size={14} />
-              {referrerName ? (
-                <>
-                  Invited by <strong>{referrerName}</strong>
-                </>
-              ) : (
-                'Referral code applied'
-              )}
-            </>
-          )}
-          {refStatus === 'invalid' && 'Code not recognized'}
-        </p>
       </div>
 
       <button
         type="button"
-        className={`hbtn hbtn-primary ${s.primary}`}
+        className={s.primary}
         onClick={() => void signIn('google', { callbackUrl: '/dashboard' })}
         disabled={loading}
         aria-busy={loading}
       >
-        {loading ? 'Creating your account…' : 'Sign up with Google'}
+        {loading ? t.creating : t.signUpGoogle}
       </button>
 
       {error && <p className={s.errorLine} role="alert">{error}</p>}
 
       <p className={s.alt}>
-        Already have an account? <Link href="/sign-in">Sign in</Link>
+        {t.haveAccount} <Link href="/sign-in">{t.signIn}</Link>
       </p>
     </AuthShell>
   )
 }
 
 export default function SignUpPage() {
+  const [lang] = useRelayLang()
   return (
-    <Suspense fallback={<AuthLoading title="Create your Rayu Code account" />}>
+    <Suspense fallback={<AuthLoading title={COPY[lang].title} />}>
       <SignUpInner />
     </Suspense>
   )

@@ -1,0 +1,369 @@
+/*
+ * Blue Aurora homepage — the `/` route only.
+ *
+ * Everything here is scoped under `.rs.rs-blue`, a modifier that SiteChrome adds
+ * only while `pathname === '/'`, so the other public routes keep the shared
+ * public tokens in ../_site/site.css untouched. Colours, type scale, layout and motion
+ * come from the reusable Blue Aurora foundation in app/blue-aurora.css.
+ *
+ * Hero, section body and chrome are rendered by their CSS modules
+ * (BlueHero.module.css, sections.module.css, relay-stage.css,
+ * BlueHomeChrome.module.css), which consume the same `--ba-*` tokens. This file
+ * keeps only the shared page shell, token remap, reset, `.bh-wrap` container,
+ * focus ring, hero anchors, the shared HeroInstall control and reduced-motion
+ * rules.
+ */
+
+html:has(.rs.rs-blue) {
+  color-scheme: dark;
+  background: var(--ba-bg);
+}
+
+html:has(.rs.rs-blue) body {
+  background: var(--ba-bg);
+}
+
+html .rs.rs-blue {
+  color-scheme: dark;
+
+  /* Shared `.rs` tokens re-mapped while the home route is mounted so the
+     inherited pieces (skip link, language switch, account menu, focus ring)
+     read on the dark Blue Aurora surfaces. */
+  --primary: var(--ba-accent);
+  --primary-hover: var(--ba-primary);
+  --primary-active: color-mix(in srgb, var(--ba-primary) 84%, var(--ba-bg));
+  --on-primary: #ffffff;
+  --on-primary-button: #ffffff;
+  --primary-text: var(--ba-accent);
+  --primary-strong: var(--ba-accent);
+  --primary-tint: rgba(59, 139, 255, 0.14);
+  --primary-line: rgba(59, 139, 255, 0.45);
+  --focus: var(--ba-focus);
+  --ink: var(--ba-white);
+  --ink-hover: var(--ba-white);
+  --body: var(--ba-body);
+  --muted: var(--ba-muted);
+  --faint: var(--ba-muted);
+  --hairline: var(--ba-line);
+  --hairline-soft: var(--ba-line);
+  --hairline-strong: var(--ba-muted);
+  --canvas: var(--ba-bg);
+  --canvas-soft: var(--ba-surface);
+  --card: var(--ba-raised);
+  --strong: var(--ba-line);
+  --hover: rgba(185, 207, 240, 0.08);
+  --dot: rgba(185, 207, 240, 0.16);
+  --trace: var(--ba-accent);
+  --trace-stage: var(--ba-accent);
+  --success: var(--ba-body);
+  --glass: rgba(5, 11, 28, 0.86);
+  --glass-strong: rgba(5, 11, 28, 0.94);
+  --glass-line: var(--ba-line);
+  --glass-hi: rgba(185, 207, 240, 0.06);
+  --sh: 0, 0, 0;
+  --sh-a: 0.55;
+  --demo: var(--ba-surface);
+  --demo-window: var(--ba-raised);
+  --demo-border: var(--ba-line);
+  --demo-code: var(--ba-body);
+  --term-bg: var(--ba-bg);
+  --term-fg: var(--ba-white);
+  --term-g: var(--ba-accent);
+  --term-d: var(--ba-muted);
+  --giant: var(--ba-surface);
+  --add: rgba(59, 139, 255, 0.16);
+  --del: rgba(143, 168, 216, 0.12);
+  --danger: var(--ba-body);
+  --danger-tint: rgba(143, 168, 216, 0.12);
+  --danger-line: var(--ba-line);
+  --on-danger: var(--ba-bg);
+  --overlay: rgba(5, 11, 28, 0.72);
+
+  background: var(--ba-bg);
+  color: var(--ba-white);
+  font-family: var(--rayu-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+html .rs.rs-blue ::selection {
+  background: var(--ba-accent);
+  color: var(--ba-on-accent);
+}
+
+/* ── Light theme (cool blue near-white) ───────────────────
+   Dark mode is the default above and stays untouched. When the reader's
+   theme is light, the Blue Aurora routes use cool blue near-white surfaces,
+   navy ink and the Blue Aurora action blues; the `--ba-*` roles come from
+   app/blue-aurora.css. Only the values the base rule hardcodes are remapped
+   here — everything derived from `--ba-*` follows automatically. */
+html[data-theme="light"]:has(.rs.rs-blue) {
+  color-scheme: light;
+  background: var(--ba-bg);
+}
+
+html[data-theme="light"]:has(.rs.rs-blue) body {
+  background: var(--ba-bg);
+}
+
+html[data-theme="light"] .rs.rs-blue {
+  color-scheme: light;
+
+  --primary: var(--ba-accent);
+  --primary-hover: #006eff;
+  --primary-active: color-mix(in srgb, #006eff 84%, #050b1c);
+  --on-primary: #ffffff;
+  --on-primary-button: #ffffff;
+  --primary-text: var(--ba-link);
+  --primary-strong: var(--ba-link);
+  --primary-tint: rgba(0, 110, 255, 0.08);
+  --primary-line: rgba(0, 110, 255, 0.35);
+  --focus: var(--ba-focus);
+  --hover: rgba(0, 110, 255, 0.06);
+  --dot: rgba(0, 110, 255, 0.14);
+  --glass: rgba(244, 248, 255, 0.84);
+  --glass-strong: rgba(255, 255, 255, 0.95);
+  --glass-line: rgba(27, 49, 90, 0.16);
+  --glass-hi: rgba(255, 255, 255, 0.9);
+  --sh: 7, 26, 58;
+  --sh-a: 0.16;
+  --add: rgba(0, 110, 255, 0.1);
+  --del: rgba(79, 106, 153, 0.14);
+  --danger: var(--ba-body);
+  --danger-tint: rgba(79, 106, 153, 0.12);
+  --danger-line: rgba(79, 106, 153, 0.45);
+  --on-danger: var(--ba-raised);
+  --overlay: rgba(7, 26, 58, 0.45);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.rs.rs-blue) {
+    scroll-behavior: smooth;
+  }
+}
+
+/* ── Page shell + reset ─────────────────────────────────── */
+.rs.rs-blue .bh-page {
+  position: relative;
+  background: var(--ba-bg);
+  color: var(--ba-white);
+}
+
+.rs.rs-blue .bh-wrap {
+  width: min(var(--ba-max), calc(100% - var(--ba-gutter) - var(--ba-gutter)));
+  margin-inline: auto;
+}
+
+/* Zero-specificity resets: they still clear browser defaults across the page
+   without outranking the margins and list styles set by the section modules. */
+:where(.rs.rs-blue .bh-page) :where(h1, h2, h3, h4, p, figure, blockquote, pre) {
+  margin: 0;
+}
+
+:where(.rs.rs-blue .bh-page) :where(ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Section anchors reached from the header, footer and hero links. */
+.rs.rs-blue .bh-page :is(#swarm, #features, #models, #plans, #testimonials) {
+  scroll-margin-top: calc(var(--ba-header-h) + 16px);
+}
+
+/* Every interactive element on the home route keeps a visible focus ring. */
+.rs.rs-blue :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ba-focus);
+  outline-offset: 2px;
+}
+
+/* ── HeroInstall (shared component) ─────────────────────── */
+.rs.rs-blue .install {
+  min-width: 0;
+  container: install / inline-size;
+}
+
+.rs.rs-blue .install-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 5px;
+  border: 1px solid var(--ba-muted);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+}
+
+.rs.rs-blue .install-os {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.rs.rs-blue .install-os select {
+  appearance: none;
+  -webkit-appearance: none;
+  height: 48px;
+  max-width: 112px;
+  padding: 0 24px 0 10px;
+  border: 0;
+  border-radius: var(--ba-radius);
+  background: transparent;
+  color: var(--ba-white);
+  font: 500 var(--ba-text-small) / 1 var(--rayu-body);
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.rs.rs-blue .install-os select:hover {
+  background: var(--hover);
+}
+
+.rs.rs-blue .install-os select option {
+  background: var(--ba-raised);
+  color: var(--ba-white);
+}
+
+.rs.rs-blue .install-os > svg {
+  position: absolute;
+  right: 8px;
+  pointer-events: none;
+  color: var(--ba-muted);
+}
+
+.rs.rs-blue .install-os::after {
+  content: "";
+  width: 1px;
+  height: 22px;
+  background: var(--ba-line);
+}
+
+.rs.rs-blue .install-cmd {
+  min-width: 0;
+  padding: 0 12px;
+  color: var(--ba-white);
+  font: 400 var(--ba-text-code) / 1.5 var(--ba-font-mono);
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  user-select: all;
+}
+
+.rs.rs-blue .install-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 48px;
+  padding: 0 13px;
+  border: 1px solid var(--ba-muted);
+  border-radius: var(--ba-radius);
+  background: var(--ba-raised);
+  color: var(--ba-white);
+  font: 500 var(--ba-text-small) / 1.2 var(--rayu-body);
+  white-space: nowrap;
+  transition: border-color var(--ba-dur-micro) var(--ba-ease),
+    color var(--ba-dur-micro) var(--ba-ease),
+    background-color var(--ba-dur-micro) var(--ba-ease);
+}
+
+.rs.rs-blue .install-copy:hover:not(:disabled) {
+  border-color: var(--ba-accent);
+  color: var(--ba-white);
+}
+
+.rs.rs-blue .install-copy:disabled {
+  border-color: var(--ba-line);
+  color: var(--ba-muted);
+  cursor: default;
+}
+
+.rs.rs-blue .install-feedback {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.rs.rs-blue .install-feedback:empty {
+  display: none;
+}
+
+.rs.rs-blue .install-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 4px 2px 2px;
+  padding: 12px 10px 4px;
+  border-top: 1px solid var(--ba-line);
+  color: var(--ba-white);
+}
+
+.rs.rs-blue .install-note > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--ba-accent);
+}
+
+.rs.rs-blue .install-note strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ba-white);
+  font: 600 var(--ba-text-small) / 1.3 var(--rayu-body);
+}
+
+.rs.rs-blue .install-note strong svg {
+  color: var(--ba-accent);
+}
+
+.rs.rs-blue .install-note p {
+  margin-top: 2px;
+  color: var(--ba-body);
+  font-size: var(--ba-text-small);
+  line-height: 1.5;
+}
+
+.rs.rs-blue .install-manual {
+  margin: 6px 2px 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--ba-line);
+  color: var(--ba-body);
+  font-size: var(--ba-text-small);
+  line-height: 1.5;
+}
+
+@container install (max-width: 549px) {
+  .rs.rs-blue .install-os {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .rs.rs-blue .install-copy {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .rs.rs-blue .install-cmd {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-top: 4px;
+    padding: 10px 10px 8px;
+    border-top: 1px solid var(--ba-line);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.45;
+  }
+}
+
+@media (max-width: 760px) {
+  .rs.rs-blue .bh-page :is(#swarm, #features, #models, #plans, #testimonials) {
+    scroll-margin-top: 80px;
+  }
+}
+
+/* ── Motion preferences ─────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .rs.rs-blue *,
+  .rs.rs-blue *::before,
+  .rs.rs-blue *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

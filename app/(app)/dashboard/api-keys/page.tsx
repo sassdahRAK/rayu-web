@@ -9,7 +9,7 @@ import Link from 'next/link'
 import { ExternalLink } from 'lucide-react'
 import { useCustomer } from '@/lib/useCustomer'
 import ApiKeysManager from '@/components/ApiKeysManager'
-import { PageHeader } from '@/components/app/ui'
+import { actionClass, PageHeader } from '@/components/app/ui'
 import TeamFeatureNotice from '@/components/TeamFeatureNotice'
 
 export default function ApiKeysPage() {
@@ -27,7 +27,7 @@ export default function ApiKeysPage() {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Implementation guide"
-            className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
+            className={actionClass('outline', 'md')}
           >
             <span className="hidden sm:inline">Implementation guide</span>
             <ExternalLink size={13} aria-hidden className="text-[var(--mute)]" />

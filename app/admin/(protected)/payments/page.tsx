@@ -245,7 +245,7 @@ export default function PaymentsPage() {
           <EmptyState>No payments found matching the selected filter.</EmptyState>
         </div>
       ) : (
-        <TableScroll>
+        <TableScroll variant="paper">
           <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[rgba(3,5,7,0.4)] shadow-sm">
             <table className="w-full text-left border-collapse text-sm m-0 border-0 bg-transparent">
               <thead>
@@ -284,7 +284,7 @@ export default function PaymentsPage() {
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2">
-                        <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-[rgba(137,94,246,0.12)] to-white/5 border border-[var(--border)] flex items-center justify-center text-[10px] font-mono font-bold text-[var(--green)] shrink-0">
+                        <div className="w-6 h-6 rounded-full bg-[rgba(137,94,246,0.12)] border border-[var(--border)] flex items-center justify-center text-[10px] font-mono font-bold text-[var(--green)] shrink-0">
                           {(p.userEmail?.[0] || 'U').toUpperCase()}
                         </div>
                         <span className="font-mono text-xs text-white truncate max-w-[200px]">

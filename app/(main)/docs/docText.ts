@@ -24,6 +24,8 @@ export interface DocItem {
 export interface Heading {
   id: string
   text: string
+  /** Khmer heading text, when a reviewed translation exists. */
+  textKm?: string
   depth: number
   /** 1-based source line, used to match the rendered heading node. */
   line: number

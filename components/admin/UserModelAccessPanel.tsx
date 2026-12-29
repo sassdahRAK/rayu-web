@@ -1010,7 +1010,7 @@ export function UserModelAccessPanel({
                 </div>
               )}
 
-              <div className="border border-white/10 rounded-xl overflow-hidden">
+              <div className="au-paper au-table-wrap table-scroll border border-white/10 rounded-xl overflow-hidden">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead className="bg-black/50 border-b border-white/10 text-slate-400 font-mono text-[11px] uppercase">
                     <tr>

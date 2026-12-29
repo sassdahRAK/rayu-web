@@ -8,15 +8,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { joinBlockedReason, type JoinLinkPreview } from '@/lib/team'
 import { useCustomer } from '@/lib/useCustomer'
-import { PageHeader } from '@/components/app/ui'
+import { actionClass, PageHeader } from '@/components/app/ui'
 
-const cardClass = 'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
-const primaryBtnClass =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50'
-const ghostBtnClass =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)] disabled:cursor-not-allowed disabled:opacity-50'
+const cardClass = 'rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
+const primaryBtnClass = actionClass('primary', 'md')
+const ghostBtnClass = actionClass('outline', 'md')
 const inputClass =
-  'h-9 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 text-[13px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--mute)] focus:border-[var(--primary)]'
+  'h-11 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 text-[13px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--mute)] focus:border-[var(--primary)]'
 
 /**
  * Request-to-join landing page (/dashboard/team/<slug>/join/<token>).
@@ -101,7 +99,7 @@ export default function RequestToJoinPage() {
   const isMember = preview?.membership === 'member'
 
   return (
-    <div className="mx-auto max-w-[620px] space-y-6">
+    <div className="mx-auto max-w-[620px] space-y-5">
       <PageHeader
         eyebrow="Organization"
         title={`Join ${teamName}`}
@@ -130,7 +128,7 @@ export default function RequestToJoinPage() {
       )}
 
       {error && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4">
+        <div role="alert" className="rounded-[12px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4">
           <p className="m-0 mb-4 text-[13px] leading-[1.5] text-[var(--danger)]">{error}</p>
           <Link href="/dashboard/team" className={ghostBtnClass}>
             Back to teams
@@ -139,7 +137,10 @@ export default function RequestToJoinPage() {
       )}
 
       {notice && !error && (
-        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-[13px] text-[var(--primary-text)]">
+        <div
+          role="status"
+          className="rounded-[12px] border border-[var(--success-line)] bg-[var(--success-tint)] p-4 text-[13px] text-[var(--success)]"
+        >
           {notice}
         </div>
       )}
@@ -196,7 +197,7 @@ export default function RequestToJoinPage() {
               )}
               <label
                 htmlFor="join-message"
-                className="mb-1.5 mt-4 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]"
+                className="mb-1.5 mt-4 block font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]"
               >
                 Add a note for the admin (optional)
               </label>

@@ -362,7 +362,7 @@ export function HealthBadge({ health }: { health?: ProviderHealth }) {
       className={`inline-flex items-center gap-1.5 text-[11px] font-mono font-medium px-2 py-0.5 rounded-md border ${styles[tone!]}`}
     >
       <span
-        className={`w-1.5 h-1.5 rounded-full bg-current ${health.routable ? 'animate-pulse' : ''}`}
+        className="w-1.5 h-1.5 rounded-full bg-current"
       />
       <span>{text}</span>
     </span>

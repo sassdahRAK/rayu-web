@@ -1,0 +1,401 @@
+/*
+ * SubscriptionSpotlight — Blue-Aurora 5px.
+ * Midnight navy (#050A1C), cards #0B1433, featured card #081233 with a 2px
+ * #006EFF border. Every radius is 5px (3px for the 18px check squares, 2px for
+ * the 7px status dots). No off-palette accent token is read from the outer `.rs`
+ * scope; every colour here is explicit. Every selector is scoped under `.root`
+ * so it out-ranks the `.rs` element resets in site.css (`.rs h2`, `.rs p`…).
+ */
+
+.root {
+  --sa-bg: #050A1C;
+  --sa-card: #0B1433;
+  --sa-card-featured: #081233;
+  --sa-inset: #060D22;
+  --sa-action: #006EFF;
+  --sa-action-hover: #0056D6;
+  --sa-accent: #7EC2FF;
+  --sa-accent-strong: #3B8BFF;
+  --sa-text: #F2F7FF;
+  --sa-white: #FFFFFF;
+  --sa-secondary: #B9CFF0;
+  --sa-muted: #8FA8D8;
+  --sa-teal: #00E6CB;
+  --sa-teal-soft: #4EF0D8;
+  --sa-line: rgba(77, 131, 219, 0.28);
+  --sa-line-soft: rgba(77, 131, 219, 0.2);
+  position: relative;
+  color: var(--sa-text);
+  font-family: var(--sans, 'Kantumruy Pro', system-ui, sans-serif);
+}
+
+.root a:focus-visible,
+.root button:focus-visible {
+  outline: 2px solid var(--sa-accent);
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+
+.root :is(h2, h3, p, li, span, a)::selection {
+  background: rgba(0, 110, 255, 0.45);
+  color: var(--sa-white);
+}
+
+/* ── Header ─────────────────────────────────────────────────── */
+.root .head {
+  max-width: 760px;
+  margin-bottom: 30px;
+}
+
+.root .kickerRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.root .kicker {
+  margin: 0;
+  font: 600 12px/1.3 var(--sans, 'Kantumruy Pro', system-ui, sans-serif);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sa-accent);
+}
+
+.root .liveTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  border: 1px solid rgba(0, 230, 203, 0.36);
+  background: rgba(0, 230, 203, 0.1);
+  color: var(--sa-teal-soft);
+  font: 600 11px/1 var(--sans, 'Kantumruy Pro', system-ui, sans-serif);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.root .liveDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--sa-teal);
+}
+
+.root .title {
+  margin: 12px 0 0;
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: clamp(30px, 3.4vw, 44px);
+  line-height: 1.1;
+  letter-spacing: -0.015em;
+  color: var(--sa-white);
+}
+
+.root .intro {
+  margin: 14px 0 0;
+  max-width: 62ch;
+  color: var(--sa-secondary);
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+/* ── Notice + offline ───────────────────────────────────────── */
+.root .notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 20px;
+  padding: 11px 14px;
+  border-radius: 5px;
+  border: 1px solid var(--sa-line);
+  background: var(--sa-inset);
+  color: var(--sa-secondary);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.root .noticeDot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 5px;
+  border-radius: 2px;
+  background: var(--sa-teal);
+}
+
+.root .offline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin-bottom: 22px;
+  padding: 14px 16px;
+  border-radius: 5px;
+  border: 1px solid var(--sa-line);
+  background: var(--sa-inset);
+}
+
+.root .offlineText {
+  flex: 1 1 320px;
+  margin: 0;
+  color: var(--sa-text);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* ── Grid + cards ───────────────────────────────────────────── */
+.root .grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  align-items: stretch;
+  padding: 14px 0;
+  overflow: visible;
+}
+
+.root .card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 26px 24px 24px;
+  border-radius: 5px;
+  border: 1px solid var(--sa-line);
+  background: var(--sa-card);
+  color: var(--sa-text);
+  box-sizing: border-box;
+}
+
+.root .cardFeatured {
+  margin-top: -14px;
+  margin-bottom: -14px;
+  padding-top: 34px;
+  padding-bottom: 26px;
+  border: 2px solid var(--sa-action);
+  background: var(--sa-card-featured);
+}
+
+.root .cardTop {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.root .iconBox {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 5px;
+  border: 1px solid rgba(0, 110, 255, 0.24);
+  background: rgba(0, 110, 255, 0.14);
+  color: var(--sa-accent);
+}
+
+.root .cardFeatured .iconBox {
+  color: var(--sa-white);
+}
+
+.root .tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 5px;
+  border: 1px solid rgba(0, 110, 255, 0.5);
+  background: rgba(0, 110, 255, 0.2);
+  color: var(--sa-accent);
+  font: 600 11.5px/1.2 var(--sans, 'Kantumruy Pro', system-ui, sans-serif);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.root .cardTitle {
+  margin: 18px 0 0;
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--sa-white);
+}
+
+.root .priceRow {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 0;
+}
+
+.root .price {
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: 44px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--sa-white);
+}
+
+.root .cardFeatured .price {
+  color: var(--sa-accent);
+}
+
+.root .pricePending {
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: var(--sa-accent);
+}
+
+.root .unit {
+  color: var(--sa-muted);
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.root .priceNote {
+  margin: 6px 0 0;
+  color: var(--sa-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.root .desc {
+  margin: 10px 0 0;
+  color: var(--sa-secondary);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.root .rule {
+  height: 1px;
+  margin: 18px 0 16px;
+  background: var(--sa-line-soft);
+}
+
+.root .features {
+  display: grid;
+  gap: 11px;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+}
+
+.root .feature {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--sa-text);
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+
+.root .check {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 3px;
+  background: rgba(0, 110, 255, 0.24);
+  color: var(--sa-white);
+}
+
+/* ── Buttons ────────────────────────────────────────────────── */
+.root .cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 0 18px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  font: 600 14px/1.2 var(--sans, 'Kantumruy Pro', system-ui, sans-serif);
+  letter-spacing: 0;
+  text-align: center;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.root .card .cta {
+  margin-top: auto;
+}
+
+.root .ctaPrimary {
+  background: var(--sa-action);
+  border-color: var(--sa-action);
+  color: var(--sa-white);
+}
+
+.root .ctaPrimary:hover {
+  background: var(--sa-action-hover);
+  border-color: var(--sa-action-hover);
+  color: var(--sa-white);
+}
+
+.root .ctaGhost {
+  background: rgba(11, 20, 51, 0.6);
+  border-color: rgba(77, 131, 219, 0.5);
+  color: var(--sa-text);
+}
+
+.root .ctaGhost:hover {
+  background: rgba(0, 110, 255, 0.14);
+  border-color: var(--sa-accent-strong);
+  color: var(--sa-white);
+}
+
+.root .offlineLink {
+  flex: none;
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+/* ── Footer line ────────────────────────────────────────────── */
+.root .foot {
+  margin: 18px 0 0;
+  color: var(--sa-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+.root .footLink {
+  color: var(--sa-accent);
+  text-decoration: underline;
+  text-decoration-color: rgba(126, 194, 255, 0.4);
+  text-underline-offset: 3px;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+.root .footLink:hover {
+  color: var(--sa-white);
+  text-decoration-color: currentColor;
+}
+
+/* ── Stacked below desktop ──────────────────────────────────── */
+@media (max-width: 980px) {
+  .root .grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 0;
+  }
+
+  .root .cardFeatured {
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 26px;
+    padding-bottom: 24px;
+  }
+}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useAdmin } from './AdminProvider'
@@ -43,6 +43,10 @@ import {
   Crown,
   ScrollText,
   ClipboardCheck,
+  Menu,
+  X,
+  Moon,
+  Sun,
 } from 'lucide-react'
 
 type NavItem = {
@@ -127,6 +131,41 @@ function requiredPermissionForPath(pathname: string): string | null {
   return extraMatch?.permission ?? null
 }
 
+/**
+ * Light/dark control sharing the site-wide `rayu-theme` key and the
+ * `<html data-theme>` attribute set before paint by app/layout.tsx.
+ */
+function AdminThemeToggle() {
+  const [theme, setTheme] = useState<'light' | 'dark'>('light')
+
+  useEffect(() => {
+    const current = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
+    setTheme(current)
+  }, [])
+
+  const next = theme === 'light' ? 'dark' : 'light'
+  return (
+    <button
+      type="button"
+      className="au-theme-toggle"
+      onClick={() => {
+        document.documentElement.dataset.theme = next
+        try {
+          localStorage.setItem('rayu-theme', next)
+        } catch {
+          // Private-mode storage denial: the in-page theme still applies.
+        }
+        setTheme(next)
+      }}
+      aria-label={`Switch to ${next} mode`}
+      title={`Switch to ${next} mode`}
+    >
+      {theme === 'light' ? <Moon size={13} /> : <Sun size={13} />}
+      <span>{theme === 'light' ? 'Dark' : 'Light'}</span>
+    </button>
+  )
+}
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const {
     ready,
@@ -143,6 +182,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   } = useAdmin()
   const [sessionModalOpen, setSessionModalOpen] = useState(false)
   const [refreshingSession, setRefreshingSession] = useState(false)
+  const [navOpen, setNavOpen] = useState(false)
+  const sidebarRef = useRef<HTMLElement>(null)
+  const menuBtnRef = useRef<HTMLButtonElement>(null)
   /**
    * Confirms only the VOLUNTARY sign-outs (the sidebar icon and the top-bar
    * button). The permission-denied and connection-error screens keep their
@@ -176,18 +218,71 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     router.replace(toAdminHref(firstPermittedHref, isSubdomain))
   }, [shouldRedirectFromOverview, firstPermittedHref, router])
 
+  // The drawer closes whenever navigation lands on a new route.
+  useEffect(() => {
+    setNavOpen(false)
+  }, [pathname])
+
+  // Mobile drawer: focus trap, Escape to close, restore focus to the opener.
+  useEffect(() => {
+    if (!navOpen) return
+    const sidebar = sidebarRef.current
+    const opener = menuBtnRef.current
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const focusables = () =>
+      Array.from(
+        sidebar?.querySelectorAll<HTMLElement>('a[href], button:not([disabled])') ?? [],
+      ).filter((el) => el.getClientRects().length > 0)
+
+    focusables()[0]?.focus()
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setNavOpen(false)
+        return
+      }
+      if (e.key !== 'Tab') return
+      const items = focusables()
+      if (items.length === 0) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      const activeEl = document.activeElement
+      if (!sidebar?.contains(activeEl)) {
+        e.preventDefault()
+        first.focus()
+        return
+      }
+      if (e.shiftKey && activeEl === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && activeEl === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('keydown', onKey, true)
+      document.body.style.overflow = previousOverflow
+      opener?.focus?.()
+    }
+  }, [navOpen])
+
   if (!ready) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg)]">
-        <div className="w-full max-w-md p-8 rounded-2xl bg-[var(--bg2)] border border-[var(--border)] text-center shadow-2xl">
-          <div className="w-12 h-12 rounded-xl bg-[rgba(137,94,246,0.08)] border border-[rgba(137,94,246,0.25)] flex items-center justify-center mx-auto mb-4 text-[var(--green)]">
-            <Loader2 size={24} className="animate-spin" />
+      <div className="au-gate" role="status" aria-live="polite">
+        <div className="au-gate-card">
+          <div className="au-gate-icon">
+            <Loader2 size={22} className="animate-spin" aria-hidden="true" />
           </div>
-          <span className="text-xs font-mono uppercase tracking-widest text-[var(--green)]">
-            AUTHORIZING SESSION
-          </span>
-          <h2 className="text-xl font-bold text-white mt-2 mb-2 font-sans">Connecting to Control Room</h2>
-          <p className="text-sm text-[var(--muted)] m-0">Verifying administrative privilege tokens…</p>
+          <span className="au-gate-label">Authorizing Session</span>
+          <h2 className="au-gate-title">Connecting to Control Room</h2>
+          <p className="au-gate-copy">Verifying administrative privilege tokens…</p>
+          <div className="au-gate-trace" aria-hidden="true" />
         </div>
       </div>
     )
@@ -195,22 +290,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   if (forbidden) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg)]">
-        <div className="w-full max-w-md p-8 rounded-2xl bg-[var(--bg2)] border border-[rgba(255,51,102,0.3)] text-center shadow-2xl">
-          <div className="w-12 h-12 rounded-xl bg-[rgba(255,51,102,0.1)] border border-[rgba(255,51,102,0.3)] flex items-center justify-center mx-auto mb-4 text-[var(--red)]">
-            <AlertTriangle size={24} />
+      <div className="au-gate" role="alert">
+        <div className="au-gate-card">
+          <div className="au-gate-icon danger">
+            <AlertTriangle size={22} aria-hidden="true" />
           </div>
-          <span className="text-xs font-mono uppercase tracking-widest text-[var(--red)]">
-            ACCESS RESTRICTED
-          </span>
-          <h2 className="text-xl font-bold text-white mt-2 mb-2 font-sans">Permission Denied</h2>
-          <p className="text-sm text-[var(--muted)] mb-6">
-            Your account does not possess authorized administrator privileges to access this system.
+          <span className="au-gate-label danger">Access Restricted</span>
+          <h2 className="au-gate-title">Permission Denied</h2>
+          <p className="au-gate-copy">
+            Your account does not possess authorized administrator privileges to access
+            this system.
           </p>
-          <button
-            onClick={() => logout()}
-            className="w-full py-2.5 px-4 rounded-lg bg-white/5 hover:bg-white/10 text-white font-medium border border-[var(--border)] transition-colors text-sm"
-          >
+          <button type="button" onClick={() => logout()} className="au-btn au-btn-primary w-full">
             Sign out &amp; Switch Account
           </button>
         </div>
@@ -220,20 +311,15 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   if (error && !token) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-4 bg-[var(--bg)]">
-        <div className="w-full max-w-md p-8 rounded-2xl bg-[var(--bg2)] border border-[rgba(255,189,46,0.3)] text-center shadow-2xl">
-          <div className="w-12 h-12 rounded-xl bg-[rgba(255,189,46,0.1)] border border-[rgba(255,189,46,0.3)] flex items-center justify-center mx-auto mb-4 text-[#ffbd2e]">
-            <AlertTriangle size={24} />
+      <div className="au-gate" role="alert">
+        <div className="au-gate-card">
+          <div className="au-gate-icon warn">
+            <AlertTriangle size={22} aria-hidden="true" />
           </div>
-          <span className="text-xs font-mono uppercase tracking-widest text-[#ffbd2e]">
-            SYSTEM CONNECTION ERROR
-          </span>
-          <h2 className="text-xl font-bold text-white mt-2 mb-2 font-sans">Unable to Connect</h2>
-          <p className="text-sm text-[var(--red)] mb-6 font-mono">{error}</p>
-          <button
-            onClick={() => logout()}
-            className="w-full py-2.5 px-4 rounded-lg bg-white/5 hover:bg-white/10 text-white font-medium border border-[var(--border)] transition-colors text-sm"
-          >
+          <span className="au-gate-label warn">System Connection Error</span>
+          <h2 className="au-gate-title">Unable to Connect</h2>
+          <p className="au-gate-copy au-mono">{error}</p>
+          <button type="button" onClick={() => logout()} className="au-btn w-full">
             Return to Login
           </button>
         </div>
@@ -247,35 +333,42 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const active = ALL_NAV.find((n) => isActive(pathname, n.href, n.exact))
   const routePermission = requiredPermissionForPath(pathname)
+  const sessionIp = adminSession?.lastIp ?? adminSession?.ip ?? 'This Session'
+  const displayName = me.displayName || me.email?.split('@')[0] || 'Admin'
+  const initial = (me.displayName?.[0] || me.email?.[0] || 'A').toUpperCase()
 
   return (
-    <div className="admin-shell">
-      <aside className="admin-sidebar">
-        {/* Brand header */}
-        <div className="flex items-center justify-between gap-3 px-2 py-1 mb-4 border-b border-[var(--border)] pb-3.5">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[rgba(137,94,246,0.12)] border border-[rgba(137,94,246,0.25)] flex items-center justify-center text-[var(--green)] font-mono font-bold text-sm shadow-[0_0_12px_rgba(137,94,246,0.2)]">
+    <div className={`au-shell${navOpen ? ' nav-open' : ''}`}>
+      <a href="#admin-content" className="au-skip">
+        Skip to content
+      </a>
+
+      <aside id="admin-sidebar" ref={sidebarRef} className="au-sidebar" aria-label="Admin navigation">
+        <div className="au-brand">
+          <Link href="/admin" className="au-brand-link" aria-label="Rayu Console home">
+            <span className="au-brand-mark" aria-hidden="true">
               R
-            </div>
-            <div>
-              <div className="font-bold text-sm tracking-wide text-white leading-tight font-sans flex items-center gap-1.5">
-                RAYU <span className="text-[var(--green)] text-[10px] font-mono px-1.5 py-0.2 rounded bg-[rgba(137,94,246,0.1)] border border-[rgba(137,94,246,0.2)]">CORE</span>
-              </div>
-              <div className="text-[10px] text-[var(--muted)] font-mono tracking-wider">COMMAND CENTER</div>
-            </div>
-          </div>
-          <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono bg-[rgba(137,94,246,0.08)] border border-[rgba(137,94,246,0.2)] text-[var(--green)]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)] animate-pulse" />
-            LIVE
-          </span>
+            </span>
+            <span className="au-brand-text">
+              <span className="au-brand-word">Rayu Console</span>
+              <span className="au-brand-tag">Staff control room</span>
+            </span>
+          </Link>
+          <button
+            type="button"
+            className="au-icon-btn au-menu-close"
+            onClick={() => setNavOpen(false)}
+            aria-label="Close navigation"
+          >
+            <X size={16} />
+          </button>
         </div>
 
-        {/* Grouped navigation (permission-filtered) */}
-        <div className="flex-1 overflow-y-auto space-y-4 pr-1">
+        <nav className="au-nav" aria-label="Staff console sections">
           {visibleGroups.map((group) => (
-            <div key={group.section}>
-              <div className="admin-nav-group-title">{group.section}</div>
-              <ul className="admin-nav">
+            <div key={group.section} className="au-nav-group">
+              <div className="au-nav-group-title">{group.section}</div>
+              <ul className="au-nav-list">
                 {group.items.map((n) => {
                   const Icon = n.icon
                   const activeItem = isActive(pathname, n.href, n.exact)
@@ -283,12 +376,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                     <li key={n.href}>
                       <Link
                         href={n.href}
-                        className={`admin-nav-link${activeItem ? ' active' : ''}`}
+                        className="au-nav-link"
+                        aria-current={activeItem ? 'page' : undefined}
+                        title={n.label}
+                        onClick={() => setNavOpen(false)}
                       >
-                        <span className="admin-nav-ico">
+                        <span className="au-nav-icon" aria-hidden="true">
                           <Icon size={16} />
                         </span>
-                        <span>{n.label}</span>
+                        <span className="au-nav-label">{n.label}</span>
+                        <span className="au-nav-dot" aria-hidden="true" />
                       </Link>
                     </li>
                   )
@@ -296,68 +393,68 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </ul>
             </div>
           ))}
-        </div>
+        </nav>
 
-        {/* User profile footer */}
-        <div className="mt-auto pt-3 border-t border-[var(--border)] px-0.5">
-          <div className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white/[0.02] border border-white/5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[var(--green-glow)] to-white/5 border border-[var(--border-bright)] flex items-center justify-center text-xs font-bold text-[var(--green)] shrink-0 font-mono">
-                {(me.displayName?.[0] || me.email?.[0] || 'A').toUpperCase()}
-              </div>
-              <div className="min-w-0">
-                <div className="text-xs font-semibold text-white truncate font-sans flex items-center gap-1.5">
-                  <span className="truncate">{me.displayName || me.email?.split('@')[0]}</span>
-                </div>
-                <div className="text-[10px] text-[var(--muted)] font-mono truncate">
-                  {me.email}
-                </div>
-                <div className="mt-1">
-                  <span
-                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-mono font-semibold uppercase tracking-wider border ${
-                      isSuperAdmin
-                        ? 'bg-[rgba(255,189,46,0.12)] text-[#ffbd2e] border-[rgba(255,189,46,0.3)]'
-                        : 'bg-[rgba(54,197,255,0.1)] text-[#36c5ff] border-[rgba(54,197,255,0.25)]'
-                    }`}
-                  >
-                    {isSuperAdmin && <Crown size={9} />}
-                    {adminRoleName}
-                  </span>
-                </div>
+        <div className="au-side-foot">
+          <div className="au-account">
+            <div className="au-avatar" aria-hidden="true">
+              {initial}
+            </div>
+            <div className="au-account-text">
+              <div className="au-account-name">{displayName}</div>
+              <div className="au-account-mail">{me.email}</div>
+              <div className={`au-role-chip${isSuperAdmin ? ' super' : ''}`}>
+                {isSuperAdmin && <Crown size={10} aria-hidden="true" />}
+                <span>{adminRoleName}</span>
               </div>
             </div>
             <button
+              type="button"
               onClick={() => requestSignOut()}
               title="Sign out"
-              className="p-1.5 rounded-md hover:bg-white/10 text-[var(--muted)] hover:text-[var(--red)] transition-colors shrink-0"
+              aria-label="Sign out"
+              className="au-icon-btn"
             >
               <LogOut size={15} />
             </button>
           </div>
-          <div className="mt-2.5 flex items-center justify-between px-1 text-[11px] text-[var(--muted)] font-mono">
-            <Link
-              href="/"
-              target="_blank"
-              className="inline-flex items-center gap-1 hover:text-white transition-colors"
-            >
+          <div className="au-side-tools">
+            <AdminThemeToggle />
+            <Link href="/" target="_blank" className="au-side-link">
               <span>Main App</span>
-              <ExternalLink size={11} />
+              <ExternalLink size={11} aria-hidden="true" />
             </Link>
-            <span className="text-[10px] opacity-60">ADMIN v2.0</span>
           </div>
         </div>
       </aside>
 
-      <div className="admin-main">
-        <div className="admin-topbar">
-          <div className="flex items-center gap-2.5">
-            <span className="text-xs font-mono text-[var(--muted)] uppercase tracking-wider">Admin</span>
-            <ChevronRight size={13} className="text-[var(--muted)]" />
-            <h1 className="text-base sm:text-lg font-bold text-white font-sans m-0">
-              {active?.label ?? 'Dashboard'}
-            </h1>
+      <button
+        type="button"
+        className="au-scrim"
+        aria-label="Close navigation"
+        tabIndex={-1}
+        onClick={() => setNavOpen(false)}
+      />
+
+      <div className="au-main">
+        <header className="au-topbar">
+          <div className="au-topbar-lead">
+            <button
+              ref={menuBtnRef}
+              type="button"
+              className="au-icon-btn au-menu-btn"
+              onClick={() => setNavOpen(true)}
+              aria-label="Open navigation"
+              aria-expanded={navOpen}
+              aria-controls="admin-sidebar"
+            >
+              <Menu size={17} />
+            </button>
+            <span className="au-crumb">Admin</span>
+            <ChevronRight size={13} className="au-crumb-sep" aria-hidden="true" />
+            <h1>{active?.label ?? 'Dashboard'}</h1>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="au-topbar-actions">
             <button
               type="button"
               onClick={() => {
@@ -366,45 +463,46 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 void refreshAccess().finally(() => setRefreshingSession(false))
               }}
               title="View your current signed-in device, IP address & session details"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono border border-[rgba(137,94,246,0.22)] bg-[rgba(137,94,246,0.06)] hover:bg-[rgba(137,94,246,0.12)] text-slate-200 transition-colors cursor-pointer"
+              aria-label={`Current session — ${sessionIp}. View device and session details`}
+              className="au-session-chip"
             >
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)] animate-pulse" />
-              <AdminDeviceIcon deviceType={adminSession?.deviceType} size={12} className="text-[var(--green)]" />
-              <span className="hidden sm:inline">{adminSession?.lastIp ?? adminSession?.ip ?? 'This Session'}</span>
+              <span className="au-presence-dot" aria-hidden="true" />
+              <AdminDeviceIcon
+                deviceType={adminSession?.deviceType}
+                size={12}
+                className="text-[var(--muted)]"
+              />
+              <span className="au-session-ip">{sessionIp}</span>
             </button>
-            <span
-              className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono border ${
-                isSuperAdmin
-                  ? 'bg-[rgba(255,189,46,0.08)] border-[rgba(255,189,46,0.3)] text-[#ffbd2e]'
-                  : 'bg-white/[0.03] border-[var(--border)] text-slate-200'
-              }`}
-            >
+            <span className={`au-role-badge${isSuperAdmin ? ' super' : ''}`}>
               {isSuperAdmin ? (
-                <Crown size={13} className="text-[#ffbd2e]" />
+                <Crown size={12} aria-hidden="true" />
               ) : (
-                <ShieldCheck size={13} className="text-[var(--green)]" />
+                <ShieldCheck size={12} aria-hidden="true" />
               )}
-              <span>{adminRoleName.toUpperCase()}</span>
+              <span>{adminRoleName}</span>
             </span>
             <button
+              type="button"
               onClick={() => requestSignOut()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-[var(--text)] bg-white/5 hover:bg-white/10 hover:text-[var(--red)] border border-[var(--border)] transition-colors"
+              className="au-signout-btn"
+              aria-label="Sign out"
             >
-              <LogOut size={13} />
-              <span className="hidden sm:inline">Sign out</span>
+              <LogOut size={13} aria-hidden="true" />
+              <span>Sign out</span>
             </button>
           </div>
-        </div>
-        <div className="admin-content">
+        </header>
+
+        <main id="admin-content" className="au-content" tabIndex={-1}>
           {routePermission ? (
-            <RequirePermission permission={routePermission}>
-              {children}
-            </RequirePermission>
+            <RequirePermission permission={routePermission}>{children}</RequirePermission>
           ) : (
             children
           )}
-        </div>
+        </main>
       </div>
+
       <AdminCurrentSessionModal
         open={sessionModalOpen}
         session={adminSession}

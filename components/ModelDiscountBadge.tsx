@@ -1,6 +1,7 @@
 'use client'
 
 import { formatDiscountBadge } from '@/lib/modelDiscount'
+import { useRelayLang } from '../app/(main)/components/relayLang'
 
 export interface ModelDiscountBadgeProps {
   discountPercent?: number | null
@@ -18,8 +19,11 @@ export function ModelDiscountBadge({
   variant = 'default',
   className = '',
 }: ModelDiscountBadgeProps) {
+  const [uiLang] = useRelayLang()
   const label = formatDiscountBadge(discountPercent)
   if (!label) return null
+  const pct = /^(\d+)% off$/.exec(label)
+  const siteLabel = uiLang === 'km' && pct ? `បញ្ចុះ ${pct[1]}%` : label
 
   if (variant === 'site') {
     return (
@@ -27,7 +31,7 @@ export function ModelDiscountBadge({
         className={`tag g ${className}`.trim()}
         style={{ textTransform: 'none', whiteSpace: 'nowrap' }}
       >
-        {label}
+        {siteLabel}
       </span>
     )
   }

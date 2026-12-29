@@ -1,15 +1,23 @@
 import React from 'react'
-import Link from 'next/link'
-import { BookOpen, ChevronDown } from 'lucide-react'
 import DocsSearch from './DocsSearch'
 import CopyPage from './CopyPage'
-import DocsToc from './DocsToc'
+import DocsTocAside from './DocsTocAside'
+import DocsSidebar from './DocsSidebar'
+import DocsMobileNav from './DocsMobileNav'
+import DocsPager from './DocsPager'
+import LocalText from '../components/LocalText'
 import SiteNav from '../components/SiteNav'
-import SidebarFocus from './SidebarFocus'
-import ThemeSwitch from './ThemeSwitch'
-import { buildNav, docGroup, docTitle, readingOrder, type NavGroup } from './docsNav'
+import {
+  buildNav,
+  docTitle,
+  docTitleKm,
+  readingOrder,
+  type NavGroup,
+  type SearchEntry,
+} from './docsNav'
+import type { DocsState } from './getDocs'
 import { getDocsNavManifest } from './getDocs'
-import { ICONS } from './docIcons'
+import { LOCAL_DOCS_MIRROR_DATE } from './localDocs'
 import s from './docs.module.css'
 
 /**
@@ -26,33 +34,10 @@ export { slugify, createSlugger, extractHeadings } from './docText'
 import type { DocItem, Heading } from './docText'
 import { extractHeadings } from './docText'
 
-function NavGroups({ nav, activeSlug }: { nav: NavGroup[]; activeSlug: string }) {
-  return (
-    <>
-      <Link href="/docs" className={s.navLink} aria-current={activeSlug === '' ? 'page' : undefined}>
-        <BookOpen size={16} strokeWidth={1.6} aria-hidden="true" />
-        <span>Documentation</span>
-      </Link>
-      {nav.map((g) => (
-        <div key={g.label} className={s.navGroup}>
-          <div className={s.groupLabel}>{g.label}</div>
-          <ul className={s.navList}>
-            {g.items.map((item) => {
-              const Icon = ICONS[item.icon]
-              return (
-                <li key={item.slug}>
-                  <Link href={`/docs/${item.slug}`} className={s.navLink} aria-current={item.slug === activeSlug ? 'page' : undefined}>
-                    <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
-                    <span>{item.title}</span>
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      ))}
-    </>
-  )
+function mirrorLabel(isoDate: string): string {
+  const parsed = new Date(`${isoDate}T00:00:00Z`)
+  if (Number.isNaN(parsed.getTime())) return isoDate
+  return parsed.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 }
 
 export default async function DocsLayout({
@@ -60,8 +45,16 @@ export default async function DocsLayout({
   docs,
   activeSlug,
   content = '',
+  contentKm,
   toc: tocItems,
   manifest: providedManifest,
+  source = 'none',
+  searchFallback,
+  titleOverride,
+  titleOverrideKm,
+  hideCopy = false,
+  hidePager = false,
+  flow,
 }: {
   children: React.ReactNode
   docs: DocItem[]
@@ -69,10 +62,23 @@ export default async function DocsLayout({
   activeSlug: string
   /** Raw markdown of the current doc; used for the "On this page" list and copy page. */
   content?: string
+  /** Reviewed Khmer markdown for the current doc, when available. */
+  contentKm?: string
   /** Rail items for pages without markdown (the docs home); defaults to the content's h2/h3. */
   toc?: Heading[]
   /** Optional preloaded sidebar manifest from the same snapshot as `docs`. */
   manifest?: NavGroup[]
+  /** Where the docs came from, so an offline fallback can be labelled honestly. */
+  source?: DocsState['source']
+  /** Bundled search index, present only when the live snapshot is unavailable. */
+  searchFallback?: SearchEntry[]
+  /** Override the page heading (used by the docs-scoped not-found state). */
+  titleOverride?: string
+  titleOverrideKm?: string
+  hideCopy?: boolean
+  hidePager?: boolean
+  /** Server-rendered ChapterFlows stage, shown full width right under the page title. */
+  flow?: React.ReactNode
 }) {
   const manifest = providedManifest ?? (docs.length > 0 ? await getDocsNavManifest() : undefined)
   const nav = buildNav(docs, manifest)
@@ -81,76 +87,65 @@ export default async function DocsLayout({
   const prev = at > 0 ? order[at - 1] : undefined
   const next = at >= 0 && at < order.length - 1 ? order[at + 1] : activeSlug === '' ? order[0] : undefined
   const titleOf = (slug: string) => docTitle(slug, docs.find((d) => d.slug === slug)?.title ?? slug, manifest)
+  const titleOfKm = (slug: string) => docTitleKm(slug, titleOf(slug))
   const toc = tocItems ?? extractHeadings(content).filter((h) => h.depth === 2 || h.depth === 3)
-  const label = activeSlug ? docGroup(activeSlug, manifest) : 'Start here'
-  const title = activeSlug ? titleOf(activeSlug) : 'Rayu Code documentation'
+  const title = titleOverride ?? (activeSlug ? titleOf(activeSlug) : 'Rayu Code documentation')
+  const titleKm = titleOverrideKm ?? (activeSlug ? titleOfKm(activeSlug) : 'ឯកសារ Rayu Code')
+  const localDate = mirrorLabel(LOCAL_DOCS_MIRROR_DATE)
+  const isHome = activeSlug === ''
+
   return (
     <>
       <SiteNav />
+      <a href="#docs-main" className={s.skipLink}>
+        <LocalText en="Skip to content" km="រំលងទៅមាតិកា" />
+      </a>
       <div className={s.app}>
-        <aside className={s.sidebar} aria-label="Documentation">
-          <nav className={s.sideNav} aria-label="Docs pages" data-docs-sidenav>
-            <NavGroups nav={nav} activeSlug={activeSlug} />
-          </nav>
-          <SidebarFocus slug={activeSlug} />
-          <div className={s.sideFoot}>
-            <div className={s.sideLinks}>
-              <Link href="/?stay=1">Home</Link><Link href="/changelog">Changelog</Link>
-            </div>
-            <div className={s.sideRow}><span>Theme</span><ThemeSwitch /></div>
-            <Link href="/download" className={`hbtn hbtn-primary ${s.sideCta}`}>Install Rayu</Link>
-          </div>
-        </aside>
+        <DocsSidebar nav={nav} activeSlug={activeSlug} />
 
         <div className={s.body}>
-          <div className={s.columns}>
-            <main className={s.article} data-docs-article>
-              <div className={s.docsTools}>
-                <details className={s.mobileNav} key={activeSlug}>
-                  <summary>
-                    <span className={s.mobileTitle}>Documentation menu</span>
-                    <ChevronDown size={16} className={s.chev} aria-hidden="true" />
-                  </summary>
-                  <div className={s.mobileSheet}>
-                    <nav aria-label="Docs pages"><NavGroups nav={nav} activeSlug={activeSlug} /></nav>
-                    <div className={s.mobileTheme}><span>Theme</span><ThemeSwitch /></div>
-                  </div>
-                </details>
-                <DocsSearch />
-              </div>
-              <div className={s.pageHead}>
-                <div className={s.pageLabel}>{label}</div>
-                <div className={s.titleRow}>
-                  <h1 className={s.pageTitle}>{title}</h1>
-                  {content && <CopyPage markdown={content} />}
-                </div>
-              </div>
-
-              <article>{children}</article>
-
-              {(prev || next) && (
-                <nav className={s.pager} aria-label="Previous and next">
-                  {prev && (
-                    <Link href={`/docs/${prev}`} className={s.pagerLink} rel="prev">
-                      <span className={s.pagerDir}>Previous</span>
-                      <span className={s.pagerTitle}>{titleOf(prev)}</span>
-                    </Link>
-                  )}
-                  {next && (
-                    <Link href={`/docs/${next}`} className={`${s.pagerLink} ${s.pagerNext}`} rel="next">
-                      <span className={s.pagerDir}>Next</span>
-                      <span className={s.pagerTitle}>{titleOf(next)}</span>
-                    </Link>
-                  )}
-                </nav>
+          <main id="docs-main" tabIndex={-1} className={s.main} data-docs-article>
+            <div className={`${s.docsTools}${isHome ? ` ${s.docsToolsHome}` : ''}`}>
+              <DocsMobileNav key={activeSlug} nav={nav} activeSlug={activeSlug} />
+              <DocsSearch fallbackIndex={searchFallback} />
+            </div>
+            <div className={`${s.pageBand}${isHome ? ` ${s.pageBandHome}` : ''}`}>
+              {source === 'local' && (
+                <p className={s.offlineNote} role="status">
+                  <LocalText
+                    en={<>Live docs are unavailable right now. Showing the bundled docs snapshot from {localDate}.</>}
+                    km={<>ឯកសារផ្ទាល់មិនអាចប្រើបាននៅពេលនេះទេ។ កំពុងបង្ហាញឯកសារដែលបានរក្សាទុកពី {localDate}។</>}
+                  />
+                </p>
               )}
-            </main>
 
-            <aside className={s.toc} aria-label="On this page">
-              {toc.length > 1 && <DocsToc items={toc} />}
-              {content && <div className={s.tocCopy}><CopyPage markdown={content} compact /></div>}
-            </aside>
-          </div>
+              {!isHome && (
+                <div className={s.pageHead}>
+                  <div className={s.titleRow}>
+                    <h1 className={s.pageTitle}>
+                      <LocalText en={title} km={titleKm} />
+                    </h1>
+                    {content && !hideCopy && <CopyPage markdown={content} markdownKm={contentKm} />}
+                  </div>
+                </div>
+              )}
+
+              {!isHome && flow}
+            </div>
+
+            <div className={`${s.columns}${isHome ? ` ${s.columnsHome}` : ''}`}>
+              <article className={s.article}>{children}</article>
+
+              {!isHome && <DocsTocAside items={toc} content={content} contentKm={contentKm} />}
+
+              {!hidePager && !isHome && (prev || next) && (
+                <DocsPager
+                  prev={prev ? { slug: prev, title: titleOf(prev), titleKm: titleOfKm(prev) } : undefined}
+                  next={next ? { slug: next, title: titleOf(next), titleKm: titleOfKm(next) } : undefined}
+                />
+              )}
+            </div>
+          </main>
         </div>
       </div>
     </>

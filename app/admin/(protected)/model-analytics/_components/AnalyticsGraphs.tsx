@@ -256,13 +256,13 @@ export function ProviderSpendDonutAndCache({
                 x={cx}
                 y={cy - 2}
                 textAnchor="middle"
-                fill="#eceae3"
+                fill="var(--ink)"
                 fontSize={13}
                 fontWeight={700}
               >
                 {fmtUsd(totalProviderUsd)}
               </text>
-              <text x={cx} y={cy + 13} textAnchor="middle" fill="#9b978c" fontSize={10}>
+              <text x={cx} y={cy + 13} textAnchor="middle" fill="var(--muted)" fontSize={10}>
                 paid total
               </text>
             </svg>

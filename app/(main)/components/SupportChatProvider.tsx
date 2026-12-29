@@ -2,6 +2,7 @@
 
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react'
 import type { ChatEvent } from '@/lib/supportBot/stream'
+import { useRelayLang, type RelayLang } from './relayLang'
 
 export type Source = { title: string; url: string }
 
@@ -30,22 +31,33 @@ export interface Msg {
 export const GREETING =
   "Hello — I'm the RayuCode AI assistant. How can I help you today? What are you looking for?"
 
+/** Khmer greeting, swapped at render time by the shared EN/ខ្មែរ preference. */
+export const GREETING_KM =
+  'សួស្តី — ខ្ញុំជាជំនួយការ AI របស់ RayuCode។ ថ្ងៃនេះខ្ញុំអាចជួយអ្នកដោយរបៀបណា? តើអ្នកកំពុងស្វែងរកអ្វី?'
+
 /**
  * Maps the route's error code to a friendly line. Raw error fields are never
  * shown: the exact upstream text stays on the server.
  */
-function friendly(code?: string): string {
+function friendly(code: string | undefined, lang: RelayLang): string {
+  const km = lang === 'km'
   switch (code) {
     case 'rate_limited':
-      return "You're sending messages too quickly — try again in a moment."
+      return km
+        ? 'អ្នកផ្ញើសារលឿនពេក — សូមរង់ចាំបន្តិចទៀត ហើយព្យាយាមម្តងទៀត។'
+        : "You're sending messages too quickly — try again in a moment."
     case 'not_configured':
     case 'upstream':
     case 'upstream_auth':
     case 'capacity':
     case 'busy':
-      return 'The assistant is unavailable right now; see /docs.'
+      return km
+        ? 'ជំនួយការមិនអាចប្រើបាននៅពេលនេះទេ។ សូមមើល /docs។'
+        : 'The assistant is unavailable right now; see /docs.'
     default:
-      return 'Something went wrong. Please try again.'
+      return km
+        ? 'មានបញ្ហាកើតឡើង។ សូមព្យាយាមម្តងទៀត។'
+        : 'Something went wrong. Please try again.'
   }
 }
 
@@ -97,6 +109,7 @@ export function SupportChatProvider({
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [lang] = useRelayLang()
 
   const abortRef = useRef<AbortController | null>(null)
   const seqRef = useRef(0)
@@ -142,14 +155,14 @@ export function SupportChatProvider({
           else if (res.status === 502 || res.status === 503) code = 'upstream'
           else if (res.status === 400) code = 'invalid_request'
         }
-        const message = friendly(code)
+        const message = friendly(code, lang)
         patch((m) => ({ ...m, status: 'error', error: message }))
         setError(message)
         return
       }
 
       if (!res.body) {
-        const message = friendly('upstream')
+        const message = friendly('upstream', lang)
         patch((m) => ({ ...m, status: 'error', error: message }))
         setError(message)
         return
@@ -179,7 +192,7 @@ export function SupportChatProvider({
           patch((m) => ({ ...m, status: 'done' }))
         } else if (event.type === 'error') {
           failed = true
-          const message = friendly(event.code)
+          const message = friendly(event.code, lang)
           patch((m) => ({ ...m, status: 'error', error: message }))
           setError(message)
         }
@@ -215,7 +228,7 @@ export function SupportChatProvider({
         // Stop keeps the partial answer and notes that it was cut short.
         patch((m) => ({ ...m, status: 'done', stopped: true }))
       } else {
-        const message = friendly('upstream')
+        const message = friendly('upstream', lang)
         patch((m) => ({ ...m, status: 'error', error: message }))
         setError(message)
       }
@@ -223,7 +236,7 @@ export function SupportChatProvider({
       if (abortRef.current === controller) abortRef.current = null
       setBusy(false)
     }
-  }, [nextId])
+  }, [nextId, lang])
 
   const send = useCallback((text?: string) => {
     const body = (text ?? input).trim()

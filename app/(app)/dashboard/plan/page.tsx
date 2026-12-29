@@ -61,7 +61,8 @@ import {
 import { saveBlob } from '@/lib/download'
 import InvoiceDocument from '@/components/billing/InvoiceDocument'
 import BillingOverviewSection from './BillingOverviewSection'
-import { Button, money, PageHeader, Pill, Skeleton, Surface } from '@/components/app/ui'
+import { TraceSteps } from '@/components/app/Relay'
+import { actionClass, Button, money, PageHeader, Pill, Skeleton, Surface } from '@/components/app/ui'
 
 /**
  * The invoice row is issued in a follow-up step after the payment flips to
@@ -75,7 +76,7 @@ const INVOICE_ID_RETRY_DELAY_MS = 2000
 const CARD_TITLE =
   'text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]'
 const OVERLINE =
-  'font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]'
+  'font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]'
 const SUMMARY_LABEL = 'text-[12.5px] text-[var(--mute)]'
 const SUMMARY_VALUE = 'font-mono text-[13px] tabular-nums text-[var(--body)]'
 
@@ -125,10 +126,9 @@ interface Entitlements {
 }
 
 const inputClass =
-  'h-9 min-w-0 flex-1 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3 text-[13px] text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]'
+  'h-11 min-w-0 flex-1 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3 text-[13px] text-[var(--ink)] transition-colors focus:border-[var(--primary)]'
 
-const linkButtonClass =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]'
+const linkButtonClass = actionClass('primary', 'md')
 
 export default function PlanPage() {
   const { token, authError, ready } = useCustomer()
@@ -139,6 +139,24 @@ export default function PlanPage() {
   const [billingInterval, setBillingInterval] = useState<BillingInterval>('monthly')
   const [khqr, setKhqr] = useState<KhqrResponse | null>(null)
   const [pollStatus, setPollStatus] = useState<PaymentStatus | null>(null)
+  const khqrPanelRef = useRef<HTMLDivElement>(null)
+  const payCtaRef = useRef<HTMLButtonElement>(null)
+  const hadKhqrRef = useRef(false)
+
+  // Move focus to the QR card when it opens; when the customer cancels it,
+  // return to the pay button that opened it.
+  useEffect(() => {
+    if (khqr) {
+      hadKhqrRef.current = true
+      khqrPanelRef.current?.focus()
+      return
+    }
+    if (hadKhqrRef.current && !pollStatus) {
+      hadKhqrRef.current = false
+      requestAnimationFrame(() => payCtaRef.current?.focus())
+    }
+  }, [khqr, pollStatus])
+
   const [history, setHistory] = useState<PaymentHistoryItem[]>([])
   const [me, setMe] = useState<Entitlements | null>(null)
   // Populated by the embedded BillingOverviewSection, so the renew-early warning can
@@ -688,7 +706,7 @@ export default function PlanPage() {
       : stripeLabel
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         eyebrow="Workspace"
         title="Plan"
@@ -762,7 +780,7 @@ export default function PlanPage() {
               <Link
                 href="/dashboard/credits"
                 aria-label="View credits and usage"
-                className="mt-1 inline-flex h-9 items-center gap-1 text-[13px] font-medium text-[var(--primary-text)] hover:underline"
+                className="mt-1 inline-flex h-10 items-center gap-1 rounded-lg px-1 text-[13px] font-medium text-[var(--primary-text)] hover:underline"
               >
                 <span className="hidden sm:inline">View credits &amp; usage</span>
                 <span aria-hidden="true">→</span>
@@ -773,7 +791,10 @@ export default function PlanPage() {
       )}
 
       {error && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] font-medium leading-[1.5] text-[var(--danger)]">
+        <div
+          role="alert"
+          className="rounded-[12px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] font-medium leading-[1.5] text-[var(--danger)]"
+        >
           {error}
         </div>
       )}
@@ -786,7 +807,8 @@ export default function PlanPage() {
         const activatedLabel = activatedPlanRow?.name ?? pollStatus.planCode
         const activatedKind = activatedPlanRow && isAddonPlan(activatedPlanRow) ? 'add-on' : 'plan'
         return (
-          <Surface className="p-4 text-center sm:p-5">
+          <Surface className="border-[var(--success-line)] p-4 text-center sm:p-5">
+            <div role="status">
             <div className={CARD_TITLE}>Payment confirmed</div>
             <p className="mt-2 text-[13px] leading-[1.5] text-[var(--body)]">
               {pollStatus.activated === false ? (
@@ -826,7 +848,7 @@ export default function PlanPage() {
             </div>
 
             {pollStatus.invoiceId != null && (
-              <div className="mt-8 text-left">
+              <div className="rc-sheet mt-8 text-left">
                 {invoiceLoading && (
                   <p className="text-[13px] leading-[1.5] text-[var(--mute)]">
                     Loading your receipt…
@@ -846,14 +868,18 @@ export default function PlanPage() {
                 )}
               </div>
             )}
+            </div>
           </Surface>
         )
       })()}
 
       {/* Failed state */}
       {pollStatus && !['pending', 'paid'].includes(pollStatus.status) && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-center sm:p-5">
-          <p className="text-[13px] font-semibold leading-[1.5] text-[var(--danger)]">
+        <div
+          role="alert"
+          className="rounded-[14px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-center sm:p-5"
+        >
+          <p className="m-0 text-[13px] font-semibold leading-[1.5] text-[var(--danger)]">
             Payment failed or expired.
           </p>
           <Button className="mt-4" onClick={retry}>
@@ -864,7 +890,12 @@ export default function PlanPage() {
 
       {/* QR state (also while the poll is still pending, same card and actions) */}
       {qrPending && (
-        <div className="mx-auto max-w-[420px]">
+        <div
+          ref={khqrPanelRef}
+          tabIndex={-1}
+          aria-label="Bakong KHQR payment"
+          className="mx-auto max-w-[420px] rounded-[14px] outline-none"
+        >
           <KhqrCard
             merchant="CHOENG RAYU"
             amount={(khqr.amountCents / 100).toFixed(2)}
@@ -877,7 +908,7 @@ export default function PlanPage() {
             href="https://t.me/rayucode"
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 py-2 text-[13px] leading-[1.5] text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
+            className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 py-2 text-[13px] leading-[1.5] text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path d="M21.9 4.6c.2-1.1-.8-2-1.9-1.6L2.7 9.7c-1.2.5-1.1 2.2.1 2.6l4.6 1.4 1.7 5.4c.3 1 1.6 1.3 2.3.5l2.4-2.5 4.7 3.5c.9.7 2.2.2 2.4-.9l3-14.9zM8.8 12.7l9.3-5.8-7.5 6.9-.2 3.1-1.6-4.2z" />
@@ -892,7 +923,7 @@ export default function PlanPage() {
 
       {/* Stacking / standalone notice for a new Add-on slot (does NOT replace Base). */}
       {!khqr && !pollStatus && !!selectedPlan && slotCtx.isStackingNewAddon && (
-        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-[13px] sm:p-5">
+        <div className="rounded-[14px] border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-[13px] sm:p-5">
           <p className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--primary-text)]">
             {slotCtx.activeBaseSub ? 'Stackable Add-on' : 'Standalone Add-on'}
           </p>
@@ -907,7 +938,7 @@ export default function PlanPage() {
       {/* Renew-early warning: only when replacing/renewing a live paid subscription
           in the EXACT same slot (Base or that specific Add-on slot). */}
       {!khqr && !pollStatus && !!selectedPlan && slotCtx.showRenewEarlyWarning && slotCtx.sameSlotLiveSub && (
-        <div className="rounded-lg border border-[var(--warn-line)] bg-[var(--warn-tint)] p-4 text-[13px] sm:p-5">
+        <div className="rounded-[14px] border border-[var(--warn-line)] bg-[var(--warn-tint)] p-4 text-[13px] sm:p-5">
           <p className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--warn)]">
             {slotCtx.isAddon ? `Renewing ${slotCtx.sameSlotLiveSub.planName} early` : 'Renewing early'}
           </p>
@@ -938,7 +969,7 @@ export default function PlanPage() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {basePlans.length > 0 && addonPlans.length > 0 && (
-                <div className="inline-flex rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-0.5 text-[12px]">
+                <div className="inline-flex rounded-[12px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-1 text-[12px]">
                   {(
                     [
                       ['all', 'All'],
@@ -950,10 +981,10 @@ export default function PlanPage() {
                       key={key}
                       type="button"
                       onClick={() => setPlanTab(key)}
-                      className={`rounded-[8px] px-2.5 py-1 font-medium transition-colors ${
+                      className={`h-10 rounded-[9px] px-3 font-medium transition-colors ${
                         planTab === key
                           ? 'bg-[var(--primary)] text-[var(--on-primary-button)]'
-                          : 'text-[var(--mute)] hover:text-[var(--ink)]'
+                          : 'text-[var(--mute)] hover:bg-[var(--canvas-3)] hover:text-[var(--ink)]'
                       }`}
                     >
                       {label}
@@ -974,6 +1005,19 @@ export default function PlanPage() {
                 variant="app"
               />
             </div>
+          </div>
+          <div className="mt-4 border-b border-[var(--hairline)] pb-4">
+            <TraceSteps
+              label="Checkout progress"
+              steps={[
+                { label: 'Plan', state: selectedPlan ? 'done' : 'current' },
+                {
+                  label: 'Terms',
+                  state: acceptedTerms ? 'done' : selectedPlan ? 'current' : 'todo',
+                },
+                { label: 'Pay', state: 'todo' },
+              ]}
+            />
           </div>
           {plans.length === 0 && (
             <p className="mt-3 text-[13px] leading-[1.5] text-[var(--mute)]">
@@ -1002,10 +1046,10 @@ export default function PlanPage() {
                   onClick={() => { setSelectedPlan(p.code); setClaimError('') }}
                   aria-pressed={selectedPlan === p.code}
                   className={
-                    'flex min-h-12 items-start justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left text-[13px] transition-colors ' +
+                    'flex min-h-[64px] items-start justify-between gap-2 rounded-[12px] border px-3.5 py-3 text-left text-[13px] transition-colors ' +
                     (selectedPlan === p.code
                       ? 'border-[var(--primary)] bg-[var(--primary-tint)] text-[var(--ink-strong)]'
-                      : 'border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--ink)] hover:border-[var(--hairline-soft)]')
+                      : 'border-[var(--hairline)] bg-[var(--canvas)] text-[var(--ink)] hover:border-[var(--hairline-strong)]')
                   }
                 >
                   <span className="min-w-0 space-y-1">
@@ -1131,7 +1175,7 @@ export default function PlanPage() {
               </p>
             )}
             {promo && (
-              <div className="mt-3 max-w-[320px] space-y-1">
+              <div className="mt-3 max-w-[340px] space-y-1 rounded-[12px] border border-[var(--hairline)] bg-[var(--canvas)] p-3">
                 <div className="flex items-baseline justify-between gap-3">
                   <span className={SUMMARY_LABEL}>Original</span>
                   <span className={SUMMARY_VALUE}>{money(promo.originalCents)}</span>
@@ -1154,7 +1198,7 @@ export default function PlanPage() {
 
           {/* Required acceptance for every local payment action below. The terms
               open in a new tab so the checkout state (plan, promo) is preserved. */}
-          <div className="mt-6 rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-3">
+          <div className="mt-6 rounded-[12px] border border-[var(--hairline)] bg-[var(--canvas)] p-3.5">
             <label
               htmlFor="billing-accept-local-terms"
               className="flex cursor-pointer items-start gap-2.5 text-[13px] leading-[1.5] text-[var(--body)]"
@@ -1215,9 +1259,10 @@ export default function PlanPage() {
                 {claimBusy ? 'Claiming…' : 'Claim for $0'}
               </Button>
             ) : (
-              <div className="flex flex-wrap gap-3">
-                <Button
-                  disabled={!selectedPlan || loading || !acceptedTerms}
+            <div className="flex flex-wrap gap-3">
+              <Button
+                ref={payCtaRef}
+                disabled={!selectedPlan || loading || !acceptedTerms}
                   onClick={() => void initiatePayment()}
                   aria-label={khqrLabel}
                 >
@@ -1281,7 +1326,7 @@ export default function PlanPage() {
           payment; this polls the status endpoint until the webhook flips the
           row to paid. */}
       {cardReturn.pendingPaymentId != null && cardReturn.status !== 'paid' && (
-        <div className="mx-auto max-w-[420px] rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 text-center sm:p-5">
+        <div className="mx-auto max-w-[420px] rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 text-center sm:p-5">
           <p className="text-[13px] font-semibold leading-[1.5] text-[var(--ink-strong)]">
             {cardReturnFailed
               ? 'Card payment was not completed.'
@@ -1297,25 +1342,25 @@ export default function PlanPage() {
 
       {/* Payment history */}
       {history.length > 0 && (
-        <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
+        <section className="rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
           <h2 className={CARD_TITLE}>Payment history</h2>
-          <div className="mt-4 w-full overflow-x-auto rounded-lg border border-[var(--hairline)]">
+          <div className="rc-cards mt-4 w-full overflow-x-auto rounded-[12px] border border-[var(--hairline)]">
             <table className="w-full border-none text-[13px]">
               <thead>
                 <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
-                  <th className="hidden px-4 py-3 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mute)] sm:table-cell">
+                  <th className="hidden px-4 py-2.5 text-left font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)] sm:table-cell">
                     ID
                   </th>
-                  <th className="px-4 py-3 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mute)]">
+                  <th className="px-4 py-2.5 text-left font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
                     Plan
                   </th>
-                  <th className="px-4 py-3 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mute)]">
+                  <th className="px-4 py-2.5 text-left font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
                     Amount
                   </th>
-                  <th className="px-4 py-3 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mute)]">
+                  <th className="px-4 py-2.5 text-left font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
                     Status
                   </th>
-                  <th className="hidden px-4 py-3 text-left font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--mute)] sm:table-cell">
+                  <th className="hidden px-4 py-2.5 text-left font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)] sm:table-cell">
                     Date
                   </th>
                 </tr>
@@ -1323,17 +1368,17 @@ export default function PlanPage() {
               <tbody className="[&_tr]:border-b [&_tr]:border-[var(--hairline)] [&_tr:last-child]:border-b-0 [&_td]:px-4 [&_td]:py-3 [&_td]:text-[color:var(--body)]">
                 {history.map((p) => (
                   <tr key={p.id}>
-                    <td className="hidden font-mono sm:table-cell">{p.id}</td>
-                    <td>{p.planCode ?? 'None'}</td>
-                    <td className="font-mono tabular-nums">
+                    <td className="hidden font-mono sm:table-cell" data-label="ID">{p.id}</td>
+                    <td data-label="Plan">{p.planCode ?? 'None'}</td>
+                    <td className="font-mono tabular-nums" data-label="Amount">
                       {money(p.amountCents)} {p.currency}
                     </td>
-                    <td>
+                    <td data-label="Status">
                       <Pill tone={p.status === 'paid' ? 'positive' : p.status === 'failed' ? 'danger' : 'default'} dot>
                         {p.status}
                       </Pill>
                     </td>
-                    <td className="hidden font-mono text-[12px] sm:table-cell">
+                    <td className="hidden font-mono text-[12px] sm:table-cell" data-label="Date">
                       {new Date(p.createdAt).toLocaleDateString()}
                     </td>
                   </tr>

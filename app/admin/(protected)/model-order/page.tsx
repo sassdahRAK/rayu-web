@@ -154,7 +154,7 @@ export default function ModelOrderPage() {
         subtitle="Arrange the priority order in which models appear in the CLI picker. The #1 model serves as the CLI default selection. Drag rows or use arrow buttons; changes save immediately."
         actions={
           saving ? (
-            <span className="text-xs font-mono text-sky-400 animate-pulse flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/10 border border-sky-500/20">
+            <span className="text-xs font-mono text-sky-400 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/10 border border-sky-500/20">
               <span>Synchronizing order…</span>
             </span>
           ) : saved ? (

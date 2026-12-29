@@ -1,62 +1,144 @@
 /*
- * Auth frame for /sign-in, /sign-up, /cli-login, /vscode-login and
- * /studio-login. SiteChrome renders the .rs root (tokens) with no nav or
- * footer on these routes, so this module draws the whole page: logo, card,
- * footer line. Tokens only; see DESIGN.md and app/(main)/_site/site.css.
+ * Identity shell for /sign-in, /sign-up, /cli-login, /vscode-login and
+ * /studio-login (agent.md §5). SiteChrome renders the .rs root with no nav or
+ * footer on these routes; this module draws the whole page: a 440px warm-paper
+ * card, the locked-up fox wordmark, and the footer line.
+ *
+ * Tokens are declared on `.page` so the auth screens follow the Blue Aurora
+ * action roles (shared --primary / --primary-text / --on-primary, paper
+ * #f7f7f4, graphite client chip #1b1b17) even if the site shell changes. Dark
+ * mode follows [data-theme="dark"]. Selectors that touch native elements are
+ * scoped with `.page` so they out-rank `.rs button` / `.rs a` from site.css.
  */
 
 .page {
+  color-scheme: light;
+  --a-action: var(--primary, #3b8bff);
+  --a-action-hover: var(--primary-hover, #006eff);
+  --a-on-action: var(--on-primary, #ffffff);
+  --a-tint: var(--primary-tint, rgba(59, 139, 255, 0.1));
+  --a-link: var(--primary-text, #3b8bff);
+  --a-ink: #26251e;
+  --a-ink-strong: #1c1b14;
+  --a-body: #5a5852;
+  --a-muted: #6f6c62;
+  --a-paper: #f7f7f4;
+  --a-raised: #ffffff;
+  --a-hover: rgba(38, 37, 30, 0.05);
+  --a-hairline: #e6e5e0;
+  --a-hairline-strong: #cfcdc4;
+  --a-success: #0f7b4f;
+  --a-success-tint: rgba(15, 123, 79, 0.08);
+  --a-success-line: rgba(15, 123, 79, 0.35);
+  --a-on-success: #ffffff;
+  --a-danger: #cf2d56;
+  --a-danger-tint: rgba(207, 45, 86, 0.07);
+  --a-danger-line: rgba(207, 45, 86, 0.4);
+  --a-focus: var(--primary, #3b8bff);
+  --a-demo: #1b1b17;
+  --a-demo-ink: #eceae3;
+  --a-demo-muted: #a8a498;
+  --a-demo-line: #32302a;
+  --a-shadow: 0 1px 2px rgba(38, 37, 30, 0.04), 0 24px 48px -32px rgba(38, 37, 30, 0.25);
+  --a-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+
   position: relative;
   flex: 1;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 40px 20px 28px;
+  padding: 32px 20px 24px;
   isolation: isolate;
+  background: var(--a-paper);
+  color: var(--a-ink);
+  font-family: var(--rayu-body);
+  font-size: 15px;
+  line-height: 1.5;
 }
 
-/* Faint dot field, same pattern as the home stage areas, fading out at the edges. */
-.page::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: radial-gradient(var(--dot) 1px, transparent 1.2px) 0 0 / 10px 10px;
-  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 42%, #000 30%, transparent 100%);
-  mask-image: radial-gradient(ellipse 70% 60% at 50% 42%, #000 30%, transparent 100%);
-  pointer-events: none;
+:global([data-theme="dark"]) .page {
+  color-scheme: dark;
+  --a-action: var(--ba-accent, #3b8bff);
+  --a-action-hover: var(--ba-primary, #006eff);
+  --a-on-action: #ffffff;
+  --a-tint: rgba(59, 139, 255, 0.16);
+  --a-link: var(--ba-accent, #3b8bff);
+  --a-ink: #eceae3;
+  --a-ink-strong: #f4f3ec;
+  --a-body: #b4b0a5;
+  --a-muted: #8f8b80;
+  --a-paper: #11110e;
+  --a-raised: #1b1b17;
+  --a-hover: rgba(255, 255, 255, 0.06);
+  --a-hairline: #2a2924;
+  --a-hairline-strong: #3a3832;
+  --a-success: #7fd1a8;
+  --a-success-tint: rgba(127, 209, 168, 0.12);
+  --a-success-line: rgba(127, 209, 168, 0.4);
+  --a-on-success: #050b1c;
+  --a-danger: #f47b97;
+  --a-danger-tint: rgba(244, 123, 151, 0.13);
+  --a-danger-line: rgba(244, 123, 151, 0.45);
+  --a-focus: var(--ba-accent, #3b8bff);
+  --a-demo: #1b1b17;
+  --a-demo-ink: #eceae3;
+  --a-demo-muted: #a8a498;
+  --a-demo-line: #32302a;
+  --a-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 24px 48px -28px rgba(0, 0, 0, 0.7);
 }
+
+.page :focus-visible {
+  outline: 2px solid var(--a-focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.page ::selection {
+  background: var(--a-action);
+  color: var(--a-on-action);
+}
+
+/* ------------------------------------------------------------- top lockup */
 
 .top {
   display: flex;
   justify-content: center;
+  width: 100%;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  font-weight: 600;
-  font-size: 17px;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: var(--ink);
-  transition: background-color 0.15s;
+  gap: 9px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  color: var(--a-ink);
+  text-decoration: none;
+  transition: background-color 0.15s var(--a-ease);
 }
 
 .brand:hover {
-  background: var(--hover);
+  background: var(--a-hover);
 }
 
 .logo {
   display: block;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   object-fit: contain;
 }
+
+.wordmark {
+  font-family: var(--rayu-heading);
+  font-size: 20px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--a-ink);
+}
+
+/* ------------------------------------------------------------------- card */
 
 .center {
   flex: 1;
@@ -64,36 +146,78 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 40px 0;
+  padding: 36px 0;
 }
 
 .card {
+  position: relative;
   width: 100%;
-  max-width: 420px;
-  padding: 32px;
-  border-radius: 18px;
-  background: var(--card);
-  border: 1px solid var(--hairline);
-  box-shadow: 0 1px 2px rgba(var(--sh), 0.05), 0 24px 48px -32px rgba(var(--sh), var(--sh-a));
+  max-width: 440px;
+  padding: 36px 36px 32px;
+  border-radius: 20px;
+  background: var(--a-raised);
+  border: 1px solid var(--a-hairline);
+  box-shadow: var(--a-shadow);
+}
+
+/* The one trace tick entering the card — the single action accent on the frame. */
+.card::before {
+  content: "";
+  position: absolute;
+  left: 36px;
+  top: -1px;
+  width: 44px;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--a-action);
 }
 
 .eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-bottom: 14px;
+  font-family: var(--mono, var(--font-mono)), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--a-muted);
+}
+
+.eyebrow::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--a-action);
+  box-shadow: 0 0 0 3px var(--a-tint);
 }
 
 .title {
-  font-size: 26px;
+  margin: 0;
+  font-family: var(--rayu-heading);
   font-weight: 400;
-  line-height: 1.2;
+  font-size: clamp(28px, 4.2vw, 34px);
+  line-height: 1.12;
   letter-spacing: -0.02em;
-  color: var(--ink);
+  color: var(--a-ink);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+/* Khmer title keeps the Khmer display cut and room for vowel/coeng marks. */
+.page .title:lang(km) {
+  font-family: var(--rayu-heading);
+  line-height: 1.4;
+  letter-spacing: 0;
 }
 
 .intro {
-  margin-top: 10px;
-  color: var(--body);
-  font-size: 15px;
-  line-height: 1.55;
+  margin: 10px 0 0;
+  color: var(--a-body);
+  font-size: 14.5px;
+  line-height: 1.6;
 }
 
 .body {
@@ -102,63 +226,126 @@
   gap: 16px;
 }
 
-/* .page > .foot outranks site.css's `.rs footer` (border, padding, margin). */
+/* ----------------------------------------------------------------- footer */
+
+/* `.page > .foot` outranks site.css's `.rs footer` (border, padding, margin). */
 .page > .foot {
-  margin: 0;
+  margin: 0 auto;
   padding: 0;
   border: 0;
   overflow: visible;
-}
-
-.foot {
+  width: 100%;
+  max-width: 440px;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  gap: 6px 16px;
-  color: var(--muted);
-  font-size: 13px;
+  gap: 4px 14px;
+  color: var(--a-muted);
+  font-size: 12.5px;
   letter-spacing: 0;
 }
 
-.foot a {
-  color: var(--body);
+.page .foot a {
+  color: var(--a-body);
   border-radius: 4px;
   text-decoration: underline;
-  text-decoration-color: var(--hairline-strong);
+  text-decoration-color: var(--a-hairline-strong);
   text-underline-offset: 3px;
 }
 
-.foot a:hover {
-  color: var(--ink);
+.page .foot a:hover {
+  color: var(--a-ink);
   text-decoration-color: currentColor;
 }
 
-/* ---------- Actions ---------- */
+/* --------------------------------------------------------------- actions */
 
-.primary {
+.page .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   width: 100%;
-  height: 44px;
-  font-size: 15px;
+  min-height: 48px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--a-action);
+  color: var(--a-on-action);
+  font-family: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: background-color 0.15s var(--a-ease), transform 0.15s var(--a-ease);
 }
 
-.primary:disabled,
-.primary[aria-disabled="true"] {
+.page .primary:hover {
+  background: var(--a-action-hover);
+}
+/* Khmer controls keep room for vowel and coeng marks. */
+.page .primary:lang(km),
+.page .action:lang(km) {
+  line-height: 1.6;
+}
+.page .input:lang(km) {
+  font-family: var(--rayu-body);
+  letter-spacing: 0;
+}
+
+.page .primary:active {
+  transform: translateY(1px);
+}
+
+.page .primary:disabled,
+.page .primary[aria-disabled="true"] {
   cursor: default;
   opacity: 0.6;
   transform: none;
 }
 
-.alt {
-  margin-top: 4px;
-  padding-top: 18px;
-  border-top: 1px solid var(--hairline-soft);
-  color: var(--body);
+/* An anchor that acts as the page's primary CTA (hand-back links). */
+.page .action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--a-action);
+  color: var(--a-on-action);
   font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  transition: background-color 0.15s var(--a-ease), transform 0.15s var(--a-ease);
 }
 
-.alt a,
-.inlineLink {
-  color: var(--primary-text);
+.page .action:hover {
+  background: var(--a-action-hover);
+  color: var(--a-on-action);
+}
+
+.page .action:active {
+  transform: translateY(1px);
+}
+
+.alt {
+  margin: 2px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--a-hairline);
+  color: var(--a-body);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.page .alt a,
+.page .inlineLink {
+  color: var(--a-link);
   font-weight: 500;
   border-radius: 4px;
   text-decoration: underline;
@@ -167,12 +354,19 @@
   transition: text-decoration-color 0.15s;
 }
 
-.alt a:hover,
-.inlineLink:hover {
+.page .alt a:hover,
+.page .inlineLink:hover {
   text-decoration-color: currentColor;
 }
 
-/* ---------- Form field ---------- */
+.errorLine {
+  margin: 0;
+  color: var(--a-danger);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+/* ----------------------------------------------------------- form fields */
 
 .field {
   display: grid;
@@ -182,44 +376,124 @@
 .fieldLabel {
   font-size: 13px;
   font-weight: 500;
-  color: var(--ink);
+  color: var(--a-ink);
   letter-spacing: 0;
 }
 
 .fieldLabel span {
-  color: var(--muted);
+  color: var(--a-muted);
   font-weight: 400;
 }
 
-.input {
+/* Referral counterfoil: a detachable ticket stub with punched side notches. */
+.stub {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px 12px;
+  border: 1px dashed var(--a-hairline-strong);
+  border-radius: 14px;
+  background: var(--a-raised);
+}
+
+.stub::before,
+.stub::after {
+  content: "";
+  position: absolute;
+  top: 31px;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--a-paper);
+  border: 1px solid var(--a-hairline-strong);
+}
+
+.stub::before {
+  left: -7px;
+}
+
+.stub::after {
+  right: -7px;
+}
+
+.stubHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--mono, var(--font-mono)), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--a-muted);
+}
+
+.inputRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.page .input {
   width: 100%;
-  height: 44px;
+  min-height: 44px;
   padding: 0 14px;
   border-radius: 10px;
-  border: 1px solid var(--hairline-strong);
-  background: var(--canvas-soft);
-  color: var(--ink);
-  font: 400 14px/1 var(--mono);
+  border: 1px solid var(--a-hairline-strong);
+  background: var(--a-raised);
+  color: var(--a-ink);
+  font-family: var(--mono, var(--font-mono)), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 13.5px;
   letter-spacing: 0.04em;
   outline: none;
   transition: border-color 0.15s, background-color 0.15s;
 }
 
-.input::placeholder {
-  color: var(--muted);
+.page .inputRow .input {
+  padding-right: 46px;
+}
+
+.page .input::placeholder {
+  color: var(--a-muted);
   letter-spacing: 0;
-  font-family: var(--sans);
+  font-family: inherit;
 }
 
-.input:hover {
-  border-color: var(--muted);
+.page .input:hover {
+  border-color: var(--a-muted);
 }
 
-.input:focus-visible {
-  border-color: var(--primary);
-  background: var(--card);
-  outline: 2px solid var(--primary);
+.page .input:focus-visible {
+  border-color: var(--a-action);
+  background: var(--a-raised);
+  outline: 2px solid var(--a-focus);
   outline-offset: 1px;
+}
+
+.page .input[aria-invalid="true"] {
+  border-color: var(--a-danger);
+}
+
+.page .clear {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--a-muted);
+  cursor: pointer;
+}
+
+.page .clear:hover {
+  background: var(--a-hover);
+  color: var(--a-ink);
 }
 
 .hint {
@@ -227,49 +501,70 @@
   align-items: center;
   gap: 6px;
   min-height: 18px;
-  font-size: 13px;
-  color: var(--muted);
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--a-muted);
   letter-spacing: 0;
 }
 
 .hint.ok {
-  color: var(--primary-text);
+  color: var(--a-success);
 }
 
-/* ---------- Referral note ---------- */
+.hint strong {
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------- referral note */
 
 .note {
+  position: relative;
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: flex-start;
-  padding: 12px 14px;
+  padding: 12px 14px 12px 16px;
+  border: 1px solid var(--a-hairline);
   border-radius: 12px;
-  background: var(--primary-tint);
-  color: var(--ink);
-  font-size: 14px;
-  line-height: 1.5;
+  background: var(--a-raised);
+  color: var(--a-ink);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.note::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 12px;
+  bottom: 12px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--a-action);
 }
 
 .note svg {
   flex: none;
   margin-top: 2px;
-  color: var(--primary-text);
+  color: var(--a-link);
 }
 
 .note strong {
   font-weight: 600;
+  color: var(--a-ink-strong);
 }
 
-/* ---------- Client being paired ---------- */
+/* ---------------------------------------------------------- client chip */
 
 .client {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 12px;
-  border-radius: 12px;
-  border: 1px solid var(--hairline);
-  background: var(--canvas-soft);
+  border-radius: 14px;
+  border: 1px solid var(--a-demo-line);
+  background: var(--a-demo);
+  color: var(--a-demo-ink);
 }
 
 .clientIcon {
@@ -278,81 +573,129 @@
   height: 40px;
   display: grid;
   place-items: center;
-  border-radius: 10px;
-  background: var(--card);
-  border: 1px solid var(--hairline);
-  color: var(--ink);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: var(--a-demo-ink);
 }
 
 .clientName {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--ink);
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+  color: var(--a-demo-ink);
 }
 
 .clientMeta {
   margin-top: 3px;
-  font: 400 12px/1.3 var(--mono);
+  font-family: var(--mono, var(--font-mono)), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  line-height: 1.45;
   letter-spacing: 0;
-  color: var(--muted);
+  color: var(--a-demo-muted);
+  overflow-wrap: anywhere;
 }
 
-/* ---------- Steps ---------- */
+/* ------------------------------------------------------- device steps trace */
 
 .steps {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 2px;
 }
 
-.step {
+.page .step {
+  position: relative;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
-  padding: 7px 0;
-  font-size: 14px;
-  color: var(--muted);
+  padding-bottom: 16px;
+  color: var(--a-muted);
+  font-size: 13.5px;
+  line-height: 24px;
   letter-spacing: 0;
 }
 
+.page .step:last-child {
+  padding-bottom: 0;
+}
+
+/* The 2px trace between nodes. Segment colour follows the NEXT stop, so the
+   active segment is the one arriving at the current step. */
+.page .step::before {
+  content: "";
+  position: absolute;
+  left: 11px;
+  top: 24px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--a-hairline-strong);
+}
+
+.page .step:last-child::before {
+  display: none;
+}
+
+.page .step:has(+ .step[data-state="current"])::before {
+  background: var(--a-action);
+  transform-origin: center top;
+  animation: auth-trace 180ms var(--a-ease) both;
+}
+
+.page .step:has(+ .step[data-state="done"])::before {
+  background: var(--a-ink);
+}
+
 .stepDot {
+  position: relative;
+  z-index: 1;
   flex: none;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  border: 1px solid var(--hairline-strong);
-  font: 500 11px/1 var(--mono);
-  color: var(--muted);
-  background: var(--card);
+  border-radius: 999px;
+  border: 1.5px solid var(--a-hairline-strong);
+  background: var(--a-raised);
+  font-family: var(--mono, var(--font-mono)), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--a-muted);
 }
 
-.step[data-state="current"] {
-  color: var(--ink);
-  font-weight: 500;
+.page .step[data-state="current"] {
+  color: var(--a-ink);
+  font-weight: 600;
 }
 
-.step[data-state="current"] .stepDot {
-  border-color: var(--primary);
-  color: var(--primary-text);
-  background: var(--primary-tint);
+.page .step[data-state="current"] .stepDot {
+  border-color: var(--a-action);
+  background: var(--a-action);
+  color: var(--a-on-action);
+  box-shadow: 0 0 0 3px var(--a-tint);
 }
 
-.step[data-state="done"] {
-  color: var(--body);
+.page .step[data-state="done"] {
+  color: var(--a-body);
 }
 
-.step[data-state="done"] .stepDot {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: var(--on-primary);
+.page .step[data-state="done"] .stepDot {
+  border-color: var(--a-ink);
+  color: var(--a-ink);
 }
 
-/* ---------- Status block ---------- */
+@keyframes auth-trace {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* --------------------------------------------------------- status panels */
 
 .status {
   display: flex;
@@ -360,8 +703,8 @@
   align-items: flex-start;
   padding: 14px;
   border-radius: 12px;
-  border: 1px solid var(--hairline);
-  background: var(--canvas-soft);
+  border: 1px solid var(--a-hairline);
+  background: var(--a-paper);
 }
 
 .statusIcon {
@@ -370,92 +713,82 @@
   height: 28px;
   display: grid;
   place-items: center;
-  border-radius: 50%;
-  color: var(--body);
-  background: var(--card);
-  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  color: var(--a-body);
+  background: var(--a-raised);
+  border: 1px solid var(--a-hairline-strong);
 }
 
 .statusTitle {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
-  letter-spacing: -0.01em;
-  color: var(--ink);
+  letter-spacing: -0.005em;
+  color: var(--a-ink);
   line-height: 1.4;
 }
 
 .statusText {
   margin-top: 4px;
-  color: var(--body);
-  font-size: 14px;
+  color: var(--a-body);
+  font-size: 13.5px;
   line-height: 1.55;
 }
 
-.statusText code {
-  font-size: 12.5px;
+.statusText code,
+.statusDetail code {
+  font-size: 12px;
   padding: 1px 5px;
   border-radius: 5px;
-  background: var(--card);
-  border: 1px solid var(--hairline-soft);
-  color: var(--ink);
+  background: var(--a-raised);
+  border: 1px solid var(--a-hairline);
+  color: var(--a-ink);
 }
 
 .statusDetail {
   margin-top: 8px;
-  font: 400 12px/1.45 var(--mono);
+  font-family: var(--mono, var(--font-mono)), "JetBrains Mono", ui-monospace, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
   letter-spacing: 0;
-  color: var(--muted);
+  color: var(--a-muted);
   overflow-wrap: anywhere;
 }
 
 .status[data-tone="ok"] {
-  border-color: var(--primary-line);
-  background: var(--primary-tint);
+  border-color: var(--a-success-line);
+  background: var(--a-success-tint);
+}
+
+.status[data-tone="ok"] .statusTitle {
+  color: var(--a-success);
 }
 
 .status[data-tone="ok"] .statusIcon {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--on-primary);
+  background: var(--a-success);
+  border-color: var(--a-success);
+  color: var(--a-on-success);
 }
 
-/* Error: #cf2d56 is the system's only error colour. On the dark card it falls
-   below 4.5:1, so dark mode mixes it toward --ink for text (about 5.8:1). */
 .status[data-tone="error"] {
-  --err: #cf2d56;
-  border-color: var(--err);
-  background: var(--card);
-}
-
-:global([data-theme="dark"]) .status[data-tone="error"] {
-  --err: color-mix(in srgb, #cf2d56 60%, var(--ink));
+  border-color: var(--a-danger-line);
+  background: var(--a-danger-tint);
 }
 
 .status[data-tone="error"] .statusTitle {
-  color: var(--err);
+  color: var(--a-danger);
 }
 
 .status[data-tone="error"] .statusIcon {
-  color: var(--err);
-  border-color: var(--err);
-}
-
-.errorLine {
-  color: #cf2d56;
-  font-size: 14px;
-  letter-spacing: 0;
-}
-
-:global([data-theme="dark"]) .errorLine {
-  color: color-mix(in srgb, #cf2d56 60%, var(--ink));
+  color: var(--a-danger);
+  border-color: var(--a-danger-line);
 }
 
 .spinner {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  border: 2px solid var(--hairline-strong);
-  border-top-color: var(--primary);
+  border: 2px solid var(--a-hairline-strong);
+  border-top-color: var(--a-action);
   animation: auth-spin 0.8s linear infinite;
 }
 
@@ -465,9 +798,11 @@
   }
 }
 
+/* --------------------------------------------------------------- mobile */
+
 @media (max-width: 480px) {
   .page {
-    padding: 24px 16px 20px;
+    padding: 20px 16px 18px;
   }
 
   .center {
@@ -475,11 +810,29 @@
   }
 
   .card {
-    padding: 24px 20px;
-    border-radius: 16px;
+    padding: 30px 22px 24px;
+    border-radius: 18px;
+  }
+
+  .card::before {
+    left: 22px;
   }
 
   .title {
-    font-size: 23px;
+    font-size: 27px;
+  }
+
+  .stub::before,
+  .stub::after {
+    top: 33px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .page *::before,
+  .page *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }

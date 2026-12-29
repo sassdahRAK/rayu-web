@@ -122,7 +122,7 @@ export function ModelTable({
   const colCount = showProviderColumn ? 7 : 6
 
   return (
-    <div className="table-scroll border border-white/10 rounded-xl">
+    <div className="table-scroll au-stage au-table-wrap border border-white/10 rounded-xl">
       <table className="w-full text-left border-collapse text-xs">
         <thead className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
           <tr>

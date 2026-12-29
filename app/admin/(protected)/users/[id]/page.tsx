@@ -877,7 +877,7 @@ export default function UserDetailPage() {
         onChange={(id) => setTab(id as TabId)}
       />
 
-      {msg && <p style={{ color: msg.startsWith('Error') ? 'var(--red)' : msg.includes('initiated') ? '#ffbd2e' : 'var(--green)', fontSize: '0.9rem' }}>{msg}</p>}
+      {msg && <p role="status" style={{ color: msg.startsWith('Error') ? 'var(--red)' : msg.includes('initiated') ? 'var(--warn)' : 'var(--green)', fontSize: '0.9rem' }}>{msg}</p>}
       {tab === 'studio' && canStudio && <StudioManagement userId={id} />}
 
       {tab === 'overview' && (
@@ -1052,7 +1052,7 @@ export default function UserDetailPage() {
                           <button
                             type="button"
                             className="btn-ghost text-xs py-1 px-3"
-                            style={{ color: 'var(--red)', borderColor: 'rgba(255,51,102,0.3)' }}
+                            style={{ color: 'var(--red)', borderColor: 'var(--danger-line)' }}
                             onClick={() => {
                               setSubAction({ kind: 'revoke', sub })
                               setSubActionReason('')
@@ -1340,8 +1340,8 @@ export default function UserDetailPage() {
                 <Panel title="Moderation">
                   <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                     <button className="btn-ghost" onClick={() => changeStatus('active')}>Activate</button>
-                    <button className="btn-ghost" style={{ color: '#ffbd2e', borderColor: 'rgba(255,189,46,0.3)' }} onClick={() => changeStatus('suspended')}>Suspend</button>
-                    <button className="btn-ghost" style={{ color: 'var(--red)', borderColor: 'rgba(255,51,102,0.3)' }} onClick={() => changeStatus('banned')}>Ban</button>
+                    <button className="btn-ghost" style={{ color: 'var(--warn)', borderColor: 'var(--warn-line)' }} onClick={() => changeStatus('suspended')}>Suspend</button>
+                    <button className="btn-ghost" style={{ color: 'var(--red)', borderColor: 'var(--danger-line)' }} onClick={() => changeStatus('banned')}>Ban</button>
                   </div>
                 </Panel>
               )}
@@ -1548,7 +1548,7 @@ export default function UserDetailPage() {
       {tab === 'overview' && canDelete && (
         <Panel
           title="Danger zone"
-          style={{ borderColor: 'rgba(255,51,102,0.25)' }}
+          style={{ borderColor: 'var(--danger-line)' }}
         >
           <p
             style={{
@@ -1711,7 +1711,7 @@ export default function UserDetailPage() {
               <button
                 type="button"
                 className="btn-primary text-xs py-1.5 px-4"
-                style={{ background: 'var(--red)', color: '#fff' }}
+                style={{ background: 'var(--red)', color: 'var(--on-danger)' }}
                 disabled={revokeIdBusy}
                 onClick={() => void submitRevokeIdentityVerification()}
               >

@@ -1,5 +1,7 @@
 # rayu-web
 
+> Read first: [agent.md](../../agent.md) — mandatory brand rule for every page.
+
 Next.js + NextAuth. This repo serves Rayu's public website, account dashboard,
 and internal admin console. Rayu Studio is a separate Remix application at
 `studio.rayucode.com`.

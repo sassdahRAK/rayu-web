@@ -80,6 +80,12 @@ describe('public marketing pages skip NextAuth', () => {
   const cacheable = [
     '/',
     '/download',
+    '/product',
+    '/product/cli',
+    '/product/vscode',
+    '/product/desktop',
+    '/product/swarm',
+    '/product/',
     '/plans',
     '/about',
     '/changelog',
@@ -144,6 +150,8 @@ describe('public marketing pages skip NextAuth', () => {
     '/api/auth/session',
     '/docsfoo',
     '/models-archive',
+    '/product/studio',
+    '/products',
   ]
 
   it('still runs the auth wrapper for every path outside the allowlist', async () => {

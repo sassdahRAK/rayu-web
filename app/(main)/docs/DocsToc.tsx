@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AlignLeft } from 'lucide-react'
+import { useRelayLang } from '../components/relayLang'
 import type { Heading } from './docText'
 import s from './docs.module.css'
 
@@ -37,6 +38,8 @@ function railPath(segs: Seg[]): string {
  * green stretch of the rail slides with them, covering exactly those items.
  */
 export default function DocsToc({ items }: { items: Heading[] }) {
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
   const list = useRef<HTMLUListElement>(null)
   const [segs, setSegs] = useState<Seg[]>([])
   const [active, setActive] = useState<number[]>([])
@@ -136,7 +139,10 @@ export default function DocsToc({ items }: { items: Heading[] }) {
 
   return (
     <>
-      <div className={s.tocHead}><AlignLeft size={14} strokeWidth={1.75} aria-hidden="true" />On this page</div>
+      <div className={s.tocHead}>
+        <AlignLeft size={14} strokeWidth={1.75} aria-hidden="true" />
+        {km ? 'នៅលើទំព័រនេះ' : 'On this page'}
+      </div>
       <ul ref={list} className={s.tocList}>
         {segs.length > 0 && (
           <svg className={s.tocRail} width="24" height={height} viewBox={`0 0 24 ${height}`} aria-hidden="true">
@@ -153,7 +159,7 @@ export default function DocsToc({ items }: { items: Heading[] }) {
               aria-current={active.includes(i) ? 'true' : undefined}
               className={`${s.tocLink}${h.depth === 3 ? ` ${s.tocSub}` : ''}`}
             >
-              {h.text}
+              {km && h.textKm ? h.textKm : h.text}
             </a>
           </li>
         ))}

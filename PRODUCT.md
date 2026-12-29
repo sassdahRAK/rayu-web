@@ -2,6 +2,8 @@
 
 <!-- impeccable:product-schema 1 -->
 
+> Read first: [agent.md](../../agent.md) — mandatory brand rule for every page.
+
 ## Platform
 
 web

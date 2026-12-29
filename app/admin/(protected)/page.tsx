@@ -219,7 +219,7 @@ export default function OverviewPage() {
       <div className="space-y-6 pb-12">
         <div className="flex items-center justify-between gap-4 flex-wrap pb-4 border-b border-[var(--border)]">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[rgba(137,94,246,0.15)] to-[rgba(137,94,246,0.02)] border border-[rgba(137,94,246,0.3)] flex items-center justify-center text-[var(--green)] shadow-[0_0_20px_rgba(137,94,246,0.12)] shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-[rgba(137,94,246,0.1)] border border-[rgba(137,94,246,0.3)] flex items-center justify-center text-[var(--green)] shrink-0">
               <LayoutDashboard size={22} />
             </div>
             <div>
@@ -362,7 +362,7 @@ export default function OverviewPage() {
       {/* 1. Header & Live Telemetry Ribbon */}
       <div className="flex items-center justify-between gap-4 flex-wrap pb-4 border-b border-[var(--border)]">
         <div className="flex items-center gap-3.5">
-          <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-[rgba(137,94,246,0.15)] to-[rgba(137,94,246,0.02)] border border-[rgba(137,94,246,0.3)] flex items-center justify-center text-[var(--green)] shadow-[0_0_20px_rgba(137,94,246,0.12)] shrink-0">
+          <div className="w-11 h-11 rounded-xl bg-[rgba(137,94,246,0.1)] border border-[rgba(137,94,246,0.3)] flex items-center justify-center text-[var(--green)] shrink-0">
             <LayoutDashboard size={22} />
           </div>
           <div>
@@ -371,7 +371,7 @@ export default function OverviewPage() {
                 Executive Overview
               </h1>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[rgba(137,94,246,0.1)] text-[var(--green)] border border-[rgba(137,94,246,0.25)] tracking-wider uppercase">
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)] animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)]" />
                 Live Telemetry
               </span>
             </div>
@@ -766,7 +766,7 @@ export default function OverviewPage() {
                           <tr key={u.id} className="hover:bg-white/[0.03] transition-colors group">
                             <td className="py-3 px-4">
                               <div className="flex items-center gap-2.5">
-                                <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[rgba(137,94,246,0.18)] to-white/5 border border-[rgba(137,94,246,0.3)] flex items-center justify-center text-xs font-mono font-bold text-[var(--green)] shrink-0 shadow-sm">
+                                <div className="w-7 h-7 rounded-full bg-[rgba(137,94,246,0.14)] border border-[rgba(137,94,246,0.3)] flex items-center justify-center text-xs font-mono font-bold text-[var(--green)] shrink-0 shadow-sm">
                                   {avatarLetter}
                                 </div>
                                 <div className="min-w-0">
@@ -893,7 +893,7 @@ export default function OverviewPage() {
                       <div className="w-full h-1.5 rounded-full bg-white/5 overflow-hidden">
                         <div
                           style={{ width: `${percent}%` }}
-                          className="h-full bg-gradient-to-r from-[var(--green)] to-[#36c5ff] rounded-full transition-all duration-500"
+                          className="h-full bg-[var(--green)] rounded-full transition-all duration-500"
                         />
                       </div>
                     </div>
@@ -939,7 +939,7 @@ export default function OverviewPage() {
                       <div className="w-full h-1.5 rounded-full bg-white/5 overflow-hidden">
                         <div
                           style={{ width: `${percent}%` }}
-                          className="h-full bg-gradient-to-r from-[var(--green)] to-[#36c5ff] rounded-full transition-all duration-500"
+                          className="h-full bg-[var(--green)] rounded-full transition-all duration-500"
                         />
                       </div>
                     </div>

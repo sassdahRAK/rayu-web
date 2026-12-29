@@ -1,5 +1,7 @@
 # Frontend Swarm Context - Rayu Web
 
+> Read first: [agent.md](../../../../agent.md) — mandatory brand rule for every page.
+
 This file maintains the current frontend status, design tokens, and integration details for the Rayu Web application.
 
 ## 1. Applied Design System (AGENTIX Theme)

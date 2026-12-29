@@ -1,77 +1,52 @@
-import type { Metadata } from 'next'
-import { Space_Grotesk, Inter, JetBrains_Mono, Instrument_Serif } from 'next/font/google'
+import type { Metadata, Viewport } from 'next'
 import InlineScript from './InlineScript'
 import './globals.css'
+import './blue-aurora.css'
 
 /**
- * The site's three type roles:
- *  - display: Space Grotesk — headings and brand moments. Characterful without
- *    being loud; its tight apertures read "engineered" next to Inter.
- *  - sans: Inter — body copy, UI chrome.
- *  - mono: JetBrains Mono — code, terminal snippets, eyebrow labels. Replaces
- *    the system mono stack everywhere `font-mono` / var(--font-mono) is used.
+ * Fonts are self-hosted, not fetched: the canonical brand stylesheet
+ * /brand/brand.css (public/brand/brand.css) registers "Rayu Custom Color",
+ * "Rayu Khmer" and "Kantumruy Pro" from /brand and defines --rayu-heading
+ * (headings and titles) and --rayu-body (body, UI, nav, buttons). app/globals.css
+ * maps --font-sans / --font-display / --font-brand onto those roles. The
+ * build therefore makes no request to a font CDN, and the browser only ever
+ * talks to this origin (CSP `font-src 'self' data:`).
  *
- * All three only set CSS variables here; globals.css and tailwind.config.js
- * decide where each role applies, so every page inherits the system at once.
+ * Pre-paint preferences: theme (`rayu-theme`: light | dark, else the OS
+ * setting) and the shared chrome language (`rayu-lang`: en | km, default en).
+ * Both land on <html> as data attributes before first paint so the page never
+ * flashes the wrong theme or the wrong chrome labels. The theme listener stays
+ * attached so System follows live OS changes and other tabs on every route.
+ *
+ * `data-lang` does NOT change `<html lang>`: page content stays English until
+ * a Khmer edition is published (see the honest note beside the language
+ * switch). Khmer chrome labels carry their own `lang="km"`.
  */
-const display = Space_Grotesk({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-display',
-  display: 'swap',
-})
-
-const sans = Inter({
-  subsets: ['latin'],
-  variable: '--font-sans',
-  display: 'swap',
-})
-
-const mono = JetBrains_Mono({
-  subsets: ['latin'],
-  variable: '--font-mono',
-  display: 'swap',
-})
-
-// Home page only: the one italic word in each headline (see DESIGN.md).
-const serif = Instrument_Serif({
-  subsets: ['latin'],
-  weight: '400',
-  style: 'italic',
-  variable: '--font-serif',
-  display: 'swap',
-})
-
-// Runs before first paint so the home page never flashes the wrong theme:
-// saved choice first, then the OS setting. Only the home page reads it today.
-//
-// WHY NOT `next/script`: this must EXECUTE during HTML parse, before hydration
-// and before the first paint. `next/script` with `strategy="beforeInteractive"`
-// is NOT that — measured on the served HTML, it emits nothing inline in <head>;
-// it queues the body into the client loader
-// (`(self.__next_s=self.__next_s||[]).push([0,{"children":"..."}])`) near the
-// end of <body> and runs it after the document loads. With a stored `dark`
-// preference that rendered the page light through parse, DOMContentLoaded and
-// two animation frames, then flipped to dark at `load` — the exact flash this
-// script exists to prevent. The docs agree, and route the theme case to
-// `useServerInsertedHTML` instead: the script is server-inlined before
-// `</head>` and React never sees a <script> in its own tree, so there is no
-// "Encountered a script tag while rendering React component" warning either.
-// See `app/InlineScript.tsx` for the mechanism.
-const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("rayu-theme");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}})()`
+const PREFS_SCRIPT = `(function(){var d=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)"),k="rayu-theme";function read(){try{return localStorage.getItem(k)}catch(e){return null}}function theme(){var t=read();if(t!=="light"&&t!=="dark")t=m.matches?"dark":"light";d.dataset.theme=t}theme();try{d.dataset.lang=localStorage.getItem("rayu-lang")==="km"?"km":"en"}catch(e){d.dataset.lang="en"}m.addEventListener("change",theme);addEventListener("storage",function(e){if(!e.key||e.key===k)theme()})})()`
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://rayucode.com'),
   title: {
-    default: 'RayuCode - Native AI Coding Agent for CLI, Desktop & VS Code',
-    template: '%s | RayuCode',
+    default: 'Rayu Code — One request. One orchestrator. A team of agents.',
+    template: '%s | Rayu Code',
   },
   description:
-    'RayuCode is a high-performance AI coding agent for your terminal, desktop app, and VS Code. Assign models per job, run subagent swarms, and connect MCP servers on one credit balance.',
+    'Rayu Code is the coding agent for your terminal and VS Code. It plans the work, splits only what divides cleanly, and returns the changes for you to review and approve.',
+  applicationName: 'Rayu Code',
   icons: {
-    icon: [{ url: '/icon.png', type: 'image/png' }],
+    icon: [
+      { url: '/brand/Fox.svg', type: 'image/svg+xml' },
+      { url: '/icon.png', type: 'image/png' },
+    ],
     apple: [{ url: '/apple-touch-icon.png', type: 'image/png' }],
   },
+}
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#F4F8FF' },
+    { media: '(prefers-color-scheme: dark)', color: '#050B1C' },
+  ],
 }
 
 export default function WebLayout({
@@ -79,15 +54,14 @@ export default function WebLayout({
 }: {
   children: React.ReactNode
 }) {
-  // The home page has light and dark themes keyed on <html data-theme>; the
-  // rest of the site is still dark-only and ignores the attribute.
   return (
-    <html lang="en" data-theme="light" suppressHydrationWarning>
+    <html lang="en" data-theme="light" data-lang="en" suppressHydrationWarning>
       <head>
-        <InlineScript html={THEME_SCRIPT} />
+        <link rel="stylesheet" href="/brand/brand.css" />
+        <InlineScript html={PREFS_SCRIPT} />
       </head>
       {/* Grammarly can add body attributes before React hydrates. */}
-      <body suppressHydrationWarning className={`${display.variable} ${sans.variable} ${mono.variable} ${serif.variable}`}>{children}</body>
+      <body suppressHydrationWarning>{children}</body>
     </html>
   )
 }

@@ -2,14 +2,15 @@
 
 import { useEffect, useState } from 'react'
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
+import { useRelayLang } from '../components/relayLang'
 import s from './docs.module.css'
 
 type Mode = 'light' | 'dark' | 'system'
 
-const MODES: { mode: Mode; label: string; icon: LucideIcon }[] = [
-  { mode: 'light', label: 'Light', icon: Sun },
-  { mode: 'dark', label: 'Dark', icon: Moon },
-  { mode: 'system', label: 'System', icon: Monitor },
+const MODES: { mode: Mode; label: string; labelKm: string; icon: LucideIcon }[] = [
+  { mode: 'light', label: 'Light', labelKm: 'ភ្លឺ', icon: Sun },
+  { mode: 'dark', label: 'Dark', labelKm: 'ងងឹត', icon: Moon },
+  { mode: 'system', label: 'System', labelKm: 'តាមប្រព័ន្ធ', icon: Monitor },
 ]
 
 const KEY = 'rayu-theme'
@@ -39,6 +40,8 @@ function apply(mode: Mode) {
  * attribute decides whether the UI agrees with reality.
  */
 export default function ThemeSwitch() {
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
   const [mode, setMode] = useState<Mode>('system')
 
   useEffect(() => {
@@ -79,22 +82,31 @@ export default function ThemeSwitch() {
   }
 
   return (
-    <div className={s.theme} role="radiogroup" aria-label="Theme" data-mode={mode}>
+    <div
+      className={s.theme}
+      role="radiogroup"
+      aria-label={km ? 'ពណ៌' : 'Theme'}
+      data-mode={mode}
+      lang={km ? 'km' : undefined}
+    >
       <span className={s.themeThumb} aria-hidden="true" />
-      {MODES.map(({ mode: m, label, icon: Icon }) => (
+      {MODES.map(({ mode: m, label, labelKm, icon: Icon }) => {
+        const text = km ? labelKm : label
+        return (
         <button
           key={m}
           type="button"
           role="radio"
           aria-checked={mode === m}
-          aria-label={label}
-          title={label}
+          aria-label={text}
+          title={text}
           className={s.themeBtn}
           onClick={() => choose(m)}
         >
           <Icon size={14} strokeWidth={1.75} aria-hidden="true" />
         </button>
-      ))}
+        )
+      })}
     </div>
   )
 }

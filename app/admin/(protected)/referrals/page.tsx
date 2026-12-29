@@ -325,7 +325,7 @@ export default function AdminReferralsPage() {
         </div>
 
         {settings && settings.plans.length > 0 ? (
-          <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+          <div className="table-scroll au-table-wrap au-paper border border-white/10 rounded-xl overflow-hidden">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
@@ -404,7 +404,7 @@ export default function AdminReferralsPage() {
           <EmptyState>No referral activity recorded yet.</EmptyState>
         ) : (
           !listError && (
-            <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+            <div className="table-scroll au-table-wrap au-paper border border-white/10 rounded-xl overflow-hidden">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">

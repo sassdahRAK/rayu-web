@@ -1,535 +1,1621 @@
 /*
- * Docs and changelog: read surfaces (DESIGN.md). Colours come from the .rs
- * tokens in app/(main)/_site/site.css so light and dark both work. Selectors
- * that compete with `.rs a`, `.rs h2` etc. use two classes so they win
- * regardless of stylesheet order.
+ * Docs, changelog, lessons and docs error/404 states.
+ *
+ * Reading surfaces use the shared `.rs` tokens (site.css), now Blue Aurora in
+ * both themes; the lesson demo stage stays on the dark Blue Aurora inset well.
+ * Local action/trace/stage roles are defined once on the docs scopes below so
+ * filled blue actions pair #3B8BFF with white text (#FFFFFF, hover #006EFF),
+ * with deeper #006EFF links on light.
  */
 
-/* ---------- Docs app shell (full screen, no site nav) ---------- */
-/* `--glass-top` was the console's sticky-header token; docs lives under `.rs`,
-   which only defines `--glass`/`--glass-strong`, so alias it here. The header is
-   now the console's floating pill, which reads `--glass` directly and only needs
-   the strong variant once scrolled. */
+.app,
+.single,
+.notFound {
+  --action: #3b8bff;
+  --on-action: #ffffff;
+  --action-text: #006eff;
+  --action-tint: rgba(0, 110, 255, 0.08);
+  --action-line: rgba(0, 110, 255, 0.38);
+  --focus: #006eff;
+  --trace: #3b8bff;
+  --trace-stage: #3b8bff;
+  --stage: #050b1c;
+  --stage-card: #0b1433;
+  --stage-ink: #ffffff;
+  --stage-body: #b9cff0;
+  --stage-muted: #8fa8d8;
+  --stage-line: rgba(185, 207, 240, 0.14);
+  --display: var(--rayu-heading);
+  --khmer: 'Kantumruy Pro', var(--font-sans), sans-serif;
+  /* SiteNav is an in-flow sticky 72px bar (64px <=760px), so the docs shell
+     starts below it without an extra fixed-pill offset. */
+  --docs-header-h: 72px;
+  /* Sticky controls and anchor targets clear both the sticky header and the
+     theme row pinned beneath it (44px at 761px+, hidden on phones). */
+  --docs-sticky-top: calc(var(--docs-header-h) + var(--hc-theme-row-h, 44px));
+  /* Desktop keeps search + collapse in the sidebar head, so no sticky docs
+     toolbar sits above the article; <=960px re-declares this per breakpoint. */
+  --docs-tools-h: 0px;
+  --docs-pill-offset: 0px;
+  /* Wide stage band: the flow stage spans the full band while prose keeps a
+     672px measure beside the 208px "On this page" rail. */
+  --docs-content-max: 1120px;
+  --docs-home-max: 1200px;
+}
+
+:global([data-theme="dark"]) .app,
+:global([data-theme="dark"]) .single,
+:global([data-theme="dark"]) .notFound {
+  --action: #3b8bff;
+  --on-action: #ffffff;
+  --action-text: #3b8bff;
+  --action-tint: rgba(59, 139, 255, 0.14);
+  --action-line: rgba(59, 139, 255, 0.45);
+  --focus: #3b8bff;
+  --trace: #3b8bff;
+}
+
+/* ---------- Focus and skip links ---------- */
+:global(.rs) .app :focus-visible,
+:global(.rs) .single :focus-visible,
+:global(.rs) .notFound :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+:global(.rs) .stage :focus-visible {
+  outline-color: var(--trace-stage);
+  outline-offset: 2px;
+}
+
+.skipLink {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  z-index: 70;
+  transform: translate(-50%, -180%);
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--ink);
+  color: var(--canvas);
+  font: 500 13.5px/1 var(--sans);
+  transition: transform 0.15s var(--ease);
+}
+.skipLink:focus-visible {
+  transform: translate(-50%, 0);
+  color: var(--canvas);
+}
+.homeSkip {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.homeSkip:focus-visible {
+  position: static;
+  width: auto;
+  height: 36px;
+  margin: 0 0 14px;
+  padding: 0 12px;
+  clip: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--hairline);
+  border-radius: 9px;
+  background: var(--card);
+  color: var(--ink);
+  font: 500 13px/1 var(--sans);
+}
+
+/* ---------- Docs shell ---------- */
 .app {
-  --glass-top: var(--glass-strong);
-  display: grid; grid-template-columns: var(--docs-rail) minmax(0, 1fr); min-height: 100vh;
-
-  /* The two columns, single-sourced: the rail width is shared by `.app`'s grid,
-     the sidebar's border and the pill's first column, so they cannot drift. */
-  --docs-rail: 264px;
-
-  /* The floating pill's geometry, single-sourced. Every offset below (sidebar
-     top + height, body clearance) is derived from these, so a taller bar is one
-     edit here rather than three numbers drifting apart.
-
-       12 (pill top) + 56 (.rs .hnav height) + 2 (its 1px borders, top+bottom)
-         + 14 (gutter)                                            = 84 -> offset */
-  --docs-pill-top: 12px;
-  --docs-pill-inset: 12px;
-  --docs-pill-bar: 56px;
-  --docs-pill-line: 1px;
-  --docs-pill-gutter: 14px;
-  /* Same length as the marketing bar (`.rs .hnav-shell`): min(1040px, 100% - 24px).
-     Single-sourced here like the rest of the group so the two bars cannot drift. */
-  --docs-pill-max: 1040px;
-  --docs-pill-offset: calc(var(--docs-pill-top) + var(--docs-pill-bar) + 2 * var(--docs-pill-line) + var(--docs-pill-gutter));
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  min-height: calc(100vh - var(--docs-sticky-top));
+  background: var(--canvas);
+  color: var(--ink);
 }
 
-/* Sidebar: grouped pages and footer. Starts BELOW the pill (never behind it)
-   and runs to the viewport floor, so its own footer stays on screen. The brand
-   row that used to top it now lives in the pill (`.brandCell`), which also
-   gives the nav 64px more room. */
 .sidebar {
-  position: sticky; top: var(--docs-pill-offset); height: calc(100vh - var(--docs-pill-offset));
-  display: flex; flex-direction: column;
+  position: sticky;
+  top: var(--docs-sticky-top);
+  align-self: start;
+  height: calc(100vh - var(--docs-sticky-top));
+  min-width: 0;
+  box-sizing: border-box;
+  margin-top: 0;
+  display: flex;
+  flex-direction: column;
   border-right: 1px solid var(--hairline);
-  background: var(--canvas-soft);
+  background: var(--canvas);
 }
-/* The logo, hosted in the pill's first column. This is the site brand link, so
-   it is deliberately NOT scoped under `.sidebar` any more. */
-/* The brand lockup, matched to the dashboard's `.rs .mark` line for line: 28px
-   logo, 8px gap, 16px/600 wordmark, `line-height: 1`, no box decoration. It used
-   to be 24px/10px/14.5px/1.2 with `4px 6px` padding, `-6px` margins and a
-   `border-radius: 10px` hover pill, so the same logo read a size smaller and a
-   step tighter one page away from the dashboard.
 
-   The padding/margins are gone rather than kept-but-zeroed because they existed
-   ONLY to give the hover background a bed. The dashboard's mark has no hover
-   state, and the user asked for the two to read the same, so the hover pill goes
-   with them — the lockup is now a plain inline flex with no feedback on hover,
-   exactly like the dashboard. (Deliberate, not an oversight.) */
-.brand { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
-.brand img { flex: none; width: 28px; height: 28px; object-fit: contain; }
-/* ONE line, so still no column direction needed: `.brand` centres its children,
-   which centres this text against the 28px logo. `nowrap` is load-bearing — see
-   the `.brandCell` padding note; the lockup fits by less than a pixel of slack at
-   the cell's documented width, and a wrap here would put two lines in a 58px bar
-   instead of overflowing by a hair. */
-.brandText { min-width: 0; font-size: 16px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; color: var(--ink); white-space: nowrap; }
+.sideHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 10px 0;
+}
+.sideToggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.sideToggle:hover {
+  background: var(--hover);
+  border-color: var(--hairline);
+  color: var(--ink);
+}
+.sideToggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.sideContent {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sideContent[hidden] { display: none; }
 
 .sideNav {
-  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 10px 16px;
-  scrollbar-width: none; scroll-behavior: smooth;
-  /* The mask hides the first 14px, so padding has to clear it: 20px puts the first
-     link's top edge at 6px visible, which reads right under the pill's 14px
-     gutter (see --docs-pill-gutter) without a stray ghost line. */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
+  overscroll-behavior: contain;
+  padding: 8px 12px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hairline-strong) transparent;
 }
-.sideNav::-webkit-scrollbar { display: none; }
-.navGroup { margin-top: 16px; }
-.navGroup:first-child { margin-top: 0; }
-.groupLabel { padding: 0 10px 6px; font: 600 10px/1 var(--mono); text-transform: uppercase; letter-spacing: .14em; color: var(--muted); }
-.navList { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
-.sidebar .navLink, .mobileSheet .navLink {
-  position: relative; display: flex; align-items: center; gap: 10px;
-  min-height: 36px; padding: 0 10px; border-radius: 10px;
-  font-size: 13.5px; line-height: 1.3; letter-spacing: -0.005em; color: var(--body);
-  transition: background-color .15s, color .15s;
-}
-.sidebar .navLink span, .mobileSheet .navLink span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sidebar .navLink svg, .mobileSheet .navLink svg { flex: none; color: var(--muted); transition: color .15s; }
-.sidebar .navLink:hover, .mobileSheet .navLink:hover { background: var(--hover); color: var(--ink); }
-.sidebar .navLink:hover svg, .mobileSheet .navLink:hover svg { color: var(--ink); }
-.sidebar .navLink[aria-current="page"], .mobileSheet .navLink[aria-current="page"] {
-  background: var(--primary-tint); color: var(--primary-text); font-weight: 500;
-  box-shadow: none;
-}
-.sidebar .navLink[aria-current="page"]::before, .mobileSheet .navLink[aria-current="page"]::before {
-  content: ''; position: absolute; left: 0; top: 50%; width: 2px; height: 16px;
-  transform: translateY(-50%); border-radius: 999px; background: var(--primary);
-}
-.sidebar .navLink[aria-current="page"] svg, .mobileSheet .navLink[aria-current="page"] svg { color: var(--primary-text); }
 
-.sideFoot { padding: 10px; border-top: 1px solid var(--hairline); display: grid; gap: 10px; }
+.navGroup { margin-top: 18px; min-width: 0; }
+.groupLabel {
+  padding: 0 10px 7px;
+  font: 600 10.5px/1 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.navList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; }
+.navList > li { min-width: 0; }
+
+.sidebar .navLink,
+.mobileSheet .navLink {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  line-height: 1.3;
+  letter-spacing: -0.004em;
+  color: var(--body);
+  transition: background-color 0.15s, color 0.15s;
+}
+.sidebar .navLink span,
+.mobileSheet .navLink span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sidebar .navLink svg,
+.mobileSheet .navLink svg { flex: none; color: var(--muted); transition: color 0.15s; }
+.sidebar .navLink:hover,
+.mobileSheet .navLink:hover { background: var(--hover); color: var(--ink); }
+.sidebar .navLink:hover svg,
+.mobileSheet .navLink:hover svg { color: var(--ink); }
+.sidebar .navLink[aria-current="page"],
+.mobileSheet .navLink[aria-current="page"] {
+  background: var(--action-tint);
+  color: var(--action-text);
+  font-weight: 500;
+}
+.sidebar .navLink[aria-current="page"]::before,
+.mobileSheet .navLink[aria-current="page"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 2px;
+  height: 16px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: var(--action);
+}
+.sidebar .navLink[aria-current="page"] svg,
+.mobileSheet .navLink[aria-current="page"] svg { color: var(--action-text); }
+
+.sideFoot {
+  padding: 12px;
+  border-top: 1px solid var(--hairline);
+  display: grid;
+  gap: 10px;
+}
 .sideCta { width: 100%; }
-.sideRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; font: 600 10px/1 var(--mono); text-transform: uppercase; letter-spacing: .14em; color: var(--muted); }
-.sideLinks { display: flex; justify-content: space-between; font-size: 12.5px; }
-/* The marketing nav, re-hosted in the sidebar footer for the widths where the pill
-   cannot hold it (<=1240). Hidden above that, where the pill carries it instead, so
-   the same four links are never shown twice. */
-.sideSiteLinks { display: none; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; }
-.sideSiteLinks a { color: var(--muted); }
-.sideSiteLinks a:hover { color: var(--ink); }
-.sideSiteLinks a[aria-current="page"] { color: var(--ink); }
 
-/* Light / Dark / System segmented switch; the thumb slides under the chosen mode. */
-.theme { position: relative; flex: none; display: grid; grid-template-columns: repeat(3, 28px); height: 28px; padding: 2px; border-radius: 10px; border: 1px solid var(--hairline); background: var(--canvas); }
-.themeThumb { position: absolute; top: 2px; left: 2px; width: 28px; height: 22px; border-radius: 8px; background: var(--card); box-shadow: 0 1px 2px rgba(var(--sh), .14), 0 0 0 1px var(--hairline); transition: transform .25s var(--ease); }
-.theme[data-mode="dark"] .themeThumb { transform: translateX(28px); }
-.theme[data-mode="system"] .themeThumb { transform: translateX(56px); }
-.theme .themeBtn { position: relative; display: grid; place-items: center; height: 22px; border-radius: 8px; color: var(--muted); cursor: pointer; transition: color .15s; }
-.theme .themeBtn:hover, .theme .themeBtn[aria-checked="true"] { color: var(--primary-text); }
-.theme .themeBtn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
-.sideLinks a { color: var(--muted); }
-.sideLinks a:hover { color: var(--ink); }
+/* Theme switch (Light / Dark / System) */
+.theme {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 32px);
+  height: 32px;
+  padding: 2px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--canvas-soft);
+}
+.themeThumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 32px;
+  height: 26px;
+  border-radius: 7px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgba(var(--sh), 0.14);
+  transition: transform 0.25s var(--ease);
+}
+.theme[data-mode="dark"] .themeThumb { transform: translateX(32px); }
+.theme[data-mode="system"] .themeThumb { transform: translateX(64px); }
+.theme .themeBtn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.theme .themeBtn:hover,
+.theme .themeBtn[aria-checked="true"] { color: var(--action-text); }
+.theme .themeBtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 
-/* Search trigger: the console's 36px control geometry, glassed, in the top bar */
-.app .searchBtn {
-  display: flex; align-items: center; gap: 10px; width: 100%; height: 36px; padding: 0 8px 0 12px;
-  border-radius: 10px; border: 1px solid var(--glass-line);
-  background: var(--glass); -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
-  box-shadow: 0 1px 0 var(--glass-hi) inset, 0 10px 30px -16px rgba(var(--sh), var(--sh-a)), 0 1px 2px rgba(var(--sh), .05);
-  font-size: 13.5px; color: var(--muted); text-align: left; cursor: pointer;
-  transition: border-color .2s var(--ease), color .2s var(--ease), box-shadow .2s var(--ease), background-color .2s var(--ease);
+/* ---------- Buttons ---------- */
+.app .btnPrimary,
+.app .btnSecondary,
+.single .btnPrimary,
+.single .btnSecondary,
+.notFound .btnPrimary,
+.notFound .btnSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  font: 500 14px/1 var(--sans);
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
 }
-.app .searchBtn:hover {
-  color: var(--body); background: var(--glass-strong);
-  border-color: color-mix(in srgb, var(--primary) 35%, var(--glass-line));
-  box-shadow: 0 1px 0 var(--glass-hi) inset, 0 0 0 4px var(--primary-tint), 0 14px 34px -16px rgba(var(--sh), var(--sh-a));
+.app .btnPrimary,
+.single .btnPrimary,
+.notFound .btnPrimary {
+  background: var(--action);
+  color: var(--on-action);
 }
-.app .searchBtn:focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--canvas), 0 0 0 4px var(--primary); }
-.searchBtn svg { flex: none; color: var(--faint); transition: color .2s; }
-.searchBtn:hover svg { color: var(--primary-text); }
-.searchBtn span { flex: 1; }
-.searchBtn kbd, .searchField kbd, .searchFoot kbd {
-  font: 500 11px/1 var(--mono); color: var(--muted); padding: 4px 6px; border-radius: 5px;
-  border: 1px solid var(--hairline); background: var(--canvas-soft);
+.app .btnPrimary:hover,
+.single .btnPrimary:hover,
+.notFound .btnPrimary:hover {
+  background: #006eff;
+  color: #ffffff;
 }
-.app .searchBtn kbd { padding: 4px 7px; border-radius: 7px; background: var(--card); }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .app .searchBtn { background: var(--card); }
+.app .btnSecondary,
+.single .btnSecondary,
+.notFound .btnSecondary {
+  background: var(--card);
+  color: var(--ink);
+  border-color: var(--hairline);
 }
+.app .btnSecondary:hover,
+.single .btnSecondary:hover,
+.notFound .btnSecondary:hover { border-color: var(--hairline-strong); }
 
-/* Search dialog: a frosted command palette. Rows are compact, each carries
-   its page's own icon, and the selection is a quiet tint, not a slab. */
-.searchOverlay {
-  position: fixed; inset: 0; z-index: 1000; isolation: isolate; display: grid; justify-items: center; align-items: start;
-  padding: 11vh 16px 16px; background: rgba(var(--sh), .22);
-  -webkit-backdrop-filter: blur(6px) saturate(120%); backdrop-filter: blur(6px) saturate(120%);
-  animation: searchFade .16s var(--ease);
-}
-.searchPanel {
-  width: min(620px, 100%); max-height: min(560px, 76vh); display: flex; flex-direction: column; overflow: hidden;
-  border-radius: 18px; border: 1px solid var(--glass-line);
-  background: var(--glass-strong); -webkit-backdrop-filter: saturate(180%) blur(28px); backdrop-filter: saturate(180%) blur(28px);
-  box-shadow: 0 1px 0 var(--glass-hi) inset, 0 40px 100px -30px rgba(var(--sh), calc(var(--sh-a) + .1)), 0 0 0 1px rgba(var(--sh), .04);
-  animation: searchIn .22s var(--ease);
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .searchPanel { background: var(--card); } }
-@keyframes searchFade { from { opacity: 0; } }
-@keyframes searchIn { from { opacity: 0; transform: translateY(-6px) scale(.985); } }
-
-.searchField { flex: none; display: flex; align-items: center; gap: 12px; padding: 0 12px 0 18px; height: 58px; border-bottom: 1px solid var(--hairline-soft); color: var(--faint); }
-.searchField input { flex: 1; height: 100%; border: 0; outline: 0; box-shadow: none; background: none; font: 400 16px/1 var(--sans); letter-spacing: -0.01em; color: var(--ink); caret-color: var(--primary); }
-.searchField input::placeholder { color: var(--faint); }
-.searchField input:focus-visible { outline: 0; }
-.searchField:focus-within > svg { color: var(--primary-text); }
-.searchPanel .searchEsc {
-  font: 500 11px/1 var(--mono); color: var(--muted); height: 24px; padding: 0 8px; border-radius: 7px;
-  border: 1px solid var(--hairline); background: var(--card); cursor: pointer;
-}
-.searchPanel .searchEsc:hover { color: var(--ink); border-color: var(--hairline-strong); }
-
-.searchResults { list-style: none; margin: 0; padding: 6px 8px 8px; overflow-y: auto; flex: 1; overscroll-behavior: contain; scrollbar-width: thin; }
-.searchGroup { padding: 12px 10px 6px; font-size: 12px; font-weight: 500; color: var(--faint); }
-.searchPanel .searchItem {
-  position: relative; width: 100%; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 7px 10px; border-radius: 10px;
-  text-align: left; color: var(--body); cursor: pointer; transition: background-color .12s;
-}
-.searchPanel .searchItem[aria-selected="true"] { background: var(--hover); }
-.searchIcon {
-  position: relative; flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px;
-  border: 1px solid var(--hairline); background: var(--card); color: var(--muted);
-  transition: color .12s, border-color .12s, background-color .12s;
-}
-.searchItem[aria-selected="true"] .searchIcon { color: var(--primary-text); background: var(--primary-tint); border-color: color-mix(in srgb, var(--primary) 30%, transparent); }
-.searchHash {
-  position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%;
-  background: var(--card); border: 1px solid var(--hairline); color: var(--muted);
-}
-.searchText { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 1px; }
-.searchCrumb { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); white-space: nowrap; }
-.searchCrumb svg { color: var(--faint); }
-.searchTitle { font-size: 14px; font-weight: 500; letter-spacing: -0.005em; color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.searchSnippet { flex-basis: 100%; font-size: 12.5px; line-height: 1.45; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.searchItem mark { background: none; color: var(--primary-text); font-weight: 600; }
-.searchEnter { flex: none; color: var(--faint); opacity: 0; transform: translateX(-3px); transition: opacity .12s, transform .12s var(--ease); }
-.searchItem[aria-selected="true"] .searchEnter { opacity: 1; transform: none; }
-.searchEmpty { display: grid; justify-items: center; gap: 6px; padding: 36px 16px 40px; text-align: center; font-size: 13.5px; color: var(--muted); }
-.searchEmpty svg { color: var(--faint); margin-bottom: 4px; }
-.searchEmpty b { font-size: 14.5px; font-weight: 500; color: var(--ink); }
-.searchEmpty code { font: 400 12.5px var(--mono); color: var(--ink); }
-.searchFoot { flex: none; display: flex; align-items: center; gap: 16px; height: 40px; padding: 0 16px; border-top: 1px solid var(--hairline-soft); font-size: 12px; color: var(--muted); }
-.searchFoot > span { display: inline-flex; align-items: center; gap: 6px; }
-.searchFoot kbd { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 4px; margin: 0; border-radius: 6px; }
-.searchFoot kbd + kbd { margin-left: -2px; }
-.searchFoot .searchBrand { margin-left: auto; color: var(--faint); }
-
-/* Main column. The pill is fixed (it leaves flow), so this column owes its own
-   clearance: exactly the pill offset, applied once here rather than as extra
-   padding on `.columns`, which is also used by nothing else. */
+/* ---------- Article columns ---------- */
 .body { min-width: 0; padding-top: var(--docs-pill-offset); }
-/* The console's floating glass pill, matched on: fixed at 12px, 16px radius,
-   `--glass` fill, 1px `--glass-line` edge, the same inset highlight and ambient
-   drop shadow, 56px bar. `.scrolled` (set by DocsPill) swaps in `--glass-strong`
-   exactly like `.hnav-shell.scrolled`.
 
-   LENGTH: capped at `--docs-pill-max` (1040px), the same length as the marketing
-   bar, so the two pills are the same size on every page. Below 1064px of viewport
-   `calc(100% - 24px)` is the smaller term, so narrow screens keep the original
-   edge-to-edge 12px-inset behaviour automatically.
-
-   CENTRED, matching `.rs .hnav-shell` (marketing) and the dashboard bar exactly:
-   same `left: 50%` / `translateX(-50%)` centring, same `min(1040px, 100% - 24px)`
-   length. The three bars are one object seen from three pages, so they are not
-   anchored differently.
-
-   This replaced a LEFT-anchored variant. That version pinned the pill to the 12px
-   inset so its brand cell could sit over the 264px sidebar rail and its divider
-   could continue the sidebar's hairline upward; centred, the pill's left edge is
-   `(page - 1040) / 2` — 120px at 1280 and 280px at 1600 — which is already PAST
-   the rail at the wider size, so no brand-cell width can land the divider on it.
-   The rail relationship is unreachable by construction, so the divider is now a
-   plain separator rather than a continuation of the sidebar border.
-
-   The brand cell is IN FLOW here (see `.brandCell`) and the search is put back on
-   the article's x by `.pillTrack`'s left padding, which is a CONSTANT in each
-   breakpoint range. That is worth spelling out, because the two centrings are
-   different: the article's x is `304 + (page - 1348) / 2`, so it moves at half the
-   rate of the pill's left edge. Working the difference out per range gives the
-   three constants below, which is why this needs no measurement at runtime. */
-.topbar {
-  position: fixed; top: var(--docs-pill-top); left: 50%; right: auto; transform: translateX(-50%);
-  width: min(var(--docs-pill-max), calc(100% - 2 * var(--docs-pill-inset))); z-index: 40;
-  height: calc(var(--docs-pill-bar) + 2 * var(--docs-pill-line));
-  display: flex; align-items: center; padding: 0;
-  border-radius: 16px;
-  background: var(--glass);
-  -webkit-backdrop-filter: saturate(180%) blur(18px); backdrop-filter: saturate(180%) blur(18px);
-  border: 1px solid var(--glass-line);
-  box-shadow: 0 1px 0 var(--glass-hi) inset, 0 12px 32px -18px rgba(var(--sh), var(--sh-a));
-  transition: background-color .25s var(--ease), box-shadow .25s var(--ease);
+/* Stage band: tools, page title and the flow stage share one left edge and the
+   widest column; the two-column prose grid sits directly below it. */
+.main { display: block; }
+.pageBand {
+  max-width: calc(var(--docs-content-max) + 64px);
+  margin: 0 auto;
+  padding: 14px 32px 0;
 }
-.topbar.scrolled { background: var(--glass-strong); }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .topbar, .topbar.scrolled { background: var(--card); }
+.pageBandHome {
+  max-width: calc(var(--docs-home-max) + 64px);
 }
-@media (prefers-reduced-transparency: reduce) {
-  .topbar, .topbar.scrolled { background: var(--card); -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* ChapterFlows renders the flow picker's section straight into the band, so
+   the band's own flow spacing and anchor offset land on that section. */
+.pageBand > :global([data-flow-picker]) {
+  min-width: 0;
+  margin: 0 0 40px;
+  scroll-margin-top: calc(var(--docs-sticky-top) + var(--docs-tools-h) + 14px);
 }
-/* Column 1: the brand. Its 16px padding matches what `.sideTop` had, so the logo
-   sits on the x it always did. */
-.brandCell {
-  /* 149px, not "content width": that is the alignment constant, and it is the
-     whole reason the search can sit on the article's x with zero padding.
 
-     At every width where the pill is capped (page >= 1348) the article's x is
-     exactly 149px right of the pill's left edge: `304 + (page-1348)/2` minus the
-     pill's left `(page-1040)/2` is 149, independent of the page width. Sizing this
-     cell to that constant therefore lands `.pillTrack`'s content box on the
-     article's x directly. The logo + wordmark measure ~133px, so 149 leaves slack
-     and the cell does not have to be measured.
-
-     The cell no longer draws a separating border: it was read as a stray vertical
-     rule cutting across the glass, and the user asked for it to go. The width
-     stays 149px because it is the alignment constant, not decoration. */
-  flex: none; width: 149px; align-self: stretch;
-  display: flex; align-items: center; min-width: 0;
-  /* Asymmetric on purpose: 16px LEFT is what puts the logo on the dashboard's
-     logo x (`.hnav` also pads 16px), and that side must not move. The RIGHT is 10px
-     because the lockup is now the dashboard's 28 + 8 + 16px one and measures 116.6px
-     against this cell's 149px: 16px both sides leaves 117px usable, i.e. 0.4px of
-     slack, which is subpixel-rounding roulette. 10px leaves 6.4px and cannot clip.
-     The cell's WIDTH is untouched — it is the alignment constant, not a container
-     fitted to its contents. */
-  padding: 0 10px 0 16px;
-}
-/* Column 2: the article track. Its LEFT padding is what puts the search on the
-   article's x once the brand cell's 149px has been counted, and
-   `max(0px, 674px - 50vw)` does that for every width from 1348 up, with no
-   breakpoint and no JS. Its RIGHT padding is what puts the tools cluster 9px
-   inside the pill, matching the dashboard's `.r`.
-
-   Where the left number comes from: the article's x is `304 + max(0, cw - 1348)/2`,
-   the pill's content box starts at `(cw - 1040)/2 + 1`, and the brand cell takes
-   149. Subtracting gives `154 - (cw - 1040)/2` = `674 - cw/2`. `50vw` is `cw/2` to
-   within the scrollbar, so the term collapses to 0 by itself at cw = 1348 and goes
-   negative above it, where the `max()` clamps it. That is why one expression
-   covers the whole wide range instead of a constant plus an exception.
-
-   THE SCROLLBAR, stated honestly: `vw` includes the vertical scrollbar, so in the
-   1241-1347px band — the only band where this term is positive AND the pill is
-   already capped — the result is half a scrollbar (5px here) out: measured delta
-   -5px at a 1280 window, 0 at 1440/1600. That band is the one place where exact
-   alignment is geometrically unavailable, not a rounding error: there the article
-   starts at x=304 while the brand cell already ends at 265+149=414, so putting the
-   search on the article would require it to start UNDER the logo. Five pixels
-   there is the honest choice; the alternative is a 105px error. Percentages cannot
-   fix it either — see `.topbar`, where a percentage on the pill means the page
-   width, but on this box it means the pill's own fixed 1038px content box.
-
-   The row inside this track used to be a three-track GRID, and that is why it
-   failed: the grid wanted 720 + 64 + 220 = 1004px inside a ~787px content box, so
-   it compressed, and `justify-content: center` let both tracks drift toward the
-   middle — measured 235.5px past the h1 at 1280. `.topInner` is a flex row now,
-   which is also the only way the nav can absorb leftover space through its own
-   auto margins.
-
-   TRADEOFF, deliberate: deleting the breadcrumb removed the only in-pill route
-   back to `/docs` on desktop. The sidebar's "Documentation" link covers the same
-   destination and is always visible at this breakpoint, so this is not a dead
-   end — but do not remove that link. On phones the disclosure summary still
-   shows the page title, which is why it stays. */
-.pillTrack {
-  flex: 1; min-width: 0;
-  display: flex; align-items: center; height: 100%;
-  padding-top: 0; padding-bottom: 0;
-  /* 8px, not the old `40px - 13px`: the dashboard's `.r` cluster ends 9px inside the
-     shell (8px `.hnav` padding-right + the 1px border), and matching THAT number is
-     the point of this row. This box's content edge is already inset 1px by the
-     pill's border, so 8px of padding puts the cluster's right edge 9px inside the
-     pill, exactly like `.r`. */
-  padding-right: 8px;
-  padding-left: max(0px, 674px - 50vw);
-}
-.topInner {
-  /* Three items, in visual order: the search (fixed width, starts on the article's
-     x), the nav (auto margins, so it floats centred in whatever is left — the
-     dashboard's `.hnav ul { margin: 0 auto }` doing the same job), and the tools
-     cluster (fixed, pinned to the track's right padding).
-
-     A flex row rather than the old three-track grid: the nav has to be able to
-     ABSORB the leftover space through its own auto margins, and a grid would have
-     given that space to a `1fr` track instead. */
-  display: flex; align-items: center;
-  height: var(--docs-pill-bar); width: 100%;
-}
-/* With the breadcrumb gone the search is the only child of the lead row. */
-.topLead { display: flex; align-items: center; gap: 24px; min-width: 0; flex: none; }
-/* 300px was generous for a button that only renders "Search docs" and a ⌘K chip;
-   200px is what pays for the four nav links, and both affordances still fit. */
-.topSearch { flex: none; width: min(200px, 100%); }
-
-/* Rail track: the theme toggle, then the account control, right-aligned. `6px` is
-   the dashboard's `.r` gap, so the cluster's internal rhythm matches too. */
-.topTools { display: flex; align-items: center; gap: 6px; min-width: 0; flex: none; }
-
-/* The marketing nav, matching `.rs .hnav ul` (4px item gap, 14px/500 labels,
-   8px/12px padding, 9px radius) so the two bars read as the same control. Type
-   size is deliberately NOT reduced: the ask was for this to look like the other
-   tab, and shrinking it to fit would be the cheap version of that. */
-/* `margin: 0 auto` is the dashboard's own rule for `.hnav ul`, and it is what makes
-   the nav float centred there rather than packing against the brand.
-
-   It has to be INSIDE `.topInner` for that to work: auto margins only distribute the
-   free space of their own flex container. As a sibling of `.pillTrack` (which is
-   `flex: 1`) the track would absorb every spare pixel first and the margins would
-   see zero — the nav would sit packed against the brand, which is the layout being
-   fixed. Inside the row, the search and the cluster are both `flex: none`, so the
-   free width is real and the two auto margins split it in half. */
-.pillNav { display: flex; align-items: center; gap: 4px; min-width: 0; margin: 0 auto; flex: none; }
-.pillNav a {
-  display: block; padding: 8px 12px; border-radius: 9px;
-  font-size: 14px; font-weight: 500; line-height: 1; letter-spacing: 0;
-  color: var(--body); white-space: nowrap;
-  transition: background-color .15s, color .15s;
-}
-.pillNav a:hover { background: var(--hover); color: var(--ink); }
-.pillNav a[aria-current="page"] { color: var(--ink); background: var(--hover); }
-.account { display: flex; align-items: center; gap: 6px; min-height: 36px; min-width: 0; }
-/* The two primary-action buttons share a height so the row does not jitter when
-   the session flips between "Get started" and "Install". `.cta` is the
-   signed-in Install button; `.getStarted` is the signed-out one. Both are named
-   here because each needs its own `display: none` at the phone breakpoint, and a
-   rule that targeted only `.getStarted` would silently keep showing Install. */
-/* 40px and 16px horizontal padding, to match the dashboard exactly: its `Install`
-   and account chip are both `hbtn` on a 40px rhythm with 16px side padding, and its
-   cluster gap is 6px. The docs row used 36px / 14px / 8px, so the same three
-   controls read half a step small and 4px narrow one page away. Matching the
-   padding matters as much as the height: at 14px "Install" is 69.6px against the
-   dashboard's 73.6px, which accumulates into a 3px drift on everything to its left
-   because the cluster is right-aligned. */
-.account .signIn, .account .getStarted, .account .cta { height: 40px; padding: 0 16px; }
-.signInIcon { display: none; }
-/* The pill's single light/dark toggle. 40px square to match the dashboard's
-   `.icon-btn` (40x40) and the 40px account/CTA now beside it; the ≤640 block brings
-   it back down with the rest of the phone row. */
-.pillTheme {
-  flex: none; display: inline-grid; place-items: center; width: 40px; height: 40px;
-  border-radius: 10px; border: 1px solid transparent; color: var(--body);
-  transition: background-color .15s, color .15s, border-color .15s;
-}
-.pillTheme:hover { background: var(--hover); color: var(--ink); }
-/* Keep the profile menu above the sticky article content. */
-.acct { z-index: 30; }
 .columns {
-  display: grid; grid-template-columns: minmax(0, 720px) 220px; gap: 64px;
-  justify-content: center; padding: 28px 40px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 672px) 208px;
+  column-gap: 48px;
+  justify-content: start;
+  max-width: calc(var(--docs-content-max) + 64px);
+  margin: 0 auto;
+  padding: 0 32px;
 }
-.article { min-width: 0; }
+.columnsHome {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: calc(var(--docs-home-max) + 64px);
+}
+.article {
+  min-width: 0;
+  width: 100%;
+  max-width: 672px;
+  outline: none;
+  /* Skip link target lands below the sticky header, theme row and docs tools. */
+  scroll-margin-top: calc(var(--docs-sticky-top) + var(--docs-tools-h) + 1px);
+}
+.columnsHome .article { max-width: none; }
 
-.pageHead { margin-bottom: 24px; }
-.pageLabel { font: 600 10px/1 var(--mono); text-transform: uppercase; letter-spacing: .14em; color: var(--muted); }
-.titleRow { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-top: 8px; }
-.pageTitle { font-size: clamp(26px, 3vw, 32px); font-weight: 600; line-height: 1.15; letter-spacing: -0.022em; color: var(--ink); margin: 0; }
+.docsTools {
+  position: sticky;
+  top: var(--docs-sticky-top);
+  z-index: 30;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  max-width: calc(var(--docs-content-max) + 64px);
+  margin: 0 auto;
+  padding: 12px 24px;
+  background: var(--canvas);
+}
+.docsToolsHome {
+  max-width: calc(var(--docs-home-max) + 64px);
+}
+
+.app .searchBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  width: min(100%, 260px);
+  padding: 0 10px 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--card);
+  color: var(--muted);
+  font: 400 13.5px/1 var(--sans);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s;
+}
+.app .searchBtn > span { flex: 1; min-width: 0; }
+.app .searchBtn:hover { border-color: var(--hairline-strong); color: var(--ink); }
+.searchBtn svg { flex: none; color: var(--muted); transition: color 0.15s; }
+.app .searchBtn:hover svg { color: var(--action-text); }
+.searchBtn kbd {
+  font: 500 11px/1 var(--mono);
+  color: var(--muted);
+  padding: 4px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--hairline);
+  background: var(--canvas-soft);
+}
+/* Sidebar search: fits beside the 28px collapse chevron in the 240px rail. */
+.app .sideHead .searchBtn {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  height: 32px;
+  gap: 6px;
+  padding: 0 7px 0 9px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.app .sideHead .searchBtn > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.app .sideHead .searchBtn kbd {
+  flex: none;
+  padding: 3px 5px;
+  font-size: 10.5px;
+}
+
+.offlineNote {
+  margin: 0 0 18px;
+  padding: 9px 12px;
+  border: 1px solid var(--hairline);
+  border-left: 2px solid var(--action);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--body);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.pageHead { margin-bottom: 18px; }
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.app .pageTitle,
+.single .pageTitle {
+  margin: 0;
+  font-family: var(--rayu-heading);
+  font-synthesis-weight: none;
+  font-size: clamp(30px, 2.8vw, 38px);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.app .pageTitleBrand {
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: clamp(34px, 3.4vw, 46px);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+}
+
 .app .copyPage {
-  flex: none; display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; margin-top: 2px;
-  border-radius: 9px; border: 1px solid var(--hairline); background: var(--card);
-  font-size: 13.5px; font-weight: 500; color: var(--ink); cursor: pointer; transition: border-color .15s;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 12px;
+  margin-top: 2px;
+  border-radius: 9px;
+  border: 1px solid var(--hairline);
+  background: var(--card);
+  font: 500 13px/1 var(--sans);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.15s;
 }
 .app .copyPage:hover { border-color: var(--hairline-strong); }
-.copyPage svg, .copyLink svg { color: var(--muted); }
-.app .copyLink { display: inline-flex; font-weight: 400; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.copyPage svg,
+.copyLink svg { color: var(--muted); }
+.app .copyLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 400 13px/1 var(--sans);
+  color: var(--muted);
+  cursor: pointer;
+}
 .app .copyLink:hover { color: var(--ink); }
 
-/* On this page: a 1px rail that bends at h3 items; a green stretch of it
-   slides and resizes to cover every section currently on screen. */
-.toc { position: sticky; top: 84px; max-height: calc(100vh - 104px); overflow-y: auto; padding-top: 4px; scrollbar-width: none; }
+/* On this page rail: one continuous line with a sliding blue stretch. */
+.toc {
+  position: sticky;
+  top: calc(var(--docs-sticky-top) + var(--docs-tools-h) + 16px);
+  align-self: start;
+  max-height: calc(100vh - var(--docs-sticky-top) - var(--docs-tools-h) - 32px);
+  overflow-y: auto;
+  padding-top: 2px;
+  scrollbar-width: none;
+}
 .toc::-webkit-scrollbar { display: none; }
-.tocHead { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; color: var(--ink); }
+.tocHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
 .tocHead svg { color: var(--muted); }
 .tocList { position: relative; list-style: none; margin: 12px 0 0; padding: 0; }
 .tocRail { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
-.tocTrack { fill: none; stroke: var(--hairline-strong); stroke-width: 1; }
+.tocTrack { fill: none; stroke: var(--hairline); stroke-width: 1; }
 .tocThumb {
-  fill: none; stroke: var(--primary); stroke-width: 2; stroke-linecap: round;
-  /* Moved per frame by DocsToc; starts hidden until the first measurement. */
+  fill: none;
+  stroke: var(--trace);
+  stroke-width: 2;
+  stroke-linecap: round;
   clip-path: inset(0 0 100% 0);
   will-change: clip-path;
 }
 .toc .tocLink {
-  display: block; padding: 5px 0 5px 22px; font-size: 13px; line-height: 1.45; color: var(--muted);
-  /* About as long as the line takes to arrive (~6 frames). */
-  transition: color .12s linear;
+  display: block;
+  padding: 5px 0 5px 22px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+  transition: color 0.12s linear;
 }
 .toc .tocLink:hover { color: var(--ink); }
-.toc .tocLink[data-active] { color: var(--primary-text); }
+.toc .tocLink[data-active] { color: var(--action-text); }
 .toc .tocSub { padding-left: 34px; }
 .tocCopy { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--hairline); }
 
 /* Prev / next */
-.pager { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 64px 0 96px; padding-top: 32px; border-top: 1px solid var(--hairline); }
-.pager .pagerLink { display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--hairline); background: var(--card); transition: border-color .15s; }
-.pager .pagerLink:hover { border-color: var(--hairline-strong); }
-.pager .pagerNext { text-align: right; grid-column: 2; }
-.pagerDir { font-size: 12.5px; color: var(--muted); }
+.pager {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin: 52px 0 84px;
+  padding-top: 22px;
+  border-top: 1px solid var(--hairline);
+}
+.pagerInGrid { grid-column: 1; }
+.pager .pagerLink {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  transition: color 0.15s;
+}
+.pager .pagerNext { align-items: flex-end; text-align: right; grid-column: 2; }
+.pagerDir { font-size: 12px; color: var(--muted); }
 .pagerTitle { font-size: 15px; font-weight: 500; color: var(--ink); }
-.pager .pagerLink:hover .pagerTitle { color: var(--primary-text); }
+.pager .pagerLink:hover .pagerTitle { color: var(--action-text); }
 
-/* Docs home */
-.homeGroup { scroll-margin-top: 84px; }
-.lede { font-size: 17px; line-height: 1.6; color: var(--body); margin: 0; max-width: 62ch; }
-.startRow { display: flex; gap: 10px; margin: 24px 0 8px; flex-wrap: wrap; }
-.homeGroup { margin-top: 48px; }
-.homeGroupTitle { font-size: 20px; font-weight: 400; letter-spacing: -0.015em; color: var(--ink); margin: 0 0 14px; }
-.homeGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.homeCard { display: grid; gap: 6px; padding: 16px 18px; border-radius: 12px; border: 1px solid var(--hairline); background: var(--card); transition: border-color .15s; }
-.homeCard:hover { border-color: var(--hairline-strong); }
-.homeCardTitle { font-size: 15px; font-weight: 500; color: var(--ink); }
-.homeCard:hover .homeCardTitle { color: var(--primary-text); }
-.homeCardText { font-size: 13.5px; line-height: 1.5; color: var(--body); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* ---------- Docs home ---------- */
+.lede {
+  margin: 12px 0 0;
+  max-width: 60ch;
+  font-family: var(--rayu-body);
+  font-size: 16.5px;
+  line-height: 1.62;
+  letter-spacing: -0.003em;
+  color: var(--body);
+}
+.homeHero :not(pre) > code,
+.homeBlock :not(pre) > code {
+  font: 400 0.86em/1.4 var(--mono);
+  letter-spacing: 0;
+  color: var(--ink);
+  background: var(--canvas-soft);
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+  padding: 1px 5px;
+  overflow-wrap: anywhere;
+}
+.startRow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 20px 0 0; }
+.homeQuietLink {
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 6px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--action-text);
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s;
+}
+.homeQuietLink:hover { text-decoration-color: currentColor; }
 
-/* Mobile disclosure, hidden on desktop */
+.homeHero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 40px;
+  align-items: start;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--hairline);
+}
+.homeHeroCopy { min-width: 0; }
+.homeHeroCopy .pageTitleBrand { margin: 10px 0 0; }
+.homeInstall { min-width: 0; padding-top: 2px; }
+.homeInstallHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.homeInstallTitle {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.003em;
+  color: var(--ink);
+}
+.homeInstallLink { font-size: 12.5px; font-weight: 500; color: var(--action-text); }
+.homeInstallLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.homeInstallNote {
+  margin: 10px 2px 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.homeInstallNote code { font: 400 11.5px/1.4 var(--mono); color: var(--body); }
+
+/* Compact Blue Aurora command surface (hero install, setup steps). */
+.cmd {
+  min-width: 0;
+  border-radius: 11px;
+  border: 1px solid var(--stage-line);
+  background: var(--stage);
+  color: var(--stage-ink);
+  overflow: hidden;
+}
+.cmdHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 38px;
+  padding: 6px 8px 0 12px;
+}
+.cmdTabs { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.cmdTab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 6px 8px;
+  border-radius: 7px;
+  font: 500 11.5px/1 var(--sans);
+  color: var(--stage-muted);
+  white-space: nowrap;
+  transition: color 0.15s, background-color 0.15s;
+}
+.cmdTab:hover { color: var(--stage-ink); }
+.cmdTab[aria-selected="true"] { color: var(--stage-ink); background: var(--stage-card); }
+.cmdTab:focus-visible { outline: 2px solid var(--trace-stage); outline-offset: 1px; }
+.cmdLabel {
+  padding: 6px 4px;
+  font: 500 11px/1 var(--sans);
+  letter-spacing: 0.01em;
+  color: var(--stage-muted);
+}
+.cmdCopy {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--stage-line);
+  background: transparent;
+  color: var(--stage-body);
+  font: 500 11.5px/1 var(--sans);
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s;
+}
+.cmdCopy:hover { color: var(--stage-ink); background: var(--stage-card); }
+.cmdCopy:focus-visible { outline: 2px solid var(--trace-stage); outline-offset: 1px; }
+.cmdPre {
+  margin: 0;
+  padding: 10px 12px 12px;
+  overflow-x: auto;
+  font: 400 12.5px/1.6 var(--mono);
+  color: var(--stage-ink);
+  tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+.cmdPre code { font: inherit; color: inherit; background: none; border: 0; padding: 0; white-space: inherit; overflow-wrap: anywhere; }
+
+.homeLesson { margin-top: 28px; }
+.homeFlow { margin-top: 30px; }
+.homeNotice {
+  margin-top: 24px;
+  padding: 16px 18px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--card);
+}
+.homeBlock {
+  margin-top: 52px;
+  padding-top: 30px;
+  border-top: 1px solid var(--hairline);
+  scroll-margin-top: calc(var(--docs-sticky-top) + var(--docs-tools-h) + 20px);
+}
+.homeBlockHead { margin-bottom: 22px; }
+.homeBlockTitle {
+  margin: 0;
+  font-family: var(--rayu-heading);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  font-size: clamp(24px, 2.5vw, 30px);
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+}
+.homeBlockDesc {
+  margin: 8px 0 0;
+  max-width: 68ch;
+  font-family: var(--rayu-body);
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--body);
+}
+.textLink {
+  color: var(--action-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--action-line);
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s;
+}
+.textLink:hover { text-decoration-color: currentColor; }
+
+/* Up and running: three real steps on a quiet relay line. */
+.setupList { list-style: none; margin: 0; padding: 0; display: grid; }
+.setupStep {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 14px;
+  padding: 22px 0;
+  border-top: 1px solid var(--hairline-soft);
+}
+.setupStep:first-child { border-top: 0; padding-top: 2px; }
+.setupStep:last-child { padding-bottom: 0; }
+.setupNum {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--action-line);
+  background: var(--action-tint);
+  color: var(--action-text);
+  font: 400 15px/1 var(--rayu-heading);
+}
+.setupBody { min-width: 0; }
+.setupTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: 4px 12px;
+}
+.setupTitle {
+  margin: 0;
+  font-family: var(--rayu-heading);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.setupLink {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--action-text);
+  white-space: nowrap;
+}
+.setupLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+.setupText {
+  margin: 6px 0 12px;
+  max-width: 66ch;
+  font-size: 14px;
+  line-height: 1.58;
+  color: var(--body);
+}
+.setupBody .cmd { max-width: 560px; }
+
+/* Where files live. */
+.pathGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 36px;
+  margin: 0;
+}
+.pathItem {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  gap: 14px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-top: 1px solid var(--hairline-soft);
+}
+.pathLabel { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+.pathValue { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.homeBlock .pathValue code {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 400 13px/1.5 var(--mono);
+  letter-spacing: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.pathValue span { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.pathsFoot { margin: 14px 0 0; font-size: 13px; }
+
+/* Browse the guides: grouped directory, not a card grid. */
+.indexGroups { display: flex; flex-direction: column; }
+.indexGroup {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 24px;
+  padding: 20px 0;
+  border-top: 1px solid var(--hairline);
+  scroll-margin-top: calc(var(--docs-sticky-top) + var(--docs-tools-h) + 20px);
+}
+.indexGroup:first-child { border-top: 0; padding-top: 0; }
+.indexGroupHead { min-width: 0; }
+.indexGroupTitle {
+  margin: 0;
+  font-family: var(--rayu-heading);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  font-size: 19px;
+  line-height: 1.3;
+  letter-spacing: -0.008em;
+  color: var(--ink);
+}
+.indexGroupDesc { margin: 5px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.indexLinks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 16px;
+  align-content: start;
+}
+.indexLink {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 36px;
+  padding: 7px 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--body);
+  transition: color 0.15s;
+}
+.indexLink:hover { color: var(--action-text); }
+.indexIcon { flex: none; margin-top: 2px; color: var(--muted); transition: color 0.15s; }
+.indexLink:hover .indexIcon { color: var(--action-text); }
+
+/* ---------- Docs search dialog ---------- */
+.searchOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  padding: 11vh 16px 16px;
+  background: rgba(var(--sh), 0.32);
+  animation: docFade 0.16s var(--ease);
+}
+.searchPanel {
+  width: min(620px, 100%);
+  max-height: min(560px, 76vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid var(--hairline);
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 28px 60px -28px rgba(var(--sh), 0.42), 0 2px 8px rgba(var(--sh), 0.06);
+  animation: docRise 0.2s var(--ease);
+}
+@keyframes docFade { from { opacity: 0; } }
+@keyframes docRise { from { opacity: 0; transform: translateY(-6px); } }
+
+.searchField {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 58px;
+  padding: 0 12px 0 16px;
+  border-bottom: 1px solid var(--hairline-soft);
+  color: var(--muted);
+}
+.searchField input {
+  flex: 1;
+  height: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  background: none;
+  font: 400 16px/1 var(--sans);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  caret-color: var(--action);
+}
+.searchField input::placeholder { color: var(--muted); }
+.searchField input:focus-visible { outline: 0; }
+.searchField:focus-within > svg { color: var(--action-text); }
+.searchPanel .searchEsc {
+  flex: none;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--hairline);
+  background: var(--canvas-soft);
+  color: var(--muted);
+  font: 500 11px/1 var(--mono);
+  cursor: pointer;
+}
+.searchPanel .searchEsc:hover { color: var(--ink); border-color: var(--hairline-strong); }
+
+.searchResults {
+  flex: 1;
+  margin: 0;
+  padding: 6px 8px 8px;
+  list-style: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.searchGroup { padding: 12px 10px 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
+.searchPanel .searchItem {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  text-align: left;
+  color: var(--body);
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.searchPanel .searchItem[aria-selected="true"] { background: var(--hover); }
+.searchPanel .searchItem[aria-selected="true"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--trace);
+}
+.searchIcon {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  background: var(--canvas-soft);
+  color: var(--muted);
+  transition: color 0.12s, border-color 0.12s, background-color 0.12s;
+}
+.searchItem[aria-selected="true"] .searchIcon {
+  color: var(--action-text);
+  background: var(--action-tint);
+  border-color: var(--action-line);
+}
+.searchHash {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--card);
+  border: 1px solid var(--hairline);
+  color: var(--muted);
+}
+.searchText { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 1px; }
+.searchCrumb { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.searchCrumb svg { color: var(--muted); }
+.searchTitle { min-width: 0; font-size: 14px; font-weight: 500; letter-spacing: -0.004em; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.searchSnippet { flex-basis: 100%; font-size: 12.5px; line-height: 1.45; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.searchChapter { flex: none; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--muted); }
+.searchChapter::before { content: ''; display: inline-block; width: 4px; height: 4px; margin-right: 5px; border-radius: 50%; background: var(--hairline-strong); vertical-align: middle; }
+.searchItem mark { background: none; color: var(--action-text); font-weight: 600; }
+.searchEnter { flex: none; color: var(--muted); opacity: 0; transform: translateX(-3px); transition: opacity 0.12s, transform 0.12s var(--ease); }
+.searchItem[aria-selected="true"] .searchEnter { opacity: 1; transform: none; }
+.searchEmpty { display: grid; justify-items: center; gap: 6px; padding: 36px 16px 40px; text-align: center; font-size: 13.5px; color: var(--muted); }
+.searchEmpty svg { color: var(--muted); margin-bottom: 4px; }
+.searchEmpty b { font-size: 14.5px; font-weight: 600; color: var(--ink); }
+.searchEmpty code { font: 400 12.5px var(--mono); color: var(--ink); }
+.searchActions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 10px; }
+.searchPanel .searchAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--hairline);
+  background: var(--card);
+  color: var(--action-text);
+  font: 500 13px/1 var(--sans);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.searchPanel .searchAction:hover { border-color: var(--action-line); background: var(--action-tint); }
+.searchFoot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 40px;
+  padding: 0 16px;
+  border-top: 1px solid var(--hairline);
+  font-size: 12px;
+  color: var(--muted);
+}
+.searchFoot > span { display: inline-flex; align-items: center; gap: 6px; }
+.searchFoot kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 6px;
+  border: 1px solid var(--hairline);
+  background: var(--canvas-soft);
+  font: 500 11px/1 var(--mono);
+  color: var(--muted);
+}
+.searchFoot .searchBrand { margin-left: auto; color: var(--muted); }
+
+/* Mobile docs caretaker */
 .mobileNav { display: none; }
+.mobileSheet { display: none; }
 
-/* ---------- Changelog shell ---------- */
-.single { max-width: calc(68ch + 64px); margin: 0 auto; padding: 24px 32px 0; }
-.pageHead { padding-bottom: 8px; }
-.pageHead h1 { margin-top: 16px; }
-.pageHead p { margin-top: 14px; }
+/* ---------- "Watch this lesson" strip + stage ---------- */
+.lesson {
+  margin: 0 0 28px;
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
+  background: var(--card);
+  overflow: hidden;
+}
+.lessonSummary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 11px 14px;
+  list-style: none;
+  cursor: pointer;
+}
+.lessonSummary::-webkit-details-marker { display: none; }
+.lessonSummary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.lesson[open] .lessonSummary { border-bottom: 1px solid var(--hairline); }
+.lessonIcon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--action-tint);
+  color: var(--action-text);
+}
+.lessonSummaryText { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lessonKicker { font: 600 10.5px/1.2 var(--sans); letter-spacing: 0.07em; text-transform: uppercase; color: var(--action-text); }
+.lessonTitle { font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+.lessonDesc { font-size: 12.5px; line-height: 1.4; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lessonMeta { flex: none; font: 500 11.5px/1 var(--mono); color: var(--muted); white-space: nowrap; }
+.lessonChev { flex: none; color: var(--muted); transition: transform 0.2s var(--ease); }
+.lesson[open] .lessonChev { transform: rotate(180deg); }
+.lessonPanel { padding: 16px; }
+
+.lessonBody { display: flex; flex-direction: column; }
+.stage {
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--stage-line);
+  background: var(--stage);
+  color: var(--stage-ink);
+}
+.stageBar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--stage-line);
+  font-size: 12px;
+  color: var(--stage-body);
+}
+.stageKind {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 600 10.5px/1 var(--sans);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--stage-body);
+}
+.stageKind svg { color: var(--trace-stage); }
+.stageLabel { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 11.5px/1 var(--mono); color: var(--stage-muted); }
+.stageBadge {
+  flex: none;
+  margin-left: auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--stage-line);
+  font: 500 10.5px/1 var(--sans);
+  color: var(--stage-body);
+}
+.stageCount { flex: none; font: 500 11px/1 var(--mono); color: var(--stage-muted); font-variant-numeric: tabular-nums; }
+.stageCanvas {
+  min-height: 184px;
+  padding: 22px 20px;
+  display: flex;
+  align-items: center;
+}
+
+.outCheck {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid var(--trace-stage);
+  background: rgba(59, 139, 255, 0.12);
+  color: var(--trace-stage);
+}
+
+/* terminal visual */
+.termScene { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+.termLine { display: flex; align-items: flex-start; gap: 10px; }
+.termPrompt { flex: none; min-width: 22px; font: 600 11px/1.8 var(--mono); letter-spacing: 0.04em; color: var(--trace-stage); }
+.termCmd { min-width: 0; font: 500 13.5px/1.65 var(--mono); letter-spacing: 0; color: var(--stage-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.termOut {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--stage-line);
+  font: 400 13.5px/1.5 var(--sans);
+  color: var(--stage-body);
+}
+.termTrace { flex: none; width: 18px; height: 1px; background: var(--trace-stage); }
+
+/* prompt visual */
+.promptScene { width: 100%; display: flex; flex-direction: column; }
+.promptBubble {
+  align-self: flex-end;
+  max-width: 88%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 12px;
+  border-radius: 12px 12px 4px 12px;
+  border: 1px solid var(--stage-line);
+  background: var(--stage-card);
+}
+.promptWho { font: 600 10px/1 var(--sans); letter-spacing: 0.07em; text-transform: uppercase; color: var(--stage-muted); }
+.promptText { font: 500 13px/1.55 var(--mono); letter-spacing: 0; color: var(--stage-ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.promptConnector { position: relative; display: block; width: 1px; height: 18px; margin-left: 18px; background: var(--stage-line); }
+.promptConnector i { position: absolute; left: -3px; top: 50%; width: 7px; height: 7px; border-radius: 50%; background: var(--trace-stage); transform: translateY(-50%); }
+.promptReply { display: inline-flex; align-items: center; gap: 8px; font: 400 13.5px/1.5 var(--sans); color: var(--stage-body); }
+
+/* keys visual */
+.keysScene { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.keyTray { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.keycap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(185, 207, 240, 0.24);
+  border-bottom-width: 3px;
+  background: var(--stage-card);
+  color: var(--stage-ink);
+  font: 600 14px/1 var(--mono);
+  letter-spacing: 0;
+}
+.keyPlus { font: 500 14px/1 var(--mono); color: var(--stage-muted); }
+.keyNote { font: 400 13px/1.5 var(--sans); color: var(--stage-body); }
+.keyOut {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--stage-line);
+  font: 400 13.5px/1.5 var(--sans);
+  color: var(--stage-body);
+}
+.keyTrace { flex: none; width: 18px; height: 1px; background: var(--trace-stage); }
+
+/* flow visual */
+.flowScene { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr); align-items: center; gap: 8px; }
+.flowNode {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--stage-line);
+  background: var(--stage-card);
+}
+.flowNodeLabel { font: 600 10px/1 var(--sans); letter-spacing: 0.07em; text-transform: uppercase; color: var(--stage-muted); }
+.flowNodeText { font: 500 12.5px/1.5 var(--mono); letter-spacing: 0; color: var(--stage-ink); overflow-wrap: anywhere; }
+.flowLink { display: block; min-width: 24px; height: 32px; }
+.flowLink svg { display: block; width: 100%; height: 32px; overflow: visible; }
+.flowBase { fill: none; stroke: var(--stage-line); stroke-width: 1.5; }
+.flowActive { fill: none; stroke: var(--trace-stage); stroke-width: 1.5; stroke-dasharray: 4 5; animation: docDash 1.8s linear infinite; }
+.flowPacket { fill: var(--trace-stage); }
+
+/* settings visual */
+.settingScene { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.settingRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--stage-line);
+  background: var(--stage-card);
+}
+.settingToggle { position: relative; flex: none; width: 34px; height: 20px; border-radius: 999px; background: var(--trace-stage); }
+.settingToggle i { position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--stage); }
+.settingKey { flex: 1; min-width: 0; font: 500 12.5px/1.5 var(--mono); letter-spacing: 0; color: var(--stage-ink); overflow-wrap: anywhere; }
+.settingOut {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--stage-line);
+  font: 400 13.5px/1.5 var(--sans);
+  color: var(--stage-body);
+}
+.settingTrace { flex: none; width: 18px; height: 1px; background: var(--trace-stage); }
+
+/* captions below the Blue Aurora stage, on the reading surface */
+.stageFoot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 18px;
+  padding: 12px 2px 0;
+}
+.stageCaption { margin: 0; max-width: 58ch; font-size: 13.5px; line-height: 1.55; color: var(--body); }
+.stageCaption strong { color: var(--ink); font-weight: 600; }
+.stageVisualText { max-width: 52ch; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+
+/* chapter rail */
+.rail { margin-top: 10px; }
+.railHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.railLabel { font: 600 10.5px/1 var(--sans); letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.railHint { font: 400 11.5px/1 var(--sans); color: var(--muted); }
+.railTabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.railTab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-height: 84px;
+  padding: 10px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--canvas-soft);
+  color: var(--body);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s;
+}
+.railTab:hover { border-color: var(--hairline-strong); color: var(--ink); }
+.railTab[aria-selected="true"] { background: var(--card); border-color: var(--action-line); color: var(--ink); }
+.railThumb {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--hairline);
+  background: var(--card);
+  color: var(--muted);
+}
+.railTab[aria-selected="true"] .railThumb { border-color: var(--action-line); background: var(--action-tint); color: var(--action-text); }
+.railNum { font-family: var(--display); font-size: 13px; font-weight: 400; line-height: 1; letter-spacing: 0.02em; color: var(--muted); }
+.railTab[aria-selected="true"] .railNum { color: var(--action-text); }
+.railTitle { font-size: 12.5px; font-weight: 500; line-height: 1.35; letter-spacing: -0.002em; color: inherit; }
+.railTrack { position: relative; height: 1px; margin-top: 10px; background: var(--hairline); overflow: hidden; }
+.railScrubber {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(100% / var(--rail-count, 4));
+  height: 1px;
+  background: var(--trace);
+  transform: translateX(calc(var(--rail-active, 0) * 100%));
+  transition: transform 0.2s var(--ease);
+}
+
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--body);
+}
+.actionLabel {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--action-tint);
+  color: var(--action-text);
+  font: 600 10.5px/1 var(--sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.actionText { color: var(--ink); font-weight: 500; }
+.actionArrow { color: var(--action-text); }
+.briefCode {
+  font: 400 0.9em/1.4 var(--mono);
+  letter-spacing: 0;
+  color: var(--ink);
+  background: var(--canvas-soft);
+  border: 1px solid var(--hairline);
+  border-radius: 5px;
+  padding: 1px 5px;
+  overflow-wrap: anywhere;
+}
+
+.lessonPanel :global(.lesson-noscript) { padding: 14px 4px 2px; font-size: 13.5px; line-height: 1.55; color: var(--body); }
+.lessonPanel :global(.lesson-noscript) ol { margin: 10px 0; padding-left: 20px; display: grid; gap: 6px; }
+.lessonPanel :global(.lesson-noscript) code {
+  font: 400 12.5px var(--mono);
+  color: var(--ink);
+  background: var(--canvas-soft);
+  border: 1px solid var(--hairline);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+/* ---------- Orchestrator storyboard ---------- */
+.sbRoot { display: flex; flex-direction: column; }
+.sbStage { padding: 12px 12px 8px; }
+.sbSvg { display: block; width: 100%; height: auto; overflow: visible; font-family: var(--sans); }
+.sbPathBase { fill: none; stroke: rgba(185, 207, 240, 0.1); stroke-width: 1.5; }
+.sbPath { fill: none; stroke-width: 1.6; stroke-linecap: round; transition: opacity 0.2s linear; }
+.sbPathIdle { opacity: 0; }
+.sbPathActive { stroke: var(--trace-stage); stroke-dasharray: 5 6; animation: docDash 0.8s linear infinite; }
+.sbPathDone { stroke: rgba(185, 207, 240, 0.34); }
+.sbRoot[data-playing="false"] .sbPathActive { animation-play-state: paused; }
+.sbPacket { fill: var(--trace-stage); transition: opacity 0.15s linear; }
+.sbPacket[data-state="done"],
+.sbPacket[data-state="idle"] { opacity: 0; }
+.sbNode { transition: opacity 0.18s linear; }
+.sbNode[data-state="idle"] { opacity: 0.58; }
+.sbCard { fill: var(--stage-card); stroke: var(--stage-line); stroke-width: 1; transition: stroke 0.18s linear, fill 0.18s linear; }
+.sbNode[data-state="active"] .sbCard { fill: #1b315a; stroke: var(--trace-stage); }
+.sbNode[data-state="done"] .sbCard { stroke: rgba(185, 207, 240, 0.28); }
+.sbBadge { fill: var(--stage-muted); font-family: var(--mono); font-size: 8px; font-weight: 500; letter-spacing: 0.09em; }
+.sbTitle { fill: var(--stage-ink); font-family: var(--sans); font-size: 12.5px; font-weight: 500; letter-spacing: -0.005em; }
+.sbTitleLg { fill: var(--stage-ink); font-family: var(--sans); font-size: 17px; font-weight: 600; letter-spacing: -0.015em; }
+.sbSub { fill: var(--stage-body); font-family: var(--sans); font-size: 10.5px; }
+.sbRule { fill: rgba(185, 207, 240, 0.12); }
+.sbStateText { fill: var(--stage-muted); font-family: var(--mono); font-size: 8px; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase; }
+.sbNode[data-state="active"] .sbStateText { fill: var(--trace-stage); }
+.sbNode[data-state="done"] .sbStateText { fill: var(--stage-body); }
+.sbCode { fill: var(--stage-body); font-family: var(--mono); font-size: 9px; letter-spacing: 0; }
+.sbBarTrack { fill: rgba(185, 207, 240, 0.1); }
+.sbBarFill { fill: var(--trace-stage); }
+
+.sbStack { display: none; }
+.sbStackCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--stage-line);
+  background: var(--stage-card);
+  color: var(--stage-ink);
+  transition: border-color 0.18s linear, opacity 0.18s linear;
+}
+.sbStackCard[data-state="idle"] { opacity: 0.58; }
+.sbStackCard[data-state="active"] { border-color: var(--trace-stage); }
+.sbStackCard strong { font-size: 13px; font-weight: 600; letter-spacing: -0.005em; }
+.sbBadgeMono { font: 500 9.5px/1 var(--mono); letter-spacing: 0.08em; color: var(--stage-muted); }
+.sbStackMeta { font-size: 11.5px; line-height: 1.4; color: var(--stage-body); }
+.sbStackLanes { display: grid; gap: 8px; }
+.sbStackRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sbStackStatus { font: 500 9.5px/1 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--stage-muted); }
+.sbStackCard[data-state="active"] .sbStackStatus { color: var(--trace-stage); }
+.sbStackLink { display: block; align-self: flex-start; width: 1px; height: 18px; margin-left: 20px; background: rgba(185, 207, 240, 0.16); }
+.sbStackLink[data-state="active"] { background: var(--trace-stage); animation: docPulse 1s ease-in-out infinite; }
+.sbStackLink[data-state="done"] { background: rgba(185, 207, 240, 0.34); }
+.sbRoot[data-playing="false"] .sbStackLink[data-state="active"] { animation-play-state: paused; }
+.sbStackBar { display: block; height: 4px; margin-top: 4px; border-radius: 999px; background: rgba(185, 207, 240, 0.1); overflow: hidden; }
+.sbStackBar i { display: block; height: 100%; border-radius: inherit; background: var(--trace-stage); }
+
+.sbControls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 2px 0; }
+.sbBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--hairline);
+  background: var(--card);
+  color: var(--ink);
+  font: 500 13px/1 var(--sans);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.sbBtn:hover { border-color: var(--hairline-strong); }
+.sbBtn svg { color: var(--action-text); }
+.sbRange { flex: 1; min-width: 130px; height: 24px; accent-color: var(--action); cursor: pointer; }
+.sbClock { flex: none; font: 500 11.5px/1 var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.reducedNote { margin: 12px 2px 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+
+.sbPhases { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.sbPhase { min-width: 0; }
+.sbPhaseBtn,
+.sbPhaseStatic {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  height: 100%;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--hairline);
+  background: var(--card);
+  color: var(--body);
+  text-align: left;
+}
+.sbPhaseBtn { cursor: pointer; transition: border-color 0.15s, background-color 0.15s; }
+.sbPhaseBtn:hover { border-color: var(--hairline-strong); }
+.sbPhase[data-current] .sbPhaseBtn,
+.sbPhase[data-current] .sbPhaseStatic { border-color: var(--action-line); background: var(--action-tint); }
+.sbPhaseTime { font: 500 10.5px/1.4 var(--mono); letter-spacing: 0; color: var(--muted); font-variant-numeric: tabular-nums; }
+.sbPhase[data-current] .sbPhaseTime { color: var(--action-text); }
+.sbPhaseText { font-size: 11.5px; line-height: 1.45; color: var(--body); }
+.sbPhase[data-current] .sbPhaseText { color: var(--ink); }
+
+.sbRecap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+  font-size: 13px;
+  color: var(--body);
+}
+.sbRecapText { font-weight: 500; color: var(--ink); }
+.sbRecapLinks { display: inline-flex; flex-wrap: wrap; gap: 6px 14px; }
+.app .sbRecapLinks a { color: var(--action-text); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+.app .sbRecapLinks a:hover { text-decoration-color: currentColor; }
+
+@keyframes docDash { to { stroke-dashoffset: -22; } }
+@keyframes docPulse { 50% { opacity: 0.4; } }
 
 /* ---------- Markdown ---------- */
-.md { color: var(--body); font-size: 15.5px; line-height: 1.7; letter-spacing: -0.006em; overflow-wrap: break-word; }
+.md {
+  font-family: var(--rayu-body);
+  color: var(--body);
+  font-size: 16px;
+  line-height: 1.7;
+  letter-spacing: 0;
+  overflow-wrap: break-word;
+}
 .md > :first-child { margin-top: 0; }
-/* The page header shows the title, so drop the markdown H1 and start at the intro. */
 .noTitle > .h1:first-child { display: none; }
 .noTitle > .h1:first-child + * { margin-top: 0; }
 
-.md .h1, .md .h2, .md .h3, .md .h4 { color: var(--ink); scroll-margin-top: 84px; position: relative; }
-.md .h1 { font-size: clamp(30px, 3.6vw, 40px); font-weight: 400; line-height: 1.14; letter-spacing: -0.025em; margin: 0 0 24px; }
-.md .h2 { font-size: 21px; font-weight: 400; line-height: 1.3; letter-spacing: -0.015em; margin: 56px 0 16px; }
-.md .h3 { font-size: 16px; font-weight: 600; line-height: 1.4; letter-spacing: -0.01em; margin: 36px 0 10px; }
-.md .h4 { font-size: 15px; font-weight: 600; line-height: 1.4; letter-spacing: 0; margin: 28px 0 8px; }
+.md .h1, .md .h2, .md .h3, .md .h4 {
+  position: relative;
+  font-family: var(--rayu-heading);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  color: var(--ink);
+  scroll-margin-top: calc(var(--docs-sticky-top) + var(--docs-tools-h) + 24px);
+}
+.md .h1 { margin: 0 0 24px; font-size: clamp(30px, 3.6vw, 40px); font-weight: 400; line-height: 1.14; letter-spacing: -0.025em; }
+.md .h2 {
+  margin: 46px 0 14px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hairline);
+  font-size: clamp(21px, 2.2vw, 25px);
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+}
+.md .h3 { margin: 30px 0 8px; font-size: 19px; font-weight: 400; line-height: 1.35; letter-spacing: -0.005em; }
+.md .h4 { margin: 24px 0 6px; font-size: 16px; font-weight: 400; line-height: 1.4; letter-spacing: 0; }
 .md .anchor {
   margin-left: 8px;
-  color: var(--faint);
+  color: var(--muted);
   font-weight: 400;
   opacity: 0;
-  transition: opacity .15s, color .15s;
+  transition: opacity 0.15s, color 0.15s;
 }
 .md .h1:hover .anchor, .md .h2:hover .anchor, .md .h3:hover .anchor, .md .h4:hover .anchor, .md .anchor:focus-visible { opacity: 1; }
-.md .anchor:hover { color: var(--primary-text); }
+.md .anchor:hover { color: var(--action-text); }
 
-.md p { margin: 0 0 18px; }
+.md p { margin: 0 0 18px; max-width: 68ch; }
 .md strong { color: var(--ink); font-weight: 600; }
 .md hr { border: 0; border-top: 1px solid var(--hairline); margin: 40px 0; }
 
-.md .link { color: var(--primary-text); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; text-decoration-thickness: 1px; transition: text-decoration-color .15s; }
+.md .link {
+  color: var(--action-text);
+  text-decoration: underline;
+  text-decoration-color: var(--action-line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s;
+}
 .md .link:hover { text-decoration-color: currentColor; }
 
-.md ul, .md ol { margin: 0 0 20px; padding-left: 22px; }
+.md ul, .md ol { margin: 0 0 20px; padding-left: 22px; max-width: 68ch; }
 .md ul { list-style: disc; }
 .md ol { list-style: decimal; }
 .md li { margin: 6px 0; padding-left: 4px; }
-.md li::marker { color: var(--faint); }
+.md li::marker { color: var(--muted); }
 .md li > ul, .md li > ol { margin: 6px 0 0; }
 .md li > p { margin-bottom: 8px; }
-.md input[type="checkbox"] { margin-right: 8px; accent-color: var(--primary); }
+.md input[type="checkbox"] { margin-right: 8px; accent-color: var(--action); }
 
 /* Inline code */
 .md :not(pre) > code {
   font: 400 0.86em/1.4 var(--mono);
+  letter-spacing: 0;
   color: var(--ink);
   background: var(--canvas-soft);
   border: 1px solid var(--hairline);
@@ -538,149 +1624,140 @@
   overflow-wrap: anywhere;
 }
 .md .link code { color: inherit; }
+.md :not(pre) > code.inlineCopy { cursor: pointer; transition: color 0.15s, background-color 0.15s, border-color 0.15s; }
+.md :not(pre) > code.inlineCopy:hover { color: var(--ink); background: var(--hover); border-color: var(--hairline-strong); }
+.md :not(pre) > code.inlineCopy:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.md :not(pre) > code.inlineCopied { color: var(--action-text); background: var(--action-tint); border-color: var(--action-line); }
 
-/* Inline code is click-to-copy (model ids, API key placeholder). */
-.md :not(pre) > code.inlineCopy {
-  cursor: pointer;
-  transition: color .15s, background-color .15s, border-color .15s;
-}
-.md :not(pre) > code.inlineCopy:hover {
-  color: var(--ink);
-  background: var(--hover);
-  border-color: var(--hairline-strong);
-}
-.md :not(pre) > code.inlineCopy:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 1px;
-}
-.md :not(pre) > code.inlineCopied {
-  color: var(--primary-text);
-  background: var(--primary-tint);
-  border-color: var(--primary-line);
-}
-
-/* Code blocks.
-
-   THE OVERLAY PROBLEM, and why this shape: `.lang` and Copy used to be two
-   independent absolutely-positioned boxes over a horizontally scrolling `pre`,
-   with the block's clearance expressed as `padding-right: 72px` on the scroller.
-   Two things were wrong with that:
-     - Padding on a scroll container does NOT reserve a gutter at scroll position
-       0; it only adds space at the END of the scroll range. So at rest the code
-       ran straight under a transparent `BASH` label and behind Copy (measured
-       37px of overlap at every width, clipped mid-word: `.../ins[Copy]l`).
-     - Nothing opaque sat behind the controls, so scrolled glyphs showed through.
-
-   The fix is structural, not a pixel nudge:
-     - `--code-rail` is the ONE number the gutter is derived from. `pre` reserves
-       it as `padding-right` (so the tail of a long line can still be scrolled
-       clear of the controls) AND `.codeTools` is that wide, opaque, and pinned to
-       the block's right edge (so nothing shows through at any scroll position).
-       One variable, so the reserve and the cover cannot drift apart.
-     - `.codeTools` holds BOTH controls in one element, so they cannot straddle
-       text the way two independent absolutely-positioned boxes could.
-     - At <=640 it stops overlaying entirely and becomes a strip ABOVE the code,
-       where nothing can hide underneath it; the gutter is released there.
-
-   The rail is `absolute` against `.codeBlock` (not `sticky` inside the scroller:
-   `pre` is the scroller, so a child would move with the text). */
-/* 164px, not the 136px this started at: the rail has to hold the longest
-   language label the corpus actually uses ("powershell", 73px at 11px mono with
-   .06em tracking) plus Copy (51.8px), the 10px gap and 20px of padding. At 136px
-   the label got 54px, so the ellipsis in `.lang` fired on every powershell block
-   and showed "POWERS…" — the ellipsis was a safety net doing the work of a size
-   decision. 164 leaves ~9px of slack and keeps the ellipsis for the genuinely
-   long case. */
+/* Code blocks: inset Blue Aurora surface, with the copy rail covering the gutter. */
 .codeBlock { --code-rail: 164px; position: relative; display: flex; flex-direction: column; margin: 0 0 24px; }
 .codeBlock > pre,
 .codeTabs .tabPanel pre {
   margin: 0;
-  padding: 16px 18px;
+  padding: 15px 18px;
   padding-right: var(--code-rail);
-  background: var(--canvas-soft);
-  border: 1px solid var(--hairline);
+  background: var(--stage);
+  border: 1px solid var(--stage-line);
   border-radius: 10px;
   overflow-x: auto;
-  font: 400 13.5px/1.65 var(--mono);
-  color: var(--ink);
+  font: 400 13px/1.65 var(--mono);
+  color: var(--stage-ink);
   tab-size: 2;
 }
 .codeBlock pre code,
 .codeTabs .tabPanel pre code { font: inherit; background: none; border: 0; padding: 0; white-space: pre; }
-/* The controls rail: exactly the reserved gutter, opaque, above the code. */
-/* 46px = Copy's 32px + 8px top inset + 6px below, so it spans the first code
-   line and nothing more. Opaque, no blur: a faded scrim would leave glyphs
-   half-visible, which is the thing being fixed. */
 .codeTools {
-  position: absolute; top: 1px; right: 1px; height: 46px;
-  width: var(--code-rail); z-index: 1;
-  display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  z-index: 1;
+  width: var(--code-rail);
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
   padding: 0 8px 0 12px;
   border-radius: 0 9px 9px 0;
-  background: var(--canvas-soft);
+  background: var(--stage);
 }
-.codeTools .copyBtn, .codeTabs .tabPanel .copyBtn { position: static; flex: none; }
-.lang { flex: 1; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); pointer-events: none; }
+.app .codeTools .copyBtn,
+.app .codeTabs .tabPanel .copyBtn {
+  position: static;
+  flex: none;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--stage-line);
+  background: transparent;
+  color: var(--stage-body);
+  font: 500 12px/1 var(--sans);
+}
+.app .codeTools .copyBtn:hover,
+.app .codeTabs .tabPanel .copyBtn:hover { color: var(--stage-ink); background: var(--stage-card); }
+.lang {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font: 500 11px/1 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--stage-muted);
+  pointer-events: none;
+}
 
-/* Tabbed panels are their own stacking context (the tab list is above), so they
-   need the rail width too — the variable cannot come from `.codeBlock` there.
-   Flex column for the same reason as `.codeBlock`: it is what lets the <=640
-   header strip be ordered ABOVE the code instead of landing under it. */
-.codeTabs .tabPanel { --code-rail: 164px; position: relative; display: flex; flex-direction: column; margin: 0; }
-/* Tabbed code groups: Python | Node.js | cURL for one request example. */
 .codeTabs { margin: 0 0 24px; }
+.codeTabs .tabPanel { --code-rail: 164px; position: relative; display: flex; flex-direction: column; margin: 0; }
 .codeTabs .tabList {
-  display: flex; align-items: center; gap: 2px; overflow-x: auto;
-  padding: 4px; border: 1px solid var(--hairline); border-bottom: 0;
-  border-radius: 10px 10px 0 0; background: var(--canvas-soft);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 4px;
+  border: 1px solid var(--stage-line);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--stage);
   scrollbar-width: none;
 }
 .codeTabs .tabList::-webkit-scrollbar { display: none; }
 .codeTabs .tab {
-  appearance: none; border: 0; background: none; cursor: pointer; white-space: nowrap;
-  padding: 6px 10px; border-radius: 7px;
-  font: 500 12px/1.2 var(--mono); letter-spacing: .02em; color: var(--muted);
-  transition: color .15s, background-color .15s, box-shadow .15s;
+  appearance: none;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font: 500 12px/1.2 var(--mono);
+  letter-spacing: 0.02em;
+  color: var(--stage-muted);
+  transition: color 0.15s, background-color 0.15s;
 }
-.codeTabs .tab:hover { color: var(--ink); }
-.codeTabs .tab[aria-selected="true"] {
-  color: var(--ink); background: var(--card);
-  box-shadow: 0 0 0 1px var(--hairline), 0 1px 2px rgba(var(--sh), .06);
-}
-.codeTabs .tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
-.codeTabs .tabPanel pre {
-  border-top-left-radius: 0; border-top-right-radius: 0;
-}
+.codeTabs .tab:hover { color: var(--stage-ink); }
+.codeTabs .tab[aria-selected="true"] { color: var(--stage-ink); background: var(--stage-card); }
+.codeTabs .tab:focus-visible { outline: 2px solid var(--trace-stage); outline-offset: 1px; }
+.codeTabs .tabPanel pre { border-top: 0; border-top-left-radius: 0; border-top-right-radius: 0; }
 
-/* Tables (globals.css styles bare `table`; reset those here) */
+/* Tables */
 .tableWrap { overflow-x: auto; margin: 8px 0 28px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--card); }
 .md .table { width: 100%; margin: 0; border: 0; border-radius: 0; background: none; border-collapse: collapse; font-size: 14.5px; line-height: 1.5; }
 .md .th, .md .td { padding: 11px 14px; text-align: left; vertical-align: top; border: 0; border-bottom: 1px solid var(--hairline-soft); }
-.md .th { background: var(--canvas-soft); color: var(--muted); font: 500 12px/1.3 var(--mono); letter-spacing: .04em; text-transform: uppercase; border-bottom-color: var(--hairline); white-space: nowrap; }
+.md .th { background: var(--canvas-soft); color: var(--muted); font: 500 12px/1.3 var(--mono); letter-spacing: 0.04em; text-transform: uppercase; border-bottom-color: var(--hairline); white-space: nowrap; }
 .md .td { color: var(--body); font-size: 14.5px; }
 .md .tr:last-child .td { border-bottom: 0; }
 .md .tr:hover .td { background: transparent; }
 .md .td strong { color: var(--ink); }
-/* Ids and keys never break mid-word: the first column stays on one line, and
-   inline code elsewhere only wraps at its own punctuation (URLs at "/", ".", "-"). */
 .md .td:first-child { white-space: nowrap; }
 .md .td :not(pre) > code, .md .td > code { overflow-wrap: normal; word-break: normal; }
 .md .td:first-child code { white-space: nowrap; }
 .md .idWrap { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .md .idWrap :global(.brand-mark) { flex: none; }
-/* Ids without a known logo line up with the ones that have one (16px mark + 8px gap). */
 .md .table:has(.idWrap) .td:first-child:not(.idCell) { padding-left: 38px; }
 
-/* Callouts: tint, no stripe */
-.md .quote { margin: 0 0 24px; padding: 14px 18px; border-radius: 10px; background: var(--primary-tint); color: var(--ink); }
+/* Callouts, images */
+.md .quote {
+  margin: 0 0 24px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: var(--action-tint);
+  color: var(--ink);
+}
 .md .quote > :last-child { margin-bottom: 0; }
-
 .md .img { max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--hairline); }
 
-/* ---------- Changelog release headings ---------- */
+/* ---------- Changelog and standalone state pages ---------- */
+.single { max-width: calc(68ch + 64px); margin: 0 auto; padding: 96px 32px 64px; }
+.single .pageHead { padding-bottom: 8px; }
+.single .pageHead h1 { margin-top: 16px; }
+.single .pageHead p { margin-top: 14px; }
+
 .changelog > .h1:first-child { display: none; }
-/* The page header already says this; the source intro would repeat it. */
 .changelog > .h1:first-child + p { display: none; }
+.changelog .h2 { border-top: 0; padding-top: 0; }
 .md .release {
   display: flex;
   flex-wrap: wrap;
@@ -695,180 +1772,315 @@
 .date { font: 400 13px/1 var(--mono); color: var(--muted); letter-spacing: 0; }
 .changelog li { margin: 10px 0; }
 
-/* ---------- Responsive ---------- */
-@media (max-width: 1240px) {
-  /* The article grid drops to a SINGLE 720px track here, so the alignment
-     constant changes with it — and in this range it is 149px again, for a
-     different reason. Article x is `304 + max(0, (cw-1064)/2)`; the track's left
-     edge is `pillLeft + 143`; and because the pill's cap and the article's flush
-     point are both 1064, the two `max()`/centring terms cancel exactly, leaving
-     `304 - 143 - 12` = 149 at every width from 960 to 1240. A constant, so it is
-     cheaper and clearer than the base rule's `50vw` term, which is released here.
-     Only the LEFT is released/restored: the base `padding-right` is the correct
-     gutter at this width too and is already a longhand.
+/* Error and 404 states: one vertical trace node beside the message. */
+.statePage { padding-top: calc(var(--docs-pill-offset) + 40px); }
+.statePage,
+.notFound { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 14px; align-items: start; }
+.stateTrace { position: relative; display: flex; flex-direction: column; align-items: center; min-height: 120px; padding-top: 8px; }
+.stateNode {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid var(--action);
+  background: var(--canvas);
+}
+.stateLine { flex: 1; width: 1px; background: var(--hairline); margin-top: 6px; }
+.stateBody { min-width: 0; }
+.stateBody .pageTitle { margin-bottom: 12px; }
+.stateSearch { margin: 18px 0 4px; max-width: 360px; }
+.stateSearch .searchBtn { width: 100%; justify-content: space-between; }
+.notFound { padding: 8px 0 24px; }
+.notFound .stateSearch { max-width: 320px; }
 
-     Below 960 (sidebar gone, `.columns` padding becomes 20px) the header row is
-     deliberately NOT article-aligned: the search collapses to a 40px icon and the
-     disclosure takes the lead, so there is no single prose edge for it to sit on. */
-  .brandCell { width: 142px; }
-  .pillTrack { padding-left: 149px; }
-  .columns { grid-template-columns: minmax(0, 720px); }
-  /* No TOC rail: the row is bounded to the article's 720px so the tools cluster
-     stays on the same right edge. `margin: 0`, not `auto`: the track's left edge is
-     already the article's x, and re-centring inside it would drift the search off
-     that x. */
-  .topInner { display: flex; gap: 16px; width: 100%; max-width: 720px; margin: 0; }
-  .topLead { flex: 1; gap: 16px; }
-  .topSearch { width: min(260px, 42%); }
-  .topTools { flex: none; }
-  /* The four links do not fit a 720px row next to a 260px search, the toggle, the
-     account control and (signed in) the CTA: they need 278px, which would leave
-     the search ~100px. They move into the sidebar footer instead, where the
-     sidebar is still present down to 960. Below 960 the same links are in the
-     pill's disclosure sheet. So `/plans` and `/about` stay reachable at every
-     width — see the two rules below. */
-  .pillNav { display: none; }
-  .sideSiteLinks { display: flex; }
+/* ---------- Breakpoints ---------- */
+/* Desktop-only collapse: `.app:has()` narrows the shell to a slim rail while the
+   client toggle hides the sidebar content, with no server layout state. */
+@media (min-width: 961px) {
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) {
+    grid-template-columns: 40px minmax(0, 1fr);
+  }
+  .sidebarCollapsed .sideHead {
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 0 0;
+  }
+  .sidebarCollapsed .sideHead .searchBtn {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    gap: 0;
+    padding: 0;
+    justify-content: center;
+    border-radius: 7px;
+  }
+  .sidebarCollapsed .sideHead .searchBtn > span,
+  .sidebarCollapsed .sideHead .searchBtn kbd {
+    display: none;
+  }
+}
+@media (max-width: 1240px) {
+  .columns { grid-template-columns: minmax(0, 672px); }
   .toc { display: none; }
 }
 @media (max-width: 960px) {
-  .app { grid-template-columns: minmax(0, 1fr); }
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+    --docs-tools-h: 64px;
+  }
   .sidebar { display: none; }
-  .topbar {
-    /* Sidebar is gone, so a fixed-width brand cell would be dead space: collapse
-       it to the logo's own width and drop the divider. The logo STAYS: it is the
-       only brand left at this width. The pill keeps its 12px viewport insets and
-       58px height; only the blur goes lighter. */
-    -webkit-backdrop-filter: saturate(180%) blur(16px); backdrop-filter: saturate(180%) blur(16px);
-  }
-  /* Width back to shrink-to-fit (12 + 44 + 12 = 68px): there is no 720px track to
-     align to below this breakpoint, so the constant is meaningless here. */
-  .brandCell {
-    position: static; width: auto;
-    padding: 0 12px;
-  }
-  .brandCell .brandText { display: none; }
-  /* 44px square, not the 28px the bare logo would give: the logo is the only way
-     back to the site on mobile, so it has to be a real touch target. (`padding`
-     and `margin` are reset here because the base rule no longer carries either —
-     see the brand note at the top of this file.) The 58px bar absorbs it without
-     changing the pill's height. */
-  .brandCell .brand { padding: 0; margin: 0; min-width: 44px; min-height: 44px; justify-content: center; }
-  /* The disclosure/search/account get the rest of the bar. 4px, not the old 72px:
-     that number came from a variant where the brand cell was taken out of flow, so
-     the track had to reserve its width itself. The cell is in flow now, so the
-     track simply follows it and only the gutter is left. */
-  .pillTrack { padding: 0 12px 0 4px; }
-  .topInner { display: flex; gap: 10px; max-width: none; margin: 0; }
-  .topLead { flex: 1; gap: 10px; }
-  /* The disclosure replaces the breadcrumb as the page-title affordance; only
-     its search stays in this row. Not positioned, so `.mobileSheet` anchors to
-     the PILL (nearest positioned ancestor, which is fixed) rather than to this
-     36px summary. */
-  .topTools { flex: none; gap: 0; }
-  .account { flex: none; min-height: 36px; }
-  /* Back to 36px below the sidebar breakpoint. The 40px controls are matched to the
-     dashboard bar on desktop; here the row has to fit a 44px disclosure + 40px
-     search + toggle + account into 366px at the phone width, and the 58px pill is
-     the only other thing holding the height up. */
-  .pillTheme { width: 36px; height: 36px; }
-  .account .signIn, .account .getStarted, .account .cta { height: 36px; }
-  /* The account chip's own `hbtn` is not one of the three above (it is nested in
-     `.acct`), so without this it would stay 40px beside a 36px toggle and a 36px
-     search — the row would look ragged on exactly the widths where it is tightest. */
-  .app .acct :global(.hbtn) { height: 36px; }
-  /* One primary action is one too many at this width: the bar holds the
-     disclosure, a 40px search, a 36px toggle and the account control already, and
-     a ~74px button does not fit on a 366px bar without overflowing. BOTH variants
-     are hidden — `.getStarted` (signed out) and `.cta` (signed in, the Install
-     button) — because the old rule named only the first, which would have left
-     Install visible here. The route is not lost: the pill's disclosure sheet
-     carries the sidebar's "Install Rayu" link at this width, which is the same
-     destination. */
-  .account .getStarted, .account .cta { display: none; }
-  .topSearch { flex: none; width: 40px; }
-  .app .topSearch .searchBtn { height: 36px; padding: 0; justify-content: center; }
-  .topSearch .searchBtn span, .topSearch .searchBtn kbd { display: none; }
+  .docsTools { display: flex; padding: 12px 24px; }
+  .pageBand { padding: 14px 24px 0; }
+  .columns { padding: 0 24px; }
+
   .mobileNav { display: block; flex: 1; min-width: 0; }
-  .mobileNav summary { list-style: none; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--hairline); background: var(--card); cursor: pointer; font-size: 14.5px; font-weight: 500; color: var(--ink); }
+  .mobileNav summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 12px;
+    list-style: none;
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    background: var(--card);
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--ink);
+  }
   .mobileNav summary::-webkit-details-marker { display: none; }
   .mobileTitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .chev { flex: none; color: var(--muted); transition: transform .2s var(--ease); }
+  .chev { flex: none; color: var(--muted); transition: transform 0.2s var(--ease); }
   .mobileNav[open] .chev { transform: rotate(180deg); }
-  /* Sheet hangs off the pill's bottom edge. It is positioned against the fixed
-     pill's PADDING box (the nearest positioned ancestor, inset 1px by the bar's
-     border), so both axes need that 1px back: -1px horizontally makes the sheet's
-     outer edges flush with the bar's visible edges, and +9px vertically leaves a
-     true 8px gap under the bar (56px padding box + 9 = 78, bar bottom 70).
-     Anchoring to the pill rather than the 36px summary is what keeps it from
-     tucking under the bar. */
-  .mobileSheet { position: absolute; left: calc(-1 * var(--docs-pill-line)); right: calc(-1 * var(--docs-pill-line)); top: calc(100% + var(--docs-pill-line) + 8px); width: auto; max-height: 70vh; overflow-y: auto; padding: 6px 8px 14px; border-radius: 14px; border: 1px solid var(--hairline); background: var(--card); box-shadow: 0 24px 48px -20px rgba(var(--sh), var(--sh-a)); }
-  .columns { padding: 32px 20px 0; }
-  /* The four marketing links, in the disclosure sheet. Only rendered here because
-     below 960 the sidebar (and its copy of these links) is gone. Grid rather than
-     a wrapping flex row: two even columns stay aligned, and "Pricing"/"About" never
-     split awkwardly at 390. */
-  .mobileSite { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--hairline-soft); }
-  .mobileSite a { display: flex; align-items: center; min-height: 40px; padding: 0 10px; border-radius: 8px; font-size: 14px; font-weight: 500; color: var(--body); }
-  .mobileSite a:hover { background: var(--hover); color: var(--ink); }
-  .mobileSite a[aria-current="page"] { color: var(--ink); }
-  .mobileTheme { display: flex; align-items: center; justify-content: space-between; margin: 14px 2px 0; padding: 12px 10px 0; border-top: 1px solid var(--hairline-soft); font-size: 13px; color: var(--muted); }
+  .mobileSheet {
+    position: absolute;
+    left: 24px;
+    right: 24px;
+    top: calc(100% - 6px);
+    z-index: 20;
+    display: block;
+    max-height: min(60vh, 480px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 8px 10px 12px;
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    background: var(--card);
+    box-shadow: 0 20px 44px -24px rgba(var(--sh), 0.36);
+  }
+  .app .docsTools .searchBtn { flex: none; width: 40px; height: 40px; padding: 0; justify-content: center; }
+  .docsTools .searchBtn span,
+  .docsTools .searchBtn kbd { display: none; }
+  .single { padding-top: calc(var(--docs-pill-offset) + 24px); }
+  .statePage { padding-top: 8px; }
+}
+@media (max-width: 900px) {
+  .homeHero { grid-template-columns: minmax(0, 1fr); gap: 22px; padding-bottom: 24px; }
+}
+@media (max-width: 760px) {
+  .app,
+  .single,
+  .notFound {
+    --docs-header-h: 64px;
+    /* Phone header carries the single theme switch; no theme row below it. */
+    --docs-sticky-top: var(--docs-header-h);
+  }
+  .pathGrid { grid-template-columns: minmax(0, 1fr); }
+  .indexGroup { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .indexLinks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .setupBody .cmd { max-width: none; }
+  .sbPhases { grid-template-columns: 1fr; }
+  .sbPhaseBtn, .sbPhaseStatic { flex-direction: row; align-items: baseline; gap: 10px; }
+  .sbPhaseTime { flex: none; width: 60px; }
 }
 @media (max-width: 640px) {
-  .single { padding: 8px 20px 0; }
+  .app { --docs-tools-h: 60px; }
+  .docsTools { padding: 10px 20px; }
+  .mobileSheet { left: 20px; right: 20px; top: calc(100% - 4px); }
+  .pageBand { padding: 14px 20px 0; }
+  .columns { padding: 0 20px; }
+  .lede { font-size: 16px; }
+  .titleRow { flex-direction: column; align-items: flex-start; gap: 12px; }
+  .homeBlock { margin-top: 40px; padding-top: 24px; }
+  .homeLesson { margin-top: 22px; }
+  .homeFlow { margin-top: 22px; }
+  .pageBand > :global([data-flow-picker]) { margin-bottom: 30px; }
+  .homeHero { gap: 18px; padding-bottom: 22px; }
+  .setupStep { grid-template-columns: 32px minmax(0, 1fr); gap: 10px; padding: 18px 0; }
+  .setupNum { width: 26px; height: 26px; font-size: 14px; }
+  .pathItem { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .indexLinks { grid-template-columns: minmax(0, 1fr); }
+  .cmdHead { padding-left: 8px; }
+  .cmdPre { font-size: 12px; padding: 9px 10px 11px; }
+
+  .pager { grid-template-columns: 1fr; margin: 44px 0 64px; }
+  .pager .pagerNext { grid-column: auto; text-align: left; }
+
+  .lessonSummary { gap: 10px; padding: 10px 12px; }
+  .lessonMeta { display: none; }
+  .lessonDesc { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .lessonPanel { padding: 12px; }
+  .stageCanvas { min-height: 156px; padding: 18px 14px; }
+  .stageBar { gap: 8px; padding: 8px 10px; }
+  .stageLabel { display: none; }
+  .railTabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .railTab { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-height: 56px; padding: 9px 10px; }
+  .railTitle { flex: 1 1 100%; order: 3; }
+  .railThumb { width: 26px; height: 26px; }
+  .railTrack, .railHint { display: none; }
+
+  .sbStage { padding: 10px 8px 6px; }
+  .sbSvg { display: none; }
+  .sbStack { display: flex; flex-direction: column; gap: 0; padding: 4px 2px 6px; }
+  .sbControls { gap: 6px; }
+  .sbRange { flex-basis: 100%; order: 3; }
+  .sbClock { margin-left: auto; }
+  .sbRecap { align-items: flex-start; flex-direction: column; }
+
   .md { font-size: 15.5px; }
-  .md .h2 { font-size: 20px; margin-top: 44px; }
-  .homeGrid { grid-template-columns: minmax(0, 1fr); }
-  .titleRow { flex-direction: column; }
-  .pager { grid-template-columns: 1fr; }
-  .pager .pagerNext { grid-column: 1; }
-  .codeBlock pre, .codeTabs .tabPanel pre { font-size: 13px; }
-  /* Phones: stop overlaying. The rail becomes a normal header strip above the
-     code, so nothing can hide underneath it, and the gutter it reserved for the
-     overlay is released (the strip has its own height). The decorative language
-     label is dropped here rather than kept: it repeats the command's first token
-     and the strip is only wide enough for Copy. */
+  .md .h2 { font-size: 20px; margin-top: 42px; padding-top: 22px; }
+  .md .td:first-child { white-space: normal; }
+  .md .td:first-child code { white-space: normal; }
   .codeBlock { --code-rail: 0px; }
   .codeBlock > pre { padding-right: 18px; }
-  /* The tab panel needs the same release: it carries its own --code-rail (above),
-     so resetting it on `.codeBlock` alone left tabbed snippets reserving a
-     136px gutter they no longer overlay. */
   .codeTabs .tabPanel { --code-rail: 0px; }
   .codeTabs .tabPanel pre { padding-right: 18px; }
   .codeTools {
-    position: static; order: -1; width: auto; height: auto;
-    justify-content: flex-end; padding: 0 0 8px;
-    background: none; border-radius: 0;
+    position: static;
+    order: -1;
+    width: auto;
+    height: auto;
+    justify-content: flex-end;
+    padding: 0 0 8px;
+    background: none;
+    border-radius: 0;
   }
   .codeTools .lang { display: none; }
-  .searchOverlay { padding-top: 8px; }
-  .searchFoot { display: none; }
+  .codeBlock pre, .codeTabs .tabPanel pre { font-size: 13px; }
+
+  .searchOverlay { padding-top: 8px; padding-left: 8px; padding-right: 8px; }
   .searchPanel { max-height: calc(100vh - 16px); }
-  /* Phones: sign in becomes an icon button, the profile shows only the avatar.
-     The pill toggle is already 36px here, so it drops into the same row size. */
-  .account .signIn { width: 36px; padding: 0; }
-  .account .signIn span { display: none; }
-  .signInIcon { display: block; }
-  .app .acct { display: block; }
-  .app .acct :global(.acct-name), .app .acct :global(.hbtn) > svg { display: none; }
-  .app .acct :global(.hbtn) { width: 36px; padding: 0; }
+  .searchChapter { display: none; }
+  .searchFoot { display: none; }
+  .searchResults { padding: 4px 6px 8px; }
+  .searchPanel .searchItem { gap: 10px; padding: 7px 8px; }
+
+  .statePage, .notFound { grid-template-columns: 20px minmax(0, 1fr); gap: 10px; }
+  .single { padding-left: 20px; padding-right: 20px; }
+  .flowScene { grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); }
+  .flowLink { height: 24px; }
+  .flowLink svg { height: 24px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .md .anchor, .chev, .pager .pagerLink, .sidebar .navLink, .toc .tocLink, .tocThumb, .app .searchBtn, .searchEnter, .searchIcon { transition: none; }
-  .searchOverlay, .searchPanel { animation: none; }
-  .themeThumb { transition: none; }
+@media (max-width: 420px) {
+  .flowScene { grid-template-columns: 1fr; gap: 6px; }
+  .flowLink { width: 44px; height: 24px; margin: 0 auto; transform: rotate(90deg); }
+  .stageCount { display: none; }
 }
 
-.docsTools {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 20px;
+@media (prefers-reduced-motion: reduce) {
+  .md .anchor, .chev, .pager .pagerLink, .sidebar .navLink, .toc .tocLink, .tocThumb, .sideToggle,
+  .app .searchBtn, .searchEnter, .searchIcon, .railScrubber, .lessonChev,
+  .cmdTab, .cmdCopy, .homeQuietLink, .indexLink, .setupLink, .textLink,
+  .settingToggle i { transition: none; }
+  .searchOverlay, .searchPanel, .skipLink, .stageCount { animation: none; transition: none; }
+  .themeThumb { transition: none; }
+  .flowActive, .sbPathActive, .sbStackLink[data-state="active"], .laneBar i { animation: none; }
+  .sbPathActive { stroke-dasharray: none; }
 }
-.docsTools .searchBtn { width: auto; }
-@media (max-width: 960px) {
-  .docsTools .mobileSheet { z-index: 8; max-height: min(60vh, 480px); }
-  .docsTools .searchBtn { flex: none; min-height: 36px; }
-  .docsTools .searchBtn kbd { display: none; }
+
+/* Unused pill-shell components kept importable without a third palette. */
+.topbar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); width: min(1040px, calc(100% - 24px)); z-index: 40; }
+.pillTheme { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; color: var(--body); }
+.acct { z-index: 30; }
+.account { display: flex; align-items: center; gap: 6px; }
+.signInIcon { display: none; }
+.signIn, .cta, .getStarted { display: inline-flex; align-items: center; height: 40px; padding: 0 16px; }
+.scrolled { background: var(--glass-strong); }
+
+/* ---------- Khmer reading mode ----------
+   Localized docs copy keeps the brand faces (brand.css selects Rayu Khmer for
+   headings and Kantumruy Pro Khmer for body via unicode-range). Khmer needs
+   taller leading, no Latin tracking/casing, and room to wrap long titles and
+   table cells without clipping. Driven by the shared html[data-lang="km"]. */
+:global(html[data-lang="km"]) .app .pageTitle,
+:global(html[data-lang="km"]) .app .pageTitleBrand,
+:global(html[data-lang="km"]) .app .homeBlockTitle,
+:global(html[data-lang="km"]) .app .setupTitle,
+:global(html[data-lang="km"]) .app .indexGroupTitle,
+:global(html[data-lang="km"]) .app .md .h1,
+:global(html[data-lang="km"]) .app .md .h2,
+:global(html[data-lang="km"]) .app .md .h3,
+:global(html[data-lang="km"]) .app .md .h4,
+:global(html[data-lang="km"]) .single .pageTitle {
+  letter-spacing: normal;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+:global(html[data-lang="km"]) .app .md,
+:global(html[data-lang="km"]) .app .lede,
+:global(html[data-lang="km"]) .app .homeBlockDesc,
+:global(html[data-lang="km"]) .app .setupText,
+:global(html[data-lang="km"]) .app .pathValue span,
+:global(html[data-lang="km"]) .app .indexGroupDesc,
+:global(html[data-lang="km"]) .app .toc .tocLink,
+:global(html[data-lang="km"]) .single .lede {
+  line-height: 1.8;
+  letter-spacing: normal;
+}
+
+:global(html[data-lang="km"]) .app .md {
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+:global(html[data-lang="km"]) .app .groupLabel,
+:global(html[data-lang="km"]) .app .md .th {
+  letter-spacing: normal;
+  text-transform: none;
+  line-height: 1.5;
+}
+
+:global(html[data-lang="km"]) .app .md .td:first-child {
+  white-space: normal;
+}
+
+:global(html[data-lang="km"]) .app .sidebar .navLink,
+:global(html[data-lang="km"]) .app .mobileSheet .navLink {
+  padding-top: 7px;
+  padding-bottom: 7px;
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+
+:global(html[data-lang="km"]) .app .sidebar .navLink span,
+:global(html[data-lang="km"]) .app .mobileSheet .navLink span {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+:global(html[data-lang="km"]) .app .copyPage,
+:global(html[data-lang="km"]) .app .btnPrimary,
+:global(html[data-lang="km"]) .app .btnSecondary,
+:global(html[data-lang="km"]) .single .btnPrimary,
+:global(html[data-lang="km"]) .single .btnSecondary,
+:global(html[data-lang="km"]) .notFound .btnPrimary,
+:global(html[data-lang="km"]) .notFound .btnSecondary {
+  letter-spacing: normal;
+  white-space: normal;
+  height: auto;
+  min-height: 40px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  line-height: 1.4;
+}
+
+:global(html[data-lang="km"]) .app .searchTitle,
+:global(html[data-lang="km"]) .app .searchSnippet,
+:global(html[data-lang="km"]) .app .searchGroup {
+  letter-spacing: normal;
+  line-height: 1.6;
 }

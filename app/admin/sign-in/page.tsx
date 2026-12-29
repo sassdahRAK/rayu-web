@@ -270,31 +270,29 @@ export default function AdminSignInPage() {
   )
 
   return (
-    <main className="min-h-screen flex flex-col items-center justify-center p-4 relative z-10">
-      {/* Background ambient lighting */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-[radial-gradient(circle,rgba(137,94,246,0.06)_0%,transparent_70%)] pointer-events-none -z-10" />
-
-      <div className="w-full max-w-[440px]">
-        {/* Header Branding */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[rgba(137,94,246,0.06)] border border-[rgba(137,94,246,0.2)] text-[var(--green)] text-xs font-mono font-medium mb-4 shadow-[0_0_15px_rgba(137,94,246,0.1)]">
-            <ShieldCheck size={14} />
-            <span>SECURITY GATEWAY</span>
+    <main className="au-signin">
+      <div className="au-signin-trace" aria-hidden="true" />
+      <div className="au-signin-wrap">
+        <div className="au-signin-inner">
+          {/* Header Branding */}
+          <div className="au-signin-head">
+            <div className="au-signin-brand">Rayu Console</div>
+            <span className="au-signin-kicker">
+              <ShieldCheck size={13} aria-hidden="true" />
+              <span>Security gateway</span>
+            </span>
+            <h1 className="au-signin-title">Control Room</h1>
+            <p className="au-signin-lede">
+              {step === 'setup-2fa'
+                ? 'Link your personal Telegram account to enable mandatory 2FA'
+                : step === 'code'
+                  ? 'Confirm the verification code sent to your Telegram'
+                  : 'Sign in with authorized administrator credentials'}
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white font-sans m-0">
-            Control Room
-          </h1>
-          <p className="text-sm text-[var(--muted)] mt-1.5 mb-0 font-sans">
-            {step === 'setup-2fa'
-              ? 'Link your personal Telegram account to enable mandatory 2FA'
-              : step === 'code'
-                ? 'Confirm the verification code sent to your Telegram'
-                : 'Sign in with authorized administrator credentials'}
-          </p>
-        </div>
 
-        {/* Card */}
-        <div className="relative overflow-hidden bg-[rgba(7,11,15,0.88)] backdrop-blur-xl border border-[var(--border)] hover:border-[var(--border-bright)] rounded-2xl p-7 shadow-2xl transition-all duration-300">
+          {/* Card */}
+          <div className="au-signin-card">
           {step === 'setup-2fa' && setup ? (
             <div className="flex flex-col gap-4">
               {errorBanner}
@@ -611,30 +609,28 @@ export default function AdminSignInPage() {
           )}
 
           {/* Card footer */}
-          <div className="mt-6 pt-4 border-t border-[var(--border)] flex items-center justify-between text-xs text-[var(--muted)] font-mono">
+          <div className="au-signin-foot">
             <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)]" />
-              TELEGRAM 2FA PROTECTED
+              <span className="dot" aria-hidden="true" />
+              <span>Telegram 2FA protected</span>
             </span>
             <span>
               {step === 'setup-2fa'
-                ? '2FA ENROLLMENT'
+                ? '2FA enrollment'
                 : step === 'code'
-                  ? 'TWO-FACTOR'
-                  : 'RESTRICTED'}
+                  ? 'Two-factor'
+                  : 'Restricted'}
             </span>
           </div>
         </div>
 
         {/* Back Link */}
-        <div className="mt-6 text-center">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs text-[var(--muted)] hover:text-white transition-colors font-mono"
-          >
-            <ArrowLeft size={13} />
+        <div className="au-signin-back">
+          <Link href="/">
+            <ArrowLeft size={13} aria-hidden="true" />
             <span>Return to public website</span>
           </Link>
+        </div>
         </div>
       </div>
     </main>

@@ -155,7 +155,7 @@ export function AudioModelTable({
           : 'Codecs / Voices'
 
   return (
-    <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+    <div className="table-scroll au-stage au-table-wrap border border-white/10 rounded-xl overflow-hidden">
       <table className="w-full text-left border-collapse text-xs">
         <thead>
           <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">

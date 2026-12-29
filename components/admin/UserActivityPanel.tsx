@@ -104,7 +104,7 @@ export function UserActivityPanel({ activity }: { activity: UserActivity }) {
         {recent.length === 0 ? (
           <EmptyState>No events recorded.</EmptyState>
         ) : (
-          <TableScroll>
+          <TableScroll variant="paper">
             <table style={{ marginTop: 0 }}>
               <thead>
                 <tr>

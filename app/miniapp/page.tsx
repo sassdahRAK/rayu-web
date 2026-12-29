@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { apiUrl } from '@/lib/config'
+import s from './miniapp.module.css'
 
 /**
  * The one Mini App screen: this account's devices and their rayu-cli sessions.
@@ -44,17 +45,56 @@ interface MiniAppOverview {
   devices: MiniAppDevice[]
 }
 
+interface TelegramWebApp {
+  initData?: string
+  ready?: () => void
+  colorScheme?: string
+  onEvent?: (event: string, handler: () => void) => void
+  offEvent?: (event: string, handler: () => void) => void
+}
+
+function telegramWebApp(): TelegramWebApp | undefined {
+  if (typeof window === 'undefined') return undefined
+  return (window as unknown as { Telegram?: { WebApp?: TelegramWebApp } }).Telegram?.WebApp
+}
+
+/** Follow Telegram's host colour scheme when launched inside the bot webview. */
+function applyHostTheme(app: TelegramWebApp | undefined): void {
+  const scheme = app?.colorScheme
+  if (scheme === 'dark' || scheme === 'light') {
+    document.documentElement.dataset.theme = scheme
+  }
+}
+
 /** Read the launch credential Telegram injected, if we are inside a webview. */
 function readInitData(): string | null {
-  if (typeof window === 'undefined') return null
-  const telegram = (
-    window as unknown as {
-      Telegram?: { WebApp?: { initData?: string; ready?: () => void } }
+  const app = telegramWebApp()
+  if (!app) return null
+  app.ready?.()
+  const initData = app.initData
+  const present = Boolean(initData && initData.length > 0)
+  // Only mirror the host palette when a launch credential exists, so a plain
+  // browser tab keeps the site's own saved/OS theme.
+  if (present) applyHostTheme(app)
+  return present && initData ? initData : null
+}
+
+/** Telegram's visual viewport shrink (keyboard open) moves centred states up. */
+function useKeyboardOpen(): boolean {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const update = () => setOpen(window.innerHeight - vv.height > 140)
+    update()
+    vv.addEventListener('resize', update)
+    window.addEventListener('resize', update)
+    return () => {
+      vv.removeEventListener('resize', update)
+      window.removeEventListener('resize', update)
     }
-  ).Telegram
-  telegram?.WebApp?.ready?.()
-  const initData = telegram?.WebApp?.initData
-  return initData && initData.length > 0 ? initData : null
+  }, [])
+  return open
 }
 
 type LoadState =
@@ -65,6 +105,19 @@ type LoadState =
 
 export default function MiniAppPage() {
   const [state, setState] = useState<LoadState>({ kind: 'loading' })
+  const keyboardOpen = useKeyboardOpen()
+
+  // The host can flip light/dark while the webview is open.
+  useEffect(() => {
+    const app = telegramWebApp()
+    if (!app?.onEvent) return
+    const onThemeChanged = () => {
+      const present = Boolean(app.initData && app.initData.length > 0)
+      if (present) applyHostTheme(app)
+    }
+    app.onEvent('themeChanged', onThemeChanged)
+    return () => app.offEvent?.('themeChanged', onThemeChanged)
+  }, [])
 
   const load = useCallback(async () => {
     const initData = readInitData()
@@ -107,35 +160,46 @@ export default function MiniAppPage() {
   }, [load])
 
   if (state.kind === 'loading') {
-    return <Centered>Loading your devices…</Centered>
+    return (
+      <Centered keyboardOpen={keyboardOpen}>
+        <span className={s.loadingDots} aria-hidden="true"><i /><i /><i /></span>
+        <p className={s.loadingText} role="status">Loading your devices…</p>
+      </Centered>
+    )
   }
 
   if (state.kind === 'not-in-telegram') {
     return (
-      <Centered>
-        <p className="mb-2 font-medium">Open this from the Rayu bot</p>
-        <p className="text-sm text-neutral-400">
-          This page needs to be launched from Telegram so it can verify who you
-          are.
-        </p>
+      <Centered keyboardOpen={keyboardOpen}>
+        <div className={s.stateCard}>
+          <span className={s.stateNode} aria-hidden="true" />
+          <h1 className={s.stateTitle}>Open this from the Rayu bot</h1>
+          <p className={s.stateText}>
+            This page needs to be launched from Telegram so it can verify who you
+            are.
+          </p>
+        </div>
       </Centered>
     )
   }
 
   if (state.kind === 'error') {
     return (
-      <Centered>
-        <p className="mb-3 text-sm text-neutral-300">{state.message}</p>
-        <button
-          type="button"
-          onClick={() => {
-            setState({ kind: 'loading' })
-            void load()
-          }}
-          className="rounded-md bg-neutral-800 px-4 py-2 text-sm hover:bg-neutral-700"
-        >
-          Try again
-        </button>
+      <Centered keyboardOpen={keyboardOpen}>
+        <div className={s.stateCard}>
+          <span className={s.stateNode} aria-hidden="true" />
+          <p className={s.stateText} role="alert">{state.message}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setState({ kind: 'loading' })
+              void load()
+            }}
+            className={s.retry}
+          >
+            Try again
+          </button>
+        </div>
       </Centered>
     )
   }
@@ -143,64 +207,76 @@ export default function MiniAppPage() {
   const { devices } = state.overview
 
   return (
-    <main className="mx-auto max-w-xl px-4 py-6">
-      <h1 className="mb-1 text-lg font-semibold">Your devices</h1>
-      <p className="mb-6 text-sm text-neutral-400">
-        Read-only. Use the bot to switch sessions or run commands.
-      </p>
+    <main className={`${s.wrap}${keyboardOpen ? ` ${s.keyboardOpen}` : ''}`}>
+      <header className={s.head}>
+        <h1 className={s.title}>Your devices</h1>
+        <p className={s.sub}>
+          Read-only. Use the bot to switch sessions or run commands.
+        </p>
+      </header>
 
       {devices.length === 0 ? (
-        <p className="text-sm text-neutral-400">
+        <p className={s.sub}>
           No devices yet. Sign in to Rayu in rayu-cli and it will appear here.
         </p>
       ) : (
-        <ul className="space-y-4">
-          {devices.map(device => (
-            <li
-              key={device.deviceId}
-              className="rounded-lg border border-neutral-800 bg-neutral-900 p-4"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-medium">{device.deviceName}</span>
-                <span className="text-xs text-neutral-400">
-                  {device.online ? '🟢 online' : '⚪ offline'}
-                </span>
+        <ul className={s.devices}>
+          {devices.map((device) => (
+            <li key={device.deviceId} className={s.device}>
+              <div className={s.deviceHead}>
+                <span
+                  className={s.deviceNode}
+                  data-online={device.online ? '' : undefined}
+                  aria-hidden="true"
+                />
+                <div className={s.deviceInfo}>
+                  <div className={s.deviceTitleRow}>
+                    <h2 className={s.deviceName}>{device.deviceName}</h2>
+                    <span className={s.status} data-online={device.online ? '' : undefined}>
+                      <i aria-hidden="true" />
+                      {device.online ? 'Online' : 'Offline'}
+                    </span>
+                  </div>
+                  <p className={s.deviceMeta}>
+                    {device.platform}/{device.arch} · v{device.version}
+                    {device.status === 'uninstalling' && ' · uninstalling'}
+                  </p>
+                </div>
               </div>
-              <p className="mt-1 text-xs text-neutral-500">
-                {device.platform}/{device.arch} · v{device.version}
-                {device.status === 'uninstalling' && ' · uninstalling'}
-              </p>
 
-              {device.sessions.length > 0 ? (
-                <ul className="mt-3 space-y-2">
-                  {device.sessions.map(session => (
-                    <li
-                      key={session.sessionId}
-                      className="rounded-md bg-neutral-950 px-3 py-2"
-                    >
-                      <div className="flex items-center gap-2">
-                        {session.attached && <span title="Driving this chat">➡️</span>}
-                        <span className="text-sm">{session.title}</span>
-                      </div>
-                      <p className="mt-0.5 break-all font-mono text-[11px] text-neutral-500">
-                        {session.cwd}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-3 text-xs text-neutral-500">
-                  {/*
-                    A stale snapshot and a genuinely idle machine look identical in
-                    the data, so they are distinguished here — otherwise a leader
-                    that stopped publishing reads as "no sessions open", which is
-                    a different problem with a different fix.
-                  */}
-                  {device.snapshotStale
-                    ? 'No recent session information — rayu-cli may be closed.'
-                    : 'No sessions open.'}
-                </p>
-              )}
+              <div className={s.deviceBody}>
+                {device.sessions.length > 0 ? (
+                  <ul className={s.sessions}>
+                    {device.sessions.map((session) => (
+                      <li
+                        key={session.sessionId}
+                        className={s.session}
+                        data-attached={session.attached ? '' : undefined}
+                      >
+                        <div className={s.sessionTitleRow}>
+                          <span className={s.sessionTitle}>{session.title}</span>
+                          {session.attached && (
+                            <span className={s.driving}>Driving this chat</span>
+                          )}
+                        </div>
+                        <p className={s.cwd}>{session.cwd}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className={s.emptySessions}>
+                    {/*
+                      A stale snapshot and a genuinely idle machine look identical in
+                      the data, so they are distinguished here — otherwise a leader
+                      that stopped publishing reads as "no sessions open", which is
+                      a different problem with a different fix.
+                    */}
+                    {device.snapshotStale
+                      ? 'No recent session information — rayu-cli may be closed.'
+                      : 'No sessions open.'}
+                  </p>
+                )}
+              </div>
             </li>
           ))}
         </ul>
@@ -209,9 +285,15 @@ export default function MiniAppPage() {
   )
 }
 
-function Centered({ children }: { children: React.ReactNode }) {
+function Centered({
+  children,
+  keyboardOpen,
+}: {
+  children: React.ReactNode
+  keyboardOpen: boolean
+}) {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
+    <main className={`${s.centered}${keyboardOpen ? ` ${s.keyboardOpen}` : ''}`}>
       {children}
     </main>
   )

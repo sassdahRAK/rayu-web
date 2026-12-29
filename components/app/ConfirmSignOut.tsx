@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AlertTriangle } from 'lucide-react'
+import { useRelayLang } from '@/app/(main)/components/relayLang'
 
 /**
  * "Are you sure you want to log out?" — the shared confirm gate for every
@@ -53,6 +54,9 @@ import { AlertTriangle } from 'lucide-react'
  * (and so the hook stays a pure state machine).
  */
 function SignOutDialog({ open, onCancel, onConfirm }: { open: boolean; onCancel: () => void; onConfirm: () => void }) {
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
+  const kmProps = km ? { lang: 'km' as const } : {}
   const panel = useRef<HTMLDivElement>(null)
   const cancelBtn = useRef<HTMLButtonElement>(null)
   /** The element that had focus when the dialog opened, restored on close. */
@@ -148,11 +152,21 @@ function SignOutDialog({ open, onCancel, onConfirm }: { open: boolean; onCancel:
             <AlertTriangle size={21} strokeWidth={1.9} />
           </span>
           <div className="min-w-0 pt-0.5">
-            <h2 id="confirm-signout-title" className="text-[17px] font-semibold leading-[1.35] tracking-[-0.01em] text-[var(--ink)]">
-              Log out?
+            <h2
+              id="confirm-signout-title"
+              className={`text-[17px] font-semibold text-[var(--ink)] ${km ? 'leading-[1.5] tracking-normal' : 'leading-[1.35] tracking-[-0.01em]'}`}
+              {...kmProps}
+            >
+              {km ? 'ចាកចេញមែនទេ?' : 'Log out?'}
             </h2>
-            <p id="confirm-signout-body" className="mt-2 text-[13.5px] leading-[1.6] text-[var(--body)]">
-              Are you sure you want to log out? You&rsquo;ll need to sign in again to get back to your console.
+            <p
+              id="confirm-signout-body"
+              className={`mt-2 text-[13.5px] text-[var(--body)] ${km ? 'leading-[1.8]' : 'leading-[1.6]'}`}
+              {...kmProps}
+            >
+              {km
+                ? 'តើអ្នកប្រាកដជាចង់ចាកចេញមែនទេ? អ្នកនឹងត្រូវចូលគណនីម្តងទៀតដើម្បីត្រឡប់មកផ្ទាំងគ្រប់គ្រងវិញ។'
+                : 'Are you sure you want to log out? You’ll need to sign in again to get back to your console.'}
             </p>
           </div>
         </div>
@@ -166,16 +180,18 @@ function SignOutDialog({ open, onCancel, onConfirm }: { open: boolean; onCancel:
             onClick={onCancel}
             className="h-10 rounded-[10px] px-4 text-[13.5px] font-semibold transition-opacity hover:opacity-90 sm:min-w-[92px]"
             style={{ background: 'var(--primary)', color: 'var(--on-primary-button)' }}
+            {...kmProps}
           >
-            Cancel
+            {km ? 'បោះបង់' : 'Cancel'}
           </button>
           <button
             type="button"
             onClick={onConfirm}
             className="h-10 rounded-[10px] px-4 text-[13.5px] font-semibold transition-opacity hover:opacity-90 sm:min-w-[104px]"
             style={{ background: 'var(--danger)', color: 'var(--on-danger)' }}
+            {...kmProps}
           >
-            Log out
+            {km ? 'ចាកចេញ' : 'Log out'}
           </button>
         </div>
       </div>

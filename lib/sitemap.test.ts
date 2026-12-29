@@ -36,6 +36,21 @@ describe('dynamic model sitemap', () => {
     expect(urls.some((url) => /dashboard|admin|sign-in|billing/.test(url))).toBe(false)
   })
 
+  test('lists the public product family and excludes private routes', async () => {
+    catalog.mockResolvedValue({ models: [] })
+    const urls = (await sitemap()).map((entry) => entry.url)
+
+    expect(urls).toEqual(expect.arrayContaining([
+      'https://rayucode.com/product',
+      'https://rayucode.com/product/cli',
+      'https://rayucode.com/product/vscode',
+      'https://rayucode.com/product/desktop',
+      'https://rayucode.com/product/swarm',
+    ]))
+    expect(urls).not.toContain('https://rayucode.com/product/studio')
+    expect(urls).not.toContain('https://rayucode.com/concept')
+  })
+
   test('keeps public and documentation URLs when the catalog is unavailable', async () => {
     catalog.mockRejectedValue(new Error('backend unavailable'))
     const urls = (await sitemap()).map((entry) => entry.url)

@@ -52,17 +52,16 @@ import {
 } from '@/lib/stripeCheckout'
 import { useCustomer } from '@/lib/useCustomer'
 import { usePromoPreview } from '@/lib/usePromoPreview'
-import { Button, Field, PageHeader, Skeleton } from '@/components/app/ui'
+import { actionClass, Button, Field, PageHeader, Skeleton } from '@/components/app/ui'
 
-const cardClass = 'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
-const cardTitle = 'text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]'
+const cardClass = 'rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
+const cardTitle = 'text-[16px] font-semibold tracking-[-0.015em] text-[var(--ink-strong)]'
 const overline =
-  'font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]'
-const ghostLinkClass =
-  'inline-flex h-9 items-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]'
+  'font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]'
+const ghostLinkClass = actionClass('outline', 'md')
 
 const inputClass =
-  'h-9 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 text-[13px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--mute)] focus:border-[var(--primary)]'
+  'h-11 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 text-[13px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--mute)] focus:border-[var(--primary)]'
 
 /**
  * Where the half-filled form is kept across a CARD payment.
@@ -461,7 +460,7 @@ export default function NewTeamPage() {
 
   if (status === 'loading' && !token) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         <PageHeader eyebrow="Organization" title="Create a team" />
         <Skeleton h={280} />
       </div>
@@ -470,7 +469,7 @@ export default function NewTeamPage() {
 
   if (!token) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         <PageHeader eyebrow="Organization" title="Create a team" />
         <div className={cardClass}>
           <p className="text-[13px] leading-[1.5] text-[var(--body)]">Please sign in first.</p>
@@ -484,7 +483,7 @@ export default function NewTeamPage() {
   // "no team yet" view reaches the checkout below.
   if (requestedPlan && membershipCheck !== 'none') {
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         <PageHeader
           eyebrow="Organization"
           title="Team plan"
@@ -518,7 +517,7 @@ export default function NewTeamPage() {
   const showCardTax = rails.dodo === true && taxBps > 0 && !promoIsFree
 
   return (
-    <div className="mx-auto max-w-[680px] space-y-6">
+    <div className="mx-auto max-w-[680px] space-y-5">
       <PageHeader
         eyebrow="Organization"
         title="Create a team"
@@ -530,7 +529,10 @@ export default function NewTeamPage() {
       />
 
       {error && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] text-[var(--danger)]">
+        <div
+          role="alert"
+          className="rounded-[12px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] text-[var(--danger)]"
+        >
           {error}
         </div>
       )}
@@ -578,7 +580,7 @@ export default function NewTeamPage() {
           )}
 
           {preview && teamTransferNotice(preview.total, preview.planName) && (
-            <p className="m-0 rounded-[10px] border border-[var(--primary-line)] bg-[var(--primary-tint)] p-3 text-[13px] leading-[1.5] text-[var(--primary-text)]">
+            <p className="m-0 rounded-[12px] border border-[var(--primary-line)] bg-[var(--primary-tint)] p-3 text-[13px] leading-[1.5] text-[var(--primary-text)]">
               {teamTransferNotice(preview.total, preview.planName)}
             </p>
           )}

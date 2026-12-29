@@ -13,6 +13,55 @@ export type DocIcon =
 export interface NavEntry { slug: string; title: string; icon: DocIcon }
 export interface NavGroup { label: string; items: NavEntry[] }
 
+/**
+ * Khmer display copy for the sidebar, page labels, pager and search index.
+ * Slugs and group ids stay English so anchors and deep links never move.
+ */
+export const DOC_TITLES_KM: Record<string, string> = {
+  '01-installation': 'ការដំឡើង',
+  '02-quickstart': 'ចាប់ផ្តើមរហ័ស',
+  '08-desktop-app': 'កម្មវិធី Desktop',
+  '17-vscode-extension': 'ផ្នែកបន្ថែម VS Code',
+  '16-telegram': 'បុត Telegram',
+  '22-keyboard-and-input': 'ក្តារចុច និងការបញ្ចូល',
+  '23-permissions-and-plan-mode': 'សិទ្ធិ និងសុវត្ថិភាព',
+  '24-sessions-and-checkpoints': 'វគ្គ និងចំណុចត្រួតពិនិត្យ',
+  '25-memory-and-project-instructions': 'អង្គចងចាំ និងការណែនាំគម្រោង',
+  '26-skills-and-plugins': 'ជំនាញ និងកម្មវិធីបន្ថែម',
+  '27-mcp': 'ម៉ាស៊ីនមេ MCP',
+  '28-subagents-and-orchestrator': 'ភ្នាក់ងាររង និងអ្នកសម្របសម្រួល',
+  '29-hooks': 'ហ៊ុក',
+  '30-headless-and-ci': 'ការរត់គ្មានចំណុចប្រទាក់ និង CI',
+  '31-ide-and-terminals': 'IDE និង Terminal',
+  '11-remote-ssh-and-bridges': 'SSH ពីចម្ងាយ និងស្ពានភ្ជាប់',
+  '32-media-generation': 'ការបង្កើតមេឌៀ',
+  '04-models': 'ម៉ូដែល',
+  '03-providers': 'អ្នកផ្តល់សេវា និងការផ្ទៀងផ្ទាត់អត្តសញ្ញាណ',
+  '15-api-keys': 'កូនសោ API និង Rayu API',
+  '33-audio-api': 'API សំឡេង (STT, TTS និងការបកប្រែផ្ទាល់)',
+  '18-subscription-plans': 'កញ្ចប់ជាវប្រចាំ',
+  '19-credits-and-limits': 'ឥណទាន និងដែនកំណត់',
+  '20-how-token-credit-charge': 'របៀបគិតថ្លៃតូខិន',
+  '21-policies': 'គោលការណ៍',
+  '06-cli-reference': 'ឯកសារយោង CLI',
+  '07-slash-commands': 'ពាក្យបញ្ជា Slash',
+  '05-configuration': 'ការកំណត់រចនាសម្ព័ន្ធ',
+  '09-telemetry-and-privacy': 'ទិន្នន័យបច្ចេកទេស និងឯកជនភាព',
+  '10-troubleshooting': 'ការដោះស្រាយបញ្ហា',
+}
+
+export const GROUP_LABELS_KM: Record<string, string> = {
+  'Get started': 'ចាប់ផ្តើម',
+  Guides: 'មគ្គុទ្ទេសក៍',
+  'Models and providers': 'ម៉ូដែល និងអ្នកផ្តល់សេវា',
+  'Plans and billing': 'កញ្ចប់ និងវិក្កយបត្រ',
+  Reference: 'ឯកសារយោង',
+  More: 'ផ្សេងទៀត',
+  'Start here': 'ចាប់ផ្តើមទីនេះ',
+  Docs: 'ឯកសារ',
+  Documentation: 'ឯកសារ',
+}
+
 const VALID_ICONS = new Set<DocIcon>([
   'book', 'download', 'rocket', 'plug', 'cpu', 'settings', 'terminal', 'slash',
   'network', 'workflow', 'image', 'code', 'send', 'key', 'credit', 'gauge',
@@ -127,6 +176,11 @@ export function docTitle(slug: string, fallback: string, groups: NavGroup[] = GR
   return fallback
 }
 
+/** Khmer title for a slug; unknown slugs keep their English fallback. */
+export function docTitleKm(slug: string, fallback: string): string {
+  return DOC_TITLES_KM[slug] ?? fallback
+}
+
 /** Position of a slug in sidebar order (unlisted docs sort last). */
 export function docRank(slug: string, groups: NavGroup[] = GROUPS): number {
   const at = groups.flatMap((g) => g.items.map((i) => i.slug)).indexOf(slug)
@@ -143,6 +197,11 @@ export function docIconName(slug: string, groups: NavGroup[] = GROUPS): DocIcon 
 export function docGroup(slug: string, groups: NavGroup[] = GROUPS): string {
   for (const g of groups) if (g.items.some((i) => i.slug === slug)) return g.label
   return 'More'
+}
+
+/** Khmer label for a sidebar group or page label. */
+export function docGroupKm(label: string): string {
+  return GROUP_LABELS_KM[label] ?? label
 }
 
 /** Groups in reading order, limited to docs that exist, plus any unlisted docs. */

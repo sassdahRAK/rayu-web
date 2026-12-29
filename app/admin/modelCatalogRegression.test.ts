@@ -90,15 +90,21 @@ describe('dynamic customer model catalog', () => {
 
   test('reuses one ModelDiscountBadge across public and dashboard catalogs without recalculating consumer rates', () => {
     const home = read('app/(main)/_home/HomePage.tsx')
+    const homeSections = read('app/(main)/_home/HomeSections.tsx')
     const catalog = read('app/(main)/components/PublicModelCatalog.tsx')
     const table = read('app/(main)/models/ModelCatalogTable.tsx')
     const detail = read('app/(main)/models/[modelCode]/page.tsx')
     const dash = read('app/(app)/dashboard/models/page.tsx')
 
-    for (const src of [home, catalog, table, detail, dash]) {
+    // ModelsSection moved out of HomePage into HomeSections; HomePage only mounts it.
+    expect(home).toContain('<ModelsSection models={models} usingDefaults={usingDefaults} />')
+    for (const src of [homeSections, catalog, table, detail, dash]) {
       expect(src).toContain('<ModelDiscountBadge')
       expect(src).not.toContain('applyDiscountPreview')
     }
-    expect(home).toContain('max > 0 ? Math.max(2.5, (vals[k] / max) * 100) : 2.5')
+    expect(home).not.toContain('applyDiscountPreview')
+    expect(homeSections).toContain('vals.map((rate, index)')
+    expect(homeSections).toContain('max > 0 ? Math.max(2.5, (rate / max) * 100) : 2.5')
+    expect(homeSections).not.toContain('vals[k]')
   })
 })

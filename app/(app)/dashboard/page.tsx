@@ -46,7 +46,9 @@ import PacingSwitch from '@/components/billing/PacingSwitch'
 import TeamFeatureNotice from '@/components/TeamFeatureNotice'
 import ReferralClaimPrompt from './ReferralClaimPrompt'
 import ReferralInvitePrompt, { type ReferralProgram } from './ReferralInvitePrompt'
+import { CreditMeter } from '@/components/app/Relay'
 import {
+  actionClass,
   Button,
   DataTable,
   EmptyState,
@@ -171,14 +173,6 @@ function compact(n: number): string {
   if (n >= 1_000) return `${(n / 1_000).toFixed(n % 1_000 === 0 ? 0 : 1)}k`
   return n.toLocaleString()
 }
-
-/** Secondary outline button, shared by the header action and the hero. */
-const OUTLINE_ACTION =
-  'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]'
-
-/** Primary filled button, shared by the hero and the signed-out prompts. */
-const PRIMARY_ACTION =
-  'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]'
 
 export default function DashboardOverviewPage() {
   // Single shared session instance (CustomerProvider). The one-shot
@@ -387,8 +381,6 @@ export default function DashboardOverviewPage() {
     },
     { allocated: 0, used: 0, remaining: 0 },
   )
-  const usedPct = creditsPerPeriod && creditsPerPeriod > 0 ? Math.min(100, (usedCredits / creditsPerPeriod) * 100) : 0
-  const meterColor = usedPct >= 90 ? 'var(--danger)' : usedPct >= 75 ? 'var(--warn)' : 'var(--primary)'
   const usedTokens = usedCredits * tokensPerCredit
 
   // The gateway's live reset ETA (the TTL of the period counter) is authoritative,
@@ -436,9 +428,9 @@ export default function DashboardOverviewPage() {
           title="Overview"
           description="Plan, credits, and recent activity at a glance."
         />
-        <Skeleton h={140} />
-        <Skeleton h={96} />
-        <Skeleton h={200} />
+        <Skeleton h={220} />
+        <Skeleton h={104} />
+        <Skeleton h={240} />
       </div>
     )
   }
@@ -449,11 +441,9 @@ export default function DashboardOverviewPage() {
         <PageHeader eyebrow="Workspace" title="Overview" />
         <Surface>
           <p className="text-[13px] leading-[1.5] text-[var(--danger)]">{authError}</p>
-          <Link
-            href="/sign-in"
-            className="mt-4 inline-flex items-center gap-2 text-[13px] font-medium text-[var(--primary-text)] hover:underline"
-          >
-            Try signing in again <ArrowRight size={14} aria-hidden />
+          <Link href="/sign-in" className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--primary-text)] hover:underline">
+            Try signing in again
+            <ArrowRight size={14} aria-hidden />
           </Link>
         </Surface>
       </div>
@@ -468,7 +458,7 @@ export default function DashboardOverviewPage() {
           <p className="text-[13px] leading-[1.5] text-[var(--body)]">
             Please sign in to view your plan, credits, and activity.
           </p>
-          <Link href="/sign-in" className={`mt-4 ${PRIMARY_ACTION}`}>
+          <Link href="/sign-in" className={`mt-4 ${actionClass('primary', 'md')}`}>
             Sign in <ArrowRight size={14} aria-hidden />
           </Link>
         </Surface>
@@ -501,7 +491,7 @@ export default function DashboardOverviewPage() {
             {/* Only while the program is live. Otherwise this leads to a page
                 that just says referrals are currently unavailable. */}
             {referral?.enabled && (
-              <Link href="/dashboard/referrals" aria-label="Invite friends" className={OUTLINE_ACTION}>
+              <Link href="/dashboard/referrals" aria-label="Invite friends" className={actionClass('outline', 'md')}>
                 <UserPlus size={14} aria-hidden />
                 <span className="hidden sm:inline">Invite friends</span>
               </Link>
@@ -528,9 +518,9 @@ export default function DashboardOverviewPage() {
           produced four "None" stats for data nobody had read. */}
       {firstLoading && (
         <>
-          <Skeleton h={140} />
-          <Skeleton h={96} />
-          <Skeleton h={200} />
+          <Skeleton h={220} />
+          <Skeleton h={104} />
+          <Skeleton h={240} />
         </>
       )}
 
@@ -549,7 +539,7 @@ export default function DashboardOverviewPage() {
             <Button variant="outline" onClick={() => void loadAll()} disabled={refreshing}>
               {refreshing ? 'Trying again…' : 'Try again'}
             </Button>
-            <Link href="/sign-in" className={PRIMARY_ACTION}>
+            <Link href="/sign-in" className={actionClass('primary', 'md')}>
               Sign in again
               <ArrowRight size={14} aria-hidden />
             </Link>
@@ -562,11 +552,11 @@ export default function DashboardOverviewPage() {
 
       {/* ------------------------------------------------------ plan + credits hero */}
       {heroLoaded && (
-        <Surface>
+        <Surface className="p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h2 className="font-display text-[18px] font-semibold tracking-[-0.015em] text-[var(--ink-strong)]">
+                <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink-strong)]">
                   {addonOnly
                     ? activeAddons.length === 1
                       ? activeAddons[0].planName
@@ -595,11 +585,11 @@ export default function DashboardOverviewPage() {
             </div>
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               {topUpEnabled && (
-                <Link href="/dashboard/credits" className={OUTLINE_ACTION}>
+                <Link href="/dashboard/credits" className={actionClass('outline', 'md')}>
                   Buy credits
                 </Link>
               )}
-              <Link href="/dashboard/plan" className={PRIMARY_ACTION}>
+              <Link href="/dashboard/plan" className={actionClass('primary', 'md')}>
                 {premium || hasActiveAddons ? 'Manage plans' : 'Upgrade'}
                 <ArrowRight size={14} aria-hidden />
               </Link>
@@ -607,40 +597,21 @@ export default function DashboardOverviewPage() {
           </div>
 
           {creditsPerPeriod != null && (!addonOnly || hasBaseMonthlyCredits) && (
-            <div className="mt-5 space-y-2 border-t border-[var(--hairline)] pt-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
-                  {hasActiveAddons ? 'Base monthly credits this period' : 'Monthly credits this period'}
-                </span>
-                <span className="font-mono text-[12px] font-semibold tabular-nums text-[var(--ink-strong)]">
-                  {usedCredits.toLocaleString()} / {creditsPerPeriod.toLocaleString()} cr (
-                  {usedPct.toFixed(0)}%)
-                </span>
+            <div className="mt-5 border-t border-[var(--hairline)] pt-5">
+              <div className="mb-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
+                {hasActiveAddons ? 'Base monthly credits this period' : 'Monthly credits this period'}
               </div>
-              <div
-                className="h-1.5 overflow-hidden rounded-full bg-[var(--canvas-3)]"
-                role="progressbar"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(usedPct)}
-                aria-label="Monthly credits used"
-              >
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{ width: `${usedPct}%`, background: meterColor }}
-                />
-              </div>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 font-mono text-[11px] text-[var(--mute)]">
-                <span className="font-semibold text-[var(--primary-text)] tabular-nums">
-                  {(remainingCredits ?? 0).toLocaleString()} credits left
-                  {tokensPerCredit > 0 && usedCredits > 0
-                    ? `, ${compact(usedTokens)} tokens used`
-                    : ''}
-                </span>
-                <span className="tabular-nums">
-                  {resetLabel ? `Resets in ${resetLabel}` : 'Resets soon'}
-                </span>
-              </div>
+              <CreditMeter
+                used={usedCredits}
+                total={creditsPerPeriod}
+                remaining={remainingCredits ?? 0}
+                resetLabel={resetLabel ? `in ${resetLabel}` : 'soon'}
+              />
+              {tokensPerCredit > 0 && usedCredits > 0 && (
+                <p className="mt-3 font-mono text-[11px] tabular-nums text-[var(--mute)]">
+                  About {compact(usedTokens)} tokens used this period
+                </p>
+              )}
             </div>
           )}
 
@@ -668,13 +639,13 @@ export default function DashboardOverviewPage() {
                   return (
                     <div
                       key={addon.id}
-                      className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] p-3"
+                      className="rounded-[12px] border border-[var(--hairline)] bg-[var(--canvas)] p-3.5"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-[13px] font-semibold text-[var(--ink-strong)]">
                           {addon.planName}
                         </span>
-                        <Pill tone="positive">Add-on</Pill>
+                        <Pill tone="info">Add-on</Pill>
                       </div>
                       <div className="mt-1.5 flex items-baseline justify-between gap-2 font-mono text-[11.5px] tabular-nums">
                         <span className="font-semibold text-[var(--primary-text)]">
@@ -716,7 +687,7 @@ export default function DashboardOverviewPage() {
             <Link
               href="/dashboard/credits"
               aria-label="Top up"
-              className="inline-flex h-9 items-center gap-1 text-[13px] font-medium text-[var(--primary-text)] hover:underline"
+              className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-2 text-[13px] font-medium text-[var(--primary-text)] hover:bg-[var(--primary-tint)]"
             >
               <span className="hidden sm:inline">Top up</span>
               <ArrowRight size={14} aria-hidden />
@@ -816,15 +787,15 @@ export default function DashboardOverviewPage() {
           <Link
             key={q.href}
             href={q.href}
-            className="group rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 no-underline transition-colors hover:border-[var(--hairline-soft)] sm:p-5"
+            className="group flex flex-col rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 no-underline transition-colors hover:border-[var(--hairline-strong)] sm:p-[18px]"
           >
-            <div className="text-[13px] font-medium text-[var(--ink-strong)]">{q.title}</div>
+            <div className="text-[13.5px] font-semibold text-[var(--ink-strong)]">{q.title}</div>
             <div className="mt-1 hidden text-[12px] leading-[1.45] text-[var(--mute)] sm:block">
               {q.description}
             </div>
-            <div className="mt-3 inline-flex items-center gap-1 font-mono text-[11px] text-[var(--primary-text)]">
-              <span className="hidden sm:inline">Open</span>
-              <ArrowRight size={12} aria-hidden />
+            <div className="mt-3 inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--primary-text)]">
+              <span>Open</span>
+              <ArrowRight size={12} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
             </div>
           </Link>
         ))}
@@ -839,7 +810,7 @@ export default function DashboardOverviewPage() {
             </h2>
             <Link
               href="/dashboard/usage"
-              className="inline-flex h-9 items-center gap-1 text-[12px] text-[var(--primary-text)] hover:underline"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg px-1.5 text-[12.5px] font-medium text-[var(--primary-text)] hover:underline"
             >
               Full usage report
               <ArrowRight size={12} aria-hidden />

@@ -5,6 +5,7 @@ import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { createSlugger, extractHeadings, resolveDocHref, resolveDocImageSrc } from './docText'
 import BrandMark from '../components/BrandMark'
+import { useRelayLang } from '../components/relayLang'
 import { brandLogo } from '@/lib/brandLogo'
 import { codeLangLabel, extractCodeGroups, type DocCodeBlock } from '@/lib/docsCodeGroups'
 import s from './docs.module.css'
@@ -31,6 +32,8 @@ function toText(node: React.ReactNode): string {
 }
 
 function CopyButton({ text }: { text: string }) {
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try {
@@ -42,8 +45,15 @@ function CopyButton({ text }: { text: string }) {
     }
   }
   return (
-    <button type="button" className={`copy ${s.copyBtn}`} onClick={copy} aria-label={copied ? 'Copied' : 'Copy code'}>
-      <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
+    <button
+      type="button"
+      className={`copy ${s.copyBtn}`}
+      onClick={copy}
+      aria-label={copied ? (km ? 'បានចម្លង' : 'Copied') : km ? 'ចម្លងកូដ' : 'Copy code'}
+    >
+      <span aria-live="polite">
+        {copied ? (km ? 'បានចម្លង' : 'Copied') : km ? 'ចម្លង' : 'Copy'}
+      </span>
     </button>
   )
 }
@@ -54,6 +64,8 @@ function CopyButton({ text }: { text: string }) {
  * its own `<code>`, so only inline code is interactive.
  */
 function InlineCode({ children, className }: React.ComponentProps<'code'>) {
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
   const [copied, setCopied] = useState(false)
   const text = toText(children)
   const fenced = typeof className === 'string' && /(?:^|\s)language-[\w-]+/.test(className)
@@ -74,8 +86,8 @@ function InlineCode({ children, className }: React.ComponentProps<'code'>) {
       className={`${className ? `${className} ` : ''}${s.inlineCopy}${copied ? ` ${s.inlineCopied}` : ''}`}
       role="button"
       tabIndex={0}
-      title={copied ? 'Copied' : 'Click to copy'}
-      aria-label={copied ? 'Copied' : `Copy ${text}`}
+      title={copied ? (km ? 'បានចម្លង' : 'Copied') : km ? 'ចុចដើម្បីចម្លង' : 'Click to copy'}
+      aria-label={copied ? (km ? 'បានចម្លង' : 'Copied') : km ? `ចម្លង ${text}` : `Copy ${text}`}
       onClick={copy}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -91,6 +103,8 @@ function InlineCode({ children, className }: React.ComponentProps<'code'>) {
 
 /** One tabbed panel for a run of adjacent distinct-language snippets. */
 function CodeTabs({ blocks }: { blocks: DocCodeBlock[] }) {
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
   const [active, setActive] = useState(0)
   const baseId = React.useId()
   const current = blocks[Math.min(active, blocks.length - 1)]!
@@ -106,7 +120,11 @@ function CodeTabs({ blocks }: { blocks: DocCodeBlock[] }) {
 
   return (
     <div className={s.codeTabs}>
-      <div className={s.tabList} role="tablist" aria-label="Choose code example language">
+      <div
+        className={s.tabList}
+        role="tablist"
+        aria-label={km ? 'ជ្រើសរើសភាសាឧទាហរណ៍កូដ' : 'Choose code example language'}
+      >
         {blocks.map((block, index) => (
           <button
             key={block.line}
@@ -144,9 +162,13 @@ function splitRelease(text: string): [string, string] | null {
   return m ? [m[1], m[2]] : null
 }
 
-function buildComponents(variant: 'docs' | 'changelog', content: string): Components {
+function buildComponents(
+  variant: 'docs' | 'changelog',
+  content: string,
+  km: boolean,
+  byLine: Map<number, string>,
+): Components {
   // Ids are fixed per source line so server and client renders agree.
-  const byLine = new Map(extractHeadings(content).map((h) => [h.line, h.id]))
   const fallback = createSlugger()
   // Tabbed snippets are grouped by the opening-fence line, like headings.
   const { groups, suppressed } = extractCodeGroups(content)
@@ -164,7 +186,7 @@ function buildComponents(variant: 'docs' | 'changelog', content: string): Compon
             <h2 id={id} className={`${cls} ${s.release}`}>
               <span className={s.ver}>{rel[0]}</span>
               <span className={s.date}>{rel[1]}</span>
-              <a href={`#${id}`} className={s.anchor} aria-label={`Link to ${rel[0]}`}>#</a>
+              <a href={`#${id}`} className={s.anchor} aria-label={km ? `តំណទៅ ${rel[0]}` : `Link to ${rel[0]}`}>#</a>
             </h2>
           )
         }
@@ -172,7 +194,13 @@ function buildComponents(variant: 'docs' | 'changelog', content: string): Compon
       return (
         <Tag id={id} className={cls}>
           {children}
-          <a href={`#${id}`} className={s.anchor} aria-label={`Link to section ${text}`}>#</a>
+          <a
+            href={`#${id}`}
+            className={s.anchor}
+            aria-label={km ? `តំណទៅផ្នែក ${text}` : `Link to section ${text}`}
+          >
+            #
+          </a>
         </Tag>
       )
     }
@@ -254,12 +282,60 @@ function buildComponents(variant: 'docs' | 'changelog', content: string): Compon
   }
 }
 
-export default function DocsRenderer({ content, variant = 'docs', hideTitle = false }: { content: string; variant?: 'docs' | 'changelog'; hideTitle?: boolean }) {
-  const components = useMemo(() => buildComponents(variant, content), [variant, content])
+/** Drops the markdown's own leading H1, keeping its line breaks so heading ids/code lines stay stable. */
+function stripLeadingTitle(markdown: string): string {
+  return markdown.replace(/^(?:[ \t]*\r?\n)*#[ \t]+[^\r\n]*(?:\r?\n|$)/, (match) =>
+    '\n'.repeat((match.match(/\n/g) ?? []).length),
+  )
+}
+
+export default function DocsRenderer({
+  content,
+  contentKm,
+  variant = 'docs',
+  hideTitle = false,
+}: {
+  content: string
+  contentKm?: string
+  variant?: 'docs' | 'changelog'
+  hideTitle?: boolean
+}) {
+  const [lang] = useRelayLang()
+  // The page header already renders the single <h1>. Drop the markdown's own
+  // leading heading from the tree (keeping its line breaks so heading ids and
+  // code-fence line numbers stay stable) instead of hiding a duplicate h1 in CSS.
+  const sourceEn = useMemo(
+    () => (hideTitle ? stripLeadingTitle(content) : content),
+    [content, hideTitle],
+  )
+  const sourceKm = useMemo(
+    () => (contentKm ? (hideTitle ? stripLeadingTitle(contentKm) : contentKm) : undefined),
+    [contentKm, hideTitle],
+  )
+  const useKm = lang === 'km' && Boolean(sourceKm)
+
+  const components = useMemo(() => {
+    const enHeads = extractHeadings(sourceEn)
+    if (!useKm || !sourceKm) {
+      return buildComponents(variant, sourceEn, false, new Map(enHeads.map((h) => [h.line, h.id])))
+    }
+    // Khmer headings keep the original heading ids by order, so deep links and
+    // search results never change when the reader switches language.
+    const kmHeads = extractHeadings(sourceKm)
+    const idByLine = new Map<number, string>()
+    kmHeads.forEach((h, index) => {
+      idByLine.set(h.line, enHeads[index]?.id ?? h.id)
+    })
+    return buildComponents(variant, sourceKm, true, idByLine)
+  }, [variant, sourceEn, sourceKm, useKm])
+
   return (
-    <div className={`${s.md}${variant === 'changelog' ? ` ${s.changelog}` : ''}${hideTitle ? ` ${s.noTitle}` : ''}`}>
+    <div
+      className={`${s.md}${variant === 'changelog' ? ` ${s.changelog}` : ''}${hideTitle ? ` ${s.noTitle}` : ''}`}
+      lang={useKm ? 'km' : undefined}
+    >
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
-        {content}
+        {useKm && sourceKm ? sourceKm : sourceEn}
       </ReactMarkdown>
     </div>
   )

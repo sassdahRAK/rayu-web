@@ -1,8 +1,9 @@
 import HomeRedirectGate from '@/components/app/HomeRedirectGate'
 import JsonLd from '@/components/JsonLd'
 import { apiUrl } from '@/lib/config'
+import { faqEntries, type FaqEntry } from '@/lib/faq'
 import { pageMetadata } from '@/lib/pageMetadata'
-import { fetchPublicPlansCached } from '@/lib/publicFacts'
+import { fetchPublicPlansCached, loadPublicFacts, type PublicFacts } from '@/lib/publicFacts'
 import { fetchPublicModelCatalogCached } from '@/lib/publicModels'
 import { getSoftwareApplicationSchema } from '@/lib/structured-data'
 import { normalizeDiscountPercent } from '@/lib/modelDiscount'
@@ -21,7 +22,17 @@ import {
 } from '@/lib/plans'
 import { getLatestChangelogVersion } from '@/lib/version'
 import HomePage from './_home/HomePage'
-import { DEFAULT_MODELS, DEFAULT_PLANS, defaultFeatures, type HomeData, type HomeModel, type HomePlan, type HomeTestimonial } from './_home/data'
+import {
+  DEFAULT_MODELS,
+  DEFAULT_PLANS,
+  defaultFeatures,
+  homeFaqEntriesKm,
+  selectHomeFaq,
+  type HomeData,
+  type HomeModel,
+  type HomePlan,
+  type HomeTestimonial,
+} from './_home/data'
 
 export const metadata = pageMetadata({
   title: 'RayuCode - AI Coding Agent for CLI, Desktop & VS Code',
@@ -113,7 +124,7 @@ async function loadPlans(): Promise<HomePlan[] | null> {
   }
 }
 
-/** Testimonials are optional: any failure hides the section, never the page. */
+/** Testimonials are optional: any failure shows the invite card, never the page. */
 async function loadTestimonials(): Promise<HomeTestimonial[]> {
   try {
     return await fetchTestimonialsCached()
@@ -122,8 +133,22 @@ async function loadTestimonials(): Promise<HomeTestimonial[]> {
   }
 }
 
+/** FAQ answers share /faq's generator so prices and model counts stay live. */
+async function loadHomeFaq(): Promise<{ en: FaqEntry[]; km: FaqEntry[] }> {
+  let facts: PublicFacts
+  try {
+    facts = await loadPublicFacts()
+  } catch {
+    facts = { plans: null, payg: null, models: null }
+  }
+  return {
+    en: selectHomeFaq(faqEntries(facts)),
+    km: homeFaqEntriesKm(facts),
+  }
+}
+
 export default async function Page() {
-  const [models, plans, livePlans, publicSettings, testimonials, version] = await Promise.all([
+  const [models, plans, livePlans, publicSettings, testimonials, faq, version] = await Promise.all([
     loadModels(),
     loadPlans(),
     fetchPublicPlansCached(),
@@ -132,6 +157,7 @@ export default async function Page() {
       addonDescription: null,
     })),
     loadTestimonials(),
+    loadHomeFaq(),
     getLatestChangelogVersion(),
   ])
   const data: HomeData = {
@@ -139,6 +165,8 @@ export default async function Page() {
     plans: plans ?? DEFAULT_PLANS,
     addonDescription: publicSettings.addonDescription,
     testimonials,
+    faq: faq.en,
+    faqKm: faq.km,
     version,
     usingDefaults: !models || !plans,
   }

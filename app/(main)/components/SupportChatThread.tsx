@@ -1,39 +1,104 @@
 'use client'
 
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
+import Link from 'next/link'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import {
-  ArrowUp,
-  Braces,
-  Code2,
-  Cpu,
-  CreditCard,
-  KeyRound,
-  Link2,
-  Repeat2,
-  RotateCcw,
-  Square,
-  Terminal,
-} from 'lucide-react'
+import { ArrowRight, ArrowUp, Link2, RotateCcw, Square } from 'lucide-react'
 import { useSupportChat } from './SupportChatProvider'
+import { useRelayLang, type RelayLang } from './relayLang'
 import s from './supportChat.module.css'
 
 /**
- * Shown under the greeting until the visitor asks something. `label` keeps the
- * chip short enough for a two-column grid; `text` is the full question sent.
+ * Conversational starter questions shown until the visitor asks something.
+ * `question` is what the reader sees (localized); `text` is the full English
+ * question sent, so the docs-grounded assistant receives the same prompt in
+ * both languages. The first STARTER_COUNT stay visible, the rest sit behind
+ * the "More topics" disclosure.
  */
-const SUGGESTIONS: { label: string; text: string; icon: typeof KeyRound }[] = [
-  { label: 'Create an API key', text: 'How do I create an API key?', icon: KeyRound },
-  { label: 'Call the API', text: 'How do I call the Rayu API from my own code?', icon: Braces },
-  { label: 'One key, many models', text: 'Can one API key use multiple models?', icon: Cpu },
-  { label: 'Install the CLI', text: 'How do I install the CLI?', icon: Terminal },
-  { label: 'VS Code extension', text: 'How do I install the VS Code extension?', icon: Code2 },
-  { label: 'Hosted vs BYOK', text: 'Hosted vs BYOK — what is the difference?', icon: Repeat2 },
-  { label: 'API access plans', text: 'Which plan includes API access?', icon: CreditCard },
-  { label: 'Compare models', text: 'How do the models differ?', icon: Cpu },
+const SUGGESTIONS: {
+  question: Record<RelayLang, string>
+  text: string
+}[] = [
+  {
+    question: { en: 'How do I install the CLI?', km: 'តើខ្ញុំដំឡើង CLI ដោយរបៀបណា?' },
+    text: 'How do I install the CLI?',
+  },
+  {
+    question: { en: 'How do I create an API key?', km: 'តើខ្ញុំបង្កើតកូនសោ API ដោយរបៀបណា?' },
+    text: 'How do I create an API key?',
+  },
+  {
+    question: { en: 'Which plan includes API access?', km: 'តើកញ្ចប់ណាដែលរួមបញ្ចូលសិទ្ធិប្រើ API?' },
+    text: 'Which plan includes API access?',
+  },
+  {
+    question: { en: 'Hosted vs BYOK — what is the difference?', km: 'Hosted និង BYOK ខុសគ្នាដូចម្តេច?' },
+    text: 'Hosted vs BYOK — what is the difference?',
+  },
+  {
+    question: {
+      en: 'How do I call the Rayu API from my own code?',
+      km: 'តើខ្ញុំហៅ Rayu API ពីកូដរបស់ខ្ញុំដោយរបៀបណា?',
+    },
+    text: 'How do I call the Rayu API from my own code?',
+  },
+  {
+    question: { en: 'Can one API key use multiple models?', km: 'តើកូនសោ API មួយអាចប្រើម៉ូដែលច្រើនបានទេ?' },
+    text: 'Can one API key use multiple models?',
+  },
+  {
+    question: {
+      en: 'How do I install the VS Code extension?',
+      km: 'តើខ្ញុំដំឡើងផ្នែកបន្ថែម VS Code ដោយរបៀបណា?',
+    },
+    text: 'How do I install the VS Code extension?',
+  },
+  {
+    question: { en: 'How do the models differ?', km: 'តើម៉ូដែលនីមួយៗខុសគ្នាដូចម្តេច?' },
+    text: 'How do the models differ?',
+  },
 ]
+
+const STARTER_COUNT = 4
+
+const KHMER_RE = /[\u1780-\u17FF]/
+
+const THREAD_TEXT = {
+  en: {
+    title: 'Rayu',
+    greeting: 'Hi — ask about installing RayuCode, API keys, models, or plans.',
+    typing: 'Rayu is typing',
+    stopped: 'Stopped.',
+    errorFallback: 'Something went wrong. Please try again.',
+    retry: 'Retry',
+    opensInNewTab: 'opens in a new tab',
+    placeholder: 'Ask about RayuCode…',
+    messageAria: 'Message Rayu',
+    stopAria: 'Stop',
+    sendAria: 'Send',
+    keyboardHint: 'Enter to send · Shift+Enter for a new line',
+    moreTopics: 'More topics',
+    fewerTopics: 'Show fewer',
+  },
+  km: {
+    title: 'រាយុកូដ',
+    greeting: 'សួស្តី — សួរខ្ញុំអំពីការដំឡើង RayuCode កូនសោ API ម៉ូដែល ឬកញ្ចប់តម្លៃ។',
+    typing: 'Rayu កំពុងវាយបញ្ចូល',
+    stopped: 'បានបញ្ឈប់។',
+    errorFallback: 'មានបញ្ហាកើតឡើង។ សូមព្យាយាមម្តងទៀត។',
+    retry: 'ព្យាយាមម្តងទៀត',
+    opensInNewTab: 'បើកក្នុងផ្ទាំងថ្មី',
+    placeholder: 'សួរអំពី RayuCode…',
+    messageAria: 'ផ្ញើសារទៅ Rayu',
+    stopAria: 'បញ្ឈប់',
+    sendAria: 'ផ្ញើ',
+    keyboardHint: 'ចុច Enter ដើម្បីផ្ញើ · Shift+Enter សម្រាប់បន្ទាត់ថ្មី',
+    moreTopics: 'ប្រធានបទផ្សេងទៀត',
+    fewerTopics: 'បង្ហាញតិចជាង',
+  },
+} as const
 
 const MARKDOWN_COMPONENTS: Components = {
   a: ({ href, children }) => (
@@ -50,24 +115,30 @@ const MARKDOWN_COMPONENTS: Components = {
   ),
 }
 
-function FoxAvatar({ size }: { size: number }) {
+function TypingDots({ label, km }: { label: string; km: boolean }) {
   return (
-    <Image
-      className={s.aAvatar}
-      src="/rayu-fox.png"
-      width={size}
-      height={size}
-      alt=""
-      aria-hidden="true"
-    />
+    <span
+      className={s.dots}
+      aria-label={label}
+      role="status"
+      {...(km ? { lang: 'km' as const } : {})}
+    >
+      <i /><i /><i />
+    </span>
   )
 }
 
-function TypingDots() {
+/** The unavailable message mentions `/docs`; turn that into a real link. */
+function ErrorMessage({ text }: { text: string }) {
+  const parts = text.split(/(\/docs)/g)
   return (
-    <span className={s.dots} aria-label="Rayu is typing" role="status">
-      <i /><i /><i />
-    </span>
+    <p className={s.errorText}>
+      {parts.map((part, i) =>
+        part === '/docs'
+          ? <Link key={i} href="/docs" className={s.errorLink}>/docs</Link>
+          : <React.Fragment key={i}>{part}</React.Fragment>,
+      )}
+    </p>
   )
 }
 
@@ -77,7 +148,12 @@ export default function SupportChatThread({
   variant: 'widget' | 'page'
 }): React.ReactElement {
   const { messages, input, setInput, busy, error, send, retry, stop } = useSupportChat()
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
+  const kmProps = km ? { lang: 'km' as const } : {}
+  const t = THREAD_TEXT[lang]
   const awaiting = messages.every((m) => m.role !== 'user')
+  const [showAll, setShowAll] = useState(false)
 
   const logRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -113,103 +189,132 @@ export default function SupportChatThread({
     }
   }
 
+  const visible = showAll ? SUGGESTIONS : SUGGESTIONS.slice(0, STARTER_COUNT)
+  const hasMore = SUGGESTIONS.length > STARTER_COUNT
+  const hintId = `support-chat-keys-${variant}`
+
   return (
     <div className={`${s.thread}${variant === 'page' ? ` ${s.page}` : ''}`}>
       {variant === 'page' && (
         <header className={s.head}>
-          <span className={s.avatarTile}>
-            <Image src="/rayu-fox.png" width={26} height={26} alt="" aria-hidden="true" />
-          </span>
-          <div className={s.headText}>
-            <h2 className={s.title}>Rayu</h2>
-            <p className={s.sub}>
-              <span className={s.onlineDot} aria-hidden="true" />
-              RayuCode support · answers from the official docs
-            </p>
-          </div>
+          <Image
+            className={s.mark}
+            src="/brand/Fox.svg"
+            width={30}
+            height={30}
+            alt=""
+            aria-hidden="true"
+            unoptimized
+          />
+          <h2 className={s.title} {...kmProps}>{t.title}</h2>
         </header>
       )}
 
-      <div className={s.logWrap}>
-        <div
-          ref={logRef}
-          className={s.log}
-          role="log"
-          aria-live="polite"
-          aria-busy={busy}
-          onScroll={onScroll}
-        >
-          {messages.map((message) => message.role === 'user' ? (
-            <div key={message.id} className={s.uRow}>
-              <div className={s.user}>{message.content}</div>
+      <div
+        ref={logRef}
+        className={s.log}
+        role="log"
+        aria-live="polite"
+        aria-busy={busy}
+        onScroll={onScroll}
+      >
+        {messages.map((message) => message.role === 'user' ? (
+          <div key={message.id} className={s.uRow}>
+            <div
+              className={s.user}
+              {...(KHMER_RE.test(message.content) ? { lang: 'km' as const } : {})}
+            >
+              {message.content}
             </div>
-          ) : (
-            <div key={message.id} className={s.aRow}>
-              <FoxAvatar size={22} />
-              <div className={s.aBody}>
-                {message.content ? (
-                  <div className={s.md}>
-                    <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
-                      {message.content}
-                    </ReactMarkdown>
-                    {message.status === 'streaming' && <span className={s.caret} aria-hidden="true" />}
-                  </div>
-                ) : message.status === 'streaming' ? (
-                  <TypingDots />
-                ) : null}
-
-                {message.stopped && <p className={s.stopped}>Stopped.</p>}
-
-                {message.status === 'error' && (
-                  <>
-                    <p className={s.errorText}>{message.error}</p>
-                    <button type="button" className={s.retry} onClick={retry} disabled={busy}>
-                      <RotateCcw size={12} strokeWidth={1.8} aria-hidden="true" /> Retry
-                    </button>
-                  </>
-                )}
-
-                {message.sources && message.sources.length > 0 && (
-                  <div className={s.sources}>
-                    {message.sources.map((source) => (
-                      <a
-                        key={`${source.url}-${source.title}`}
-                        className={s.sourcePill}
-                        href={source.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <Link2 size={11} strokeWidth={1.8} aria-hidden="true" />
-                        <span className={s.sourceText}>{source.title}</span>
-                      </a>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-
-          {awaiting && (
-            <div className={s.chips}>
-              {SUGGESTIONS.map(({ label, text, icon: Icon }) => (
-                <button
-                  key={label}
-                  type="button"
-                  className={s.chip}
-                  onClick={() => send(text)}
-                  aria-label={text}
+          </div>
+        ) : (
+          <div key={message.id} className={s.aRow}>
+            <div className={s.aBody}>
+              {message.content ? (
+                <div
+                  className={s.md}
+                  {...(km && (message.local || KHMER_RE.test(message.content))
+                    ? { lang: 'km' as const }
+                    : {})}
                 >
-                  <Icon size={14} strokeWidth={1.7} aria-hidden="true" />
-                  <span>{label}</span>
-                </button>
-              ))}
+                  <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+                    {message.local ? t.greeting : message.content}
+                  </ReactMarkdown>
+                  {message.status === 'streaming' && <span className={s.caret} aria-hidden="true" />}
+                </div>
+              ) : message.status === 'streaming' ? (
+                <TypingDots label={t.typing} km={km} />
+              ) : null}
+
+              {message.stopped && <p className={s.stopped} {...kmProps}>{t.stopped}</p>}
+
+              {message.status === 'error' && (
+                <div className={s.errorBlock} role="alert" {...kmProps}>
+                  <ErrorMessage text={message.error ?? t.errorFallback} />
+                  <button type="button" className={s.retry} onClick={retry} disabled={busy}>
+                    <RotateCcw size={13} strokeWidth={1.8} aria-hidden="true" /> {t.retry}
+                  </button>
+                </div>
+              )}
+
+              {message.sources && message.sources.length > 0 && (
+                <div className={s.sources}>
+                  {message.sources.map((source) => (
+                    <a
+                      key={`${source.url}-${source.title}`}
+                      className={s.sourceLink}
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`${source.title} (${t.opensInNewTab})`}
+                    >
+                      <Link2 size={12} strokeWidth={1.8} aria-hidden="true" />
+                      <span className={s.sourceText}>{source.title}</span>
+                      <span className={s.srOnly}> ({t.opensInNewTab})</span>
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
-        <div className={s.fade} aria-hidden="true" />
+          </div>
+        ))}
+
+        {awaiting && (
+          <div className={s.starters} {...kmProps}>
+            <ul className={s.starterList}>
+              {visible.map((item) => (
+                <li key={item.text}>
+                  <button
+                    type="button"
+                    className={s.starter}
+                    onClick={() => send(item.text)}
+                  >
+                    <span className={s.starterText}>{item.question[lang]}</span>
+                    <ArrowRight
+                      className={s.starterArrow}
+                      size={16}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {hasMore && (
+              <button
+                type="button"
+                className={s.moreTopics}
+                aria-expanded={showAll}
+                onClick={() => setShowAll((value) => !value)}
+              >
+                {showAll ? t.fewerTopics : t.moreTopics}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className={s.composer}>
+      <div className={s.composer} {...kmProps}>
         <div className={s.inputRow}>
           <textarea
             ref={textareaRef}
@@ -219,25 +324,35 @@ export default function SupportChatThread({
             value={input}
             onChange={(event) => setInput(event.target.value)}
             onKeyDown={onKeyDown}
-            placeholder="Ask about RayuCode…"
-            aria-label="Message Rayu"
+            placeholder={t.placeholder}
+            aria-label={t.messageAria}
+            aria-describedby={hintId}
             disabled={busy}
           />
           {busy ? (
-            <button type="button" className={`${s.send} ${s.stop}`} onClick={stop} aria-label="Stop">
-              <Square size={12} strokeWidth={2} aria-hidden="true" />
+            <button
+              type="button"
+              className={`${s.send} ${s.stop}`}
+              onClick={stop}
+              aria-label={t.stopAria}
+              title={t.stopAria}
+            >
+              <Square size={13} strokeWidth={2} fill="currentColor" aria-hidden="true" />
             </button>
           ) : (
-            <button type="button" className={s.send} onClick={() => send()} disabled={!input.trim()} aria-label="Send">
-              <ArrowUp size={16} strokeWidth={2} aria-hidden="true" />
+            <button
+              type="button"
+              className={s.send}
+              onClick={() => send()}
+              disabled={!input.trim()}
+              aria-label={t.sendAria}
+              title={t.sendAria}
+            >
+              <ArrowUp size={18} strokeWidth={2} aria-hidden="true" />
             </button>
           )}
         </div>
-        <p className={s.hint}>
-          {variant === 'page'
-            ? 'Answers are generated from rayucode.com/docs · Enter to send'
-            : 'Enter to send · Shift+Enter for a new line'}
-        </p>
+        <p id={hintId} className={s.srOnly}>{t.keyboardHint}</p>
         {error && <p className={s.srOnly} role="alert">{error}</p>}
       </div>
     </div>

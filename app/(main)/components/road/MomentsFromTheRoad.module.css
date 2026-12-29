@@ -1,0 +1,963 @@
+/*
+ * "Moments from the road" — Blue-Aurora band + 5px-squared depth carousel.
+ *
+ * Every selector is scoped under .root (or .overlay for the portalled story
+ * dialog, which lives outside the site's `.rs` root) so the module out-ranks
+ * the site base rules (`.rs p`, `.rs button`, `.rs a`) and the surrounding
+ * light-paper About page stays untouched.
+ */
+
+.root {
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(64px, 8vw, 96px) 0;
+  background: #050a1c;
+  color: #eaf2ff;
+  border-top: 1px solid rgba(77, 131, 219, 0.24);
+  border-bottom: 1px solid rgba(77, 131, 219, 0.24);
+  scroll-margin-top: 88px;
+}
+
+.root .aurora {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.root .inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1248px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 4vw, 44px);
+}
+
+/* ── Header ─────────────────────────────────────────────────── */
+.root .head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px 40px;
+}
+.root .headCopy {
+  min-width: 0;
+}
+.root .kicker {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7ec2ff;
+}
+.root .h2 {
+  margin: 14px 0 0;
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: clamp(34px, 4.2vw, 46px);
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+}
+.root .intro {
+  margin: 14px 0 0;
+  max-width: 62ch;
+  color: #b9cff0;
+  font-size: 16.5px;
+  line-height: 1.6;
+}
+.root .metaBlock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.root .metaChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid rgba(77, 131, 219, 0.34);
+  border-radius: 5px;
+  background: rgba(11, 20, 51, 0.72);
+  color: #a8d4ff;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.root .metaChip svg {
+  flex: none;
+  color: #7ec2ff;
+}
+
+/* ── Track + cards ──────────────────────────────────────────── */
+.root .trackWrap {
+  position: relative;
+  margin-top: 36px;
+}
+.root .track {
+  position: relative;
+  display: flex;
+  gap: 24px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: max(24px, calc(50% - min(270px, 40vw)));
+  padding: 16px max(24px, calc(50% - min(270px, 40vw))) 28px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+}
+.root .track::-webkit-scrollbar {
+  display: none;
+}
+
+.root .card {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(540px, 80vw);
+  margin: 0;
+  overflow: hidden;
+  scroll-snap-align: center;
+  border: 1px solid rgba(77, 131, 219, 0.28);
+  border-radius: 5px;
+  background: #0b1433;
+  box-shadow: 0 24px 60px -40px rgba(0, 0, 0, 0.9);
+  transform-origin: center center;
+  transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease,
+    border-color 0.3s ease, box-shadow 0.3s ease;
+}
+.root .card[data-active="true"] {
+  border-color: #006eff;
+  box-shadow: 0 0 0 2px rgba(0, 110, 255, 0.35), 0 28px 70px -42px rgba(0, 0, 0, 0.95);
+}
+.root .card:hover {
+  border-color: rgba(59, 139, 255, 0.65);
+}
+.root .card[data-active="true"]:hover {
+  border-color: #006eff;
+}
+
+/* Depth treatment only once hydrated — without JS every card stays bright. */
+.root[data-js="true"] .card {
+  opacity: 0.58;
+  filter: saturate(0.45);
+  transform: scale(0.95);
+}
+.root[data-js="true"] .card[data-active="true"] {
+  opacity: 1;
+  filter: none;
+  transform: scale(1);
+}
+
+.root .cardMedia {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #070b1e;
+}
+.root .cardMedia .cardImg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+/* Portrait source photos keep their heads in frame inside the 4:3 window. */
+.root .card[data-portrait="true"] .cardMedia .cardImg {
+  object-position: center 44%;
+}
+
+.root .cardTop {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.root .cardTag,
+.root .cardDate {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  font-size: 12.5px;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+}
+.root .cardTag {
+  border: 1px solid rgba(59, 139, 255, 0.6);
+  background: rgba(6, 13, 34, 0.88);
+  color: #a8d4ff;
+  font-weight: 600;
+}
+.root .cardDate {
+  border: 1px solid rgba(77, 131, 219, 0.28);
+  background: rgba(6, 13, 34, 0.82);
+  color: #d9ebff;
+}
+
+.root .cardBottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  padding: 72px 20px 18px;
+  background: linear-gradient(
+    to top,
+    rgba(5, 10, 28, 0.95) 0%,
+    rgba(5, 10, 28, 0.78) 45%,
+    rgba(5, 10, 28, 0) 100%
+  );
+  pointer-events: none;
+}
+.root .cardTitle {
+  margin: 0;
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: 22px;
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+}
+.root .cardCaption {
+  margin: 6px 0 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: #dcebff;
+  font-size: 14.5px;
+  line-height: 1.45;
+}
+.root .viewStory {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: #7ec2ff;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+.root .viewStory svg {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.root .card:hover .viewStory svg {
+  transform: translateX(3px);
+}
+
+.root .cardHit {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+.root .cardHit:focus-visible {
+  outline: 2px solid #7ec2ff;
+  outline-offset: -4px;
+  border-radius: 5px;
+}
+
+/* ── Notice + controls ──────────────────────────────────────── */
+.root .notice {
+  margin: 0 0 18px;
+  padding: 10px 14px;
+  border: 1px solid rgba(0, 110, 255, 0.35);
+  border-radius: 5px;
+  background: rgba(0, 110, 255, 0.1);
+  color: #a8d4ff;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.root .controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 4px;
+}
+.root .tabList {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.root .tab {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  cursor: pointer;
+}
+.root .tab:focus-visible {
+  outline: 2px solid #7ec2ff;
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+.root .tabBar {
+  display: block;
+  width: 18px;
+  height: 6px;
+  border-radius: 2px;
+  background: rgba(143, 168, 216, 0.4);
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+.root .tab:hover .tabBar {
+  background: rgba(126, 194, 255, 0.65);
+}
+.root .tabBar[data-on="true"] {
+  width: 26px;
+  background: #006eff;
+}
+
+.root .srOnly,
+.overlay .srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Story dialog (portal to document.body) ─────────────────── */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  overflow-y: auto;
+  padding: 24px;
+  background: rgba(3, 7, 20, 0.82);
+  font-family: var(--font-sans);
+  color: #eaf2ff;
+}
+
+.overlay .dialog {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr);
+  width: 100%;
+  max-width: 1120px;
+  max-height: min(88dvh, calc(100dvh - 48px));
+  margin: auto;
+  overflow-y: auto;
+  border: 1px solid rgba(77, 131, 219, 0.45);
+  border-radius: 5px;
+  background: #050a1c;
+  color: #eaf2ff;
+  box-shadow: 0 48px 140px -48px rgba(0, 0, 0, 0.85);
+}
+
+.overlay .dialogStage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 300px;
+  padding: 16px 16px 74px;
+  background: #060d22;
+}
+.overlay .dialogStage .dialogImg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: min(74dvh, calc(100dvh - 150px));
+  object-fit: contain;
+  border-radius: 5px;
+}
+.overlay .stageNav {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+.overlay .stageBtn {
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(77, 131, 219, 0.45);
+  border-radius: 5px;
+  background: rgba(11, 20, 51, 0.9);
+  color: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.overlay .stageBtn:hover {
+  border-color: #3b8bff;
+  background: #14224f;
+}
+.overlay .stageBtn:focus-visible {
+  outline: 2px solid #7ec2ff;
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+.overlay .stageCount {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid rgba(77, 131, 219, 0.32);
+  border-radius: 5px;
+  background: rgba(6, 13, 34, 0.86);
+  color: #d9ebff;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.overlay .dialogPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  padding: 28px;
+}
+.overlay .dialogTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.overlay .dialogTag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 5px 11px;
+  border: 1px solid rgba(59, 139, 255, 0.6);
+  border-radius: 5px;
+  background: rgba(0, 110, 255, 0.14);
+  color: #a8d4ff;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+.overlay .closeBtn {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(77, 131, 219, 0.4);
+  border-radius: 5px;
+  background: #0b1433;
+  color: #ffffff;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.overlay .closeBtn:hover {
+  border-color: #3b8bff;
+  background: #101c45;
+}
+.overlay .closeBtn:focus-visible {
+  outline: 2px solid #7ec2ff;
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+.overlay .dialogTitle {
+  margin: 0;
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: clamp(24px, 2.6vw, 30px);
+  line-height: 1.12;
+  letter-spacing: -0.012em;
+  color: #ffffff;
+}
+.overlay .dialogMeta {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+.overlay .dialogMeta li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #b9cff0;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+.overlay .dialogMeta svg {
+  flex: none;
+  color: #7ec2ff;
+}
+.overlay .hr {
+  width: 100%;
+  height: 1px;
+  margin: 2px 0;
+  border: 0;
+  background: rgba(77, 131, 219, 0.24);
+}
+.overlay .dialogStory {
+  margin: 0;
+  color: #eaf2ff;
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+.overlay .eventBox {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(77, 131, 219, 0.28);
+  border-radius: 5px;
+  background: #0b1433;
+  color: #a8d4ff;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.overlay .brandLine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.overlay .brandLine .brandMark {
+  display: block;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+}
+.overlay .brandCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.overlay .khmer {
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: 17px;
+  line-height: 1.7;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #eaf2ff;
+}
+.overlay .brandNote {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: #8fa8d8;
+}
+
+.overlay .dialogFoot {
+  display: grid;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+.overlay .dialogSteps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.overlay .stepBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid rgba(77, 131, 219, 0.32);
+  border-radius: 5px;
+  background: #0b1433;
+  color: #eaf2ff;
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.overlay .stepBtn:hover {
+  border-color: #3b8bff;
+  background: #101c45;
+}
+.overlay .stepBtn:focus-visible {
+  outline: 2px solid #7ec2ff;
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+.overlay .dialogActions {
+  display: grid;
+  gap: 10px;
+}
+.overlay a.primaryLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #006eff;
+  border-radius: 5px;
+  background: #006eff;
+  color: #ffffff;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.overlay a.primaryLink:hover {
+  border-color: #1b7eff;
+  background: #1b7eff;
+}
+.overlay a.ghostLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid rgba(77, 131, 219, 0.4);
+  border-radius: 5px;
+  background: #0b1433;
+  color: #a8d4ff;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+.overlay a.ghostLink:hover {
+  border-color: #3b8bff;
+  color: #ffffff;
+}
+.overlay a.primaryLink:focus-visible,
+.overlay a.ghostLink:focus-visible {
+  outline: 2px solid #7ec2ff;
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+
+/* ── Responsive ─────────────────────────────────────────────── */
+@media (max-width: 860px) {
+  .overlay {
+    padding: 14px;
+  }
+  .overlay .dialog {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: min(90dvh, calc(100dvh - 28px));
+  }
+  .overlay .dialogStage {
+    min-height: 0;
+    padding: 10px 10px 66px;
+  }
+  .overlay .dialogStage .dialogImg {
+    max-height: 48dvh;
+  }
+  .overlay .dialogPanel {
+    padding: 18px 18px 22px;
+  }
+}
+
+@media (max-width: 640px) {
+  .root .card {
+    width: min(540px, 82vw);
+  }
+  .root .track {
+    gap: 18px;
+    scroll-padding-inline: max(18px, calc(50% - min(270px, 41vw)));
+    padding: 12px max(18px, calc(50% - min(270px, 41vw))) 22px;
+  }
+  .root .cardTop {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+  }
+  .root .cardTag,
+  .root .cardDate {
+    min-height: 26px;
+    padding: 3px 8px;
+    font-size: 11.5px;
+  }
+  .root .cardBottom {
+    padding: 56px 16px 14px;
+  }
+  .root .cardTitle {
+    font-size: 19px;
+  }
+  .root .cardCaption {
+    font-size: 13.5px;
+  }
+}
+
+/* ── Reduced motion ─────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .root .card,
+  .root .tabBar,
+  .root .viewStory svg,
+  .overlay .stageBtn,
+  .overlay .closeBtn,
+  .overlay .stepBtn,
+  .overlay a.primaryLink,
+  .overlay a.ghostLink {
+    transition: none;
+  }
+  .root[data-js="true"] .card,
+  .root[data-js="true"] .card[data-active="true"] {
+    transform: none;
+  }
+  .root .card:hover .viewStory svg {
+    transform: none;
+  }
+}
+
+/* ── Light theme (warm paper) — Blue Aurora routes only ─────
+   Dark mode above is untouched. When the homepage (`.rs-blue`) is shown in
+   light, the band, carousel chrome and story dialog use the warm-paper
+   palette from app/blue-aurora.css. Photo overlays (the bottom scrim and its
+   text) stay dark for legibility over the photographs. About/concept keep the
+   original Blue Aurora band. */
+:global(html[data-theme='light']) :global(.rs-blue) .root {
+  background: #fafaf7;
+  color: #5a5852;
+  border-top-color: #e6e5e0;
+  border-bottom-color: #e6e5e0;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .aurora {
+  display: none;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .kicker {
+  color: var(--primary-text, #3b8bff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .h2 {
+  color: #26251e;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .intro {
+  color: #5a5852;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .metaChip {
+  border-color: #e6e5e0;
+  background: #ffffff;
+  color: #5a5852;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .metaChip svg {
+  color: var(--primary-text, #3b8bff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .notice {
+  border-color: var(--primary-line, rgba(59, 139, 255, 0.35));
+  background: var(--primary-tint, rgba(59, 139, 255, 0.08));
+  color: var(--primary-text, #3b8bff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .card {
+  border-color: #e6e5e0;
+  background: #ffffff;
+  box-shadow: 0 24px 60px -40px rgba(38, 37, 30, 0.35);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .card[data-active="true"] {
+  border-color: var(--primary, #3b8bff);
+  box-shadow: 0 0 0 2px var(--primary-line, rgba(59, 139, 255, 0.22)), 0 28px 70px -42px rgba(38, 37, 30, 0.42);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .card:hover {
+  border-color: var(--primary-line, rgba(59, 139, 255, 0.55));
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .card[data-active="true"]:hover {
+  border-color: var(--primary, #3b8bff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .cardMedia {
+  background: #f1f0ea;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .cardTag {
+  border-color: var(--primary-line, rgba(59, 139, 255, 0.5));
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--primary-text, #3b8bff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .cardDate {
+  border-color: rgba(38, 37, 30, 0.12);
+  background: rgba(255, 255, 255, 0.9);
+  color: #5a5852;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .viewStory {
+  color: var(--ba-body, #b9cff0);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .cardHit:focus-visible {
+  outline-color: var(--ba-body, #b9cff0);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .tab:focus-visible {
+  outline-color: var(--primary, #3b8bff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .tabBar {
+  background: rgba(38, 37, 30, 0.22);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .tab:hover .tabBar {
+  background: var(--primary-line, rgba(59, 139, 255, 0.45));
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .tabBar[data-on="true"] {
+  background: var(--primary, #3b8bff);
+}
+
+/* Story dialog — portalled to document.body; matched via :has(.rs-blue). */
+:global(html[data-theme='light']:has(.rs-blue)) .overlay {
+  background: rgba(38, 37, 30, 0.45);
+  color: #5a5852;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .dialog {
+  border-color: #e6e5e0;
+  background: #ffffff;
+  color: #5a5852;
+  box-shadow: 0 48px 140px -48px rgba(38, 37, 30, 0.35);
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .dialogStage {
+  background: #f1f0ea;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .stageBtn {
+  border-color: #cfcdc4;
+  background: rgba(255, 255, 255, 0.92);
+  color: #26251e;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .stageBtn:hover {
+  border-color: var(--primary, #3b8bff);
+  background: #f7f7f4;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .stageCount {
+  border-color: #e6e5e0;
+  background: rgba(255, 255, 255, 0.9);
+  color: #5a5852;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .dialogTag {
+  border-color: var(--primary-line, rgba(59, 139, 255, 0.5));
+  background: var(--primary-tint, rgba(59, 139, 255, 0.08));
+  color: var(--primary-text, #3b8bff);
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .closeBtn {
+  border-color: #cfcdc4;
+  background: #ffffff;
+  color: #26251e;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .closeBtn:hover {
+  border-color: var(--primary, #3b8bff);
+  background: #f7f7f4;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .dialogTitle,
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .khmer {
+  color: #26251e;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .dialogMeta li {
+  color: #5a5852;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .dialogMeta svg {
+  color: var(--primary-text, #3b8bff);
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .hr {
+  background: #e6e5e0;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .dialogStory {
+  color: #5a5852;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .eventBox {
+  border-color: #e6e5e0;
+  background: #fafaf7;
+  color: #5a5852;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .brandNote {
+  color: #6f6c62;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .stepBtn {
+  border-color: #cfcdc4;
+  background: #ffffff;
+  color: #26251e;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .stepBtn:hover {
+  border-color: var(--primary, #3b8bff);
+  background: #f7f7f4;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay a.primaryLink {
+  border-color: var(--primary, #3b8bff);
+  background: var(--primary, #3b8bff);
+  color: #ffffff;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay a.primaryLink:hover {
+  border-color: var(--primary-hover, #006eff);
+  background: var(--primary-hover, #006eff);
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay a.ghostLink {
+  border-color: #cfcdc4;
+  background: #ffffff;
+  color: #26251e;
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay a.ghostLink:hover {
+  border-color: var(--primary, #3b8bff);
+  color: var(--primary-text, #3b8bff);
+}
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .stageBtn:focus-visible,
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .closeBtn:focus-visible,
+:global(html[data-theme='light']:has(.rs-blue)) .overlay .stepBtn:focus-visible,
+:global(html[data-theme='light']:has(.rs-blue)) .overlay a.primaryLink:focus-visible,
+:global(html[data-theme='light']:has(.rs-blue)) .overlay a.ghostLink:focus-visible {
+  outline-color: var(--primary, #3b8bff);
+}
+
+/* ── Khmer typography ─────────────────────────────────────── */
+:global(html[data-lang="km"]) .root :is(h2, h3) {
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+:global(html[data-lang="km"]) .root :is(p, .intro, .cardCaption, .dialogStory, .dialogMeta) {
+  letter-spacing: 0;
+  line-height: 1.8;
+}
+:global(html[data-lang="km"]) .root .kicker {
+  font-family: var(--rayu-body);
+  letter-spacing: 0;
+  text-transform: none;
+}
+:global(html[data-lang="km"]) .root .metaChip,
+:global(html[data-lang="km"]) .root .cardTag,
+:global(html[data-lang="km"]) .root .cardDate,
+:global(html[data-lang="km"]) .root :is(button, a) {
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+:global(html[data-lang="km"]) .root .metaChip,
+:global(html[data-lang="km"]) .root .cardTag {
+  white-space: normal;
+}

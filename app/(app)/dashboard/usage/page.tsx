@@ -16,7 +16,7 @@ export default function UsagePage() {
   const { token } = useCustomer()
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         eyebrow="Workspace"
         title="Usage"

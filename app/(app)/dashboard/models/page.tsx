@@ -27,7 +27,7 @@ import { apiUrl } from '@/lib/config'
 import { isModelAvailable, type ModelAvailabilityFields } from '@/lib/modelAvailability'
 import { ModelDiscountBadge } from '@/components/ModelDiscountBadge'
 import { useCustomer } from '@/lib/useCustomer'
-import { EmptyState, PageHeader, Skeleton } from '@/components/app/ui'
+import { actionClass, EmptyState, PageHeader, Pill, Skeleton } from '@/components/app/ui'
 
 type ModelAccessStatus =
   | 'allowed'
@@ -82,7 +82,7 @@ function compact(n: number): string {
 }
 
 const cardClass =
-  'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
+  'rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
 const tagClass =
   'rounded border border-[var(--hairline)] px-2 py-1 font-mono text-[10px] text-[var(--mute)]'
 
@@ -189,7 +189,7 @@ export default function ModelsPage() {
       <div className="space-y-6">
         <PageHeader eyebrow="Develop" title="Models" />
         <div className={cardClass}>
-          <p className="text-[13px] leading-[1.5] text-[var(--danger)]">{authError}</p>
+          <p role="alert" className="m-0 text-[13px] leading-[1.5] text-[var(--danger)]">{authError}</p>
         </div>
       </div>
     )
@@ -200,7 +200,7 @@ export default function ModelsPage() {
       <div className="space-y-6">
         <PageHeader eyebrow="Develop" title="Models" />
         <div className={cardClass}>
-          <p className="text-[13px] leading-[1.5] text-[var(--body)]">
+          <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
             Please sign in to view the model catalog.
           </p>
         </div>
@@ -224,16 +224,16 @@ export default function ModelsPage() {
         actions={
           <Link
             href="/dashboard/plan"
-            className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
+            className={actionClass('outline', 'md')}
           >
             See plans
           </Link>
         }
       />
 
-      <div className="relative max-w-sm">
+      <div className="relative max-w-md">
         <Search
-          size={14}
+          size={15}
           aria-hidden
           className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--mute)]"
         />
@@ -243,20 +243,30 @@ export default function ModelsPage() {
           aria-label="Search models"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="h-9 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] pl-9 pr-3 text-[13px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--mute)] focus:border-[var(--primary)]"
+          className="h-11 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] pl-9 pr-10 text-[13px] text-[var(--ink)] transition-colors placeholder:text-[var(--mute)] focus:border-[var(--primary)]"
         />
+        {search && (
+          <button
+            type="button"
+            onClick={() => setSearch('')}
+            aria-label="Clear search"
+            className="absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--mute)] transition-colors hover:bg-[var(--canvas-3)] hover:text-[var(--ink)]"
+          >
+            <X size={14} aria-hidden />
+          </button>
+        )}
       </div>
 
       {/* Inline banner shown immediately when user selects a locked/restricted model */}
       {selectedLockedModel && (
         <div
           role="alert"
-          className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 sm:p-5"
+          className="rounded-[14px] border border-[var(--warn-line)] bg-[var(--warn-tint)] p-4 sm:p-5"
         >
           <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <ShieldAlert size={18} className="mt-0.5 shrink-0 text-amber-400" aria-hidden />
-              <div className="space-y-1.5">
+            <div className="flex min-w-0 items-start gap-3">
+              <ShieldAlert size={18} className="mt-0.5 shrink-0 text-[var(--warn)]" aria-hidden />
+              <div className="min-w-0 space-y-1.5">
                 <div className="text-[13.5px] font-semibold text-[var(--ink-strong)]">
                   {selectedLockedModel.accessStatus === 'policy_acceptance_required'
                     ? `Policy acceptance required for ${selectedLockedModel.label}`
@@ -275,10 +285,10 @@ export default function ModelsPage() {
                         ? `Your request to use ${selectedLockedModel.code} has been submitted and is waiting for an administrator to review your identity verification.`
                         : `You must request access from an administrator through the link below (or subscribe to an eligible plan) and accept the usage policy to use ${selectedLockedModel.code}.`}
                 </p>
-                <div className="pt-1 flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
                   <Link
                     href={`/dashboard/models/request/${encodeURIComponent(selectedLockedModel.code)}`}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-[8px] bg-[var(--primary)] px-3 text-[12px] font-semibold text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
+                    className={actionClass('primary', 'md')}
                   >
                     {selectedLockedModel.accessStatus === 'policy_acceptance_required'
                       ? 'Review & Accept Policy'
@@ -289,7 +299,7 @@ export default function ModelsPage() {
                           : 'Open Access Request & Policy Form'}
                     <ArrowRight size={13} aria-hidden />
                   </Link>
-                  <span className="font-mono text-[11px] text-[var(--mute)]">
+                  <span className="break-all font-mono text-[11px] text-[var(--mute)]">
                     /dashboard/models/request/{selectedLockedModel.code}
                   </span>
                 </div>
@@ -299,7 +309,7 @@ export default function ModelsPage() {
               type="button"
               onClick={() => setSelectedLockedModel(null)}
               aria-label="Dismiss notice"
-              className="rounded-md p-1 text-[var(--mute)] hover:bg-[var(--canvas-soft)] hover:text-[var(--ink)]"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[10px] text-[var(--mute)] transition-colors hover:bg-[var(--canvas-soft)] hover:text-[var(--ink)]"
             >
               <X size={14} />
             </button>
@@ -309,7 +319,7 @@ export default function ModelsPage() {
 
       {loadFailed ? (
         <div className={cardClass}>
-          <p className="text-[13px] leading-[1.5] text-[var(--danger)]">
+          <p role="alert" className="m-0 text-[13px] leading-[1.5] text-[var(--danger)]">
             Could not load your model catalog right now. Try again in a moment.
           </p>
         </div>
@@ -325,7 +335,7 @@ export default function ModelsPage() {
           action={
             <Link
               href="/dashboard/plan"
-              className="inline-flex h-9 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
+              className={actionClass('primary', 'md')}
             >
               View plans
             </Link>
@@ -431,10 +441,10 @@ export default function ModelsPage() {
           {filteredRestricted.length > 0 && (
             <section className="space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="m-0 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-amber-400">
+                <h2 className="m-0 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--warn)]">
                   Restricted &amp; Approval-Required Models ({filteredRestricted.length})
                 </h2>
-                <span className="text-[11px] text-[var(--mute)]">
+                <span className="hidden text-[11px] text-[var(--mute)] sm:inline">
                   Select a model to request admin access &amp; accept its usage policy
                 </span>
               </div>
@@ -442,30 +452,30 @@ export default function ModelsPage() {
                 {filteredRestricted.map((m) => {
                   const statusBadge =
                     m.accessStatus === 'policy_acceptance_required' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-400">
+                      <Pill tone="positive">
                         <FileCheck2 size={10} aria-hidden />
                         Accept Policy
-                      </span>
+                      </Pill>
                     ) : m.accessStatus === 'identity_verification_required' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] text-sky-400">
+                      <Pill tone="info">
                         <ShieldCheck size={10} aria-hidden />
                         Verify Identity
-                      </span>
+                      </Pill>
                     ) : m.accessStatus === 'request_pending' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] text-sky-400">
+                      <Pill tone="info">
                         <Clock size={10} aria-hidden />
                         Pending Review
-                      </span>
+                      </Pill>
                     ) : m.accessStatus === 'request_rejected' ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/35 bg-rose-500/10 px-2 py-0.5 font-mono text-[10px] text-rose-400">
+                      <Pill tone="danger">
                         <AlertTriangle size={10} aria-hidden />
                         Declined · Re-apply
-                      </span>
+                      </Pill>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] text-amber-400">
+                      <Pill tone="warning">
                         <Lock size={10} aria-hidden />
                         Request Access
-                      </span>
+                      </Pill>
                     )
 
                   return (
@@ -480,7 +490,7 @@ export default function ModelsPage() {
                           setSelectedLockedModel(m)
                         }
                       }}
-                      className={`${cardClass} flex cursor-pointer flex-col justify-between transition-colors hover:border-amber-500/50`}
+                      className={`${cardClass} flex cursor-pointer flex-col justify-between transition-colors hover:border-[var(--warn-line)]`}
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">

@@ -11,6 +11,7 @@ import { Check, Copy, Share2 } from 'lucide-react'
 import { apiUrl } from '@/lib/config'
 import { useCustomer } from '@/lib/useCustomer'
 import {
+  actionClass,
   DataTable,
   EmptyState,
   PageHeader,
@@ -84,16 +85,14 @@ function promoStatus(p: MyPromoEntry): { label: string; tone: PillTone } {
 }
 
 const readOnlyInputClass =
-  'h-9 min-w-0 flex-1 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 font-mono text-[12px] text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]'
+  'h-11 min-w-0 flex-1 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 font-mono text-[12px] text-[var(--ink)] transition-colors focus:border-[var(--primary)]'
 
-const cardClass = 'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
+const cardClass = 'rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
 const sectionTitle = 'text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]'
 
 /** Text+icon button that keeps its label on desktop and shows the icon on phones. */
-const secondaryBtn =
-  'inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)] disabled:cursor-not-allowed disabled:opacity-50'
-const primaryBtn =
-  'inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50'
+const secondaryBtn = actionClass('outline', 'md')
+const primaryBtn = actionClass('primary', 'md')
 
 export default function ReferralsPage() {
   const { token, authError, status } = useCustomer()
@@ -219,7 +218,10 @@ export default function ReferralsPage() {
       />
 
       {loadError && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] text-[var(--danger)]">
+        <div
+          role="alert"
+          className="rounded-[12px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] text-[var(--danger)]"
+        >
           {loadError}
         </div>
       )}
@@ -230,10 +232,20 @@ export default function ReferralsPage() {
           handle. */}
       {data && (
         <div className={cardClass}>
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
-            Your invite link
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <div className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
+              Your invite link
+            </div>
+            {data.referralCode && (
+              <span className="text-[12px] text-[var(--mute)]">
+                Code:{' '}
+                <span className="ml-0.5 rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-1.5 py-0.5 font-mono text-[12px] font-semibold text-[var(--ink-strong)]">
+                  {data.referralCode}
+                </span>
+              </span>
+            )}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <input
               type="text"
               readOnly
@@ -258,12 +270,6 @@ export default function ReferralsPage() {
               <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy link'}</span>
             </button>
           </div>
-          {data.referralCode && (
-            <div className="mt-2.5 text-[12px] text-[var(--mute)]">
-              Your code:{' '}
-              <span className="font-mono text-[var(--body)]">{data.referralCode}</span>
-            </div>
-          )}
         </div>
       )}
 
@@ -292,22 +298,31 @@ export default function ReferralsPage() {
           </StatRow>
 
           <div className={cardClass}>
-            <h2 className={sectionTitle}>How it works</h2>
-            <ol className="mb-0 mt-3 list-decimal space-y-1.5 pl-5 text-[13px] leading-[1.5] text-[var(--body)]">
-              <li>Share your link with a friend.</li>
-              <li>
+            <h2 className={`m-0 ${sectionTitle}`}>How it works</h2>
+            <ol className="m-0 mt-4 list-none space-y-3 p-0 text-[13px] leading-[1.55] text-[var(--body)]">
+              <li className="flex gap-3">
+                <span aria-hidden="true" className="mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border border-[var(--hairline-strong)] font-mono text-[10.5px] font-semibold text-[var(--mute)]">1</span>
+                <span>Share your link with a friend.</span>
+              </li>
+              <li className="flex gap-3">
+                <span aria-hidden="true" className="mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border border-[var(--hairline-strong)] font-mono text-[10.5px] font-semibold text-[var(--mute)]">2</span>
+                <span>
                 They sign up and get{' '}
                 <strong className="text-[var(--ink-strong)]">
                   {data.refereeSignupCredits.toLocaleString()} free credits
                 </strong>
                 .
+                </span>
               </li>
-              <li>
+              <li className="flex gap-3">
+                <span aria-hidden="true" className="mt-0.5 flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border border-[var(--hairline-strong)] font-mono text-[10.5px] font-semibold text-[var(--mute)]">3</span>
+                <span>
                 When they buy their first plan, you earn{' '}
                 <strong className="text-[var(--ink-strong)]">
                   {data.defaultReferrerRewardCredits.toLocaleString()} credits
                 </strong>{' '}
                 (some plans pay a different reward).
+                </span>
               </li>
             </ol>
           </div>
@@ -327,16 +342,16 @@ export default function ReferralsPage() {
                 description="Everyone who signs up through your link appears here."
               />
             ) : (
-              <DataTable head={['Friend', 'Signed up', 'Status', 'Reward']}>
+              <DataTable className="rc-cards" head={['Friend', 'Signed up', 'Status', 'Reward']}>
                 {data.referrals.map((r) => {
                   const rewarded = r.status === 'rewarded'
                   return (
                     <tr key={r.id}>
-                      <td className="text-[var(--ink)]">{r.refereeName}</td>
-                      <td className="hidden font-mono text-[12px] sm:table-cell">
+                      <td className="text-[var(--ink)]" data-label="">{r.refereeName}</td>
+                      <td className="hidden font-mono text-[12px] sm:table-cell" data-label="Signed up">
                         {new Date(r.createdAt).toLocaleDateString()}
                       </td>
-                      <td>
+                      <td data-label="Status">
                         {rewarded ? (
                           <Pill tone="positive" dot>
                             Rewarded
@@ -344,13 +359,13 @@ export default function ReferralsPage() {
                         ) : (
                           <>
                             <Pill tone="info">Signed up</Pill>
-                            <div className="mt-1.5 hidden text-[12px] text-[var(--mute)] sm:block">
+                            <div className="mt-1.5 hidden text-[12px] leading-[1.45] text-[var(--mute)] sm:block">
                               Reward when they buy their first paid plan.
                             </div>
                           </>
                         )}
                       </td>
-                      <td className="font-mono">
+                      <td className="font-mono" data-label="Reward">
                         {rewarded && r.referrerRewardCredits != null
                           ? `+${r.referrerRewardCredits.toLocaleString()}`
                           : 'None'}
@@ -397,13 +412,13 @@ export default function ReferralsPage() {
             return (
               <div key={p.id} className={cardClass}>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-mono text-[15px] font-semibold text-[var(--ink-strong)]">
+                  <span className="rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] px-2 py-1 font-mono text-[14px] font-semibold tracking-[0.02em] text-[var(--ink-strong)]">
                     {p.code}
                   </span>
                   <Pill tone={st.tone} dot={st.tone === 'positive'}>
                     {st.label}
                   </Pill>
-                  <span className="text-[13px] text-[var(--body)]">{discount}</span>
+                  <span className="ml-auto font-mono text-[12.5px] font-medium text-[var(--ink)]">{discount}</span>
                 </div>
                 {p.description && (
                   <p className="mb-0 mt-2 hidden text-[13px] leading-[1.5] text-[var(--body)] sm:block">
@@ -422,7 +437,7 @@ export default function ReferralsPage() {
                     </strong>
                   </span>
                 </div>
-                <div className="mt-4 flex flex-wrap items-center gap-2">
+                <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[var(--hairline)] pt-4">
                   <input
                     type="text"
                     readOnly

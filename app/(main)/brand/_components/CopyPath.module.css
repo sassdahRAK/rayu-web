@@ -1,0 +1,63 @@
+.row{
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 3px 4px 3px 11px;
+  border: 1px solid var(--b-hair);
+  border-radius: 10px;
+  background: var(--b-raised);
+  vertical-align: middle;
+  position: relative;
+}
+.row .code{
+  font-family: var(--b-mono, ui-monospace, monospace);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--b-body);
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.row .btn{
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--b-hair);
+  border-radius: 7px;
+  background: var(--b-paper);
+  color: var(--b-ink);
+  font-family: var(--b-sans);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  transition: border-color .15s var(--b-ease), background-color .15s var(--b-ease);
+}
+.row .btn:hover{ border-color: var(--b-hair-strong); }
+.status{
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* On the graphite stage */
+.row[data-tone="stage"]{
+  border-color: var(--b-stage-hair);
+  background: rgba(236,234,227,.04);
+}
+.row[data-tone="stage"] .code{ color: var(--b-stage-body); }
+.row[data-tone="stage"] .btn{
+  background: rgba(236,234,227,.07);
+  border-color: var(--b-stage-hair);
+  color: var(--b-stage-ink);
+}
+.row[data-tone="stage"] .btn:hover{ border-color: var(--b-stage-muted); }

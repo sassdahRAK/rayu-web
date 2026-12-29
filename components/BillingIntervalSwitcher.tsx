@@ -9,6 +9,13 @@ import {
 } from '@/lib/plans'
 import { cn } from '@/lib/utils'
 
+const INTERVAL_LABEL_KM: Record<BillingInterval, string> = {
+  monthly: 'ប្រចាំខែ',
+  quarterly: '3 ខែ',
+  semiannual: '6 ខែ',
+  yearly: 'ប្រចាំឆ្នាំ',
+}
+
 /**
  * Shared billing-cycle selector (`Monthly` / `3 Months` / `6 Months` / `Yearly`).
  *
@@ -23,12 +30,15 @@ export default function BillingIntervalSwitcher({
   onChange,
   variant = 'public',
   className,
+  km = false,
 }: {
   plans: Plan[]
   value: BillingInterval
   onChange: (next: BillingInterval) => void
   variant?: 'public' | 'app'
   className?: string
+  /** Public pages pass their EN/KH switch here; app surfaces keep English. */
+  km?: boolean
 }) {
   const intervals = enabledIntervalsForPlans(plans)
   if (intervals.length <= 1) return null
@@ -39,7 +49,7 @@ export default function BillingIntervalSwitcher({
     return (
       <div
         role="radiogroup"
-        aria-label="Billing cycle"
+        aria-label={km ? 'វដ្តគិតថ្លៃ' : 'Billing cycle'}
         className={cn(
           'inline-flex flex-wrap items-center gap-1 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] p-1',
           className,
@@ -62,7 +72,7 @@ export default function BillingIntervalSwitcher({
                   : 'text-[var(--body)] hover:text-[var(--ink-strong)]',
               )}
             >
-              <span>{BILLING_INTERVAL_META[interval].label}</span>
+              <span>{km ? INTERVAL_LABEL_KM[interval] : BILLING_INTERVAL_META[interval].label}</span>
               {savings > 0 && (
                 <span
                   className={cn(
@@ -85,7 +95,7 @@ export default function BillingIntervalSwitcher({
   return (
     <div
       role="radiogroup"
-      aria-label="Billing cycle"
+      aria-label={km ? 'វដ្តគិតថ្លៃ' : 'Billing cycle'}
       className={cn(
         'inline-flex flex-wrap items-center gap-0.5 rounded-full border border-[var(--hairline)] bg-[var(--strong)] p-1',
         className,
@@ -108,7 +118,7 @@ export default function BillingIntervalSwitcher({
                 : 'text-[var(--muted)] hover:text-[var(--body)]',
             )}
           >
-            <span>{BILLING_INTERVAL_META[interval].label}</span>
+            <span>{km ? INTERVAL_LABEL_KM[interval] : BILLING_INTERVAL_META[interval].label}</span>
             {savings > 0 && (
               <span
                 className={cn(
@@ -118,7 +128,7 @@ export default function BillingIntervalSwitcher({
                     : 'bg-[var(--primary-tint)] text-[var(--primary-text)]',
                 )}
               >
-                Save up to {savings}%
+                {km ? `សន្សំបានរហូតដល់ ${savings}%` : `Save up to ${savings}%`}
               </span>
             )}
           </button>

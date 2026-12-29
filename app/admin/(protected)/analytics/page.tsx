@@ -102,7 +102,14 @@ export default function AnalyticsPage() {
     .map((p, i) => ({
       label: p.name,
       value: p.users,
-      color: ['#895ef6', '#36c5ff', '#ffbd2e', '#FF3366', '#9b8cff', '#a582ff'][i % 6],
+      color: [
+        'var(--action)',
+        'var(--info)',
+        'var(--warn)',
+        'var(--danger)',
+        'var(--action-text)',
+        'var(--ok)',
+      ][i % 6],
     }))
 
   const marginPositive = a.profit.marginCents >= 0
@@ -215,7 +222,7 @@ export default function AnalyticsPage() {
                 label: productLabel(row.product),
                 value: row.requests,
               }))}
-              color="#895ef6"
+              color="var(--action)"
             />
           ) : (
             <EmptyState>No gateway product events recorded in this period.</EmptyState>
@@ -232,7 +239,7 @@ export default function AnalyticsPage() {
                 label: `${productLabel(row.product)} · ${authMethodLabel(row.authMethod)}${row.routeMode === 'byo' ? ' · BYO' : ''}`,
                 value: row.requests,
               }))}
-              color="#36c5ff"
+              color="var(--info)"
             />
           ) : (
             <EmptyState>No authentication breakdown recorded in this period.</EmptyState>
@@ -280,8 +287,8 @@ export default function AnalyticsPage() {
         >
           <Donut
             data={[
-              { label: 'Free', value: a.paidVsFree.free, color: '#36c5ff' },
-              { label: 'Paid', value: a.paidVsFree.paid, color: '#895ef6' },
+              { label: 'Free', value: a.paidVsFree.free, color: 'var(--info)' },
+              { label: 'Paid', value: a.paidVsFree.paid, color: 'var(--action)' },
             ]}
           />
         </Panel>
@@ -292,9 +299,9 @@ export default function AnalyticsPage() {
         >
           <Donut
             data={[
-              { label: 'Active', value: a.statusBreakdown.active, color: '#00FF88' },
-              { label: 'Suspended', value: a.statusBreakdown.suspended, color: '#ffbd2e' },
-              { label: 'Banned', value: a.statusBreakdown.banned, color: '#FF3366' },
+              { label: 'Active', value: a.statusBreakdown.active, color: 'var(--ok)' },
+              { label: 'Suspended', value: a.statusBreakdown.suspended, color: 'var(--warn)' },
+              { label: 'Banned', value: a.statusBreakdown.banned, color: 'var(--danger)' },
             ]}
           />
         </Panel>
@@ -312,7 +319,7 @@ export default function AnalyticsPage() {
         >
           <HBar
             data={(a.usageByTool ?? []).map((u) => ({ label: u.tool, value: u.count }))}
-            color="#36c5ff"
+            color="var(--info)"
           />
         </Panel>
 
@@ -322,7 +329,7 @@ export default function AnalyticsPage() {
         >
           <HBar
             data={(a.creditsByModel ?? []).map((c) => ({ label: c.modelCode, value: c.credits }))}
-            color="#ffbd2e"
+            color="var(--warn)"
           />
         </Panel>
 
@@ -335,7 +342,7 @@ export default function AnalyticsPage() {
               label: u.email ?? u.displayName ?? `#${u.id}`,
               value: u.count,
             }))}
-            color="#9b8cff"
+            color="var(--action-text)"
           />
         </Panel>
       </div>

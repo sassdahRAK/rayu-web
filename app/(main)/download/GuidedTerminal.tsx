@@ -1,18 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
-import { X } from "lucide-react";
-import { promptFor } from "@/lib/installProducts";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import Link from "next/link";
+import { ArrowLeft, ArrowRight, Check, Copy, X } from "lucide-react";
+import { promptFor, shellLabel, type ProductId } from "@/lib/installProducts";
 import type { InstallOs } from "@/lib/installOs";
+import { useRelayLang } from "../components/relayLang";
 import s from "./download.module.css";
 
 /**
  * GuidedTerminal
  *
- * The dialog behind the Install button on `/download`. It cannot install
- * anything: a browser is not allowed to start a local process, so this walks
- * the visitor through what to type in their own terminal instead of pretending
- * the page did it for them.
+ * The dialog behind the Install action on `/download`. A browser cannot open
+ * Terminal or run a local command, so this walks the visitor through what to
+ * type in their own terminal. The setup stepper inside is progress only: Copy
+ * and every step stay usable at all times, and closing never depends on it.
  */
 
 interface GuidedTerminalProps {
@@ -20,9 +22,17 @@ interface GuidedTerminalProps {
   onClose: () => void;
   command: string;
   os: InstallOs;
+  product: ProductId;
   productName: string;
   /** True when the page's copy already succeeded before the dialog opened. */
   copied: boolean;
+}
+
+interface SetupStep {
+  id: string;
+  label: string;
+  title: string;
+  content: ReactNode;
 }
 
 const TITLE_ID = "guided-terminal-title";
@@ -34,18 +44,191 @@ const OPEN_TERMINAL_HINT: Record<InstallOs, string> = {
   windows: "Win + X, then Terminal (or PowerShell)",
 };
 
+const OPEN_TERMINAL_HINT_KM: Record<InstallOs, string> = {
+  macos: "\u2318 + Space វាយ Terminal ហើយចុច Return",
+  linux: "Ctrl + Alt + T",
+  windows: "Win + X បន្ទាប់មក Terminal (ឬ PowerShell)",
+};
+
+/** Clipboard write with a last-resort fallback for insecure contexts. */
+async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Permission denied or insecure context: try the textarea fallback below.
+  }
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "-1000px";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand("copy");
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 export default function GuidedTerminal({
   open,
   onClose,
   command,
   os,
+  product,
   productName,
   copied,
 }: GuidedTerminalProps) {
+  const [lang] = useRelayLang();
+  const km = lang === "km";
+  const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeRef = useRef<HTMLButtonElement | null>(null);
+  const codeRef = useRef<HTMLElement | null>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
+
+  const [active, setActive] = useState(0);
+  const [done, setDone] = useState<string[]>([]);
   const [localCopied, setLocalCopied] = useState(false);
+  const [status, setStatus] = useState("");
+
+  const steps: SetupStep[] = [];
+  const copyDone = copied || localCopied;
+
+  steps.push({
+    id: "copy",
+    label: km ? "ចម្លង" : "Copy",
+    title: km ? "ចម្លងពាក្យបញ្ជា" : "Copy the command",
+    content: (
+      <p>
+        {copyDone
+          ? km
+            ? "ពាក្យបញ្ជានៅលើ clipboard របស់អ្នក។"
+            : "The command is on your clipboard."
+          : km
+            ? "ប្រើ ចម្លង លើពាក្យបញ្ជាខាងលើ ដើម្បីដាក់វានៅលើ clipboard។ ប្រសិនបើ browser ទប់ស្កាត់ clipboard ពាក្យបញ្ជាត្រូវបានជ្រើសរើសឲ្យអ្នក ហើយអ្នកអាចចម្លងដោយដៃ។"
+            : "Use Copy on the command above to put it on your clipboard. If the browser blocks the clipboard, the command is selected for you and you can copy it by hand."}
+      </p>
+    ),
+  });
+
+  steps.push({
+    id: "run",
+    label: km ? "ដំណើរការ" : "Run",
+    title:
+      os === "windows"
+        ? km
+          ? "ដំណើរការវាក្នុង PowerShell"
+          : "Run it in PowerShell"
+        : km
+          ? "ដំណើរការវាក្នុង Terminal"
+          : "Run it in Terminal",
+    content: (
+      <>
+        <p>
+          {km ? "បើក Terminal៖" : "Open Terminal:"}{" "}
+          <span className={s.kbd}>{(km ? OPEN_TERMINAL_HINT_KM : OPEN_TERMINAL_HINT)[os]}</span>
+        </p>
+        <p>
+          {product === "vscode"
+            ? km
+              ? `បិទភ្ជាប់ពាក្យបញ្ជា ហើយចុច Return ដើម្បីដំឡើងផ្នែកបន្ថែមជាមួយ ${shellLabel(os)} ក្នុង ${os === "macos" ? "macOS" : os === "linux" ? "Linux" : "Windows"}។ អ្នកក៏អាចប្រើ Install in VS Code នៅលើទំព័រនេះដែរ។`
+              : `Paste the command and press Return to install the extension with the ${shellLabel(os)} in ${os === "macos" ? "macOS" : os === "linux" ? "Linux" : "Windows"}. You can also use Install in VS Code on this page.`
+            : km
+              ? "បិទភ្ជាប់វា ហើយចុច Return។ កម្មវិធីដំឡើងផ្ទៀងផ្ទាត់ checksum SHA-256 មុនពេលជំនួសអ្វីមួយ។"
+              : "Paste it and press Return. The installer verifies the SHA-256 checksum before anything is replaced."}
+        </p>
+      </>
+    ),
+  });
+
+  steps.push({
+    id: "signin",
+    label: km ? "ចូលគណនី" : "Sign in",
+    title: km ? "ចូលគណនីដោយ Rayu" : "Sign in with Rayu",
+    content:
+      product === "cli" ? (
+        <>
+          <p>
+            {km ? (
+              <>
+                បើក terminal ថ្មី ហើយដំណើរការ <code className={s.inlineCode}>rayu</code>។
+                នៅការបើកលើកដំបូង ជ្រើស Sign in៖ browser បើក អ្នកអនុម័ត ហើយ terminal បញ្ចប់ដោយខ្លួនឯង។
+                ឬកំណត់ <code className={s.inlineCode}>RAYU_API_KEY</code> ក្នុងបរិស្ថានរបស់អ្នក។
+              </>
+            ) : (
+              <>
+                Open a new terminal and run <code className={s.inlineCode}>rayu</code>. On first launch
+                choose Sign in: your browser opens, you approve, and the terminal finishes on its own.
+                Or set <code className={s.inlineCode}>RAYU_API_KEY</code> in your environment.
+              </>
+            )}
+          </p>
+          <p>
+            <Link className={s.dialogLink} href="/docs/02-quickstart">
+              {km ? "ការណែនាំចាប់ផ្តើមរហ័ស" : "Quickstart guide"}
+            </Link>
+          </p>
+        </>
+      ) : product === "desktop" ? (
+        <>
+          <p>
+            {km
+              ? "ចូលគណនីពីអេក្រង់ស្វាគមន៍ ឬ Settings → Account & Usage។ RayuCode Desktop រក្សាការចូលគណនីរៀងៗខ្លួន ដាច់ដោយឡែកពី CLI។"
+              : "Sign in from the welcome screen or Settings → Account & Usage. RayuCode Desktop keeps its own sign-in, separate from the CLI."}
+          </p>
+          <p>
+            <Link className={s.dialogLink} href="/docs/02-quickstart">
+              {km ? "ការណែនាំចាប់ផ្តើមរហ័ស" : "Quickstart guide"}
+            </Link>
+          </p>
+        </>
+      ) : (
+        <>
+          <p>
+            {km
+              ? "ចូលគណនីតាមរយៈអ្នកផ្តល់ការផ្ទៀងផ្ទាត់ Rayu ដែលមានក្នុង VS Code។ ផ្នែកបន្ថែមចូលគណនីដាច់ដោយឡែកពី CLI និង Desktop។"
+              : "Sign in through VS Code’s built-in Rayu authentication provider. The extension signs in separately from the CLI and Desktop."}
+          </p>
+          <p>
+            <Link className={s.dialogLink} href="/docs/02-quickstart">
+              {km ? "ការណែនាំចាប់ផ្តើមរហ័ស" : "Quickstart guide"}
+            </Link>
+          </p>
+        </>
+      ),
+  });
+
+  steps.push({
+    id: "model",
+    label: km ? "ជ្រើសម៉ូដែល" : "Pick a model",
+    title: km ? "ជ្រើសម៉ូដែល" : "Pick a model",
+    content: (
+      <>
+        <p>
+          {product === "cli"
+            ? km
+              ? "ដំណើរការ /model ដើម្បីជ្រើសម៉ូដែលសម្រាប់ការងារចម្បង។ ម៉ូដែលដែល Rayu បម្រើនីមួយៗមានអត្រាឥណទានរៀងៗខ្លួន ហើយម៉ូដែលផ្សេងទៀតអាចដំណើរការ subagent។"
+              : "Run /model to choose the model for the main work. Every hosted model has its own credit rate, and other models can run subagents."
+            : km
+              ? "ជ្រើសម៉ូដែលសម្រាប់ការងារចម្បង។ ម៉ូដែលដែល Rayu បម្រើនីមួយៗមានអត្រាឥណទានរៀងៗខ្លួន ហើយម៉ូដែលផ្សេងទៀតអាចដំណើរការ subagent។"
+              : "Choose a model for the main work. Every hosted model has its own credit rate, and other models can run subagents."}
+        </p>
+        <p>
+          <Link className={s.dialogLink} href="/models">
+            {km ? "ប្រៀបធៀបម៉ូដែល និងអត្រា" : "Compare models and rates"}
+          </Link>
+        </p>
+      </>
+    ),
+  });
 
   // The page passes an inline callback, so keep the latest one in a ref instead
   // of re-running the open effect (which would mis-capture the focus target).
@@ -53,13 +236,18 @@ export default function GuidedTerminal({
     onCloseRef.current = onClose;
   }, [onClose]);
 
-  // A fresh command means the previous "Copied" badge no longer applies.
+  // Reset the guide each time it opens. A successful copy on the page already
+  // completes step one.
   useEffect(() => {
+    if (!open) return;
+    setActive(0);
     setLocalCopied(false);
-  }, [command]);
+    setStatus("");
+    setDone(copied ? ["copy"] : []);
+  }, [open, copied]);
 
-  // Esc closes, the body stops scrolling, and focus moves to the close button.
-  // Cleanup restores both the scroll position and the previously focused element.
+  // Esc closes, Tab stays inside the dialog, the body stops scrolling, and
+  // focus moves to Close and returns to the opener on cleanup.
   useEffect(() => {
     if (!open) return;
 
@@ -74,6 +262,25 @@ export default function GuidedTerminal({
       if (event.key === "Escape") {
         event.stopPropagation();
         onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === closeRef.current)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -88,27 +295,63 @@ export default function GuidedTerminal({
 
   const onBackdropClick = useCallback(
     (event: MouseEvent<HTMLDivElement>) => {
-      if (event.target === event.currentTarget) onClose();
+      if (event.target === event.currentTarget) onCloseRef.current();
     },
-    [onClose],
+    [],
   );
 
-  const copyLocally = useCallback(async () => {
+  /** Select the command so it can be copied by hand when the clipboard is denied. */
+  const selectCommand = useCallback(() => {
+    const el = codeRef.current;
+    if (!el) return;
     try {
-      await navigator.clipboard.writeText(command);
-      setLocalCopied(true);
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      el.focus();
     } catch {
-      // Clipboard permission denied or an insecure context: the step list still
-      // tells the visitor to select the command and copy it by hand.
-      setLocalCopied(false);
+      // Selection is a convenience: the message still tells the visitor what to copy.
     }
-  }, [command]);
+  }, []);
+
+  const copyLocally = useCallback(async () => {
+    const ok = await writeClipboard(command);
+    if (ok) {
+      setLocalCopied(true);
+      setStatus(km ? "បានចម្លងពាក្យបញ្ជា។" : "Command copied.");
+      setDone((list) => (list.includes("copy") ? list : [...list, "copy"]));
+    } else {
+      setLocalCopied(false);
+      setStatus(
+        km
+          ? "មិនអាចចម្លងដោយស្វ័យប្រវត្តិបានទេ។ ពាក្យបញ្ជាត្រូវបានជ្រើសរើស \u2014 សូមចម្លងដោយខ្លួនឯង។"
+          : "Couldn\u2019t copy automatically. The command is selected \u2014 copy it manually.",
+      );
+      selectCommand();
+    }
+  }, [command, km, selectCommand]);
 
   if (!open) return null;
+
+  const activeStep = steps[active];
+  const progress = steps.length > 1 ? (active / (steps.length - 1)) * 100 : 0;
+
+  const goNext = () => {
+    setDone((list) => (list.includes(activeStep.id) ? list : [...list, activeStep.id]));
+    setActive((i) => Math.min(i + 1, steps.length - 1));
+  };
+
+  const finish = () => {
+    setDone((list) => (list.includes(activeStep.id) ? list : [...list, activeStep.id]));
+    onCloseRef.current();
+  };
 
   return (
     <div className={s.overlay} onClick={onBackdropClick}>
       <div
+        ref={dialogRef}
         className={s.dialog}
         role="dialog"
         aria-modal="true"
@@ -117,7 +360,7 @@ export default function GuidedTerminal({
         <div className={s.dialogHead}>
           <div>
             <h2 className={s.dialogTitle} id={TITLE_ID}>
-              Run the installer
+              {km ? "ដំណើរការកម្មវិធីដំឡើង" : "Run the installer"}
             </h2>
             <p className={s.dialogSub}>{productName}</p>
           </div>
@@ -126,57 +369,93 @@ export default function GuidedTerminal({
             type="button"
             className={s.dialogClose}
             onClick={onClose}
-            aria-label="Close the installer guide"
+            aria-label={km ? "បិទការណែនាំដំឡើង" : "Close the installer guide"}
           >
-            <X size={17} aria-hidden="true" />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
         <div className={s.dialogCmd}>
-          <span aria-hidden="true">{promptFor(os).trimEnd()}</span>
-          <code className={s.dialogCmdText}>{command}</code>
-          <button
-            type="button"
-            className={s.dialogCopy}
-            onClick={() => void copyLocally()}
-          >
-            {localCopied ? "Copied" : "Copy"}
+          <span className={s.dialogPrompt} aria-hidden="true">
+            {promptFor(os).trimEnd()}
+          </span>
+          <code ref={codeRef} tabIndex={-1} className={s.dialogCmdText}>
+            {command}
+          </code>
+          <button type="button" className={s.dialogCopy} onClick={() => void copyLocally()}>
+            {localCopied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+            {localCopied ? (km ? "បានចម្លង" : "Copied") : km ? "ចម្លង" : "Copy"}
           </button>
         </div>
 
-        <ol className={s.steps}>
-          <li className={s.stepItem}>
-            <span className={s.stepNum} aria-hidden="true">
-              1
-            </span>
-            <span>
-              {copied
-                ? "The command is on your clipboard."
-                : "Copy it with the button above."}
-            </span>
-          </li>
-          <li className={s.stepItem}>
-            <span className={s.stepNum} aria-hidden="true">
-              2
-            </span>
-            <span>
-              Open Terminal: <span className={s.kbd}>{OPEN_TERMINAL_HINT[os]}</span>
-            </span>
-          </li>
-          <li className={s.stepItem}>
-            <span className={s.stepNum} aria-hidden="true">
-              3
-            </span>
-            <span>
-              Paste it and press Return. The installer verifies SHA-256 before
-              anything is replaced.
-            </span>
-          </li>
+        <ol
+          className={s.stepper}
+          style={{ "--rayu-step-progress": `${progress}%` } as CSSProperties}
+          aria-label={km ? "ជំហានរៀបចំ" : "Setup steps"}
+        >
+          {steps.map((step, i) => {
+            const isDone = done.includes(step.id);
+            return (
+              <li key={step.id} className={s.stepperItem}>
+                <button
+                  type="button"
+                  className={s.stepperBtn}
+                  data-done={isDone}
+                  aria-current={i === active ? "step" : undefined}
+                  aria-label={
+                    km
+                      ? `ជំហាន ${i + 1} ក្នុងចំណោម ${steps.length}: ${step.title}${isDone ? ", រួចរាល់" : ""}`
+                      : `Step ${i + 1} of ${steps.length}: ${step.title}${isDone ? ", done" : ""}`
+                  }
+                  onClick={() => setActive(i)}
+                >
+                  <span className={s.stepperNode} aria-hidden="true">
+                    {isDone ? <Check size={14} strokeWidth={2.5} /> : i + 1}
+                  </span>
+                  <span className={s.stepperLabel}>{step.label}</span>
+                </button>
+              </li>
+            );
+          })}
         </ol>
 
+        <div className={s.stepPanel}>
+          <p className={s.stepEyebrow}>
+            {km ? `ជំហាន ${active + 1} ក្នុងចំណោម ${steps.length}` : `Step ${active + 1} of ${steps.length}`}
+          </p>
+          <h3 className={s.stepTitle}>{activeStep.title}</h3>
+          <div className={s.stepBody}>{activeStep.content}</div>
+          <div className={s.stepActions}>
+            {active > 0 ? (
+              <button type="button" className={s.stepBack} onClick={() => setActive(active - 1)}>
+                <ArrowLeft size={15} aria-hidden="true" /> {km ? "ត្រឡប់ក្រោយ" : "Back"}
+              </button>
+            ) : (
+              <span />
+            )}
+            {active < steps.length - 1 ? (
+              <button type="button" className={s.stepNext} onClick={goNext}>
+                {km ? "ជំហានបន្ទាប់" : "Next step"} <ArrowRight size={15} aria-hidden="true" />
+              </button>
+            ) : (
+              <button type="button" className={s.stepNext} onClick={finish}>
+                {km ? "រួចរាល់" : "Done"} <Check size={15} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        <p className="sr-only" role="status">
+          {status ? `${status} ` : ""}
+          {km
+            ? `ជំហាន ${active + 1} ក្នុងចំណោម ${steps.length}: ${activeStep.title}។`
+            : `Step ${active + 1} of ${steps.length}: ${activeStep.title}.`}
+        </p>
+
         <p className={s.dialogFoot}>
-          This page cannot open Terminal or press Return for you. Browsers are not
-          allowed to run local commands.
+          {km
+            ? "ទំព័រនេះមិនអាចបើក Terminal ឬចុច Return ជំនួសអ្នកបានទេ។ browser មិនត្រូវបានអនុញ្ញាតឲ្យដំណើរការពាក្យបញ្ជាមូលដ្ឋានទេ។"
+            : "This page cannot open Terminal or press Return for you. Browsers are not allowed to run local commands."}
         </p>
       </div>
     </div>

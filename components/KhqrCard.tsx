@@ -30,6 +30,8 @@ interface KhqrCardProps {
   onCancel?: () => void
   onRetry?: () => void
   status?: 'pending' | 'paid' | 'failed'
+  /** Public checkout passes its EN/KH switch here; dashboard surfaces stay English. */
+  km?: boolean
 }
 
 const BAND = '#0a5c6e'
@@ -45,6 +47,7 @@ export default function KhqrCard({
   onCancel,
   onRetry,
   status = 'pending',
+  km = false,
 }: KhqrCardProps) {
   const [copied, setCopied] = useState(false)
 
@@ -65,7 +68,7 @@ export default function KhqrCard({
         <span className="font-sans text-[0.9rem] font-bold uppercase tracking-[0.08em] text-white">
           {bankName}
         </span>
-        <span className="font-sans text-[0.75rem] text-white/70">KHQR Payment</span>
+        <span className="font-sans text-[0.75rem] text-white/70">{km ? 'ការទូទាត់ KHQR' : 'KHQR Payment'}</span>
       </div>
 
       {/* Red label strip */}
@@ -96,16 +99,16 @@ export default function KhqrCard({
           <button
             type="button"
             onClick={() => void copyAmount()}
-            aria-label="Copy amount"
+            aria-label={km ? 'ចម្លងចំនួនទឹកប្រាក់' : 'Copy amount'}
             className="ml-1 inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] border border-[#ddd] bg-[#f8f8f8] px-3 text-[13px] font-medium text-[#555] transition-colors hover:bg-[#eee]"
           >
             <Copy size={14} aria-hidden="true" />
-            <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
+            <span className="hidden sm:inline">{copied ? (km ? 'បានចម្លង' : 'Copied') : (km ? 'ចម្លង' : 'Copy')}</span>
           </button>
         </div>
 
         {accountNumber && (
-          <div className="mt-3 font-mono text-[0.82rem] text-[#555]">Account: {accountNumber}</div>
+          <div className="mt-3 font-mono text-[0.82rem] text-[#555]">{km ? 'គណនី៖' : 'Account:'} {accountNumber}</div>
         )}
 
         {/* Status / actions */}
@@ -113,7 +116,7 @@ export default function KhqrCard({
           {status === 'pending' && (
             <>
               <p className="mb-3.5 hidden text-center text-[13px] leading-[1.5] text-[#888] sm:block">
-                Waiting for payment confirmation...
+                {km ? 'កំពុងរង់ចាំការបញ្ជាក់ការទូទាត់ប្រាក់…' : 'Waiting for payment confirmation...'}
               </p>
               {onCancel && (
                 <button
@@ -121,7 +124,7 @@ export default function KhqrCard({
                   onClick={onCancel}
                   className="inline-flex h-9 w-full items-center justify-center rounded-[10px] border border-[#ddd] bg-[#f8f8f8] px-3.5 text-[13px] font-medium text-[#555] transition-colors hover:bg-[#eee]"
                 >
-                  Cancel
+                  {km ? 'បោះបង់' : 'Cancel'}
                 </button>
               )}
             </>
@@ -130,10 +133,10 @@ export default function KhqrCard({
           {status === 'paid' && (
             <div className="text-center">
               <div className="mb-2 text-[1.2rem] font-bold text-[var(--primary-text)]">
-                Payment confirmed
+                {km ? 'ការទូទាត់ប្រាក់ត្រូវបានបញ្ជាក់' : 'Payment confirmed'}
               </div>
               <p className="mb-3.5 hidden text-[13px] leading-[1.5] text-[#666] sm:block">
-                Thank you for your payment.
+                {km ? 'សូមអរគុណសម្រាប់ការទូទាត់ប្រាក់របស់អ្នក។' : 'Thank you for your payment.'}
               </p>
               {onRetry && (
                 <button
@@ -141,7 +144,7 @@ export default function KhqrCard({
                   onClick={onRetry}
                   className="inline-flex h-9 items-center justify-center rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
                 >
-                  Done
+                  {km ? 'រួចរាល់' : 'Done'}
                 </button>
               )}
             </div>
@@ -150,10 +153,10 @@ export default function KhqrCard({
           {status === 'failed' && (
             <div className="text-center">
               <div className="mb-2 text-[1.1rem] font-semibold text-[var(--danger)]">
-                Payment failed
+                {km ? 'ការទូទាត់ប្រាក់បរាជ័យ' : 'Payment failed'}
               </div>
               <p className="mb-3.5 hidden text-[13px] leading-[1.5] text-[#666] sm:block">
-                Something went wrong. Please try again.
+                {km ? 'មានបញ្ហាបានកើតឡើង។ សូមព្យាយាមម្តងទៀត។' : 'Something went wrong. Please try again.'}
               </p>
               {onRetry && (
                 <button
@@ -161,7 +164,7 @@ export default function KhqrCard({
                   onClick={onRetry}
                   className="inline-flex h-9 items-center justify-center rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
                 >
-                  Try again
+                  {km ? 'ព្យាយាមម្តងទៀត' : 'Try again'}
                 </button>
               )}
             </div>
@@ -177,7 +180,7 @@ export default function KhqrCard({
         <span className="font-sans text-[0.8rem] font-bold uppercase tracking-[0.1em] text-white">
           {bankName}
         </span>
-        <span className="font-sans text-[0.75rem] text-white/50">SECURE PAYMENT</span>
+        <span className="font-sans text-[0.75rem] text-white/50">{km ? 'ការទូទាត់សុវត្ថិភាព' : 'SECURE PAYMENT'}</span>
       </div>
     </div>
   )

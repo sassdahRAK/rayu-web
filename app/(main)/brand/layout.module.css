@@ -1,0 +1,72 @@
+/* Shared scope for the brand rooms (/brand*). Tokens map the shared design
+   system onto brand-local names so the three pages stay on one palette. */
+.brand{
+  --b-paper: var(--canvas, #f7f7f4);
+  --b-raised: var(--card, var(--surface-raised, #ffffff));
+  --b-ink: var(--ink, #26251e);
+  --b-body: var(--body, var(--body-ink, #5a5852));
+  --b-muted: var(--muted, var(--text-muted, #6f6c62));
+  --b-hair: var(--hairline, #e6e5e0);
+  --b-hair-soft: var(--hairline-soft, #efeee8);
+  --b-hair-strong: var(--hairline-strong, #cfcdc4);
+  --b-hover: var(--hover, rgba(38,37,30,.05));
+  --b-ease: var(--ease, cubic-bezier(.2,.7,.2,1));
+  --b-sans: var(--rayu-body);
+  --b-khmer: var(--rayu-body);
+  --b-display: var(--rayu-heading);
+  --b-mono: var(--font-mono, ui-monospace, "SF Mono", Menlo, Consolas, monospace);
+  /* Blue Aurora action contract (guide §3.2) */
+  --b-action: var(--primary, #3b8bff);
+  --b-action-hover: var(--primary-hover, #006eff);
+  --b-on-action: var(--on-primary, #ffffff);
+  --b-link: var(--primary-text, #3b8bff);
+  --b-focus: var(--primary, #3b8bff);
+  --b-success: var(--success, #0f7b4f);
+  --b-warn: var(--warn, #8a6a02);
+  /* graphite bench */
+  --b-stage: #1b1b17;
+  --b-stage-deep: #131310;
+  --b-stage-plate: #0d0d0b;
+  --b-stage-ink: #eceae3;
+  --b-stage-body: #b4b0a5;
+  --b-stage-muted: #8f8b80;
+  --b-stage-hair: #33322c;
+  --b-stage-hair-soft: #262620;
+  --b-stage-accent: var(--ba-accent, #3b8bff);
+  --b-stage-action: var(--ba-accent, #3b8bff);
+  --b-stage-on-action: #ffffff;
+  --b-shadow: 0 30px 60px -42px rgba(38,37,30,.38), 0 2px 4px rgba(38,37,30,.04);
+  color: var(--b-ink);
+  font-family: var(--b-sans);
+  line-height: 1.55;
+  padding-bottom: 8px;
+}
+:global(html[data-theme="dark"]) .brand{
+  --b-action: var(--ba-accent, #3b8bff);
+  --b-action-hover: var(--ba-primary, #006eff);
+  --b-on-action: #ffffff;
+  --b-link: var(--ba-accent, #3b8bff);
+  --b-focus: var(--ba-accent, #3b8bff);
+  --b-stage: #161613;
+  --b-stage-deep: #11110d;
+  --b-shadow: 0 30px 60px -42px rgba(0,0,0,.8), 0 2px 4px rgba(0,0,0,.35);
+}
+.brand :is(a, button, input, textarea, [tabindex]):focus-visible{
+  outline: 2px solid var(--b-focus);
+  outline-offset: 2px;
+}
+.brand :is(input, textarea){
+  font-family: inherit;
+}
+.brand .review{
+  max-width: 1200px;
+  margin: 64px auto 0;
+  padding: 18px 32px 0;
+  border-top: 1px solid var(--b-hair);
+  color: var(--b-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+@media (max-width: 640px){
+  .brand .review{ margin-top: 48px; padding: 16px 20px 0; }
+}

@@ -1041,7 +1041,7 @@ export default function AccessControlPage() {
       ) : tab === 'staff' ? (
         <div className="space-y-4">
           <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] overflow-hidden">
-            <TableScroll>
+            <TableScroll variant="paper">
               <table className="admin-table">
                 <thead>
                   <tr>
@@ -1128,7 +1128,7 @@ export default function AccessControlPage() {
                           <div className="space-y-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <Badge tone="active">
-                                <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)] animate-pulse" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-[var(--green)]" />
                                 <span>Online Now</span>
                               </Badge>
                               {member.activeSession.isCurrentSession && (
@@ -2165,7 +2165,7 @@ export default function AccessControlPage() {
                   (Boolean(transferChallenge.challengeId) && transferCode.length !== 6)
                 }
                 className="btn-primary"
-                style={{ background: '#f59e0b', color: '#030507', boxShadow: 'none' }}
+                style={{ background: 'var(--warn)', color: 'var(--on-action)', boxShadow: 'none' }}
               >
                 {submitting ? 'Transferring…' : 'Confirm Ownership Transfer'}
               </button>

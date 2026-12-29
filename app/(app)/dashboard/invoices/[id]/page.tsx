@@ -24,7 +24,7 @@ import InvoiceDocument from '@/components/billing/InvoiceDocument'
 import { billingApi, downloadInvoicePdf, type InvoiceDetail } from '@/lib/billingApi'
 import { saveBlob } from '@/lib/download'
 import { useCustomer } from '@/lib/useCustomer'
-import { PageHeader, Skeleton, Surface } from '@/components/app/ui'
+import { actionClass, PageHeader, Skeleton, Surface } from '@/components/app/ui'
 
 export default function InvoiceDetailPage() {
   const params = useParams<{ id: string }>()
@@ -82,7 +82,7 @@ export default function InvoiceDetailPage() {
           <Link
             href="/dashboard/plan"
             aria-label="Back to plan"
-            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)]"
+            className={actionClass('outline', 'md')}
           >
             <ArrowLeft size={15} aria-hidden="true" />
             <span className="hidden sm:inline">Back to plan</span>
@@ -93,7 +93,7 @@ export default function InvoiceDetailPage() {
               onClick={() => void download()}
               disabled={downloadBusy}
               aria-label="Download receipt"
-              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:opacity-50"
+              className={actionClass('primary', 'md')}
             >
               <Download size={15} aria-hidden="true" />
               <span className="hidden sm:inline">
@@ -141,7 +141,7 @@ export default function InvoiceDetailPage() {
             </p>
             <Link
               href="/dashboard/plan"
-              className="mt-2 inline-flex h-9 items-center text-[13px] font-medium text-[var(--primary-text)] underline"
+              className="mt-2 inline-flex h-10 items-center text-[13px] font-medium text-[var(--primary-text)] underline"
             >
               Back to plan
             </Link>
@@ -150,12 +150,12 @@ export default function InvoiceDetailPage() {
       )}
 
       {ready && token && detail && (
-        <>
+        <div className="rc-sheet">
           {downloadError && (
-            <p className="text-[13px] leading-[1.5] text-[var(--danger)]">{downloadError}</p>
+            <p role="alert" className="mb-3 text-[13px] leading-[1.5] text-[var(--danger)]">{downloadError}</p>
           )}
           <InvoiceDocument detail={detail} downloadBusy={downloadBusy} />
-        </>
+        </div>
       )}
     </div>
   )

@@ -1,9 +1,93 @@
-/* /faq only. The layout is the one of /terms and /privacy, tokens come from ../_site/site.css. */
-.lead{margin-top:18px}
-.answers{min-width:0}
+/* /faq only. Paper reading surface with a sticky question index, graphite
+   command strips and a mobile "Jump to a question" disclosure. Tokens live in
+   .rs (../_site/site.css); interactive rules carry .page to out-rank resets. */
+
+.page{padding:20px 0 24px}
+
+.head{max-width:760px;margin-inline:auto;text-align:center}
+.head .title{margin:0 auto;max-width:18ch;text-align:center;font-family:var(--rayu-heading);font-weight:400;font-size:clamp(38px,5vw,60px);line-height:1.05;letter-spacing:-.02em;color:var(--ink)}
+.head .lead{margin:16px auto 0;max-width:62ch;text-align:center;color:var(--body);font-size:17px;line-height:1.6}
+
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:64px;max-width:1024px;margin:48px auto 0;padding-top:32px;border-top:1px solid var(--hairline)}
+.answers{min-width:0;max-width:720px}
+
+/* ── Sticky index (desktop) ─────────────────────────────────── */
+.index{position:sticky;top:104px;align-self:start}
+.indexTitle{margin:0 0 12px;font:600 15px/1.3 var(--sans);color:var(--ink)}
+.indexList{list-style:none;margin:0;padding:0;display:grid;gap:2px;border-left:1px solid var(--hairline)}
+.page .indexList a{
+  display:grid;grid-template-columns:minmax(0,1fr);
+  margin-left:-1px;padding:8px 10px;border-left:1px solid transparent;border-radius:0 8px 8px 0;
+  font-size:14px;line-height:1.4;color:var(--body);letter-spacing:-.005em;
+  transition:color .15s var(--ease),border-color .15s var(--ease),background-color .15s var(--ease);
+}
+.page .indexList a:hover{color:var(--ink);border-left-color:var(--hairline-strong);background:var(--hover)}
+.page .indexList .indexLinkActive{color:var(--ink);border-left-color:var(--primary);background:var(--primary-tint);font-weight:500}
+
+/* ── Mobile disclosure ──────────────────────────────────────── */
+.jump{display:none}
+
+/* ── Answers ────────────────────────────────────────────────── */
+.entry{padding-top:36px;margin-top:36px;border-top:1px solid var(--hairline);scroll-margin-top:112px}
 .entry:first-child{padding-top:0;margin-top:0;border-top:0}
-.entry p code,.commands code{font-size:14px;color:var(--ink)}
-.entry p code{padding:1px 6px;border-radius:5px;background:var(--card);border:1px solid var(--hairline-soft)}
-.commands{margin-top:18px;display:grid;gap:12px}
-.commands dt{font-size:14px;color:var(--muted);letter-spacing:0}
-.commands dd{margin:6px 0 0;padding:11px 14px;border-radius:10px;background:var(--card);border:1px solid var(--hairline);line-height:1.5;overflow-wrap:anywhere}
+.entry h2{display:block;margin:0;font-size:clamp(20px,2vw,24px);font-weight:600;line-height:1.3;letter-spacing:-.015em;color:var(--ink)}
+.entry p{margin:16px 0 0;max-width:68ch;color:var(--body);font-size:16px;line-height:1.7}
+.entry p code{font-size:13.5px;color:var(--ink);padding:1px 6px;border-radius:5px;background:var(--card);border:1px solid var(--hairline-soft);overflow-wrap:anywhere}
+.page .link{color:var(--primary-text);text-decoration:underline;text-decoration-color:var(--primary-line);text-underline-offset:3px;text-decoration-thickness:1px;overflow-wrap:anywhere;transition:text-decoration-color .15s}
+.page .link:hover{text-decoration-color:currentColor}
+
+/* Graphite command strips (mirror /download's command bar) */
+.cmds{margin-top:18px}
+.cmdList{margin:0;display:grid;gap:12px}
+.cmdItem dt{margin-bottom:5px;font:500 13px/1.4 var(--sans);color:var(--muted)}
+.cmdItem dd{margin:0}
+.cmdStrip{
+  display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;border-radius:10px;
+  background:var(--demo,var(--term-bg));border:1px solid var(--demo-border,rgba(255,255,255,.07));color:var(--term-fg);
+}
+.cmdStrip code{flex:1;min-width:0;font:400 13px/1.65 var(--mono);color:var(--term-fg);white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+.page .cmdCopy{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:44px;padding:0 13px;border-radius:8px;
+  background:var(--primary);color:var(--on-primary);font:600 13px/1 var(--sans);
+  transition:background-color .15s var(--ease);
+}
+.page .cmdCopy:hover{background:var(--primary-hover)}
+.page .cmdCopy:focus-visible{outline-color:var(--trace-stage,#3b8bff)}
+
+.backTop{margin:44px 0 0;padding-top:20px;border-top:1px solid var(--hairline)}
+.page .backTop a{display:inline-flex;align-items:center;min-height:44px;font:500 14px/1 var(--sans);color:var(--primary-text);text-decoration:underline;text-decoration-color:var(--primary-line);text-underline-offset:3px}
+.page .backTop a:hover{text-decoration-color:currentColor}
+
+/* ── Responsive ─────────────────────────────────────────────── */
+@media (max-width:900px){
+  .layout{grid-template-columns:1fr;gap:24px;margin-top:36px;padding-top:0;border-top:0}
+  .index{display:none}
+  .jump{
+    display:block;position:sticky;top:calc(12px + 56px + 2px + 8px);z-index:30;
+    background:var(--card);border:1px solid var(--hairline);border-radius:12px;
+    box-shadow:0 14px 34px -30px rgba(var(--sh),var(--sh-a));
+  }
+  .jump summary{
+    list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;
+    min-height:48px;padding:8px 14px;font:600 14px/1.3 var(--sans);color:var(--ink);cursor:pointer;user-select:none;
+  }
+  .jump summary::-webkit-details-marker{display:none}
+  .jump summary::after{content:"";width:7px;height:7px;flex:none;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .2s var(--ease)}
+  .jump[open] summary::after{transform:rotate(225deg) translateY(-2px)}
+  .jumpBody{max-height:min(60vh,460px);overflow:auto;border-top:1px solid var(--hairline-soft);padding:6px 6px 8px}
+  .jump .indexList{border-left:0;gap:0}
+  .page .jump .indexList a{margin-left:0;border-left:0;border-radius:8px;padding:10px 10px;min-height:44px}
+  .entry h2{scroll-margin-top:140px}
+}
+
+@media (max-width:640px){
+  .page{padding-top:16px}
+  .entry{padding-top:28px;margin-top:28px}
+  .cmds{gap:10px}
+  .cmdStrip{padding:6px 6px 6px 12px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .page .indexList a,.page .cmdCopy,.page .link,.jump summary::after{transition:none}
+}

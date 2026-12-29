@@ -1,0 +1,105 @@
+/* /chatbot page shell. The thread and widget share supportChat.module.css. */
+
+.page {
+  width: 100%;
+  max-width: 884px;
+  margin: 0 auto;
+  padding: 44px 32px 72px;
+}
+
+.head {
+  max-width: 640px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 12.5px/1 var(--sans);
+  letter-spacing: 0.01em;
+  color: var(--muted);
+}
+.eyebrow::before {
+  content: '';
+  width: 16px;
+  height: 1px;
+  background: var(--trace, #3b8bff);
+}
+
+.title {
+  margin: 14px 0 0;
+  font-size: clamp(34px, 4.4vw, 48px);
+  font-weight: 400;
+  line-height: 1.06;
+  letter-spacing: -0.032em;
+  color: var(--ink);
+}
+/* Khmer title keeps the Khmer display cut and room for vowel/coeng marks. */
+.page .title [lang="km"] {
+  font-family: var(--rayu-heading);
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.lede {
+  margin: 14px 0 0;
+  max-width: 58ch;
+  font-size: 17px;
+  line-height: 1.56;
+  color: var(--body);
+}
+
+.threadWrap {
+  margin-top: 28px;
+}
+
+.readMore {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 18px 2px 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.readMore > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.readMore a {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--primary-text, #3b8bff);
+  text-decoration: underline;
+  text-decoration-color: var(--primary-line, rgba(59, 139, 255, 0.36));
+  text-underline-offset: 3px;
+  transition: text-decoration-color 0.15s;
+}
+.readMore a:hover {
+  text-decoration-color: currentColor;
+}
+.readMore a svg {
+  color: currentColor;
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 28px 16px 48px;
+  }
+  .title {
+    margin-top: 10px;
+  }
+  .lede {
+    font-size: 16px;
+  }
+  .threadWrap {
+    margin-top: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .readMore a {
+    transition: none;
+  }
+}

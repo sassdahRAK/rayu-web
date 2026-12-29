@@ -304,9 +304,9 @@ export default function UsersPage() {
 
       {/* Bulk action toolbar */}
       {canBulkStatus && selected.size > 0 && (
-        <div className="p-3 px-4 rounded-xl border border-[rgba(137,94,246,0.25)] bg-[rgba(137,94,246,0.05)] backdrop-blur-md flex items-center justify-between gap-4 flex-wrap shadow-lg">
+        <div className="au-bulkbar" role="status" aria-live="polite">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-[var(--green)] animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-[var(--green)]" />
             <span className="text-xs font-mono font-medium text-white">
               {selected.size} user{selected.size > 1 ? 's' : ''} selected
             </span>
@@ -413,7 +413,7 @@ export default function UsersPage() {
                       )}
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-[rgba(137,94,246,0.15)] to-white/5 border border-[var(--border)] flex items-center justify-center text-xs font-mono font-bold text-[var(--green)] shrink-0">
+                          <div className="w-7 h-7 rounded-full bg-[rgba(137,94,246,0.12)] border border-[var(--border)] flex items-center justify-center text-xs font-mono font-bold text-[var(--green)] shrink-0">
                             {(u.displayName?.[0] || u.email?.[0] || '?').toUpperCase()}
                           </div>
                           <div className="min-w-0">

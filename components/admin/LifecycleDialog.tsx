@@ -132,12 +132,12 @@ export function LifecycleDialog({
               fontSize: '0.8rem',
               lineHeight: 1.6,
               opacity: 0.75,
-              border: '1px solid rgba(255,189,46,0.3)',
+              border: '1px solid var(--warn-line)',
               borderRadius: 6,
               padding: '0.6rem 0.8rem',
             }}
           >
-            <strong style={{ color: '#ffbd2e' }}>Scope:</strong> the gateway does not
+            <strong style={{ color: 'var(--warn)' }}>Scope:</strong> the gateway does not
             check the session epoch, so an already-issued access token can still
             reach it until it expires (about an hour). To stop inference traffic
             immediately, suspend the account or revoke its API keys.

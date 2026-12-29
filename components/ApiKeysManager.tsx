@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { apiUrl } from '@/lib/config'
 import {
@@ -14,7 +14,6 @@ import {
   Check,
   ExternalLink,
   BookOpen,
-  Terminal,
   RotateCw,
   Trash2,
   ShieldCheck,
@@ -22,10 +21,54 @@ import {
   Code2,
   CheckCircle2,
   AlertCircle,
+  Terminal,
 } from 'lucide-react'
+import {
+  actionClass,
+  Button,
+  Dialog,
+  EmptyState,
+  Pill,
+  Skeleton,
+} from '@/components/app/ui'
 
 type CodeExampleTab = 'python' | 'typescript' | 'curl'
 type KeyUsage = { requests: number; credits: number; successRate: number; topModel: string | null; lastUsedAt: string | null }
+
+const GROUP_ORDER = ['active', 'expired', 'revoked'] as const
+type KeyGroupStatus = (typeof GROUP_ORDER)[number]
+const GROUP_LABEL: Record<KeyGroupStatus, string> = {
+  active: 'Active',
+  expired: 'Expired',
+  revoked: 'Revoked',
+}
+const TH =
+  'px-4 py-2.5 text-left font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]'
+const CODE_BTN =
+  'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[9px] border border-[var(--code-hairline)] bg-[var(--code-raised)] px-3 font-mono text-[12px] font-medium text-[var(--surface-demo-ink)] transition-colors hover:bg-white/10'
+
+function ErrorNote({ message, onDismiss }: { message: string; onDismiss?: () => void }) {
+  return (
+    <div
+      role="alert"
+      className="flex items-start justify-between gap-3 rounded-[12px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-3.5 text-[13px]"
+    >
+      <div className="flex items-start gap-2 text-[var(--danger)]">
+        <AlertCircle size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
+        <span>{message}</span>
+      </div>
+      {onDismiss && (
+        <button
+          type="button"
+          onClick={onDismiss}
+          className="h-9 shrink-0 rounded-lg px-2 text-[12px] font-medium text-[var(--ink)] underline decoration-dashed underline-offset-2 hover:text-[var(--primary-text)]"
+        >
+          Dismiss
+        </button>
+      )}
+    </div>
+  )
+}
 
 export default function ApiKeysManager({
   token,
@@ -54,6 +97,11 @@ export default function ApiKeysManager({
   // Revocation modal state
   const [revokingId, setRevokingId] = useState<number | null>(null)
   const [revoking, setRevoking] = useState(false)
+
+  const revealRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (newKeyPlaintext) revealRef.current?.focus()
+  }, [newKeyPlaintext])
 
   const fetchKeys = useCallback(async () => {
     if (!token) {
@@ -193,7 +241,7 @@ export default function ApiKeysManager({
   // not mean signed out here. A present token always does the managing.
   if (!token) {
     return (
-      <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 text-center sm:p-5">
+      <div className="rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 text-center sm:p-5">
         <p className="m-0 text-[13px] leading-[1.5] text-[var(--mute)]">
           Please sign in to manage API keys.
         </p>
@@ -204,8 +252,8 @@ export default function ApiKeysManager({
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="h-10 animate-pulse rounded-lg bg-[var(--canvas-3)]" />
-        <div className="h-32 animate-pulse rounded-lg bg-[var(--canvas-3)]" />
+        <Skeleton h={48} />
+        <Skeleton h={180} />
       </div>
     )
   }
@@ -264,19 +312,26 @@ for await (const chunk of stream) {
     },
   }
 
+  const groups = GROUP_ORDER.map((status) => ({
+    status,
+    rows: keys.filter((k) => keyStatus(k) === status),
+  })).filter((g) => g.rows.length > 0)
+
+  const modalOpen = showCreate || rotatingId != null || revokingId != null
+
   return (
     <div className="space-y-6">
       {/* 1. Header Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--hairline)] pb-3">
-        <div>
-          <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--hairline)] pb-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
             <Key size={16} aria-hidden className="text-[var(--primary-text)]" />
-            <h3 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+            <h3 className="m-0 text-[16px] font-semibold tracking-[-0.015em] text-[var(--ink-strong)]">
               Secret API keys
             </h3>
-            <span className="rounded-full border border-[var(--hairline)] bg-[var(--canvas-3)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+            <Pill>
               {keys.length} {keys.length === 1 ? 'key' : 'keys'}
-            </span>
+            </Pill>
           </div>
           <p className="m-0 mt-1 hidden text-[13px] leading-[1.5] text-[var(--mute)] sm:block">
             Use these keys to call Rayu-hosted models from your own apps and agents.
@@ -289,543 +344,353 @@ for await (const chunk of stream) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Documentation"
-            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
+            className={actionClass('outline', 'md')}
           >
-            <BookOpen size={13} aria-hidden className="text-[var(--primary-text)]" />
+            <BookOpen size={14} aria-hidden />
             <span className="hidden sm:inline">Documentation</span>
             <ExternalLink size={11} aria-hidden className="hidden text-[var(--mute)] sm:block" />
           </Link>
 
-          <button
-            type="button"
-            onClick={() => setShowCreate(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
-          >
-            <Plus size={14} aria-hidden />
+          <Button onClick={() => { setError(null); setShowCreate(true) }}>
+            <Plus size={15} aria-hidden />
             <span>Generate API key</span>
-          </button>
+          </Button>
         </div>
       </div>
 
-      {/* Error Alert */}
-      {error && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px]">
-          <div className="flex items-center gap-2 text-[var(--danger)]">
-            <AlertCircle size={15} aria-hidden className="shrink-0" />
-            <span>{error}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setError(null)}
-            className="text-[12px] font-medium text-[var(--mute)] transition-colors hover:text-[var(--ink)]"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
+      {/* Error outside a modal */}
+      {error && !modalOpen && <ErrorNote message={error} onDismiss={() => setError(null)} />}
 
-      {/* 2. SUCCESS CARD: Key Plaintext (Shown Once!) */}
+      {/* 2. Reveal-once secret (graphite surface) */}
       {newKeyPlaintext && (
-        <div className="space-y-5 rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-[var(--primary-line)] bg-[var(--primary-tint)] text-[var(--primary-text)]">
+        <section
+          ref={revealRef}
+          tabIndex={-1}
+          aria-label="New API key"
+          className="rc-code overflow-hidden rounded-[16px] outline-none"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--code-hairline)] p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[var(--code-raised)] text-[var(--rail-active)]">
                 <ShieldCheck size={20} aria-hidden />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h4 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+                  <h4 className="m-0 text-[16px] font-semibold tracking-[-0.015em] text-[var(--surface-demo-ink)]">
                     API key created
                   </h4>
-                  <span className="rounded-full border border-[var(--warn-line)] bg-[var(--warn-tint)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--warn)]">
+                  <span className="rounded-full border border-[var(--code-hairline)] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--code-warn)]">
                     Shown once
                   </span>
                 </div>
-                <p className="m-0 mt-0.5 text-[13px] leading-[1.5] text-[var(--body)]">
-                  Copy this secret key now and store it in your environment variables or vault.
+                <p className="rc-code-muted m-0 mt-1 max-w-[52ch] text-[13px] leading-[1.5]">
+                  Copy this secret key now and store it in your environment variables or vault. It
+                  will not be shown again.
                 </p>
               </div>
             </div>
+            <span className="sr-only" role="status">
+              API key created. Copy it now; it will not be shown again.
+            </span>
           </div>
 
-          {/* Secret Key Copy Box */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-3">
-              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
-                Secret API key
-              </span>
-              <span className="hidden text-[12px] text-[var(--mute)] sm:inline">
-                Use the copy button
-              </span>
-            </div>
-            <div className="flex items-center gap-2 overflow-hidden rounded-[10px] border border-[var(--primary-line)] bg-[var(--canvas)] p-2.5 font-mono text-xs text-[var(--primary-text)]">
-              <code className="flex-1 truncate select-all px-1">{newKeyPlaintext}</code>
-              <button
-                type="button"
-                onClick={() => copyToClipboard(newKeyPlaintext)}
-                aria-label={copied ? 'Key copied' : 'Copy key'}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--primary)] px-2.5 text-[12px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
-              >
-                {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
-                <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy key'}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Documentation link */}
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] p-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-[var(--primary-line)] bg-[var(--primary-tint)] text-[var(--primary-text)]">
-                <BookOpen size={18} aria-hidden />
-              </div>
-              <div>
-                <div className="text-[13px] font-medium text-[var(--ink-strong)]">
-                  Learn how to use this API key
-                </div>
-                <div className="hidden text-[12px] leading-[1.45] text-[var(--mute)] sm:block">
-                  Docs cover the OpenAI and Anthropic SDKs, endpoints, and token counts.
-                </div>
-              </div>
-            </div>
-            <Link
-              href="/docs/15-api-keys"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="View API docs"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
-            >
-              <span className="hidden sm:inline">View API docs</span>
-              <ExternalLink size={12} aria-hidden />
-            </Link>
-          </div>
-
-          {/* Quick Implementation Code Preview */}
-          <div className="space-y-3 rounded-lg border border-[var(--hairline)] bg-[var(--canvas)] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--hairline)] pb-2">
-              <div className="flex items-center gap-2">
-                <Code2 size={15} aria-hidden className="text-[var(--primary-text)]" />
-                <span className="text-[13px] font-medium text-[var(--ink-strong)]">
-                  Try it right away
+          <div className="space-y-5 p-5 sm:p-6">
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--code-muted)]">
+                  Secret API key
+                </span>
+                <span className="rc-code-muted hidden text-[12px] sm:inline">
+                  Use the copy button
                 </span>
               </div>
-              <div className="flex items-center gap-1">
-                {(['python', 'typescript', 'curl'] as CodeExampleTab[]).map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setCodeTab(tab)}
-                    className={`h-7 rounded-[8px] px-2.5 font-mono text-[11px] transition-colors ${
-                      codeTab === tab
-                        ? 'bg-[var(--primary)] font-semibold text-[var(--on-primary-button)]'
-                        : 'text-[var(--mute)] hover:bg-[var(--canvas-3)] hover:text-[var(--ink)]'
-                    }`}
-                  >
-                    {tab.toUpperCase()}
-                  </button>
-                ))}
+              <div className="flex flex-wrap items-center gap-2 rounded-[12px] border border-[var(--code-hairline)] bg-black/30 p-2.5">
+                <code className="min-w-0 flex-1 select-all truncate px-1.5 font-mono text-[13px] text-[var(--rail-active)]">
+                  {newKeyPlaintext}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => copyToClipboard(newKeyPlaintext)}
+                  aria-label={copied ? 'Key copied' : 'Copy key'}
+                  className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[9px] bg-[var(--rail-active)] px-3.5 text-[12.5px] font-semibold text-[#10091e] transition-opacity hover:opacity-90"
+                >
+                  {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+                  <span>{copied ? 'Copied' : 'Copy key'}</span>
+                </button>
               </div>
             </div>
 
-            <div className="relative">
-              <pre className="m-0 overflow-x-auto rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-3)] p-3 font-mono text-xs leading-relaxed text-[var(--ink)]">
-                {snippets[codeTab].code}
-              </pre>
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-[12px] border border-[var(--code-hairline)] bg-[var(--code-raised)] p-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-white/[0.07] text-[var(--rail-active)]">
+                  <BookOpen size={17} aria-hidden />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[13px] font-medium text-[var(--surface-demo-ink)]">
+                    Learn how to use this API key
+                  </div>
+                  <div className="rc-code-muted hidden text-[12px] leading-[1.45] sm:block">
+                    Docs cover the OpenAI and Anthropic SDKs, endpoints, and token counts.
+                  </div>
+                </div>
+              </div>
+              <Link
+                href="/docs/15-api-keys"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="View API docs"
+                className={CODE_BTN}
+              >
+                <span className="hidden sm:inline">View API docs</span>
+                <span className="sm:hidden">Docs</span>
+                <ExternalLink size={12} aria-hidden />
+              </Link>
+            </div>
+
+            <div className="space-y-3 rounded-[12px] border border-[var(--code-hairline)] bg-black/20 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--code-hairline)] pb-2.5">
+                <div className="flex items-center gap-2">
+                  <Code2 size={15} aria-hidden className="text-[var(--rail-active)]" />
+                  <span className="text-[13px] font-medium text-[var(--surface-demo-ink)]">
+                    Try it right away
+                  </span>
+                </div>
+                <div role="group" aria-label="Code example language" className="flex items-center gap-1">
+                  {(['python', 'typescript', 'curl'] as CodeExampleTab[]).map((tab) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      onClick={() => setCodeTab(tab)}
+                      aria-pressed={codeTab === tab}
+                      className={`h-9 rounded-[8px] px-3 font-mono text-[11px] transition-colors ${
+                        codeTab === tab
+                          ? 'bg-[var(--rail-active)] font-semibold text-[#10091e]'
+                          : 'text-[var(--code-muted)] hover:bg-white/[0.06] hover:text-[var(--surface-demo-ink)]'
+                      }`}
+                    >
+                      {tab.toUpperCase()}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="relative">
+                <pre className="m-0 overflow-x-auto rounded-[10px] border border-[var(--code-hairline)] bg-black/25 p-3.5 pr-20 font-mono text-[12px] leading-[1.65] text-[var(--surface-demo-ink)]">
+                  {snippets[codeTab].code}
+                </pre>
+                <button
+                  type="button"
+                  onClick={() => copySnippet(snippets[codeTab].code)}
+                  aria-label={copiedSnippet ? 'Code copied' : 'Copy code'}
+                  className={`${CODE_BTN} absolute right-2 top-2 h-9`}
+                >
+                  {copiedSnippet ? (
+                    <Check size={12} aria-hidden />
+                  ) : (
+                    <Copy size={12} aria-hidden />
+                  )}
+                  <span className="hidden sm:inline">{copiedSnippet ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => copySnippet(snippets[codeTab].code)}
-                aria-label={copiedSnippet ? 'Code copied' : 'Copy code'}
-                className="absolute right-2 top-2 inline-flex h-7 items-center gap-1 rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-2.5 font-mono text-[11px] text-[var(--ink-strong)] transition-colors hover:border-[var(--hairline-soft)]"
+                onClick={() => setNewKeyPlaintext(null)}
+                className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-[var(--rail-active)] px-4 text-[13px] font-semibold text-[#10091e] transition-opacity hover:opacity-90"
               >
-                {copiedSnippet ? (
-                  <Check size={11} aria-hidden className="text-[var(--primary-text)]" />
-                ) : (
-                  <Copy size={11} aria-hidden />
-                )}
-                <span className="hidden sm:inline">{copiedSnippet ? 'Copied' : 'Copy'}</span>
+                <CheckCircle2 size={15} aria-hidden />
+                <span className="hidden sm:inline">I saved my key</span>
+                <span className="sm:hidden">Saved</span>
               </button>
             </div>
           </div>
-
-          <div className="flex justify-end pt-2">
-            <button
-              type="button"
-              onClick={() => setNewKeyPlaintext(null)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
-            >
-              <CheckCircle2 size={13} aria-hidden className="text-[var(--primary-text)]" />
-              <span className="hidden sm:inline">I saved my key</span>
-              <span className="sm:hidden">Saved</span>
-            </button>
-          </div>
-        </div>
+        </section>
       )}
 
-      {/* 3. GENERATE KEY FORM MODAL / CARD */}
-      {showCreate && (
-        <div className="space-y-4 rounded-lg border border-[var(--primary-line)] bg-[var(--canvas-soft)] p-4 sm:p-5">
-          <div className="flex items-center gap-2 border-b border-[var(--hairline)] pb-2">
-            <Key size={16} aria-hidden className="text-[var(--primary-text)]" />
-            <h4 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
-              Create a new API key
-            </h4>
-          </div>
-
-          <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
-            Give the key a name so you can tell your apps and environments apart.
-          </p>
-
-          <div className="space-y-2">
-            <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
-              Key name
-            </label>
-            <input
-              type="text"
-              placeholder="e.g. production-backend, ci-agent, cursor-ide"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') void handleCreate()
-              }}
-              className="h-9 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 font-mono text-[13px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--mute)] focus:border-[var(--primary)]"
-              maxLength={64}
-              autoFocus
-            />
-            <span className="block text-[12px] leading-[1.45] text-[var(--mute)]">
-              Each key uses your plan&apos;s limit and spends your credits.
-            </span>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowCreate(false)}
-              className="inline-flex h-9 items-center rounded-[10px] px-3.5 text-[13px] font-medium text-[var(--mute)] transition-colors hover:text-[var(--ink)]"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleCreate()}
-              disabled={creating || !name.trim()}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {creating ? (
-                <RotateCw size={13} aria-hidden className="animate-spin" />
-              ) : (
-                <Plus size={13} aria-hidden />
-              )}
-              <span>{creating ? 'Creating…' : 'Create key'}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 4. KEY ROTATION CARD */}
-      {rotatingId != null && (
-        <div className="space-y-4 rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
-          {rotatedKey ? (
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 text-[var(--primary-text)]">
-                <CheckCircle2 size={18} aria-hidden />
-                <h4 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
-                  New secret key issued
-                </h4>
-              </div>
-
-              <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
-                Copy it now. This is the only time it will be shown.
-              </p>
-
-              <div className="flex items-center gap-2 rounded-[10px] border border-[var(--primary-line)] bg-[var(--canvas)] p-2.5 font-mono text-xs text-[var(--primary-text)]">
-                <code className="flex-1 truncate px-1">{rotatedKey}</code>
-                <button
-                  type="button"
-                  onClick={() => copyToClipboard(rotatedKey)}
-                  aria-label={copied ? 'Key copied' : 'Copy key'}
-                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[8px] bg-[var(--primary)] px-2.5 text-[12px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
-                >
-                  {copied ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}
-                  <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
-                </button>
-              </div>
-
-              <div className="text-[12px] leading-[1.45] text-[var(--mute)]">
-                {graceMinutes > 0
-                  ? `The previous key still works for ${graceMinutes} more minute${graceMinutes === 1 ? '' : 's'}.`
-                  : 'The previous key was revoked right away.'}
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRotatingId(null)
-                    setRotatedKey(null)
-                  }}
-                  className="inline-flex h-9 items-center rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
-                >
-                  Done
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-center gap-2">
-                <RotateCw size={16} aria-hidden className="text-[var(--primary-text)]" />
-                <h4 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
-                  Rotate secret API key
-                </h4>
-              </div>
-
-              <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
-                A new key replaces this one and keeps the same name and usage. A grace period
-                keeps the old key working while your apps switch over.
-              </p>
-
-              <div className="space-y-1.5">
-                <label className="block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
-                  Keep the previous key working for
-                </label>
-                <select
-                  value={graceMinutes}
-                  onChange={(e) => setGraceMinutes(Number(e.target.value))}
-                  className="h-9 cursor-pointer rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 font-mono text-[12px] text-[var(--ink-strong)] outline-none focus:border-[var(--primary)]"
-                >
-                  <option value={0}>No grace period (revoke right away)</option>
-                  <option value={15}>15 minutes</option>
-                  <option value={60}>1 hour (recommended)</option>
-                  <option value={1440}>24 hours</option>
-                  <option value={10080}>7 days</option>
-                </select>
-              </div>
-
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setRotatingId(null)}
-                  className="inline-flex h-9 items-center rounded-[10px] px-3.5 text-[13px] font-medium text-[var(--mute)] transition-colors hover:text-[var(--ink)]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={rotating}
-                  onClick={() => void handleRotate(rotatingId)}
-                  className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <RotateCw size={13} aria-hidden className={rotating ? 'animate-spin' : undefined} />
-                  <span>{rotating ? 'Rotating…' : 'Rotate key'}</span>
-                </button>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Revocation Confirmation Dialog */}
-      {revokingId != null && (
-        <div className="space-y-4 rounded-lg border border-[var(--danger-line)] bg-[var(--canvas-soft)] p-4 sm:p-5">
-          <div className="flex items-center gap-2 text-[var(--danger)]">
-            <Trash2 size={16} aria-hidden />
-            <h4 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
-              Revoke API key
-            </h4>
-          </div>
-          <p className="m-0 text-[13px] leading-[1.5] text-[var(--body)]">
-            Any app, agent, or CI pipeline using this key will be rejected right away.
-          </p>
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setRevokingId(null)}
-              className="inline-flex h-9 items-center rounded-[10px] px-3.5 text-[13px] font-medium text-[var(--mute)] transition-colors hover:text-[var(--ink)]"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={revoking}
-              onClick={() => void handleRevoke(revokingId)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-[8px] border border-[var(--danger-line)] bg-[var(--danger-tint)] px-3 text-[12px] font-medium text-[var(--danger)] transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {revoking ? (
-                <RotateCw size={13} aria-hidden className="animate-spin" />
-              ) : (
-                <Trash2 size={13} aria-hidden />
-              )}
-              <span>{revoking ? 'Revoking…' : 'Revoke now'}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 5. API KEYS TABLE */}
+      {/* 3. Key list, grouped by state */}
       {keys.length === 0 ? (
-        <div className="space-y-4 rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-8 text-center sm:p-10">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-3)] text-[var(--mute)]">
-            <Key size={20} aria-hidden />
-          </div>
-          <div className="space-y-1">
-            <h4 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
-              No API keys yet
-            </h4>
-            <p className="mx-auto max-w-sm text-[13px] leading-[1.5] text-[var(--mute)]">
-              Create a secret key to call Rayu-hosted models from your own code or agents.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowCreate(true)}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
-          >
-            <Plus size={14} aria-hidden />
-            <span>Create API key</span>
-          </button>
-        </div>
+        <EmptyState
+          title="No API keys yet"
+          description="Create a secret key to call Rayu-hosted models from your own code or agents."
+          action={
+            <Button onClick={() => { setError(null); setShowCreate(true) }}>
+              <Plus size={15} aria-hidden />
+              <span>Create API key</span>
+            </Button>
+          }
+        />
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)]">
-          <div className="flex items-center justify-between gap-3 border-b border-[var(--hairline)] px-4 py-3">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
-              Usage by key
-            </span>
-            <select
-              value={usageDays}
-              onChange={(e) => setUsageDays(Number(e.target.value) as 7 | 30 | 90)}
-              aria-label="Usage window"
-              className="h-8 rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] px-2 font-mono text-[11px] text-[var(--ink-strong)] outline-none focus:border-[var(--primary)]"
-            >
-              <option value={7}>7 days</option>
-              <option value={30}>30 days</option>
-              <option value={90}>90 days</option>
-            </select>
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h4 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+                Keys
+              </h4>
+              <p className="m-0 mt-1 hidden text-[12.5px] leading-[1.5] text-[var(--mute)] sm:block">
+                Rotate a key to switch secrets without downtime, or revoke it to stop access now.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="api-key-usage-window"
+                className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]"
+              >
+                Usage window
+              </label>
+              <select
+                id="api-key-usage-window"
+                value={usageDays}
+                onChange={(e) => setUsageDays(Number(e.target.value) as 7 | 30 | 90)}
+                className="h-11 cursor-pointer rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3 font-mono text-[12px] text-[var(--ink-strong)] focus:border-[var(--primary)]"
+              >
+                <option value={7}>7 days</option>
+                <option value={30}>30 days</option>
+                <option value={90}>90 days</option>
+              </select>
+            </div>
           </div>
-          <table className="w-full border-collapse text-left text-[13px]">
-            <thead>
-              <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
-                <th className="px-4 py-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
-                  Key
-                </th>
-                <th className="hidden px-4 py-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)] sm:table-cell">
-                  Token
-                </th>
-                <th className="px-4 py-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
-                  Status
-                </th>
-                <th className="hidden px-4 py-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)] sm:table-cell">
-                  Last used
-                </th>
-                <th className="hidden px-4 py-3 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)] md:table-cell">
-                  Usage
-                </th>
-                <th className="px-4 py-3 text-right font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--hairline)]">
-              {keys.map((k) => {
-                const st = keyStatus(k)
-                const isActive = st === 'active'
-                const isExpired = st === 'expired'
 
-                return (
-                  <tr key={k.id} className="transition-colors hover:bg-[var(--canvas-3)]">
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas-3)] text-[var(--body)]">
-                          <Key size={13} aria-hidden />
-                        </div>
-                        <div className="min-w-0">
-                          <span className="block font-mono text-[12px] font-semibold text-[var(--ink-strong)]">
-                            {k.name}
-                          </span>
-                          {/* Metadata line: explanatory, phones get the name only. */}
-                          <span className="mt-0.5 hidden font-mono text-[10px] text-[var(--mute)] sm:block">
-                            {k.rotatedFromId != null
-                              ? `Rolled from #${k.rotatedFromId}`
-                              : k.maskedKey}
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="hidden px-4 py-3 font-mono text-[12px] text-[var(--body)] sm:table-cell">
-                      <code className="rounded-[6px] border border-[var(--hairline)] bg-[var(--canvas-3)] px-2 py-1">
-                        {k.maskedKey}
-                      </code>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] ${
-                          isActive
-                            ? 'border-[var(--primary-line)] bg-[var(--primary-tint)] text-[var(--primary-text)]'
-                            : isExpired
-                              ? 'border-[var(--warn-line)] bg-[var(--warn-tint)] text-[var(--warn)]'
-                              : 'border-[var(--danger-line)] bg-[var(--danger-tint)] text-[var(--danger)]'
-                        }`}
-                      >
-                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                        {st}
-                      </span>
-                    </td>
-                    <td className="hidden px-4 py-3 font-mono text-[12px] text-[var(--mute)] sm:table-cell">
-                      {formatLastUsed(k.lastUsedAt)}
-                    </td>
-                    <td className="hidden px-4 py-3 font-mono text-[11px] text-[var(--mute)] md:table-cell">
-                      {keyUsage[k.id] ? (
-                        <>
-                          <span className="text-[var(--ink-strong)]">
-                            {keyUsage[k.id].requests.toLocaleString()} requests,{' '}
-                            {keyUsage[k.id].credits.toLocaleString()} credits
-                          </span>
-                          <br />
-                          <span>
-                            {keyUsage[k.id].topModel ?? 'No model yet'},{' '}
-                            {(keyUsage[k.id].successRate * 100).toFixed(1)}% success
-                          </span>
-                        </>
-                      ) : (
-                        'No usage in this window'
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {isActive && (
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setRotatingId(k.id)
-                              setRotatedKey(null)
-                            }}
-                            aria-label={`Rotate ${k.name}`}
-                            title="Rotate key"
-                            className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-2 text-[12px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
+          {groups.map((group) => (
+            <section key={group.status} className="space-y-2">
+              <div className="flex items-center gap-2">
+                <h5 className="m-0 font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--mute)]">
+                  {GROUP_LABEL[group.status]}
+                </h5>
+                <span className="font-mono text-[10.5px] tabular-nums text-[var(--mute)]">
+                  {group.rows.length}
+                </span>
+              </div>
+              <div className="rc-cards overflow-x-auto rounded-[12px] border border-[var(--hairline)] bg-[var(--canvas-soft)]">
+                <table className="w-full border-collapse text-left text-[13px]">
+                  <caption className="sr-only">{GROUP_LABEL[group.status]} API keys</caption>
+                  <thead>
+                    <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
+                      <th className={TH}>Key</th>
+                      <th className={`${TH} hidden md:table-cell`}>Token</th>
+                      <th className={TH}>Status</th>
+                      <th className={TH}>Last used</th>
+                      <th className={`${TH} hidden md:table-cell`}>Usage</th>
+                      <th className={`${TH} text-right`}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--hairline)]">
+                    {group.rows.map((k) => {
+                      const st = keyStatus(k)
+                      const isActive = st === 'active'
+                      const isExpired = st === 'expired'
+
+                      return (
+                        <tr key={k.id} className="transition-colors hover:bg-[var(--canvas)]">
+                          <td className="px-4 py-3" data-label="">
+                            <div className="flex items-center gap-2.5">
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas-3)] text-[var(--body)]">
+                                <Key size={14} aria-hidden />
+                              </div>
+                              <div className="min-w-0">
+                                <span className="block font-mono text-[12.5px] font-semibold text-[var(--ink-strong)]">
+                                  {k.name}
+                                </span>
+                                <span className="mt-0.5 block truncate font-mono text-[10.5px] text-[var(--mute)]">
+                                  {k.rotatedFromId != null
+                                    ? `Rolled from #${k.rotatedFromId}`
+                                    : k.maskedKey}
+                                </span>
+                              </div>
+                            </div>
+                          </td>
+                          <td
+                            className="hidden px-4 py-3 font-mono text-[12px] text-[var(--body)] md:table-cell"
+                            data-label="Token"
                           >
-                            <RotateCw size={12} aria-hidden />
-                            <span className="hidden sm:inline">Rotate</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setRevokingId(k.id)}
-                            aria-label={`Revoke ${k.name}`}
-                            title="Revoke key"
-                            className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-[var(--danger-line)] bg-[var(--danger-tint)] px-2 text-[12px] font-medium text-[var(--danger)] transition-colors"
+                            <code className="rounded-[6px] border border-[var(--hairline)] bg-[var(--canvas-3)] px-2 py-1">
+                              {k.maskedKey}
+                            </code>
+                          </td>
+                          <td className="px-4 py-3" data-label="Status">
+                            <Pill
+                              tone={isActive ? 'positive' : isExpired ? 'warning' : 'danger'}
+                              dot
+                            >
+                              {st}
+                            </Pill>
+                          </td>
+                          <td
+                            className="whitespace-nowrap px-4 py-3 font-mono text-[12px] text-[var(--mute)]"
+                            data-label="Last used"
                           >
-                            <Trash2 size={12} aria-hidden />
-                            <span className="hidden sm:inline">Revoke</span>
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+                            {formatLastUsed(k.lastUsedAt)}
+                          </td>
+                          <td
+                            className="hidden px-4 py-3 font-mono text-[11.5px] leading-[1.5] text-[var(--mute)] md:table-cell"
+                            data-label="Usage"
+                          >
+                            {keyUsage[k.id] ? (
+                              <>
+                                <span className="text-[var(--ink-strong)]">
+                                  {keyUsage[k.id].requests.toLocaleString()} requests,{' '}
+                                  {keyUsage[k.id].credits.toLocaleString()} credits
+                                </span>
+                                <br />
+                                <span>
+                                  {keyUsage[k.id].topModel ?? 'No model yet'},{' '}
+                                  {(keyUsage[k.id].successRate * 100).toFixed(1)}% success
+                                </span>
+                              </>
+                            ) : (
+                              'No usage in this window'
+                            )}
+                          </td>
+                          <td className="px-4 py-3 text-right" data-label="Actions">
+                            {isActive ? (
+                              <div className="inline-flex items-center gap-1.5">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => {
+                                    setError(null)
+                                    setRotatingId(k.id)
+                                    setRotatedKey(null)
+                                  }}
+                                  aria-label={`Rotate ${k.name}`}
+                                  title="Rotate key"
+                                >
+                                  <RotateCw size={12} aria-hidden />
+                                  <span className="hidden sm:inline">Rotate</span>
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-[var(--danger)] hover:bg-[var(--danger-tint)]"
+                                  onClick={() => {
+                                    setError(null)
+                                    setRevokingId(k.id)
+                                  }}
+                                  aria-label={`Revoke ${k.name}`}
+                                  title="Revoke key"
+                                >
+                                  <Trash2 size={12} aria-hidden />
+                                  <span className="hidden sm:inline">Revoke</span>
+                                </Button>
+                              </div>
+                            ) : (
+                              <span className="font-mono text-[11px] text-[var(--mute)]">None</span>
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ))}
         </div>
       )}
 
-      {/* 6. Integration Reference Card (Always Accessible) */}
-      <div className="space-y-4 rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
+      {/* 4. Integration Reference Card (always accessible) */}
+      <section className="rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] pb-3">
           <div className="flex items-center gap-2">
             <Terminal size={16} aria-hidden className="text-[var(--primary-text)]" />
@@ -838,7 +703,7 @@ for await (const chunk of stream) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Read full API reference"
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--primary-text)] hover:underline"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg px-1.5 text-[12.5px] font-medium text-[var(--primary-text)] hover:underline"
           >
             <span className="hidden sm:inline">Read full API reference</span>
             <span className="sm:hidden">API reference</span>
@@ -846,58 +711,240 @@ for await (const chunk of stream) {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="space-y-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-3)] p-3.5">
-            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="min-w-0 rounded-[12px] border border-[var(--hairline)] bg-[var(--canvas)] p-3.5">
+            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--mute)]">
               Gateway base URL
             </div>
-            <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] p-2 font-mono text-[12px] text-[var(--ink-strong)]">
-              <code>https://gateway.rayucode.com/v1</code>
+            <div className="rc-code mt-1.5 flex items-center justify-between gap-2 rounded-[10px] py-1.5 pl-3 pr-1.5">
+              <code className="min-w-0 overflow-x-auto whitespace-nowrap font-mono text-[12px]">
+                https://gateway.rayucode.com/v1
+              </code>
               <button
                 type="button"
                 onClick={copyBaseUrl}
                 aria-label={copiedBaseUrl ? 'Base URL copied' : 'Copy base URL'}
                 title="Copy base URL"
-                className="text-[var(--mute)] transition-colors hover:text-[var(--ink)]"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[var(--code-muted)] transition-colors hover:bg-white/10 hover:text-[var(--surface-demo-ink)]"
               >
-                {copiedBaseUrl ? (
-                  <Check size={12} aria-hidden className="text-[var(--primary-text)]" />
-                ) : (
-                  <Copy size={12} aria-hidden />
-                )}
+                {copiedBaseUrl ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
               </button>
             </div>
-            <div className="text-[12px] leading-[1.45] text-[var(--mute)]">
+            <div className="mt-2 text-[12px] leading-[1.45] text-[var(--mute)]">
               Supports /chat/completions and /messages
             </div>
           </div>
 
-          <div className="space-y-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-3)] p-3.5">
-            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+          <div className="min-w-0 rounded-[12px] border border-[var(--hairline)] bg-[var(--canvas)] p-3.5">
+            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--mute)]">
               Header authentication
             </div>
-            <div className="flex items-center justify-between gap-2 rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] p-2 font-mono text-[12px] text-[var(--ink-strong)]">
-              <code>Authorization: Bearer rayu_sk_live_...</code>
+            <div className="rc-code mt-1.5 flex items-center justify-between gap-2 rounded-[10px] py-1.5 pl-3 pr-1.5">
+              <code className="min-w-0 overflow-x-auto whitespace-nowrap font-mono text-[12px]">
+                Authorization: Bearer rayu_sk_live_...
+              </code>
               <button
                 type="button"
                 onClick={copyHeader}
                 aria-label={copiedHeader ? 'Header copied' : 'Copy header'}
                 title="Copy header"
-                className="text-[var(--mute)] transition-colors hover:text-[var(--ink)]"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] text-[var(--code-muted)] transition-colors hover:bg-white/10 hover:text-[var(--surface-demo-ink)]"
               >
-                {copiedHeader ? (
-                  <Check size={12} aria-hidden className="text-[var(--primary-text)]" />
-                ) : (
-                  <Copy size={12} aria-hidden />
-                )}
+                {copiedHeader ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
               </button>
             </div>
-            <div className="text-[12px] leading-[1.45] text-[var(--mute)]">
+            <div className="mt-2 text-[12px] leading-[1.45] text-[var(--mute)]">
               Also accepts x-api-key: rayu_sk_live_...
             </div>
           </div>
         </div>
-      </div>
+      </section>
+
+      {/* 5. Create dialog */}
+      <Dialog
+        open={showCreate}
+        onClose={() => {
+          if (!creating) setShowCreate(false)
+        }}
+        title="Create a new API key"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setShowCreate(false)} disabled={creating}>
+              Cancel
+            </Button>
+            <Button onClick={() => void handleCreate()} disabled={creating || !name.trim()}>
+              {creating ? (
+                <RotateCw size={14} aria-hidden className="animate-spin" />
+              ) : (
+                <Plus size={14} aria-hidden />
+              )}
+              <span>{creating ? 'Creating…' : 'Create key'}</span>
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <p className="m-0 text-[13px] leading-[1.55] text-[var(--body)]">
+            Give the key a name so you can tell your apps and environments apart.
+          </p>
+          {error && <ErrorNote message={error} />}
+          <label className="block">
+            <span className="mb-1.5 block font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-[var(--mute)]">
+              Key name
+            </span>
+            <input
+              data-autofocus
+              type="text"
+              placeholder="e.g. production-backend, ci-agent, cursor-ide"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') void handleCreate()
+              }}
+              className="h-11 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 font-mono text-[13px] text-[var(--ink)] placeholder:text-[var(--mute)] focus:border-[var(--primary)]"
+              maxLength={64}
+            />
+          </label>
+          <p className="m-0 text-[12px] leading-[1.45] text-[var(--mute)]">
+            Each key uses your plan&apos;s limit and spends your credits.
+          </p>
+        </div>
+      </Dialog>
+
+      {/* 6. Rotate dialog */}
+      <Dialog
+        open={rotatingId != null}
+        onClose={() => {
+          if (!rotating) {
+            setRotatingId(null)
+            setRotatedKey(null)
+          }
+        }}
+        title={rotatedKey ? 'New secret key issued' : 'Rotate secret API key'}
+        footer={
+          rotatedKey ? (
+            <Button
+              onClick={() => {
+                setRotatingId(null)
+                setRotatedKey(null)
+              }}
+            >
+              Done
+            </Button>
+          ) : (
+            <>
+              <Button
+                variant="ghost"
+                onClick={() => setRotatingId(null)}
+                disabled={rotating}
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={() => {
+                  if (rotatingId != null) void handleRotate(rotatingId)
+                }}
+                disabled={rotating}
+              >
+                <RotateCw size={14} aria-hidden className={rotating ? 'animate-spin' : undefined} />
+                <span>{rotating ? 'Rotating…' : 'Rotate key'}</span>
+              </Button>
+            </>
+          )
+        }
+      >
+        {rotatedKey ? (
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 text-[var(--success)]">
+              <CheckCircle2 size={18} aria-hidden />
+              <span className="text-[13px] font-medium text-[var(--ink-strong)]">
+                Copy it now. This is the only time it will be shown.
+              </span>
+            </div>
+            <div className="rc-code flex items-center gap-2 rounded-[12px] p-2.5">
+              <code className="min-w-0 flex-1 select-all truncate px-1.5 font-mono text-[12.5px] text-[var(--rail-active)]">
+                {rotatedKey}
+              </code>
+              <button
+                type="button"
+                onClick={() => copyToClipboard(rotatedKey)}
+                aria-label={copied ? 'Key copied' : 'Copy key'}
+                className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-[9px] bg-[var(--rail-active)] px-3 text-[12px] font-semibold text-[#10091e] transition-opacity hover:opacity-90"
+              >
+                {copied ? <Check size={13} aria-hidden /> : <Copy size={13} aria-hidden />}
+                <span className="hidden sm:inline">{copied ? 'Copied' : 'Copy'}</span>
+              </button>
+            </div>
+            <p className="m-0 text-[12.5px] leading-[1.55] text-[var(--mute)]">
+              {graceMinutes > 0
+                ? `The previous key still works for ${graceMinutes} more minute${graceMinutes === 1 ? '' : 's'}.`
+                : 'The previous key was revoked right away.'}
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <p className="m-0 text-[13px] leading-[1.55] text-[var(--body)]">
+              A new key replaces this one and keeps the same name and usage. A grace period
+              keeps the old key working while your apps switch over.
+            </p>
+            {error && <ErrorNote message={error} />}
+            <label className="block">
+              <span className="mb-1.5 block font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-[var(--mute)]">
+                Keep the previous key working for
+              </span>
+              <select
+                data-autofocus
+                value={graceMinutes}
+                onChange={(e) => setGraceMinutes(Number(e.target.value))}
+                className="h-11 w-full cursor-pointer rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 font-mono text-[12.5px] text-[var(--ink-strong)] focus:border-[var(--primary)]"
+              >
+                <option value={0}>No grace period (revoke right away)</option>
+                <option value={15}>15 minutes</option>
+                <option value={60}>1 hour (recommended)</option>
+                <option value={1440}>24 hours</option>
+                <option value={10080}>7 days</option>
+              </select>
+            </label>
+          </div>
+        )}
+      </Dialog>
+
+      {/* 7. Revoke confirmation dialog */}
+      <Dialog
+        open={revokingId != null}
+        onClose={() => {
+          if (!revoking) setRevokingId(null)
+        }}
+        title="Revoke API key"
+        footer={
+          <>
+            <Button variant="ghost" data-autofocus onClick={() => setRevokingId(null)} disabled={revoking}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              disabled={revoking}
+              onClick={() => {
+                if (revokingId != null) void handleRevoke(revokingId)
+              }}
+            >
+              {revoking ? (
+                <RotateCw size={14} aria-hidden className="animate-spin" />
+              ) : (
+                <Trash2 size={14} aria-hidden />
+              )}
+              <span>{revoking ? 'Revoking…' : 'Revoke now'}</span>
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <p className="m-0 text-[13px] leading-[1.55] text-[var(--body)]">
+            Any app, agent, or CI pipeline using this key will be rejected right away.
+          </p>
+          {error && <ErrorNote message={error} />}
+        </div>
+      </Dialog>
     </div>
   )
 }

@@ -146,19 +146,19 @@ export default function BillingOverviewSection({
 
   if (!token) {
     return (
-      <p className="text-[13px] leading-[1.5] text-[var(--mute)]">
+      <p className="m-0 text-[13px] leading-[1.5] text-[var(--mute)]">
         Sign in to see your billing details.
       </p>
     )
   }
   if (error && !overview) {
     return (
-      <section className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] leading-[1.5]">
-        <p>Could not load billing: {error}</p>
+      <section role="alert" className="rounded-[14px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] leading-[1.5]">
+        <p className="m-0">Could not load billing: {error}</p>
         <button
           type="button"
           onClick={() => void load()}
-          className="mt-2 h-9 px-1 font-medium text-[var(--danger)] underline"
+          className="mt-2 inline-flex h-11 items-center rounded-lg px-1 font-medium text-[var(--danger)] underline"
         >
           Try again
         </button>
@@ -167,19 +167,19 @@ export default function BillingOverviewSection({
   }
   if (!overview) {
     return (
-      <p className="text-[13px] leading-[1.5] text-[var(--mute)]">Loading billing…</p>
+      <p className="m-0 text-[13px] leading-[1.5] text-[var(--mute)]">Loading billing…</p>
     )
   }
 
   return (
     <div className="space-y-5">
       {notice && (
-        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-3 text-[13px] leading-[1.5] text-[var(--primary-text)]">
+        <div role="status" className="rounded-[12px] border border-[var(--success-line)] bg-[var(--success-tint)] p-3.5 text-[13px] leading-[1.5] text-[var(--success)]">
           {notice}
         </div>
       )}
       {error && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-3 text-[13px] leading-[1.5] text-[var(--danger)]">
+        <div role="alert" className="rounded-[12px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-3.5 text-[13px] leading-[1.5] text-[var(--danger)]">
           {error}
         </div>
       )}
@@ -188,7 +188,7 @@ export default function BillingOverviewSection({
           team plan is what they hold and what the gateway bills, so without this
           banner the page read "Free" to someone who just paid for Team Max. */}
       {overview.team && (
-        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-[13px] leading-[1.5] text-[var(--primary-text)]">
+        <div className="rounded-[14px] border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-[13px] leading-[1.5] text-[var(--primary-text)]">
           <strong>{overview.team.planName}</strong> is active via your team
           {overview.team.periodEnd
             ? ` until ${new Date(overview.team.periodEnd).toLocaleDateString()}`
@@ -255,7 +255,7 @@ export default function BillingOverviewSection({
         addonCount={activeAddonSubscriptionsOf(overview).length}
       />
 
-      <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
+      <section className="rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
         <div className="flex flex-wrap gap-5 border-b border-[var(--hairline)]">
           {(
             [
@@ -269,7 +269,7 @@ export default function BillingOverviewSection({
               type="button"
               aria-pressed={tab === id}
               onClick={() => setTab(id)}
-              className={`relative -mb-px h-9 text-[12.5px] transition-colors ${
+              className={`relative -mb-px h-11 px-0.5 text-[12.5px] transition-colors ${
                 tab === id
                   ? 'font-medium text-[var(--ink-strong)]'
                   : 'text-[var(--mute)] hover:text-[var(--ink)]'

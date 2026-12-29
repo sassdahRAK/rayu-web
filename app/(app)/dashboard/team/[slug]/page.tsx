@@ -50,7 +50,7 @@ import {
   useCardReturnPoll,
   type CardRail,
 } from '@/lib/stripeCheckout'
-import { Button, Dialog, PageHeader, Skeleton } from '@/components/app/ui'
+import { actionClass, Button, Dialog, PageHeader, Skeleton } from '@/components/app/ui'
 
 /**
  * The organization payload still carries the gateway's derived per-seat windows
@@ -119,17 +119,15 @@ function memberLabel(m: TeamDetail['members'][number]): string {
 
 /* Console language (same vocabulary as the shell's hairline forms/tables):
    section titles, bare inputs/selects, borderless status tags, ghost buttons. */
-const sectionTitle = 'text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]'
-const overline = 'font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]'
-const cardClass = 'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
+const sectionTitle = 'text-[16px] font-semibold tracking-[-0.015em] text-[var(--ink-strong)]'
+const overline = 'font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]'
+const cardClass = 'rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
 const inputClass =
-  'h-9 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 text-[13px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--mute)] focus:border-[var(--primary)]'
-const ghostBtn =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)] disabled:cursor-not-allowed disabled:opacity-50'
-const ghostBtnSm =
-  'inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-2.5 text-[12px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)] disabled:cursor-not-allowed disabled:opacity-50'
+  'h-11 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 text-[13px] text-[var(--ink)] outline-none transition-colors placeholder:text-[var(--mute)] focus:border-[var(--primary)]'
+const ghostBtn = actionClass('outline', 'md')
+const ghostBtnSm = actionClass('outline', 'sm')
 const dangerBtnSm =
-  'inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-[var(--danger-line)] bg-[var(--danger-tint)] px-2.5 text-[12px] font-medium text-[var(--danger)] transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex h-9 items-center justify-center gap-1.5 rounded-[10px] border border-[var(--danger-line)] bg-[var(--danger-tint)] px-3 text-[12.5px] font-medium text-[var(--danger)] transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 const tagBase =
   'inline-flex items-center rounded border border-[var(--hairline)] bg-[var(--canvas-3)] px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em]'
 
@@ -267,7 +265,7 @@ function TeamPlanPurchaseRow({
 
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <input
-          className={`${inputClass} h-8 min-w-[180px] flex-1 text-[12px]`}
+          className={`${inputClass} h-11 min-w-[180px] flex-1 text-[12px]`}
           placeholder="Promo code (optional)"
           aria-label={`Promo code for ${plan.name}`}
           value={promoInput}
@@ -788,7 +786,7 @@ export default function TeamDetailPage() {
   // lookup to resolve, then only gate on the actual Rayu token.
   if (status === 'loading' && !token) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         <PageHeader eyebrow="Organization" title="Team" description="Loading…" />
         <Skeleton h={140} />
         <Skeleton h={220} />
@@ -798,7 +796,7 @@ export default function TeamDetailPage() {
 
   if (!token) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         <PageHeader eyebrow="Organization" title="Team" />
         <p className="text-sm text-[var(--body)]">Please sign in to view this team.</p>
       </div>
@@ -874,22 +872,25 @@ export default function TeamDetailPage() {
           team?.ssoDomain ? ` · automatic join for ${team.ssoDomain}` : ' · invite only'
         }${team ? ` · ${billingStatusLabel(team)}` : ''}`}
         actions={
-          <Link
-            href="/dashboard/team"
-            className="inline-flex h-9 items-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]"
-          >
+          <Link href="/dashboard/team" className={ghostBtn}>
             All teams
           </Link>
         }
       />
 
       {(error || authError) && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] text-[var(--danger)]">
+        <div
+          role="alert"
+          className="rounded-[12px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] text-[var(--danger)]"
+        >
           {error || authError}
         </div>
       )}
       {notice && (
-        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-[13px] text-[var(--primary-text)]">
+        <div
+          role="status"
+          className="rounded-[12px] border border-[var(--success-line)] bg-[var(--success-tint)] p-4 text-[13px] text-[var(--success)]"
+        >
           {notice}
         </div>
       )}
@@ -897,13 +898,13 @@ export default function TeamDetailPage() {
           meant, and who can act on it. Only an admin can pay. */}
       {requestedPlan && team &&
         (isAdmin ? (
-          <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-[13px] text-[var(--primary-text)]">
+          <div className="rounded-[12px] border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-[13px] text-[var(--primary-text)]">
             {requestedPlanName
               ? `${requestedPlanName} was selected on the pricing page. Finish the purchase in “Buy a team plan” below.`
               : 'Finish the team plan purchase below.'}
           </div>
         ) : (
-          <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 text-[13px] text-[var(--body)]">
+          <div className="rounded-[12px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 text-[13px] text-[var(--body)]">
             Only a team admin can buy or change the team plan. Ask your team admin to finish this
             purchase.
           </div>
@@ -1372,14 +1373,14 @@ export default function TeamDetailPage() {
               )}
 
               {team.creditPurchases.length > 0 && (
-                <div className="mt-5 overflow-x-auto rounded-lg border border-[var(--hairline)]">
+                <div className="mt-5 overflow-x-auto rounded-[12px] border border-[var(--hairline)]">
                   <table className="w-full border-collapse text-left text-[13px]">
                     <thead>
                       <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
                         {['Purchase', 'For', 'Paid', 'Status'].map((col, i) => (
                           <th
                             key={col}
-                            className={`px-4 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)] ${
+                            className={`px-4 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)] ${
                               i === 2 ? 'hidden sm:table-cell' : ''
                             }`}
                           >
@@ -1479,20 +1480,20 @@ export default function TeamDetailPage() {
                 </span>
               )}
             </div>
-            <div className="mt-4 overflow-x-auto rounded-lg border border-[var(--hairline)]">
+            <div className="mt-4 overflow-x-auto rounded-[12px] border border-[var(--hairline)]">
               <table className="w-full border-collapse text-left text-[13px]">
                 <thead>
                   <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
-                    <th className="px-4 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+                    <th className="px-4 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
                       Member
                     </th>
-                    <th className="hidden px-4 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)] sm:table-cell">
+                    <th className="hidden px-4 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)] sm:table-cell">
                       Role
                     </th>
-                    <th className="px-4 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+                    <th className="px-4 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
                       Limit
                     </th>
-                    <th className="hidden px-4 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)] sm:table-cell">
+                    <th className="hidden px-4 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)] sm:table-cell">
                       Left
                     </th>
                     {isAdmin && <th className="px-4 py-2.5" />}
@@ -1622,14 +1623,14 @@ export default function TeamDetailPage() {
                 These people opened your join link. They are not members and cannot spend a single
                 credit until you approve them.
               </p>
-              <div className="mt-4 overflow-x-auto rounded-lg border border-[var(--hairline)]">
+              <div className="mt-4 overflow-x-auto rounded-[12px] border border-[var(--hairline)]">
                 <table className="w-full border-collapse text-left text-[13px]">
                   <thead>
                     <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
-                      <th className="px-4 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+                      <th className="px-4 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
                         Person
                       </th>
-                      <th className="hidden px-4 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)] sm:table-cell">
+                      <th className="hidden px-4 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)] sm:table-cell">
                         Asked
                       </th>
                       <th className="px-4 py-2.5" />
@@ -1777,14 +1778,14 @@ export default function TeamDetailPage() {
               {team.invites.length > 0 && (
                 <>
                   <div className={`${overline} mt-5`}>Earlier email invites</div>
-                  <div className="mt-2 overflow-x-auto rounded-lg border border-[var(--hairline)]">
+                  <div className="mt-2 overflow-x-auto rounded-[12px] border border-[var(--hairline)]">
                     <table className="w-full border-collapse text-left text-[13px]">
                       <thead>
                         <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
-                          <th className="px-4 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+                          <th className="px-4 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
                             Pending invite
                           </th>
-                          <th className="hidden px-4 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)] sm:table-cell">
+                          <th className="hidden px-4 py-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)] sm:table-cell">
                             Expires
                           </th>
                           <th className="px-4 py-2.5" />
@@ -1825,7 +1826,7 @@ export default function TeamDetailPage() {
           {/* DANGER ZONE (admin and owner only). Soft delete: the backend marks
               the org deleted and returns any team-funded credits to the owner. */}
           {isAdmin && team.viewer.userId === team.adminId && team.status !== 'deleted' && (
-            <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 sm:p-5">
+            <div className="rounded-[14px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 sm:p-5">
               <span className={`${sectionTitle} text-[var(--danger)]`}>Delete team</span>
               <p className="mt-1.5 text-[13px] leading-[1.5] text-[var(--body)]">
                 Delete this team permanently for everyone. Every seat is revoked and the team
@@ -1878,7 +1879,7 @@ export default function TeamDetailPage() {
                 The remaining team credits return to you as permanent credits.
               </p>
             )}
-            <label className="mt-4 block font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+            <label className="mt-4 block font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
               Type <strong className="font-mono text-[var(--ink)]">{slug}</strong> to confirm
               <input
                 className={`${inputClass} mt-1 block w-full`}

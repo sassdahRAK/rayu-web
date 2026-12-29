@@ -1,0 +1,476 @@
+/*
+ * /concept — Blue Aurora expanded concept preview.
+ *
+ * Scoped under `.page`: the route sits inside SiteChrome's `.rs` public scope,
+ * so every `.rs` role token is re-mapped locally to the Blue-Aurora palette
+ * (midnight navy surfaces, one blue action). Every selector is
+ * two-class (`.page .heroTitle`) so it out-ranks the `.rs h1` / `.rs p`
+ * element resets in site.css. Radii are 5px (3px for 18px check squares, 2px
+ * for 7px indicator dots); no pill or circle radii.
+ */
+
+.page {
+  /* Blue-Aurora local palette */
+  --ba-bg: #050A1C;
+  --ba-card: #0B1433;
+  --ba-card-featured: #081233;
+  --ba-inset: #060D22;
+  --ba-action: #006EFF;
+  --ba-action-hover: #0056D6;
+  --ba-accent: #7EC2FF;
+  --ba-accent-strong: #3B8BFF;
+  --ba-text: #F2F7FF;
+  --ba-white: #FFFFFF;
+  --ba-secondary: #B9CFF0;
+  --ba-muted: #8FA8D8;
+  --ba-teal: #00E6CB;
+  --ba-teal-soft: #4EF0D8;
+  --ba-line: rgba(77, 131, 219, 0.28);
+  --ba-line-soft: rgba(77, 131, 219, 0.2);
+
+  /* Re-map the `.rs` relay roles for every child component on this route so no
+     warm-paper or off-palette accent value leaks in from site.css. */
+  --primary: #006EFF;
+  --primary-hover: #0056D6;
+  --on-primary: #FFFFFF;
+  --on-primary-button: #FFFFFF;
+  --primary-text: #7EC2FF;
+  --primary-strong: #3B8BFF;
+  --primary-tint: rgba(0, 110, 255, 0.14);
+  --primary-line: rgba(77, 131, 219, 0.5);
+  --ink: #F2F7FF;
+  --ink-hover: #FFFFFF;
+  --body: #B9CFF0;
+  --muted: #8FA8D8;
+  --faint: #8FA8D8;
+  --hairline: rgba(77, 131, 219, 0.28);
+  --hairline-soft: rgba(77, 131, 219, 0.16);
+  --hairline-strong: rgba(77, 131, 219, 0.45);
+  --canvas: #050A1C;
+  --canvas-soft: #060D22;
+  --card: #0B1433;
+  --strong: rgba(77, 131, 219, 0.28);
+  --hover: rgba(0, 110, 255, 0.12);
+  --trace: #3B8BFF;
+  --trace-stage: #7EC2FF;
+  --success: #00E6CB;
+  --glass: rgba(5, 10, 28, 0.72);
+  --glass-strong: rgba(5, 10, 28, 0.9);
+  --glass-line: rgba(77, 131, 219, 0.28);
+  --glass-hi: rgba(126, 194, 255, 0.1);
+  --sh: 0, 0, 0;
+  --sh-a: 0.55;
+  --stage-a: #0B1433;
+  --stage-b: #060D22;
+  --demo: #060D22;
+  --demo-window: #081233;
+  --demo-border: rgba(77, 131, 219, 0.28);
+  --demo-code: #F2F7FF;
+  --term-bg: #060D22;
+  --term-fg: #F2F7FF;
+  --term-g: #4EF0D8;
+  --term-d: #8FA8D8;
+  --green: #006EFF;
+  --green-dim: #0056D6;
+  --bg: #050A1C;
+  --bg2: #060D22;
+  --bg3: #0B1433;
+  --text: #F2F7FF;
+
+  position: relative;
+  background: var(--ba-bg);
+  color: var(--ba-text);
+  padding: 12px 0 80px;
+  font-family: var(--sans, 'Kantumruy Pro', system-ui, sans-serif);
+  letter-spacing: -0.005em;
+}
+
+.page .shell {
+  width: min(1248px, calc(100% - 48px));
+  margin: 0 auto;
+}
+
+.page :is(#subscription, #community, #memory) {
+  scroll-margin-top: 110px;
+}
+
+.page a:focus-visible,
+.page button:focus-visible {
+  outline: 2px solid var(--ba-accent);
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+
+.page :is(h1, h2, h3, p, li, span, a)::selection {
+  background: rgba(0, 110, 255, 0.45);
+  color: var(--ba-white);
+}
+
+/* ── Section 1 — Hero ───────────────────────────────────────── */
+.page .hero {
+  position: relative;
+  overflow: hidden;
+  max-width: 1248px;
+  margin: 0 auto;
+  border-radius: 5px;
+  border: 1px solid var(--ba-line);
+  background: var(--ba-bg);
+}
+
+.page .aurora {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.page .heroInner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: clamp(28px, 4vw, 56px);
+  align-items: center;
+  padding: clamp(12px, 1.4vw, 20px) clamp(36px, 5vw, 68px) clamp(36px, 5vw, 68px);
+}
+
+.page .heroCopy {
+  min-width: 0;
+  max-width: 600px;
+}
+
+.page .lockup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.page .fox {
+  display: block;
+  width: 46px;
+  height: 46px;
+  border-radius: 5px;
+}
+
+.page .wordmark {
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: 26px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--ba-white);
+}
+
+.page .khmerChip:lang(km) {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 5px;
+  border: 1px solid rgba(0, 110, 255, 0.45);
+  background: rgba(0, 110, 255, 0.18);
+  color: var(--ba-accent);
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: 15px;
+  line-height: 1.7;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.page .heroTitle {
+  margin: 14px 0 0;
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: clamp(40px, 4.6vw, 58px);
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: var(--ba-white);
+}
+
+.page .heroAccent {
+  display: block;
+  color: var(--ba-accent-strong);
+}
+
+.page .lede {
+  margin: 20px 0 0;
+  max-width: 52ch;
+  color: var(--ba-secondary);
+  font-size: 17px;
+  line-height: 1.65;
+}
+
+.page .heroCtas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+/* Buttons */
+.page .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 52px;
+  padding: 0 24px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  font: 500 15px/1 var(--sans, 'Kantumruy Pro', system-ui, sans-serif);
+  letter-spacing: 0;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.page .btn svg {
+  flex: none;
+}
+
+.page .btnPrimary {
+  background: var(--ba-action);
+  border-color: var(--ba-action);
+  color: var(--ba-white);
+}
+
+.page .btnPrimary:hover {
+  background: var(--ba-action-hover);
+  border-color: var(--ba-action-hover);
+  color: var(--ba-white);
+}
+
+.page .btnSecondary {
+  background: var(--ba-card);
+  border-color: rgba(77, 131, 219, 0.45);
+  color: var(--ba-text);
+}
+
+.page .btnSecondary:hover {
+  background: rgba(0, 110, 255, 0.14);
+  border-color: var(--ba-accent-strong);
+  color: var(--ba-white);
+}
+
+/* Hero stage — three factual anchors on a hairline trace. */
+.page .heroStage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  justify-self: end;
+  width: min(380px, 100%);
+  min-width: 0;
+}
+
+.page .heroStage::before {
+  content: '';
+  position: absolute;
+  left: -24px;
+  top: 24px;
+  bottom: 24px;
+  width: 1px;
+  background: rgba(77, 131, 219, 0.5);
+}
+
+.page .stageCard {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 5px;
+  border: 1px solid var(--ba-line);
+  background: rgba(11, 20, 51, 0.92);
+}
+
+.page .stageCard::before {
+  content: '';
+  position: absolute;
+  left: -27.5px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--ba-accent-strong);
+  transform: translateY(-50%);
+}
+
+.page .stageCard:nth-child(1) {
+  margin-right: 36px;
+}
+
+.page .stageCard:nth-child(3) {
+  margin-left: 36px;
+}
+
+.page .stageIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 5px;
+  border: 1px solid rgba(0, 110, 255, 0.24);
+  background: rgba(0, 110, 255, 0.14);
+  color: var(--ba-accent);
+}
+
+.page .stageText {
+  min-width: 0;
+}
+
+.page .stageTitle {
+  margin: 0;
+  color: var(--ba-text);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.page .stageMeta {
+  margin: 3px 0 0;
+  color: var(--ba-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* ── Section 2 — subscription band ──────────────────────────── */
+.page .band {
+  padding: 64px 0 8px;
+  scroll-margin-top: 110px;
+}
+
+/* Sections 3–4: the shared road components render their own full-width
+   Blue-Aurora band (max-width 1248 inner), so they sit directly on the page
+   at full bleed. Each has a top + bottom hairline; the negative overlap
+   merges the adjacent edges into one line. */
+.page .roadBand {
+  position: relative;
+}
+
+.page .roadJoin {
+  margin-top: -1px;
+}
+
+/* ── Closing CTA band ───────────────────────────────────────── */
+.page .closing {
+  padding-top: 76px;
+  scroll-margin-top: 110px;
+}
+
+.page .closingCard {
+  position: relative;
+  overflow: hidden;
+  padding: clamp(32px, 5vw, 56px) clamp(20px, 4vw, 48px);
+  border-radius: 5px;
+  border: 1px solid var(--ba-line);
+  background: var(--ba-card-featured);
+  text-align: center;
+}
+
+.page .closingCard::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 72px;
+  height: 2px;
+  background: var(--ba-action);
+  transform: translateX(-50%);
+}
+
+.page .closingTitle {
+  margin: 0 auto;
+  max-width: 20ch;
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: clamp(28px, 3.6vw, 44px);
+  line-height: 1.12;
+  letter-spacing: -0.015em;
+  color: var(--ba-white);
+}
+
+.page .closingCtas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.page .copyright {
+  margin: 26px 0 0;
+  color: var(--ba-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.page .khmerInline:lang(km) {
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.7;
+  color: var(--ba-secondary);
+}
+
+/* ── Responsive ─────────────────────────────────────────────── */
+@media (max-width: 960px) {
+  .page .heroInner {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page .heroStage {
+    justify-self: start;
+    width: 100%;
+    max-width: 460px;
+  }
+
+  .page .heroStage::before,
+  .page .stageCard::before {
+    display: none;
+  }
+
+  .page .stageCard:nth-child(1),
+  .page .stageCard:nth-child(3) {
+    margin-right: 0;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .page .shell {
+    width: calc(100% - 28px);
+  }
+
+  .page {
+    padding-bottom: 56px;
+  }
+
+  .page .band,
+  .page .closing {
+    padding-top: 56px;
+  }
+
+  .page .heroCtas .btn,
+  .page .closingCtas .btn {
+    width: 100%;
+  }
+
+  .page .heroCtas,
+  .page .closingCtas {
+    max-width: 320px;
+  }
+
+  .page .closingCtas {
+    margin-left: auto;
+    margin-right: auto;
+  }
+}

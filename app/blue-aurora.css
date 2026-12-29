@@ -1,0 +1,103 @@
+/*
+ * Blue Aurora — shared design foundation for RayuCode web.
+ *
+ * Imported once from app/layout.tsx. Only tokens live here, on :root, so every
+ * route can consume them without repainting routes that have not been migrated
+ * yet. The homepage opts in through `.rs.rs-blue` (app/(main)/_home/blue-home.css).
+ *
+ * Palette: the nine approved Blue Aurora hexes (GENERAL-RULES.md §3).
+ * Contrast contract (measured, §3.1):
+ *   white on bg 19.61 · body on bg 12.37 · muted on bg 8.18
+ *   accent on bg 5.90 · white on accent (primary action = white on blue)
+ *   primary is non-text / large-display only; line is never a control boundary.
+ */
+:root {
+  /* ── Palette ─────────────────────────────────────────────── */
+  --ba-bg: #050B1C;
+  --ba-surface: #08112A;
+  --ba-raised: #0B1433;
+  --ba-line: #1B315A;
+  --ba-primary: #006EFF;
+  --ba-accent: #3B8BFF;
+  --ba-white: #FFFFFF;
+  --ba-body: #B9CFF0;
+  --ba-text: var(--ba-body); /* alias used by the page briefs */
+  --ba-muted: #8FA8D8;
+
+  /* ── Roles derived from the palette (no new colours) ─────── */
+  --ba-on-accent: #FFFFFF; /* label on #3B8BFF / #006EFF action fills */
+  --ba-link: var(--ba-accent); /* body links on dark: 5.90 on bg */
+  --ba-link-hover: var(--ba-white);
+  --ba-link-active: var(--ba-body);
+  --ba-focus: var(--ba-accent);
+  --ba-focus-inverse: var(--ba-white);
+
+  /* ── Layout ──────────────────────────────────────────────── */
+  --ba-max: 1200px;
+  --ba-gutter: clamp(20px, 3vw, 32px);
+  --ba-radius: 6px;
+  --ba-radius-lg: 8px;
+  --ba-control-h: 48px;
+  --ba-header-h: 72px;
+  --ba-section-y: clamp(64px, 9vw, 112px);
+
+  /* ── Type roles ──────────────────────────────────────────── */
+  /* Headings use var(--rayu-heading) at 400; UI uses var(--rayu-body). */
+  --ba-font-mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Desktop → mobile steps from GENERAL-RULES.md §4 */
+  --ba-text-hero: clamp(42px, 5vw, 72px);
+  --ba-text-title: clamp(36px, 4.2vw, 56px);
+  --ba-text-heading: clamp(30px, 3.4vw, 44px);
+  --ba-text-subheading: clamp(21px, 1.8vw, 24px);
+  --ba-text-lead: clamp(18px, 1.5vw, 20px);
+  --ba-text-body: 16px;
+  --ba-text-nav: 15px;
+  --ba-text-button: 16px;
+  --ba-text-small: 14px;
+  --ba-text-code: 14px;
+
+  --ba-leading-hero: 1.05;
+  --ba-leading-heading: 1.14;
+  --ba-leading-subheading: 1.28;
+  --ba-leading-lead: 1.6;
+  --ba-leading-body: 1.6;
+  --ba-leading-small: 1.45;
+
+  /* ── Motion (GENERAL-RULES.md §6) ────────────────────────── */
+  --ba-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ba-dur-micro: 150ms;
+  --ba-dur-ui: 200ms;
+  --ba-dur-draw: 500ms;
+  --ba-dur-reveal: 700ms;
+}
+
+/* ── Light theme — Blue Aurora routes (cool blue near-white) ───
+   Dark is the default Blue Aurora palette above. When a `.rs.rs-blue`
+   route (`/`, `/download`, `/product` and their subroutes) is mounted and the
+   reader's theme is light — chosen Light or System resolving light — the same
+   roles map onto cool blue near-white surfaces with navy ink. `--ba-primary`
+   stays #006EFF for focus/active indicators; the CTA is #3B8BFF with white ink;
+   body links mix a deeper blue so they clear 4.5:1 on the light surfaces.
+   Scoped to blue routes so non-blue routes and dark mode stay untouched. */
+html[data-theme="light"]:has(.rs.rs-blue) {
+  color-scheme: light;
+
+  --ba-bg: #F4F8FF;
+  --ba-surface: #EAF2FF;
+  --ba-raised: #FFFFFF;
+  --ba-line: #C9DAF5;
+  --ba-primary: #006EFF;
+  --ba-accent: #3B8BFF;
+  --ba-white: #071A3A;
+  --ba-body: #27446F;
+  --ba-text: #27446F;
+  --ba-muted: #4F6A99;
+
+  --ba-on-accent: #FFFFFF;
+  --ba-link: color-mix(in srgb, #006EFF 68%, #00112E);
+  --ba-link-hover: color-mix(in srgb, #006EFF 54%, #000B1F);
+  --ba-link-active: color-mix(in srgb, #006EFF 46%, #00091A);
+  --ba-focus: #006EFF;
+  --ba-focus-inverse: #FFFFFF;
+}

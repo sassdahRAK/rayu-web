@@ -7,55 +7,150 @@ import type { Session } from 'next-auth'
 import { ChevronDown, CreditCard, Globe, KeyRound, LayoutDashboard, LogOut, Users } from 'lucide-react'
 import { signOutToLanding } from '@/lib/homeNavigation'
 import { useConfirmSignOut } from '@/components/app/ConfirmSignOut'
+import { CHROME_TEXT, useRelayLang } from './relayLang'
 
 /**
  * The signed-in account button and its menu, shared by the site nav and the
- * docs top bar. Closes on route change, outside click and Escape.
+ * docs top bar. Closes on route change, outside press and Escape (returning
+ * focus to the trigger). Arrow keys move between items.
+ *
+ * The sign-out item still routes through the shared confirm dialog; the menu
+ * closes first so the two overlays are never on screen together.
  */
-export default function AccountMenu({ user, className = '' }: { user: NonNullable<Session['user']>; className?: string }) {
+export default function AccountMenu({
+  user,
+  className = '',
+}: {
+  user: NonNullable<Session['user']>
+  className?: string
+}) {
   const [open, setOpen] = useState(false)
   const wrap = useRef<HTMLDivElement>(null)
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
   const pathname = usePathname()
-  // Close the menu first, THEN show the confirm, so the two overlays are never
-  // on screen together. The dialog portals to <body>, so its clicks are not
-  // "outside the menu" in any meaningful sense once the menu is gone.
+  const [lang] = useRelayLang()
+  const text = CHROME_TEXT[lang]
+  const km = lang === 'km'
+  const kmProps = km ? { lang: 'km' as const } : {}
   const { requestSignOut, signOutDialog } = useConfirmSignOut(signOutToLanding)
 
-  useEffect(() => { setOpen(false) }, [pathname])
+  useEffect(() => {
+    setOpen(false)
+  }, [pathname])
 
   useEffect(() => {
     if (!open) return
-    const onDown = (e: MouseEvent) => { if (!wrap.current?.contains(e.target as Node)) setOpen(false) }
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    const items = () =>
+      Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])
+    const onDown = (e: MouseEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        setOpen(false)
+        btnRef.current?.focus()
+        return
+      }
+      const list = items()
+      if (list.length === 0) return
+      const at = list.indexOf(document.activeElement as HTMLElement)
+      if (e.key === 'ArrowDown') {
+        e.preventDefault()
+        list[(at + 1 + list.length) % list.length]?.focus()
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault()
+        list[(at - 1 + list.length) % list.length]?.focus()
+      } else if (e.key === 'Home') {
+        e.preventDefault()
+        list[0]?.focus()
+      } else if (e.key === 'End') {
+        e.preventDefault()
+        list[list.length - 1]?.focus()
+      }
+    }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
-    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey) }
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey)
+    }
   }, [open])
 
   const initial = (user.name?.[0] ?? user.email?.[0] ?? 'R').toUpperCase()
 
   return (
     <div ref={wrap} className={`acct${className ? ` ${className}` : ''}`}>
-      <button className="hbtn hbtn-white" type="button" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((o) => !o)}>
-        {user.image
+      <button
+        ref={btnRef}
+        className="hbtn hbtn-white"
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' && !open) {
+            e.preventDefault()
+            setOpen(true)
+            requestAnimationFrame(() => {
+              menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+            })
+          }
+        }}
+      >
+        {user.image ? (
           // eslint-disable-next-line @next/next/no-img-element -- remote avatar from the OAuth provider
-          ? <img className="avatar" src={user.image} alt="" width={20} height={20} referrerPolicy="no-referrer" />
-          : <span className="avatar">{initial}</span>}
-        <span className="acct-name">{user.name?.split(' ')[0] ?? 'Account'}</span>
+          <img className="avatar" src={user.image} alt="" width={24} height={24} referrerPolicy="no-referrer" />
+        ) : (
+          <span className="avatar" aria-hidden="true">
+            {initial}
+          </span>
+        )}
+        <span className="acct-name" {...(km && !user.name ? kmProps : {})}>
+          {user.name?.split(' ')[0] ?? text.account}
+        </span>
         <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
       </button>
       {open && (
-        <div className="acct-menu" role="menu">
+        <div ref={menuRef} className="acct-menu" role="menu">
           <div className="acct-who">
-            <b>{user.name ?? 'Rayu account'}</b>
+            <b {...(km && !user.name ? kmProps : {})}>{user.name ?? text.rayuAccount}</b>
             {user.email && <small>{user.email}</small>}
           </div>
-          <Link role="menuitem" href="/dashboard"><LayoutDashboard size={15} strokeWidth={1.6} aria-hidden="true" />Dashboard</Link>
-          <Link role="menuitem" href="/dashboard/api-keys"><KeyRound size={15} strokeWidth={1.6} aria-hidden="true" />API keys</Link>
-          <Link role="menuitem" href="/dashboard/team"><Users size={15} strokeWidth={1.6} aria-hidden="true" />Team</Link>
-          <Link role="menuitem" href="/dashboard/plan"><CreditCard size={15} strokeWidth={1.6} aria-hidden="true" />Plan and billing</Link>
-          <a role="menuitem" href="https://studio.rayucode.com"><Globe size={15} strokeWidth={1.6} aria-hidden="true" />Rayu Studio</a>
-          <button role="menuitem" type="button" onClick={() => { setOpen(false); requestSignOut() }}><LogOut size={15} strokeWidth={1.6} aria-hidden="true" />Sign out</button>
+          <Link role="menuitem" href="/dashboard" {...(km ? kmProps : {})}>
+            <LayoutDashboard size={15} strokeWidth={1.6} aria-hidden="true" />
+            {text.dashboard}
+          </Link>
+          <Link role="menuitem" href="/dashboard/api-keys" {...(km ? kmProps : {})}>
+            <KeyRound size={15} strokeWidth={1.6} aria-hidden="true" />
+            {text.apiKeys}
+          </Link>
+          <Link role="menuitem" href="/dashboard/team" {...(km ? kmProps : {})}>
+            <Users size={15} strokeWidth={1.6} aria-hidden="true" />
+            {text.team}
+          </Link>
+          <Link role="menuitem" href="/dashboard/plan" {...(km ? kmProps : {})}>
+            <CreditCard size={15} strokeWidth={1.6} aria-hidden="true" />
+            {text.planAndBilling}
+          </Link>
+          <a role="menuitem" href="https://studio.rayucode.com">
+            <Globe size={15} strokeWidth={1.6} aria-hidden="true" />
+            Rayu Studio
+          </a>
+          <button
+            role="menuitem"
+            type="button"
+            className="acct-out"
+            {...(km ? kmProps : {})}
+            onClick={() => {
+              setOpen(false)
+              requestSignOut()
+            }}
+          >
+            <LogOut size={15} strokeWidth={1.6} aria-hidden="true" />
+            <span {...(km ? kmProps : {})}>{text.signOut}</span>
+          </button>
         </div>
       )}
       {signOutDialog}

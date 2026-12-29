@@ -97,7 +97,7 @@ interface ModelAccessDetailResponse {
 }
 
 const cardClass =
-  'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 sm:p-6'
+  'rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-5 sm:p-6'
 
 function fmtDate(iso: string | null | undefined): string {
   if (!iso) return '—'
@@ -393,7 +393,7 @@ export default function ModelAccessRequestPage() {
       <div className="space-y-4">
         <Link
           href="/dashboard/models"
-          className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--mute)] hover:text-[var(--ink)]"
+          className="inline-flex h-11 items-center gap-1.5 rounded-[10px] px-1.5 text-[12.5px] text-[var(--mute)] transition-colors hover:bg-[var(--canvas-3)] hover:text-[var(--ink)]"
         >
           <ArrowLeft size={14} /> Back to Models
         </Link>
@@ -432,7 +432,7 @@ export default function ModelAccessRequestPage() {
       <div className="flex items-center justify-between gap-2">
         <Link
           href="/dashboard/models"
-          className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--mute)] hover:text-[var(--ink)]"
+          className="inline-flex h-11 items-center gap-1.5 rounded-[10px] px-1.5 text-[12.5px] text-[var(--mute)] transition-colors hover:bg-[var(--canvas-3)] hover:text-[var(--ink)]"
         >
           <ArrowLeft size={14} /> Back to Models
         </Link>
@@ -456,8 +456,8 @@ export default function ModelAccessRequestPage() {
           <span
             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] uppercase ${
               isUncensored
-                ? 'border-rose-500/40 bg-rose-500/10 text-rose-400'
-                : 'border-amber-500/40 bg-amber-500/10 text-amber-400'
+                ? 'border-[var(--danger-line)] bg-[var(--danger-tint)] text-[var(--danger)]'
+                : 'border-[var(--warn-line)] bg-[var(--warn-tint)] text-[var(--warn)]'
             }`}
           >
             <ShieldAlert size={11} aria-hidden />
@@ -465,19 +465,19 @@ export default function ModelAccessRequestPage() {
           </span>
         )}
         {unlockedByPlan && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[10.5px] text-emerald-300">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--success-line)] bg-[var(--success-tint)] px-2.5 py-0.5 font-mono text-[10.5px] text-[var(--success)]">
             <Sparkles size={11} aria-hidden />
             Included with {unlockedByPlan.name}
           </span>
         )}
         {detail.identityVerified && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/35 bg-sky-500/10 px-2.5 py-0.5 font-mono text-[10.5px] text-sky-300">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--primary-line)] bg-[var(--primary-tint)] px-2.5 py-0.5 font-mono text-[10.5px] text-[var(--primary-text)]">
             <ShieldCheck size={11} aria-hidden />
             Identity Verified
           </span>
         )}
         {detail.userIdentityStatus === 'revoked' && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/35 bg-rose-500/10 px-2.5 py-0.5 font-mono text-[10.5px] text-rose-300">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--danger-line)] bg-[var(--danger-tint)] px-2.5 py-0.5 font-mono text-[10.5px] text-[var(--danger)]">
             <ShieldAlert size={11} aria-hidden />
             ID Verification Revoked
           </span>
@@ -487,7 +487,7 @@ export default function ModelAccessRequestPage() {
       {submitSuccess && (
         <div
           role="status"
-          className="flex items-start gap-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-4 text-[13px] text-emerald-300"
+          className="flex items-start gap-2.5 rounded-lg border border-[var(--success-line)] bg-[var(--success-tint)] p-4 text-[13px] text-[var(--success)]"
         >
           <CheckCircle2 size={17} className="mt-0.5 shrink-0" />
           <span>{submitSuccess}</span>
@@ -496,9 +496,9 @@ export default function ModelAccessRequestPage() {
 
       {/* STATE 1: ACCESS ACTIVE */}
       {showActive && (
-        <div className={`${cardClass} space-y-4 border-emerald-500/35`}>
+        <div className={`${cardClass} space-y-4 border-[var(--success-line)]`}>
           <div className="flex items-start gap-3">
-            <ShieldCheck size={20} className="mt-0.5 shrink-0 text-emerald-400" />
+            <ShieldCheck size={20} className="mt-0.5 shrink-0 text-[var(--success)]" />
             <div className="space-y-1">
               <h2 className="m-0 text-[15px] font-semibold text-[var(--ink-strong)]">
                 Access Active
@@ -525,9 +525,9 @@ export default function ModelAccessRequestPage() {
 
       {/* STATE 2: REQUEST PENDING REVIEW */}
       {showPending && latestRequest && (
-        <div className={`${cardClass} space-y-4 border-sky-500/35`}>
+        <div className={`${cardClass} space-y-4 border-[var(--primary-line)]`}>
           <div className="flex items-start gap-3">
-            <Clock size={20} className="mt-0.5 shrink-0 text-sky-400" />
+            <Clock size={20} className="mt-0.5 shrink-0 text-[var(--primary-text)]" />
             <div className="space-y-1">
               <h2 className="m-0 text-[15px] font-semibold text-[var(--ink-strong)]">
                 {latestRequest.requestKind === 'identity_verification_only' || unlockedByPlan
@@ -592,7 +592,7 @@ export default function ModelAccessRequestPage() {
           {submitError && (
             <div
               role="alert"
-              className="rounded-md border border-rose-500/40 bg-rose-500/10 p-3 text-[12.5px] text-rose-300"
+              className="rounded-md border border-[var(--danger-line)] bg-[var(--danger-tint)] p-3 text-[12.5px] text-[var(--danger)]"
             >
               {submitError}
             </div>
@@ -603,7 +603,7 @@ export default function ModelAccessRequestPage() {
               type="button"
               onClick={() => void handleCancelRequest()}
               disabled={cancelling}
-              className="inline-flex h-9 items-center gap-2 rounded-[9px] border border-rose-500/40 bg-rose-500/10 px-4 text-[12.5px] font-medium text-rose-300 transition-colors hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex h-11 items-center gap-2 rounded-[10px] border border-[var(--danger-line)] bg-[var(--danger-tint)] px-4 text-[12.5px] font-medium text-[var(--danger)] transition-colors hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {cancelling && <Loader2 size={14} className="animate-spin" />}
               Cancel Pending Request
@@ -617,9 +617,9 @@ export default function ModelAccessRequestPage() {
 
       {/* STATE 2.2: ACCESS REVOKED / DENIED */}
       {showDenied && (
-        <div className={`${cardClass} space-y-4 border-rose-500/40`}>
+        <div className={`${cardClass} space-y-4 border-[var(--danger-line)]`}>
           <div className="flex items-start gap-3">
-            <ShieldAlert size={20} className="mt-0.5 shrink-0 text-rose-400" />
+            <ShieldAlert size={20} className="mt-0.5 shrink-0 text-[var(--danger)]" />
             <div className="space-y-1.5">
               <h2 className="m-0 text-[15px] font-semibold text-[var(--ink-strong)]">
                 Model Access Revoked
@@ -629,7 +629,7 @@ export default function ModelAccessRequestPage() {
                 cannot invoke this model or self-request access while this restriction is in effect.
               </p>
               {detail.deniedReason && (
-                <div className="mt-2 rounded-md border border-rose-500/35 bg-rose-500/10 p-3 text-[12.5px] text-rose-200">
+                <div className="mt-2 rounded-md border border-[var(--danger-line)] bg-[var(--danger-tint)] p-3 text-[12.5px] text-[var(--danger)]">
                   <strong>Reason:</strong> {detail.deniedReason}
                 </div>
               )}
@@ -642,7 +642,7 @@ export default function ModelAccessRequestPage() {
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/dashboard/models"
-              className="inline-flex h-9 items-center gap-1.5 rounded-[9px] border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-[12.5px] font-medium text-[var(--ink)] hover:border-[var(--primary)]"
+              className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-[12.5px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--primary)]"
             >
               Back to Models
             </Link>
@@ -654,7 +654,7 @@ export default function ModelAccessRequestPage() {
       {showPlanRequired && (
         <div className={`${cardClass} space-y-4`}>
           <div className="flex items-start gap-3">
-            <ShieldAlert size={20} className="mt-0.5 shrink-0 text-amber-400" />
+            <ShieldAlert size={20} className="mt-0.5 shrink-0 text-[var(--warn)]" />
             <div className="space-y-1.5">
               <h2 className="m-0 text-[15px] font-semibold text-[var(--ink-strong)]">
                 Subscription Plan Required
@@ -669,7 +669,7 @@ export default function ModelAccessRequestPage() {
           <div className="flex flex-wrap items-center gap-3">
             <Link
               href="/dashboard/plan"
-              className="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-[var(--primary)] px-4 text-[12.5px] font-semibold text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
+              className="inline-flex h-11 items-center gap-1.5 rounded-[10px] bg-[var(--primary)] px-4 text-[12.5px] font-semibold text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
             >
               View Plans &amp; Upgrade
             </Link>
@@ -701,8 +701,8 @@ export default function ModelAccessRequestPage() {
               {/* Previous rejection alert (shown for both access_grant and identity_verification_only rejections) */}
               {(accessStatus === 'request_rejected' || latestRequest?.status === 'rejected') &&
                 latestRequest && (
-                <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-4 text-[13px] text-rose-200 space-y-1">
-                  <div className="font-semibold flex items-center gap-2 text-rose-300">
+                <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] text-[var(--danger)] space-y-1">
+                  <div className="font-semibold flex items-center gap-2 text-[var(--danger)]">
                     <AlertTriangle size={15} />
                     Previous request was declined on {fmtDate(latestRequest.reviewedAt)}
                   </div>
@@ -720,11 +720,11 @@ export default function ModelAccessRequestPage() {
                 !isIdVerificationOnly &&
                 !unlockedByPlan &&
                 eligiblePublicPlans.length > 0 && (
-                  <div className="rounded-lg border border-emerald-500/35 bg-emerald-500/10 p-4 space-y-3">
+                  <div className="rounded-lg border border-[var(--success-line)] bg-[var(--success-tint)] p-4 space-y-3">
                     <div className="flex items-start gap-2.5">
-                      <Sparkles size={17} className="mt-0.5 shrink-0 text-emerald-400" aria-hidden />
+                      <Sparkles size={17} className="mt-0.5 shrink-0 text-[var(--success)]" aria-hidden />
                       <div className="space-y-1">
-                        <div className="text-[13.5px] font-semibold text-emerald-200">
+                        <div className="text-[13.5px] font-semibold text-[var(--success)]">
                           Instant Access via Plan
                         </div>
                         <p className="m-0 text-[12.5px] leading-[1.5] text-[var(--body)]">
@@ -742,11 +742,11 @@ export default function ModelAccessRequestPage() {
                         <Link
                           key={ep.code}
                           href={`/dashboard/plan?plan=${encodeURIComponent(ep.code)}`}
-                          className="inline-flex items-center gap-2 rounded-[8px] border border-emerald-500/40 bg-[var(--canvas)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--ink-strong)] transition-colors hover:border-emerald-400"
+                          className="inline-flex items-center gap-2 rounded-[8px] border border-[var(--success-line)] bg-[var(--canvas)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--ink-strong)] transition-colors hover:border-[var(--success)]"
                         >
                           <span>{ep.name}</span>
                           {ep.planKind === 'addon' && (
-                            <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 font-mono text-[10px] uppercase text-emerald-300">
+                            <span className="rounded-full bg-[var(--success-tint)] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[var(--success)]">
                               Add-on
                             </span>
                           )}
@@ -755,7 +755,7 @@ export default function ModelAccessRequestPage() {
                               {formatPrice(ep.priceCents)}/mo
                             </span>
                           )}
-                          <ArrowRight size={12} className="text-emerald-400" aria-hidden />
+                          <ArrowRight size={12} className="text-[var(--success)]" aria-hidden />
                         </Link>
                       ))}
                     </div>
@@ -764,10 +764,10 @@ export default function ModelAccessRequestPage() {
 
               {/* Plan-included ID verification only banner */}
               {!showDirectAcceptOnly && isIdVerificationOnly && (
-                <div className="rounded-lg border border-sky-500/40 bg-sky-500/10 p-4 text-[13px] text-sky-200 flex items-start gap-2.5">
-                  <ShieldCheck size={17} className="mt-0.5 shrink-0 text-sky-400" aria-hidden />
+                <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-[13px] text-[var(--primary-text)] flex items-start gap-2.5">
+                  <ShieldCheck size={17} className="mt-0.5 shrink-0 text-[var(--primary-text)]" aria-hidden />
                   <div>
-                    <div className="font-semibold text-sky-200">
+                    <div className="font-semibold text-[var(--primary-text)]">
                       Included with {unlockedByPlan?.name ?? 'your plan'} — Verify Identity to Unlock
                     </div>
                     <p className="mt-0.5 mb-0 text-[12.5px] leading-[1.5]">
@@ -784,10 +784,10 @@ export default function ModelAccessRequestPage() {
 
               {/* Direct grant / plan-unlocked 1-click policy acceptance banner */}
               {showDirectAcceptOnly && (
-                <div className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 p-4 text-[13px] text-emerald-200 flex items-start gap-2.5">
-                  <FileCheck2 size={17} className="mt-0.5 shrink-0 text-emerald-400" />
+                <div className="rounded-lg border border-[var(--success-line)] bg-[var(--success-tint)] p-4 text-[13px] text-[var(--success)] flex items-start gap-2.5">
+                  <FileCheck2 size={17} className="mt-0.5 shrink-0 text-[var(--success)]" />
                   <div>
-                    <div className="font-semibold text-emerald-300">
+                    <div className="font-semibold text-[var(--success)]">
                       {acceptance
                         ? `Policy Updated to v${policy.version} — Re-acceptance Required`
                         : unlockedByPlan
@@ -843,7 +843,7 @@ export default function ModelAccessRequestPage() {
                       className="flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--ink)]"
                     >
                       <Mail size={13} aria-hidden />
-                      RayuCode Account Email <span className="text-rose-400">*</span>
+                      RayuCode Account Email <span className="text-[var(--danger)]">*</span>
                     </label>
                     <input
                       id="rayucode-email"
@@ -852,7 +852,7 @@ export default function ModelAccessRequestPage() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="h-10 w-full rounded-[8px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 text-[13px] text-[var(--ink)] outline-none focus:border-[var(--primary)]"
+                      className="h-11 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 text-[13px] text-[var(--ink)] focus:border-[var(--primary)]"
                     />
                     <p className="m-0 text-[11.5px] text-[var(--mute)]">
                       Must match your signed-in RayuCode account email
@@ -869,7 +869,7 @@ export default function ModelAccessRequestPage() {
                         {(detail.model.identityVerificationMode ??
                           (policy.requiresIdentityVerification ? 'required' : 'none')) ===
                         'required' ? (
-                          <span className="text-rose-400">*</span>
+                          <span className="text-[var(--danger)]">*</span>
                         ) : (
                           <span className="text-[11px] font-normal text-[var(--mute)]">
                             (Optional)
@@ -901,7 +901,7 @@ export default function ModelAccessRequestPage() {
                         />
                       </label>
                       {uploadIdError && (
-                        <p className="m-0 text-[11.5px] text-rose-400">{uploadIdError}</p>
+                        <p className="m-0 text-[11.5px] text-[var(--danger)]">{uploadIdError}</p>
                       )}
                       {uploadedIdMeta && (
                         <div className="rounded-[10px] border border-[var(--primary)]/35 bg-[var(--canvas)] p-3 space-y-2.5">
@@ -924,7 +924,7 @@ export default function ModelAccessRequestPage() {
                                 setIdentityUploadId(null)
                                 setUploadedIdMeta(null)
                               }}
-                              className="text-rose-400 hover:underline shrink-0"
+                              className="text-[var(--danger)] hover:underline shrink-0"
                             >
                               Remove
                             </button>
@@ -976,7 +976,7 @@ export default function ModelAccessRequestPage() {
                 {submitError && (
                   <div
                     role="alert"
-                    className="rounded-md border border-rose-500/40 bg-rose-500/10 p-3 text-[12.5px] text-rose-300"
+                    className="rounded-md border border-[var(--danger-line)] bg-[var(--danger-tint)] p-3 text-[12.5px] text-[var(--danger)]"
                   >
                     {submitError}
                   </div>
@@ -986,7 +986,7 @@ export default function ModelAccessRequestPage() {
                   <button
                     type="submit"
                     disabled={submitting || !agreeToPolicy}
-                    className="inline-flex h-10 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-5 text-[13px] font-semibold text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-11 items-center gap-2 rounded-[10px] bg-[var(--primary)] px-5 text-[13px] font-semibold text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {submitting && <Loader2 size={14} className="animate-spin" />}
                     {showDirectAcceptOnly

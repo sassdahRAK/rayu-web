@@ -8,8 +8,30 @@ import { apiUrl } from '@/lib/config'
 import { persistRayuSession, type RayuSession, type TransientExchangeFields } from '@/lib/useRayuToken'
 import { stashReferralClaimable } from '@/lib/referralClaimFlag'
 import AuthShell, { AuthLoading, Icon, authStyles as s } from '../_auth/AuthShell'
+import { useRelayLang } from '../components/relayLang'
 
 const REFERRAL_CODE_KEY = 'rayu_referral_code'
+
+const COPY = {
+  en: {
+    title: 'Sign in to Rayu Code',
+    intro: 'Use your Google account. The same account works in the CLI, VS Code and Rayu Studio.',
+    referralApplied: 'Referral code applied',
+    signingIn: 'Signing you in…',
+    continueGoogle: 'Continue with Google',
+    noAccount: "Don't have an account?",
+    createOne: 'Create one',
+  },
+  km: {
+    title: 'ចូលគណនី Rayu Code',
+    intro: 'ប្រើគណនី Google របស់អ្នក។ គណនីដដែលនេះប្រើបានក្នុង CLI, VS Code និង Rayu Studio។',
+    referralApplied: 'បានប្រើកូដណែនាំ',
+    signingIn: 'កំពុងចូលគណនី…',
+    continueGoogle: 'បន្តជាមួយ Google',
+    noAccount: 'មិនទាន់មានគណនីមែនទេ?',
+    createOne: 'បង្កើតគណនី',
+  },
+} as const
 
 interface ReferralPreview {
   valid?: boolean
@@ -28,6 +50,9 @@ function SignInInner() {
   // True once the preview lookup settled — the OAuth exchange waits for it so
   // the referral code is never raced.
   const [refReady, setRefReady] = useState(false)
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
+  const t = COPY[lang]
 
   // Referral code capture — only relevant when Google creates a new account.
   useEffect(() => {
@@ -99,20 +124,26 @@ function SignInInner() {
 
   return (
     <AuthShell
-      title="Sign in to Rayu Code"
-      intro="Use your Google account. The same account works in the CLI, VS Code and Rayu Studio."
+      title={t.title}
+      intro={t.intro}
     >
       {referral && (
         <div className={s.note}>
           <Icon name="gift" />
           <div>
             {referral.name ? (
-              <>
-                Invited by <strong>{referral.name}</strong>. Create an account to get your free
-                credits.
-              </>
+              km ? (
+                <>
+                  អ្នកត្រូវបានអញ្ជើញដោយ <strong>{referral.name}</strong>។ បង្កើតគណនីដើម្បីទទួលបានឥណទានឥតគិតថ្លៃ។
+                </>
+              ) : (
+                <>
+                  Invited by <strong>{referral.name}</strong>. Create an account to get your free
+                  credits.
+                </>
+              )
             ) : (
-              'Referral code applied'
+              t.referralApplied
             )}
           </div>
         </div>
@@ -120,26 +151,27 @@ function SignInInner() {
 
       <button
         type="button"
-        className={`hbtn hbtn-primary ${s.primary}`}
+        className={s.primary}
         onClick={() => void signIn('google', { callbackUrl: getRedirectTarget('/dashboard') })}
         disabled={loading}
         aria-busy={loading}
       >
-        {loading ? 'Signing you in…' : 'Continue with Google'}
+        {loading ? t.signingIn : t.continueGoogle}
       </button>
 
       {error && <p className={s.errorLine} role="alert">{error}</p>}
 
       <p className={s.alt}>
-        Don&apos;t have an account? <Link href="/sign-up">Create one</Link>
+        {t.noAccount} <Link href="/sign-up">{t.createOne}</Link>
       </p>
     </AuthShell>
   )
 }
 
 export default function SignInPage() {
+  const [lang] = useRelayLang()
   return (
-    <Suspense fallback={<AuthLoading title="Sign in to Rayu Code" />}>
+    <Suspense fallback={<AuthLoading title={COPY[lang].title} />}>
       <SignInInner />
     </Suspense>
   )

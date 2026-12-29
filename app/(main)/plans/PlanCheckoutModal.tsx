@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import {
   BILLING_INTERVAL_META,
@@ -25,8 +25,9 @@ import { LOCAL_PAYMENT_TERMS_PATH } from '@/lib/terms'
 import { payWithCard, useCardRailsEnabled, type CardRail } from '@/lib/stripeCheckout'
 import KhqrCard from '@/components/KhqrCard'
 import Glyph from '../_home/Glyph'
+import { useRelayLang } from '../components/relayLang'
 import styles from './plans.module.css'
-import { CreditCard, Send, X } from 'lucide-react'
+import { Check, Clock, CreditCard, Send, X } from 'lucide-react'
 
 /**
  * Checkout modal opened directly from a pricing card on /plans, so the user
@@ -71,6 +72,29 @@ interface PaymentStatus {
 }
 
 type Stage = 'checkout' | 'qr' | 'paid' | 'failed'
+type TraceState = 'done' | 'active' | 'pending'
+
+const TRACE_STEPS = ['Plan', 'Pay', 'Activated'] as const
+const TRACE_STEPS_KM = ['កញ្ចប់', 'បង់ប្រាក់', 'បានសកម្ម'] as const
+
+const INTERVAL_SUFFIX_KM: Record<BillingInterval, string> = {
+  monthly: '/ ខែ',
+  quarterly: '/ 3 ខែ',
+  semiannual: '/ 6 ខែ',
+  yearly: '/ ឆ្នាំ',
+}
+
+const INTERVAL_SHORT_KM: Record<BillingInterval, string> = {
+  monthly: 'ខែ',
+  quarterly: '3 ខែ',
+  semiannual: '6 ខែ',
+  yearly: 'ឆ្នាំ',
+}
+
+function priceText(cents: number, km: boolean): string {
+  const label = formatPrice(cents)
+  return km && label === 'Free' ? 'ឥតគិតថ្លៃ' : label
+}
 
 export default function PlanCheckoutModal({
   plan,
@@ -95,6 +119,8 @@ export default function PlanCheckoutModal({
   onActivated?: (planCode: string) => void
 }) {
   const { token, status } = useRayuToken()
+  const [uiLang] = useRelayLang()
+  const km = uiLang === 'km'
   // useRayuToken resolves the stored session asynchronously; give it a beat
   // before deciding the user is signed out, so the sign-in prompt never flashes
   // for a logged-in user.
@@ -111,6 +137,9 @@ export default function PlanCheckoutModal({
   const [loading, setLoading] = useState(false)
   const [cardBusy, setCardBusy] = useState<CardRail | null>(null)
   const [error, setError] = useState('')
+  // Ascertain close intent while a QR is actively polling, instead of dropping
+  // the confirmation window on one stray Escape or backdrop click.
+  const [confirmClose, setConfirmClose] = useState(false)
   // Card rails are env-gated; offer Dodo and/or Stripe whenever enabled.
   const rails = useCardRailsEnabled(token)
   const hasAnyCardRail = rails.dodo === true || rails.stripe === true
@@ -144,6 +173,8 @@ export default function PlanCheckoutModal({
   // it fails, just without the warning.
   const [overview, setOverview] = useState<BillingOverview | null>(null)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  const keepWaitingRef = useRef<HTMLButtonElement | null>(null)
 
   const basePriceCents = billingOption.priceCents
   const planPrice = (basePriceCents / 100).toFixed(2)
@@ -167,6 +198,18 @@ export default function PlanCheckoutModal({
   const isAddon = isAddonPlan(plan)
   const restrictedModels = plan.restrictedModels ?? []
 
+  // Plan → Pay → Activated trace. Activation pending never reads as complete.
+  const traceStates: [TraceState, TraceState, TraceState] =
+    stage === 'paid'
+      ? paidActivated
+        ? ['done', 'done', 'active']
+        : ['done', 'done', 'pending']
+      : stage === 'qr'
+        ? ['done', 'active', 'pending']
+        : stage === 'failed'
+          ? ['done', 'done', 'pending']
+          : ['active', 'pending', 'pending']
+
   function stopPolling() {
     if (pollRef.current) {
       clearInterval(pollRef.current)
@@ -175,6 +218,26 @@ export default function PlanCheckoutModal({
   }
 
   useEffect(() => () => stopPolling(), [])
+
+  // Modal focus contract: remember what had focus, lock body scroll, move focus
+  // into the dialog, and hand focus back on close.
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const panel = panelRef.current
+    const target = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel
+    target?.focus()
+    return () => {
+      document.body.style.overflow = previousOverflow
+      previous?.focus()
+    }
+  }, [])
+
+  // When the close confirmation appears, put focus on the safe choice.
+  useEffect(() => {
+    if (confirmClose) keepWaitingRef.current?.focus()
+  }, [confirmClose])
 
   // Load the billing overview once the session is known so an active paid plan can be
   // detected for the renew-early warning.
@@ -217,12 +280,14 @@ export default function PlanCheckoutModal({
           stopPolling()
           const isActivated = data.activated !== false
           setPaidActivated(isActivated)
+          setConfirmClose(false)
           setStage('paid')
           if (isActivated) {
             onActivated?.(data.planCode || plan.code)
           }
         } else if (data.status !== 'pending') {
           stopPolling()
+          setConfirmClose(false)
           setStage('failed')
         }
       } catch {
@@ -249,7 +314,7 @@ export default function PlanCheckoutModal({
       })
       if (!res.ok) {
         const err = (await res.json()) as { message?: string }
-        setError(err.message ?? `Error ${res.status}`)
+        setError(err.message ?? (km ? `កំហុស ${res.status}` : `Error ${res.status}`))
         return
       }
       const data = (await res.json()) as KhqrResponse
@@ -308,7 +373,7 @@ export default function PlanCheckoutModal({
       })
       if (!res.ok) {
         const data = (await res.json()) as { message?: string }
-        setClaimError(data.message ?? `Error ${res.status}`)
+        setClaimError(data.message ?? (km ? `កំហុស ${res.status}` : `Error ${res.status}`))
         return
       }
       setPaidActivated(true)
@@ -324,6 +389,7 @@ export default function PlanCheckoutModal({
   // Cancel the QR and go back to the confirm step.
   function cancelQr() {
     stopPolling()
+    setConfirmClose(false)
     setKhqr(null)
     setStage('checkout')
   }
@@ -333,51 +399,161 @@ export default function PlanCheckoutModal({
     onClose()
   }
 
+  function requestClose() {
+    if (stage === 'qr') {
+      setConfirmClose(true)
+      return
+    }
+    closeModal()
+  }
+
+  function onDialogKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      requestClose()
+      return
+    }
+    if (event.key !== 'Tab') return
+    const panel = panelRef.current
+    if (!panel) return
+    const focusable = Array.from(
+      panel.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((el) => el.getClientRects().length > 0 || el === document.activeElement)
+    if (!focusable.length) {
+      event.preventDefault()
+      panel.focus()
+      return
+    }
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === panel)) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+
   return (
-    <div
-      className={styles.overlay}
-      onClick={closeModal}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Checkout — ${plan.name} ${isAddon ? 'add-on' : 'plan'}`}
-    >
-      <div className={styles.panel} onClick={(e) => e.stopPropagation()}>
+    <div className={styles.overlay} onClick={requestClose}>
+      <div
+        ref={panelRef}
+        className={styles.panel}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="checkout-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={onDialogKeyDown}
+      >
+        {/* Plan → Pay → Activated trace */}
+        <ol className={styles.trace} aria-label={km ? 'វឌ្ឍនភាពនៃការទូទាត់ប្រាក់' : 'Checkout progress'}>
+          {(km ? TRACE_STEPS_KM : TRACE_STEPS).map((label, i) => (
+            <Fragment key={label}>
+              {i > 0 && (
+                <li
+                  className={`${styles.traceLine}${traceStates[i - 1] === 'done' ? ` ${styles.traceLineDone}` : ''}`}
+                  aria-hidden="true"
+                />
+              )}
+              <li
+                className={`${styles.traceItem}${traceStates[i] === 'done' ? ` ${styles.traceDone}` : traceStates[i] === 'active' ? ` ${styles.traceActive}` : ''}`}
+                aria-current={traceStates[i] === 'active' ? 'step' : undefined}
+              >
+                <span className={styles.traceDot} aria-hidden="true" />
+                <span className={styles.traceLabel}>{label}</span>
+                <span className="sr-only">
+                  {traceStates[i] === 'done'
+                    ? (km ? ' (រួចរាល់)' : ' (done)')
+                    : traceStates[i] === 'active'
+                      ? (km ? ' (បច្ចុប្បន្ន)' : ' (current)')
+                      : (km ? ' (កំពុងរង់ចាំ)' : ' (pending)')}
+                </span>
+              </li>
+            </Fragment>
+          ))}
+        </ol>
+
         {/* Header */}
         <div className={styles.mHead}>
           <div>
-            <span className="label"><Glyph />{isAddon ? 'Add-on Checkout' : 'Checkout'}</span>
-            <h2 className="d-sm">{plan.name}</h2>
+            <span className={styles.eyebrow}><Glyph />{isAddon
+              ? (km ? 'ទូទាត់ប្រាក់កញ្ចប់បន្ថែម' : 'Add-on Checkout')
+              : (km ? 'ទូទាត់ប្រាក់' : 'Checkout')}</span>
+            <h2 id="checkout-title" className={styles.mTitle}>{plan.name}</h2>
             <span className={styles.mPrice}>
               {planSale && (
-                <s><span className="sr-only">Was </span>{formatPrice(planSale.anchorCents)}</s>
+                <s><span className="sr-only">{km ? 'តម្លៃដើម ' : 'Was '}</span>{formatPrice(planSale.anchorCents)}</s>
               )}
-              {formatPrice(basePriceCents)} {intervalMeta.suffix}
-              {cycleSavings > 0 ? ` (save ${cycleSavings}%)` : ''}
+              {priceText(basePriceCents, km)} {km ? INTERVAL_SUFFIX_KM[activeInterval] : intervalMeta.suffix}
+              {cycleSavings > 0 ? (km ? ` (សន្សំបាន ${cycleSavings}%)` : ` (save ${cycleSavings}%)`) : ''}
             </span>
           </div>
-          <button type="button" onClick={closeModal} aria-label="Close" className={styles.close}>
-            <X size={15} strokeWidth={1.75} aria-hidden="true" />
+          <button
+            type="button"
+            onClick={requestClose}
+            aria-label={km ? 'បិទ' : 'Close'}
+            className={styles.close}
+            data-autofocus
+          >
+            <X size={16} strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 
+        {/* Close confirmation while the QR is polling */}
+        {confirmClose && stage === 'qr' && (
+          <div className={styles.confirm} role="alert" aria-label={km ? 'ការបញ្ជាក់បិទការទូទាត់ប្រាក់' : 'Close checkout confirmation'}>
+            <strong>{km ? 'ពិនិត្យផ្ទាំងគ្រប់គ្រងរបស់អ្នកមុននឹងបង់ប្រាក់ម្តងទៀត។' : 'Check your dashboard before paying again.'}</strong>
+            <p>
+              {km
+                ? 'ប្រសិនបើអ្នកបានបង់ប្រាក់រួចហើយ សូមបន្តបើកបង្អួចនេះ ដើម្បីយើងបញ្ជាក់ដោយស្វ័យប្រវត្តិ។ ការបិទនឹងបញ្ឈប់ការពិនិត្យក្នុងបង្អួចនេះ។'
+                : 'If you have already paid, keep this window open so we confirm automatically. Closing stops the check in this window.'}
+            </p>
+            <div className={styles.confirmActions}>
+              <button
+                type="button"
+                ref={keepWaitingRef}
+                className={styles.smallBtn}
+                onClick={() => setConfirmClose(false)}
+              >
+                {km ? 'បន្តរង់ចាំ' : 'Keep waiting'}
+              </button>
+              <button type="button" className={styles.smallBtn} onClick={closeModal}>
+                {km ? 'បិទការទូទាត់ប្រាក់' : 'Close checkout'}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* ── Stage: checking session ── */}
         {!authReady && (
-          <p className={`${styles.center} ${styles.muted}`} role="status">Checking sign-in…</p>
+          <p className={`${styles.center} ${styles.muted}`} role="status">{km ? 'កំពុងពិនិត្យការចូលគណនី…' : 'Checking sign-in…'}</p>
         )}
 
         {/* ── Stage: not signed in ── */}
         {authReady && !token && (
           <div className={styles.center}>
-            <p className="t-md">You need to sign in first.</p>
+            <p className={styles.mTitle}>{km ? 'អ្នកត្រូវចូលគណនីជាមុនសិន។' : 'You need to sign in first.'}</p>
             <p className={styles.bodyText}>
-              Sign in to continue {isAddon ? 'getting the' : 'upgrading to the'}{' '}
-              <strong>{plan.name}</strong> {isAddon ? 'add-on' : 'plan'}. Your selection will still
-              be here.
+              {km ? (
+                isAddon
+                  ? <>ចូលគណនីដើម្បីបន្តទិញកញ្ចប់បន្ថែម <strong>{plan.name}</strong>។ ជម្រើសរបស់អ្នកនឹងនៅតែមាននៅទីនេះ។</>
+                  : <>ចូលគណនីដើម្បីបន្តដំឡើងទៅកញ្ចប់តម្លៃ <strong>{plan.name}</strong>។ ជម្រើសរបស់អ្នកនឹងនៅតែមាននៅទីនេះ។</>
+              ) : (
+                <>Sign in to continue {isAddon ? 'getting the' : 'upgrading to the'}{' '}
+                  <strong>{plan.name}</strong> {isAddon ? 'add-on' : 'plan'}. Your selection will still be here.</>
+              )}
             </p>
-            <a href="/sign-in" className="hbtn hbtn-primary">Sign in</a>
+            <div className={styles.actions}>
+              <a href="/sign-in" className={styles.actionPrimary}>{km ? 'ចូលគណនី' : 'Sign in'}</a>
+            </div>
             {status === 'unauthenticated' && (
               <p className={styles.muted} style={{ marginTop: 16 }}>
-                New to Rayu? <a href="/sign-up" className={styles.linkInk}>Create an account</a>
+                {km ? 'ថ្មីនឹង Rayu?' : 'New to Rayu?'} <a href="/sign-up" className={styles.linkInk}>{km ? 'បង្កើតគណនី' : 'Create an account'}</a>
               </p>
             )}
           </div>
@@ -386,48 +562,62 @@ export default function PlanCheckoutModal({
         {/* ── Stage: promo + confirm (signed in) ── */}
         {token && stage === 'checkout' && (
           <div>
-            <div className="mb-4">
+            <div className={styles.interval} style={{ marginBottom: 16 }}>
               <BillingIntervalSwitcher
                 plans={[plan]}
                 value={activeInterval}
                 onChange={setSelectedInterval}
                 variant="app"
+                km={km}
               />
             </div>
             {slotCtx.isStackingNewAddon && (
               <div className={styles.callout}>
                 <strong>
-                  {slotCtx.activeBaseSub ? 'Stackable Add-on' : 'Standalone Add-on'}
+                  {slotCtx.activeBaseSub
+                    ? (km ? 'កញ្ចប់បន្ថែមអាចបញ្ចូលបាន' : 'Stackable Add-on')
+                    : (km ? 'កញ្ចប់បន្ថែមដាច់ដោយឡែក' : 'Standalone Add-on')}
                 </strong>
-                {slotCtx.activeBaseSub
-                  ? `Adds alongside your active ${slotCtx.activeBaseSub.planName} plan without replacing it, with its own dedicated monthly credit pool.`
-                  : 'Works on its own — no paid base plan required. Includes its own dedicated monthly credit pool, and you can pair it with a base plan any time.'}
+                {km
+                  ? (slotCtx.activeBaseSub
+                      ? `បន្ថែមជាមួយកញ្ចប់ ${slotCtx.activeBaseSub.planName} សកម្មរបស់អ្នក ដោយមិនជំនួសវា ហើយមានឥណទានប្រចាំខែដាច់ដោយឡែករបស់ខ្លួន។`
+                      : 'ដំណើរការដោយខ្លួនឯង — មិនចាំបាច់មានកញ្ចប់មូលដ្ឋានបង់ប្រាក់ទេ។ រួមមានឥណទានប្រចាំខែដាច់ដោយឡែករបស់ខ្លួន ហើយអ្នកអាចភ្ជាប់វាជាមួយកញ្ចប់មូលដ្ឋានបានគ្រប់ពេល។')
+                  : (slotCtx.activeBaseSub
+                      ? `Adds alongside your active ${slotCtx.activeBaseSub.planName} plan without replacing it, with its own dedicated monthly credit pool.`
+                      : 'Works on its own — no paid base plan required. Includes its own dedicated monthly credit pool, and you can pair it with a base plan any time.')}
                 {restrictedModels.length > 0
                   ? restrictedModels.some((m) => m.requiresPolicyAcceptance === true)
-                    ? ` Includes ${restrictedModels.map((m) => m.name).join(', ')} without manual approval once payment confirms (one-time policy acceptance applies).`
-                    : ` Unlocks ${restrictedModels.map((m) => m.name).join(', ')} automatically once payment confirms — no manual approval request needed.`
+                    ? (km
+                        ? ` រួមមាន ${restrictedModels.map((m) => m.name).join(', ')} ដោយមិនចាំបាច់អនុម័តដោយដៃ នៅពេលការទូទាត់បានបញ្ជាក់ (ត្រូវយល់ព្រមលើគោលការណ៍ម្តងប៉ុណ្ណោះ)។`
+                        : ` Includes ${restrictedModels.map((m) => m.name).join(', ')} without manual approval once payment confirms (one-time policy acceptance applies).`)
+                    : (km
+                        ? ` ដោះសោ ${restrictedModels.map((m) => m.name).join(', ')} ដោយស្វ័យប្រវត្តិនៅពេលការទូទាត់បានបញ្ជាក់ — មិនចាំបាច់ស្នើសុំអនុម័តដោយដៃទេ។`
+                        : ` Unlocks ${restrictedModels.map((m) => m.name).join(', ')} automatically once payment confirms — no manual approval request needed.`)
                   : ''}
               </div>
             )}
             {slotCtx.showRenewEarlyWarning && slotCtx.sameSlotLiveSub && (
               <div className={styles.callout}>
                 <strong>
-                  {slotCtx.isAddon ? `Renewing ${slotCtx.sameSlotLiveSub.planName} early` : 'Renewing early'}
+                  {slotCtx.isAddon
+                    ? (km ? `ការបន្ត ${slotCtx.sameSlotLiveSub.planName} មុនកាលកំណត់` : `Renewing ${slotCtx.sameSlotLiveSub.planName} early`)
+                    : (km ? 'ការបន្តមុនកាលកំណត់' : 'Renewing early')}
                 </strong>
-                Your current {slotCtx.sameSlotLiveSub.planName} slot&rsquo;s remaining days will be
-                replaced when the new term activates, and its unused credits (
-                {slotCtx.sameSlotLiveSub.remainingCredits.toLocaleString()}) will carry over into
-                the new period.
+                {km
+                  ? `ថ្ងៃនៅសល់នៃកន្លែង ${slotCtx.sameSlotLiveSub.planName} បច្ចុប្បន្នរបស់អ្នក នឹងត្រូវបានជំនួសនៅពេលអាជ្ញាបណ្ណថ្មីចូលជាធរមាន ហើយឥណទានដែលមិនបានប្រើ (${slotCtx.sameSlotLiveSub.remainingCredits.toLocaleString()}) នឹងត្រូវបានផ្ទេរទៅរយៈពេលថ្មី។`
+                  : <>Your current {slotCtx.sameSlotLiveSub.planName} slot&rsquo;s remaining days will be replaced when the new term activates, and its unused credits ({slotCtx.sameSlotLiveSub.remainingCredits.toLocaleString()}) will carry over into the new period.</>}
                 {(slotCtx.sameSlotLiveSub.termEnd ?? slotCtx.sameSlotLiveSub.periodEnd)
-                  ? ` Current term ends ${new Date((slotCtx.sameSlotLiveSub.termEnd ?? slotCtx.sameSlotLiveSub.periodEnd)!).toLocaleDateString()}.`
+                  ? (km
+                      ? ` អាជ្ញាបណ្ណបច្ចុប្បន្នបញ្ចប់ ${new Date((slotCtx.sameSlotLiveSub.termEnd ?? slotCtx.sameSlotLiveSub.periodEnd)!).toLocaleDateString()}។`
+                      : ` Current term ends ${new Date((slotCtx.sameSlotLiveSub.termEnd ?? slotCtx.sameSlotLiveSub.periodEnd)!).toLocaleDateString()}.`)
                   : ''}{' '}
                 {slotCtx.isAddon
-                  ? 'Your base plan and any other add-ons stay untouched. '
+                  ? (km ? 'កញ្ចប់មូលដ្ឋាន និងកញ្ចប់បន្ថែមផ្សេងទៀតរបស់អ្នកមិនផ្លាស់ប្តូរទេ។ ' : 'Your base plan and any other add-ons stay untouched. ')
                   : ''}
-                If the payment does not complete, nothing changes.
+                {km ? 'ប្រសិនបើការទូទាត់មិនបានសម្រេច គ្មានអ្វីផ្លាស់ប្តូរទេ។' : 'If the payment does not complete, nothing changes.'}
               </div>
             )}
-            <label htmlFor="checkout-promo" className={`label ${styles.fieldLabel}`}>Promo code (optional)</label>
+            <label htmlFor="checkout-promo" className={styles.fieldLabel}>{km ? 'កូដបញ្ចុះតម្លៃ (ស្រេចចិត្ត)' : 'Promo code (optional)'}</label>
             <div className={styles.promoRow}>
               <input
                 id="checkout-promo"
@@ -443,16 +633,16 @@ export default function PlanCheckoutModal({
                     revalidatePromo()
                   }
                 }}
-                placeholder="e.g. rayu-cli"
+                placeholder={km ? 'ឧ. rayu-cli' : 'e.g. rayu-cli'}
                 className={styles.input}
               />
               <button
                 type="button"
                 disabled={!promoInput.trim() || promoChecking}
                 onClick={revalidatePromo}
-                className="hbtn hbtn-white"
+                className={styles.applyBtn}
               >
-                {promoChecking ? 'Checking…' : 'Apply'}
+                {promoChecking ? (km ? 'កំពុងពិនិត្យ…' : 'Checking…') : (km ? 'អនុវត្ត' : 'Apply')}
               </button>
             </div>
             {(promoError || claimError) && (
@@ -461,23 +651,24 @@ export default function PlanCheckoutModal({
             {promo && (
               <div className={styles.summary}>
                 <div>
-                  <span>Original</span>
+                  <span>{km ? 'តម្លៃដើម' : 'Original'}</span>
                   <span className={styles.num}>${(promo.originalCents / 100).toFixed(2)}</span>
                 </div>
                 <div className={styles.save}>
-                  <span>Discount ({promo.code})</span>
+                  <span>{km ? `បញ្ចុះតម្លៃ (${promo.code})` : `Discount (${promo.code})`}</span>
                   <span className={styles.num}>−${(promo.discountCents / 100).toFixed(2)}</span>
                 </div>
                 <div className={styles.total}>
-                  <span>You pay</span>
+                  <span>{km ? 'អ្នកត្រូវបង់' : 'You pay'}</span>
                   <span className={styles.num}>
-                    {promo.isFree ? 'FREE' : `$${(promo.finalCents / 100).toFixed(2)}`}
+                    {promo.isFree ? (km ? 'ឥតគិតថ្លៃ' : 'FREE') : `$${(promo.finalCents / 100).toFixed(2)}`}
                   </span>
                 </div>
                 {promo.rewardCredits > 0 && (
                   <p>
-                    You&apos;ll receive {promo.rewardCredits.toLocaleString()} credits after this
-                    paid purchase.
+                    {km
+                      ? `អ្នកនឹងទទួលបាន ${promo.rewardCredits.toLocaleString()} ឥណទាន បន្ទាប់ពីការទិញបង់ប្រាក់នេះ។`
+                      : `You'll receive ${promo.rewardCredits.toLocaleString()} credits after this paid purchase.`}
                   </p>
                 )}
               </div>
@@ -495,20 +686,21 @@ export default function PlanCheckoutModal({
                   onChange={(e) => setAcceptedTerms(e.target.checked)}
                 />
                 <span>
-                  I accept the{' '}
+                  {km ? 'ខ្ញុំទទួលយក ' : 'I accept the '}
                   <a
                     href={LOCAL_PAYMENT_TERMS_PATH}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={styles.linkInk}
                   >
-                    Local Payment Terms
+                    {km ? 'លក្ខខណ្ឌទូទាត់ក្នុងស្រុក' : 'Local Payment Terms'}
                   </a>
                 </span>
               </label>
               <p>
-                Your subscription does not renew automatically. Renew manually when you
-                wish to continue.
+                {km
+                  ? 'ការជាវរបស់អ្នកមិនបន្តស្វ័យប្រវត្តិទេ។ សូមបន្តដោយដៃនៅពេលអ្នកចង់បន្ត។'
+                  : 'Your subscription does not renew automatically. Renew manually when you wish to continue.'}
               </p>
             </div>
 
@@ -518,30 +710,32 @@ export default function PlanCheckoutModal({
                 type="button"
                 disabled={claimBusy || !acceptedTerms}
                 onClick={() => void claimFree()}
-                className={`hbtn hbtn-primary ${styles.wide}`}
+                className={`${styles.wide} ${styles.primaryBtn}`}
               >
-                {claimBusy ? 'Claiming…' : 'Claim for $0 and activate'}
+                {claimBusy
+                  ? (km ? 'កំពុងទាមទារ…' : 'Claiming…')
+                  : (km ? 'ទាមទារដោយ $0 និងដាក់ឱ្យដំណើរការ' : 'Claim for $0 and activate')}
               </button>
             ) : (
               <>
                 {showCardTax && (
                   <div className={styles.summary}>
                     <div>
-                      <span>Subtotal</span>
+                      <span>{km ? 'សរុបរង' : 'Subtotal'}</span>
                       <span className={styles.num}>${(subtotalCents / 100).toFixed(2)}</span>
                     </div>
                     <div>
-                      <span>Tax ({formatBpsPercent(taxBps)}%)</span>
+                      <span>{km ? `ពន្ធ (${formatBpsPercent(taxBps)}%)` : `Tax (${formatBpsPercent(taxBps)}%)`}</span>
                       <span className={styles.num}>${(taxCents / 100).toFixed(2)}</span>
                     </div>
                     <div className={styles.total}>
-                      <span>Total</span>
+                      <span>{km ? 'សរុប' : 'Total'}</span>
                       <span className={styles.num}>${(totalCents / 100).toFixed(2)}</span>
                     </div>
                     <p>
-                      Visa / Mastercard (Dodo) includes tax.{' '}
-                      {rails.stripe === true ? 'Stripe and ABA KHQR are' : 'ABA KHQR is'} charged the
-                      pre-tax amount.
+                      {km
+                        ? <>Visa / Mastercard (Dodo) រួមមានពន្ធ។ {rails.stripe === true ? 'Stripe និង ABA KHQR' : 'ABA KHQR'} ត្រូវបានគិតថ្លៃតាមចំនួនមុនពន្ធ។</>
+                        : <>Visa / Mastercard (Dodo) includes tax.{' '}{rails.stripe === true ? 'Stripe and ABA KHQR are' : 'ABA KHQR is'} charged the pre-tax amount.</>}
                     </p>
                   </div>
                 )}
@@ -550,9 +744,9 @@ export default function PlanCheckoutModal({
                     type="button"
                     disabled={loading || cardBusy != null || !acceptedTerms}
                     onClick={() => void initiatePayment()}
-                    className={`hbtn hbtn-primary ${styles.wide} ${styles.payPrimaryBtn}`}
+                    className={`${styles.wide} ${styles.primaryBtn} ${styles.payPrimaryBtn}`}
                   >
-                    <span className={styles.recBadge}>Recommended</span>
+                    <span className={styles.recBadge}>{km ? 'ណែនាំ' : 'Recommended'}</span>
                     <span className={styles.payBtnInner}>
                       {/* eslint-disable-next-line @next/next/no-img-element -- 20px static ABA mark */}
                       <img
@@ -564,25 +758,27 @@ export default function PlanCheckoutModal({
                         aria-hidden="true"
                       />
                       {loading
-                        ? 'Generating QR…'
-                        : `Pay $${payAmount} with ABA KHQR`}
+                        ? (km ? 'កំពុងបង្កើត QR…' : 'Generating QR…')
+                        : (km ? `បង់ $${payAmount} ជាមួយ ABA KHQR` : `Pay $${payAmount} with ABA KHQR`)}
                     </span>
                   </button>
                   {hasAnyCardRail && (
-                    <div className={styles.orDivider} aria-hidden="true"><span>or pay by card</span></div>
+                    <div className={styles.orDivider} aria-hidden="true"><span>{km ? 'ឬបង់ដោយកាត' : 'or pay by card'}</span></div>
                   )}
                   {rails.dodo === true && (
                     <button
                       type="button"
                       disabled={cardBusy != null || loading || !acceptedTerms}
                       onClick={() => void payByCard('dodo')}
-                      className={`hbtn hbtn-white ${styles.wide}`}
+                      className={`${styles.wide} ${styles.cardBtn}`}
                     >
                       <span className={styles.payBtnInner}>
                         <CreditCard size={17} strokeWidth={1.75} aria-hidden="true" />
                         {cardBusy === 'dodo'
-                          ? 'Opening secure checkout…'
-                          : `Pay $${showCardTax ? (totalCents / 100).toFixed(2) : payAmount} with Visa / Mastercard${rails.stripe === true ? ' (Dodo)' : ''}`}
+                          ? (km ? 'កំពុងបើកការទូទាត់ប្រាក់សុវត្ថិភាព…' : 'Opening secure checkout…')
+                          : (km
+                              ? `បង់ $${showCardTax ? (totalCents / 100).toFixed(2) : payAmount} ជាមួយ Visa / Mastercard${rails.stripe === true ? ' (Dodo)' : ''}`
+                              : `Pay $${showCardTax ? (totalCents / 100).toFixed(2) : payAmount} with Visa / Mastercard${rails.stripe === true ? ' (Dodo)' : ''}`)}
                       </span>
                     </button>
                   )}
@@ -591,13 +787,15 @@ export default function PlanCheckoutModal({
                       type="button"
                       disabled={cardBusy != null || loading || !acceptedTerms}
                       onClick={() => void payByCard('stripe')}
-                      className={`hbtn hbtn-white ${styles.wide}`}
+                      className={`${styles.wide} ${styles.cardBtn}`}
                     >
                       <span className={styles.payBtnInner}>
                         <CreditCard size={17} strokeWidth={1.75} aria-hidden="true" />
                         {cardBusy === 'stripe'
-                          ? 'Opening secure checkout…'
-                          : `Pay $${payAmount} with card${rails.dodo === true ? ' (Stripe)' : ''}`}
+                          ? (km ? 'កំពុងបើកការទូទាត់ប្រាក់សុវត្ថិភាព…' : 'Opening secure checkout…')
+                          : (km
+                              ? `បង់ $${payAmount} ដោយកាត${rails.dodo === true ? ' (Stripe)' : ''}`
+                              : `Pay $${payAmount} with card${rails.dodo === true ? ' (Stripe)' : ''}`)}
                       </span>
                     </button>
                   )}
@@ -605,16 +803,24 @@ export default function PlanCheckoutModal({
               </>
             )}
             <p className={styles.fine}>
-              {rails.dodo === true && rails.stripe === true
-                ? `KHQR via ABA Bank, or secure card checkout (Dodo / Stripe). Activates a ${intervalMeta.termDays}-day term`
-                : rails.dodo === true
-                  ? `KHQR via ABA Bank, or secure card checkout (Visa / Mastercard) via Dodo Payments. Activates a ${intervalMeta.termDays}-day term`
-                  : rails.stripe === true
-                    ? `KHQR via ABA Bank, or secure card checkout via Stripe. Activates a ${intervalMeta.termDays}-day term`
-                    : `Secure KHQR payment via ABA Bank. Activates a ${intervalMeta.termDays}-day term`}
+              {km
+                ? (rails.dodo === true && rails.stripe === true
+                    ? `KHQR តាមរយៈ ABA Bank ឬការទូទាត់ប្រាក់ដោយកាតសុវត្ថិភាព (Dodo / Stripe)។ ដាក់ឱ្យដំណើរការអាជ្ញាបណ្ណ ${intervalMeta.termDays} ថ្ងៃ`
+                    : rails.dodo === true
+                      ? `KHQR តាមរយៈ ABA Bank ឬការទូទាត់ប្រាក់ដោយកាតសុវត្ថិភាព (Visa / Mastercard) តាមរយៈ Dodo Payments។ ដាក់ឱ្យដំណើរការអាជ្ញាបណ្ណ ${intervalMeta.termDays} ថ្ងៃ`
+                      : rails.stripe === true
+                        ? `KHQR តាមរយៈ ABA Bank ឬការទូទាត់ប្រាក់ដោយកាតសុវត្ថិភាព តាមរយៈ Stripe។ ដាក់ឱ្យដំណើរការអាជ្ញាបណ្ណ ${intervalMeta.termDays} ថ្ងៃ`
+                        : `ការទូទាត់ប្រាក់ KHQR សុវត្ថិភាព តាមរយៈ ABA Bank។ ដាក់ឱ្យដំណើរការអាជ្ញាបណ្ណ ${intervalMeta.termDays} ថ្ងៃ`)
+                : (rails.dodo === true && rails.stripe === true
+                    ? `KHQR via ABA Bank, or secure card checkout (Dodo / Stripe). Activates a ${intervalMeta.termDays}-day term`
+                    : rails.dodo === true
+                      ? `KHQR via ABA Bank, or secure card checkout (Visa / Mastercard) via Dodo Payments. Activates a ${intervalMeta.termDays}-day term`
+                      : rails.stripe === true
+                        ? `KHQR via ABA Bank, or secure card checkout via Stripe. Activates a ${intervalMeta.termDays}-day term`
+                        : `Secure KHQR payment via ABA Bank. Activates a ${intervalMeta.termDays}-day term`)}
               {activeInterval !== 'monthly'
-                ? ' with your credit allowance refreshing automatically every 30 days.'
-                : '.'}
+                ? (km ? ' ដោយឥណទានរបស់អ្នកបន្ថែមស្វ័យប្រវត្តិរៀងរាល់ 30 ថ្ងៃ។' : ' with your credit allowance refreshing automatically every 30 days.')
+                : (km ? '។' : '.')}
             </p>
           </div>
         )}
@@ -629,10 +835,12 @@ export default function PlanCheckoutModal({
               qrValue={khqr.qr}
               onCancel={cancelQr}
               status="pending"
+              km={km}
             />
             <p className={styles.fine} role="status">
-              Already scanned and paid? Keep this open. We confirm automatically within a few
-              seconds.
+              {km
+                ? 'បានស្កេន និងបង់ប្រាក់រួចហើយ? សូមបន្តបើកវា។ យើងបញ្ជាក់ដោយស្វ័យប្រវត្តិក្នុងរយៈពេលប៉ុន្មានវិនាទី។'
+                : 'Already scanned and paid? Keep this open. We confirm automatically within a few seconds.'}
             </p>
             {/* Already-paid escape hatch: users who paid but the QR is still
                 showing need a direct line to support. */}
@@ -640,11 +848,11 @@ export default function PlanCheckoutModal({
               href={TELEGRAM_SUPPORT_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className={`hbtn hbtn-white ${styles.wide}`}
+              className={`${styles.wide} ${styles.cardBtn}`}
               style={{ marginTop: 12 }}
             >
               <Send size={15} strokeWidth={1.6} aria-hidden="true" />
-              Already paid but still seeing this? Contact us on Telegram
+              {km ? 'បានបង់ប្រាក់ហើយ តែនៅតែឃើញវា? ទាក់ទងយើងនៅ Telegram' : 'Already paid but still seeing this? Contact us on Telegram'}
             </a>
           </div>
         )}
@@ -652,59 +860,83 @@ export default function PlanCheckoutModal({
         {/* ── Stage: paid ── */}
         {token && stage === 'paid' && (
           <div className={styles.center} role="status">
-            <div className={styles.done}><Glyph kind="check" size={18} /></div>
-            <p className="t-md">Payment confirmed</p>
+            {paidActivated ? (
+              <div className={styles.done}><Check size={20} strokeWidth={2} aria-hidden="true" /></div>
+            ) : (
+              <div className={styles.pendingIcon}><Clock size={20} strokeWidth={1.8} aria-hidden="true" /></div>
+            )}
+            <p className={styles.mTitle}>{km ? 'ការទូទាត់ប្រាក់ត្រូវបានបញ្ជាក់' : 'Payment confirmed'}</p>
             <p className={styles.bodyText}>
               {paidActivated ? (
-                <>
-                  Your <strong>{plan.name}</strong> {isAddon ? 'add-on' : 'plan'} has been activated.
-                  {isAddon && !slotCtx.activeBaseSub
-                    ? ' It works standalone right away — no paid base plan needed.'
-                    : ''}
-                </>
+                km ? (
+                  <>
+                    {isAddon
+                      ? <>កញ្ចប់បន្ថែម <strong>{plan.name}</strong> របស់អ្នកត្រូវបានដាក់ឱ្យដំណើរការ។</>
+                      : <>កញ្ចប់តម្លៃ <strong>{plan.name}</strong> របស់អ្នកត្រូវបានដាក់ឱ្យដំណើរការ។</>}
+                    {isAddon && !slotCtx.activeBaseSub
+                      ? ' វាដំណើរការដាច់ដោយឡែកភ្លាមៗ — មិនចាំបាច់មានកញ្ចប់មូលដ្ឋានបង់ប្រាក់ទេ។'
+                      : ''}
+                  </>
+                ) : (
+                  <>
+                    Your <strong>{plan.name}</strong> {isAddon ? 'add-on' : 'plan'} has been activated.
+                    {isAddon && !slotCtx.activeBaseSub
+                      ? ' It works standalone right away — no paid base plan needed.'
+                      : ''}
+                  </>
+                )
               ) : (
-                <>
-                  Payment received, but activation is pending reconciliation (a newer subscription
-                  may already be active). Contact support if you need a refund or manual review.
-                </>
+                km
+                  ? <>បានទទួលការទូទាត់ប្រាក់ ប៉ុន្តែការដាក់ឱ្យដំណើរការកំពុងរង់ចាំការផ្ទៀងផ្ទាត់ (ការជាវថ្មីជាងអាចកំពុងដំណើរការរួចហើយ)។ ទាក់ទងជំនួយ ប្រសិនបើអ្នកត្រូវការសងប្រាក់វិញ ឬការពិនិត្យដោយដៃ។</>
+                  : <>Payment received, but activation is pending reconciliation (a newer subscription may already be active). Contact support if you need a refund or manual review.</>
               )}
             </p>
-            <div className={styles.actions}>
-              <a href="/dashboard" className="hbtn hbtn-primary">Go to dashboard</a>
-              {!paidActivated && (
-                <a
-                  href={TELEGRAM_SUPPORT_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hbtn hbtn-white"
-                >
-                  Contact support
+            {!paidActivated && (
+              <div className={styles.inlineLinks}>
+                <a href="/refund-policy#section-6" className={styles.inlineLink}>
+                  {km ? 'បានបង់ប្រាក់តែមិនបានដាក់ឱ្យដំណើរការ? អានអ្វីដែលត្រូវធ្វើជាមុន →' : 'Paid but not activated? Read what to do first →'}
                 </a>
+              </div>
+            )}
+            <div className={styles.actions}>
+              {paidActivated ? (
+                <a href="/dashboard" className={styles.actionPrimary}>{km ? 'ទៅផ្ទាំងគ្រប់គ្រង' : 'Go to dashboard'}</a>
+              ) : (
+                <>
+                  <a
+                    href={TELEGRAM_SUPPORT_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.actionPrimary}
+                  >
+                    {km ? 'ទាក់ទងជំនួយ' : 'Contact support'}
+                  </a>
+                  <a href="/dashboard" className={styles.actionSecondary}>{km ? 'ទៅផ្ទាំងគ្រប់គ្រង' : 'Go to dashboard'}</a>
+                </>
               )}
             </div>
             {paidActivated && onSelectPlan && companionPlans.length > 0 && (!isAddon || !slotCtx.activeBaseSub) && (
-              <div className="mt-5 border-t border-[var(--hairline)] pt-4 text-left">
-                <p className={styles.muted}>
+              <div className={styles.companions}>
+                <p>
                   {isAddon
-                    ? 'Also want standard hosted models? Pair with a Base plan:'
-                    : 'Want specialized or uncensored models too? Stack an Add-on:'}
+                    ? (km ? 'ចង់បានម៉ូដែលបង្ហោះស្តង់ដារផងដែរ? ផ្គូផ្គងជាមួយកញ្ចប់មូលដ្ឋាន៖' : 'Also want standard hosted models? Pair with a Base plan:')
+                    : (km ? 'ចង់បានម៉ូដែលឯកទេស ឬគ្មានការត្រួតពិនិត្យផងដែរ? បញ្ចូលកញ្ចប់បន្ថែម៖' : 'Want specialized or uncensored models too? Stack an Add-on:')}
                 </p>
-                <div className="mt-2.5 flex flex-wrap gap-2">
+                <div className={styles.companionRow}>
                   {companionPlans.slice(0, 3).map((comp) => {
                     const { option } = resolvePlanBillingOption(comp, activeInterval)
                     const labelSuffix =
                       option.interval === 'monthly'
-                        ? '/mo'
-                        : `/${BILLING_INTERVAL_META[option.interval].shortLabel}`
+                        ? (km ? '/ខែ' : '/mo')
+                        : (km ? `/${INTERVAL_SHORT_KM[option.interval]}` : `/${BILLING_INTERVAL_META[option.interval].shortLabel}`)
                     return (
                       <button
                         key={comp.code}
                         type="button"
                         onClick={() => onSelectPlan(comp)}
-                        className="hbtn hbtn-white"
-                        style={{ height: 36, fontSize: 13, padding: '0 12px', marginTop: 0 }}
+                        className={styles.companionBtn}
                       >
-                        + {comp.name} ({formatPrice(option.priceCents)}{labelSuffix})
+                        + {comp.name} ({priceText(option.priceCents, km)}{labelSuffix})
                       </button>
                     )
                   })}
@@ -717,21 +949,25 @@ export default function PlanCheckoutModal({
         {/* ── Stage: failed / expired ── */}
         {token && stage === 'failed' && (
           <div className={styles.center} role="alert">
-            <p className={styles.failTitle}>Payment failed or expired.</p>
+            <p className={styles.failTitle}>{km ? 'ការទូទាត់ប្រាក់បរាជ័យ ឬផុតកំណត់។' : 'Payment failed or expired.'}</p>
             <p className={styles.bodyText}>
-              No money was moved for this attempt. You can try again.
+              {km ? 'គ្មានប្រាក់ត្រូវបានផ្ទេរសម្រាប់ការប៉ុនប៉ងនេះទេ។ អ្នកអាចព្យាយាមម្តងទៀត។' : 'No money was moved for this attempt. You can try again.'}
             </p>
+            <div className={styles.inlineLinks}>
+              <a href="/refund-policy#section-6" className={styles.inlineLink}>{km ? 'ប្រាក់ត្រូវបានកាត់? អានអ្វីដែលត្រូវធ្វើជាមុន →' : 'Money deducted? Read what to do first →'}</a>
+              <a href="/refund-policy#section-3" className={styles.inlineLink}>{km ? 'លក្ខខណ្ឌសងប្រាក់វិញ →' : 'Refund eligibility →'}</a>
+            </div>
             <div className={styles.actions}>
-              <button type="button" onClick={cancelQr} className="hbtn hbtn-primary">
-                Try again
+              <button type="button" onClick={cancelQr} className={styles.actionPrimary}>
+                {km ? 'ព្យាយាមម្តងទៀត' : 'Try again'}
               </button>
               <a
                 href={TELEGRAM_SUPPORT_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hbtn hbtn-white"
+                className={styles.actionSecondary}
               >
-                Contact support
+                {km ? 'ទាក់ទងជំនួយ' : 'Contact support'}
               </a>
             </div>
           </div>

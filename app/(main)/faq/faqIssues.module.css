@@ -1,0 +1,67 @@
+/* /faq only — Common issues. A flat hairline-separated list above the question
+   layout, with a Copy for AI action on every issue. Tokens come from .rs in
+   ../_site/site.css; interactive rules carry .page to out-rank resets. */
+
+.issues{max-width:1024px;margin:44px auto 0;padding-top:32px;border-top:1px solid var(--hairline)}
+
+.issuesHead{max-width:720px;margin-inline:auto;text-align:center}
+.issuesHead .issuesTitle{margin:0 auto;text-align:center;font-family:var(--rayu-heading);font-weight:400;font-size:clamp(30px,3.4vw,40px);line-height:1.12;letter-spacing:-.02em;color:var(--ink)}
+.issuesHead .issuesLead{margin:12px auto 0;max-width:64ch;text-align:center;color:var(--body);font-size:16px;line-height:1.65}
+.issues .issuesTitle:lang(km){font-family:var(--rayu-heading);line-height:1.35;letter-spacing:0}
+.issuesHead .issuesLead:lang(km){line-height:1.75}
+
+.issueList{max-width:860px;margin:10px auto 0}
+.issue{min-width:0;padding-top:28px;margin-top:28px;border-top:1px solid var(--hairline-soft);scroll-margin-top:112px}
+.issue:first-child{padding-top:26px;border-top:0}
+.issue:focus-visible{outline:2px solid var(--focus);outline-offset:6px;border-radius:6px}
+
+.issueHead{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 20px}
+.issueTitle{flex:1 1 300px;min-width:0;margin:0;font-family:var(--rayu-heading);font-weight:600;font-size:clamp(19px,1.9vw,22px);line-height:1.32;letter-spacing:-.01em;color:var(--ink);overflow-wrap:anywhere}
+.issues .issueTitle:lang(km){font-family:var(--rayu-heading);line-height:1.55}
+
+.issues .copyBtn{
+  flex:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:40px;padding:0 12px;border-radius:8px;
+  border:1px solid var(--hairline);background:var(--card);color:var(--ink);
+  font:600 13px/1 var(--sans);white-space:nowrap;cursor:pointer;
+  transition:background-color .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease);
+}
+.issues .copyBtn:hover{background:var(--hover);border-color:var(--hairline-strong)}
+.issues .copyBtn[data-copied="true"]{background:var(--primary-tint);border-color:var(--primary-line);color:var(--primary-text)}
+.issues .copyBtn:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+.symptom{margin:10px 0 0;max-width:74ch;color:var(--body);font-size:15.5px;line-height:1.65}
+.steps{margin:12px 0 0;padding:0 0 0 22px;display:grid;gap:8px;max-width:76ch;list-style:decimal;color:var(--body);font-size:15.5px;line-height:1.65}
+.steps li{padding-left:2px}
+.steps li::marker{color:var(--muted);font-family:var(--mono);font-size:12.5px}
+
+.symptom code,.steps code{
+  font-family:var(--mono);font-size:13px;line-height:1.5;color:var(--ink);
+  padding:1px 5px;border-radius:5px;background:var(--card);border:1px solid var(--hairline-soft);
+  overflow-wrap:anywhere;word-break:break-word;
+}
+
+.issueDocs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:14px 0 0;font-size:14px;line-height:1.5;color:var(--muted)}
+.docsLabel{color:var(--muted)}
+.dot{color:var(--muted);opacity:.7}
+.issues .docLink{color:var(--primary-text);text-decoration:underline;text-decoration-color:var(--primary-line);text-underline-offset:3px;text-decoration-thickness:1px;overflow-wrap:anywhere;transition:text-decoration-color .15s}
+.issues .docLink:hover{text-decoration-color:currentColor}
+
+@media (max-width:900px){
+  .issues{margin-top:36px;padding-top:26px}
+  .issue{scroll-margin-top:140px}
+}
+
+@media (max-width:640px){
+  .issues{margin-top:30px;padding-top:24px}
+  .issueList{margin-top:6px}
+  .issue{padding-top:24px;margin-top:24px}
+  .issue:first-child{padding-top:20px}
+  .symptom,.steps{font-size:15px}
+  .symptom code,.steps code{font-size:12.5px}
+  .issues .copyBtn{min-height:44px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .issues .copyBtn,.issues .docLink{transition:none}
+}

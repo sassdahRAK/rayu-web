@@ -26,6 +26,7 @@ import { apiUrl } from '@/lib/config'
 import { isSafePopMessageUrl } from '@/lib/popMessageUrl'
 import { markSeen, readSeenCookie } from '@/lib/popMessageSession'
 import { getFreshStoredSession } from '@/lib/useRayuToken'
+import { useRelayLang } from '@/app/(main)/components/relayLang'
 import s from './popMessages.module.css'
 
 export type PopTone = 'info' | 'success' | 'warning' | 'danger'
@@ -142,6 +143,8 @@ const FOCUSABLE =
 export function PopMessages({ token }: { token?: string | null }) {
   const pathname = usePathname()
   const skipped = isSkipped(pathname)
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
   const [queue, setQueue] = useState<PopMessageItem[]>([])
   const [index, setIndex] = useState(0)
   const [open, setOpen] = useState(false)
@@ -272,7 +275,11 @@ export function PopMessages({ token }: { token?: string | null }) {
   const message = queue[index] ?? queue[0]
   const total = queue.length
   const theme = TONE_THEME[message.tone] ?? TONE_THEME.info
-  const title = message.title?.trim() || 'Announcement'
+  const customTitle = message.title?.trim()
+  const title = customTitle || (km ? 'សេចក្តីជូនដំណឹង' : 'Announcement')
+  const messageOf = km
+    ? `សារ ${index + 1} ក្នុងចំណោម ${total}`
+    : `Message ${index + 1} of ${total}`
   const ctaLabel = message.ctaLabel?.trim() ?? ''
   const cta =
     ctaLabel && message.ctaUrl && isSafePopMessageUrl(message.ctaUrl)
@@ -323,9 +330,11 @@ export function PopMessages({ token }: { token?: string | null }) {
           </div>
           <div className={s.headText}>
             {total > 1 ? (
-              <p className={s.eyebrow}>{`Message ${index + 1} of ${total}`}</p>
+              <p className={s.eyebrow} {...(km ? { lang: 'km' as const } : {})}>
+                {messageOf}
+              </p>
             ) : null}
-            <h2 id={titleId} className={s.title}>
+            <h2 id={titleId} className={s.title} {...(km && !customTitle ? { lang: 'km' as const } : {})}>
               {title}
             </h2>
           </div>
@@ -333,7 +342,8 @@ export function PopMessages({ token }: { token?: string | null }) {
             type="button"
             className={s.close}
             onClick={requestClose}
-            aria-label="Dismiss announcement"
+            aria-label={km ? 'បិទសេចក្តីជូនដំណឹង' : 'Dismiss announcement'}
+            {...(km ? { lang: 'km' as const } : {})}
           >
             <X size={18} strokeWidth={1.8} aria-hidden="true" />
           </button>
@@ -373,24 +383,33 @@ export function PopMessages({ token }: { token?: string | null }) {
               variant="outline"
               onClick={() => setIndex((i) => Math.max(0, i - 1))}
               disabled={index === 0}
+              {...(km ? { lang: 'km' as const } : {})}
             >
-              Back
+              {km ? 'ត្រឡប់ក្រោយ' : 'Back'}
             </Button>
           ) : null}
           {last ? (
-            <Button variant="primary" onClick={requestClose}>
-              Got it
+            <Button
+              variant="primary"
+              onClick={requestClose}
+              {...(km ? { lang: 'km' as const } : {})}
+            >
+              {km ? 'យល់ហើយ' : 'Got it'}
             </Button>
           ) : (
-            <Button variant="primary" onClick={() => setIndex((i) => Math.min(total - 1, i + 1))}>
-              Next
+            <Button
+              variant="primary"
+              onClick={() => setIndex((i) => Math.min(total - 1, i + 1))}
+              {...(km ? { lang: 'km' as const } : {})}
+            >
+              {km ? 'បន្ទាប់' : 'Next'}
             </Button>
           )}
         </div>
 
         {/* Queue position for screen readers, since the ribbon is decorative. */}
-        <p className={s.srOnly} aria-live="polite">
-          {total > 1 ? `Message ${index + 1} of ${total}. ${title}` : title}
+        <p className={s.srOnly} aria-live="polite" {...(km ? { lang: 'km' as const } : {})}>
+          {total > 1 ? `${messageOf}. ${title}` : title}
         </p>
       </div>
     </div>

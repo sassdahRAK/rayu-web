@@ -296,7 +296,7 @@ export default function AdminLoginLogsPage() {
         <EmptyState>No admin login events match the current filters.</EmptyState>
       ) : (
         <div className="rounded-2xl border border-white/10 bg-[var(--bg2)] overflow-hidden">
-          <TableScroll>
+          <TableScroll variant="paper">
             <table className="admin-table">
               <thead>
                 <tr>

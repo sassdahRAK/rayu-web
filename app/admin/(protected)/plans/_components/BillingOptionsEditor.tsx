@@ -116,7 +116,7 @@ export default function BillingOptionsEditor({
         the credit allowance every 30 days automatically.
       </p>
 
-      <div className="border border-white/10 rounded-xl overflow-hidden bg-black/30">
+      <div className="au-stage au-table-wrap border border-white/10 rounded-xl overflow-hidden bg-black/30">
         <div className="table-scroll">
           <table className="w-full text-left border-collapse text-xs">
             <thead>

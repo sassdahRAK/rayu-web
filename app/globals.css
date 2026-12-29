@@ -1,4 +1,19 @@
-/* Modern typography and high-contrast dark theme */
+/*
+ * Global foundation — The Relay.
+ *
+ * Two surfaces, one accent: warm paper reading surfaces (`--canvas`) and
+ * raised white (`--surface-raised`) in light; warm graphite in dark
+ * (`[data-theme="dark"]` on <html>, set before paint by the inline script in
+ * app/layout.tsx). A single violet marks primary action, active traces and
+ * focus. This file is the global token source; the public site (`.rs` in
+ * app/(main)/_site/site.css), the console (`.rc` in app/(app)/console.css)
+ * and the portalled sign-out dialog (`[data-rayu-dialog]`) map the same role
+ * values onto their scoped names.
+ *
+ * Legacy names (--green, --bg, --border, --text, --muted, --red …) stay as
+ * aliases so every existing marketing, dashboard and admin rule keeps
+ * resolving through the new roles instead of a second palette.
+ */
 
 /* Tailwind CSS layers — must come after @import statements */
 @tailwind base;
@@ -6,91 +21,176 @@
 @tailwind utilities;
 
 /* =========================================================================
-   DESIGN.md tokens — the single source of truth for color across the site.
-   Values are the DESIGN.md alpha spec (#895ef6 primary on a #101010
-   dark-only canvas, #3d3a39 hairlines, no light mode).
-   The legacy names below are kept as ALIASES so every existing marketing,
-   dashboard, and admin rule continues to resolve — just through tokens
-   instead of duplicated hexes.
+   Typefaces — the canonical brand stylesheet /brand/brand.css (linked from
+   app/layout.tsx, served from public/brand/brand.css) registers every brand
+   face and defines --rayu-heading and --rayu-body:
+     "Rayu Custom Color"  headings and titles (Latin, 400, never synthesised bold)
+     "Rayu Khmer"         headings and titles (Khmer, 400)
+     "Kantumruy Pro"      body, UI, nav, buttons (Latin + Khmer, variable 100–700)
+   Never re-declare these @font-face rules here or anywhere else in the site.
+   ========================================================================= */
+
+/* =========================================================================
+   Tokens — light (warm paper) is the default; dark overrides below.
+   Colour pairs measured against their own surface (guide §1):
+     ink on paper 14.33:1 · body 6.63:1 · muted 4.89:1
+     white on action.fill #6D4BD8 5.76:1 · action.text #6339BB 6.91:1
+     dark ink 15.71:1 · body 8.73:1 · muted 5.56:1
+     #10091E on #895EF6 4.63:1 · #BDA2FF 8.80:1
    ========================================================================= */
 :root {
-  /* brand */
-  --brand-purple:   #895ef6;
-  --on-primary-button: #fff;
-  --primary:        var(--brand-purple);
-  --primary-soft:   #ae8eff;
-  --primary-deep:   #a582ff;
-  /* surfaces */
-  --canvas:         #101010;
-  --canvas-soft:    #1a1a1a;
-  --canvas-3:       #141414;
-  /* lines */
-  --hairline:       #3d3a39;
-  --hairline-soft:  #b8b3b0;
-  /* text */
-  --ink:            #f2f2f2;
-  --ink-strong:     #ffffff;
-  --body:           #bdbdbd;
-  --mute:           #8b949e;
-  /* semantic. The danger TRIPLE plus --on-danger is complete here because the
-     admin area renders on these bare :root tokens (it is neither `.rs` nor
-     `.rc`), and the shared sign-out dialog must not resolve a button colour to
-     nothing there.
+  /* type roles — both resolve to the canonical brand roles in /brand/brand.css.
+     Headings and titles: Rayu Custom Color (Latin) + Rayu Khmer (Khmer).
+     Body, UI, nav, buttons: Kantumruy Pro (Latin + Khmer). */
+  --font-display: var(--rayu-heading);
+  --font-sans: var(--rayu-body);
+  --font-mono: ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --font-serif: var(--rayu-body);
+  --font-brand: var(--rayu-heading);
+  --font-brand-khmer: var(--rayu-heading);
+  --font-khmer: var(--rayu-body);
 
-     NOTE the palette: this :root is DARK (canvas #101010, ink #f2f2f2), so these
-     are `.rc`'s DARK values, not its light ones. Using the light red here would
-     put a 4.85:1-tuned deep red on a near-black canvas. --on-danger is the dark
-     red used for a label on the light-pink fill. */
+  color-scheme: light;
+
+  /* action accent + focus ring */
+  --brand-purple:   #6d4bd8;
+  --primary:        #6d4bd8;
+  --primary-hover:  #5f3fc6;
+  --primary-strong: #6339bb;
+  --primary-text:   #6339bb;
+  --primary-soft:   #6d4bd8;
+  --primary-deep:   #5f3fc6;
+  --on-primary:     #ffffff;
+  --on-primary-button: #ffffff;
+  --primary-tint:   rgba(109, 75, 216, 0.08);
+  --primary-line:   rgba(109, 75, 216, 0.38);
+  --green-glow:     rgba(109, 75, 216, 0.14);
+  --green-glow-btn: rgba(109, 75, 216, 0.22);
+  --border-bright:  rgba(109, 75, 216, 0.42);
+
+  /* surfaces */
+  --canvas:         #f7f7f4;
+  --canvas-soft:    #fafaf7;
+  --canvas-3:       #f1f0ea;
+  --surface-raised: #ffffff;
+  --demo:           #1b1b17;
+  --demo-window:    #22221d;
+  --demo-border:    #33322c;
+  --demo-code:      #e9e7dd;
+
+  /* lines */
+  --hairline:       #e6e5e0;
+  --hairline-soft:  #efeee8;
+  --hairline-strong:#cfcdc4;
+  --border:         var(--hairline);
+
+  /* ink */
+  --ink:            #26251e;
+  --ink-strong:     #1a1913;
+  --body-ink:       #5a5852;
+  --text-muted:     #6f6c62;
+  --text:           var(--ink);
+  --muted:          #6f6c62;
+  --mute:           #6f6c62;
+
+  /* hover wash */
+  --hover:          rgba(38, 37, 30, 0.05);
+
+  /* status — product/status roles only, never action colours */
+  --success:        #0f7b4f;
+  --danger:         #cf2d56;
+  --danger-tint:    rgba(207, 45, 86, 0.07);
+  --danger-line:    rgba(207, 45, 86, 0.4);
+  --on-danger:      #ffffff;
+  --warn:           #8a6a02;
+  --warn-tint:      rgba(154, 114, 0, 0.1);
+  --warn-line:      rgba(154, 114, 0, 0.45);
+  --overlay:        rgba(38, 37, 30, 0.45);
+  --red:            var(--danger);
+
+  /* relay trace */
+  --trace:          #6d4bd8;
+  --trace-stage:    #a582ff;
+
+  /* legacy aliases — keep old rules resolving through the roles above */
+  --green:          var(--primary);
+  --green-dim:      var(--primary-hover);
+  --bg:             var(--canvas);
+  --bg2:            var(--canvas-soft);
+  --bg3:            var(--canvas-3);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --brand-purple:   #895ef6;
+  --primary:        #895ef6;
+  --primary-hover:  #a582ff;
+  --primary-strong: #bda2ff;
+  --primary-text:   #bda2ff;
+  --primary-soft:   #a582ff;
+  --primary-deep:   #a582ff;
+  --on-primary:     #10091e;
+  --on-primary-button: #10091e;
+  --primary-tint:   rgba(137, 94, 246, 0.14);
+  --primary-line:   rgba(137, 94, 246, 0.5);
+  --green-glow:     rgba(137, 94, 246, 0.22);
+  --green-glow-btn: rgba(137, 94, 246, 0.3);
+  --border-bright:  rgba(137, 94, 246, 0.5);
+
+  --canvas:         #11110e;
+  --canvas-soft:    #161613;
+  --canvas-3:       #1d1d19;
+  --surface-raised: #1b1b17;
+  --demo:           #161613;
+  --demo-window:    #1f1f1a;
+  --demo-border:    #33322c;
+  --demo-code:      #e9e7dd;
+
+  --hairline:       #2a2924;
+  --hairline-soft:  #22211d;
+  --hairline-strong:#3a3832;
+  --border:         var(--hairline);
+
+  --ink:            #eceae3;
+  --ink-strong:     #f6f5ef;
+  --body-ink:       #b4b0a5;
+  --text-muted:     #8f8b80;
+  --text:           var(--ink);
+  --muted:          #8f8b80;
+  --mute:           #8f8b80;
+
+  --hover:          rgba(236, 234, 227, 0.07);
+
+  --success:        #7fd1a8;
   --danger:         #f47b97;
   --danger-tint:    rgba(244, 123, 151, 0.13);
   --danger-line:    rgba(244, 123, 151, 0.45);
   --on-danger:      #3d0713;
-  --overlay:        rgba(0, 0, 0, 0.62);
-  /* Warning (amber), used by the shared sign-out confirm's icon tile. Present
-     here because the admin area renders on these bare :root tokens, and a dialog
-     that resolved to no colour there would be invisible. The tile stays amber
-     even though the Log out button is red: the dialog should open as a warning,
-     not as an error. */
   --warn:           #f0b64e;
   --warn-tint:      rgba(240, 182, 78, 0.13);
   --warn-line:      rgba(240, 182, 78, 0.45);
+  --overlay:        rgba(0, 0, 0, 0.62);
+  --red:            var(--danger);
 
-  /* legacy aliases — retained for existing pages/components */
+  --trace:          #a582ff;
+  --trace-stage:    #a582ff;
+
   --green:          var(--primary);
-  --green-dim:      var(--primary-deep);
-  --green-glow:     rgba(137,94,246,0.18);
-  --green-glow-btn: rgba(137,94,246,0.35);
+  --green-dim:      var(--primary-hover);
   --bg:             var(--canvas);
   --bg2:            var(--canvas-soft);
   --bg3:            var(--canvas-3);
-  --border:         var(--hairline);
-  --border-bright:  rgba(137,94,246,0.35);
-  --text:           var(--ink);
-  --muted:          var(--mute);
-  --red:            var(--danger);
 }
 
 /* =========================================================================
    Theme-keyed tokens for PORTALLED UI (the shared sign-out dialog).
 
-   Why this block has to exist at all: that dialog renders through
-   `createPortal(..., document.body)` — deliberately, because the docs pill has a
-   `backdrop-filter` and would otherwise become the containing block for a fixed
-   overlay. The consequence is that it lands OUTSIDE `.rs` and OUTSIDE `.rc`, so
-   the only tokens it can inherit are these `:root` ones... and `:root` is the
-   legacy DARK-ONLY palette (canvas #101010). Measured before this block existed:
-   the dialog resolved to dark-theme colours in BOTH themes, `--on-primary` did
-   not exist at all (so Cancel's label fell back to inherited light grey on a
-   green fill), and toggling the theme changed nothing.
-
-   `data-theme` lives on `<html>` (set pre-paint by the inline script in
-   app/layout.tsx), and an inherited attribute reaches a body child, so keying on
-   it is enough — no JS, no second source of truth for the theme.
-
-   Scoped to `[data-rayu-dialog]`, which only the dialog's root sets, so these
-   values cannot leak onto console or marketing surfaces. The colours are the
-   `.rs` / `.rc` values for the matching theme so the dialog looks identical in
-   every scope. */
+   That dialog renders through `createPortal(..., document.body)`, OUTSIDE
+   `.rs` and `.rc`, so it can only inherit `:root` tokens — and `data-theme`
+   lives on <html>, reachable from any body child. Scoped to
+   `[data-rayu-dialog]` so these values never leak onto other surfaces.
+   ========================================================================= */
 [data-rayu-dialog] {
   --primary:       var(--brand-purple);
   --on-primary:    #10091e;
@@ -118,8 +218,21 @@
   --body:          #b4b0a5;
 }
 
+/* =========================================================================
+   Base
+   ========================================================================= */
 * {
   box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scrollbar-color: rgba(38, 37, 30, 0.3) transparent;
+}
+[data-theme="dark"] html,
+html[data-theme="dark"] {
+  scrollbar-color: rgba(236, 234, 227, 0.3) transparent;
 }
 
 html,
@@ -128,47 +241,9 @@ body {
   padding: 0;
   background-color: var(--canvas);
   color: var(--ink);
-  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   min-height: 100vh;
-}
-
-/* Fixed Grid Background on body::before —
-   masked so the grid concentrates behind the hero and dissolves toward the
-   fold; an unmasked full-viewport grid reads as scaffolding, not design. */
-body::before {
-  content: "";
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 0;
-  background-image:
-    linear-gradient(rgba(137, 94, 246, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(137, 94, 246, 0.03) 1px, transparent 1px);
-  background-size: 60px 60px;
-  -webkit-mask-image: radial-gradient(ellipse 90% 65% at 50% 0%, black 25%, transparent 78%);
-  mask-image: radial-gradient(ellipse 90% 65% at 50% 0%, black 25%, transparent 78%);
-  pointer-events: none;
-}
-
-/* Radial Vignette + film grain on body::after —
-   the noise layer (feTurbulence, ~3.5% white speckle) sits over everything
-   and is what keeps large flat dark areas from looking like a void. */
-body::after {
-  content: "";
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 0;
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E"),
-    radial-gradient(ellipse 80% 60% at 50% 0%, rgba(137, 94, 246, 0.05) 0%, transparent 70%),
-    radial-gradient(ellipse 40% 40% at 80% 80%, rgba(255, 51, 102, 0.04) 0%, transparent 60%);
-  pointer-events: none;
 }
 
 .site {
@@ -181,19 +256,17 @@ a {
   text-decoration: none;
 }
 
-/* Keyboard focus ring — the a11y floor, in the brand green so it reads as
-   intentional rather than a browser default. :focus-visible only fires for
-   keyboard navigation, so mouse users never see it. */
+/* Keyboard focus ring — 2px action fill with 2px offset, never removed. */
 :focus-visible {
-  outline: 2px solid #895ef6;
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
   border-radius: 2px;
 }
 
 /* Brand-tinted text selection */
 ::selection {
-  background: rgba(137, 94, 246, 0.28);
-  color: #ffffff;
+  background: rgba(109, 75, 216, 0.22);
+  color: var(--ink);
 }
 
 /* Slim, quiet scrollbar */
@@ -205,30 +278,31 @@ a {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(38, 37, 30, 0.22);
   border-radius: 8px;
   border: 2px solid transparent;
   background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(137, 94, 246, 0.4);
+  background-color: rgba(109, 75, 216, 0.5);
+  background-clip: content-box;
+}
+[data-theme="dark"] ::-webkit-scrollbar-thumb {
+  background: rgba(236, 234, 227, 0.22);
+  background-clip: content-box;
 }
 
-/* Gradient text — used for the one emphasized phrase per page (hero
-   headline, final CTA headline). bg-clip-text with transparent color. */
+/* One emphasized phrase per page: accent text, not gradient text. */
 .text-gradient {
-  background: linear-gradient(92deg, #895ef6 0%, #ae8eff 45%, #deceff 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--primary-strong);
 }
 
-/* Horizontal hairline that fades at both ends — premium section divider
-   that carries the accent without a full-width hard rule. */
+/* Horizontal hairline — a plain rule, no gradient fade. */
 .hairline {
   height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(137, 94, 246, 0.35), transparent);
+  background: var(--hairline);
 }
+
 
 /* Nav Styles */
 .nav {
@@ -247,8 +321,9 @@ a {
 }
 
 .nav-logo {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-weight: 900;
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-synthesis-weight: none;
   font-size: 1.8rem;
   letter-spacing: 5px;
   color: var(--text);
@@ -322,32 +397,34 @@ a {
 }
 
 /* Typography elements
-   Headings use the display face (Space Grotesk) set as --font-display in
-   app/layout.tsx. Tailwind size/tracking utilities on individual headings
-   still override sizes — this only assigns the family and lets every page
-   inherit the display role without per-page edits. */
+   Headings and titles use the brand heading role (--rayu-heading: Rayu Custom
+   Color for Latin, Rayu Khmer for Khmer). The display cuts ship Regular 400
+   only, so weights are never synthesised. Tailwind size/tracking utilities on
+   individual headings still override sizes. */
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-display), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-display);
+  font-synthesis-weight: none;
+  font-weight: 400;
   margin: 0;
-  color: #ffffff;
+  color: var(--ink);
   letter-spacing: -0.02em;
 }
 
 h1 {
   font-size: 3.6rem;
-  font-weight: 900;
+  font-weight: 400;
   line-height: 1.15;
   letter-spacing: -0.02em;
 }
 
 h2 {
   font-size: 2.7rem;
-  font-weight: 700;
+  font-weight: 400;
 }
 
 h3 {
   font-size: 1.62rem;
-  font-weight: 600;
+  font-weight: 400;
 }
 
 p {
@@ -356,7 +433,7 @@ p {
 
 /* Section Eyebrow */
 .section-eyebrow {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--rayu-body);
   color: var(--green);
   font-size: 0.95rem;
   font-weight: 600;
@@ -372,203 +449,107 @@ p {
   color: var(--muted);
 }
 
-/* Buttons */
-.btn-ghost {
-  background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: var(--text);
-  padding: 10px 20px;
-  font-size: 1.08rem;
-  font-weight: 500;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.btn-ghost:hover {
-  border-color: rgba(255, 255, 255, 0.3);
-  background-color: rgba(255, 255, 255, 0.05);
-  color: #ffffff;
-}
-
-.btn-primary {
-  position: relative;
-  overflow: hidden;
-  background: var(--green);
-  color: var(--on-primary-button);
-  border: none;
-  padding: 10px 20px;
-  font-size: 1.08rem;
-  font-weight: 600;
-  border-radius: 6px;
-  cursor: pointer;
-  box-shadow: 0 0 12px var(--green-glow-btn);
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.btn-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 0 18px rgba(137, 94, 246, 0.5);
-  background-color: var(--green-dim);
-}
-
-.btn-primary::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 50%;
-  height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.4),
-    transparent
-  );
-  transform: skewX(-25deg);
-}
-
-.btn-primary:hover::before {
-  left: 150%;
-  transition: left 0.6s ease-in-out;
-}
-
-/* Hero primary */
-.btn-hero-primary {
-  position: relative;
-  overflow: hidden;
-  background: var(--green);
-  color: var(--on-primary-button);
-  border: none;
-  padding: 14px 28px;
-  font-size: 1.26rem;
-  font-weight: 700;
-  border-radius: 8px;
-  cursor: pointer;
-  box-shadow: 0 0 16px var(--green-glow-btn);
-  transition: all 0.2s ease;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-
-.btn-hero-primary:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 0 24px rgba(137, 94, 246, 0.6);
-  background-color: var(--green-dim);
-}
-
-.btn-hero-primary::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 50%;
-  height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.4),
-    transparent
-  );
-  transform: skewX(-25deg);
-}
-
-.btn-hero-primary:hover::before {
-  left: 150%;
-  transition: left 0.6s ease-in-out;
-}
-
-/* Hero ghost with hover underline */
+/* Buttons — flat, token-driven. The legacy names stay because admin screens
+   still write .btn-primary / .btn-ghost; the glow, shimmer and lift are gone. */
+.btn-ghost,
 .btn-hero-ghost {
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--hairline-strong);
   color: var(--text);
-  padding: 14px 28px;
-  font-size: 1.26rem;
-  font-weight: 600;
-  border-radius: 8px;
+  padding: 10px 20px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  border-radius: 10px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+  min-height: 44px;
 }
 
+.btn-ghost:hover,
 .btn-hero-ghost:hover {
-  border-color: rgba(255, 255, 255, 0.3);
-  background-color: rgba(255, 255, 255, 0.05);
-  color: #ffffff;
+  border-color: var(--primary-line);
+  background-color: var(--hover);
+  color: var(--ink);
+}
+
+.btn-primary,
+.btn-hero-primary,
+.btn {
+  position: relative;
+  background: var(--primary);
+  color: var(--on-primary-button);
+  border: none;
+  padding: 10px 20px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  border-radius: 10px;
+  cursor: pointer;
+  box-shadow: none;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.btn-primary:hover,
+.btn-hero-primary:hover,
+.btn:hover {
+  background-color: var(--primary-hover);
+}
+
+.btn-primary:active,
+.btn-hero-primary:active,
+.btn:active {
+  transform: translateY(1px);
 }
 
 /* Terminal button */
 .btn-terminal {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  color: var(--green);
-  background: var(--bg3);
-  border: 1px solid var(--border-bright);
-  padding: 14px 24px;
-  font-size: 1.2rem;
+  font-family: var(--font-mono);
+  color: var(--primary-text);
+  background: var(--canvas);
+  border: 1px solid var(--hairline);
+  padding: 12px 20px;
+  font-size: 0.95rem;
   font-weight: 500;
-  border-radius: 8px;
+  border-radius: 10px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  min-height: 44px;
 }
 
 .btn-terminal:hover {
-  border-color: var(--green);
-  background: #111823;
-  box-shadow: 0 0 12px rgba(137, 94, 246, 0.2);
-}
-
-/* Legacy .btn mapping for backward compatibility */
-.btn {
-  display: inline-block;
-  padding: 0.6rem 1.1rem;
-  border-radius: 6px;
-  background: var(--green);
-  color: var(--on-primary-button);
-  font-weight: 600;
-  border: none;
-  cursor: pointer;
-  box-shadow: 0 0 12px var(--green-glow-btn);
-  transition: all 0.2s ease;
-}
-
-.btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 0 18px rgba(137, 94, 246, 0.5);
-  background-color: var(--green-dim);
+  border-color: var(--primary-line);
+  background: var(--canvas-soft);
 }
 
 .btn.secondary {
   background: transparent;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--hairline-strong);
   color: var(--text);
   box-shadow: none;
 }
 
 .btn.secondary:hover {
-  border-color: rgba(255, 255, 255, 0.3);
-  background-color: rgba(255, 255, 255, 0.05);
-  color: #ffffff;
+  border-color: var(--primary-line);
+  background-color: var(--hover);
+  color: var(--ink);
   transform: none;
 }
 
-.btn:disabled {
+.btn:disabled,
+.btn-primary:disabled,
+.btn-ghost:disabled {
   opacity: 0.5;
   cursor: not-allowed;
   transform: none !important;
@@ -592,95 +573,52 @@ p {
    If a page needs a reusable grid, give it a scoped, non-Tailwind name (a CSS
    Module class, or `.dash-grid`), never a utility spelling. */
 
-/* Card */
+/* Card — raised surface on paper, hairline frame, no glow or top-line reveal. */
 .card {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
   padding: 1.5rem;
   position: relative;
-  overflow: hidden;
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease, box-shadow 0.3s ease;
-}
-
-.card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background-color: var(--green);
-  transform: scaleX(0);
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
-  transform-origin: center;
+  transition: border-color 0.2s ease;
 }
 
 .card:hover {
-  transform: translateY(-3px);
-  border-color: var(--border-bright);
-  box-shadow: 0 10px 30px rgba(137, 94, 246, 0.05);
-}
-
-.card:hover::before {
-  transform: scaleX(1);
+  border-color: var(--hairline-strong);
 }
 
 .card.highlight {
-  border-color: var(--border-bright);
-  box-shadow: 0 4px 20px rgba(137, 94, 246, 0.05);
-}
-
-.card.highlight::before {
-  transform: scaleX(1);
+  border-color: var(--primary-line);
 }
 
 .card-title {
   font-family: inherit;
-  font-size: 1.35rem;
-  font-weight: 700;
+  font-size: 1.2rem;
+  font-weight: 600;
   margin-bottom: 0.5rem;
-  color: #ffffff;
+  color: var(--ink);
 }
 
 /* Stat Cell */
 .stat-cell {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+  border-radius: 14px;
   padding: 1.25rem 1.5rem;
   position: relative;
-  overflow: hidden;
-  transition: all 0.3s ease;
-}
-
-.stat-cell::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--green), transparent);
-  transform: scaleX(0);
-  transition: transform 0.3s ease;
+  transition: border-color 0.2s ease;
 }
 
 .stat-cell:hover {
-  border-color: var(--border-bright);
-  transform: translateY(-1px);
-}
-
-.stat-cell:hover::before {
-  transform: scaleX(1);
+  border-color: var(--hairline-strong);
 }
 
 .stat-num {
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
   font-size: clamp(1.25rem, 1.55vw, 1.65rem);
-  font-weight: 700;
-  color: #ffffff;
+  font-weight: 600;
+  color: var(--ink);
   letter-spacing: -0.02em;
   margin-bottom: 0.25rem;
 }
@@ -694,24 +632,36 @@ p {
   letter-spacing: 0.05em;
 }
 
-/* Badges */
+/* Badges — status/tint chips, never action colours. */
 .badge {
   display: inline-flex;
   align-items: center;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   padding: 0.2rem 0.65rem;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--text);
-  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--primary-tint);
+  color: var(--primary-text);
+  border: 1px solid var(--primary-line);
   font-weight: 500;
 }
 
 .badge.active {
-  background: rgba(137, 94, 246, 0.08);
-  color: var(--green);
-  border-color: var(--border-bright);
+  background: var(--primary-tint);
+  color: var(--primary-text);
+  border-color: var(--primary-line);
+}
+
+.badge.warn {
+  background: var(--warn-tint);
+  color: var(--warn);
+  border-color: var(--warn-line);
+}
+
+.badge.danger {
+  background: var(--danger-tint);
+  color: var(--danger);
+  border-color: var(--danger-line);
 }
 
 /* GitHub stars in nav */
@@ -720,31 +670,32 @@ p {
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  border-radius: 6px;
+  border-radius: 8px;
   color: var(--text);
   text-decoration: none;
-  transition: all 0.2s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
   white-space: nowrap;
 }
 .nav-github-stars:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #ffffff;
+  background: var(--hover);
+  color: var(--ink);
 }
 .nav-github-stars svg {
   flex-shrink: 0;
 }
 .nav-github-stars-count {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.85rem;
   font-weight: 600;
 }
 
 .price {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 2.2rem;
-  font-weight: 800;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   margin: 1rem 0;
-  color: #ffffff;
+  color: var(--ink);
 }
 
 /* Default table styling */
@@ -753,7 +704,7 @@ table {
   border-collapse: separate;
   border-spacing: 0;
   margin-top: 1rem;
-  background: var(--bg2);
+  background: var(--surface-raised);
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow: hidden;
@@ -770,9 +721,9 @@ tr:last-child td {
 }
 
 th {
-  background: var(--bg3);
+  background: var(--canvas-3);
   color: var(--muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   letter-spacing: 0.05em;
   font-weight: 600;
@@ -781,585 +732,102 @@ th {
 
 td {
   font-size: 0.88rem;
-  color: var(--text);
+  color: var(--body-ink);
 }
 
 tr:hover td {
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--hover);
 }
 
 input.btn.secondary {
-  background: var(--bg2) !important;
+  background: var(--surface-raised) !important;
   border: 1px solid var(--border) !important;
   color: var(--text) !important;
   padding: 0.6rem 0.9rem !important;
   border-radius: 8px !important;
   font-family: inherit !important;
   font-size: 0.9rem !important;
-  transition: all 0.2s ease !important;
+  transition: border-color 0.15s ease !important;
   text-align: left !important;
   box-shadow: none !important;
 }
 
 input.btn.secondary:focus {
-  outline: none !important;
-  border-color: var(--green) !important;
-  box-shadow: 0 0 10px rgba(137, 94, 246, 0.1) !important;
+  outline: 2px solid var(--primary) !important;
+  outline-offset: 2px !important;
+  border-color: var(--primary) !important;
+  box-shadow: none !important;
 }
 
-/* Ticker Container & Animation */
-.ticker-container {
-  width: 100%;
-  overflow: hidden;
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  background: rgba(7, 11, 15, 0.5);
-  padding: 1rem 0;
-  position: relative;
-  margin: 4rem 0;
-}
+/* =========================================================================
+   Legacy utilities still referenced by admin / console / components.
+   Token-driven so they follow light (warm paper) and dark (graphite).
+   ========================================================================= */
 
-.ticker-container::before,
-.ticker-container::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 100px;
-  z-index: 2;
-  pointer-events: none;
+.pulse {
+  animation: pulse 2s infinite ease-in-out;
 }
-
-.ticker-container::before {
-  left: 0;
-  background: linear-gradient(90deg, var(--bg) 0%, transparent 100%);
+@keyframes pulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 1; }
 }
-
-.ticker-container::after {
-  right: 0;
-  background: linear-gradient(270deg, var(--bg) 0%, transparent 100%);
+.cursor-blink {
+  animation: blink 1s infinite steps(2);
+  color: var(--primary-text);
 }
-
-.ticker-track {
-  display: flex;
-  gap: 3.5rem;
-  width: max-content;
-  animation: ticker 40s linear infinite;
-}
-
-.ticker-item {
-  font-family: inherit;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--text);
-  opacity: 0.7;
-  transition: opacity 0.2s ease, color 0.2s ease;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ticker-item:hover {
-  opacity: 1;
-  color: var(--green);
-}
-
-/* Comparison Table — "Why Rayu Outperforms" */
-.compare-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  margin-top: 2rem;
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  overflow: hidden;
-  table-layout: fixed;
-  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.7);
-}
-
-.compare-table th,
-.compare-table td {
-  padding: 1.25rem 1.5rem;
-  text-align: center;
-  border-bottom: 1px solid var(--border);
-  font-size: 1.14rem;
-  vertical-align: middle;
-  line-height: 1.4;
-}
-
-.compare-table th:first-child,
-.compare-table td:first-child {
-  text-align: left;
-  width: 28%;
-}
-
-.compare-table thead th {
-  background: var(--bg3);
-  font-family: inherit;
-  font-size: 0.88rem;
-  letter-spacing: 1.5px;
-  font-weight: 800;
-  text-transform: uppercase;
-  color: var(--text);
-  padding-top: 1.4rem;
-  padding-bottom: 1.4rem;
-  border-bottom: 1px solid var(--border-bright);
-}
-
-.compare-table thead th.rayu-col {
-  color: #030507;
-  background: linear-gradient(135deg, var(--green) 0%, var(--green-dim) 100%);
-  border-bottom-color: var(--green);
-  position: relative;
-}
-
-.compare-table thead th.rayu-col::after {
-  content: "";
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: var(--green);
-  box-shadow: 0 0 16px var(--green-glow-btn);
-}
-
-.compare-table td {
-  color: #ffffff;
-  font-weight: 500;
-}
-
-.compare-table td.rayu-col {
-  background: rgba(137, 94, 246, 0.08);
-  color: var(--green);
-  font-weight: 700;
-  border-left: 1px solid var(--border-bright);
-  border-right: 1px solid var(--border-bright);
-}
-
-.compare-table tbody tr:nth-child(odd) td {
-  background: rgba(255, 255, 255, 0.015);
-}
-
-.compare-table tbody tr:nth-child(odd) td.rayu-col {
-  background: rgba(137, 94, 246, 0.06);
-}
-
-.compare-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.compare-table tbody tr:hover td {
-  background: rgba(255, 255, 255, 0.04);
-}
-
-.compare-table tbody tr:hover td.rayu-col {
-  background: rgba(137, 94, 246, 0.12);
-}
-
-.compare-table .row-label {
-  font-family: inherit;
-  font-weight: 700;
-  color: #ffffff;
-  font-size: 1.12rem;
-  letter-spacing: -0.01em;
-}
-
-.compare-table .cmp-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  font-size: 0.9rem;
-  font-weight: 800;
-  margin-right: 8px;
-  flex-shrink: 0;
-}
-
-.compare-table .cmp-icon.yes {
-  background: rgba(137, 94, 246, 0.15);
-  color: var(--green);
-  box-shadow: 0 0 10px rgba(137, 94, 246, 0.15);
-}
-
-.compare-table .cmp-icon.no {
-  background: rgba(255, 51, 102, 0.12);
-  color: var(--red);
-}
-
-.compare-table .cmp-icon.warn {
-  background: rgba(255, 189, 46, 0.12);
-  color: #ffbd2e;
-}
-
-.compare-table .cmp-icon.neutral {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--muted);
-}
-
-.compare-table .cmp-text {
-  opacity: 0.9;
-}
-
-.compare-table .cmp-text.dim {
-  opacity: 0.55;
-  color: var(--text);
-}
-
-.compare-table .cmp-text.negative {
-  color: #ff8fa3;
-}
-
-.compare-table .cmp-text.warning {
-  color: #ffd54f;
-}
-
-.compare-table .cmp-text.positive {
-  color: var(--green);
-  font-weight: 700;
-}
-
-/* Testimonials — ribbon card design */
-.testimonial-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 64px;
-  margin-top: 2rem;
-  padding: 0 1rem;
-}
-
-.testimonial-card {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: 24px;
-  box-shadow:
-    0 24px 60px -24px rgba(0, 0, 0, 0.7),
-    0 0 0 1px rgba(137, 94, 246, 0.04);
-  padding: 0 24px 28px;
-  position: relative;
-  overflow: visible;
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease, box-shadow 0.3s ease;
-}
-
-.testimonial-card:hover {
-  transform: translateY(-6px);
-  border-color: var(--border-bright);
-  box-shadow:
-    0 32px 72px -28px rgba(0, 0, 0, 0.8),
-    0 0 32px rgba(137, 94, 246, 0.12);
-}
-
-.testimonial-card-top {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 18px;
-  margin-bottom: 6px;
-  z-index: 2;
-}
-
-.testimonial-ribbon {
-  position: relative;
-  top: 0;
-  left: -24px;
-  right: -24px;
-  width: calc(100% + 48px);
-  height: 88px;
-  background: linear-gradient(100deg, rgba(137, 94, 246, 0.18) 0%, rgba(137, 94, 246, 0.12) 100%);
-  border-radius: 24px 24px 0 0;
-  clip-path: polygon(0 0, 100% 0, 100% 58%, 88% 100%, 0 100%);
-  border-bottom: 1px solid rgba(137, 94, 246, 0.25);
-  margin-bottom: -28px;
-}
-
-.testimonial-avatar {
-  position: relative;
-  z-index: 2;
-  width: 84px;
-  height: 84px;
-  border-radius: 20px;
-  border: 3px solid var(--bg2);
-  background: linear-gradient(135deg, #0d1117 0%, #030507 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #ffffff;
-  font-family: inherit;
-  font-weight: 800;
-  font-size: 31px;
-  letter-spacing: 1px;
-  box-shadow:
-    0 10px 24px -8px rgba(0, 0, 0, 0.6),
-    0 0 0 1px rgba(137, 94, 246, 0.2);
-  flex-shrink: 0;
-}
-
-.testimonial-who {
-  position: relative;
-  z-index: 2;
-  margin-top: 44px;
-}
-
-.testimonial-name {
-  font-family: inherit;
-  font-weight: 800;
-  font-size: 20px;
-  color: #ffffff;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-}
-
-.testimonial-role {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 14px;
-  color: var(--green);
-  margin-top: 6px;
-  font-weight: 500;
-}
-
-.testimonial-quote-wrap {
-  background: var(--bg3);
-  border-radius: 16px;
-  padding: 22px 22px 20px;
-  margin-top: 20px;
-  position: relative;
-  border: 1px solid var(--border);
-}
-
-.testimonial-quote-mark {
-  font-family: inherit;
-  font-size: 46px;
-  font-weight: 900;
-  line-height: 1;
-  color: var(--green);
-  opacity: 0.9;
-  display: block;
-  margin-bottom: 4px;
-  text-shadow: 0 0 20px rgba(137, 94, 246, 0.3);
-}
-
-.testimonial-text {
-  font-size: 16px;
-  line-height: 1.6;
-  color: #ffffff;
-  font-weight: 400;
-}
-
-.testimonial-rating-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 20px;
-}
-
-.testimonial-stars {
-  display: flex;
-  gap: 4px;
-}
-
-.testimonial-stars .star {
-  color: #F5B400;
-  font-size: 19px;
-  text-shadow: 0 0 8px rgba(245, 180, 0, 0.4);
-}
-
-.testimonial-tag {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #030507;
-  background: linear-gradient(135deg, var(--green) 0%, var(--green-dim) 100%);
-  padding: 5px 12px;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  box-shadow: 0 0 16px var(--green-glow);
-}
-
-@media (max-width: 760px) {
-  .testimonial-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Provider chips grid */
-.provider-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 1rem;
-  margin-top: 2rem;
-}
-
-.provider-chip {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 1.1rem 1.25rem;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  transition: all 0.25s ease;
-  position: relative;
-  overflow: hidden;
-}
-
-.provider-chip:hover {
-  border-color: var(--border-bright);
-  transform: translateY(-2px);
-  box-shadow: 0 6px 20px rgba(137, 94, 246, 0.06);
-}
-
-.provider-chip:hover .provider-dot {
-  box-shadow: 0 0 12px var(--green);
-}
-
-.provider-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--green);
-  flex-shrink: 0;
-  transition: box-shadow 0.25s ease;
-}
-
-.provider-name {
-  font-family: inherit;
-  font-weight: 600;
-  font-size: 1rem;
-  color: var(--text);
-  letter-spacing: 0.5px;
-}
-
-.provider-tag {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.75rem;
-  color: var(--muted);
-  margin-left: auto;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-}
-
-/* Animations declarations */
-@keyframes breathe {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.8;
-    box-shadow: 0 0 8px var(--green);
-  }
-  50% {
-    transform: scale(1.25);
-    opacity: 1;
-    box-shadow: 0 0 16px var(--green);
-  }
-}
-
 @keyframes blink {
   0%, 100% { opacity: 1; }
   50% { opacity: 0; }
 }
 
-@keyframes ticker {
-  0% { transform: translate3d(0, 0, 0); }
-  100% { transform: translate3d(-50%, 0, 0); }
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 0.6; }
-  50% { opacity: 1; }
-}
-
-.pulse {
-  animation: pulse 2s infinite ease-in-out;
-}
-
-.cursor-blink {
-  animation: blink 1s infinite steps(2);
-  color: var(--green);
-}
-
-/* Responsive Overrides */
-@media (max-width: 768px) {
-  .nav-links {
-    display: none;
-  }
-  .nav {
-    padding: 0 24px;
-  }
-  .container {
-    padding: 2.5rem 1.5rem;
-  }
-  h1 {
-    font-size: 2.7rem;
-  }
-  h2 {
-    font-size: 2.1rem;
-  }
-}
-
-
 /* Segmented control (e.g. 7/30/90 range toggle) */
 .seg {
   display: inline-flex;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   overflow: hidden;
+  background: var(--surface-raised);
 }
-
 .seg button {
-  background: var(--bg2);
-  color: var(--text);
-  opacity: 0.75;
+  background: transparent;
+  color: var(--body-ink);
   border: none;
   padding: 0.45rem 0.85rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.82rem;
+  font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
-
 .seg button + button {
   border-left: 1px solid var(--border);
 }
-
+.seg button:hover {
+  color: var(--ink);
+}
 .seg button.active {
-  background: var(--green-glow);
-  color: var(--green);
-  opacity: 1;
+  background: var(--primary-tint);
+  color: var(--primary-text);
 }
 
 /* Data table wrapper to keep wide tables scrollable on small screens */
 .table-scroll {
   width: 100%;
   overflow-x: auto;
+  border-radius: 10px;
 }
+.table-scroll::-webkit-scrollbar { height: 6px; }
+.table-scroll::-webkit-scrollbar-track { background: transparent; }
+.table-scroll::-webkit-scrollbar-thumb { background: var(--hairline-strong); border-radius: 4px; }
+.table-scroll::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 
-/* Badge color variants */
-.badge.warn {
-  background: rgba(255, 189, 46, 0.1);
-  color: #ffbd2e;
-  border-color: rgba(255, 189, 46, 0.25);
-}
-
-.badge.danger {
-  background: rgba(255, 51, 102, 0.1);
-  color: var(--red);
-  border-color: rgba(255, 51, 102, 0.25);
-}
-
-/* Skeleton shimmer */
+/* Skeleton */
 .skeleton {
-  background: linear-gradient(90deg, var(--bg2) 25%, var(--bg3) 50%, var(--bg2) 75%);
+  background: linear-gradient(90deg, var(--canvas-3) 25%, var(--canvas-soft) 50%, var(--canvas-3) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.3s infinite;
   border-radius: 8px;
 }
-
 @keyframes shimmer {
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
@@ -1369,213 +837,38 @@ input.btn.secondary:focus {
 .empty-state {
   text-align: center;
   padding: 3rem 1rem;
-  color: var(--text);
-  opacity: 0.5;
-  font-size: 1.14rem;
+  color: var(--muted);
+  font-size: 1rem;
 }
 
-/* Dialog overlay */
+/* Dialog overlay + panel */
 .dialog-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(3, 5, 7, 0.7);
+  background: var(--overlay);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 200;
   padding: 1rem;
   /* Overlays mount inside `space-y-*` page containers, whose sibling rule sets a
-     margin-top that also applies to fixed boxes — shifting the backdrop down and
-     leaving an uncovered strip. A full-screen overlay never carries a margin. */
+     margin-top that also applies to fixed boxes — a full-screen overlay never
+     carries a margin. */
   margin: 0 !important;
 }
-
 .dialog {
-  background: var(--bg2);
-  border: 1px solid var(--border-bright);
-  border-radius: 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 14px;
+  color: var(--ink);
   padding: 1.5rem;
   max-width: 420px;
   width: 100%;
 }
 
 /* =========================================================================
-   Animations — scroll reveal, stagger, hover effects
+   Admin shell (staff console) — token-driven so it reads on paper and graphite.
    ========================================================================= */
-
-/* Reduced motion: disable all animations */
-@media (prefers-reduced-motion: reduce) {
-  .reveal,
-  .stagger-item,
-  .testimonial-card,
-  .provider-chip,
-  .card,
-  .stat-cell,
-  .compare-table tbody tr,
-  .ticker-track,
-  .testimonial-ribbon::after {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-/* --- Section entrance: fade in + slide up --- */
-@keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(32px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.reveal {
-  animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
-}
-
-/* --- Staggered children: fade in + scale up --- */
-@keyframes fadeInScale {
-  from { opacity: 0; transform: translateY(24px) scale(0.97); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.stagger-item {
-  animation: fadeInScale 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-/* Stagger delays — up to 12 items */
-.stagger-item:nth-child(1)  { animation-delay: 0.03s; }
-.stagger-item:nth-child(2)  { animation-delay: 0.06s; }
-.stagger-item:nth-child(3)  { animation-delay: 0.09s; }
-.stagger-item:nth-child(4)  { animation-delay: 0.12s; }
-.stagger-item:nth-child(5)  { animation-delay: 0.15s; }
-.stagger-item:nth-child(6)  { animation-delay: 0.18s; }
-.stagger-item:nth-child(7)  { animation-delay: 0.21s; }
-.stagger-item:nth-child(8)  { animation-delay: 0.24s; }
-.stagger-item:nth-child(9)  { animation-delay: 0.27s; }
-.stagger-item:nth-child(10) { animation-delay: 0.30s; }
-.stagger-item:nth-child(11) { animation-delay: 0.33s; }
-.stagger-item:nth-child(12) { animation-delay: 0.36s; }
-
-/* --- Table row stagger --- */
-@keyframes slideInRow {
-  from { opacity: 0; transform: translateX(-12px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
-
-.compare-table tbody tr {
-  animation: slideInRow 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.compare-table tbody tr:nth-child(1) { animation-delay: 0.05s; }
-.compare-table tbody tr:nth-child(2) { animation-delay: 0.10s; }
-.compare-table tbody tr:nth-child(3) { animation-delay: 0.15s; }
-.compare-table tbody tr:nth-child(4) { animation-delay: 0.20s; }
-.compare-table tbody tr:nth-child(5) { animation-delay: 0.25s; }
-.compare-table tbody tr:nth-child(6) { animation-delay: 0.30s; }
-
-/* --- Rayu column subtle pulse --- */
-@keyframes rayuPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(137, 94, 246, 0); }
-  50% { box-shadow: inset 0 0 20px rgba(137, 94, 246, 0.06); }
-}
-
-.compare-table thead th.rayu-col {
-  animation: rayuPulse 3s ease-in-out infinite;
-}
-
-/* --- Ribbon shimmer sweep --- */
-@keyframes ribbonShimmer {
-  0% { transform: translateX(-100%) skewX(-25deg); }
-  60% { transform: translateX(200%) skewX(-25deg); }
-  100% { transform: translateX(200%) skewX(-25deg); }
-}
-
-.testimonial-ribbon::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 40%;
-  height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.12),
-    transparent
-  );
-  transform: skewX(-25deg);
-  animation: ribbonShimmer 4s ease-in-out infinite;
-  pointer-events: none;
-}
-
-/* --- Card float on hover --- */
-.testimonial-card {
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.3s ease,
-              box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.testimonial-card:hover {
-  transform: translateY(-8px);
-}
-
-/* --- Provider chip hover lift --- */
-.provider-chip {
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.25s ease,
-              box-shadow 0.3s ease;
-}
-
-.provider-chip:hover {
-  transform: translateY(-3px) scale(1.02);
-}
-
-/* --- Stat cell hover --- */
-.stat-cell {
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.25s ease,
-              box-shadow 0.3s ease;
-}
-
-.stat-cell:hover {
-  transform: translateY(-2px) scale(1.01);
-}
-
-/* --- Feature card hover --- */
-.card {
-  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.3s ease,
-              box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.card:hover {
-  transform: translateY(-4px) scale(1.01);
-}
-
-/* --- Ticker speed (already exists, just ensure smooth) --- */
-.ticker-track {
-  animation: ticker 40s linear infinite;
-}
-
-/* --- Hero terminal fade-in --- */
-@keyframes terminalFadeIn {
-  from { opacity: 0; transform: translateY(16px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.hero-terminal-wrap {
-  animation: terminalFadeIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
-}
-
-/* --- Badge pulse (existing, just ensure smooth) --- */
-.pulse {
-  animation: pulse 2s infinite ease-in-out;
-}
-
-
-/* =========================================================================
-   Admin dashboard shell
-   ========================================================================= */
-
 .admin-shell {
   display: grid;
   grid-template-columns: 260px 1fr;
@@ -1583,53 +876,40 @@ input.btn.secondary:focus {
   align-items: start;
   position: relative;
   z-index: 2;
-  background: var(--bg);
+  background: var(--canvas);
+  color: var(--ink);
 }
-
 .admin-sidebar {
   position: sticky;
   top: 0;
   height: 100vh;
-  border-right: 1px solid var(--border);
-  background: rgba(7, 11, 15, 0.95);
-  backdrop-filter: blur(20px);
+  border-right: 1px solid var(--hairline);
+  background: var(--canvas-soft);
   padding: 1.25rem 0.85rem;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   z-index: 30;
 }
-
-.admin-sidebar::-webkit-scrollbar {
-  width: 4px;
-}
-.admin-sidebar::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.1);
-  border-radius: 4px;
-}
-
 .admin-sidebar-title {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 600;
-  letter-spacing: 2px;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
   padding: 0 0.6rem;
   margin-bottom: 0.75rem;
 }
-
 .admin-nav-group-title {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.66rem;
   font-weight: 600;
-  letter-spacing: 1.5px;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--muted);
   padding: 0.85rem 0.65rem 0.35rem;
-  opacity: 0.75;
 }
-
 .admin-nav {
   list-style: none;
   margin: 0;
@@ -1638,37 +918,30 @@ input.btn.secondary:focus {
   flex-direction: column;
   gap: 2px;
 }
-
 .admin-nav-link {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 0.55rem 0.75rem;
   border-radius: 8px;
-  color: var(--text);
-  opacity: 0.7;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--body-ink);
+  font-family: var(--font-sans);
   font-size: 0.88rem;
   font-weight: 500;
   border-left: 2px solid transparent;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
   text-decoration: none;
 }
-
 .admin-nav-link:hover {
-  opacity: 1;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink);
+  background: var(--hover);
 }
-
 .admin-nav-link.active {
-  opacity: 1;
-  color: var(--green);
-  background: rgba(137, 94, 246, 0.08);
-  border-left-color: var(--green);
+  color: var(--primary-text);
+  background: var(--primary-tint);
+  border-left-color: var(--primary);
   font-weight: 600;
 }
-
 .admin-nav-ico {
   width: 18px;
   height: 18px;
@@ -1677,74 +950,63 @@ input.btn.secondary:focus {
   justify-content: center;
   flex-shrink: 0;
 }
-
 .admin-main {
   min-width: 0; /* allow children (tables) to scroll instead of overflow */
 }
-
 .admin-topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
   padding: 1rem 2rem;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hairline);
   position: sticky;
   top: 0;
-  background: rgba(3, 5, 7, 0.82);
-  backdrop-filter: blur(16px);
+  background: var(--canvas);
   z-index: 20;
 }
-
 .admin-topbar h1 {
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   font-size: 1.35rem;
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.02em;
   margin: 0;
 }
-
 .admin-content {
   padding: 2rem;
 }
-
 .admin-content th {
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   font-size: 0.78rem;
-  color: #cbd5e1;
+  color: var(--muted);
   letter-spacing: 0.04em;
 }
-
 .admin-content .seg button {
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans);
   font-size: 0.85rem;
   font-weight: 500;
 }
-
-/* Forms */
 .admin-input,
 .admin-select {
-  background: var(--bg3);
-  border: 1px solid var(--border);
-  color: var(--text);
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline-strong);
+  color: var(--ink);
   border-radius: 8px;
   padding: 0.6rem 0.8rem;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: var(--font-sans);
   font-size: 0.95rem;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 0.15s ease;
 }
-
 .admin-input:focus,
 .admin-select:focus {
-  outline: none;
-  border-color: var(--green);
-  box-shadow: 0 0 0 3px var(--green-glow);
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+  border-color: var(--primary);
 }
-
 .admin-field-label {
   display: block;
   font-size: 0.78rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--font-sans);
   font-weight: 500;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1752,120 +1014,22 @@ input.btn.secondary:focus {
   margin-bottom: 0.35rem;
 }
 
-/* Segmented control (e.g. 7/30/90 range toggle) */
-.seg {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
+/* Forms (shared inputs outside admin) */
+input,
+select,
+textarea,
+button {
+  font-family: var(--rayu-body);
+  font-synthesis-weight: none;
 }
 
-.seg button {
-  background: var(--bg2);
-  color: var(--text);
-  opacity: 0.6;
-  border: none;
-  padding: 0.45rem 0.9rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.82rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.15s ease;
+/* Khmer passages: no tracking or uppercase transforms leaking in. */
+[lang="km"] {
+  letter-spacing: normal;
+  text-transform: none;
 }
 
-.seg button + button {
-  border-left: 1px solid var(--border);
-}
-
-.seg button.active {
-  background: var(--green-glow);
-  color: var(--green);
-  opacity: 1;
-}
-
-/* Data table wrapper to keep wide tables scrollable on small screens */
-.table-scroll {
-  width: 100%;
-  overflow-x: auto;
-  border-radius: 8px;
-}
-
-.table-scroll::-webkit-scrollbar {
-  height: 6px;
-}
-
-.table-scroll::-webkit-scrollbar-track {
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.table-scroll::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 4px;
-}
-
-.table-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
-}
-
-/* Badge color variants */
-.badge.warn {
-  background: rgba(255, 189, 46, 0.1);
-  color: #ffbd2e;
-  border-color: rgba(255, 189, 46, 0.25);
-}
-
-.badge.danger {
-  background: rgba(255, 51, 102, 0.1);
-  color: var(--red);
-  border-color: rgba(255, 51, 102, 0.25);
-}
-
-/* Skeleton shimmer */
-.skeleton {
-  background: linear-gradient(90deg, var(--bg2) 25%, var(--bg3) 50%, var(--bg2) 75%);
-  background-size: 200% 100%;
-  animation: shimmer 1.3s infinite;
-  border-radius: 8px;
-}
-
-@keyframes shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-
-/* Empty state */
-.empty-state {
-  text-align: center;
-  padding: 3rem 1rem;
-  color: var(--text);
-  opacity: 0.5;
-  font-size: 1.14rem;
-}
-
-/* Dialog overlay */
-.dialog-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(3, 5, 7, 0.7);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 200;
-  padding: 1rem;
-  /* See the earlier .dialog-overlay block: null the inherited `space-y-*` margin. */
-  margin: 0 !important;
-}
-
-.dialog {
-  background: var(--bg2);
-  border: 1px solid var(--border-bright);
-  border-radius: 12px;
-  padding: 1.5rem;
-  max-width: 420px;
-  width: 100%;
-}
-
-/* Admin responsive: sidebar becomes a horizontal scroller on top */
+/* Responsive legacy overrides */
 @media (max-width: 900px) {
   .admin-shell {
     grid-template-columns: 1fr;
@@ -1886,9 +1050,7 @@ input.btn.secondary:focus {
     gap: 6px;
     padding-bottom: 4px;
   }
-  .admin-nav-group-title {
-    display: none;
-  }
+  .admin-nav-group-title { display: none; }
   .admin-nav-link {
     border-left: none;
     border-bottom: 2px solid transparent;
@@ -1898,497 +1060,29 @@ input.btn.secondary:focus {
   }
   .admin-nav-link.active {
     border-left: none;
-    border-bottom-color: var(--green);
+    border-bottom-color: var(--primary);
   }
   .admin-sidebar-title { display: none; }
   .admin-topbar { padding: 0.85rem 1.25rem; }
   .admin-content { padding: 1.25rem; }
 }
 
-/* =========================================================================
-   Animations — scroll reveal, stagger, hover effects
-   ========================================================================= */
+@media (max-width: 768px) {
+  .container {
+    padding: 2.5rem 1.5rem;
+  }
+  h1 { font-size: 2.7rem; }
+  h2 { font-size: 2.1rem; }
+}
 
-/* Reduced motion: disable all animations */
+/* Reduced motion — the static state is the final state. */
 @media (prefers-reduced-motion: reduce) {
-  .reveal,
-  .stagger-item,
-  .testimonial-card,
-  .provider-chip,
-  .card,
-  .stat-cell,
-  .compare-table tbody tr,
-  .ticker-track,
-  .testimonial-ribbon::after {
+  .skeleton,
+  .pulse,
+  .cursor-blink {
     animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-    transition-duration: 0.01ms !important;
   }
-}
-
-/* --- Section entrance: fade in + slide up --- */
-@keyframes fadeInUp {
-  from { opacity: 0; transform: translateY(32px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.reveal {
-  animation: fadeInUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
-}
-
-/* --- Staggered children: fade in + scale up --- */
-@keyframes fadeInScale {
-  from { opacity: 0; transform: translateY(24px) scale(0.97); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.stagger-item {
-  animation: fadeInScale 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-/* Stagger delays — up to 12 items */
-.stagger-item:nth-child(1)  { animation-delay: 0.03s; }
-.stagger-item:nth-child(2)  { animation-delay: 0.06s; }
-.stagger-item:nth-child(3)  { animation-delay: 0.09s; }
-.stagger-item:nth-child(4)  { animation-delay: 0.12s; }
-.stagger-item:nth-child(5)  { animation-delay: 0.15s; }
-.stagger-item:nth-child(6)  { animation-delay: 0.18s; }
-.stagger-item:nth-child(7)  { animation-delay: 0.21s; }
-.stagger-item:nth-child(8)  { animation-delay: 0.24s; }
-.stagger-item:nth-child(9)  { animation-delay: 0.27s; }
-.stagger-item:nth-child(10) { animation-delay: 0.30s; }
-.stagger-item:nth-child(11) { animation-delay: 0.33s; }
-.stagger-item:nth-child(12) { animation-delay: 0.36s; }
-
-/* --- Table row stagger --- */
-@keyframes slideInRow {
-  from { opacity: 0; transform: translateX(-12px); }
-  to   { opacity: 1; transform: translateX(0); }
-}
-
-.compare-table tbody tr {
-  animation: slideInRow 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-.compare-table tbody tr:nth-child(1) { animation-delay: 0.05s; }
-.compare-table tbody tr:nth-child(2) { animation-delay: 0.10s; }
-.compare-table tbody tr:nth-child(3) { animation-delay: 0.15s; }
-.compare-table tbody tr:nth-child(4) { animation-delay: 0.20s; }
-.compare-table tbody tr:nth-child(5) { animation-delay: 0.25s; }
-.compare-table tbody tr:nth-child(6) { animation-delay: 0.30s; }
-
-/* --- Rayu column subtle pulse --- */
-@keyframes rayuPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(137, 94, 246, 0); }
-  50% { box-shadow: inset 0 0 20px rgba(137, 94, 246, 0.06); }
-}
-
-.compare-table thead th.rayu-col {
-  animation: rayuPulse 3s ease-in-out infinite;
-}
-
-/* --- Ribbon shimmer sweep --- */
-@keyframes ribbonShimmer {
-  0% { transform: translateX(-100%) skewX(-25deg); }
-  60% { transform: translateX(200%) skewX(-25deg); }
-  100% { transform: translateX(200%) skewX(-25deg); }
-}
-
-.testimonial-ribbon::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 40%;
-  height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.12),
-    transparent
-  );
-  transform: skewX(-25deg);
-  animation: ribbonShimmer 4s ease-in-out infinite;
-  pointer-events: none;
-}
-
-/* --- Card float on hover --- */
-.testimonial-card {
-  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.3s ease,
-              box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.testimonial-card:hover {
-  transform: translateY(-8px);
-}
-
-/* --- Provider chip hover lift --- */
-.provider-chip {
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.25s ease,
-              box-shadow 0.3s ease;
-}
-
-.provider-chip:hover {
-  transform: translateY(-3px) scale(1.02);
-}
-
-/* --- Stat cell hover --- */
-.stat-cell {
-  transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.25s ease,
-              box-shadow 0.3s ease;
-}
-
-.stat-cell:hover {
-  transform: translateY(-2px) scale(1.01);
-}
-
-/* --- Feature card hover --- */
-.card {
-  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.3s ease,
-              box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.card:hover {
-  transform: translateY(-4px) scale(1.01);
-}
-
-/* --- Ticker speed (already exists, just ensure smooth) --- */
-.ticker-track {
-  animation: ticker 40s linear infinite;
-}
-
-/* --- Hero terminal fade-in --- */
-@keyframes terminalFadeIn {
-  from { opacity: 0; transform: translateY(16px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.hero-terminal-wrap {
-  animation: terminalFadeIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both;
-}
-
-/* --- Badge pulse (existing, just ensure smooth) --- */
-.pulse {
-  animation: pulse 2s infinite ease-in-out;
-}
-
-/* ============================================================
-   Pricing discount promo (static marketing UI on /plans)
-   Purely presentational — no data, no checkout. Reuses the
-   ribbonShimmer keyframe from the testimonial ribbon.
-   ============================================================ */
-
-/* Limited-time pill under the pricing header */
-.promo-banner {
-  position: relative;
-  overflow: hidden;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.8rem;
-  padding: 0.6rem 1.4rem 0.6rem 0.7rem;
-  border-radius: 999px;
-  background:
-    linear-gradient(var(--bg2), var(--bg2)) padding-box,
-    linear-gradient(115deg, var(--green), rgba(137, 94, 246, 0.15) 45%, var(--green)) border-box;
-  border: 1px solid transparent;
-  box-shadow: 0 0 28px rgba(137, 94, 246, 0.16);
-}
-
-.promo-banner::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 32%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(137, 94, 246, 0.22), transparent);
-  transform: skewX(-25deg);
-  animation: ribbonShimmer 3.5s ease-in-out infinite;
-  pointer-events: none;
-}
-
-.promo-banner__tag {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 2px;
-  text-transform: uppercase;
-  color: #030507;
-  background: var(--green);
-  border-radius: 999px;
-  padding: 0.22rem 0.6rem;
-  white-space: nowrap;
-}
-
-.promo-banner__text {
-  font-size: 0.98rem;
-  color: var(--text);
-}
-
-.promo-banner__text strong {
-  color: var(--green);
-  font-weight: 800;
-}
-
-/* Corner tag on each discounted plan card */
-.plan-discount-tag {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  z-index: 3;
-  border-radius: 999px;
-  background: var(--green);
-  color: #030507;
-  font-size: 0.66rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  padding: 0.22rem 0.6rem;
-  box-shadow: 0 0 14px rgba(137, 94, 246, 0.45);
-}
-
-/* Struck-through original price */
-.plan-price-was {
-  text-decoration: line-through;
-  text-decoration-color: rgba(255, 51, 102, 0.75);
-  text-decoration-thickness: 2px;
-}
-
-/* "Save 70%" pill next to the original price */
-.plan-save-pill {
-  background: rgba(255, 51, 102, 0.12);
-  color: var(--red);
-  border: 1px solid rgba(255, 51, 102, 0.35);
-  border-radius: 6px;
-  padding: 0.12rem 0.45rem;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-}
-
-/* ============================================================
-   Pricing promo — motion. All of this is decorative and purely
-   presentational; it never affects the price or the checkout.
-   ============================================================ */
-
-/* Corner tag: a light band sweeping across a green tag, plus a glow
-   breathe. background/animation only — the tag's absolute positioning
-   is left untouched so it stays pinned to the card corner. */
-@keyframes tagSheen {
-  0%   { background-position: 135% 0; }
-  100% { background-position: -135% 0; }
-}
-
-@keyframes promoGlowPulse {
-  0%, 100% { box-shadow: 0 0 12px rgba(137, 94, 246, 0.38); }
-  50%      { box-shadow: 0 0 26px rgba(137, 94, 246, 0.85); }
-}
-
-.plan-discount-tag {
-  background: linear-gradient(100deg, var(--green) 32%, #deceff 50%, var(--green) 68%);
-  background-size: 220% 100%;
-  animation: tagSheen 3.2s linear infinite, promoGlowPulse 2.6s ease-in-out infinite;
-}
-
-/* Sale price: slow neon glow breathe. */
-@keyframes priceGlow {
-  0%, 100% { text-shadow: 0 0 18px rgba(137, 94, 246, 0.28); }
-  50%      { text-shadow: 0 0 34px rgba(137, 94, 246, 0.7); }
-}
-
-.plan-price-now {
-  animation: priceGlow 2.8s ease-in-out infinite;
-}
-
-/* "Save 70%" pill: border pulse. */
-@keyframes pillPulse {
-  0%, 100% { border-color: rgba(255, 51, 102, 0.35); background: rgba(255, 51, 102, 0.10); }
-  50%      { border-color: rgba(255, 51, 102, 0.8);  background: rgba(255, 51, 102, 0.18); }
-}
-
-.plan-save-pill {
-  animation: pillPulse 2.6s ease-in-out infinite;
-}
-
-/* Accessibility: honour the OS "reduce motion" setting. */
-@media (prefers-reduced-motion: reduce) {
-  .plan-discount-tag,
-  .plan-price-now,
-  .plan-save-pill,
-  .promo-banner::after {
-    animation: none;
+  .skeleton {
+    background: var(--canvas-3);
   }
-}
-
-/* ============================================================
-   Pricing page motion — page-level halo + card rise / hover.
-   Reuses the existing fadeInUp/easing language. Decorative only.
-   ============================================================ */
-
-/* Ambient halo drifting behind the pricing header. The header sets its own
-   stacking context so z-index:-1 tucks the glow behind the text. */
-@keyframes promoHaloDrift {
-  0%, 100% { opacity: 0.5; transform: translateX(-50%) scale(1); }
-  50%      { opacity: 0.95; transform: translateX(-50%) scale(1.14); }
-}
-
-.pricing-header {
-  position: relative;
-  z-index: 0;
-  overflow: hidden;
-}
-
-.pricing-header::before {
-  content: "";
-  position: absolute;
-  top: -140px;
-  left: 50%;
-  width: min(920px, 100%);
-  height: 440px;
-  transform: translateX(-50%);
-  background: radial-gradient(ellipse at center, rgba(137, 94, 246, 0.16) 0%, transparent 65%);
-  pointer-events: none;
-  z-index: -1;
-  animation: promoHaloDrift 7s ease-in-out infinite;
-}
-
-/* Plan cards: staggered rise-in on mount, then lift + green glow on hover. */
-@keyframes cardRise {
-  from { opacity: 0; transform: translateY(16px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-.pricing-card {
-  /* `backwards` (not `both`): the entrance holds its start state through the
-     delay, then releases transform once finished — so the :hover lift below is
-     not permanently overridden by the animation's filling value. */
-  animation: cardRise 0.55s cubic-bezier(0.16, 1, 0.3, 1) backwards;
-  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1),
-              border-color 0.3s ease,
-              box-shadow 0.35s ease;
-}
-
-.pricing-card:nth-child(1) { animation-delay: 0.06s; }
-.pricing-card:nth-child(2) { animation-delay: 0.16s; }
-.pricing-card:nth-child(3) { animation-delay: 0.26s; }
-
-.pricing-card:hover {
-  transform: translateY(-8px);
-  border-color: var(--border-bright);
-  box-shadow:
-    0 22px 55px rgba(0, 0, 0, 0.6),
-    0 0 34px rgba(137, 94, 246, 0.2),
-    inset 0 1px 0 rgba(137, 94, 246, 0.45);
-  z-index: 5;
-}
-
-/* Accessibility: honour "reduce motion" for the page flourishes too. */
-@media (prefers-reduced-motion: reduce) {
-  .pricing-card,
-  .pricing-header::before {
-    animation: none !important;
-    opacity: 1 !important;
-    transform: none !important;
-  }
-  .pricing-card:hover {
-    transform: none !important;
-  }
-}
-
-/* ============================================================
-   Model & Cost Analytics (.ma-page) — warm graphite FinOps scope
-   Harmonizes with DESIGN.md surfaces while keeping tabular clarity.
-   ============================================================ */
-.ma-page {
-  --bg: #11110e;
-  --bg2: #161613;
-  --bg3: #1d1d19;
-  --border: #2a2924;
-  --border-bright: #3d3b33;
-  --green: #895ef6;
-  --green-dim: #a582ff;
-  --muted: #9b978c;
-  --text: #eceae3;
-  --red: #f46b7d;
-  color: var(--text);
-}
-
-.ma-page .card {
-  background: var(--bg2);
-  border-color: var(--border);
-}
-
-.ma-page .card:hover {
-  box-shadow: none;
-}
-
-.ma-page .stat-cell {
-  background: var(--bg2);
-  border-color: var(--border);
-}
-
-.ma-page .stat-cell::before {
-  display: none;
-}
-
-.ma-page .stat-cell:hover {
-  transform: none;
-  border-color: var(--border-bright);
-  box-shadow: none !important;
-}
-
-.ma-page .stat-label {
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--muted);
-}
-
-.ma-page .stat-num {
-  font-size: clamp(1.3rem, 1.55vw, 1.65rem);
-  color: #f4f2ec;
-}
-
-.ma-page th {
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
-  font-size: 0.78rem;
-  font-weight: 500;
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--muted);
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.ma-page td {
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
-  font-size: 0.875rem;
-  color: var(--text);
-  border-bottom-color: var(--border);
-}
-
-.ma-page .seg {
-  background: var(--bg3);
-  border-color: var(--border);
-}
-
-.ma-page .seg button {
-  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--muted);
-}
-
-.ma-page .seg button.active {
-  background: rgba(137, 94, 246, 0.14);
-  color: #bda2ff;
-  border-color: rgba(137, 94, 246, 0.35);
 }

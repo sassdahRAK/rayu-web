@@ -1,0 +1,97 @@
+/*
+ * Blue Aurora — crossed X aurora.
+ *
+ * One shared decorative field for heroes: two soft luminous ribbons of the
+ * approved Blue Aurora blues (#006EFF ≤ 35%, #3B8BFF ≤ 18%) cross behind
+ * content, sweep in once on arrival and settle. Consumers compose `.x` into a
+ * positioned box and may tune placement with the --x-* custom properties.
+ *
+ * Only opacity and transform animate. There is no loop; reduced motion shows
+ * the settled frame, and reduced transparency removes the field.
+ */
+
+.x {
+  position: absolute;
+  pointer-events: none;
+  background: radial-gradient(
+    46% 44% at var(--x-left, 50%) var(--x-top, 50%),
+    rgba(0, 110, 255, 0.16) 0%,
+    rgba(0, 110, 255, 0.05) 48%,
+    rgba(0, 110, 255, 0) 74%
+  );
+}
+
+.x::before,
+.x::after {
+  content: '';
+  position: absolute;
+  left: var(--x-left, 50%);
+  top: var(--x-top, 50%);
+  width: var(--x-w, 110%);
+  height: var(--x-h, 30%);
+  border-radius: 50%;
+  filter: blur(clamp(14px, 1.4vw, 22px));
+  opacity: 1;
+}
+
+/* Ribbon "\" — sweeps in from the upper left. */
+.x::before {
+  transform: translate(-50%, -50%) rotate(-31deg);
+  background: radial-gradient(
+    closest-side,
+    rgba(0, 110, 255, 0.32) 0%,
+    rgba(0, 110, 255, 0.2) 36%,
+    rgba(59, 139, 255, 0.12) 64%,
+    rgba(0, 110, 255, 0) 82%
+  );
+}
+
+/* Ribbon "/" — sweeps in from the lower right. */
+.x::after {
+  transform: translate(-50%, -50%) rotate(31deg);
+  background: radial-gradient(
+    closest-side,
+    rgba(0, 110, 255, 0.28) 0%,
+    rgba(0, 110, 255, 0.18) 38%,
+    rgba(59, 139, 255, 0.16) 66%,
+    rgba(0, 110, 255, 0) 82%
+  );
+}
+
+@keyframes xRibbonDown {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(-31deg) translateX(-18%) scaleX(0.62);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(-31deg) translateX(0) scaleX(1);
+  }
+}
+
+@keyframes xRibbonUp {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(31deg) translateX(18%) scaleX(0.62);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(31deg) translateX(0) scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .x::before {
+    animation: xRibbonDown 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  }
+
+  .x::after {
+    animation: xRibbonUp 640ms cubic-bezier(0.2, 0.7, 0.2, 1) 60ms both;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .x {
+    display: none;
+  }
+}

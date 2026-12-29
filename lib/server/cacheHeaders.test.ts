@@ -25,6 +25,11 @@ describe('Cache-Control policy', () => {
       const paths = [
         '/',
         '/download',
+        '/product',
+        '/product/cli',
+        '/product/vscode',
+        '/product/desktop',
+        '/product/swarm',
         '/plans',
         '/docs',
         '/docs/01-installation',
@@ -63,6 +68,7 @@ describe('Cache-Control policy', () => {
         '/billing',
         '/billing/invoices/42',
         '/credits',
+        '/concept',
         '/api/auth/session',
         '/api/support-chat',
       ]
@@ -93,6 +99,8 @@ describe('Cache-Control policy', () => {
       expect(cacheControlFor('/plans', 'admin.rayucode.com')).toBe(PRIVATE_CACHE_CONTROL)
       expect(cacheControlFor('/', 'admin.rayucode.com')).toBe(PRIVATE_CACHE_CONTROL)
       expect(cacheControlFor('/download', 'admin.rayucode.com')).toBe(PRIVATE_CACHE_CONTROL)
+      expect(cacheControlFor('/product', 'admin.rayucode.com')).toBe(PRIVATE_CACHE_CONTROL)
+      expect(cacheControlFor('/product/cli', 'admin.rayucode.com')).toBe(PRIVATE_CACHE_CONTROL)
       expect(cacheControlFor('/admin/sign-in', 'admin.rayucode.com')).toBe(PRIVATE_CACHE_CONTROL)
       // The console tier is guarded by PUBLIC_HOST too, so the admin host's
       // catch-all still wins for these paths.
@@ -118,6 +126,10 @@ describe('Cache-Control policy', () => {
       expect(cacheControlFor('/docsfoo', 'rayucode.com')).toBeUndefined()
       expect(cacheControlFor('/models-archive', 'rayucode.com')).toBeUndefined()
       expect(cacheControlFor('/about-us', 'rayucode.com')).toBeUndefined()
+      // Studio is an external host; there is no /product/studio route, and the
+      // product entries are exact rather than a /product/:path* prefix.
+      expect(cacheControlFor('/product/studio', 'rayucode.com')).toBeUndefined()
+      expect(cacheControlFor('/products', 'rayucode.com')).toBeUndefined()
     })
 
     it('tier 2 is emitted before tier 1 so the permissive rule loses a tie', () => {

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useRelayLang } from './relayLang'
 
 const AVATARS = [
   { initials: 'AK', role: 'Staff SRE', bg: '#1a2744', color: '#61afef' },
@@ -42,6 +43,8 @@ const SCRIPT_META: Record<Platform, { filename: string; href: string; summary: s
 }
 
 export default function HeroCTA() {
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
   const [copied, setCopied] = useState(false)
   const [platform, setPlatform] = useState<Platform>('unix')
 
@@ -71,13 +74,13 @@ export default function HeroCTA() {
             <span className="ml-2 text-[#8b949e] text-[11px] hidden sm:inline">{meta.filename}</span>
           </div>
 
-          <div className="flex items-center gap-1" role="tablist" aria-label="CLI install platform">
+          <div className="flex items-center gap-1" role="tablist" aria-label={km ? 'វេទិកាដំឡើង CLI' : 'CLI install platform'}>
             {(
               [
-                ['unix', 'macOS / Linux'],
-                ['windows', 'Windows'],
-                ['legacyUnix', 'Legacy (Unix)'],
-                ['legacyWin', 'Legacy (Win)'],
+                ['unix', km ? 'macOS / Linux' : 'macOS / Linux'],
+                ['windows', km ? 'Windows' : 'Windows'],
+                ['legacyUnix', km ? 'Legacy (Unix)' : 'Legacy (Unix)'],
+                ['legacyWin', km ? 'Legacy (Win)' : 'Legacy (Win)'],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -148,7 +151,7 @@ export default function HeroCTA() {
           <button
             type="button"
             onClick={copy}
-            aria-label="Copy install command"
+            aria-label={km ? 'ចម្លងពាក្យបញ្ជាដំឡើង' : 'Copy install command'}
             className={`shrink-0 flex items-center justify-center gap-2 px-3.5 py-2 rounded-[6px] font-mono text-xs font-semibold transition-all cursor-pointer ${
               copied
                 ? 'bg-[#895ef6] text-white shadow-[0_0_15px_rgba(137,94,246,0.4)]'
@@ -160,14 +163,14 @@ export default function HeroCTA() {
                 <svg className="w-3.5 h-3.5 text-[#101010]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
                 </svg>
-                <span>Copied!</span>
+                <span>{km ? 'បានចម្លង!' : 'Copied!'}</span>
               </>
             ) : (
               <>
                 <svg className="w-3.5 h-3.5 text-[#8b949e]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                 </svg>
-                <span>Copy</span>
+                <span>{km ? 'ចម្លង' : 'Copy'}</span>
               </>
             )}
           </button>
@@ -177,13 +180,17 @@ export default function HeroCTA() {
         <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#1a1a1a] border-t border-[#3d3a39] text-[11px] font-mono text-[#8b949e]">
           <span className="flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-[#895ef6]" />
-            {meta.summary}
+            {km
+              ? platform === 'unix' || platform === 'windows'
+                ? 'binary Rust ឯករាជ្យ · ធ្វើបច្ចុប្បន្នភាពដោយខ្លួនឯង · ដំឡើង ~3s'
+                : 'CLI Node.js v2 ចាស់ · ធ្វើបច្ចុប្បន្នភាពពេលណាក៏បានដោយ rayu update'
+              : meta.summary}
           </span>
           <a
             href={meta.href}
             className="text-[#bdbdbd] hover:text-[#895ef6] underline underline-offset-2 transition-colors"
           >
-            inspect script &rarr;
+            {km ? 'មើលឯកសារ →' : 'inspect script →'}
           </a>
         </div>
       </div>
@@ -203,7 +210,17 @@ export default function HeroCTA() {
           ))}
         </div>
         <div className="text-xs font-mono text-[#8b949e]">
-          Trusted by <span className="text-white font-semibold">2,400+ engineers</span> shipping agents daily
+          {km ? (
+            <>
+              ទទួលបានទំនុកចិត្តពី <span className="text-white font-semibold">វិស្វករ 2,400+ នាក់</span>{' '}
+              ដែលប្រើ agent ជារៀងរាល់ថ្ងៃ
+            </>
+          ) : (
+            <>
+              Trusted by <span className="text-white font-semibold">2,400+ engineers</span> shipping
+              agents daily
+            </>
+          )}
         </div>
       </div>
     </div>

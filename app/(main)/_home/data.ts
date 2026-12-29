@@ -3,6 +3,19 @@
  * the backend is unreachable. The defaults mirror public/docs/04-models.md and
  * 18-subscription-plans.md; live values always win when the fetch succeeds.
  */
+import { CLI_INSTALL_OPTIONS } from '@/lib/cliInstallers'
+import { DESKTOP_INSTALL_OPTIONS } from '@/lib/desktopInstallers'
+import { dollars, list, modelFamilies, type FaqEntry } from '@/lib/faq'
+import { PRODUCTS } from '@/lib/installProducts'
+import {
+  hasPaidBillingOption,
+  isAddonPlan,
+  isContactSalesPlan,
+  resolvePlanBillingOption,
+  type Plan,
+} from '@/lib/plans'
+import type { PublicFacts } from '@/lib/publicFacts'
+import { LINKS } from '@/lib/site'
 
 export interface HomeModel {
   id: string
@@ -46,11 +59,154 @@ export interface HomeData {
   plans: HomePlan[]
   /** Admin-editable Add-on plans section blurb; null falls back to built-in copy. */
   addonDescription?: string | null
-  /** Admin-published testimonials; empty hides the section entirely. */
+  /** Admin-published testimonials; empty renders the honest invite card. */
   testimonials: HomeTestimonial[]
+  /** Six live-generated FAQ answers, same text as /faq. */
+  faq: FaqEntry[]
+  /** The same six FAQ answers in Khmer, from the same live facts. */
+  faqKm: FaqEntry[]
   version: string
   /** True when either list came from the seeded defaults instead of the API. */
   usingDefaults: boolean
+}
+
+/** The six FAQ entries shown on the homepage, in reading order. */
+export const HOME_FAQ_IDS = [
+  'what-is-rayucode',
+  'price',
+  'models',
+  'install',
+  'pay-from-cambodia',
+  'open-source',
+] as const
+
+/** Pick the homepage FAQ entries out of the full /faq list, keeping its wording. */
+export function selectHomeFaq(entries: FaqEntry[]): FaqEntry[] {
+  return HOME_FAQ_IDS.map((id) => entries.find((entry) => entry.id === id)).filter(
+    (entry): entry is FaqEntry => entry != null,
+  )
+}
+
+const forOnePerson = (plan: Plan) =>
+  !plan.isTeamPlan && !isAddonPlan(plan) && !isContactSalesPlan(plan)
+const forTeams = (plan: Plan) => plan.isTeamPlan && !isContactSalesPlan(plan)
+const pricesKm = (plans: Plan[]) =>
+  list(
+    plans.map((plan) => dollars(resolvePlanBillingOption(plan, 'monthly').option.priceCents)),
+    'ឬ',
+  )
+const numberKm = (value: number) => value.toLocaleString('en-US')
+
+function priceAnswerKm({ plans, payg }: PublicFacts): string[] {
+  const more = '[កញ្ចប់តម្លៃ](/plans) បង្ហាញតម្លៃបច្ចុប្បន្ន រួមទាំងសម្រាប់ 3, 6 និង 12 ខែ។'
+  if (!plans) {
+    return [
+      'មានកញ្ចប់ឥតគិតថ្លៃមួយ ហើយក៏មានកញ្ចប់បង់ប្រាក់សម្រាប់មនុស្សម្នាក់ និងសម្រាប់ក្រុមផងដែរ។',
+      more,
+    ]
+  }
+  const free = plans.find((plan) => forOnePerson(plan) && !hasPaidBillingOption(plan))
+  const paid = plans.filter((plan) => forOnePerson(plan) && hasPaidBillingOption(plan))
+  const teams = plans.filter((plan) => forTeams(plan) && hasPaidBillingOption(plan))
+  const freeCredits = free?.limits?.creditsPerPeriod
+  const freeLine = free
+    ? `មានកញ្ចប់ឥតគិតថ្លៃមួយ${
+        typeof freeCredits === 'number' && freeCredits > 0
+          ? ` ជាមួយឥណទាន ${numberKm(freeCredits)} ក្នុងមួយខែ`
+          : ''
+      }។`
+    : ''
+  const first = [
+    freeLine,
+    paid.length > 0 ? `កញ្ចប់សម្រាប់មនុស្សម្នាក់មានតម្លៃ ${pricesKm(paid)} ក្នុងមួយខែ។` : '',
+    teams.length > 0
+      ? `កញ្ចប់ក្រុមមានតម្លៃ ${pricesKm(teams)} ក្នុងមួយខែ ហើយក្រុមទាំងមូលចែករំលែកឥណទានរួមគ្នា។`
+      : '',
+  ]
+  const credits = [
+    'ម៉ូដែលនីមួយៗប្រើឥណទានតាមអត្រារៀងៗខ្លួន សូមមើល [ម៉ូដែល](/models)។',
+    payg
+      ? `អ្នកក៏អាចទិញឥណទានដោយគ្មានកញ្ចប់បានដែរ ចាប់ពី ${dollars(payg.minTopupCents)}៖ មួយដុល្លារទទួលបាន ${numberKm(payg.creditsPerDollar)} ឥណទាន ហើយឥណទាននេះមិនផុតកំណត់ទេ។`
+      : '',
+  ]
+  return [first.filter(Boolean).join(' '), credits.filter(Boolean).join(' '), more]
+}
+
+function modelsAnswerKm({ models }: PublicFacts): string[] {
+  const choose =
+    'អ្នកជ្រើសម៉ូដែលមួយសម្រាប់ការងារចម្បងដោយប្រើ `/model` និងម៉ូដែលផ្សេងទៀតសម្រាប់ subagent ដោយប្រើ `/agents`។ បញ្ជីនេះផ្លាស់ប្តូរញឹកញាប់ ហើយម៉ូដែលថ្មីដំណើរការបានដោយមិនចាំបាច់ធ្វើបច្ចុប្បន្នភាព រាយុកូដ។'
+  if (!models) {
+    return [
+      'ម៉ូដែលពីក្រុមហ៊ុនផ្សេងៗគ្នាច្រើន លើសមតុល្យឥណទានតែមួយ។ [ម៉ូដែល](/models) បង្ហាញពួកវាជាមួយអត្រា។',
+      choose,
+    ]
+  }
+  const window = Math.max(...models.map((model) => model.maxInputTokens ?? model.contextWindow ?? 0))
+  const size = window >= 1_000_000 ? `${numberKm(window / 1_000_000)} លាន` : numberKm(window)
+  const largest = window > 0 ? ` ម៉ូដែលធំបំផុតអាចអាន ${size} token ក្នុងពេលតែមួយ។` : ''
+  return [
+    `ថ្ងៃនេះមានម៉ូដែល ${models.length} ក្នុងនោះមាន ${list(modelFamilies(models), 'និង')}។${largest} [ម៉ូដែល](/models) បង្ហាញពួកវាទាំងអស់ជាមួយអត្រា។`,
+    choose,
+  ]
+}
+
+/**
+ * The six homepage FAQ entries in Khmer. Same live facts as the English list
+ * from `faqEntries(facts)` so prices, model counts and links never drift.
+ */
+export function homeFaqEntriesKm(facts: PublicFacts): FaqEntry[] {
+  const entries: FaqEntry[] = [
+    {
+      id: 'what-is-rayucode',
+      question: 'តើ រាយុកូដ ជាអ្វី?',
+      answer: [
+        'RayuCode គឺជាភ្នាក់ងារសរសេរកូដ AI សម្រាប់ terminal កម្មវិធី desktop និង VS Code។ វាអានគម្រោងរបស់អ្នក កែសម្រួលឯកសារ និងដំណើរការពាក្យបញ្ជា ហើយអ្នកជ្រើសម៉ូដែល AI សម្រាប់ការងារនីមួយៗលើសមតុល្យឥណទានតែមួយ។',
+        'មនុស្សមួយចំនួនក៏សរសេរថា Rayu Code ឬគ្រាន់តែ Rayu។ ពាក្យបញ្ជាក្នុង terminal គឺ `rayu`។ រាយុកូដ ត្រូវបានបង្កើតនៅកម្ពុជា។ ស្ថាបនិកគឺ Choeng Rayu។',
+      ],
+    },
+    {
+      id: 'price',
+      question: 'តើ រាយុកូដ មានតម្លៃប៉ុន្មាន?',
+      answer: priceAnswerKm(facts),
+    },
+    {
+      id: 'models',
+      question: 'តើខ្ញុំអាចប្រើម៉ូដែល AI ណាខ្លះ?',
+      answer: modelsAnswerKm(facts),
+    },
+    {
+      id: 'install',
+      question: 'តើដំឡើង និងធ្វើបច្ចុប្បន្នភាព រាយុកូដ ដោយរបៀបណា?',
+      answer: [
+        'ដំណើរការមួយក្នុងចំណោមពាក្យបញ្ជាទាំងនេះ។ បន្ទាប់មកវាយ `rayu` ក្នុងថតគម្រោងរបស់អ្នក ហើយចូលគណនី។',
+        '`rayu update` ទទួលបានកំណែថ្មីបំផុត។ រាយុកូដ ក៏ពិនិត្យរកបច្ចុប្បន្នភាពដោយខ្លួនឯងដែរ។ [ដំឡើង](/download) មានវិធីផ្សេងទៀត ហើយ [ឯកសារ](/docs/01-installation) មានព័ត៌មានលម្អិត។',
+      ],
+      commands: [
+        { label: 'Terminal, macOS និង Linux', command: CLI_INSTALL_OPTIONS.v3.macos.cmd },
+        { label: 'Terminal, Windows PowerShell', command: CLI_INSTALL_OPTIONS.v3.windows.cmd },
+        { label: 'កម្មវិធី Desktop, macOS និង Linux', command: DESKTOP_INSTALL_OPTIONS.macos.cmd },
+        { label: 'កម្មវិធី Desktop, Windows PowerShell', command: DESKTOP_INSTALL_OPTIONS.windows.cmd },
+        { label: 'ផ្នែកបន្ថែម VS Code', command: PRODUCTS.vscode.installCommand },
+      ],
+    },
+    {
+      id: 'pay-from-cambodia',
+      question: 'តើខ្ញុំអាចបង់ប្រាក់ដោយរបៀបណា រួមទាំងពីកម្ពុជា?',
+      answer: [
+        'ដោយ KHQR៖ ទំព័របង់ប្រាក់បង្ហាញកូដ QR ហើយអ្នកស្កេនវាដោយកម្មវិធីធនាគារ។ អ្នកក៏អាចបង់ប្រាក់ដោយ Visa ឬ Mastercard បានដែរ។',
+        'កញ្ចប់ដែលអ្នកបង់ប្រាក់ដោយ KHQR មិនបន្តដោយស្វ័យប្រវត្តិទេ ដូច្នេះគ្មានការគិតប្រាក់បន្ថែមនៅពេលក្រោយ។ សូមមើល [លក្ខខណ្ឌបង់ប្រាក់](/terms)។',
+      ],
+    },
+    {
+      id: 'open-source',
+      question: 'តើ រាយុកូដ ជាកម្មវិធីបើកចំហឬ?',
+      answer: [
+        `កម្មវិធីគឺជាកម្មវិធីបើកចំហ ក្រោមអាជ្ញាបណ្ណ MIT៖ [កម្មវិធី terminal និង engine របស់វា](${LINKS.engineSource}) និង [កម្មវិធី desktop និងផ្នែកបន្ថែម VS Code](${LINKS.appSource})។ engine ផ្អែកលើ Jcode របស់ Jeremy Huang។`,
+        'គេហទំព័រ និងសេវាសម្រាប់គណនី និងម៉ូដែល មិនមែនជាកូដសាធារណៈទេ។',
+      ],
+    },
+  ]
+  return entries
 }
 
 export const DEFAULT_MODELS: HomeModel[] = [
@@ -172,10 +328,14 @@ export function arrangeModels(
   return sortModels(filterModels(models, filters), sort, job)
 }
 
-export function ctxLabel(ctx: number | null): string | null {
+export function ctxLabel(ctx: number | null, km = false): string | null {
   if (!ctx) return null
-  if (ctx >= 1_000_000) return `${Math.round(ctx / 1_000_000)}M context`
-  return `${Math.round(ctx / 1000)}K context`
+  if (ctx >= 1_000_000) {
+    const size = `${Math.round(ctx / 1_000_000)}M`
+    return km ? `បរិបទ ${size}` : `${size} context`
+  }
+  const size = `${Math.round(ctx / 1000)}K`
+  return km ? `បរិបទ ${size}` : `${size} context`
 }
 
 export function priceLabel(cents: number): string {

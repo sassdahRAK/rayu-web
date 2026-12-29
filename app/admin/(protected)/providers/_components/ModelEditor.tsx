@@ -224,7 +224,7 @@ export function ModelEditor({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-sm !m-0"
+      className="fixed inset-0 z-50 flex justify-end bg-[var(--overlay)] backdrop-blur-sm !m-0"
       onMouseDown={(e) => {
         // Close on a press that STARTED on the backdrop. Checking the mousedown
         // target (not the click target) means drag-selecting text inside a field

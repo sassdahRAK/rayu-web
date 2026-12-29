@@ -103,7 +103,7 @@ export default function UsageDashboardSection({ token }: { token: string | null 
 
   if (!token) {
     return (
-      <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 text-center sm:p-5">
+      <section className="rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 text-center sm:p-5">
         <p className="m-0 text-[13px] leading-[1.5] text-[var(--mute)]">
           Sign in to see your usage.
         </p>
@@ -112,20 +112,24 @@ export default function UsageDashboardSection({ token }: { token: string | null 
   }
 
   return (
-    <div className="space-y-6">
-      {/* Header with time range switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--hairline)] pb-3">
-        <div>
+    <div className="space-y-5">
+      {/* Pinned logbook header with the time range switcher */}
+      <div className="rc-toolbar flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <h2 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
             Request usage
           </h2>
-          <p className="m-0 mt-1 hidden text-[12.5px] leading-[1.5] text-[var(--mute)] sm:block">
-            Requests, model routing, and cache efficiency across your sessions.
+          <p className="m-0 mt-0.5 hidden text-[12.5px] leading-[1.5] text-[var(--mute)] sm:block">
+            {days}-day window · Requests, model routing, and cache efficiency across your sessions.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-3)] p-1">
+          <div
+            role="group"
+            aria-label="Time range"
+            className="flex items-center gap-1 rounded-[12px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-1"
+          >
             <Calendar size={13} className="ml-1.5 text-[var(--mute)]" aria-hidden="true" />
             {WINDOWS.map((w) => (
               <button
@@ -133,10 +137,10 @@ export default function UsageDashboardSection({ token }: { token: string | null 
                 type="button"
                 onClick={() => setDays(w)}
                 aria-pressed={days === w}
-                className={`h-8 cursor-pointer rounded-md px-2.5 font-mono text-[12px] font-medium transition-colors ${
+                className={`h-9 min-w-[48px] cursor-pointer rounded-[9px] px-3 font-mono text-[12px] font-medium transition-colors ${
                   days === w
                     ? 'bg-[var(--primary)] text-[var(--on-primary-button)]'
-                    : 'text-[var(--mute)] hover:bg-[var(--canvas-soft)] hover:text-[var(--ink)]'
+                    : 'text-[var(--mute)] hover:bg-[var(--canvas-3)] hover:text-[var(--ink)]'
                 }`}
               >
                 {w}d
@@ -148,29 +152,33 @@ export default function UsageDashboardSection({ token }: { token: string | null 
             type="button"
             onClick={() => void load(undefined, { fresh: true })}
             disabled={loading}
-            aria-label="Refresh usage"
-            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] disabled:opacity-50"
+            aria-label={loading ? 'Refreshing usage' : 'Refresh usage'}
+            aria-busy={loading}
+            className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:bg-[var(--canvas-3)] disabled:opacity-50"
           >
             <RefreshCw
               size={14}
               aria-hidden="true"
               className={loading ? 'animate-spin text-[var(--primary-text)]' : 'text-[var(--mute)]'}
             />
-            <span className="hidden sm:inline">Refresh</span>
+            <span className="hidden sm:inline">{loading ? 'Refreshing…' : 'Refresh'}</span>
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px]">
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-[12px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px]"
+        >
           <div className="flex items-center gap-2 text-[var(--danger)]">
-            <AlertCircle size={15} aria-hidden="true" />
+            <AlertCircle size={15} aria-hidden="true" className="shrink-0" />
             <span>{error}</span>
           </div>
           <button
             type="button"
             onClick={() => void load(undefined, { fresh: true })}
-            className="h-9 shrink-0 px-2 font-medium text-[var(--ink)] underline hover:text-[var(--primary-text)]"
+            className="h-10 shrink-0 rounded-lg px-2.5 font-medium text-[var(--ink)] underline decoration-dashed underline-offset-2 hover:text-[var(--primary-text)]"
           >
             Retry
           </button>
@@ -179,17 +187,17 @@ export default function UsageDashboardSection({ token }: { token: string | null 
 
       {summary && <UsageTotals summary={summary} />}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <DailyCreditsChart series={daily} />
         <DailyRequestsChart series={daily} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         {summary && <SubscriptionVsPaygChart summary={summary} />}
         <BreakdownPanel title="Credits by model" rows={byModel} />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-5 lg:grid-cols-2">
         <BreakdownPanel title="Usage by hosting" rows={byProvider} />
         <ApiKeyUsagePanel rows={byKey} />
       </div>
@@ -197,15 +205,15 @@ export default function UsageDashboardSection({ token }: { token: string | null 
       {byProduct && <ProductUsagePanel summary={byProduct} />}
 
       {/* Collapsible individual requests section */}
-      <section className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
+      <section className="rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
         <button
           type="button"
           onClick={() => setShowRecords((v) => !v)}
-          className="flex w-full items-center justify-between gap-2 border-0 bg-transparent p-0 text-left"
+          className="flex min-h-[44px] w-full items-center justify-between gap-2 border-0 bg-transparent p-0 text-left"
           aria-expanded={showRecords}
         >
           <div className="flex min-w-0 items-center gap-2">
-            <Activity size={15} aria-hidden="true" className="shrink-0 text-[var(--primary-text)]" />
+            <Activity size={16} aria-hidden="true" className="shrink-0 text-[var(--primary-text)]" />
             <span className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
               Request log
             </span>
@@ -225,7 +233,7 @@ export default function UsageDashboardSection({ token }: { token: string | null 
           </div>
         </button>
         {showRecords && (
-          <div className="mt-4 border-t border-[var(--hairline)] pt-4">
+          <div className="mt-2 border-t border-[var(--hairline)] pt-4">
             <UsageRecordsTable rows={records} />
           </div>
         )}

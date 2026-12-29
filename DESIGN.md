@@ -40,33 +40,32 @@ colors:
   error: "#cf2d56"
 typography:
   display:
-    fontFamily: Inter
+    fontFamily: "Rayu Custom Color, Rayu Khmer"
     fontWeight: 400
     fontSize: clamp(38px, 4.6vw, 60px)
     lineHeight: 1.06
     letterSpacing: -0.032em
   section:
-    fontFamily: Inter
+    fontFamily: "Rayu Custom Color, Rayu Khmer"
     fontWeight: 400
     fontSize: clamp(30px, 3.6vw, 44px)
     lineHeight: 1.12
     letterSpacing: -0.025em
   accent-word:
-    fontFamily: Instrument Serif
+    fontFamily: Rayu Custom Color
     fontWeight: 400
-    fontStyle: italic
   title:
-    fontFamily: Inter
+    fontFamily: "Rayu Custom Color, Rayu Khmer"
     fontWeight: 600
     fontSize: 17px
     lineHeight: 1.35
   body:
-    fontFamily: Inter
+    fontFamily: Kantumruy Pro
     fontWeight: 400
     fontSize: 16px
     lineHeight: 1.5
   lead:
-    fontFamily: Inter
+    fontFamily: Kantumruy Pro
     fontWeight: 400
     fontSize: 17px
     lineHeight: 1.55
@@ -77,7 +76,7 @@ typography:
     letterSpacing: 0.06em
     textTransform: uppercase
   pill:
-    fontFamily: Inter
+    fontFamily: Kantumruy Pro
     fontWeight: 600
     fontSize: 11px
     letterSpacing: 0.07em
@@ -135,6 +134,8 @@ components:
     textColor: "{colors.body}"
 ---
 
+> Read first: [agent.md](../../agent.md) — mandatory brand rule for every page.
+
 # Rayu Code
 
 ## Overview
@@ -162,7 +163,7 @@ All text pairs pass WCAG AA in both themes. `muted` is the lowest colour allowed
 
 ## Typography
 
-Inter carries everything at weight 400 for display, which keeps the voice calm (Cursor's CursorGothic is licensed; Inter is its documented stand-in). Each headline may set one word in Instrument Serif italic, a hoplite cue; that is the only serif on the site. JetBrains Mono is used for code, commands, credit numbers and small uppercase labels. Fonts load through `next/font` as `--font-sans`, `--font-mono` and `--font-serif`.
+Every page follows the [mandatory brand rule in agent.md](../../agent.md#mandatory-brand-rule), with paths relative to the project root: logo `brand/Fox.svg`; Latin headings and titles `brand/RayuCustom-Color.ttf`; Khmer headings and titles `text/khmer/RayuKhmer-Regular.ttf`; Latin paragraph and body copy `brand/KantumruyPro-Latin.woff2`; Khmer paragraph and body copy `brand/KantumruyPro-Khmer.woff2`. Display, section and title roles set Rayu Custom Color for Latin with Rayu Khmer for Khmer; body and lead set Kantumruy Pro (Latin and Khmer cuts). JetBrains Mono is used for code, commands, credit numbers and small uppercase labels. Fonts load through `next/font` from those brand files.
 
 The hero hook runs at up to 60px because it is a full sentence; section heads at up to 44px. No functional text is set below 11px.
 

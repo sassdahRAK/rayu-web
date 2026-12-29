@@ -1,0 +1,495 @@
+/*
+ * "Community feedback" — Blue-Aurora band with speech-bubble testimonial
+ * cards and an honest invite card when no testimonials are published yet.
+ * Selectors are scoped under .root so the module out-ranks the site base
+ * rules (`.rs p`, `.rs a`, `.rs button`) and never touches neighbouring
+ * light-paper sections.
+ */
+
+.root {
+  --feedback-mascot: 72px;
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+  overflow: hidden;
+  padding: clamp(64px, 8vw, 96px) 0;
+  background: #050a1c;
+  color: #eaf2ff;
+  border-top: 1px solid rgba(77, 131, 219, 0.24);
+  border-bottom: 1px solid rgba(77, 131, 219, 0.24);
+  scroll-margin-top: 88px;
+}
+
+.root .aurora {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.root .inner {
+  position: relative;
+  z-index: 1;
+  max-width: 1248px;
+  margin: 0 auto;
+  padding: 0 clamp(20px, 4vw, 44px);
+}
+
+/* ── Header ─────────────────────────────────────────────────── */
+.root .head {
+  max-width: 720px;
+}
+.root .kicker {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7ec2ff;
+}
+.root .h2 {
+  margin: 14px 0 0;
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: clamp(34px, 4.2vw, 46px);
+  line-height: 1.08;
+  letter-spacing: -0.015em;
+  color: #ffffff;
+}
+.root .intro {
+  margin: 14px 0 0;
+  max-width: 62ch;
+  color: #b9cff0;
+  font-size: 16.5px;
+  line-height: 1.6;
+}
+.root .notice {
+  margin: 24px 0 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(0, 110, 255, 0.35);
+  border-radius: 5px;
+  background: rgba(0, 110, 255, 0.1);
+  color: #a8d4ff;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.root .srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Empty state: invite card ───────────────────────────────── */
+.root .inviteCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  max-width: 860px;
+  margin-top: 40px;
+  padding: 28px;
+  border: 1px solid rgba(77, 131, 219, 0.28);
+  border-radius: 5px;
+  background: #0b1433;
+}
+.root .inviteIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border: 1px solid rgba(0, 110, 255, 0.35);
+  border-radius: 5px;
+  background: rgba(0, 110, 255, 0.16);
+}
+.root .inviteBody {
+  min-width: 0;
+}
+.root .inviteTitle {
+  margin: 0;
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+}
+.root .inviteText {
+  margin: 10px 0 0;
+  max-width: 58ch;
+  color: #b9cff0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+.root .inviteActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-top: 18px;
+}
+.root a.primaryBtn,
+.root a.ghostBtn,
+.root a.quietLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  font-family: var(--font-sans);
+  text-decoration: none;
+}
+.root a.primaryBtn {
+  padding: 0 16px;
+  border: 1px solid #006eff;
+  border-radius: 5px;
+  background: #006eff;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+.root a.primaryBtn:hover {
+  border-color: #1b7eff;
+  background: #1b7eff;
+}
+.root a.ghostBtn {
+  padding: 0 16px;
+  border: 1px solid rgba(77, 131, 219, 0.4);
+  border-radius: 5px;
+  background: rgba(11, 20, 51, 0.6);
+  color: #a8d4ff;
+  font-size: 14px;
+  font-weight: 500;
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+.root a.ghostBtn:hover {
+  border-color: #3b8bff;
+  color: #ffffff;
+}
+.root a.quietLink {
+  padding: 0 6px;
+  color: #7ec2ff;
+  font-size: 13.5px;
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: rgba(126, 194, 255, 0.45);
+  text-underline-offset: 4px;
+  transition: color 0.2s ease, text-decoration-color 0.2s ease;
+}
+.root a.quietLink:hover {
+  color: #ffffff;
+  text-decoration-color: currentColor;
+}
+.root a.primaryBtn:focus-visible,
+.root a.ghostBtn:focus-visible,
+.root a.quietLink:focus-visible {
+  outline: 2px solid #7ec2ff;
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+
+/* ── Testimonials grid ──────────────────────────────────────── */
+.root .grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 28px 24px;
+  margin: 40px 0 0;
+  padding: 0;
+}
+.root .item {
+  min-width: 0;
+}
+
+/* Speech bubble: squared card with a rotated-square tail bottom-left. */
+.root .bubble {
+  position: relative;
+  margin: 0;
+  padding: 22px 24px 24px 28px;
+  border: 1px solid rgba(77, 131, 219, 0.32);
+  border-radius: 5px;
+  background: #0b1433;
+}
+.root .bubble::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  border-radius: 2px;
+  background: #006eff;
+}
+.root .bubble::after {
+  content: "";
+  position: absolute;
+  left: 30px;
+  bottom: -8px;
+  width: 15px;
+  height: 15px;
+  border-right: 1px solid rgba(77, 131, 219, 0.32);
+  border-bottom: 1px solid rgba(77, 131, 219, 0.32);
+  border-radius: 2px;
+  background: #0b1433;
+  transform: rotate(45deg);
+}
+/* Anonymous quotes are voiced by the mascot: aim the tail at its centre. */
+.root .itemAnon .bubble::after {
+  left: calc(var(--feedback-mascot) / 2 - 8.5px);
+}
+.root .itemAnon .person {
+  margin-top: 10px;
+}
+
+.root .stars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-bottom: 12px;
+}
+.root .star {
+  flex: none;
+  display: block;
+}
+.root .starOn {
+  fill: #3b8bff;
+}
+.root .starOff {
+  fill: none;
+  stroke: #516fa3;
+  stroke-width: 1.6;
+}
+
+.root .quote {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.root .bubble .quoteText {
+  margin: 0;
+  color: #f2f7ff;
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.root .person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 20px;
+}
+.root .avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(0, 110, 255, 0.35);
+  border-radius: 5px;
+  background: rgba(0, 110, 255, 0.16);
+}
+.root .mascotAvatar {
+  position: relative;
+  flex: none;
+  width: var(--feedback-mascot);
+  height: var(--feedback-mascot);
+  overflow: hidden;
+  border: 1px solid rgba(0, 110, 255, 0.4);
+  border-radius: 50%;
+  background: #e8f1fc;
+}
+.root .mascotAvatar img {
+  position: absolute;
+  top: -6%;
+  left: -12%;
+  display: block;
+  width: 125%;
+  height: auto;
+  max-width: none;
+}
+.root .initials {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #a8d4ff;
+}
+.root .personText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.root .name {
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.root .role {
+  color: #8fa8d8;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* ── Responsive ─────────────────────────────────────────────── */
+@media (max-width: 560px) {
+  .root {
+    --feedback-mascot: 64px;
+  }
+  .root .inviteCard {
+    flex-direction: column;
+    gap: 18px;
+    padding: 22px;
+  }
+  .root .inviteIcon {
+    width: 60px;
+    height: 60px;
+  }
+}
+
+@media (min-width: 720px) {
+  .root .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1080px) {
+  .root .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root a.primaryBtn,
+  .root a.ghostBtn,
+  .root a.quietLink {
+    transition: none;
+  }
+}
+
+/* ── Light theme (warm paper) — Blue Aurora routes only ─────
+   Dark mode above is untouched. When the homepage (`.rs-blue`) is shown in
+   light, this band reads as a warm-paper section like the rest of the page:
+   paper surface, ink type and the Blue Aurora action from app/blue-aurora.css.
+   About/concept keep the original Blue Aurora band. */
+:global(html[data-theme='light']) :global(.rs-blue) .root {
+  background: #fafaf7;
+  color: #5a5852;
+  border-top-color: #e6e5e0;
+  border-bottom-color: #e6e5e0;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .aurora {
+  display: none;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .kicker {
+  color: var(--primary-text, #3b8bff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .h2,
+:global(html[data-theme='light']) :global(.rs-blue) .root .inviteTitle,
+:global(html[data-theme='light']) :global(.rs-blue) .root .name {
+  color: #26251e;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .intro,
+:global(html[data-theme='light']) :global(.rs-blue) .root .inviteText,
+:global(html[data-theme='light']) :global(.rs-blue) .root .role {
+  color: #5a5852;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .notice {
+  border-color: var(--primary-line, rgba(59, 139, 255, 0.35));
+  background: var(--primary-tint, rgba(59, 139, 255, 0.08));
+  color: var(--primary-text, #3b8bff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .inviteCard,
+:global(html[data-theme='light']) :global(.rs-blue) .root .bubble {
+  border-color: #e6e5e0;
+  background: #ffffff;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .inviteIcon,
+:global(html[data-theme='light']) :global(.rs-blue) .root .avatar,
+:global(html[data-theme='light']) :global(.rs-blue) .root .mascotAvatar {
+  border-color: var(--primary-line, rgba(59, 139, 255, 0.35));
+  background: var(--primary-tint, rgba(59, 139, 255, 0.08));
+  color: var(--primary-text, #3b8bff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .initials {
+  color: var(--primary-text, #3b8bff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root a.primaryBtn {
+  border-color: var(--primary, #3b8bff);
+  background: var(--primary, #3b8bff);
+  color: #ffffff;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root a.primaryBtn:hover {
+  border-color: var(--primary-hover, #006eff);
+  background: var(--primary-hover, #006eff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root a.ghostBtn {
+  border-color: #cfcdc4;
+  background: #ffffff;
+  color: #26251e;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root a.ghostBtn:hover {
+  border-color: var(--primary, #3b8bff);
+  color: var(--primary-text, #3b8bff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root a.quietLink {
+  color: var(--primary-text, #3b8bff);
+  text-decoration-color: var(--primary-line, rgba(59, 139, 255, 0.45));
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root a.quietLink:hover {
+  color: #26251e;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root a.primaryBtn:focus-visible,
+:global(html[data-theme='light']) :global(.rs-blue) .root a.ghostBtn:focus-visible,
+:global(html[data-theme='light']) :global(.rs-blue) .root a.quietLink:focus-visible {
+  outline-color: var(--primary, #3b8bff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .bubble::before {
+  background: var(--primary, #3b8bff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .bubble::after {
+  border-color: #e6e5e0;
+  background: #ffffff;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .starOn {
+  fill: var(--primary, #3b8bff);
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .starOff {
+  stroke: #cfcdc4;
+}
+:global(html[data-theme='light']) :global(.rs-blue) .root .bubble .quoteText {
+  color: #26251e;
+}
+
+/* ── Khmer typography ─────────────────────────────────────── */
+:global(html[data-lang="km"]) .root :is(h2, h3) {
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+:global(html[data-lang="km"]) .root :is(p, .quote, .quoteText, .intro, .inviteText) {
+  letter-spacing: 0;
+  line-height: 1.85;
+}
+:global(html[data-lang="km"]) .root .kicker {
+  font-family: var(--rayu-body);
+  letter-spacing: 0;
+  text-transform: none;
+}
+:global(html[data-lang="km"]) .root :is(a, button) {
+  letter-spacing: 0;
+  line-height: 1.5;
+}

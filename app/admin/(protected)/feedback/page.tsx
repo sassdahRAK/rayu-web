@@ -93,7 +93,7 @@ export default function FeedbackPage() {
       ) : data.items.length === 0 ? (
         <EmptyState>No feedback records found for this filter.</EmptyState>
       ) : (
-        <div className="table-scroll border border-white/10 rounded-2xl overflow-hidden bg-[var(--bg2)] backdrop-blur-md">
+        <div className="table-scroll au-table-wrap au-paper border border-white/10 rounded-2xl overflow-hidden bg-[var(--bg2)]">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">

@@ -6,8 +6,12 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { homeLink, hasStoredSession, HOME_PATH } from '@/lib/homeNavigation'
 import SiteNav from './SiteNav'
+import { BlueHomeFooter } from './BlueHomeChrome'
+import LangSwitch from './LangSwitch'
+import { CHROME_TEXT, useRelayLang } from './relayLang'
 import SupportChatWidget from './SupportChatWidget'
 import '../_site/site.css'
+import '../_home/blue-home.css'
 
 interface SiteChromeProps {
   children: React.ReactNode
@@ -38,15 +42,28 @@ const SOCIAL_LINKS: { label: string; href: string; d: string }[] = [
 ]
 
 /**
- * Public-site chrome: the glass nav and footer around every (main) page, and
- * the `.rs` root that scopes the shared design tokens in ../_site/site.css.
+ * Public-site chrome: the shared SiteNav header, the footer around every
+ * (main) page, and the `.rs` root that scopes the shared design tokens in
+ * ../_site/site.css. On the `/` homepage, `/download` and `/product` routes,
+ * `.rs` also carries `.rs-blue` and the Blue Aurora footer from BlueHomeChrome
+ * (styled in ../_home/blue-home.css), so every other route keeps the paper
+ * theme untouched while sharing the same header.
  * Sign-in, CLI/VS Code login, Studio login and the docs render their own
  * full-screen layout, so they get the root and tokens but no nav or footer.
- * The nav itself lives in SiteNav so the authenticated console can host it.
+ *
+ * The footer follows the shared chrome language: labels, legal lines and the
+ * colophon switch to Khmer, and the brand line becomes the Khmer wordmark.
  */
 export default function SiteChrome({ children }: SiteChromeProps) {
   const pathname = usePathname()
   const isHome = pathname === HOME_PATH
+  // The Blue Aurora shell covers the homepage, the install page and the
+  // product-family pages; every other public route keeps the shared chrome.
+  const isBlue = isHome || /^\/(?:download|product)(?:\/|$)/.test(pathname ?? '')
+  const [lang] = useRelayLang()
+  const text = CHROME_TEXT[lang]
+  const km = lang === 'km'
+  const kmProps = km ? { lang: 'km' as const } : {}
   // Auth pages and the docs app draw their own full-screen frame: no site nav or footer.
   const bare = /^\/(sign-in|sign-up|cli-login|vscode-login|studio-login|docs)(\/|$)/.test(pathname ?? '')
   /**
@@ -63,13 +80,22 @@ export default function SiteChrome({ children }: SiteChromeProps) {
     if (hasStoredSession()) setLogoHref(homeLink())
   }, [])
 
-  /* Reveal on scroll for any `.rv` element on the page; content stays visible without JS. */
+  /* Reveal on scroll for any `.rv` element on the page; content stays visible
+     without JS, and reduced-motion skips the observer entirely (final state). */
   useEffect(() => {
     const root = document.querySelector('.rs')
     if (!root) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (typeof IntersectionObserver === 'undefined') return
     root.classList.add('rv-on')
     const io = new IntersectionObserver(
-      (es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }),
+      (es) =>
+        es.forEach((e) => {
+          if (e.isIntersecting) {
+            e.target.classList.add('in')
+            io.unobserve(e.target)
+          }
+        }),
       { threshold: 0.15 },
     )
     const observe = () => root.querySelectorAll('.rv:not(.in)').forEach((n) => io.observe(n))
@@ -79,55 +105,166 @@ export default function SiteChrome({ children }: SiteChromeProps) {
       if (mutations.some((m) => m.addedNodes.length > 0)) observe()
     })
     mo.observe(root, { childList: true, subtree: true })
-    return () => { io.disconnect(); mo.disconnect() }
+    return () => {
+      io.disconnect()
+      mo.disconnect()
+    }
   }, [pathname])
 
   return (
-    <div className="rs">
+    <div className={`rs${isBlue ? ' rs-blue' : ''}`}>
+      {!bare && (
+        <a className="skip" href="#main" {...(km ? kmProps : {})}>
+          {text.skip}
+        </a>
+      )}
       {!bare && <SiteNav />}
 
-      <div className={`rs-main${isHome || bare ? ' flush' : ''}`}>{children}</div>
+      <div id="main" tabIndex={-1} className={`rs-main${isBlue || bare ? ' flush' : ''}`}>
+        {children}
+      </div>
 
-      {!bare && (
+      {!bare && isBlue && <BlueHomeFooter />}
+
+      {!bare && !isBlue && (
         <footer>
           <div className="c">
             <div className="fgrid">
-              <div>
-                <Link className="mark" href={logoHref}><Image className="logo" src="/rayu-fox.png" width={28} height={28} alt="" />Rayu Code</Link>
-                <p>An AI coding agent for your terminal, desktop app, and VS Code. Assign a model to each job on one credit balance.</p>
+              <div className="fbrand">
+                <Link className="mark" href={logoHref}>
+                  <Image className="logo" src="/brand/Fox.svg" width={30} height={30} alt="" unoptimized />
+                  {km ? (
+                    <span className="brand-khmer" lang="km">
+                      រាយុកូដ
+                    </span>
+                  ) : (
+                    <span>Rayu Code</span>
+                  )}
+                </Link>
+                <p {...(km ? kmProps : {})}>{text.footerBlurb}</p>
                 <div className="socials">
                   {SOCIAL_LINKS.map((s) => (
-                    <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" aria-label={`Rayu on ${s.label}`} title={s.label}>
-                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><path d={s.d} /></svg>
+                    <a
+                      key={s.label}
+                      href={s.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={km ? `RayuCode នៅលើ ${s.label}` : `Rayu on ${s.label}`}
+                      title={s.label}
+                      {...(km ? kmProps : {})}
+                    >
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                        <path d={s.d} />
+                      </svg>
                     </a>
                   ))}
                 </div>
               </div>
-              <div><div className="fh">Product</div>
-                <Link className="l" href="/download">Install</Link>
-                <a className="l" href="https://marketplace.visualstudio.com/items?itemName=RayuCode.rayucode">VS Code extension</a>
-                <a className="l" href="https://studio.rayucode.com">Rayu Studio</a>
-                <a className="l" href="https://github.com/Choeng-Rayu/rayucode-v2">GitHub</a>
+              <div>
+                <div className="fh" {...(km ? kmProps : {})}>
+                  {text.footerProduct}
+                </div>
+                <Link className="l" href="/download" {...(km ? kmProps : {})}>
+                  {text.install}
+                </Link>
+                <a
+                  className="l"
+                  href="https://marketplace.visualstudio.com/items?itemName=RayuCode.rayucode"
+                  {...(km ? kmProps : {})}
+                >
+                  {text.vscodeExtension}
+                </a>
+                <a className="l" href="https://studio.rayucode.com">
+                  Rayu Studio
+                </a>
+                <a className="l" href="https://github.com/Choeng-Rayu/rayucode-v2">
+                  GitHub
+                </a>
               </div>
-              <div><div className="fh">Pricing</div>
-                <Link className="l" href="/plans">Plans</Link>
-                <Link className="l" href="/models">Models and rates</Link>
-                <Link className="l" href="/docs/19-credits-and-limits">Credits and limits</Link>
+              <div>
+                <div className="fh" {...(km ? kmProps : {})}>
+                  {text.footerPricing}
+                </div>
+                <Link className="l" href="/plans" {...(km ? kmProps : {})}>
+                  {text.plans}
+                </Link>
+                <Link className="l" href="/models" {...(km ? kmProps : {})}>
+                  {text.modelsAndRates}
+                </Link>
+                <Link className="l" href="/docs/19-credits-and-limits" {...(km ? kmProps : {})}>
+                  {text.creditsAndLimits}
+                </Link>
               </div>
-              <div><div className="fh">Resources</div>
-                <Link className="l" href="/docs">Docs</Link>
-                <Link className="l" href="/faq">Questions and answers</Link>
-                <Link className="l" href="/changelog">Changelog</Link>
-                <Link className="l" href="/about">About RayuCode</Link>
-                <a className="l" href="https://t.me/rayu_code">Telegram community</a>
-                <a className="l" href="https://t.me/rayucode">Support @rayucode</a>
-                <Link className="l" href="/terms">Terms</Link>
-                <Link className="l" href="/refund-policy">Refund policy</Link>
-                <Link className="l" href="/privacy">Privacy</Link>
+              <div>
+                <div className="fh" {...(km ? kmProps : {})}>
+                  {text.footerResources}
+                </div>
+                <Link className="l" href="/docs" {...(km ? kmProps : {})}>
+                  {text.nav.docs}
+                </Link>
+                <Link className="l" href="/faq" {...(km ? kmProps : {})}>
+                  {text.questions}
+                </Link>
+                <Link className="l" href="/changelog" {...(km ? kmProps : {})}>
+                  {text.changelog}
+                </Link>
+                <Link className="l" href="/about" {...(km ? kmProps : {})}>
+                  {text.aboutRayu}
+                </Link>
+                <Link className="l" href="/brand" {...(km ? kmProps : {})}>
+                  {text.brand}
+                </Link>
+                <a className="l" href="https://t.me/rayu_code" {...(km ? kmProps : {})}>
+                  {text.telegramCommunity}
+                </a>
+                <a className="l" href="https://t.me/rayucode" {...(km ? kmProps : {})}>
+                  {text.supportTelegram}
+                </a>
+                <Link className="l" href="/terms" {...(km ? kmProps : {})}>
+                  {text.terms}
+                </Link>
+                <Link className="l" href="/refund-policy" {...(km ? kmProps : {})}>
+                  {text.refundPolicy}
+                </Link>
+                <Link className="l" href="/privacy" {...(km ? kmProps : {})}>
+                  {text.privacy}
+                </Link>
               </div>
             </div>
-            <div className="giant" aria-hidden="true">rayu<span>.</span></div>
-            <div className="legal"><span>© {new Date().getFullYear()} Rayu Code</span><span>Made in Cambodia</span></div>
+            <div className="giant" aria-hidden="true">
+              {km ? (
+                <span className="giant-khmer" lang="km">
+                  រាយុកូដ
+                </span>
+              ) : (
+                <>
+                  rayu<span>.</span>
+                </>
+              )}
+            </div>
+            <div className="legal">
+              <span>© {new Date().getFullYear()} Rayu Code</span>
+              <span {...(km ? kmProps : {})}>{text.madeIn}</span>
+            </div>
+            <div className="foot-meta">
+              <div className="foot-lang">
+                <span className="drawer-label" id="footer-lang-label" {...(km ? kmProps : {})}>
+                  {text.language}
+                </span>
+                <LangSwitch text={text} />
+              </div>
+              <p className="colophon" {...(km ? kmProps : {})}>
+                {text.typefaces}{' '}
+                <a href="/relay/OFL-KantumruyPro.txt" target="_blank" rel="noopener noreferrer">
+                  Kantumruy Pro
+                </a>{' '}
+                ·{' '}
+                <a href="/relay/OFL-RayuKhmer.txt" target="_blank" rel="noopener noreferrer">
+                  Rayu Khmer
+                </a>{' '}
+                (SIL OFL 1.1) · Rayu Custom ({text.internalReview})
+              </p>
+            </div>
           </div>
         </footer>
       )}

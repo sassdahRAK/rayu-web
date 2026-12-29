@@ -473,7 +473,7 @@ export default function AdminOrganizationDetailPage() {
             {org.members.length === 0 ? (
               <EmptyState>No members enrolled.</EmptyState>
             ) : (
-              <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+              <div className="table-scroll au-table-wrap au-paper border border-white/10 rounded-xl overflow-hidden">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
@@ -552,7 +552,7 @@ export default function AdminOrganizationDetailPage() {
             {org.invites.filter((i) => i.status === 'pending').length === 0 ? (
               <EmptyState>No pending invites.</EmptyState>
             ) : (
-              <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+              <div className="table-scroll au-table-wrap au-paper border border-white/10 rounded-xl overflow-hidden">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
@@ -589,7 +589,7 @@ export default function AdminOrganizationDetailPage() {
             {org.payments.length === 0 ? (
               <EmptyState>No billing records found.</EmptyState>
             ) : (
-              <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+              <div className="table-scroll au-table-wrap au-paper border border-white/10 rounded-xl overflow-hidden">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">

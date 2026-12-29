@@ -6,10 +6,26 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Maximize2, X } from 'lucide-react'
 import SupportChatThread from './SupportChatThread'
+import { useRelayLang } from './relayLang'
 import s from './supportChat.module.css'
 
 /** Auth flows and the full-page chat draw their own frame; never float over them. */
 const HIDDEN = /^\/(sign-in|sign-up|cli-login|vscode-login|studio-login|chatbot)(\/|$)/
+
+const WIDGET_TEXT = {
+  en: {
+    title: 'Rayu',
+    ask: 'Ask Rayu',
+    openFull: 'Open the full chat page',
+    close: 'Close support chat',
+  },
+  km: {
+    title: 'រាយុកូដ',
+    ask: 'សួរ Rayu',
+    openFull: 'បើកទំព័រជជែកពេញលេញ',
+    close: 'បិទជជែកជំនួយ',
+  },
+} as const
 
 const FOCUSABLE =
   'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])'
@@ -17,21 +33,17 @@ const FOCUSABLE =
 export default function SupportChatWidget(): React.ReactElement | null {
   const pathname = usePathname()
   const hidden = HIDDEN.test(pathname ?? '')
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
+  const kmProps = km ? { lang: 'km' as const } : {}
+  const t = WIDGET_TEXT[lang]
 
   const [open, setOpen] = useState(false)
-  /** "Assistant is available" card shown once per tab while the panel is closed. */
-  const [teaser, setTeaser] = useState(false)
   const launcherRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
 
   const openPanel = useCallback(() => {
     setOpen(true)
-    setTeaser(false)
-    try {
-      sessionStorage.setItem('rayu-support-teaser', '1')
-    } catch {
-      /* storage unavailable */
-    }
     requestAnimationFrame(() =>
       panelRef.current?.querySelector<HTMLTextAreaElement>('textarea')?.focus(),
     )
@@ -40,31 +52,6 @@ export default function SupportChatWidget(): React.ReactElement | null {
   const closePanel = useCallback(() => {
     setOpen(false)
     launcherRef.current?.focus()
-  }, [])
-
-  // Announce the assistant shortly after the first page view of the session.
-  // Dismissible, shown once per tab, and never while the panel is open or on
-  // an auth/chat route.
-  useEffect(() => {
-    if (hidden) return
-    let seen = true
-    try {
-      seen = sessionStorage.getItem('rayu-support-teaser') === '1'
-    } catch {
-      /* storage unavailable: treat as unseen */
-    }
-    if (seen) return
-    const timer = window.setTimeout(() => setTeaser(true), 1200)
-    return () => window.clearTimeout(timer)
-  }, [hidden])
-
-  const dismissTeaser = useCallback(() => {
-    setTeaser(false)
-    try {
-      sessionStorage.setItem('rayu-support-teaser', '1')
-    } catch {
-      /* storage unavailable */
-    }
   }, [])
 
   // Esc closes; Tab is trapped inside the open panel.
@@ -104,46 +91,25 @@ export default function SupportChatWidget(): React.ReactElement | null {
 
   return (
     <>
-      {teaser && !open && (
-        <div className={s.teaser} role="status">
-          <button type="button" className={s.teaserOpen} onClick={openPanel}>
-            <span className={s.teaserAvatar}>
-              <Image src="/rayu-fox.png" width={22} height={22} alt="" aria-hidden="true" />
-            </span>
-            <span className={s.teaserBody}>
-              <span className={s.teaserTitle}>RayuCode AI assistant is here</span>
-              <span className={s.teaserText}>
-                Ask about API keys, install, providers or plans. Answers come from the official docs.
-              </span>
-            </span>
-          </button>
-          <button
-            type="button"
-            className={s.teaserClose}
-            onClick={dismissTeaser}
-            aria-label="Dismiss assistant notice"
-          >
-            <X size={13} strokeWidth={2} aria-hidden="true" />
-          </button>
-        </div>
-      )}
-
       <button
         ref={launcherRef}
         type="button"
         className={s.launcher}
-        aria-label="Ask Rayu"
+        aria-label={t.ask}
         aria-expanded={open}
         aria-controls="support-chat-panel"
         onClick={() => (open ? closePanel() : openPanel())}
+        {...kmProps}
       >
+        <span className={s.launcherHint} aria-hidden="true">{t.ask}</span>
         <Image
           className={s.launcherLogo}
-          src="/rayu-fox.png"
-          width={32}
-          height={32}
+          src="/brand/Fox.svg"
+          width={34}
+          height={34}
           alt=""
           aria-hidden="true"
+          unoptimized
         />
         <span className={s.launcherDot} aria-hidden="true" />
       </button>
@@ -166,27 +132,37 @@ export default function SupportChatWidget(): React.ReactElement | null {
         inert={!open}
       >
         <header className={s.head}>
-          <span className={s.avatarTile}>
-            <Image src="/rayu-fox.png" width={26} height={26} alt="" aria-hidden="true" />
-          </span>
-          <div className={s.headText}>
-            <h2 id="support-chat-title" className={s.title}>Rayu</h2>
-            <p className={s.sub}>
-              <span className={s.onlineDot} aria-hidden="true" />
-              Online · answers from the docs
-            </p>
+          <Image
+            className={s.mark}
+            src="/brand/Fox.svg"
+            width={30}
+            height={30}
+            alt=""
+            aria-hidden="true"
+            unoptimized
+          />
+          <h2 id="support-chat-title" className={s.title} {...kmProps}>{t.title}</h2>
+          <div className={s.headActions}>
+            <Link
+              href="/chatbot"
+              className={s.iconBtn}
+              aria-label={t.openFull}
+              title={t.openFull}
+              {...kmProps}
+            >
+              <Maximize2 size={18} strokeWidth={1.75} aria-hidden="true" />
+            </Link>
+            <button
+              type="button"
+              className={s.iconBtn}
+              onClick={closePanel}
+              aria-label={t.close}
+              title={t.close}
+              {...kmProps}
+            >
+              <X size={18} strokeWidth={1.75} aria-hidden="true" />
+            </button>
           </div>
-          <Link
-            href="/chatbot"
-            className={s.iconBtn}
-            aria-label="Open the full chat page"
-            title="Open the full chat page"
-          >
-            <Maximize2 size={16} strokeWidth={1.8} aria-hidden="true" />
-          </Link>
-          <button type="button" className={s.iconBtn} onClick={closePanel} aria-label="Close support chat">
-            <X size={17} strokeWidth={1.8} aria-hidden="true" />
-          </button>
         </header>
         <SupportChatThread variant="widget" />
       </div>

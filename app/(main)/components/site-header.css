@@ -1,0 +1,126 @@
+/*
+ * Host contract for the shared site header (Blue Aurora navy in dark, cool
+ * blue near-white with navy ink in light) on every public route, including
+ * the Blue Aurora routes.
+ *
+ * `.bhn-shell` is the stable hook every host relies on: SiteNav renders it on
+ * the header, console.css pins `.rc .rsNavHost .bhn-shell` to the viewport
+ * (72px bar, 64px <=760px), and docs/404 let the sticky bar sit in flow.
+ *
+ * All visual styles for the bar, dropdowns, language switch, account menu and
+ * mobile drawer live in BlueHomeChrome.module.css (the reused BlueHomeNav).
+ * This file only maps the shared `.rs` tokens inside the header subtree so
+ * shared `.rs` controls/account CSS cannot repaint the bar, and keeps keyboard
+ * focus rings on the header palette.
+ */
+
+.rs .bhn-shell {
+  color-scheme: dark;
+
+  --primary: #3b8bff;
+  --primary-hover: #006eff;
+  --primary-active: color-mix(in srgb, #006eff 84%, #050b1c);
+  --on-primary: #ffffff;
+  --on-primary-button: #ffffff;
+  --primary-text: #3b8bff;
+  --primary-strong: #3b8bff;
+  --primary-tint: rgba(59, 139, 255, 0.14);
+  --primary-line: rgba(59, 139, 255, 0.45);
+  --focus: #3b8bff;
+
+  --ink: #ffffff;
+  --ink-hover: #ffffff;
+  --body: #b9cff0;
+  --muted: #8fa8d8;
+  --faint: #8fa8d8;
+
+  --hairline: #1b315a;
+  --hairline-soft: #14264a;
+  --hairline-strong: #8fa8d8;
+
+  --canvas: #050b1c;
+  --canvas-soft: #08112a;
+  --card: #0b1433;
+  --strong: #1b315a;
+  --hover: rgba(185, 207, 240, 0.08);
+  --dot: rgba(185, 207, 240, 0.16);
+
+  --trace: #3b8bff;
+  --trace-stage: #3b8bff;
+  --success: #b9cff0;
+
+  --glass: rgba(5, 11, 28, 0.88);
+  --glass-strong: rgba(5, 11, 28, 0.96);
+  --glass-line: rgba(27, 49, 90, 0.8);
+  --glass-hi: rgba(185, 207, 240, 0.08);
+
+  --sh: 0, 0, 0;
+  --sh-a: 0.55;
+
+  --danger: #b9cff0;
+  --danger-tint: rgba(143, 168, 216, 0.12);
+  --danger-line: rgba(143, 168, 216, 0.4);
+  --on-danger: #050b1c;
+
+  --overlay: rgba(5, 11, 28, 0.72);
+}
+
+/* Light pages: shared `.rs` controls inside the header read the cool-blue
+   near-white palette with navy ink, matching BlueHomeChrome.module.css on
+   every public route, including the Blue Aurora routes (`.rs-blue`). Dark mode
+   keeps the navy palette above. */
+html[data-theme='light'] .rs .bhn-shell {
+  color-scheme: light;
+
+  --primary: #3b8bff;
+  --primary-hover: #006eff;
+  --primary-active: color-mix(in srgb, #006eff 84%, #050b1c);
+  --on-primary: #ffffff;
+  --on-primary-button: #ffffff;
+  --primary-text: color-mix(in srgb, #006eff 68%, #00112e);
+  --primary-strong: color-mix(in srgb, #006eff 68%, #00112e);
+  --primary-tint: rgba(0, 110, 255, 0.08);
+  --primary-line: rgba(0, 110, 255, 0.35);
+  --focus: #006eff;
+
+  --ink: #071a3a;
+  --ink-hover: #050b1c;
+  --body: #27446f;
+  --muted: #4f6a99;
+  --faint: #4f6a99;
+
+  --hairline: #c9daf5;
+  --hairline-soft: #dce7fa;
+  --hairline-strong: #4f6a99;
+
+  --canvas: #f4f8ff;
+  --canvas-soft: #eaf2ff;
+  --card: #ffffff;
+  --strong: #c9daf5;
+  --hover: rgba(0, 110, 255, 0.06);
+  --dot: rgba(0, 110, 255, 0.14);
+
+  --trace: #006eff;
+  --trace-stage: #3b8bff;
+  --success: #27446f;
+
+  --glass: rgba(244, 248, 255, 0.84);
+  --glass-strong: rgba(255, 255, 255, 0.95);
+  --glass-line: rgba(27, 49, 90, 0.16);
+  --glass-hi: rgba(255, 255, 255, 0.9);
+
+  --sh: 7, 26, 58;
+  --sh-a: 0.16;
+
+  --danger: #27446f;
+  --danger-tint: rgba(79, 106, 153, 0.12);
+  --danger-line: rgba(79, 106, 153, 0.45);
+  --on-danger: #ffffff;
+
+  --overlay: rgba(7, 26, 58, 0.45);
+}
+
+.rs .bhn-shell.bhn-shell :where(a, button):focus-visible {
+  outline: 2px solid var(--hc-focus, var(--focus, #3b8bff));
+  outline-offset: 2px;
+}

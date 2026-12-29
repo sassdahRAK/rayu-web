@@ -1,0 +1,1660 @@
+/*
+ * BlueHomeChrome.module.css — shared site header + drawer, plus the
+ * Blue Aurora footer for `/`, `/download` and `/product`.
+ *
+ * The palette is the nine approved Blue Aurora tokens (GENERAL-RULES §3). Every
+ * colour reads the shared `--ba-*` root tokens when the homepage foundation
+ * provides them, with the approved value as the fallback so this module also
+ * stands alone. Every rule is prefixed with `.shell` / `.drawerLayer` / `.footer`
+ * so it out-ranks the `.rs` element resets in ../_site/site.css (`.rs a`,
+ * `.rs button`, `.rs :focus-visible`, `.rs .lang-seg button`, `.rs .acct*`).
+ *
+ * The header, drawer and footer follow the page theme: Blue Aurora navy in
+ * dark, cool blue near-white with navy ink in light (html[data-theme="light"])
+ * on every route, including the Blue Aurora routes (`.rs.rs-blue`).
+ *
+ * Layers: 1 tokens · 2 header bar · 3 nav + dropdown panels · 4 utilities
+ * (account, sign in, Get Start, menu button) · 5 mobile drawer ·
+ * 6 footer · 7 reduced-motion / transparency / forced-colors.
+ */
+
+/* ── 1. Tokens ──────────────────────────────────────────── */
+.shell,
+.themeRow,
+.drawerLayer,
+.footer {
+  --hc-bg: var(--ba-bg, #050B1C);
+  --hc-surface: var(--ba-surface, #08112A);
+  --hc-raised: var(--ba-raised, #0B1433);
+  --hc-line: var(--ba-line, #1B315A);
+  --hc-primary: var(--ba-primary, #006EFF);
+  --hc-accent: var(--ba-accent, #3B8BFF);
+  --hc-white: var(--ba-white, #FFFFFF);
+  --hc-body: var(--ba-body, #B9CFF0);
+  --hc-muted: var(--ba-muted, #8FA8D8);
+  --hc-max: var(--ba-max, 1200px);
+  --hc-gutter: var(--ba-gutter, clamp(20px, 3vw, 32px));
+  --hc-radius: var(--ba-radius, 6px);
+  --hc-on-cta: #050b1c;
+  --hc-focus: var(--ba-focus, var(--ba-accent, #3b8bff));
+  --hc-pop-shadow: 0 24px 48px -24px rgba(0, 0, 0, 0.72);
+  --hc-drawer-shadow: -24px 0 60px -30px rgba(0, 0, 0, 0.8);
+  --hc-backdrop: rgba(5, 11, 28, 0.72);
+  --hc-avatar-bg: var(--hc-raised);
+  --hc-avatar-ink: var(--hc-white);
+  --hc-logo-shadow: drop-shadow(0 2px 4px rgba(255, 255, 255, 0.28)) drop-shadow(0 1px 1px rgba(255, 255, 255, 0.18));
+  color-scheme: dark;
+}
+
+/* Header and drawer only: the compact bar's Blue Aurora links and the
+   #3B8BFF "Get Start" action with navy ink. The footer keeps --hc-*. */
+.shell,
+.drawerLayer {
+  --hc-link: var(--ba-body, #b9cff0);
+  --hc-cta: var(--ba-accent, #3b8bff);
+  --hc-cta-hover: var(--ba-body, #b9cff0);
+  --hc-cta-active: var(--ba-muted, #8fa8d8);
+  --hc-lang-active-bg: rgba(59, 139, 255, 0.14);
+  --hc-lang-active-border: rgba(59, 139, 255, 0.45);
+  --hc-lang-active-text: var(--ba-accent, #3b8bff);
+}
+
+.shell,
+.themeRow {
+  --hc-header-h: 72px;
+}
+
+/* Light header/drawer/footer: cool blue near-white surfaces with navy ink used
+   by the page beneath it. Applies to every `.rs` route, including the Blue
+   Aurora pages (`.rs.rs-blue`), so the compact bar and footer stay light on
+   `/`, `/download` and `/product`. Dark mode keeps the navy palette above. */
+:global(html[data-theme='light']) :global(.rs) .shell,
+:global(html[data-theme='light']) :global(.rs) .themeRow,
+:global(html[data-theme='light']) :global(.rs) .drawerLayer,
+:global(html[data-theme='light']) :global(.rs) .footer {
+  color-scheme: light;
+
+  --hc-bg: var(--canvas, #f4f8ff);
+  --hc-surface: var(--canvas-soft, #eaf2ff);
+  --hc-raised: var(--card, #ffffff);
+  --hc-line: var(--hairline, #c9daf5);
+  --hc-primary: #006eff;
+  --hc-accent: var(--primary-text, color-mix(in srgb, #006eff 68%, #00112e));
+  --hc-white: var(--ink, #071a3a);
+  --hc-body: var(--body, #27446f);
+  --hc-muted: var(--muted, #4f6a99);
+  --hc-link: var(--body, #27446f);
+  --hc-cta: var(--primary, #3b8bff);
+  --hc-cta-hover: var(--primary-hover, #b9cff0);
+  --hc-cta-active: var(--primary-active, #8fa8d8);
+  --hc-on-cta: #050b1c;
+  --hc-focus: var(--focus, #006eff);
+  --hc-lang-active-bg: var(--primary-tint, rgba(0, 110, 255, 0.08));
+  --hc-lang-active-border: var(--primary-line, rgba(0, 110, 255, 0.35));
+  --hc-lang-active-text: var(--primary-text, color-mix(in srgb, #006eff 68%, #00112e));
+  --hc-pop-shadow: 0 24px 48px -24px rgba(var(--sh, 7, 26, 58), var(--sh-a, 0.16));
+  --hc-drawer-shadow: -24px 0 60px -30px rgba(var(--sh, 7, 26, 58), var(--sh-a, 0.2));
+  --hc-backdrop: var(--overlay, rgba(7, 26, 58, 0.45));
+  --hc-avatar-bg: var(--primary-tint, rgba(0, 110, 255, 0.08));
+  --hc-avatar-ink: var(--primary-text, color-mix(in srgb, #006eff 68%, #00112e));
+  --hc-logo-shadow: drop-shadow(0 2px 4px rgba(7, 26, 58, 0.24)) drop-shadow(0 1px 1px rgba(7, 26, 58, 0.16));
+}
+
+/* Sticky theme-row height exposed to every element (registered custom property
+   so it inherits from the root without a global selector): docs toolbars can
+   offset by --docs-header-h + --hc-theme-row-h (72 + 44 desktop, 64 + 44
+   <=760px) and anchor scroll margins can add the same amount. */
+@property --hc-theme-row-h {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 44px;
+}
+
+.shell ::selection,
+.footer ::selection {
+  background: var(--hc-cta);
+  color: var(--hc-on-cta);
+}
+
+/* ── 2. Header bar ──────────────────────────────────────── */
+/* Full-bleed bar (#050B1C dark, cool blue near-white light); 72px tall
+   including its hairline bottom edge (64px at <=760px, matching the
+   docs/console header-offset tokens). */
+.shell {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  box-sizing: border-box;
+  height: var(--hc-header-h);
+  background: var(--hc-bg);
+  border-bottom: 1px solid var(--hc-line);
+  color: var(--hc-link);
+  font-family: var(--rayu-body);
+}
+
+/* Public routes: the transparent theme strip beneath the bar drops the header
+   hairline so the two bare glyphs aren't framed by lines. The private console
+   shell has no `.themeRow` sibling and keeps its border. */
+.shell:has(+ .themeRow) {
+  border-bottom-color: transparent;
+}
+
+/* Content box follows the standard grid: 1200px cap with the shared
+   --ba-gutter clamp (32px desktop, ~24px tablet, 20px phone), matching
+   `.bh-wrap` and the download/product containers so the logo and Get Start
+   sit on the same left/right edges as the page content. */
+.shell .bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: min(var(--hc-max), calc(100% - var(--hc-gutter) - var(--hc-gutter)));
+  height: 100%;
+  margin-inline: auto;
+  padding-inline: 0;
+}
+
+/* Centred light/dark pair with a slim vertical divider pinned beneath the
+   sticky header on public routes above 760px. 44px tall so it hugs the bar;
+   transparent so page copy scrolls through with no frame or hairline covering
+   text; z-index 55 sits below the header (60) and above page content. The strip
+   itself ignores pointer events while its two 44px buttons stay clickable.
+   Phone widths swap it for the single header toggle. */
+.themeRow {
+  position: sticky;
+  top: var(--hc-header-h);
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--hc-theme-row-h, 44px);
+  background: transparent;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+/* The divider stays visible between the two bare glyphs; pointer events pass
+   through the transparent strip everywhere except the buttons. */
+
+.themeRow button {
+  pointer-events: auto;
+}
+
+.shell .brand {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+
+.shell .logo,
+.drawerLayer .logo,
+.footer .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border-radius: var(--hc-radius);
+  color: var(--hc-white);
+  white-space: nowrap;
+  transition: opacity 150ms ease;
+}
+
+.shell .logo:hover,
+.drawerLayer .logo:hover,
+.footer .logo:hover {
+  opacity: 0.9;
+}
+
+.shell .fox,
+.drawerLayer .fox,
+.footer .fox {
+  display: block;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  object-fit: contain;
+  filter: var(--hc-logo-shadow);
+}
+
+/* Header/drawer only: Fox.svg carries a white right half; round those corners
+   so the tile doesn't read as a hard white rectangle on the navy bar. */
+.shell .fox,
+.drawerLayer .fox {
+  border-radius: 8px;
+}
+
+.shell .word,
+.drawerLayer .word,
+.footer .word {
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: 24px;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--hc-white);
+}
+
+/* Bilingual header/drawer lockup: Fox + wordmark with the opposite-language
+   KH/EN code raised as a small superscript tight against the wordmark's
+   top-right, like a mathematical exponent. The language button stays a sibling
+   of the home link and keeps a transparent 44px hit area beside the wordmark;
+   the lockup's right padding reserves exactly that hit area. */
+.shell .lockup,
+.drawerLayer .lockup {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding-right: 44px;
+}
+
+.shell .wordBox,
+.drawerLayer .wordBox {
+  position: relative;
+  display: inline-block;
+  line-height: 1;
+}
+
+.shell .word:lang(km),
+.drawerLayer .word:lang(km) {
+  font-family: var(--rayu-heading);
+  line-height: 1;
+}
+
+.footer .word:lang(km) {
+  font-family: var(--rayu-heading);
+  line-height: 1.35;
+  letter-spacing: 0;
+}
+
+.shell .wordLine,
+.drawerLayer .wordLine {
+  position: absolute;
+  left: 1px;
+  top: calc(100% + 3px);
+  width: 84%;
+  height: 6px;
+  color: var(--hc-cta);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.shell .langSwap,
+.drawerLayer .langSwap {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: inline-flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.shell .langSwap:focus-visible,
+.drawerLayer .langSwap:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 1px;
+}
+
+.shell .langBadge,
+.drawerLayer .langBadge {
+  display: inline-block;
+  margin-top: 8px;
+  margin-left: 1px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--hc-lang-active-text);
+  font: 700 10px/1 var(--rayu-body);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: color 150ms ease;
+}
+
+.shell .langSwap:hover .langBadge,
+.drawerLayer .langSwap:hover .langBadge,
+.shell .langSwap:focus-visible .langBadge,
+.drawerLayer .langSwap:focus-visible .langBadge {
+  color: var(--hc-white);
+}
+
+/* ── 3. Desktop nav + dropdowns ─────────────────────────── */
+.shell .nav {
+  display: flex;
+  align-items: center;
+  /* 8px gap + 12px link padding either side = ~32px between nav labels. */
+  gap: 8px;
+  margin-inline: auto;
+}
+
+.shell .navLink,
+.shell .navBtn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--hc-radius);
+  background: transparent;
+  color: var(--hc-link);
+  font: 500 15px/1.2 var(--rayu-body);
+  letter-spacing: 0;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.shell .navLink:hover,
+.shell .navBtn:hover,
+.shell .navBtn[aria-expanded='true'] {
+  color: var(--hc-white);
+  background: var(--hc-surface);
+}
+
+.shell .navLink[aria-current='page'],
+.shell .navBtnActive {
+  color: var(--hc-white);
+}
+
+.shell .navLink[aria-current='page']::after,
+.shell .navBtnActive::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--hc-cta);
+}
+
+.shell .navLink:focus-visible,
+.shell .navBtn:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+}
+
+.shell .navLink:lang(km),
+.shell .navBtn:lang(km),
+.shell .signIn:lang(km) {
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+.shell .chev,
+.drawerLayer .chev {
+  flex: none;
+  color: var(--hc-cta);
+  transition: transform 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.shell .chevOpen,
+.drawerLayer .chevOpen {
+  transform: rotate(180deg);
+}
+
+.shell .menuWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.shell .panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 70;
+  display: grid;
+  gap: 2px;
+  min-width: 280px;
+  max-width: calc(100vw - 32px);
+  padding: 8px;
+  background: var(--hc-raised);
+  border: 1px solid var(--hc-line);
+  border-radius: 8px;
+  box-shadow: var(--hc-pop-shadow);
+}
+
+.shell .panelWide {
+  min-width: 320px;
+}
+
+.shell .panelItem {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-left: 3px solid transparent;
+  border-radius: var(--hc-radius);
+  color: var(--hc-body);
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.shell .panelItem:hover,
+.shell .panelItem:focus-visible {
+  background: var(--hc-surface);
+  border-left-color: var(--hc-cta);
+  color: var(--hc-white);
+}
+
+.shell .panelItem[aria-current='page'] {
+  background: var(--hc-surface);
+  border-left-color: var(--hc-cta);
+}
+
+.shell .panelItem:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+}
+
+.shell .panelIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--hc-cta);
+}
+
+.shell .panelText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.shell .panelName {
+  color: var(--hc-white);
+  font: 500 16px/1.25 var(--rayu-body);
+  letter-spacing: 0;
+}
+
+/* ── 4. Utilities: account, sign in, Get Start, menu button ── */
+.shell .right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.shell .account {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Footer EN / ខ្មែរ segmented switch. */
+.footer .footLang :global(.lang-seg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Footer switch styling. */
+.footer .footLang :global(.lang-seg) button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--hc-radius);
+  background: transparent;
+  color: var(--hc-muted);
+  font: 500 14px/1.2 var(--rayu-body);
+  letter-spacing: 0;
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+
+.footer .footLang :global(.lang-seg) button:hover {
+  color: var(--hc-white);
+  background: var(--hc-surface);
+}
+
+.footer .footLang :global(.lang-seg) button[aria-pressed='true'] {
+  background: var(--hc-raised);
+  border-color: var(--hc-accent);
+  color: var(--hc-white);
+}
+
+.footer .footLang :global(.lang-seg) button:lang(km) {
+  font-family: var(--rayu-body);
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.footer .footLang :global(.lang-seg) button:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+}
+
+.shell .signIn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--hc-radius);
+  color: var(--hc-link);
+  font: 500 15px/1.2 var(--rayu-body);
+  letter-spacing: 0;
+  white-space: nowrap;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.shell .signIn:hover {
+  color: var(--hc-white);
+  background: var(--hc-surface);
+}
+
+.shell .signIn:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+}
+
+/* Bare GitHub icon link beside Sign in: 44px hit target, transparent at rest,
+   hover/active only shift the mark colour. */
+.shell .gh {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hc-muted);
+  transition: color 150ms ease, opacity 150ms ease;
+}
+
+.shell .gh svg {
+  display: block;
+  flex: none;
+}
+
+.shell .gh:hover,
+.shell .gh:focus-visible {
+  background: transparent;
+  color: var(--hc-white);
+}
+
+.shell .gh:active {
+  background: transparent;
+  color: var(--hc-cta);
+  opacity: 0.72;
+}
+
+.shell .gh:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+  border-radius: 0;
+}
+
+/* Plain text action: Kantumruy Pro 700, 17px, white in dark / navy in light,
+   with a compact bright-blue right chevron. No fill, border, shadow or pill —
+   resting, hover and pressed alike — while keeping a 44px hit area and focus
+   ring. */
+.shell .cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-sizing: border-box;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hc-white);
+  font: 700 17px/1.2 var(--rayu-body);
+  letter-spacing: 0;
+  white-space: nowrap;
+  box-shadow: none;
+  transition: color 150ms ease, opacity 150ms ease;
+}
+
+.shell .cta:hover {
+  background: transparent;
+  color: var(--hc-white);
+  opacity: 0.85;
+}
+
+.shell .cta:active {
+  background: transparent;
+  color: var(--hc-white);
+  opacity: 0.72;
+}
+
+.shell .cta:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.shell .cta svg {
+  flex: none;
+  color: var(--hc-cta);
+}
+
+.shell .cta:lang(km) {
+  line-height: 1.5;
+}
+
+.shell .burger {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hc-white);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 150ms ease, opacity 150ms ease;
+}
+
+.shell .burger:hover {
+  background: transparent;
+  color: var(--hc-cta);
+}
+
+.shell .burger:active {
+  background: transparent;
+  color: var(--hc-cta);
+  opacity: 0.72;
+}
+
+.shell .burger:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+  border-radius: 0;
+}
+
+/* AccountMenu overrides: the shared paper button/menu, recoloured for Blue Aurora. */
+.shell .account :global(.acct) {
+  position: relative;
+  display: inline-flex;
+}
+
+.shell .account :global(.acct) :global(.hbtn) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--hc-muted);
+  border-radius: var(--hc-radius);
+  background: var(--hc-surface);
+  color: var(--hc-white);
+  font: 500 14px/1.2 var(--rayu-body);
+  letter-spacing: 0;
+  box-shadow: none;
+  transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.shell .account :global(.acct) :global(.hbtn):hover {
+  background: var(--hc-raised);
+  border-color: var(--hc-cta);
+}
+
+.shell .account :global(.acct) :global(.hbtn):active {
+  background: var(--hc-line);
+}
+
+.shell .account :global(.acct) :global(.hbtn):focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+}
+
+.shell .account :global(.acct) :global(.hbtn) svg {
+  color: var(--hc-muted);
+}
+
+.shell .account :global(.acct) :global(.hbtn) :global(.avatar) {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--hc-avatar-bg);
+  color: var(--hc-avatar-ink);
+  font: 600 11px/1 var(--mono);
+}
+
+.shell .account :global(.acct-name) {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.shell .account :global(.acct-menu) {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 70;
+  display: grid;
+  gap: 2px;
+  min-width: 240px;
+  padding: 6px;
+  background: var(--hc-raised);
+  border: 1px solid var(--hc-line);
+  border-radius: 8px;
+  box-shadow: var(--hc-pop-shadow);
+}
+
+.shell .account :global(.acct-who) {
+  gap: 2px;
+  padding: 8px 10px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--hc-line);
+}
+
+.shell .account :global(.acct-who) b {
+  color: var(--hc-white);
+}
+
+.shell .account :global(.acct-who) small {
+  color: var(--hc-muted);
+}
+
+.shell .account :global(.acct-menu) a,
+.shell .account :global(.acct-menu) button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border-radius: var(--hc-radius);
+  color: var(--hc-body);
+  font-size: 14px;
+  text-align: left;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.shell .account :global(.acct-menu) a:hover,
+.shell .account :global(.acct-menu) a:focus-visible,
+.shell .account :global(.acct-menu) button:hover,
+.shell .account :global(.acct-menu) button:focus-visible {
+  background: var(--hc-surface);
+  color: var(--hc-white);
+}
+
+.shell .account :global(.acct-menu) svg {
+  flex: none;
+  color: var(--hc-muted);
+}
+
+.shell .account :global(.acct-menu) :global(.acct-out) {
+  margin-top: 4px;
+  border-top: 1px solid var(--hc-line);
+  border-radius: 0 0 var(--hc-radius) var(--hc-radius);
+  color: var(--hc-white);
+}
+
+.shell .account :global(.acct-menu) :global(.acct-out):hover,
+.shell .account :global(.acct-menu) :global(.acct-out):focus-visible {
+  background: var(--hc-surface);
+  color: var(--hc-white);
+}
+
+.shell .account :global(.acct-menu) :global(.acct-out) svg {
+  color: currentColor;
+}
+
+/* Below 1024px: the drawer replaces the inline nav and account. */
+@media (max-width: 1023px) {
+  .shell .bar {
+    gap: 12px;
+  }
+
+  .shell .nav,
+  .shell .account {
+    display: none;
+  }
+
+  .shell .right {
+    margin-left: auto;
+  }
+
+  .shell .burger {
+    display: inline-flex;
+  }
+}
+
+/* Keep the full 1024px desktop bar comfortable in EN and Khmer with a
+   signed-in account: slightly tighter gaps and nav padding, no controls
+   removed. */
+@media (min-width: 1024px) and (max-width: 1139px) {
+  .shell .bar {
+    gap: 10px;
+  }
+
+  .shell .nav {
+    gap: 4px;
+  }
+
+  .shell .navLink,
+  .shell .navBtn,
+  .shell .signIn {
+    padding-inline: 9px;
+  }
+
+  .shell .right {
+    gap: 6px;
+  }
+
+  .shell .account :global(.acct-name) {
+    max-width: 84px;
+  }
+}
+
+/* Matches docs --docs-header-h and console --rc-pill-bottom (64px <=760px). */
+@media (max-width: 760px) {
+  .shell,
+  .themeRow {
+    --hc-header-h: 64px;
+  }
+
+  /* Public phones: the pair row is hidden and the header carries one compact
+     toggle beside the menu; its hairline returns now that no glyphs sit below. */
+  .themeRow {
+    display: none;
+  }
+
+  .shell:has(+ .themeRow) {
+    border-bottom-color: var(--hc-line);
+  }
+
+  /* GitHub stays one tap away in the drawer on phones, freeing the header slot
+     for the theme toggle (private console keeps its header icon). */
+  .shell:has(+ .themeRow) .gh {
+    display: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .shell .bar {
+    gap: 6px;
+  }
+
+  .shell .right {
+    gap: 4px;
+  }
+
+  .shell .logo {
+    gap: 8px;
+  }
+
+  .shell .word {
+    font-size: 22px;
+  }
+
+  .shell .langBadge {
+    margin-top: 9px;
+    font-size: 9px;
+    letter-spacing: 0.03em;
+  }
+}
+
+/* Wide phones (366–389px): tighten the lockup so the wordmark and superscript
+   stay comfortable in the bar. */
+@media (max-width: 389px) {
+  .shell .logo {
+    gap: 6px;
+  }
+
+  .shell .fox {
+    width: 30px;
+    height: 30px;
+  }
+
+  .shell .word {
+    font-size: 19px;
+  }
+}
+
+/* Small phones (<=365px): brand plus the 44px theme toggle and menu must fit
+   inside the 20px gutters at 320px (280px content). Compacts the lockup and
+   gaps while keeping the full fox + RayuCode wordmark. */
+@media (max-width: 365px) {
+  .shell .bar {
+    gap: 6px;
+  }
+
+  .shell .logo {
+    gap: 6px;
+  }
+
+  .shell .fox {
+    width: 28px;
+    height: 28px;
+  }
+
+  .shell .word {
+    font-size: 16px;
+  }
+
+  .shell .langBadge {
+    margin-top: 11px;
+  }
+
+  .shell .right {
+    gap: 4px;
+  }
+}
+
+/* 320px phones: shrink the lockup and gaps a touch more so the wordmark and
+   superscript still clear the header controls. */
+@media (max-width: 345px) {
+  .shell .bar {
+    gap: 4px;
+  }
+
+  .shell .logo {
+    gap: 4px;
+  }
+
+  .shell .fox {
+    width: 24px;
+    height: 24px;
+  }
+
+  .shell .word {
+    font-size: 14px;
+  }
+
+  .shell .langBadge {
+    margin-top: 12px;
+  }
+
+  .shell .right {
+    gap: 3px;
+  }
+
+  .drawerLayer .logo {
+    gap: 8px;
+  }
+
+  .drawerLayer .fox {
+    width: 30px;
+    height: 30px;
+  }
+
+  .drawerLayer .word {
+    font-size: 20px;
+  }
+
+  .drawerLayer .langBadge {
+    margin-top: 10px;
+    font-size: 9px;
+  }
+}
+
+/* Narrow phones (≤439px): below 440px the full lockup with the language
+   superscript, the 44px theme toggle and the 44px menu button need the whole
+   bar, so the header's Get Start steps out — the drawer keeps its own Get
+   Start action. 440px and up fit all three. */
+@media (max-width: 439px) {
+  .shell .cta {
+    display: none;
+  }
+}
+
+/* ── 5. Mobile drawer ───────────────────────────────────── */
+.drawerLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.drawerLayer .backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--hc-backdrop);
+  cursor: pointer;
+}
+
+.drawerLayer .drawer {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, 92vw);
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
+  background: var(--hc-bg);
+  border-left: 1px solid var(--hc-line);
+  box-shadow: var(--hc-drawer-shadow);
+  color: var(--hc-body);
+  font-family: var(--rayu-body);
+  animation: drawerIn 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+@keyframes drawerIn {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.drawerLayer .drawerHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  min-height: 64px;
+  padding: 8px var(--hc-gutter);
+  border-bottom: 1px solid var(--hc-line);
+}
+
+.drawerLayer .iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--hc-muted);
+  border-radius: var(--hc-radius);
+  background: transparent;
+  color: var(--hc-white);
+  cursor: pointer;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.drawerLayer .iconBtn:hover {
+  border-color: var(--hc-accent);
+  background: var(--hc-surface);
+}
+
+.drawerLayer .iconBtn:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+}
+
+.drawerLayer .logo:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+}
+
+.drawerLayer .drawerBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 12px var(--hc-gutter) calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+.drawerLayer .accBtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--hc-radius);
+  background: transparent;
+  color: var(--hc-white);
+  font: 600 16px/1.3 var(--rayu-body);
+  letter-spacing: 0;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.drawerLayer .accBtn:hover,
+.drawerLayer .accBtn[aria-expanded='true'] {
+  background: var(--hc-surface);
+}
+
+.drawerLayer .accBtn:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+}
+
+.drawerLayer .accPanel {
+  display: grid;
+  gap: 2px;
+  padding: 2px 0 8px;
+}
+
+.drawerLayer .accPanel[hidden] {
+  display: none;
+}
+
+.drawerLayer .drawerItem,
+.drawerLayer .drawerLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: var(--hc-radius);
+  color: var(--hc-body);
+  font: 500 16px/1.3 var(--rayu-body);
+  letter-spacing: 0;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.drawerLayer .drawerItem svg {
+  flex: none;
+  color: var(--hc-cta);
+}
+
+.drawerLayer .drawerItem:hover,
+.drawerLayer .drawerLink:hover,
+.drawerLayer .drawerItem:focus-visible,
+.drawerLayer .drawerLink:focus-visible {
+  background: var(--hc-surface);
+  color: var(--hc-white);
+}
+
+.drawerLayer .drawerItem[aria-current='page'],
+.drawerLayer .drawerLink[aria-current='page'] {
+  background: var(--hc-raised);
+  color: var(--hc-white);
+}
+
+.drawerLayer .drawerItem:focus-visible,
+.drawerLayer .drawerLink:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+}
+
+.drawerLayer .drawerLink {
+  color: var(--hc-link);
+}
+
+.drawerLayer .drawerItem:lang(km),
+.drawerLayer .drawerLink:lang(km),
+.drawerLayer .drawerAccountLink:lang(km) {
+  line-height: 1.8;
+  letter-spacing: 0;
+}
+
+.drawerLayer .drawerAccount {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hc-line);
+}
+
+.drawerLayer .who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 12px 10px;
+}
+
+.drawerLayer .who b {
+  overflow: hidden;
+  color: var(--hc-white);
+  font: 600 15px/1.3 var(--rayu-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawerLayer .who small {
+  overflow: hidden;
+  color: var(--hc-muted);
+  font: 400 14px/1.45 var(--rayu-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drawerLayer .drawerAccountLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--hc-radius);
+  background: transparent;
+  color: var(--hc-body);
+  font: 500 16px/1.3 var(--rayu-body);
+  letter-spacing: 0;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.drawerLayer .drawerAccountLink svg {
+  flex: none;
+  color: var(--hc-muted);
+}
+
+.drawerLayer .drawerAccountLink:hover,
+.drawerLayer .drawerAccountLink:focus-visible {
+  background: var(--hc-surface);
+  color: var(--hc-white);
+}
+
+.drawerLayer .drawerAccountLink:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+}
+
+.drawerLayer .extIcon {
+  margin-left: auto;
+}
+
+.drawerLayer .drawerSignOut {
+  margin-top: 4px;
+  color: var(--hc-white);
+}
+
+.drawerLayer .drawerSignIn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 20px;
+  border: 1px solid var(--hc-muted);
+  border-radius: var(--hc-radius);
+  background: var(--hc-surface);
+  color: var(--hc-white);
+  font: 600 16px/1.3 var(--rayu-body);
+  transition: background-color 200ms ease, border-color 200ms ease;
+}
+
+.drawerLayer .drawerSignIn:hover {
+  background: var(--hc-raised);
+  border-color: var(--hc-accent);
+}
+
+.drawerLayer .drawerSignIn:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+}
+
+.drawerLayer .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  justify-self: start;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--hc-white);
+  font: 700 17px/1.2 var(--rayu-body);
+  letter-spacing: 0;
+  box-shadow: none;
+  transition: color 150ms ease, opacity 150ms ease;
+}
+
+.drawerLayer .btn svg {
+  flex: none;
+  color: var(--hc-cta);
+}
+
+.drawerLayer .btn:hover {
+  background: transparent;
+  color: var(--hc-white);
+  opacity: 0.85;
+}
+
+.drawerLayer .btn:active {
+  background: transparent;
+  color: var(--hc-white);
+  opacity: 0.72;
+}
+
+.drawerLayer .btn:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.drawerLayer .drawerCta {
+  margin-top: 12px;
+}
+
+.drawerLayer .drawerSignIn:lang(km),
+.drawerLayer .drawerCta:lang(km) {
+  line-height: 1.5;
+}
+
+/* ── 6. Footer ──────────────────────────────────────────── */
+.footer {
+  background: var(--hc-surface);
+  border-top: 1px solid var(--hc-line);
+  color: var(--hc-body);
+  font-family: var(--rayu-body);
+}
+
+/* Light footer sits on the opaque cool-blue near-white band. */
+:global(html[data-theme='light']) :global(.rs) .footer {
+  background: var(--canvas-soft, #eaf2ff);
+}
+
+.footer .footWrap {
+  width: 100%;
+  max-width: var(--hc-max);
+  margin-inline: auto;
+  padding: 64px var(--hc-gutter) 28px;
+}
+
+.footer .footGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+  gap: 40px 32px;
+}
+
+.footer .footBrand {
+  min-width: 0;
+}
+
+.footer .logoFooter .fox {
+  width: 32px;
+  height: 32px;
+}
+
+.footer .logoFooter .word {
+  font-size: 22px;
+}
+
+.footer .footBlurb {
+  max-width: 42ch;
+  margin: 16px 0 0;
+  color: var(--hc-body);
+  font: 400 16px/1.6 var(--rayu-body);
+  letter-spacing: 0;
+}
+
+.footer .socials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer .socialLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--hc-radius);
+  color: var(--hc-muted);
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.footer .socialLink:hover {
+  color: var(--hc-white);
+  background: var(--hc-raised);
+}
+
+.footer .socialLink:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+}
+
+.footer .footCol {
+  min-width: 0;
+}
+
+.footer .footHead {
+  margin: 0 0 8px;
+  color: var(--hc-white);
+  font: 600 14px/1.3 var(--rayu-body);
+  letter-spacing: 0.02em;
+}
+
+.footer .footHead:lang(km) {
+  letter-spacing: 0;
+  line-height: 1.7;
+}
+
+.footer .footBlurb:lang(km) {
+  line-height: 1.8;
+}
+
+.footer .footLink:lang(km) {
+  line-height: 1.8;
+  letter-spacing: 0;
+}
+
+.footer .footList {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer .footLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  border-radius: var(--hc-radius);
+  color: var(--hc-body);
+  font: 400 15px/1.4 var(--rayu-body);
+  letter-spacing: 0;
+  transition: color 150ms ease;
+}
+
+.footer .footLink:hover {
+  color: var(--hc-white);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.footer .footLink:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+}
+
+.footer .footBottom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--hc-line);
+  color: var(--hc-muted);
+  font: 400 14px/1.5 var(--rayu-body);
+}
+
+.footer .copy {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--hc-body);
+  font: 400 14px/1.6 var(--rayu-body);
+}
+
+.footer .copy .wordSmall {
+  color: var(--hc-white);
+  font-family: var(--rayu-heading);
+  font-size: 15px;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+
+.footer .copy .wordKm {
+  color: var(--hc-white);
+  font-family: var(--rayu-heading);
+  font-size: 15px;
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+.footer .footLang {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.footer .footLangLabel {
+  color: var(--hc-muted);
+  font: 500 14px/1.4 var(--rayu-body);
+}
+
+.footer .footLangLabel:lang(km),
+.footer .colophon:lang(km) {
+  line-height: 1.7;
+}
+
+.footer .footLang :global(.lang-seg) button {
+  min-height: 44px;
+}
+
+.footer .colophon {
+  margin: 16px 0 0;
+  color: var(--hc-muted);
+  font: 400 14px/1.6 var(--rayu-body);
+}
+
+.footer .colophon a {
+  color: var(--hc-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.footer .colophon a:hover {
+  color: var(--hc-white);
+}
+
+.footer .colophon a:focus-visible {
+  outline: 2px solid var(--hc-focus);
+  outline-offset: 2px;
+}
+
+.footer .srOnly,
+.drawerLayer .srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 1023px) {
+  .footer .footGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 32px 24px;
+  }
+}
+
+@media (max-width: 639px) {
+  .footer .footWrap {
+    padding-top: 48px;
+  }
+
+  .footer .footGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .footer .footBottom {
+    margin-top: 32px;
+  }
+}
+
+/* ── 7. Preferences ─────────────────────────────────────── */
+@media (prefers-reduced-transparency: reduce) {
+  .drawerLayer .backdrop {
+    background: var(--hc-bg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell,
+  .shell *,
+  .shell *::before,
+  .shell *::after,
+  .drawerLayer,
+  .drawerLayer *,
+  .drawerLayer *::before,
+  .drawerLayer *::after,
+  .footer,
+  .footer *,
+  .footer *::before,
+  .footer *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+
+  .drawerLayer .drawer {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .shell,
+  .drawerLayer .drawer,
+  .footer,
+  .shell .panel,
+  .shell .account :global(.acct-menu) {
+    border-color: CanvasText;
+  }
+
+  .shell .cta,
+  .drawerLayer .drawerCta {
+    text-decoration: underline;
+  }
+
+  .shell .burger,
+  .drawerLayer .iconBtn,
+  .drawerLayer .drawerSignIn,
+  .shell .account :global(.acct) :global(.hbtn) {
+    border-color: ButtonText;
+  }
+}

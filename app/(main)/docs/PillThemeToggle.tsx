@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Moon, Sun } from 'lucide-react'
+import { useRelayLang } from '../components/relayLang'
 import s from './docs.module.css'
 
 const KEY = 'rayu-theme'
@@ -28,6 +29,8 @@ const KEY = 'rayu-theme'
  * key; "System" simply removes it.
  */
 export default function PillThemeToggle() {
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
   // 'light' is only the pre-mount placeholder: the server cannot know the
   // stored preference, and the inline <head> script has already set the real
   // attribute by the time this mounts (see app/layout.tsx).
@@ -56,9 +59,18 @@ export default function PillThemeToggle() {
       type="button"
       className={s.pillTheme}
       onClick={toggle}
+      lang={km ? 'km' : undefined}
       // The label states the ACTION, matching SiteNav's toggle.
-      aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-      title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+      aria-label={
+        theme === 'dark'
+          ? km ? 'ប្តូរទៅរបៀបភ្លឺ' : 'Switch to light theme'
+          : km ? 'ប្តូរទៅរបៀបងងឹត' : 'Switch to dark theme'
+      }
+      title={
+        theme === 'dark'
+          ? km ? 'ប្តូរទៅរបៀបភ្លឺ' : 'Switch to light theme'
+          : km ? 'ប្តូរទៅរបៀបងងឹត' : 'Switch to dark theme'
+      }
     >
       {theme === 'dark'
         ? <Sun size={16} strokeWidth={1.7} aria-hidden="true" />

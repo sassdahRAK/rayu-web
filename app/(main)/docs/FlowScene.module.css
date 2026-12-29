@@ -1,0 +1,54 @@
+/* Scoped visuals for FlowScene — adapted from the RayuCode Field guide
+   story runtime (per-node accents, only the active part lights). The svg is
+   the root element; FlowPicker's stage owns the surrounding surface. */
+
+.stage {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.stage :global([data-part]) {
+  outline: none;
+}
+
+.stage :global([data-part]) text {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.stage :global([data-part]) :global(.story-accent) {
+  transition: stroke 0.2s cubic-bezier(0.22, 0.8, 0.26, 1),
+    stroke-width 0.2s cubic-bezier(0.22, 0.8, 0.26, 1),
+    stroke-opacity 0.2s cubic-bezier(0.22, 0.8, 0.26, 1);
+}
+
+.stage :global([data-part][data-state="active"]) :global(.story-accent) {
+  stroke: #ffffff !important;
+  stroke-width: 2.4px !important;
+  stroke-opacity: 1 !important;
+  filter: drop-shadow(0 0 5px rgba(59, 139, 255, 0.72));
+  animation: accentPulse 1.4s ease-in-out infinite;
+}
+
+@keyframes accentPulse {
+  0%, 100% { stroke-opacity: 1; }
+  50% { stroke-opacity: 0.6; }
+}
+
+/* API glass: dim only the part-0 accent ellipse (peer art untouched) */
+.stage[data-kind*="woven api knot"] :global([data-part="0"]) :global(ellipse.story-accent) {
+  stroke-opacity: 0.14 !important;
+  filter: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage :global([data-part]) :global(.story-accent) {
+    transition: none !important;
+    animation: none !important;
+  }
+}

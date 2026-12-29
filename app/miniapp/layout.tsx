@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Script from 'next/script'
+import s from './miniapp.module.css'
 
 /**
  * Telegram Mini App shell.
@@ -37,7 +38,7 @@ export default function MiniAppLayout({
         src="https://telegram.org/js/telegram-web-app.js"
         strategy="beforeInteractive"
       />
-      <div className="min-h-screen bg-neutral-950 text-neutral-100">
+      <div className={s.shell}>
         {children}
       </div>
     </>

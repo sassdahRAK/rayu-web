@@ -1,0 +1,1204 @@
+/*
+ * Blue Aurora styles for the homepage body sections (2–11 in the approved
+ * plan). Sections reuse the shared `.bh-wrap` container from blue-home.css and
+ * add everything else here, scoped to `.aurora`. Palette and layout tokens come
+ * from app/blue-aurora.css.
+ */
+
+.aurora {
+  --ba-mono: var(--mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+
+  position: relative;
+  background: var(--ba-bg);
+  color: var(--ba-body);
+  font-family: var(--rayu-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.aurora :where(section[id], div[id="testimonials"]) {
+  scroll-margin-top: 84px;
+}
+
+/* Focus rings: doubled `.aurora` outranks the light `.rs.rs-blue .bh-page`
+   focus rule while both stylesheets are present, and loses to nothing once
+   the shared chrome moves to Blue Aurora. */
+.aurora.aurora :where(a, button, summary, select):focus-visible {
+  outline: 2px solid var(--ba-accent);
+  outline-offset: 2px;
+}
+
+.aurora.aurora .btnPrimary:focus-visible {
+  outline-color: var(--ba-white);
+}
+
+/* Inline code chips inside the section body. */
+.aurora.aurora code {
+  padding: 1px 6px;
+  border: 1px solid var(--ba-line);
+  border-radius: 5px;
+  background: var(--ba-raised);
+  color: var(--ba-white);
+  font-family: var(--ba-mono);
+  font-size: 0.86em;
+  letter-spacing: 0;
+}
+
+/* ── Layout and type ─────────────────────────────────────── */
+
+.aurora .sec {
+  padding-block: clamp(64px, 6vw, 100px);
+}
+
+.aurora .band {
+  background: var(--ba-surface);
+  border-top: 1px solid var(--ba-line);
+  border-bottom: 1px solid var(--ba-line);
+}
+
+.aurora .head {
+  max-width: 780px;
+}
+
+.aurora .eyebrow {
+  margin-bottom: 10px;
+  color: var(--ba-accent);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.aurora .h2 {
+  font-family: var(--rayu-heading);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  font-size: clamp(28px, 2.8vw, 40px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: var(--ba-white);
+  text-wrap: balance;
+}
+
+.aurora .h3 {
+  font-family: var(--rayu-heading);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  font-size: clamp(18px, 1.5vw, 21px);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--ba-white);
+}
+
+.aurora .lead {
+  margin-top: 14px;
+  max-width: 68ch;
+  color: var(--ba-body);
+  font-size: clamp(16px, 1.25vw, 18px);
+  line-height: 1.65;
+}
+
+.aurora .p {
+  max-width: 68ch;
+  color: var(--ba-body);
+  font-size: 15.5px;
+  line-height: 1.65;
+}
+
+.aurora .muted {
+  color: var(--ba-muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.aurora .brandword {
+  font-family: var(--rayu-heading);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+/* ── Links and buttons ───────────────────────────────────── */
+
+.aurora .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  color: var(--ba-accent);
+  font: 500 15px/1.4 var(--rayu-body);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--ba-accent) 45%, transparent);
+  text-underline-offset: 4px;
+  transition: color 0.15s, text-decoration-color 0.15s;
+}
+
+.aurora .link:hover {
+  color: var(--ba-white);
+  text-decoration-color: var(--ba-white);
+}
+
+.aurora .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-raised);
+  color: var(--ba-white);
+  font: 500 15px/1 var(--rayu-body);
+  letter-spacing: 0;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.16s, border-color 0.16s, color 0.16s;
+}
+
+.aurora .btn:hover {
+  border-color: var(--ba-accent);
+  color: var(--ba-white);
+}
+
+.aurora .btnPrimary {
+  border-color: var(--ba-accent);
+  background: var(--ba-accent);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.aurora .btnPrimary:hover {
+  border-color: var(--ba-primary);
+  background: var(--ba-primary);
+  color: #ffffff;
+}
+
+.aurora .linkRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+
+.aurora .footRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  margin-top: 24px;
+}
+
+.aurora .srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── 2. Supported models ─────────────────────────────────── */
+
+.aurora .modelList {
+  display: grid;
+  gap: 10px;
+  margin-top: 32px;
+}
+
+.aurora .model {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 28px;
+  padding: 16px 20px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+}
+
+.aurora .modelInfo {
+  min-width: 0;
+}
+
+.aurora .modelMain {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+
+.aurora .modelName {
+  color: var(--ba-white);
+  font: 500 15.5px/1.35 var(--rayu-body);
+  text-decoration: none;
+}
+
+.aurora .modelName:hover {
+  color: var(--ba-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.aurora .modelMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.aurora .tag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--ba-line);
+  border-radius: 999px;
+  color: var(--ba-muted);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.aurora .modelRateWrap {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  min-width: 0;
+}
+
+.aurora .rateBars {
+  display: grid;
+  gap: 4px;
+  width: 96px;
+}
+
+.aurora .rateBar {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--ba-line);
+}
+
+.aurora .rateBar i {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--ba-accent);
+}
+
+.aurora .rateLine {
+  color: var(--ba-white);
+  font-family: var(--ba-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.aurora .rateLine b {
+  font-weight: 500;
+}
+
+.aurora .rateUnit {
+  color: var(--ba-muted);
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+/* ── 3. Orchestration loop ───────────────────────────────── */
+
+.aurora .orchGrid {
+  display: grid;
+  gap: 28px;
+}
+
+.aurora .orchStage {
+  padding: clamp(20px, 2.4vw, 30px);
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+}
+
+.aurora .orchLabel {
+  color: var(--ba-muted);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.aurora .trace {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 24px 10px 8px;
+  height: 20px;
+}
+
+.aurora .trace::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--ba-line);
+}
+
+.aurora .traceRun {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--ba-primary);
+  transform-origin: left center;
+  transform: scaleX(1);
+  opacity: 0;
+}
+
+.aurora .animate .traceRun {
+  animation: traceDraw 560ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes traceDraw {
+  0% {
+    transform: scaleX(0);
+    opacity: 1;
+  }
+  75% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
+}
+
+.aurora .traceNode {
+  position: relative;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ba-line);
+  border-radius: 50%;
+  background: var(--ba-bg);
+}
+
+.aurora .animate .traceNode {
+  animation: nodePulse 560ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes nodePulse {
+  0% {
+    border-color: var(--ba-line);
+  }
+  70% {
+    border-color: var(--ba-primary);
+  }
+  100% {
+    border-color: var(--ba-line);
+  }
+}
+
+.aurora .steps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.aurora .step {
+  min-width: 0;
+  padding-top: 12px;
+  border-top: 2px solid var(--ba-line);
+}
+
+.aurora .stepNum {
+  display: block;
+  color: var(--ba-accent);
+  font-family: var(--ba-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.aurora .stepTitle {
+  margin-top: 6px;
+  color: var(--ba-white);
+  font-family: var(--rayu-heading);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  font-size: 17px;
+  line-height: 1.25;
+}
+
+.aurora .stepText {
+  margin-top: 6px;
+  color: var(--ba-muted);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.aurora .orchNotes {
+  display: grid;
+  gap: 16px;
+  max-width: 820px;
+}
+
+.aurora .asideNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 12px 16px;
+  border-left: 2px solid var(--ba-accent);
+  border-radius: 0 var(--ba-radius) var(--ba-radius) 0;
+  background: var(--ba-raised);
+  color: var(--ba-body);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+/* ── 4. Ways to work (tabbed demo) ───────────────────────── */
+
+.aurora .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 30px;
+  border-bottom: 1px solid var(--ba-line);
+}
+
+.aurora .tab {
+  min-height: 48px;
+  margin-bottom: -1px;
+  padding: 0 18px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ba-body);
+  font: 500 15px/1 var(--rayu-body);
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.aurora .tab:hover {
+  color: var(--ba-white);
+}
+
+.aurora .tab[aria-selected='true'] {
+  border-bottom-color: var(--ba-accent);
+  color: var(--ba-white);
+}
+
+.aurora .panel {
+  padding-top: 24px;
+}
+
+.aurora .panel[hidden] {
+  display: none;
+}
+
+.aurora .stageWrap {
+  margin-bottom: 18px;
+}
+
+.aurora .walk {
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+}
+
+.aurora .walk summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 16px;
+  color: var(--ba-white);
+  font: 500 14.5px/1.4 var(--rayu-body);
+  list-style: none;
+  cursor: pointer;
+}
+
+.aurora .walk summary::-webkit-details-marker {
+  display: none;
+}
+
+.aurora .walk summary svg {
+  color: var(--ba-accent);
+}
+
+.aurora .walk[open] summary {
+  border-bottom: 1px solid var(--ba-line);
+}
+
+.aurora .walkBody {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px 16px;
+}
+
+.aurora .walkSteps {
+  display: grid;
+  gap: 5px;
+  padding-left: 22px;
+  list-style: decimal;
+  color: var(--ba-body);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+/* Terminal scene */
+
+.aurora .term {
+  overflow: hidden;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+}
+
+.aurora .termBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 12px 8px 16px;
+  border-bottom: 1px solid var(--ba-line);
+  background: var(--ba-raised);
+  color: var(--ba-muted);
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.aurora .osSelect {
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+  color: var(--ba-white);
+  font: 500 13px/1 var(--rayu-body);
+  cursor: pointer;
+}
+
+.aurora .termBody {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  min-width: 0;
+}
+
+.aurora .termLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.aurora .prompt {
+  flex: none;
+  color: var(--ba-accent);
+  font-family: var(--ba-mono);
+  font-size: 13.5px;
+  user-select: none;
+}
+
+.aurora .cmd {
+  min-width: 0;
+  color: var(--ba-white);
+  font-family: var(--ba-mono);
+  font-size: 13.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.aurora .termNote {
+  color: var(--ba-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.aurora .copyWrap {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.aurora .copyBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-raised);
+  color: var(--ba-white);
+  font: 500 12.5px/1 var(--rayu-body);
+  cursor: pointer;
+}
+
+.aurora .copyBtn:hover {
+  border-color: var(--ba-accent);
+}
+
+.aurora .copyStatus {
+  color: var(--ba-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.aurora .reply {
+  margin-top: 4px;
+  padding: 12px 14px;
+  border: 1px dashed var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-bg);
+  color: var(--ba-body);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.aurora .replyLabel {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ba-muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+/* Studio scene */
+
+.aurora .studio {
+  display: grid;
+  gap: 22px;
+  padding: clamp(18px, 2.4vw, 28px);
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+}
+
+.aurora .studioStep {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+.aurora .studioStep > div {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  min-width: 0;
+}
+
+.aurora .stepBadge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--ba-line);
+  border-radius: 50%;
+  background: var(--ba-raised);
+  color: var(--ba-accent);
+  font: 500 12px/1 var(--rayu-body);
+}
+
+.aurora .factList {
+  display: grid;
+  gap: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ba-line);
+}
+
+.aurora .factList li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--ba-body);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.aurora .factList svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ba-accent);
+}
+
+/* ── 5. Six feature grid ─────────────────────────────────── */
+
+.aurora .grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.aurora .feature {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px 22px 16px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+}
+
+.aurora .featureIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-raised);
+  color: var(--ba-accent);
+}
+
+.aurora .featureText {
+  flex: 1;
+  color: var(--ba-body);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.aurora .featureLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  margin-top: 4px;
+}
+
+/* ── 6. One agent. Every surface. ────────────────────────── */
+
+.aurora .surfaces {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.aurora .surface {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 22px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+}
+
+.aurora .surfaceTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.aurora .surfaceIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-raised);
+  color: var(--ba-accent);
+}
+
+.aurora .surfaceMeta {
+  color: var(--ba-muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.aurora .surfaceText {
+  flex: 1;
+  color: var(--ba-body);
+  font-size: 14.5px;
+  line-height: 1.6;
+}
+
+.aurora .surfaceLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding-top: 4px;
+}
+
+/* ── 7. Plans ────────────────────────────────────────────── */
+
+.aurora .planGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 14px;
+  margin-top: 32px;
+}
+
+.aurora .plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 18px 16px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+}
+
+.aurora .planFeatured {
+  border-color: var(--ba-accent);
+  background: var(--ba-raised);
+}
+
+.aurora .planName {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  color: var(--ba-white);
+  font: 500 15px/1.3 var(--rayu-body);
+}
+
+.aurora .flag {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--ba-line);
+  border-radius: 999px;
+  color: var(--ba-muted);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.aurora .planFeatured .flag {
+  border-color: color-mix(in srgb, var(--ba-accent) 55%, transparent);
+  color: var(--ba-accent);
+}
+
+.aurora .planPrice {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--ba-white);
+}
+
+.aurora .planPrice b {
+  font-family: var(--rayu-heading);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  font-size: 30px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.aurora .planPrice small {
+  color: var(--ba-muted);
+  font-size: 12.5px;
+}
+
+.aurora .planNote {
+  flex: 1;
+  color: var(--ba-body);
+  font-size: 13.5px;
+  line-height: 1.55;
+}
+
+.aurora .planCta {
+  align-self: flex-start;
+}
+
+/* ── 8. Built in Cambodia ────────────────────────────────── */
+
+.aurora .events {
+  position: relative;
+}
+
+.aurora .eventsLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 24px;
+  padding-block: 14px 0;
+}
+
+/* ── 10. FAQ ─────────────────────────────────────────────── */
+
+.aurora .faqList {
+  display: grid;
+  gap: 10px;
+  margin-top: 30px;
+  max-width: 900px;
+}
+
+.aurora .faqItem {
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+}
+
+.aurora .faqItem summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 12px 18px;
+  color: var(--ba-white);
+  font: 500 15.5px/1.4 var(--rayu-body);
+  list-style: none;
+  cursor: pointer;
+}
+
+.aurora .faqItem summary::-webkit-details-marker {
+  display: none;
+}
+
+.aurora .faqItem summary::after {
+  content: '+';
+  flex: none;
+  color: var(--ba-accent);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.aurora .faqItem[open] summary::after {
+  content: '\2212';
+}
+
+.aurora .faqItem[open] summary {
+  border-bottom: 1px solid var(--ba-line);
+}
+
+.aurora .faqBody {
+  display: grid;
+  gap: 10px;
+  padding: 14px 18px 16px;
+  color: var(--ba-body);
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.aurora .faqBody p {
+  max-width: 68ch;
+}
+
+.aurora .faqLink {
+  color: var(--ba-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.aurora .faqLink:hover {
+  color: var(--ba-white);
+}
+
+/* ── 11. Closing CTA ─────────────────────────────────────── */
+
+.aurora .closing {
+  position: relative;
+  overflow: hidden;
+  padding-block: clamp(56px, 6vw, 92px);
+  border-top: 1px solid var(--ba-line);
+  background: var(--ba-surface);
+}
+
+.aurora .closingAurora {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 120% at 12% 0%, color-mix(in srgb, var(--ba-primary) 26%, transparent) 0%, transparent 65%),
+    radial-gradient(50% 100% at 88% 100%, color-mix(in srgb, var(--ba-accent) 16%, transparent) 0%, transparent 70%);
+}
+
+.aurora .closingInner {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 24px;
+}
+
+.aurora .closingCopy {
+  max-width: 760px;
+}
+
+.aurora .closingActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+
+/* ── Responsive ──────────────────────────────────────────── */
+
+@media (max-width: 1024px) {
+  .aurora .grid3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .aurora .model {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aurora .modelRateWrap {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    gap: 4px 16px;
+  }
+
+  .aurora .rateBars {
+    grid-row: span 2;
+  }
+}
+
+@media (max-width: 900px) {
+  .aurora .steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .aurora .trace {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .aurora .grid3,
+  .aurora .surfaces {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aurora .planGrid {
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+
+  .aurora .copyWrap {
+    margin-left: 0;
+  }
+
+  .aurora :where(section[id], div[id='testimonials']) {
+    scroll-margin-top: 72px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora .animate .traceRun,
+  .aurora .animate .traceNode {
+    animation: none;
+  }
+
+  .aurora .btn,
+  .aurora .link,
+  .aurora .tab {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .aurora {
+    background: var(--ba-bg);
+  }
+
+  .aurora .closingAurora,
+  .aurora .closing {
+    background-image: none;
+  }
+}
+
+/* ── Light theme (warm paper) ───────────────────────────────
+   Dark mode above is untouched. In light the primary button keeps a visible
+   focus ring on the paper surface (dark ink/white ring would vanish), and the
+   closing aurora wash is reduced so it stays a quiet tint on paper. */
+:global(html[data-theme='light']) .aurora .btnPrimary:focus-visible {
+  outline-color: var(--ba-accent);
+}
+
+:global(html[data-theme='light']) .aurora .closingAurora {
+  background:
+    radial-gradient(60% 120% at 12% 0%, color-mix(in srgb, var(--ba-primary) 11%, transparent) 0%, transparent 65%),
+    radial-gradient(50% 100% at 88% 100%, color-mix(in srgb, var(--ba-accent) 7%, transparent) 0%, transparent 70%);
+}
+
+/* ── Khmer typography ─────────────────────────────────────── */
+/* Khmer copy takes Rayu Khmer through --rayu-heading and Kantumruy Pro through
+   --rayu-body; loosen display leading, drop negative tracking and let controls
+   wrap instead of clipping clusters. */
+:global(html[data-lang="km"]) .aurora .h2 {
+  font-size: clamp(25px, 2.5vw, 35px);
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+:global(html[data-lang="km"]) .aurora .h3 {
+  font-size: clamp(17px, 1.4vw, 20px);
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+:global(html[data-lang="km"]) .aurora .lead,
+:global(html[data-lang="km"]) .aurora .p,
+:global(html[data-lang="km"]) .aurora .muted,
+:global(html[data-lang="km"]) .aurora .stepText,
+:global(html[data-lang="km"]) .aurora .stepTitle,
+:global(html[data-lang="km"]) .aurora .featureText,
+:global(html[data-lang="km"]) .aurora .surfaceText,
+:global(html[data-lang="km"]) .aurora .planNote,
+:global(html[data-lang="km"]) .aurora .faqItem summary,
+:global(html[data-lang="km"]) .aurora .faqBody p,
+:global(html[data-lang="km"]) .aurora .termNote,
+:global(html[data-lang="km"]) .aurora .reply,
+:global(html[data-lang="km"]) .aurora .termBar,
+:global(html[data-lang="km"]) .aurora .asideNote,
+:global(html[data-lang="km"]) .aurora .orchLabel,
+:global(html[data-lang="km"]) .aurora .summary,
+:global(html[data-lang="km"]) .aurora .walkBody,
+:global(html[data-lang="km"]) .aurora .faqLink,
+:global(html[data-lang="km"]) .aurora .link,
+:global(html[data-lang="km"]) .aurora .btn,
+:global(html[data-lang="km"]) .aurora .cta {
+  line-height: 1.8;
+  letter-spacing: 0;
+}
+:global(html[data-lang="km"]) .aurora .link,
+:global(html[data-lang="km"]) .aurora .btn,
+:global(html[data-lang="km"]) .aurora .cta {
+  white-space: normal;
+  min-height: 44px;
+}
+:global(html[data-lang="km"]) .aurora .brandword {
+  white-space: normal;
+}
+:global(html[data-lang="km"]) .aurora :is(.flag, .tag, .planName span, .stepNum, .stepTitle) {
+  letter-spacing: 0;
+}

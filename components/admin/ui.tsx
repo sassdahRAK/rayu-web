@@ -1,6 +1,6 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect, useId, useRef } from 'react'
 
 // ---- Section header ----
 export function SectionHeader({
@@ -13,16 +13,12 @@ export function SectionHeader({
   actions?: React.ReactNode
 }) {
   return (
-    <div className="flex items-start sm:items-end justify-between gap-4 mb-6 flex-wrap pb-2 border-b border-[var(--border)]">
+    <div className="au-page-head">
       <div>
-        <h2 className="m-0 text-xl sm:text-2xl font-bold tracking-tight text-white font-sans">{title}</h2>
-        {subtitle && (
-          <p className="m-0 mt-1 text-sm text-[var(--muted)] font-sans">
-            {subtitle}
-          </p>
-        )}
+        <h2 className="au-page-title">{title}</h2>
+        {subtitle && <p className="au-page-sub">{subtitle}</p>}
       </div>
-      {actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}
+      {actions && <div className="au-page-actions">{actions}</div>}
     </div>
   )
 }
@@ -45,83 +41,39 @@ export function StatCard({
   trend?: { value: string; positive?: boolean }
   tone?: StatTone
 }) {
-  const toneClasses: Record<StatTone, { card: string; icon: string }> = {
-    default: {
-      card: 'border-[var(--border)] hover:border-[var(--border-bright)] hover:shadow-[0_4px_24px_rgba(0,0,0,0.4)]',
-      icon: 'text-[var(--text)] opacity-70 bg-white/5 border border-white/5',
-    },
-    green: {
-      card: 'border-[rgba(137,94,246,0.18)] hover:border-[var(--green)] hover:shadow-[0_0_24px_rgba(137,94,246,0.12)]',
-      icon: 'text-[var(--green)] bg-[rgba(137,94,246,0.08)] border border-[rgba(137,94,246,0.2)]',
-    },
-    blue: {
-      card: 'border-[rgba(54,197,255,0.18)] hover:border-[#36c5ff] hover:shadow-[0_0_24px_rgba(54,197,255,0.12)]',
-      icon: 'text-[#36c5ff] bg-[rgba(54,197,255,0.08)] border border-[rgba(54,197,255,0.2)]',
-    },
-    purple: {
-      card: 'border-[rgba(155,140,255,0.18)] hover:border-[#9b8cff] hover:shadow-[0_0_24px_rgba(155,140,255,0.12)]',
-      icon: 'text-[#9b8cff] bg-[rgba(155,140,255,0.08)] border border-[rgba(155,140,255,0.2)]',
-    },
-    amber: {
-      card: 'border-[rgba(255,189,46,0.18)] hover:border-[#ffbd2e] hover:shadow-[0_0_24px_rgba(255,189,46,0.12)]',
-      icon: 'text-[#ffbd2e] bg-[rgba(255,189,46,0.08)] border border-[rgba(255,189,46,0.2)]',
-    },
-    rose: {
-      card: 'border-[rgba(255,51,102,0.18)] hover:border-[var(--red)] hover:shadow-[0_0_24px_rgba(255,51,102,0.12)]',
-      icon: 'text-[var(--red)] bg-[rgba(255,51,102,0.08)] border border-[rgba(255,51,102,0.2)]',
-    },
-  }
-
-  const { card, icon: iconStyle } = toneClasses[tone] || toneClasses.default
+  const iconTone =
+    tone === 'green' || tone === 'blue' || tone === 'purple' || tone === 'amber' || tone === 'rose'
+      ? ` tone-${tone}`
+      : ''
 
   return (
-    <div
-      className={`stat-cell group relative overflow-hidden bg-[var(--bg2)] rounded-xl p-5 border transition-all duration-200 ${card}`}
-    >
-      <div className="flex items-start justify-between gap-2 mb-3">
-        <span className="stat-label text-xs uppercase tracking-wider text-[var(--muted)] font-mono font-medium">
-          {label}
-        </span>
+    <div className="au-stat">
+      <div className="au-stat-top">
+        <span className="au-stat-label">{label}</span>
         {icon && (
-          <div className={`w-8 h-8 rounded-lg flex items-center justify-center text-sm ${iconStyle}`}>
+          <span className={`au-stat-icon${iconTone}`} aria-hidden="true">
             {icon}
-          </div>
-        )}
-      </div>
-      <div className="stat-num font-bold font-sans tabular-nums tracking-tight text-white mb-1.5 break-all">
-        {value}
-      </div>
-      <div className="flex items-center gap-2 flex-wrap text-[13px]">
-        {trend && (
-          <span
-            className={`inline-flex items-center px-2 py-0.5 rounded font-sans font-medium ${
-              trend.positive
-                ? 'text-[var(--green)] bg-[rgba(137,94,246,0.1)]'
-                : 'text-[var(--red)] bg-[rgba(255,51,102,0.1)]'
-            }`}
-          >
-            {trend.positive ? '↑ ' : '↓ '}
-            {trend.value}
           </span>
         )}
-        {hint && <span className="text-slate-400">{hint}</span>}
       </div>
+      <div className="au-stat-value">{value}</div>
+      {(trend || hint) && (
+        <div className="au-stat-foot">
+          {trend && (
+            <span className={`au-trend ${trend.positive ? 'up' : 'down'}`}>
+              {trend.positive ? '↑ ' : '↓ '}
+              {trend.value}
+            </span>
+          )}
+          {hint && <span>{hint}</span>}
+        </div>
+      )}
     </div>
   )
 }
 
 export function StatGrid({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-        gap: '1.25rem',
-      }}
-    >
-      {children}
-    </div>
-  )
+  return <div className="au-stat-grid">{children}</div>
 }
 
 // ---- Panel (titled card, e.g. for charts) ----
@@ -141,23 +93,14 @@ export function Panel({
   className?: string
 }) {
   return (
-    <div
-      className={`card relative bg-[var(--bg2)] border border-[var(--border)] rounded-xl p-5 transition-all duration-200 hover:border-[var(--border-bright)] shadow-sm ${className}`}
-      style={style}
-    >
-      {(title || right) && (
-        <div className="flex items-start justify-between gap-3 mb-4 pb-3 border-b border-[var(--border)]">
+    <div className={`au-panel ${className}`} style={style}>
+      {(title || subtitle || right) && (
+        <div className="au-panel-head">
           <div>
-            {title && (
-              <h3 className="m-0 text-sm uppercase tracking-wider font-sans font-semibold text-white">
-                {title}
-              </h3>
-            )}
-            {subtitle && (
-              <p className="m-0 mt-0.5 text-[13px] text-slate-400 font-sans">{subtitle}</p>
-            )}
+            {title && <h3 className="au-panel-title">{title}</h3>}
+            {subtitle && <p className="au-panel-sub">{subtitle}</p>}
           </div>
-          {right && <div className="flex items-center gap-2">{right}</div>}
+          {right && <div className="au-panel-tools">{right}</div>}
         </div>
       )}
       {children}
@@ -165,6 +108,7 @@ export function Panel({
   )
 }
 
+// ---- Badge / status chip ----
 export type BadgeTone = 'default' | 'active' | 'warn' | 'danger' | 'info' | 'purple'
 
 export function Badge({
@@ -176,22 +120,9 @@ export function Badge({
   tone?: BadgeTone
   dot?: boolean
 }) {
-  const toneClasses: Record<BadgeTone, string> = {
-    default: 'bg-white/5 text-[var(--text)] border-white/10',
-    active: 'bg-[rgba(137,94,246,0.1)] text-[var(--green)] border-[rgba(137,94,246,0.25)] shadow-[0_0_10px_rgba(137,94,246,0.1)]',
-    warn: 'bg-[rgba(255,189,46,0.1)] text-[#ffbd2e] border-[rgba(255,189,46,0.25)]',
-    danger: 'bg-[rgba(255,51,102,0.1)] text-[var(--red)] border-[rgba(255,51,102,0.25)]',
-    info: 'bg-[rgba(54,197,255,0.1)] text-[#36c5ff] border-[rgba(54,197,255,0.25)]',
-    purple: 'bg-[rgba(155,140,255,0.1)] text-[#9b8cff] border-[rgba(155,140,255,0.25)]',
-  }
-
-  const cls = toneClasses[tone] || toneClasses.default
-
   return (
-    <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-sans font-semibold tracking-wide border whitespace-nowrap ${cls}`}
-    >
-      {dot && <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse" />}
+    <span className={`au-chip ${tone}`}>
+      {dot && <span className="au-chip-dot" aria-hidden="true" />}
       {children}
     </span>
   )
@@ -205,8 +136,25 @@ export function statusTone(status: string): BadgeTone {
 }
 
 // ---- Table scroll wrapper (keeps wide tables responsive) ----
-export function TableScroll({ children }: { children: React.ReactNode }) {
-  return <div className="table-scroll">{children}</div>
+export function TableScroll({
+  children,
+  variant = 'stage',
+}: {
+  children: React.ReactNode
+  /**
+   * `stage` (default) puts working tables on the graphite instrument
+   * surface; `paper` is for registers and logs people read closely
+   * (invoices, login logs, audit trail, feedback inbox).
+   */
+  variant?: 'stage' | 'paper'
+}) {
+  return (
+    <div
+      className={`table-scroll au-table-wrap ${variant === 'paper' ? 'au-paper' : 'au-stage'}`}
+    >
+      {children}
+    </div>
+  )
 }
 
 // ---- Pagination ----
@@ -224,33 +172,51 @@ export function Pagination({
   const pages = Math.max(1, Math.ceil(total / pageSize))
   if (total === 0) return null
   return (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '1rem', justifyContent: 'flex-end' }}>
-      <span style={{ opacity: 0.55, fontSize: '0.85rem', fontFamily: 'DM Mono, monospace' }}>
+    <nav className="au-pagination" aria-label="Pagination">
+      <span className="au-pagination-info">
         {total} total · page {page}/{pages}
       </span>
-      <button className="btn-ghost" style={{ padding: '6px 14px' }} disabled={page <= 1} onClick={() => onPage(page - 1)}>
+      <button
+        type="button"
+        className="au-btn au-btn-sm"
+        disabled={page <= 1}
+        onClick={() => onPage(page - 1)}
+      >
         Prev
       </button>
-      <button className="btn-ghost" style={{ padding: '6px 14px' }} disabled={page >= pages} onClick={() => onPage(page + 1)}>
+      <button
+        type="button"
+        className="au-btn au-btn-sm"
+        disabled={page >= pages}
+        onClick={() => onPage(page + 1)}
+      >
         Next
       </button>
-    </div>
+    </nav>
   )
 }
 
 // ---- Empty state ----
 export function EmptyState({ children }: { children: React.ReactNode }) {
-  return <div className="empty-state">{children}</div>
+  return <div className="au-empty">{children}</div>
 }
 
 // ---- Skeleton ----
-export function Skeleton({ height = 16, width = '100%', style }: { height?: number | string; width?: number | string; style?: React.CSSProperties }) {
-  return <div className="skeleton" style={{ height, width, ...style }} />
+export function Skeleton({
+  height = 16,
+  width = '100%',
+  style,
+}: {
+  height?: number | string
+  width?: number | string
+  style?: React.CSSProperties
+}) {
+  return <div className="skeleton" style={{ height, width, ...style }} aria-hidden="true" />
 }
 
 export function CardSkeleton({ rows = 3 }: { rows?: number }) {
   return (
-    <div className="card">
+    <div className="au-panel">
       <Skeleton height={22} width="40%" />
       <div style={{ marginTop: '1rem', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
         {Array.from({ length: rows }).map((_, i) => (
@@ -264,8 +230,8 @@ export function CardSkeleton({ rows = 3 }: { rows?: number }) {
 // ---- Field wrapper ----
 export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label style={{ display: 'block' }}>
-      <span className="admin-field-label">{label}</span>
+    <label className="au-field">
+      <span className="au-field-label">{label}</span>
       {children}
     </label>
   )
@@ -289,19 +255,87 @@ export function ConfirmDialog({
   onConfirm: () => void
   onCancel: () => void
 }) {
+  const titleId = useId()
+  const bodyId = useId()
+  const panelRef = useRef<HTMLDivElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const cancelHandler = useRef(onCancel)
+  cancelHandler.current = onCancel
+
+  useEffect(() => {
+    if (!open) return
+    const opener = document.activeElement as HTMLElement | null
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    // Focus the safe action first: Enter cancels rather than confirming.
+    cancelRef.current?.focus()
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        cancelHandler.current()
+        return
+      }
+      if (e.key !== 'Tab') return
+      const items = Array.from(
+        panelRef.current?.querySelectorAll<HTMLElement>('button:not([disabled])') ?? [],
+      )
+      if (items.length === 0) return
+      const first = items[0]
+      const last = items[items.length - 1]
+      const activeEl = document.activeElement
+      if (!panelRef.current?.contains(activeEl)) {
+        e.preventDefault()
+        first.focus()
+        return
+      }
+      if (e.shiftKey && activeEl === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && activeEl === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('keydown', onKey, true)
+      document.body.style.overflow = previousOverflow
+      opener?.focus?.()
+    }
+  }, [open])
+
   if (!open) return null
+
   return (
-    <div className="dialog-overlay" onClick={onCancel}>
-      <div className="dialog" onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ marginTop: 0 }}>{title}</h3>
-        <p style={{ opacity: 0.75, fontSize: '0.92rem' }}>{message}</p>
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.6rem', marginTop: '1.25rem' }}>
-          <button className="btn-ghost" onClick={onCancel}>
+    <div
+      className="dialog-overlay"
+      onClick={onCancel}
+      role="presentation"
+    >
+      <div
+        ref={panelRef}
+        className="dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={bodyId}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 id={titleId} className="m-0">
+          {title}
+        </h3>
+        <p id={bodyId} className="mt-2 mb-0 text-[13.5px] leading-relaxed text-[var(--body)]">
+          {message}
+        </p>
+        <div className="mt-5 flex justify-end gap-2 flex-wrap">
+          <button ref={cancelRef} type="button" className="au-btn" onClick={onCancel}>
             Cancel
           </button>
           <button
-            className="btn-primary"
-            style={tone === 'danger' ? { background: 'var(--red)', boxShadow: 'none', color: '#fff' } : undefined}
+            type="button"
+            className={`au-btn ${tone === 'danger' ? 'au-btn-danger' : 'au-btn-primary'}`}
             onClick={onConfirm}
           >
             {confirmLabel}
@@ -330,43 +364,61 @@ export interface TabDef {
  * ever shown.
  *
  * Rendered as real buttons with `aria-selected` inside a `tablist` so keyboard and
- * screen-reader users get the semantics, not just the appearance.
+ * screen-reader users get the semantics, not just the appearance, with arrow keys
+ * moving between tabs (roving tabindex).
  */
 export function Tabs({
   tabs,
   active,
   onChange,
+  ariaLabel = 'Sections',
 }: {
   tabs: TabDef[]
   active: string
   onChange: (id: string) => void
+  ariaLabel?: string
 }) {
   return (
-    <div
-      role="tablist"
-      aria-label="User sections"
-      className="flex items-center gap-1 flex-wrap border-b border-white/10 pb-0"
-    >
+    <div role="tablist" aria-label={ariaLabel} className="au-tabs">
       {tabs.map((t) => {
         const selected = t.id === active
         return (
           <button
             key={t.id}
+            type="button"
             role="tab"
             aria-selected={selected}
+            tabIndex={selected ? 0 : -1}
             onClick={() => onChange(t.id)}
-            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-sans font-medium transition-all border-b-2 -mb-[1px] cursor-pointer ${
-              selected
-                ? 'border-[var(--green)] text-[var(--green)] bg-emerald-500/[0.08] font-semibold shadow-[inset_0_-2px_0_var(--green)]'
-                : 'border-transparent text-slate-300 hover:text-white hover:border-white/20'
-            }`}
+            onKeyDown={(e) => {
+              if (
+                e.key !== 'ArrowRight' &&
+                e.key !== 'ArrowLeft' &&
+                e.key !== 'Home' &&
+                e.key !== 'End'
+              ) {
+                return
+              }
+              e.preventDefault()
+              const list = Array.from(
+                e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]') ??
+                  [],
+              )
+              if (list.length === 0) return
+              const idx = list.indexOf(e.currentTarget)
+              let nextIdx = idx
+              if (e.key === 'ArrowRight') nextIdx = (idx + 1) % list.length
+              if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + list.length) % list.length
+              if (e.key === 'Home') nextIdx = 0
+              if (e.key === 'End') nextIdx = list.length - 1
+              const target = list[nextIdx]
+              target?.focus()
+              target?.click()
+            }}
+            className="au-tab"
           >
             <span>{t.label}</span>
-            {t.badge != null && (
-              <span className="text-[11px] px-1.5 py-0.2 rounded bg-white/10 text-slate-300 font-normal">
-                {t.badge}
-              </span>
-            )}
+            {t.badge != null && <span className="au-tab-count">{t.badge}</span>}
           </button>
         )
       })}

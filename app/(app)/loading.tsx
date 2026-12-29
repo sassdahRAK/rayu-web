@@ -14,7 +14,7 @@ import { Skeleton, Surface } from '@/components/app/ui'
 
 export default function AppLoading() {
   return (
-    <div className="space-y-6" aria-busy="true">
+    <div className="space-y-5" aria-busy="true">
       <div className="mb-7">
         <Skeleton h={10} w={64} className="mb-2" />
         <Skeleton h={26} w={220} />

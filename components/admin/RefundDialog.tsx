@@ -170,7 +170,7 @@ export function RefundDialog({
           </button>
           <button
             className="btn-primary"
-            style={{ background: 'var(--red)', boxShadow: 'none', color: '#fff' }}
+            style={{ background: 'var(--red)', boxShadow: 'none', color: 'var(--on-danger)' }}
             disabled={!canSubmit}
             onClick={() => onConfirm(reason.trim(), ref.trim())}
           >

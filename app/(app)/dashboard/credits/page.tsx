@@ -53,6 +53,7 @@ import {
   StatRow,
   Surface,
 } from '@/components/app/ui'
+import { TraceSteps } from '@/components/app/Relay'
 
 /** POST /payments/topup-khqr (method 'aba'): same shape the dashboard tab parsed. */
 interface TopupKhqr {
@@ -115,6 +116,14 @@ export default function CreditsPage() {
   // the server's charge math; 0 until a top-up quote confirms a rate.
   const [cardTaxBps, setCardTaxBps] = useState(0)
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const payButtonRef = useRef<HTMLButtonElement>(null)
+  const khqrPanelRef = useRef<HTMLDivElement>(null)
+
+  // Focus moves into the KHQR panel when the rail opens (the card is the next
+  // action) and returns to the pay button when it is cancelled.
+  useEffect(() => {
+    if (khqr) khqrPanelRef.current?.focus()
+  }, [khqr])
 
   // B-1: the token, not the NextAuth status, drives the card rails.
   const rails = useCardRailsEnabled(token)
@@ -403,26 +412,47 @@ export default function CreditsPage() {
         )}
       </StatRow>
 
+      {/* Cashier desk: the top-up ticket is first in the DOM (so phones meet it
+          before the ledger) and moves to a sticky right column at lg. */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_390px] lg:items-start">
+
       {/* ------------------------------------------------------------------ top up */}
       {topUpEnabled && (
-        <Surface className="p-4 sm:p-5">
+        <Surface className="rc-ticket p-4 sm:p-5 lg:col-start-2 lg:row-start-1">
           <h2 className={CARD_TITLE}>Top up credits</h2>
-          <p className="mt-1 text-[13px] leading-[1.5] text-[var(--mute)]">
+          <p className="mt-1 text-[12.5px] leading-[1.5] text-[var(--mute)]">
             Add credits with Bakong KHQR or a card. Your plan is not affected.
           </p>
 
+          <div className="mt-4">
+            <TraceSteps
+              label="Top up progress"
+              steps={[
+                { label: 'Amount', state: paid || khqr ? 'done' : 'current' },
+                { label: 'Rail', state: paid ? 'done' : khqr ? 'current' : 'todo' },
+                { label: 'Confirm', state: paid ? 'done' : 'todo' },
+              ]}
+            />
+          </div>
+
           {paid && (
-            <div className="mt-4 rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-3 text-[13px] leading-[1.5] text-[var(--primary-text)]">
+            <div
+              role="status"
+              className="mt-4 rounded-[12px] border border-[var(--success-line)] bg-[var(--success-tint)] p-3 text-[13px] font-medium leading-[1.5] text-[var(--success)]"
+            >
               Payment confirmed. Your credits have been added.
             </div>
           )}
           {error && (
-            <div className="mt-4 rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-3 text-[13px] leading-[1.5] text-[var(--danger)]">
+            <div
+              role="alert"
+              className="mt-4 rounded-[12px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-3 text-[13px] leading-[1.5] text-[var(--danger)]"
+            >
               {error}
             </div>
           )}
 
-          <div className="mt-5 flex flex-wrap items-center gap-2">
+          <div className="mt-5 grid grid-cols-4 gap-2" role="group" aria-label="Top up amount">
             {PRESET_DOLLARS.map((v) => (
               <button
                 key={v}
@@ -430,72 +460,79 @@ export default function CreditsPage() {
                 onClick={() => setDollars(v)}
                 aria-pressed={dollars === v}
                 className={
-                  'h-9 rounded-[10px] border px-3 text-center font-mono text-[13px] font-medium transition-colors ' +
+                  'h-11 rounded-[10px] border px-2 text-center font-mono text-[13px] font-medium transition-colors ' +
                   (dollars === v
-                    ? 'border-[var(--primary)] bg-[var(--primary-tint)] text-[var(--ink-strong)]'
-                    : 'border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--body)] hover:border-[var(--hairline-soft)]')
+                    ? 'border-[var(--primary)] bg-[var(--primary-tint)] text-[var(--primary-text)]'
+                    : 'border-[var(--hairline)] bg-[var(--canvas)] text-[var(--body)] hover:border-[var(--hairline-strong)] hover:text-[var(--ink)]')
                 }
               >
                 ${v}
-                {creditsPerDollar > 0 && (
-                  <span className="ml-1.5 hidden text-[12px] font-normal text-[var(--mute)] sm:inline">
-                    = {(v * creditsPerDollar).toLocaleString()} cr
-                  </span>
-                )}
               </button>
             ))}
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[12px] text-[var(--mute)]">Custom</span>
-              <div className="relative">
-                <span className="absolute left-2.5 top-1/2 -translate-y-1/2 font-mono text-[12px] text-[var(--mute)]">$</span>
-                <input
-                  type="number"
-                  min={minDollars}
-                  step={1}
-                  value={dollars}
-                  aria-label="Custom top up amount in dollars"
-                  onChange={(e) => setDollars(Math.max(minDollars, Number(e.target.value) || 0))}
-                  className="h-9 w-24 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] pl-6 pr-2 font-mono text-[13px] text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]"
-                />
-              </div>
+          </div>
+          <label className="mt-2.5 flex items-center justify-between gap-3 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3">
+            <span className="text-[12.5px] text-[var(--mute)]">Custom amount</span>
+            <span className="flex items-center gap-1 font-mono text-[13px] text-[var(--ink)]">
+              <span aria-hidden="true">$</span>
+              <input
+                type="number"
+                min={minDollars}
+                step={1}
+                value={dollars}
+                aria-label="Custom top up amount in dollars"
+                onChange={(e) => setDollars(Math.max(minDollars, Number(e.target.value) || 0))}
+                className="h-11 w-24 border-0 bg-transparent text-right font-mono text-[13px] text-[var(--ink)] outline-none"
+              />
+            </span>
+          </label>
+
+          <div className="mt-4 rounded-[12px] border border-[var(--hairline)] bg-[var(--canvas)] p-3.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[12.5px] text-[var(--mute)]">You get</span>
+              <span className="font-mono text-[18px] font-semibold tabular-nums text-[var(--ink-strong)]">
+                {creditsPerDollar > 0
+                  ? `${topupCredits.toLocaleString()} credits`
+                  : 'Pricing unavailable'}
+              </span>
             </div>
             {creditsPerDollar > 0 && (
-              <span className="font-mono text-[13px] tabular-nums text-[var(--ink)]">
-                = {topupCredits.toLocaleString()} credits
-              </span>
+              <div className="mt-1 text-right font-mono text-[11px] text-[var(--mute)]">
+                at {creditsPerDollar.toLocaleString()} credits per $1 · min ${minDollars.toFixed(2)}
+              </div>
+            )}
+            {showCardTax && (
+              <div className="mt-3 space-y-1 border-t border-[var(--hairline)] pt-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-[12px] text-[var(--mute)]">Subtotal</span>
+                  <span className="font-mono text-[12.5px] tabular-nums text-[var(--body)]">
+                    ${(topupSubtotalCents / 100).toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-[12px] text-[var(--mute)]">
+                    Tax ({formatBpsPercent(cardTaxBps)}%)
+                  </span>
+                  <span className="font-mono text-[12.5px] tabular-nums text-[var(--body)]">
+                    ${(topupTaxCents / 100).toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between gap-3 border-t border-[var(--hairline)] pt-1.5">
+                  <span className="text-[12px] font-semibold text-[var(--ink-strong)]">Total (card)</span>
+                  <span className="font-mono text-[12.5px] font-semibold tabular-nums text-[var(--ink-strong)]">
+                    ${(topupTotalCents / 100).toFixed(2)}
+                  </span>
+                </div>
+                <p className="text-[11.5px] leading-[1.5] text-[var(--mute)]">
+                  Cards include tax. Bakong KHQR is charged the amount before tax.
+                </p>
+              </div>
             )}
           </div>
 
-          {showCardTax && (
-            <div className="mt-4 max-w-[320px] space-y-1">
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="whitespace-nowrap text-[12.5px] text-[var(--mute)]">Subtotal</span>
-                <span className="font-mono text-[13px] tabular-nums text-[var(--body)]">
-                  ${(topupSubtotalCents / 100).toFixed(2)}
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="whitespace-nowrap text-[12.5px] text-[var(--mute)]">
-                  Tax ({formatBpsPercent(cardTaxBps)}%)
-                </span>
-                <span className="font-mono text-[13px] tabular-nums text-[var(--body)]">
-                  ${(topupTaxCents / 100).toFixed(2)}
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between gap-3 border-t border-[var(--hairline)] pt-1.5">
-                <span className="text-[12.5px] font-semibold text-[var(--ink-strong)]">Total (card)</span>
-                <span className="font-mono text-[13px] font-semibold tabular-nums text-[var(--ink-strong)]">
-                  ${(topupTotalCents / 100).toFixed(2)}
-                </span>
-              </div>
-              <p className="text-[12px] leading-[1.5] text-[var(--mute)]">
-                Cards include tax. Bakong KHQR is charged the amount before tax.
-              </p>
-            </div>
-          )}
-
-          <div className="mt-5 flex flex-wrap gap-3">
+          <div className="mt-4 flex flex-wrap gap-2.5">
             <Button
+              ref={payButtonRef}
+              className="w-full"
               onClick={() => void buyCreditsKhqr()}
               disabled={busy || creditsPerDollar <= 0 || topupCredits <= 0}
               aria-label={`Pay with Bakong KHQR ($${dollars.toFixed(2)})`}
@@ -514,6 +551,7 @@ export default function CreditsPage() {
             {rails.stripe && (
               <Button
                 variant="outline"
+                className="w-full"
                 onClick={() => void buyCreditsCard()}
                 disabled={busy || creditsPerDollar <= 0 || topupCredits <= 0}
               >
@@ -523,6 +561,7 @@ export default function CreditsPage() {
             {rails.dodo === true && (
               <Button
                 variant="outline"
+                className="w-full"
                 onClick={() => void buyCreditsCard('dodo')}
                 disabled={busy || creditsPerDollar <= 0 || topupCredits <= 0}
                 aria-label={dodoLabel}
@@ -534,6 +573,7 @@ export default function CreditsPage() {
                     <path d="M6 15h4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
                   </svg>
                   <span className="hidden sm:inline">{dodoLabel}</span>
+                  <span className="sm:hidden">Pay with card</span>
                 </span>
               </Button>
             )}
@@ -552,7 +592,12 @@ export default function CreditsPage() {
           </div>
 
           {khqr && (
-            <div className="mx-auto mt-6 max-w-[420px]">
+            <div
+              ref={khqrPanelRef}
+              tabIndex={-1}
+              aria-label="Bakong KHQR payment"
+              className="mx-auto mt-5 max-w-[360px] rounded-[14px] outline-none"
+            >
               <KhqrCard
                 merchant="CHOENG RAYU"
                 amount={(khqr.amountCents / 100).toFixed(2)}
@@ -562,6 +607,7 @@ export default function CreditsPage() {
                 onCancel={() => {
                   setKhqr(null)
                   stopPolling()
+                  requestAnimationFrame(() => payButtonRef.current?.focus())
                 }}
               />
             </div>
@@ -569,6 +615,7 @@ export default function CreditsPage() {
         </Surface>
       )}
 
+      <div className="space-y-5 lg:col-start-1 lg:row-start-1">
       {/* ---------------------------------------------------------------- balances */}
       {overview ? (
         <>
@@ -670,6 +717,8 @@ export default function CreditsPage() {
           )}
         </div>
       </Surface>
+      </div>
+      </div>
     </div>
   )
 }

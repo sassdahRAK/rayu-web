@@ -226,7 +226,7 @@ export default function AdminBillingPage() {
                   <ShieldAlert size={14} />
                   <span>Balance Drift Discrepancies ({report.balanceDrifts.length})</span>
                 </h4>
-                <TableScroll>
+                <TableScroll variant="paper">
                   <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[rgba(3,5,7,0.5)]">
                     <table className="w-full text-left text-xs font-mono m-0 border-0 bg-transparent">
                       <thead>
@@ -301,7 +301,7 @@ export default function AdminBillingPage() {
             </span>
           </div>
         ) : (
-          <TableScroll>
+          <TableScroll variant="paper">
             <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[rgba(3,5,7,0.5)]">
               <table className="w-full text-left text-xs font-mono m-0 border-0 bg-transparent">
                 <thead>

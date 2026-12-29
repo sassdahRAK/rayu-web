@@ -1,0 +1,144 @@
+.stage{
+  --b-focus: var(--b-stage-accent);
+  margin-top: 40px;
+  padding: 34px 0 38px;
+  background: var(--b-stage);
+  color: var(--b-stage-ink);
+  font-family: var(--b-sans);
+}
+.stage :is(a, button, [tabindex]):focus-visible{
+  outline: 2px solid var(--b-stage-accent);
+  outline-offset: 2px;
+}
+.wrap{ max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+.head{
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 32px;
+  flex-wrap: wrap;
+}
+.head .kicker{ margin: 0; font-family: var(--b-mono); font-size: 12px; letter-spacing: .02em; color: var(--b-stage-muted); }
+.head .title{
+  margin: 8px 0 0;
+  font-size: clamp(20px, 2.2vw, 26px);
+  font-weight: 500;
+  letter-spacing: -.025em;
+  line-height: 1.15;
+  color: var(--b-stage-ink);
+}
+.head .headStatus{
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--b-stage-muted);
+  max-width: 38ch;
+}
+.statusDot{ width: 7px; height: 7px; border-radius: 50%; background: var(--b-stage-accent); flex: none; }
+
+.grid{
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 264px;
+  gap: clamp(20px, 3vw, 36px);
+  align-items: start;
+  margin-top: 26px;
+}
+.tabsCol{ min-width: 0; display: grid; gap: 12px; }
+.tablist{ display: grid; gap: 6px; }
+.tablist .tab{
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  text-align: left;
+  color: var(--b-stage-body);
+  transition: background-color .18s var(--b-ease), color .18s var(--b-ease);
+}
+.tablist .tab:hover{ background: rgba(236,234,227,.05); color: var(--b-stage-ink); }
+.tablist .tab[aria-selected="true"]{
+  background: rgba(236,234,227,.08);
+  box-shadow: inset 0 0 0 1px rgba(236,234,227,.16), inset 3px 0 0 var(--b-stage-accent);
+  color: #ffffff;
+}
+.tabName{ font-size: 14.5px; font-weight: 500; line-height: 1.25; letter-spacing: -.01em; }
+.tabNote{ font-size: 12.5px; color: var(--b-stage-muted); line-height: 1.35; }
+.tabsCol .tabHint{ margin: 0; font-size: 12px; line-height: 1.5; color: var(--b-stage-muted); }
+
+.panelCol{ min-width: 0; display: grid; gap: 18px; }
+.posterFrame{
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid var(--b-stage-hair-soft);
+  background: var(--b-stage-deep);
+  overflow: hidden;
+}
+.posterFrame img{
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.posterSkeleton{
+  position: absolute;
+  inset: 18px;
+  z-index: 0;
+  border-radius: 8px;
+  background: rgba(236,234,227,.07);
+  border: 1px solid rgba(236,234,227,.08);
+  transition: opacity .2s var(--b-ease);
+}
+.posterSkeleton[data-loaded="true"]{ opacity: 0; }
+.posterFrame .posterMissing{
+  margin: 0;
+  padding: 18px;
+  border-radius: 8px;
+  background: #f7f7f4;
+  color: #26251e;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.posterMissing code{ font-family: var(--b-mono); font-size: 12px; overflow-wrap: anywhere; }
+
+.panelMeta{ display: grid; gap: 8px; min-width: 0; }
+.panelMeta .castName{ margin: 0; font-size: 17px; font-weight: 500; letter-spacing: -.015em; color: var(--b-stage-ink); }
+.panelMeta .blurb{ margin: 0; font-size: 14px; line-height: 1.6; color: var(--b-stage-body); max-width: 58ch; }
+.panelMeta .files{ list-style: none; display: flex; flex-wrap: wrap; gap: 8px 12px; margin: 6px 0 0; padding: 0; }
+.fileRow{ display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; max-width: 100%; }
+.fileNote{ font-size: 12px; line-height: 1.4; color: var(--b-stage-muted); }
+
+.stickerCol{ min-width: 0; }
+
+@media (max-width: 1020px){
+  .grid{ grid-template-columns: minmax(0, 1fr) 250px; }
+  .tabsCol{ grid-column: 1 / -1; }
+  .tablist{ display: flex; flex-wrap: wrap; gap: 6px; }
+  .tablist .tab{ width: auto; }
+  .tabsCol .tabHint{ display: none; }
+}
+@media (max-width: 760px){
+  .grid{ grid-template-columns: 1fr; }
+  .tablist{ flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: thin; }
+  .tablist .tab{ flex: none; }
+  .stickerCol{ max-width: 320px; width: 100%; justify-self: center; }
+}
+@media (max-width: 640px){
+  .stage{ margin-top: 28px; padding: 26px 0 30px; }
+  .wrap{ padding: 0 20px; }
+  .tablist .tab{ padding: 10px 12px; }
+}
+@media (prefers-reduced-motion: reduce){
+  .tablist .tab, .posterSkeleton{ transition: none; }
+}

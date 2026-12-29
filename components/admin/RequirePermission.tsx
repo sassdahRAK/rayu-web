@@ -34,27 +34,34 @@ export function RequirePermission({
   }
 
   return (
-    <div className="min-h-[55vh] flex items-center justify-center p-6">
-      <div className="w-full max-w-lg rounded-2xl border border-[rgba(255,51,102,0.28)] bg-[var(--bg2)] p-8 text-center shadow-2xl space-y-4">
-        <div className="w-12 h-12 rounded-xl bg-[rgba(255,51,102,0.1)] border border-[rgba(255,51,102,0.3)] flex items-center justify-center mx-auto text-[var(--red)]">
-          <ShieldAlert size={24} />
+    <div className="flex items-center justify-center" style={{ minHeight: '55vh', padding: '1rem' }}>
+      <div className="au-gate-card">
+        <div className="au-gate-icon danger">
+          <ShieldAlert size={22} aria-hidden="true" />
         </div>
-        <div>
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-widest text-[var(--red)]">
-            <Lock size={12} />
-            PERMISSION REQUIRED
-          </span>
-          <h2 className="text-xl font-bold text-white mt-2 mb-1 font-sans">
-            Access Restricted
-          </h2>
-          <p className="text-sm text-[var(--muted)] m-0 leading-relaxed">
-            Your current role (<span className="text-white font-medium">{adminRoleName}</span>) does not include{' '}
-            <code className="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-xs font-mono text-slate-200">
-              {permission}
-            </code>
-            . Ask the Super Admin if you need access to this area.
-          </p>
-        </div>
+        <span className="au-gate-label danger">
+          <Lock size={12} aria-hidden="true" />
+          <span>Permission required</span>
+        </span>
+        <h2 className="au-gate-title">Access Restricted</h2>
+        <p className="au-gate-copy">
+          Your current role (<span className="font-semibold text-[var(--ink)]">{adminRoleName}</span>)
+          does not include{' '}
+          <code
+            className="au-mono"
+            style={{
+              padding: '1px 6px',
+              borderRadius: 6,
+              background: 'var(--fill-2)',
+              border: '1px solid var(--hairline)',
+              fontSize: 12,
+            }}
+          >
+            {permission}
+          </code>
+          . Ask the Super Admin if you need access to this area.
+        </p>
+        <div className="au-gate-trace" aria-hidden="true" />
       </div>
     </div>
   )

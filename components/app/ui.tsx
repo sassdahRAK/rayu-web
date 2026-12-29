@@ -1,14 +1,21 @@
+'use client'
+
 /**
- * Hairline UI primitives for the customer app shell (DESIGN.md language):
- * 1px `--hairline` borders on `--canvas`/`--canvas-soft` surfaces, no shadows,
- * no glow, 6px buttons / 8px cards / pill status tags. Colors resolve through
- * the DESIGN.md tokens declared in app/globals.css.
+ * Shared console primitives (The Relay, agent.md §5). Warm paper surfaces,
+ * hairline rules, raised white cards, one violet action accent. Colours resolve
+ * through the tokens declared in app/(app)/console.css.
  *
- * Deliberately hook-free (no 'use client' needed): every export renders in both
- * Server and Client Components. Later dashboard pages are client components
- * that pass event handlers through props as usual.
+ * Client module because Dialog owns focus management; the other exports are
+ * plain presentational components that render identically on the server.
  */
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import { cn } from '@/lib/utils'
 
 /* ------------------------------------------------------------------ surfaces */
@@ -22,22 +29,23 @@ export function PageHeader({
   title: ReactNode
   description?: ReactNode
   actions?: ReactNode
-  /** Optional 10px mono overline that mirrors the console breadcrumb. */
+  /** Short wayfinding label (e.g. "Workspace"); marked with a small action tick. */
   eyebrow?: ReactNode
 }) {
   return (
-    <header className="mb-7 flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
+    <header className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
         {eyebrow ? (
-          <div className="mb-1.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+          <div className="mb-2 flex items-center gap-2 font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
+            <span aria-hidden="true" className="inline-block h-1.5 w-1.5 rounded-full bg-[var(--primary)]" />
             {eyebrow}
           </div>
         ) : null}
-        <h1 className="font-display text-[22px] font-semibold leading-7 tracking-[-0.022em] text-[var(--ink-strong)]">
+        <h1 className="text-balance text-[24px] font-semibold leading-[1.2] tracking-[-0.025em] text-[var(--ink-strong)] sm:text-[27px]">
           {title}
         </h1>
         {description ? (
-          <p className="mt-1.5 max-w-2xl text-[13.5px] leading-[1.55] text-[var(--body)]">
+          <p className="mt-1.5 max-w-[64ch] text-[13.5px] leading-[1.6] text-[var(--body)]">
             {description}
           </p>
         ) : null}
@@ -60,7 +68,7 @@ export function Surface({
   return (
     <section
       className={cn(
-        'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)]',
+        'rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)]',
         padded && 'p-4 sm:p-5',
         className,
       )}
@@ -93,26 +101,26 @@ export function Stat({
   tone?: Tone
 }) {
   return (
-    <div className="rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4">
-      <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
+    <div className="rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-[18px]">
+      <div className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
         {label}
       </div>
       <div
         className={cn(
-          'mt-2 font-mono text-[20px] font-semibold leading-6 tabular-nums',
+          'mt-2 font-mono text-[22px] font-semibold leading-7 tabular-nums tracking-[-0.02em]',
           STAT_TONE_TEXT[tone],
         )}
       >
         {value}
       </div>
-      {hint ? <div className="mt-1 text-[11.5px] leading-4 text-[var(--mute)]">{hint}</div> : null}
+      {hint ? <div className="mt-1 text-[12px] leading-[1.45] text-[var(--mute)]">{hint}</div> : null}
     </div>
   )
 }
 
 export function StatRow({ children }: { children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">{children}</div>
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3 sm:gap-4">{children}</div>
   )
 }
 
@@ -122,12 +130,12 @@ export type PillTone = 'default' | 'positive' | 'warning' | 'danger' | 'info'
 
 const PILL_STYLES: Record<PillTone, { wrap: string; dot: string }> = {
   default: {
-    wrap: 'border-[var(--hairline)] bg-[var(--canvas)] text-[var(--ink)]',
+    wrap: 'border-[var(--hairline)] bg-[var(--canvas-3)] text-[var(--ink)]',
     dot: 'bg-[var(--mute)]',
   },
   positive: {
-    wrap: 'border-[var(--primary-line)] bg-[var(--primary-tint)] text-[var(--primary-text)]',
-    dot: 'bg-[var(--primary)]',
+    wrap: 'border-[var(--success-line)] bg-[var(--success-tint)] text-[var(--success)]',
+    dot: 'bg-[var(--success)]',
   },
   warning: {
     wrap: 'border-[var(--warn-line)] bg-[var(--warn-tint)] text-[var(--warn)]',
@@ -138,8 +146,8 @@ const PILL_STYLES: Record<PillTone, { wrap: string; dot: string }> = {
     dot: 'bg-[var(--danger)]',
   },
   info: {
-    wrap: 'border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--body)]',
-    dot: 'bg-[var(--hairline-soft)]',
+    wrap: 'border-[var(--primary-line)] bg-[var(--primary-tint)] text-[var(--primary-text)]',
+    dot: 'bg-[var(--primary)]',
   },
 }
 
@@ -161,7 +169,7 @@ export function Pill({
         s.wrap,
       )}
     >
-      {dot ? <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', s.dot)} /> : null}
+      {dot ? <span aria-hidden="true" className={cn('h-1.5 w-1.5 shrink-0 rounded-full', s.dot)} /> : null}
       {children}
     </span>
   )
@@ -171,20 +179,29 @@ export function Pill({
 
 /**
  * Hairline data table. `head` is the column-header row; `children` are the
- * `<tr>` body rows. The wrapper scrolls horizontally on narrow screens.
+ * `<tr>` body rows. The wrapper scrolls horizontally inside its card on narrow
+ * screens so the page itself never overflows.
  */
 export function DataTable({
   head,
   columnClass,
   children,
+  className,
 }: {
   head: ReactNode[]
   /** Optional per-column class for the header cell, e.g. `hidden sm:table-cell`. */
   columnClass?: (string | undefined)[]
   children: ReactNode
+  /** Extra wrapper classes, e.g. `rc-cards` for the stacked phone layout. */
+  className?: string
 }) {
   return (
-    <div className="w-full overflow-x-auto rounded-lg border border-[var(--hairline)]">
+    <div
+      className={cn(
+        'w-full overflow-x-auto rounded-[12px] border border-[var(--hairline)] bg-[var(--canvas-soft)]',
+        className,
+      )}
+    >
       <table className="m-0 w-full border-none bg-transparent text-[13px]">
         <thead>
           <tr className="border-b border-[var(--hairline)] bg-[var(--canvas-3)]">
@@ -192,7 +209,7 @@ export function DataTable({
               <th
                 key={i}
                 className={cn(
-                  'border-none bg-transparent px-3.5 py-2.5 text-left font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]',
+                  'border-none bg-transparent px-4 py-2.5 text-left font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]',
                   columnClass?.[i],
                 )}
               >
@@ -201,7 +218,7 @@ export function DataTable({
             ))}
           </tr>
         </thead>
-        <tbody className="[&_tr]:border-b [&_tr]:border-[var(--hairline)] [&_tr:last-child]:border-b-0 [&_td]:border-none [&_td]:bg-transparent [&_td]:px-3.5 [&_td]:py-2.5 [&_td]:text-[13px] [&_td]:text-[color:var(--body)]">
+        <tbody className="[&_tr]:border-b [&_tr]:border-[var(--hairline)] [&_tr:last-child]:border-b-0 [&_tr:hover]:bg-[var(--canvas)] [&_td]:border-none [&_td]:bg-transparent [&_td]:px-4 [&_td]:py-3 [&_td]:text-[13px] [&_td]:text-[color:var(--body)]">
           {children}
         </tbody>
       </table>
@@ -221,10 +238,15 @@ export function EmptyState({
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[var(--hairline)] px-6 py-10 text-center">
-      <div className="text-[13.5px] font-medium text-[var(--ink)]">{title}</div>
+    <div className="flex flex-col items-center justify-center rounded-[12px] border border-dashed border-[var(--hairline-strong)] bg-[var(--canvas)] px-6 py-10 text-center">
+      <span aria-hidden="true" className="mb-3 flex items-center gap-1.5">
+        <span className="h-1.5 w-1.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--canvas-soft)]" />
+        <span className="h-[2px] w-8 bg-[var(--hairline-strong)]" />
+        <span className="h-1.5 w-1.5 rounded-full border border-[var(--hairline-strong)] bg-[var(--canvas-soft)]" />
+      </span>
+      <div className="text-[14px] font-medium text-[var(--ink)]">{title}</div>
       {description ? (
-        <p className="mt-1.5 max-w-md text-[13px] leading-[1.5] text-[var(--mute)]">{description}</p>
+        <p className="mt-1.5 max-w-md text-[13px] leading-[1.55] text-[var(--mute)]">{description}</p>
       ) : null}
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
@@ -248,7 +270,7 @@ export function Skeleton({
     <div
       role="status"
       aria-label="Loading"
-      className={cn('animate-pulse rounded-md bg-[var(--canvas-3)]', className)}
+      className={cn('animate-pulse rounded-[10px] bg-[var(--canvas-3)]', className)}
       style={{ height: typeof h === 'number' ? `${h}px` : h, width: typeof w === 'number' ? `${w}px` : w }}
     />
   )
@@ -260,22 +282,31 @@ export type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'danger'
 export type ButtonSize = 'sm' | 'md'
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  // DESIGN.md button-primary: brand purple fill, contrasting label.
+  // Action fill with its measured label colour (white light, ink dark).
   primary:
     'bg-[var(--primary)] text-[var(--on-primary-button)] hover:bg-[var(--primary-soft)] disabled:hover:bg-[var(--primary)]',
-  // DESIGN.md button-outline: hairline border on the canvas.
+  // Raised paper button with a hairline border.
   outline:
-    'border border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--ink)] hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]',
-  // DESIGN.md button-ghost-green: borderless green label.
+    'border border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--ink)] hover:border-[var(--hairline-soft)] hover:bg-[var(--canvas-3)]',
+  // Borderless action-coloured text link.
   ghost: 'bg-transparent text-[var(--primary-text)] hover:bg-[var(--primary-tint)]',
-  // Destructive action, kept in the hairline language (tinted, not glowing).
+  // Destructive action: solid danger fill with its measured label colour.
   danger:
-    'border border-[var(--danger-line)] bg-[var(--danger-tint)] text-[var(--danger)]',
+    'bg-[var(--danger)] text-[var(--on-danger)] hover:opacity-90 disabled:hover:opacity-50',
 }
 
 const BUTTON_SIZES: Record<ButtonSize, string> = {
-  sm: 'h-8 gap-1.5 px-3 text-[12px]',
-  md: 'h-9 gap-2 px-3.5 text-[13px]',
+  sm: 'h-9 gap-1.5 px-3 text-[12.5px]',
+  md: 'h-11 gap-2 px-4 text-[13.5px]',
+}
+
+/** Class string for a link that should read as a button (use with next/link). */
+export function actionClass(variant: ButtonVariant = 'primary', size: ButtonSize = 'md'): string {
+  return cn(
+    'inline-flex items-center justify-center whitespace-nowrap rounded-[10px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+    BUTTON_VARIANTS[variant],
+    BUTTON_SIZES[size],
+  )
 }
 
 export function Button({
@@ -283,13 +314,16 @@ export function Button({
   size = 'md',
   className,
   type = 'button',
+  ref,
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: ButtonVariant
   size?: ButtonSize
+  ref?: Ref<HTMLButtonElement>
 }) {
   return (
     <button
+      ref={ref}
       type={type}
       className={cn(
         'inline-flex items-center justify-center whitespace-nowrap rounded-[10px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
@@ -315,11 +349,11 @@ export function Field({
 }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block font-mono text-xs font-medium uppercase tracking-[0.06em] text-[var(--mute)]">
+      <span className="mb-1.5 block font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-[var(--mute)]">
         {label}
       </span>
       {children}
-      {hint ? <span className="mt-1.5 block text-xs leading-5 text-[var(--mute)]">{hint}</span> : null}
+      {hint ? <span className="mt-1.5 block text-[12px] leading-[1.5] text-[var(--mute)]">{hint}</span> : null}
     </label>
   )
 }
@@ -327,10 +361,11 @@ export function Field({
 /* -------------------------------------------------------------------- dialog */
 
 /**
- * Controlled modal: the parent owns `open` (and Escape handling where it
- * matters). Backdrop click and the close affordance call `onClose`. Kept
- * hook-free so the file stays server-component-safe; the modal itself is
- * meaningless without a client parent, which every dialog caller is.
+ * Controlled modal. Parent owns `open`. Focus moves into the dialog on open
+ * (the `[data-autofocus]` element when marked, otherwise the first control),
+ * Tab is trapped, Escape closes, the page behind does not scroll, and focus
+ * returns to the opener on close. Typing Escape is suppressed while a parent
+ * ignores onClose (e.g. a mutation is in flight).
  */
 export function Dialog({
   open,
@@ -345,35 +380,100 @@ export function Dialog({
   children: ReactNode
   footer?: ReactNode
 }) {
+  const panelRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  useEffect(() => {
+    if (!open) return
+    const opener = document.activeElement as HTMLElement | null
+    const panel = panelRef.current
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    const focusables = () =>
+      Array.from(
+        panel?.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((el) => el.offsetParent !== null || el === document.activeElement)
+
+    const initial = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? focusables()[0] ?? panel
+    initial?.focus()
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        e.preventDefault()
+        onCloseRef.current()
+        return
+      }
+      if (e.key !== 'Tab') return
+      const nodes = focusables()
+      if (nodes.length === 0) {
+        e.preventDefault()
+        panel?.focus()
+        return
+      }
+      const first = nodes[0]
+      const last = nodes[nodes.length - 1]
+      const active = document.activeElement
+      if (!panel?.contains(active)) {
+        e.preventDefault()
+        first.focus()
+        return
+      }
+      if (e.shiftKey && active === first) {
+        e.preventDefault()
+        last.focus()
+      } else if (!e.shiftKey && active === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('keydown', onKey, true)
+      document.body.style.overflow = prevOverflow
+      opener?.focus?.()
+    }
+  }, [open])
+
   if (!open) return null
+
   return (
     <div
       className="fixed inset-0 z-[200] flex items-center justify-center bg-[var(--overlay)] p-4"
-      onClick={onClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
     >
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label={typeof title === 'string' ? title : undefined}
-        className="w-full max-w-[520px] rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6"
-        onClick={(e) => e.stopPropagation()}
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="max-h-[calc(100vh-32px)] w-full max-w-[520px] overflow-y-auto rounded-[16px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-6 shadow-[0_24px_48px_-24px_rgba(var(--sh),0.35)] outline-none"
       >
         <div className="flex items-start justify-between gap-4">
-          <h2 className="font-display text-lg font-semibold leading-7 text-[var(--ink-strong)]">
+          <h2 id={titleId} className="text-[18px] font-semibold leading-7 tracking-[-0.015em] text-[var(--ink-strong)]">
             {title}
           </h2>
           <button
             type="button"
             aria-label="Close dialog"
             onClick={onClose}
-            className="-mr-1 -mt-1 shrink-0 rounded-md p-1 text-[var(--mute)] transition-colors hover:bg-[var(--canvas-3)] hover:text-[var(--ink)]"
+            className="-mr-1 -mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] text-[var(--mute)] transition-colors hover:bg-[var(--canvas-3)] hover:text-[var(--ink)]"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path d="M18 6 6 18M6 6l12 12" />
             </svg>
           </button>
         </div>
-        <div className="mt-4 text-sm leading-6 text-[var(--body)]">{children}</div>
+        <div className="mt-4 text-[13.5px] leading-[1.6] text-[var(--body)]">{children}</div>
         {footer ? <div className="mt-6 flex flex-wrap justify-end gap-2">{footer}</div> : null}
       </div>
     </div>

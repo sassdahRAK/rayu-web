@@ -1,0 +1,253 @@
+/* /brand/typography — proof-sheet specimen on paper. */
+.page{ padding-top: 16px; }
+.wrap{ max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+.head{ max-width: 760px; }
+.head .title{
+  margin: 0;
+  font-size: clamp(34px, 5vw, 58px);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -.038em;
+  color: var(--b-ink);
+}
+.head .intro{ margin: 20px 0 0; max-width: 68ch; font-size: 17px; line-height: 1.62; color: var(--b-body); }
+.testerWrap{ margin-top: 28px; }
+
+.section{ padding-top: 72px; }
+.sectionHead{ max-width: 680px; }
+.sectionHead .h2{
+  margin: 0;
+  font-size: clamp(26px, 3vw, 36px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -.03em;
+  color: var(--b-ink);
+}
+.sectionHead .lead{ margin: 14px 0 0; max-width: 64ch; font-size: 16.5px; line-height: 1.62; color: var(--b-body); }
+.sectionHead .lead code, .section .note code, .section .attribution code, .licensing .licBlock code{
+  font-family: var(--b-mono);
+  font-size: .86em;
+  color: var(--b-ink);
+  background: var(--b-hover);
+  border-radius: 4px;
+  padding: 1px 5px;
+  overflow-wrap: anywhere;
+}
+
+/* Wordmark proofs */
+.duo{
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 28px;
+}
+.markProof{
+  margin: 0;
+  display: grid;
+  gap: 16px;
+  align-content: space-between;
+  min-height: 200px;
+  padding: 24px 24px 18px;
+  border: 1px solid var(--b-hair);
+  border-radius: 14px;
+  background: var(--b-raised);
+  min-width: 0;
+}
+.proofEn{
+  font-family: var(--b-display);
+  font-weight: 400;
+  font-size: clamp(40px, 5.4vw, 68px);
+  line-height: 1;
+  letter-spacing: -.015em;
+  color: var(--b-ink);
+}
+.duo .markProof .proofKm{
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: clamp(34px, 4.6vw, 58px);
+  line-height: 1.8;
+  letter-spacing: 0;
+  color: var(--b-ink);
+}
+.markProof figcaption{ display: grid; gap: 4px; font-size: 13px; line-height: 1.5; color: var(--b-muted); }
+.markProof figcaption code{ font-family: var(--b-mono); font-size: 11.5px; color: var(--b-body); overflow-wrap: anywhere; }
+.section .note{ margin: 18px 0 0; max-width: 70ch; font-size: 14.5px; line-height: 1.62; color: var(--b-body); }
+
+/* Proof images */
+.proofs{ display: grid; gap: 20px; margin-top: 28px; }
+.proofFigure{
+  margin: 0;
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--b-hair);
+  border-radius: 14px;
+  background: var(--b-raised);
+  min-width: 0;
+}
+.proofFigure img{
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  background: #0c0c0f;
+}
+.proofFigure figcaption{ display: grid; gap: 4px; padding: 0 6px 4px; font-size: 13px; line-height: 1.5; color: var(--b-muted); }
+.proofFigure figcaption code{ font-family: var(--b-mono); font-size: 11.5px; color: var(--b-body); overflow-wrap: anywhere; }
+.proofNarrow{ margin-top: 24px; }
+.proofNarrow img{ background: #0c0c0f; }
+
+/* Khmer rows */
+.khmerRows{
+  display: grid;
+  gap: 0;
+  margin-top: 28px;
+  border: 1px solid var(--b-hair);
+  border-radius: 14px;
+  background: var(--b-raised);
+  overflow: hidden;
+}
+.khmerRow{
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 12px 24px;
+  align-items: center;
+  padding: 22px 24px;
+  border-bottom: 1px solid var(--b-hair-soft);
+}
+.khmerRow:last-child{ border-bottom: 0; }
+.khmerRows .khmerRow .khmerBrand{
+  font-family: var(--rayu-heading);
+  font-size: clamp(32px, 4vw, 48px);
+  line-height: 1.8;
+  letter-spacing: 0;
+  color: var(--b-ink);
+}
+.khmerRows .khmerRow .khmerBody{
+  font-family: "Kantumruy Pro", var(--b-khmer);
+  font-size: 18px;
+  line-height: 1.8;
+  letter-spacing: 0;
+  color: var(--b-ink);
+}
+.khmerMeta{ display: grid; gap: 5px; font-size: 12.5px; line-height: 1.55; color: var(--b-muted); }
+.khmerMeta code{ font-family: var(--b-mono); font-size: 11.5px; color: var(--b-body); overflow-wrap: anywhere; }
+.section .attribution{ margin: 20px 0 0; max-width: 74ch; font-size: 13.5px; line-height: 1.62; color: var(--b-muted); }
+.smallPath{ font-family: var(--b-mono); font-size: 12px; color: var(--b-body); }
+
+/* Stacks */
+.stackList{ display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 22px; }
+.stackItem{
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  flex: 1 1 320px;
+  min-width: 0;
+  padding: 12px 14px 13px;
+  border: 1px solid var(--b-hair);
+  border-radius: 12px;
+  background: var(--b-raised);
+}
+.stackLabel{ font-size: 12px; font-weight: 500; color: var(--b-muted); }
+
+/* Numerals */
+.numeralList{
+  display: grid;
+  gap: 0;
+  margin: 28px 0 0;
+  border-top: 1px solid var(--b-hair);
+}
+.numeralList > div{
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 12px 28px;
+  align-items: baseline;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--b-hair);
+}
+.numeralList dt{ font-size: 13.5px; font-weight: 500; color: var(--b-muted); line-height: 1.5; }
+.numeralList dd{ margin: 0; min-width: 0; color: var(--b-ink); overflow-wrap: anywhere; }
+.numEn{ font-family: var(--b-display); font-size: clamp(28px, 3.6vw, 44px); line-height: 1.1; letter-spacing: 0; }
+.numeralList dd.numKm{ font-family: var(--rayu-heading); font-size: clamp(26px, 3.2vw, 38px); line-height: 1.8; letter-spacing: 0; }
+.numMono{ font-family: var(--b-mono); font-size: 16px; line-height: 1.5; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+
+/* In product */
+.roles{
+  display: grid;
+  gap: 0;
+  margin: 28px 0 0;
+  border-top: 1px solid var(--b-hair);
+}
+.roleRow{
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1.1fr) minmax(0, .9fr);
+  gap: 10px 28px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--b-hair);
+  align-items: start;
+}
+.roleFace{ font-family: var(--b-display); font-size: 24px; line-height: 1.1; color: var(--b-ink); letter-spacing: -.01em; }
+.roleUse{ margin: 0; font-size: 14.5px; line-height: 1.6; color: var(--b-body); }
+.roleAvoid{ margin: 0; font-size: 14px; line-height: 1.6; color: var(--b-muted); }
+.roleAvoid span{ font-weight: 500; color: var(--b-ink); }
+
+.licensing{
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 32px;
+  margin-top: 34px;
+}
+.licBlock{ padding-top: 16px; border-top: 2px solid var(--b-ink); min-width: 0; }
+.licensing .licBlock h3{ margin: 0; font-size: 16px; font-weight: 600; color: var(--b-ink); letter-spacing: -.01em; }
+.licensing .licBlock ul{ list-style: none; display: grid; gap: 10px; margin: 14px 0 0; padding: 0; }
+.licBlock li{ position: relative; padding-left: 16px; font-size: 14px; line-height: 1.62; color: var(--b-body); }
+.licBlock li::before{
+  content: "";
+  position: absolute;
+  left: 0;
+  top: .65em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--b-hair-strong);
+}
+
+/* Continue */
+.continue{
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 32px;
+  margin-top: 64px;
+  border-top: 1px solid var(--b-hair);
+}
+.continue .nextRow{
+  display: grid;
+  gap: 6px;
+  padding: 20px 0 22px;
+  border-bottom: 1px solid var(--b-hair);
+}
+.nextKicker{ font-family: var(--b-mono); font-size: 12px; color: var(--b-link); }
+.nextTitle{ font-size: 17px; font-weight: 500; line-height: 1.35; letter-spacing: -.015em; color: var(--b-ink); }
+.continue .nextRow:hover .nextTitle{ text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+@media (max-width: 900px){
+  .duo{ grid-template-columns: 1fr; }
+  .khmerRow{ grid-template-columns: 1fr; }
+  .roleRow{ grid-template-columns: 150px minmax(0, 1fr); }
+  .roleAvoid{ grid-column: 2; }
+}
+@media (max-width: 720px){
+  .numeralList > div{ grid-template-columns: 1fr; gap: 6px; }
+  .licensing{ grid-template-columns: 1fr; }
+  .continue{ grid-template-columns: 1fr; }
+}
+@media (max-width: 640px){
+  .page{ padding-top: 12px; }
+  .wrap{ padding: 0 20px; }
+  .section{ padding-top: 56px; }
+  .markProof{ padding: 18px 16px 14px; min-height: 0; }
+  .khmerRow{ padding: 18px 16px; }
+  .roleRow{ grid-template-columns: 1fr; gap: 6px; }
+  .roleAvoid{ grid-column: auto; }
+  .proofFigure{ padding: 10px; }
+}

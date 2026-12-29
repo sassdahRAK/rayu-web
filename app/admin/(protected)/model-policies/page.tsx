@@ -413,7 +413,7 @@ export default function ModelPoliciesPage() {
           </div>
         </EmptyState>
       ) : (
-        <TableScroll>
+        <TableScroll variant="paper">
           <table className="admin-table">
             <thead>
               <tr>

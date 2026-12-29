@@ -1129,7 +1129,7 @@ function ImageCatalogTab({
           <span>No hosted image models yet. The first one needs an image-kind provider (see Providers page).</span>
         </div>
       ) : (
-        <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+        <div className="table-scroll au-stage au-table-wrap border border-white/10 rounded-xl overflow-hidden">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
@@ -1288,7 +1288,7 @@ function VideoCatalogTab({
           <span>No hosted video models yet. The first one needs a video-kind provider (see Providers page).</span>
         </div>
       ) : (
-        <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+        <div className="table-scroll au-stage au-table-wrap border border-white/10 rounded-xl overflow-hidden">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">
@@ -2045,7 +2045,7 @@ function OcrCatalogTab({
           <span>No hosted OCR models are configured yet.</span>
         </div>
       ) : (
-        <div className="table-scroll border border-white/10 rounded-xl overflow-hidden">
+        <div className="table-scroll au-stage au-table-wrap border border-white/10 rounded-xl overflow-hidden">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
               <tr className="bg-black/50 border-b border-white/10 text-slate-400 font-mono uppercase tracking-wider">

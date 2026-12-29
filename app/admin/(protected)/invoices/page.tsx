@@ -283,7 +283,7 @@ export default function InvoicesPage() {
           <EmptyState>No invoices match the selected filters.</EmptyState>
         </div>
       ) : (
-        <TableScroll>
+        <TableScroll variant="paper">
           <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[rgba(3,5,7,0.4)] shadow-sm">
             <table className="w-full text-left border-collapse text-sm m-0 border-0 bg-transparent">
               <thead>

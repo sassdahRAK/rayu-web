@@ -7,15 +7,13 @@ import { signIn } from 'next-auth/react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { useCustomer } from '@/lib/useCustomer'
-import { PageHeader } from '@/components/app/ui'
+import { actionClass, PageHeader } from '@/components/app/ui'
 
 type State = 'idle' | 'accepting' | 'joined' | 'failed'
 
-const cardClass = 'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
-const primaryBtnClass =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]'
-const ghostBtnClass =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]'
+const cardClass = 'rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
+const primaryBtnClass = actionClass('primary', 'md')
+const ghostBtnClass = actionClass('outline', 'md')
 
 /**
  * Accept-invite landing page (/dashboard/team/<slug>/invite/<token>).
@@ -67,7 +65,7 @@ export default function AcceptInvitePage() {
   }, [token, state, accept])
 
   return (
-    <div className="mx-auto max-w-[620px] space-y-6">
+    <div className="mx-auto max-w-[620px] space-y-5">
       <PageHeader eyebrow="Organization" title={`Join ${slug}`} description="Team invite" />
 
       {/* This pair is correct here, not the B-1 defect: the gate is
@@ -86,17 +84,22 @@ export default function AcceptInvitePage() {
       )}
 
       {state === 'accepting' && (
-        <p className="text-[13px] text-[var(--mute)]">Accepting your invite…</p>
+        <p role="status" className="m-0 text-[13px] text-[var(--mute)]">
+          Accepting your invite…
+        </p>
       )}
 
       {state === 'joined' && (
-        <div className="rounded-lg border border-[var(--primary-line)] bg-[var(--primary-tint)] p-4 text-[13px] text-[var(--primary-text)]">
+        <div
+          role="status"
+          className="rounded-[12px] border border-[var(--success-line)] bg-[var(--success-tint)] p-4 text-[13px] text-[var(--success)]"
+        >
           You are in. Taking you to the team…
         </div>
       )}
 
       {state === 'failed' && (
-        <div className="rounded-lg border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4">
+        <div role="alert" className="rounded-[12px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4">
           <p className="m-0 text-[13px] leading-[1.5] text-[var(--danger)]">{error}</p>
           <p className="mt-2 mb-4 text-[12px] leading-[1.45] text-[var(--body)]">
             Invites expire after 7 days and only work for the address they were sent to. Ask the

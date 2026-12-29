@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { apiUrl } from '@/lib/config'
 import { useReferralPreview } from '@/lib/useReferralPreview'
+import { Button, Dialog } from '@/components/app/ui'
 
 /**
  * One-shot "have a friend's invite code?" prompt, shown only when the Google
@@ -52,7 +53,7 @@ export default function ReferralClaimPrompt({
   /** Called on every close path (skip, claim, backdrop, Escape, ✕). */
   onFinished?: () => void
 }) {
-  const [dismissed, setDismissed] = useState(false)
+  const [closed, setClosed] = useState(false)
   const [code, setCode] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
@@ -60,25 +61,13 @@ export default function ReferralClaimPrompt({
 
   const { status: previewStatus, referrerName } = useReferralPreview(code)
 
-  // Every close route goes through here so the dashboard can continue to the
-  // invite-link modal exactly once.
+  // Every close route (skip, ✕, backdrop, Escape, Continue) goes through here so
+  // the dashboard can continue to the invite-link modal exactly once.
   function finish() {
-    setDismissed(true)
+    if (closed || submitting) return
+    setClosed(true)
     onFinished?.()
   }
-
-  // Escape closes, like the checkout modal.
-  useEffect(() => {
-    if (dismissed) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setDismissed(true)
-        onFinished?.()
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [dismissed, onFinished])
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -113,116 +102,96 @@ export default function ReferralClaimPrompt({
     }
   }
 
-  if (dismissed) return null
+  if (closed) return null
   // Stay hidden unless the program is enabled. Never advertise a bonus the
   // backend would silently decline.
   if (!program.enabled) return null
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[var(--overlay)] px-4 py-8 overflow-y-auto"
-      onClick={finish}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Add an invite code"
+    <Dialog
+      open
+      onClose={finish}
+      title={claimedCredits !== null ? 'Invite code applied' : 'Were you invited?'}
+      footer={
+        claimedCredits !== null ? (
+          <Button onClick={finish}>Continue</Button>
+        ) : undefined
+      }
     >
-      <div
-        className="relative w-full max-w-[440px] rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-7 my-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start justify-between gap-4 mb-4">
-          <div>
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
-              Invite code
-            </span>
-            <h3 className="mt-1 text-[18px] font-semibold tracking-[-0.015em] text-[var(--ink-strong)]">
-              Were you invited?
-            </h3>
-          </div>
-          <button
-            onClick={finish}
-            aria-label="Close"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--mute)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink)]"
-          >
-            ✕
-          </button>
+      {claimedCredits !== null ? (
+        <div className="space-y-2">
+          {/* credits is 0 when the configured bonus is 0, or when the grant
+              itself failed after attribution was recorded. Say "applied"
+              without promising an amount in that case. */}
+          <p className="m-0 text-[13.5px] font-medium text-[var(--success)]" role="status">
+            {claimedCredits > 0
+              ? `${claimedCredits.toLocaleString()} free credits added to your account.`
+              : 'Your invite code was recorded.'}
+          </p>
+          <p className="m-0 text-[13px] leading-[1.55] text-[var(--mute)]">
+            Your friend earns a reward after your first paid plan purchase.
+          </p>
         </div>
-
-        {claimedCredits !== null ? (
-          <div className="py-2">
-            {/* credits is 0 when the configured bonus is 0, or when the grant
-                itself failed after attribution was recorded. Say "applied"
-                without promising an amount in that case. */}
-            <p className="text-[13px] font-medium text-[var(--primary-text)]">
-              {claimedCredits > 0
-                ? `Code applied. ${claimedCredits.toLocaleString()} free credits added.`
-                : 'Code applied.'}
-            </p>
-            <p className="mb-6 mt-1 text-[13px] leading-[1.5] text-[var(--mute)]">
-              Your friend earns a reward after your first paid plan purchase.
-            </p>
-            <button
-              onClick={finish}
-              className="h-9 w-full rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)]"
-            >
-              Continue
-            </button>
-          </div>
-        ) : (
-          <>
-            <p className="mb-4 mt-1 text-[13px] leading-[1.5] text-[var(--body)]">
-              If a friend shared an invite code with you, add it now to get{' '}
-              <strong className="text-[var(--ink-strong)]">
-                {program.refereeSignupCredits.toLocaleString()} free credits
-              </strong>
-              . You can skip this if you signed up on your own.
-            </p>
-            <form onSubmit={submit} className="flex flex-col gap-3">
+      ) : (
+        <>
+          <p className="m-0 text-[13.5px] leading-[1.6] text-[var(--body)]">
+            If a friend shared an invite code with you, add it now to get{' '}
+            <strong className="text-[var(--ink-strong)]">
+              {program.refereeSignupCredits.toLocaleString()} free credits
+            </strong>
+            . You can skip this if you signed up on your own.
+          </p>
+          <form onSubmit={submit} className="mt-4 flex flex-col gap-3">
+            <label className="block">
+              <span className="mb-1.5 block font-mono text-[10.5px] font-medium uppercase tracking-[0.1em] text-[var(--mute)]">
+                Invite code
+              </span>
               <input
+                data-autofocus
                 type="text"
-                placeholder="Invite code"
-                aria-label="Invite code"
+                placeholder="Paste invite code"
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 autoComplete="off"
                 spellCheck={false}
-                autoFocus
-                className="h-9 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 text-[13px] uppercase text-[var(--ink)] outline-none transition-colors focus:border-[var(--primary)]"
+                aria-invalid={previewStatus === 'invalid' || Boolean(error)}
+                className="h-11 w-full rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3 font-mono text-[13.5px] uppercase tracking-[0.04em] text-[var(--ink)] placeholder:normal-case placeholder:tracking-normal placeholder:text-[var(--mute)] focus:border-[var(--primary)]"
               />
-              {previewStatus === 'valid' && (
-                <p className="-mt-1 text-[13px] text-[var(--primary-text)]">
-                  {referrerName ? (
-                    <>
-                      Invited by <strong>{referrerName}</strong>
-                    </>
-                  ) : (
-                    'Invite code recognised'
-                  )}
-                </p>
-              )}
-              {previewStatus === 'invalid' && (
-                <p className="-mt-1 text-[13px] text-[var(--mute)]">Code not recognised</p>
-              )}
-              {error && <p className="text-[13px] text-[var(--danger)]">{error}</p>}
-              <button
-                type="submit"
-                disabled={submitting}
-                className="h-9 rounded-[10px] bg-[var(--primary)] px-3.5 text-[13px] font-medium text-[var(--on-primary-button)] transition-colors hover:bg-[var(--primary-soft)] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {submitting ? 'Applying…' : 'Apply code'}
-              </button>
-              <button
-                type="button"
-                onClick={finish}
-                disabled={submitting}
-                className="h-9 text-[13px] text-[var(--mute)] transition-colors hover:text-[var(--ink)] disabled:opacity-40"
-              >
-                Skip
-              </button>
-            </form>
-          </>
-        )}
-      </div>
-    </div>
+            </label>
+            {previewStatus === 'valid' && (
+              <p className="-mt-1 text-[13px] text-[var(--success)]">
+                {referrerName ? (
+                  <>
+                    Invited by <strong>{referrerName}</strong>
+                  </>
+                ) : (
+                  'Invite code recognised'
+                )}
+              </p>
+            )}
+            {previewStatus === 'invalid' && (
+              <p className="-mt-1 text-[13px] text-[var(--mute)]">Code not recognised</p>
+            )}
+            {error && (
+              <p role="alert" className="-mt-1 text-[13px] text-[var(--danger)]">
+                {error}
+              </p>
+            )}
+            <Button type="submit" disabled={submitting} className="w-full">
+              {submitting ? 'Applying…' : 'Apply code'}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={finish}
+              disabled={submitting}
+              className="w-full"
+            >
+              Skip for now
+            </Button>
+          </form>
+        </>
+      )}
+    </Dialog>
   )
 }

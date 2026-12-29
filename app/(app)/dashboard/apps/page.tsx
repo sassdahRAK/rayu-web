@@ -68,8 +68,13 @@ export default function SignedInAppsPage() {
         description="Rayu CLI, RayuCode for VS Code and RayuCode Desktop each sign in on their own. Sign one out here without affecting the others."
       />
       {error ? (
-        <Surface>
-          <p className="text-[13px] text-[var(--mute)]">Could not load signed-in apps ({error}).</p>
+        <Surface className="flex flex-wrap items-center justify-between gap-3">
+          <p role="alert" className="m-0 text-[13px] leading-[1.5] text-[var(--danger)]">
+            Could not load signed-in apps ({error}).
+          </p>
+          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}>
+            Try again
+          </Button>
         </Surface>
       ) : null}
       {loading ? (
@@ -80,21 +85,29 @@ export default function SignedInAppsPage() {
           description="Apps you sign in to with this account appear here. Sign-ins made before this list existed appear after you sign in again in that app."
         />
       ) : (
-        <DataTable head={['App', 'Device', 'Last active', 'Signed in', '']} columnClass={[undefined, undefined, 'hidden sm:table-cell', 'hidden md:table-cell', undefined]}>
+        <DataTable
+          className="rc-cards"
+          head={['App', 'Device', 'Last active', 'Signed in', '']}
+          columnClass={[undefined, undefined, 'hidden sm:table-cell', 'hidden md:table-cell', undefined]}
+        >
           {apps.map((app) => (
             <tr key={app.id}>
-              <td>
-                <span className="font-medium text-[var(--ink)]">{productName(app.client)}</span>
+              <td data-label="">
+                <span className="font-medium text-[var(--ink-strong)]">{productName(app.client)}</span>
                 {app.current ? (
                   <span className="ml-2">
                     <Pill tone="info">this app</Pill>
                   </span>
                 ) : null}
               </td>
-              <td>{deviceSummary(app)}</td>
-              <td className="hidden sm:table-cell">{fmtDateTime(app.lastRefreshAt)}</td>
-              <td className="hidden md:table-cell">{fmtDateTime(app.createdAt)}</td>
-              <td className="text-right">
+              <td data-label="Device">{deviceSummary(app)}</td>
+              <td className="hidden sm:table-cell" data-label="Last active">
+                {fmtDateTime(app.lastRefreshAt)}
+              </td>
+              <td className="hidden md:table-cell" data-label="Signed in">
+                {fmtDateTime(app.createdAt)}
+              </td>
+              <td className="text-right" data-label="">
                 <Button variant="outline" size="sm" onClick={() => setConfirm(app)}>
                   Sign out
                 </Button>
@@ -109,7 +122,7 @@ export default function SignedInAppsPage() {
         title={confirm ? `Sign out ${productName(confirm.client)}?` : 'Sign out'}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setConfirm(null)} disabled={revoking}>
+            <Button variant="ghost" data-autofocus onClick={() => setConfirm(null)} disabled={revoking}>
               Cancel
             </Button>
             <Button variant="danger" onClick={() => confirm && void revoke(confirm)} disabled={revoking}>

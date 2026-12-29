@@ -1,0 +1,553 @@
+/*
+ * Homepage hero — full-bleed Blue Aurora stage (#050B1C dark, cool blue
+ * near-white in light) with the planner → workers artwork and one crossed X
+ * aurora.
+ *
+ * Every rule is scoped through `.hero` (a module-local class) so the hero
+ * out-ranks the shared `.rs` / `.rs.rs-blue` element rules without touching
+ * any legacy `.bh-*` selector. On desktop the artwork sits in the right column
+ * with its right edge on the shared centered 1200px content gutter, visually
+ * centered on the copy; its edges feather to true transparency over the
+ * aurora, and the illustration rises/settles once on arrival.
+ */
+
+.hero {
+  --hero-bg: #050b1c;
+  --hero-ink: #ffffff;
+  --hero-body: #b9cff0;
+  --hero-accent-text: #3b8bff;
+  --hero-on-accent: #ffffff;
+  --hero-focus: #ffffff;
+  --hero-pad-x: var(--hero-inline);
+  --hero-pad-top: clamp(12px, 1.11vw, 16px);
+  --hero-pad-bottom: clamp(24px, 2.22vw, 32px);
+  --hero-title-size: clamp(64px, 6.03vw, 76px);
+  /* Shared centered 1200px content gutter (matches .bh-wrap and the header). */
+  --hero-max: 1200px;
+  --hero-gutter: var(--ba-gutter, clamp(20px, 3vw, 32px));
+  --hero-inline: max(var(--hero-gutter), calc((100% - var(--hero-max)) / 2));
+  --hero-copy-w: 640px;
+  --hero-art-gap: 24px;
+  /* Subject pixels span x=39.5–96.9% of the bitmap, so 0.605 of its width lies
+     between the right gutter and the start of the robots. Sizing from the
+     space left of the copy column keeps the robots generous while their left
+     feather never reaches the headlines (EN or KM) at 960px and up. */
+  --hero-art-w: min(
+    1040px,
+    calc(
+      (100% - var(--hero-inline) - var(--hero-pad-x) - var(--hero-copy-w) - var(--hero-art-gap)) /
+        0.605
+    )
+  );
+
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--hero-bg);
+  color: var(--hero-ink);
+}
+
+.hero ::selection {
+  background: #3b8bff;
+  color: #050b1c;
+}
+
+.heroAurora {
+  composes: x from '../components/AuroraX.module.css';
+}
+
+/* One crossed Blue Aurora X behind the hero content: two soft ribbons sweep
+   in once on arrival and settle. Placement is tuned per breakpoint below. */
+.hero .heroAurora {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  --x-left: 50%;
+  --x-top: 48%;
+  --x-w: min(62vw, 940px);
+  --x-h: clamp(120px, 12vw, 176px);
+}
+
+.hero .inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: var(--hero-pad-top) var(--hero-pad-x) var(--hero-pad-bottom);
+}
+
+.hero .copy {
+  min-width: 0;
+  max-width: var(--hero-copy-w);
+}
+
+/* ── Headline ─────────────────────────────────────────────── */
+
+/* Headline: the canonical brand display face (Rayu Custom Color for Latin,
+   Rayu Khmer for Khmer) loaded by /brand/brand.css. It ships Regular 400 only,
+   so weights and italics are never synthesised. */
+.hero .copy .title {
+  margin: 0;
+  font-family: var(--rayu-heading);
+  font-synthesis: none;
+  font-weight: 400;
+  font-size: var(--hero-title-size);
+  line-height: 1.04;
+  letter-spacing: 0;
+  color: var(--hero-ink);
+}
+
+.hero .copy .title .titleLine {
+  display: block;
+  white-space: nowrap;
+}
+
+/* Blue emphasis stays colour-only: the display cut has no italic, so the
+   same Regular 400 face keeps every glyph intact. */
+.hero .copy .title .builds {
+  font-family: inherit;
+  font-style: normal;
+  font-weight: 400;
+  font-size: 1em;
+  line-height: inherit;
+  letter-spacing: 0;
+  color: var(--hero-accent-text);
+}
+
+/* ── Lead ─────────────────────────────────────────────────── */
+
+.hero .copy .lead {
+  margin: clamp(18px, 1.8vw, 24px) 0 0;
+  max-width: 54ch;
+  color: var(--hero-body);
+  font-family: var(--rayu-body);
+  font-size: clamp(16px, 1.3vw, 17.5px);
+  line-height: 1.65;
+  letter-spacing: -0.003em;
+  text-wrap: pretty;
+}
+
+.hero .copy .lead .brandword {
+  font-family: var(--rayu-heading);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  font-size: 1.06em;
+  letter-spacing: 0;
+  color: var(--hero-ink);
+  white-space: nowrap;
+}
+
+/* ── Actions ─────────────────────────────────────────────── */
+
+.hero .copy .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: clamp(24px, 2.6vw, 32px);
+}
+
+.hero .cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 50px;
+  padding: 0 24px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-family: var(--rayu-body);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease,
+    box-shadow 0.16s ease;
+}
+
+.hero .cta svg {
+  flex: none;
+}
+
+.hero .ctaPrimary {
+  background: #3b8bff;
+  border-color: #3b8bff;
+  color: var(--hero-on-accent);
+  box-shadow: 0 16px 36px -22px rgba(0, 110, 255, 0.9);
+}
+
+.hero .ctaPrimary:hover {
+  background: #006eff;
+  border-color: #006eff;
+  color: var(--hero-on-accent);
+}
+
+.hero .ctaPrimary:active {
+  background: color-mix(in srgb, #006eff 84%, #050b1c);
+  border-color: color-mix(in srgb, #006eff 84%, #050b1c);
+  color: var(--hero-on-accent);
+}
+
+.hero .ctaSecondary {
+  background: rgba(59, 139, 255, 0.06);
+  border-color: rgba(143, 168, 216, 0.55);
+  color: var(--hero-ink);
+}
+
+.hero .ctaSecondary:hover {
+  background: rgba(59, 139, 255, 0.14);
+  border-color: #3b8bff;
+}
+
+.hero .ctaSecondary:active {
+  background: rgba(59, 139, 255, 0.22);
+  border-color: #3b8bff;
+  color: var(--hero-ink);
+}
+
+.hero .copy .actions .cta:focus-visible {
+  outline: 2px solid var(--hero-focus);
+  outline-offset: 2px;
+}
+
+.hero .copy .actions .ctaSecondary:focus-visible {
+  outline-color: var(--hero-focus);
+}
+
+/* ── Quiet links ─────────────────────────────────────────── */
+
+.hero .copy .quietLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 22px;
+  margin: clamp(16px, 1.8vw, 22px) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hero .copy .quietLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--hero-accent-text);
+  font-family: var(--rayu-body);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: rgba(59, 139, 255, 0.45);
+  text-underline-offset: 4px;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+.hero .copy .quietLink svg {
+  flex: none;
+  transition: transform 0.15s ease;
+}
+
+.hero .copy .quietLink:hover {
+  color: var(--hero-ink);
+  text-decoration-color: var(--hero-ink);
+}
+
+.hero .copy .quietLink:hover svg {
+  transform: translateX(2px);
+}
+
+.hero .copy .quietLinks .quietLink:focus-visible {
+  outline: 2px solid var(--hero-focus);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+/* ── Artwork: inset to the 1200px gutter, edges feathered to transparency ── */
+
+.hero .art {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  right: var(--hero-inline);
+  width: var(--hero-art-w);
+  transform: translateY(-50%);
+  pointer-events: none;
+  user-select: none;
+  /* Left/right feather: the bitmap's dark ground and empty left half dissolve
+     to true transparency, so the stage and Aurora X show through with no
+     rectangular seam. Full opacity from 38.5% (before the planner at ~39.5%)
+     through 97% (past the worker plinths at ~96.9%). */
+  -webkit-mask-image: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0) 26%,
+    rgba(0, 0, 0, 0.35) 32%,
+    #000 38.5%,
+    #000 97%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0) 26%,
+    rgba(0, 0, 0, 0.35) 32%,
+    #000 38.5%,
+    #000 97%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+.hero .artImage {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  /* The supplied artwork ships violet robots; rotate that hue into the Blue
+     Aurora blue on the rendered bitmap only (never edit the source image). */
+  filter: hue-rotate(-48deg) saturate(1.05);
+  transform-origin: 100% 50%;
+  /* Top/bottom feather: the empty top band and the floor reflection below the
+     plinths fade to transparency instead of ending on a hard horizontal cut.
+     The robot plinths end by ~84%, so the fade never dims the subjects. */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.55) 5%,
+    #000 11%,
+    #000 84%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.55) 5%,
+    #000 11%,
+    #000 84%,
+    rgba(0, 0, 0, 0) 100%
+  );
+}
+
+/* Light mode swaps in a transparent cutout (hue already baked in), so the
+   dark-stage bitmap is hidden whenever the light theme is active. */
+.hero .artImageLight {
+  display: none;
+}
+
+/* ── Stacked layout: copy above a full-width artwork ─────── */
+
+@media (max-width: 959px) {
+  .hero {
+    --hero-pad-x: clamp(20px, 5vw, 32px);
+    --hero-pad-top: 10px;
+    --hero-pad-bottom: 0px;
+    --hero-title-size: clamp(32px, 9.8vw, 64px);
+  }
+
+  .hero .copy {
+    max-width: 640px;
+  }
+
+  .hero .heroAurora {
+    --x-left: 52%;
+    --x-top: 32%;
+    --x-w: min(118vw, 560px);
+    --x-h: clamp(96px, 28vw, 150px);
+  }
+
+  .hero .art {
+    position: relative;
+    top: auto;
+    right: auto;
+    left: 50%;
+    z-index: 0;
+    /* Subjects occupy x=39.5–96.9% (centre 68.2%); size the bitmap so their
+       span leaves at least 20px of viewport padding, then center that span on
+       the stacked column so the group is never clipped. */
+    width: min(calc((100vw - 40px) / 0.574), 1040px);
+    transform: translateX(-68.2%);
+    margin-top: clamp(20px, 3.6vw, 32px);
+  }
+}
+
+@media (max-width: 480px) {
+  .hero .copy .actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .hero .cta {
+    width: 100%;
+  }
+
+  .hero .copy .quietLinks {
+    gap: 2px 18px;
+  }
+}
+
+/* ── Light theme (cool blue near-white) ────────────────────
+   Dark mode above is untouched. In light the hero copy sits on the same
+   cool blue near-white stage as the site header: navy ink headline, blue body
+   copy, Blue Aurora action. The artwork is a transparent cutout
+   (public/media/agent-to-workers-light.webp) aligned to the shared content
+   gutter on the right (desktop) or centered below the copy (stacked); its
+   empty left third is cropped so the planner → workers group is centered,
+   with gutters on every side and no frame, fill or dark-mode masks. */
+:global(html[data-theme='light']) .hero {
+  --hero-bg: #f4f8ff;
+  --hero-ink: #071a3a;
+  --hero-body: #27446f;
+  --hero-accent-text: var(--ba-link, #0050bc);
+  --hero-focus: #006eff;
+}
+
+:global(html[data-theme='light']) .hero .art {
+  top: 50%;
+  right: var(--hero-inline);
+  width: min(
+    600px,
+    calc(100% - var(--hero-inline) - var(--hero-pad-x) - var(--hero-copy-w) - var(--hero-art-gap))
+  );
+  transform: translateY(-50%);
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* Crop the bitmap's empty left 36.4% so the planner → workers group stays
+   centered (subjects span 39.5–96.9%). */
+:global(html[data-theme='light']) .hero .artImage {
+  display: none;
+  width: 157.233%;
+  max-width: none;
+  margin-left: -57.233%;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+/* The light cutout already carries the Blue Aurora hue, so it skips the
+   dark bitmap's hue-rotate filter. */
+:global(html[data-theme='light']) .hero .artImage.artImageLight {
+  display: block;
+  filter: none;
+}
+
+@media (max-width: 959px) {
+  :global(html[data-theme='light']) .hero {
+    padding-bottom: clamp(28px, 4vw, 40px);
+  }
+
+  :global(html[data-theme='light']) .hero .art {
+    position: relative;
+    top: auto;
+    right: auto;
+    left: auto;
+    transform: none;
+    width: min(600px, calc(100% - var(--hero-pad-x) - var(--hero-pad-x)));
+    margin: clamp(20px, 3.6vw, 32px) auto 0;
+  }
+}
+
+:global(html[data-theme='light']) .hero .ctaPrimary {
+  box-shadow: 0 16px 36px -22px rgba(0, 110, 255, 0.45);
+}
+
+:global(html[data-theme='light']) .hero .ctaSecondary {
+  background: #ffffff;
+  border-color: var(--ba-muted, #4f6a99);
+  color: var(--hero-ink);
+}
+
+:global(html[data-theme='light']) .hero .ctaSecondary:hover {
+  background: rgba(0, 110, 255, 0.06);
+  border-color: var(--hero-accent-text);
+}
+
+:global(html[data-theme='light']) .hero .ctaSecondary:active {
+  background: rgba(0, 110, 255, 0.12);
+  border-color: var(--hero-accent-text);
+  color: var(--hero-ink);
+}
+
+:global(html[data-theme='light']) .hero .copy .quietLink {
+  text-decoration-color: rgba(0, 110, 255, 0.45);
+}
+
+:global(html[data-theme='light']) .hero .copy .quietLinks .quietLink:focus-visible {
+  outline-color: var(--hero-focus);
+}
+
+/* ── Artwork arrival: one-shot rise + settle, synced with the Aurora X ── */
+
+@keyframes heroArtSettle {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero .artImage {
+    animation: heroArtSettle 850ms cubic-bezier(0.2, 0.7, 0.2, 1) 60ms both;
+  }
+}
+
+/* ── Reduced motion ──────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .hero .cta,
+  .hero .copy .quietLink,
+  .hero .copy .quietLink svg {
+    transition: none;
+  }
+
+  .hero .copy .quietLink:hover svg {
+    transform: none;
+  }
+}
+
+/* ── Khmer typography ─────────────────────────────────────── */
+/* Rayu Khmer and Kantumruy Pro Khmer need taller lines than Latin and must
+   never inherit nowrap or tight display leading; the two title lines wrap at
+   word boundaries instead of clipping. */
+:global(html[data-lang="km"]) .hero {
+  --hero-title-size: clamp(44px, 4vw, 52px);
+  --hero-copy-w: 552px;
+}
+:global(html[data-lang="km"]) .hero .copy .title {
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+:global(html[data-lang="km"]) .hero .copy .title .titleLine {
+  font-family: inherit;
+  line-height: inherit;
+  white-space: normal;
+  text-wrap: balance;
+}
+@media (max-width: 959px) {
+  :global(html[data-lang="km"]) .hero {
+    --hero-title-size: clamp(30px, 8.6vw, 43px);
+  }
+}
+:global(html[data-lang="km"]) .hero .copy .lead {
+  max-width: 55ch;
+  line-height: 1.85;
+  letter-spacing: 0;
+}
+:global(html[data-lang="km"]) .hero .copy .lead .brandword {
+  letter-spacing: 0;
+}
+:global(html[data-lang="km"]) .hero .cta {
+  line-height: 1.4;
+  white-space: normal;
+}
+:global(html[data-lang="km"]) .hero .copy .quietLink {
+  min-height: 44px;
+  line-height: 1.4;
+}

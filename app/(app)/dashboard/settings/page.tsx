@@ -18,7 +18,7 @@ export const dynamic = 'force-dynamic'
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useCustomer } from '@/lib/useCustomer'
-import { Button, money, PageHeader, Pill, Skeleton } from '@/components/app/ui'
+import { actionClass, Button, money, PageHeader, Pill, Skeleton } from '@/components/app/ui'
 import { useConfirmSignOut } from '@/components/app/ConfirmSignOut'
 
 /** GET /me/entitlements: only the plan fields this page surfaces. */
@@ -32,13 +32,10 @@ interface Entitlements {
   }
 }
 
-const cardClass = 'rounded-lg border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
+const cardClass = 'rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5'
 const cardTitle = 'text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]'
 const overline =
-  'font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]'
-
-const linkButtonClass =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:text-[var(--ink-strong)]'
+  'font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]'
 
 /** Short date, or a plain word when there is no date to show. */
 function dateLabel(value: string | null | undefined, empty: string): string {
@@ -112,7 +109,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         eyebrow="Account"
         title="Settings"
@@ -121,32 +118,32 @@ export default function SettingsPage() {
 
       {/* Profile ------------------------------------------------------------ */}
       <section className={cardClass}>
-        <h2 className={cardTitle}>Profile</h2>
+          <h2 className={`m-0 ${cardTitle}`}>Profile</h2>
         <div className="mt-4 flex items-center gap-4">
           {me?.avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={me.avatarUrl}
               alt=""
-              className="h-14 w-14 shrink-0 rounded-full border border-[var(--hairline)] object-cover"
+              className="h-16 w-16 shrink-0 rounded-full border border-[var(--hairline)] object-cover"
             />
           ) : (
             <div
               aria-hidden
-              className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-[var(--hairline)] bg-[var(--canvas-3)] font-mono text-lg font-semibold text-[var(--primary-text)]"
+              className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-[var(--hairline)] bg-[var(--canvas-3)] font-mono text-xl font-semibold text-[var(--primary-text)]"
             >
               {initial}
             </div>
           )}
           <div className="min-w-0">
-            <div className="truncate text-[15px] font-semibold text-[var(--ink-strong)]">{name}</div>
-            <div className="mt-0.5 text-[13px] text-[var(--mute)]">
+            <div className="truncate text-[16px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">{name}</div>
+            <div className="mt-0.5 break-all text-[13px] text-[var(--mute)]">
               {me?.email ?? 'No email on this account'}
             </div>
           </div>
         </div>
 
-        <div className="mt-4">
+        <div className="mt-5 grid gap-x-8 sm:grid-cols-2">
           <DetailRow label="User ID">
             <span className="font-mono">{me ? `#${me.id}` : 'None'}</span>
           </DetailRow>
@@ -166,15 +163,15 @@ export default function SettingsPage() {
       {/* Plan --------------------------------------------------------------- */}
       <section className={cardClass}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className={cardTitle}>Plan</h2>
-          <Link href="/dashboard/plan" className={linkButtonClass}>
+          <h2 className={`m-0 ${cardTitle}`}>Plan</h2>
+          <Link href="/dashboard/plan" className={actionClass('outline', 'md')}>
             Manage plan
           </Link>
         </div>
 
         {planError ? (
-          <div className="mt-4">
-            <p className="text-[13px] leading-[1.5] text-[var(--danger)]">
+          <div className="mt-4" role="alert">
+            <p className="m-0 text-[13px] leading-[1.5] text-[var(--danger)]">
               Could not load your plan: {planError}
             </p>
             <Button variant="outline" className="mt-3" onClick={() => void loadEntitlements()}>
@@ -184,7 +181,7 @@ export default function SettingsPage() {
         ) : planLoading || !ent ? (
           <Skeleton h={96} className="mt-4" />
         ) : (
-          <div className="mt-4">
+          <div className="mt-4 grid gap-x-8 sm:grid-cols-2">
             <DetailRow label="Plan">
               <span className="font-semibold text-[var(--ink-strong)]">{ent.plan.name}</span>
             </DetailRow>
@@ -209,10 +206,11 @@ export default function SettingsPage() {
 
       {/* Session ------------------------------------------------------------ */}
       <section className={cardClass}>
-        <h2 className={cardTitle}>Session</h2>
+        <h2 className={`m-0 ${cardTitle}`}>Session</h2>
         <p className="mt-2 max-w-2xl text-[13px] leading-[1.5] text-[var(--body)]">
           Your Rayu session lives in this browser (
-          <span className="font-mono text-[12px]">rayu_session</span> in localStorage) and
+          <code className="rounded-md border border-[var(--hairline)] bg-[var(--canvas)] px-1.5 py-0.5 font-mono text-[11.5px] text-[var(--ink)]">rayu_session</code>{' '}
+          in localStorage) and
           refreshes on its own, so the CLI, Studio, and this console keep working without
           re-entering passwords. Signing out clears it from this browser.
         </p>
@@ -226,10 +224,10 @@ export default function SettingsPage() {
 
       {/* Links -------------------------------------------------------------- */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
-        <Link href="/terms" className="text-[var(--primary-text)] hover:underline">
+        <Link href="/terms" className="inline-flex h-10 items-center rounded-lg px-0.5 text-[var(--primary-text)] hover:underline">
           Payment terms
         </Link>
-        <Link href="/docs" className="text-[var(--primary-text)] hover:underline">
+        <Link href="/docs" className="inline-flex h-10 items-center rounded-lg px-0.5 text-[var(--primary-text)] hover:underline">
           Documentation
         </Link>
       </div>

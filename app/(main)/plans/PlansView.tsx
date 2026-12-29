@@ -1,8 +1,6 @@
 'use client'
 
-import { useEffect, useState, useMemo, type ReactNode } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
-import { cn } from '@/lib/utils'
+import { useEffect, useState, useMemo, type CSSProperties, type ReactNode } from 'react'
 import { apiUrl } from '@/lib/config'
 import {
   BILLING_INTERVAL_META,
@@ -39,7 +37,9 @@ import { isModelAvailable, type ModelAvailabilityFields } from '@/lib/modelAvail
 import { activePlanCodesOf, billingApi } from '@/lib/billingApi'
 import { useRayuToken } from '@/lib/useRayuToken'
 import Glyph from '../_home/Glyph'
+import { useRelayLang } from '../components/relayLang'
 import PlanCheckoutModal from './PlanCheckoutModal'
+import { planTextKm } from './planTextKm'
 import styles from './plans.module.css'
 
 interface PricingFeature {
@@ -49,6 +49,18 @@ interface PricingFeature {
 
 /** Shown when the admin has not set a PAYG blurb. */
 const PAYG_DEFAULT_DESC = 'Top up credits any time and pay only for what you use.'
+
+const INTERVAL_SUFFIX_KM: Record<BillingInterval, string> = {
+  monthly: '/ ខែ',
+  quarterly: '/ 3 ខែ',
+  semiannual: '/ 6 ខែ',
+  yearly: '/ ឆ្នាំ',
+}
+
+function priceText(cents: number, km: boolean): string {
+  const label = formatPrice(cents)
+  return km && label === 'Free' ? 'ឥតគិតថ្លៃ' : label
+}
 
 /**
  * Hosted models each plan may use, from GET /plans/models. The availability
@@ -172,42 +184,51 @@ type Cell = boolean | string | ReactNode
 interface CompareCtx { planModels: PlanModels | null }
 interface CompareRow {
   label: string
+  labelKm: string
   /** Row label links here when set. */
   href?: string
   /** Hide the row entirely until this data is loaded (undefined = always show). */
   requires?: keyof CompareCtx
   /** Extra class on the row, for rows that need their own spacing. */
   rowClass?: string
-  cell: (p: Plan, ctx: CompareCtx) => Cell
+  cell: (p: Plan, ctx: CompareCtx, km: boolean) => Cell
 }
-const COMPARE: { group: string; rows: CompareRow[] }[] = [
+const COMPARE: { group: string; groupKm: string; rows: CompareRow[] }[] = [
   {
     group: 'Usage',
+    groupKm: 'ការប្រើប្រាស់',
     rows: [
       {
         label: 'Plan type',
-        cell: (p) => (isAddonPlan(p) ? 'Add-on (standalone or stackable)' : 'Base plan'),
+        labelKm: 'ប្រភេទកញ្ចប់តម្លៃ',
+        cell: (p, _ctx, km) => (isAddonPlan(p)
+          ? (km ? 'កញ្ចប់បន្ថែម (ដាច់ដោយឡែក ឬបញ្ចូលគ្នាបាន)' : 'Add-on (standalone or stackable)')
+          : (km ? 'កញ្ចប់មូលដ្ឋាន' : 'Base plan')),
       },
-      { label: 'Hosted credits a month', cell: (p) => creditsLabel(limitsOf(p).creditsPerPeriod) ?? false },
-      { label: 'Weekly budget', cell: (p) => creditsLabel(limitsOf(p).creditsPerWeek) ?? false },
+      { label: 'Hosted credits a month', labelKm: 'ឥណទានម៉ូដែលបង្ហោះក្នុងមួយខែ', cell: (p) => creditsLabel(limitsOf(p).creditsPerPeriod) ?? false },
+      { label: 'Weekly budget', labelKm: 'ថវិកាប្រចាំសប្តាហ៍', cell: (p) => creditsLabel(limitsOf(p).creditsPerWeek) ?? false },
       {
         label: 'Daily turns',
-        cell: (p) => {
+        labelKm: 'វេនប្រចាំថ្ងៃ',
+        cell: (p, _ctx, km) => {
           const n = limitsOf(p).maxDailyTurns
-          return n == null || n <= 0 ? 'No cap' : `${n.toLocaleString('en-US')} a day`
+          if (n == null || n <= 0) return km ? 'គ្មានដែនកំណត់' : 'No cap'
+          return km ? `${n.toLocaleString('en-US')} ក្នុងមួយថ្ងៃ` : `${n.toLocaleString('en-US')} a day`
         },
       },
-      { label: 'Top-up credits', cell: (p) => limitsOf(p).topUpEnabled === true },
+      { label: 'Top-up credits', labelKm: 'ឥណទានបន្ថែម', cell: (p) => limitsOf(p).topUpEnabled === true },
       // Absent means the plan did not turn BYOK off (see public/docs/18-subscription-plans.md):
       // only an explicit false excludes it.
-      { label: 'Your own API keys (BYOK)', cell: (p) => limitsOf(p).bringYourOwnKey !== false },
+      { label: 'Your own API keys (BYOK)', labelKm: 'កូនសោ API ផ្ទាល់ខ្លួន (BYOK)', cell: (p) => limitsOf(p).bringYourOwnKey !== false },
     ],
   },
   {
     group: 'Agent features',
+    groupKm: 'មុខងារភ្នាក់ងារ',
     rows: [
       {
         label: 'Rayu-hosted models',
+        labelKm: 'ម៉ូដែលដែល Rayu បង្ហោះ',
         // The allowed-model list (standard + public restricted models) is the source
         // of truth once loaded; falls back to restricted models or credits when the
         // catalog endpoint is unavailable.
@@ -219,6 +240,7 @@ const COMPARE: { group: string; rows: CompareRow[] }[] = [
       },
       {
         label: 'Hosted models',
+        labelKm: 'ម៉ូដែលបង្ហោះ',
         href: '/models',
         requires: 'planModels',
         rowClass: styles.modelsRow,
@@ -234,25 +256,26 @@ const COMPARE: { group: string; rows: CompareRow[] }[] = [
           )
         },
       },
-      { label: 'Swarm workers', cell: (p) => featureOn(p, 'collaborator_swarm') },
-      { label: 'Model per role', cell: (p) => featureOn(p, 'subagent_model') },
-      { label: 'Image and video generation', cell: (p) => featureOn(p, 'image_generation') && featureOn(p, 'video_generation') },
-      { label: 'Telegram bot', cell: (p) => featureOn(p, 'telegram') },
-      { label: 'Multiple keys with failover', cell: (p) => featureOn(p, 'multi_api_keys') },
+      { label: 'Swarm workers', labelKm: 'កម្មករ Swarm', cell: (p) => featureOn(p, 'collaborator_swarm') },
+      { label: 'Model per role', labelKm: 'ម៉ូដែលតាមតួនាទី', cell: (p) => featureOn(p, 'subagent_model') },
+      { label: 'Image and video generation', labelKm: 'ការបង្កើតរូបភាព និងវីដេអូ', cell: (p) => featureOn(p, 'image_generation') && featureOn(p, 'video_generation') },
+      { label: 'Telegram bot', labelKm: 'បុត Telegram', cell: (p) => featureOn(p, 'telegram') },
+      { label: 'Multiple keys with failover', labelKm: 'កូនសោច្រើនជាមួយការប្តូរបម្រុង', cell: (p) => featureOn(p, 'multi_api_keys') },
     ],
   },
   {
     group: 'Developer',
+    groupKm: 'អ្នកអភិវឌ្ឍន៍',
     rows: [
-      { label: 'API access (OpenAI- and Anthropic-compatible)', cell: (p) => featureOn(p, 'api_access') },
-      { label: 'OCR and audio endpoints', cell: (p) => featureOn(p, 'ocr_access') && featureOn(p, 'audio_access') },
+      { label: 'API access (OpenAI- and Anthropic-compatible)', labelKm: 'ការចូលប្រើ API (ត្រូវគ្នានឹង OpenAI និង Anthropic)', cell: (p) => featureOn(p, 'api_access') },
+      { label: 'OCR and audio endpoints', labelKm: 'ចំណុចបញ្ចប់ OCR និងសំឡេង', cell: (p) => featureOn(p, 'ocr_access') && featureOn(p, 'audio_access') },
     ],
   },
 ]
 
-function CompareCell({ value }: { value: Cell | undefined }) {
-  if (value === true) return <><Glyph kind="check" size={13} className={styles.yes} /><span className="sr-only">Included</span></>
-  if (value === false || value === undefined) return <><span className={styles.no} aria-hidden="true">—</span><span className="sr-only">Not included</span></>
+function CompareCell({ value, km }: { value: Cell | undefined; km: boolean }) {
+  if (value === true) return <><Glyph kind="check" size={13} className={styles.yes} /><span className="sr-only">{km ? 'រួមបញ្ចូល' : 'Included'}</span></>
+  if (value === false || value === undefined) return <><span className={styles.no} aria-hidden="true">—</span><span className="sr-only">{km ? 'មិនរួមបញ្ចូល' : 'Not included'}</span></>
   // A rendered node (e.g. the model list) carries its own markup.
   if (typeof value !== 'string') return <>{value}</>
   return <span>{value}</span>
@@ -269,19 +292,20 @@ function CompareTable({
   planModels: PlanModels | null
   billingInterval: BillingInterval
 }) {
+  const [uiLang] = useRelayLang()
+  const km = uiLang === 'km'
   const ctx: CompareCtx = { planModels }
   const hasAddons = plans.some(isAddonPlan)
   return (
     <section className={styles.group} aria-labelledby="compare-heading">
-      <div className="sec-head rv">
-        <span className="label"><Glyph kind="dots" />Compare</span>
-        <h2 id="compare-heading" className="d-lg">Every plan, <em className="s">side</em> by side.</h2>
+      <div className={`${styles.sectionHead} ${styles.compareHead}`}>
+        <h2 id="compare-heading" className="d-lg">{km ? 'គ្រប់កញ្ចប់តម្លៃ នៅជាប់គ្នា។' : 'Every plan, side by side.'}</h2>
       </div>
-      <div className={`${styles.compareWrap} rv`}>
+      <div className={styles.compareWrap}>
         <table className={styles.compare}>
           <thead>
             <tr>
-              <th scope="col" className={styles.rowHead}><span className="sr-only">Feature</span></th>
+              <th scope="col" className={styles.rowHead}><span className="sr-only">{km ? 'មុខងារ' : 'Feature'}</span></th>
               {plans.map((p) => {
                 const { option } = resolvePlanBillingOption(p, billingInterval)
                 const colCents =
@@ -294,9 +318,9 @@ function CompareTable({
                   <th key={p.code} scope="col" className={p.code === featuredCode ? styles.featCol : undefined}>
                     <span className={styles.colName}>
                       {p.name}
-                      {isAddonPlan(p) ? ' (Add-on)' : ''}
+                      {isAddonPlan(p) ? (km ? ' (កញ្ចប់បន្ថែម)' : ' (Add-on)') : ''}
                     </span>
-                    <span className={styles.colPrice}>{colCents === 0 ? '$0' : `${formatPrice(colCents)}/mo`}</span>
+                    <span className={styles.colPrice}>{colCents === 0 ? '$0' : `${formatPrice(colCents)}${km ? '/ខែ' : '/mo'}`}</span>
                   </th>
                 )
               })}
@@ -312,15 +336,15 @@ function CompareTable({
             )
             return (
               <tbody key={g.group}>
-                <tr className={styles.groupRow}><th scope="rowgroup" colSpan={plans.length + 1}>{g.group}</th></tr>
+                <tr className={styles.groupRow}><th scope="rowgroup" colSpan={plans.length + 1}>{km ? g.groupKm : g.group}</th></tr>
                 {rows.map((r) => (
                   <tr key={r.label} className={r.rowClass}>
                     <th scope="row" className={styles.rowHead}>
-                      {r.href ? <a href={r.href}>{r.label}</a> : r.label}
+                      {r.href ? <a href={r.href}>{km ? r.labelKm : r.label}</a> : (km ? r.labelKm : r.label)}
                     </th>
                     {plans.map((p) => (
                       <td key={p.code} className={p.code === featuredCode ? styles.featCol : undefined}>
-                        <CompareCell value={r.cell(p, ctx)} />
+                        <CompareCell value={r.cell(p, ctx, km)} km={km} />
                       </td>
                     ))}
                   </tr>
@@ -331,25 +355,17 @@ function CompareTable({
         </table>
       </div>
       <p className={styles.compareNote}>
-        Live from the current plan catalog; changes apply as soon as they are published. Paid plans also pace spending
-        with a 5-hour window. <a href="/docs/19-credits-and-limits">How limits work</a>
+        {km
+          ? 'ផ្ទាល់ពីកាតាឡុកកញ្ចប់តម្លៃបច្ចុប្បន្ន។ ការផ្លាស់ប្តូរមានប្រសិទ្ធភាពភ្លាមៗនៅពេលបានបោះពុម្ព។ កញ្ចប់បង់ប្រាក់ក៏គ្រប់គ្រងការចំណាយជាមួយបង្អួច 5 ម៉ោងផងដែរ។ '
+          : 'Live from the current plan catalog; changes apply as soon as they are published. Paid plans also pace spending with a 5-hour window. '}
+        <a href="/docs/19-credits-and-limits">{km ? 'របៀបដែលដែនកំណត់ដំណើរការ' : 'How limits work'}</a>
       </p>
     </section>
   )
 }
 
-/** The card the page features (inverted surface, green button). Matches home. */
+/** The card the page features (graphite surface, accent CTA). Matches home. */
 const FEATURED_CODE = 'pro'
-
-/**
- * Card entrance: rise, fade and settle. Shared by every card and the
- * Enterprise row so the whole section arrives as one stagger, left to right.
- * Framer's `initial={false}` (reduced motion) skips it entirely.
- */
-const ENTER = {
-  hidden: { opacity: 0, y: 26, scale: 0.98 },
-  show: { opacity: 1, y: 0, scale: 1 },
-}
 
 function safeCtaUrl(url: string | null | undefined): string | null {
   if (!url) return null
@@ -359,35 +375,36 @@ function safeCtaUrl(url: string | null | undefined): string | null {
 }
 
 /** CTA state shared by the grid cards and the Enterprise/contact-sales row. */
-function planCta(plan: Plan, activePlanCodes?: ReadonlySet<string> | null) {
+function planCta(plan: Plan, activePlanCodes?: ReadonlySet<string> | null, km = false) {
   const tier = planTier(plan)
   const isFree = tier === 0 && !isAddonPlan(plan)
   const isSalesLed = isContactSalesPlan(plan)
   const isAvailable = plan.availability === 'active'
   const isCurrent = Boolean(activePlanCodes?.has(plan.code))
   const customUrl = safeCtaUrl(plan.ctaUrl)
-  const customLabel = plan.ctaLabel?.trim() || null
+  const rawCustomLabel = plan.ctaLabel?.trim() || null
+  const customLabel = rawCustomLabel ? (km ? planTextKm(rawCustomLabel) : rawCustomLabel) : null
 
-  let ctaLabel = customLabel ?? 'Coming soon'
+  let ctaLabel = customLabel ?? (km ? 'នឹងមកដល់ឆាប់ៗ' : 'Coming soon')
   let ctaHref: string | null = null
   let openCheckout = false
   if (isSalesLed) {
-    ctaLabel = customLabel ?? 'Contact sales'
+    ctaLabel = customLabel ?? (km ? 'ទាក់ទងផ្នែកលក់' : 'Contact sales')
     ctaHref = customUrl ?? 'mailto:sales@rayu.dev?subject=Enterprise%20Plan%20Inquiry'
   } else if (isAvailable) {
     if (isFree) {
-      ctaLabel = customLabel ?? 'Get started free'
+      ctaLabel = customLabel ?? (km ? 'ចាប់ផ្តើមដោយឥតគិតថ្លៃ' : 'Get started free')
       ctaHref = customUrl ?? '/dashboard'
     } else if (customUrl) {
-      ctaLabel = customLabel ?? 'Get started'
+      ctaLabel = customLabel ?? (km ? 'ចាប់ផ្តើម' : 'Get started')
       ctaHref = customUrl
     } else {
-      ctaLabel = customLabel ?? (isAddonPlan(plan) ? 'Get add-on' : 'Get started')
+      ctaLabel = customLabel ?? (isAddonPlan(plan) ? (km ? 'ទិញកញ្ចប់បន្ថែម' : 'Get add-on') : (km ? 'ចាប់ផ្តើម' : 'Get started'))
       openCheckout = true
     }
   }
 
-  if (isCurrent && openCheckout) ctaLabel = 'Renew early'
+  if (isCurrent && openCheckout) ctaLabel = km ? 'បន្តមុនកាលកំណត់' : 'Renew early'
 
   return { ctaLabel, ctaHref, openCheckout, isCurrent }
 }
@@ -398,59 +415,41 @@ function planCta(plan: Plan, activePlanCodes?: ReadonlySet<string> | null) {
  * with a blank/absent text) so they neither render a stray marker nor
  * suppress the fallback.
  */
-function planCopy(plan: Plan) {
+function planCopy(plan: Plan, km = false) {
   const apiFeatures = planBenefits(plan)
-  const features = apiFeatures.length
+  let features = apiFeatures.length
     ? apiFeatures
     : isAddonPlan(plan)
       ? defaultAddonFeatures(plan)
       : (PLAN_FEATURES[plan.code] ?? [])
-  const desc = plan.description?.trim()
+  let desc = plan.description?.trim()
     ? plan.description
     : isAddonPlan(plan)
       ? DEFAULT_ADDON_PLAN_DESCRIPTION
       : (PLAN_DESCRIPTIONS[plan.code] ?? '')
+  if (km) {
+    features = features.map((feature) => ({ ...feature, text: planTextKm(feature.text) }))
+    desc = planTextKm(desc)
+  }
   return { features, desc }
 }
 
-/**
- * Key inclusions shown on the card (the full list lives in the comparison
- * table below). Styled after the reference card: a rule, a small "Included"
- * label, then one circular check chip per line.
- */
-function IncludedList({
-  features,
-  featured,
-}: {
-  features: PricingFeature[]
-  featured?: boolean
-}) {
+/** Key inclusions shown on the card (the full list lives in the comparison table). */
+function IncludedList({ features }: { features: PricingFeature[] }) {
+  const [uiLang] = useRelayLang()
+  const km = uiLang === 'km'
   const items = features.filter((f) => f.included).slice(0, 3)
   if (!items.length) return null
   return (
-    <div className="mt-5 border-t border-[var(--hairline)] pt-4">
-      <h4
-        className={cn(
-          'mb-3 font-mono text-[10.5px] font-medium uppercase tracking-[0.09em]',
-          featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
-        )}
-      >
-        Included
-      </h4>
-      <ul className="space-y-2.5">
+    <div className={styles.included}>
+      <h4 className={styles.includedHead}>{km ? 'រួមមាន' : 'Included'}</h4>
+      <ul className={styles.includedList}>
         {items.map((f, i) => (
-          <li key={i} className="flex items-start gap-2.5 text-sm leading-snug">
-            <span
-              className={cn(
-                'mt-px inline-flex h-5 w-5 flex-none items-center justify-center rounded-full border',
-                featured
-                  ? 'border-[var(--hairline)] text-[var(--invert-check)]'
-                  : 'border-[var(--hairline-strong)] text-[var(--primary-text)]',
-              )}
-            >
-              <Glyph kind="check" size={11} />
+          <li key={i}>
+            <span className={styles.checkChip} aria-hidden="true">
+              <Glyph kind="check" size={10} />
             </span>
-            <span className={featured ? 'text-[var(--invert-fg)]' : 'text-[var(--body)]'}>{f.text}</span>
+            <span>{f.text}</span>
           </li>
         ))}
       </ul>
@@ -458,7 +457,7 @@ function IncludedList({
   )
 }
 
-/** Full-width card button: light on the featured card, ink on the rest. */
+/** Full-width card button: the accent action on the featured card, ink on the rest. */
 function PlanCta({
   plan,
   featured,
@@ -470,18 +469,10 @@ function PlanCta({
   onCheckout?: (plan: Plan) => void
   activePlanCodes?: ReadonlySet<string> | null
 }) {
-  const { ctaLabel, ctaHref, openCheckout } = planCta(plan, activePlanCodes)
-  // `!` because site.css's `.rs a` / `.rs button` resets outrank plain utilities.
-  const cls = cn(
-    'inline-flex min-h-[46px] w-full items-center justify-center rounded-xl px-4 py-3',
-    '!text-base !font-semibold',
-    'transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-px',
-    'hover:shadow-[0_16px_30px_-14px_rgba(var(--sh),.65)] active:translate-y-0 active:scale-[.99]',
-    'disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-none',
-    featured
-      ? '!bg-[var(--invert-fg)] !text-[var(--invert-bg)] shadow-lg'
-      : '!bg-[var(--ink)] !text-[var(--canvas)] shadow-lg',
-  )
+  const [uiLang] = useRelayLang()
+  const km = uiLang === 'km'
+  const { ctaLabel, ctaHref, openCheckout } = planCta(plan, activePlanCodes, km)
+  const cls = `${styles.cta} ${featured ? styles.ctaPrimary : openCheckout || ctaHref ? styles.ctaInk : styles.ctaGhost}`
   if (openCheckout && onCheckout) {
     return <button type="button" onClick={() => onCheckout(plan)} className={cls}>{ctaLabel}</button>
   }
@@ -494,26 +485,22 @@ function PlanCta({
  *
  * A team tier only changes three things: the period reads "/ team / month",
  * its CTA opens team checkout instead of the personal modal, and the credits
- * line says the pool is shared. Everything else (shape, entrance, inherited
- * line, included list) is the same component, so the ladder cannot drift apart
+ * line says the pool is shared. Everything else (shape, inherited line,
+ * included list) is the same component, so the ladder cannot drift apart
  * into two visual languages again.
  */
 function PricingCard({
   plan,
   featured,
-  index = 0,
   billingInterval = 'monthly',
   onCheckout,
   activePlanCodes,
   token,
   previous,
   team,
-  wideCard = false,
 }: {
   plan: Plan
   featured?: boolean
-  /** Position in the grid, used to stagger the entrance. */
-  index?: number
   /** Active billing cycle selected on the pricing page. */
   billingInterval?: BillingInterval
   /** Paid plans open the checkout modal in place instead of redirecting to /billing. */
@@ -530,10 +517,9 @@ function PricingCard({
    * checkout instead of the create form.
    */
   team?: { slug: string; role: 'admin' | 'member' } | null
-  /** Roomier card width for smaller grids (e.g. Add-ons / Teams with 1–3 cards). */
-  wideCard?: boolean
 }) {
-  const reduce = useReducedMotion()
+  const [uiLang] = useRelayLang()
+  const km = uiLang === 'km'
   const isAddon = isAddonPlan(plan)
   const isFree = planTier(plan) === 0 && !isAddon
   const isSalesLed = isContactSalesPlan(plan)
@@ -556,274 +542,135 @@ function PricingCard({
     isTeam || isSalesLed || activeInterval !== 'monthly'
       ? null
       : planPromo(plan, activeInterval)
-  const { isCurrent } = planCta(plan, activePlanCodes)
-  const { features, desc } = planCopy(plan)
+  const { isCurrent } = planCta(plan, activePlanCodes, km)
+  const { features, desc } = planCopy(plan, km)
   const credits = creditsLabel(limitsOf(plan).creditsPerPeriod)
   const priceLabel = isSalesLed
-    ? 'Custom'
-    : formatPrice(promo ? promo.priceCents : effectiveMonthlyCents)
+    ? (km ? 'តាមតម្រូវការ' : 'Custom')
+    : priceText(promo ? promo.priceCents : effectiveMonthlyCents, km)
   const period = isSalesLed
     ? null
     : isTeam
-      ? '/ team / month'
+      ? (km ? '/ ក្រុម / ខែ' : '/ team / month')
       : isFree
-        ? 'forever'
-        : '/ month'
-  const topBadge = plan.badgeText?.trim() || (featured ? 'Most popular' : null)
+        ? (km ? 'ជារៀងរហូត' : 'forever')
+        : (km ? '/ ខែ' : '/ month')
+  const rawBadge = plan.badgeText?.trim() || (featured ? 'Most popular' : null)
+  const topBadge = rawBadge ? (km ? planTextKm(rawBadge) : rawBadge) : null
 
   return (
-    <motion.div
-      className={cn(
-        'relative w-full sm:w-[calc(50%-0.5rem)] lg:w-[calc(33.333%-0.667rem)]',
-        wideCard ? 'xl:max-w-[340px]' : 'xl:w-[calc(20%-0.8rem)]',
+    <article className={`${styles.card}${featured ? ` ${styles.cardFeatured}` : ''}`}>
+      {topBadge && <span className={styles.topBadge}>{topBadge}</span>}
+
+      <div className={styles.priceRow}>
+        <span className={styles.price}>{priceLabel}</span>
+        {period && <span className={styles.period}>{period}</span>}
+      </div>
+
+      {!isSalesLed && !isFree && activeInterval !== 'monthly' && (
+        <div className={styles.smallRows}>
+          <span>
+            {km
+              ? `គិតថ្លៃ ${priceText(billingOption.priceCents, true)} ${INTERVAL_SUFFIX_KM[activeInterval]}`
+              : `Billed ${formatPrice(billingOption.priceCents)} ${intervalMeta.suffix}`}
+          </span>
+          {multiMonthSavings > 0 && (
+            <span className={styles.savePill}>{km ? `សន្សំបាន ${multiMonthSavings}%` : `Save ${multiMonthSavings}%`}</span>
+          )}
+        </div>
       )}
-      variants={ENTER}
-      initial={reduce ? false : 'hidden'}
-      whileInView="show"
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.55, ease: 'easeOut', delay: reduce ? 0 : index * 0.07 }}
-    >
-      <article
-        className={cn(
-          'relative flex h-full flex-col rounded-2xl p-6',
-          'transition-[transform,box-shadow,border-color] duration-300 ease-out',
-          featured
-            ? cn('z-10 bg-[var(--invert-bg)] text-[var(--invert-fg)] ring-2 ring-[var(--ink)] shadow-2xl lg:scale-[1.04] lg:hover:scale-[1.055]', styles.glowCard)
-            : 'border border-[var(--hairline)] bg-[var(--card)] text-[var(--ink)] hover:-translate-y-1 hover:border-[var(--hairline-strong)] hover:shadow-[0_22px_44px_-26px_rgba(var(--sh),.55)]',
-        )}
-      >
-        {topBadge && (
-          <motion.span
-            className={cn(
-              'absolute -top-3 left-6 rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em]',
-              featured
-                ? 'bg-[var(--invert-fg)] text-[var(--invert-bg)]'
-                : 'bg-[var(--ink)] text-[var(--canvas)]',
-            )}
-            initial={reduce ? false : { opacity: 0, scale: 0.8 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ type: 'spring', stiffness: 380, damping: 24, delay: reduce ? 0 : index * 0.07 + 0.35 }}
-          >
-            {topBadge}
-          </motion.span>
-        )}
 
-        <div className="flex items-baseline gap-1">
-          <span className="text-4xl font-semibold tracking-[-0.03em] xl:text-[2rem]">{priceLabel}</span>
-          {period && (
-            <span
-              className={cn(
-                'ml-1 whitespace-nowrap text-sm',
-                featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
-              )}
-            >
-              {period}
-            </span>
-          )}
+      {!isSalesLed && !isFree && fallbackToMonthly && (
+        <div className={styles.monoNote}>{km ? 'គិតថ្លៃប្រចាំខែប៉ុណ្ណោះ' : 'Monthly billing only'}</div>
+      )}
+
+      {promo && (
+        <div className={styles.smallRows}>
+          <s className={styles.was}>
+            <span className="sr-only">{km ? 'តម្លៃដើម ' : 'Was '}</span>
+            {formatPrice(promo.anchorCents)}
+          </s>
+          <span className={styles.savePill}>{km ? `សន្សំបាន ${promo.percent}%` : `Save ${promo.percent}%`}</span>
         </div>
+      )}
 
-        {!isSalesLed && !isFree && activeInterval !== 'monthly' && (
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-            <span className={featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]'}>
-              Billed {formatPrice(billingOption.priceCents)} {intervalMeta.suffix}
-            </span>
-            {multiMonthSavings > 0 && (
-              <span
-                className={cn(
-                  'rounded-full px-2 py-0.5 font-semibold',
-                  featured
-                    ? 'bg-[var(--primary)] text-[var(--on-primary-button)]'
-                    : 'bg-[var(--primary-tint)] text-[var(--primary-text)]',
-                )}
-              >
-                Save {multiMonthSavings}%
-              </span>
-            )}
-          </div>
+      <div className={styles.nameRow}>
+        <h3 className={styles.planName}>{plan.name}</h3>
+        {isAddon && <span className={styles.planTag}>{km ? 'កញ្ចប់បន្ថែម' : 'Add-on'}</span>}
+        {isCustom && <span className={styles.planTag}>{km ? 'កញ្ចប់តាមតម្រូវការ' : 'Custom plan'}</span>}
+        {isCurrent && (
+          <span className={styles.planTagSoft}>
+            {isAddon ? (km ? 'កញ្ចប់បន្ថែមសកម្ម' : 'Active add-on') : (km ? 'កញ្ចប់បច្ចុប្បន្ន' : 'Current plan')}
+          </span>
         )}
-
-        {!isSalesLed && !isFree && fallbackToMonthly && (
-          <div
-            className={cn(
-              'mt-1.5 text-[11px] font-mono',
-              featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
-            )}
-          >
-            Monthly billing only
-          </div>
+        {plan.availability !== 'active' && !isCurrent && (
+          <span className={styles.planTagSoft}>{km ? 'នឹងមកដល់ឆាប់ៗ' : 'Coming soon'}</span>
         )}
+      </div>
 
-        {promo && (
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-            <s className={featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]'}>
-              <span className="sr-only">Was </span>
-              {formatPrice(promo.anchorCents)}
-            </s>
-            <span
-              className={cn(
-                'rounded-full px-2 py-0.5 font-semibold',
-                featured
-                  ? 'bg-[var(--primary)] text-[var(--on-primary-button)]'
-                  : 'bg-[var(--primary-tint)] text-[var(--primary-text)]',
-              )}
-            >
-              Save {promo.percent}%
-            </span>
-          </div>
-        )}
+      <p className={styles.desc}>{desc}</p>
 
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          <h3 className="text-2xl font-semibold tracking-[-0.02em]">{plan.name}</h3>
-          {isAddon && (
-            <span
-              className={cn(
-                'rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.07em]',
-                featured
-                  ? 'bg-[var(--primary)] text-[var(--on-primary-button)]'
-                  : 'bg-[var(--primary-tint)] text-[var(--primary-text)]',
-              )}
-            >
-              Add-on
-            </span>
-          )}
-          {isCustom && (
-            <span
-              className={cn(
-                'rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.07em]',
-                featured
-                  ? 'bg-[var(--primary)] text-[var(--on-primary-button)]'
-                  : 'bg-[var(--primary-tint)] text-[var(--primary-text)]',
-              )}
-            >
-              Custom plan
-            </span>
-          )}
-          {isCurrent && (
-            <span
-              className={cn(
-                'rounded-full px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.07em]',
-                featured
-                  ? 'bg-[var(--invert-fg)] text-[var(--invert-bg)]'
-                  : 'bg-[var(--strong)] text-[var(--ink)]',
-              )}
-            >
-              {isAddon ? 'Active add-on' : 'Current plan'}
-            </span>
-          )}
-          {plan.availability !== 'active' && !isCurrent && (
-            <span className="rounded-full bg-[var(--strong)] px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--ink)]">
-              Coming soon
-            </span>
-          )}
-        </div>
-
-        <p
-          className={cn(
-            'mt-1.5 text-sm leading-relaxed',
-            featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
-          )}
-        >
-          {desc}
+      {isTeam && credits && (
+        <p className={styles.creditLine}>
+          {km ? `ឥណទានចែករំលែក ${credits} / 30 ថ្ងៃ` : `${credits} shared credits / 30 days`}
         </p>
+      )}
 
-        {isTeam && credits && (
-          <p
-            className={cn(
-              'mt-1 font-mono text-xs',
-              featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
-            )}
-          >
-            {credits} shared credits / 30 days
-          </p>
-        )}
+      {isAddon && credits && (
+        <p className={styles.creditLine}>
+          {km ? `ឥណទានដាច់ដោយឡែក ${credits} / 30 ថ្ងៃ` : `${credits} dedicated credits / 30 days`}
+        </p>
+      )}
 
-        {isAddon && credits && (
-          <p
-            className={cn(
-              'mt-1 font-mono text-xs',
-              featured ? 'text-[var(--invert-muted)]' : 'text-[var(--muted)]',
-            )}
-          >
-            {credits} dedicated credits / 30 days
-          </p>
-        )}
-
-        {restrictedModels.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {restrictedModels.map((rm) => (
-              <span
-                key={rm.id}
-                className={cn(
-                  'rounded-full border px-2 py-0.5 font-mono text-[10.5px]',
-                  featured
-                    ? 'border-[var(--hairline)] text-[var(--invert-fg)]'
-                    : 'border-[var(--hairline-strong)] bg-[var(--canvas-soft)] text-[var(--ink)]',
-                )}
-              >
-                {rm.name}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/* Inheritance, stated the way the ladder works: this tier builds on the
-            one immediately below it (only when inheritLowerTier is enabled). */}
-        {previous && (
-          <p
-            className={cn(
-              'mt-4 text-sm leading-snug',
-              featured ? 'text-[var(--invert-muted)]' : 'text-[var(--body)]',
-            )}
-          >
-            Everything in{' '}
-            <strong className={featured ? 'text-[var(--invert-fg)]' : 'text-[var(--ink)]'}>
-              {previous.name}
-            </strong>
-            , plus…
-          </p>
-        )}
-
-        <IncludedList features={features} featured={featured} />
-
-        <div className="mt-auto pt-6">
-          {isTeam && !isSalesLed && plan.availability === 'active' && !safeCtaUrl(plan.ctaUrl) ? (
-            <a
-              href={teamPlanCtaHref(plan.code, {
-                signedIn: Boolean(token),
-                teamSlug: team?.slug,
-                interval: activeInterval,
-              })}
-              className={cn(
-                'inline-flex min-h-[46px] w-full items-center justify-center rounded-xl px-4 py-3',
-                '!text-base !font-semibold',
-                'transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-px',
-                'hover:shadow-[0_16px_30px_-14px_rgba(var(--sh),.65)] active:translate-y-0 active:scale-[.99]',
-                featured
-                  ? '!bg-[var(--invert-fg)] !text-[var(--invert-bg)] shadow-lg'
-                  : '!bg-[var(--ink)] !text-[var(--canvas)] shadow-lg',
-              )}
-            >
-              {plan.ctaLabel?.trim() ||
-                (!token
-                  ? 'Get started'
-                  : team
-                    ? team.role === 'admin'
-                      ? 'Buy for your team'
-                      : 'View your team'
-                    : 'Create a team')}
-            </a>
-          ) : (
-            <PlanCta
-              plan={plan}
-              featured={featured}
-              onCheckout={onCheckout}
-              activePlanCodes={activePlanCodes}
-            />
-          )}
+      {restrictedModels.length > 0 && (
+        <div className={styles.modelChips}>
+          {restrictedModels.map((rm) => (
+            <span key={rm.id} className={styles.modelChip}>{rm.name}</span>
+          ))}
         </div>
-      </article>
-    </motion.div>
+      )}
+
+      {/* Inheritance, stated the way the ladder works: this tier builds on the
+          one immediately below it (only when inheritLowerTier is enabled). */}
+      {previous && (
+        <p className={styles.inherit}>
+          {km
+            ? <>អ្វីៗទាំងអស់ក្នុង <strong>{previous.name}</strong> បូករួម…</>
+            : <>Everything in <strong>{previous.name}</strong>, plus…</>}
+        </p>
+      )}
+
+      <IncludedList features={features} />
+
+      <div className={styles.cardFoot}>
+        {isTeam && !isSalesLed && plan.availability === 'active' && !safeCtaUrl(plan.ctaUrl) ? (
+          <a
+            href={teamPlanCtaHref(plan.code, {
+              signedIn: Boolean(token),
+              teamSlug: team?.slug,
+              interval: activeInterval,
+            })}
+            className={`${styles.cta} ${featured ? styles.ctaPrimary : styles.ctaInk}`}
+          >
+            {(plan.ctaLabel?.trim() ? (km ? planTextKm(plan.ctaLabel.trim()) : plan.ctaLabel.trim()) : '') ||
+              (!token
+                ? (km ? 'ចាប់ផ្តើម' : 'Get started')
+                : team
+                  ? team.role === 'admin'
+                    ? (km ? 'ទិញសម្រាប់ក្រុមរបស់អ្នក' : 'Buy for your team')
+                    : (km ? 'មើលក្រុមរបស់អ្នក' : 'View your team')
+                  : (km ? 'បង្កើតក្រុមមួយ' : 'Create a team'))}
+          </a>
+        ) : (
+          <PlanCta
+            plan={plan}
+            featured={featured}
+            onCheckout={onCheckout}
+            activePlanCodes={activePlanCodes}
+          />
+        )}
+      </div>
+    </article>
   )
 }
 
@@ -834,46 +681,34 @@ function EnterpriseRow({
   plan: Plan
   activePlanCodes?: ReadonlySet<string> | null
 }) {
-  const reduce = useReducedMotion()
-  const { features, desc } = planCopy(plan)
-  const { isCurrent } = planCta(plan, activePlanCodes)
+  const [uiLang] = useRelayLang()
+  const km = uiLang === 'km'
+  const { features, desc } = planCopy(plan, km)
+  const { isCurrent } = planCta(plan, activePlanCodes, km)
   return (
-    <motion.div
-      className="mt-4 [display:grid] gap-6 rounded-2xl border border-[var(--hairline)] bg-[var(--card)] p-6 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1.6fr)_auto] md:items-center"
-      variants={ENTER}
-      initial={reduce ? false : 'hidden'}
-      whileInView="show"
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: 0.55, ease: 'easeOut', delay: reduce ? 0 : 0.1 }}
-    >
+    <div className={styles.enterprise}>
       <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-xl font-semibold tracking-[-0.02em]">{plan.name}</h3>
-          {isCurrent && (
-            <span className="rounded-full bg-[var(--strong)] px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--ink)]">
-              Current plan
-            </span>
-          )}
+        <div className={styles.enterpriseHead}>
+          <h3>{plan.name}</h3>
+          {isCurrent && <span className={styles.planTagSoft}>{km ? 'កញ្ចប់បច្ចុប្បន្ន' : 'Current plan'}</span>}
           {plan.availability !== 'active' && !isCurrent && (
-            <span className="rounded-full bg-[var(--strong)] px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-[var(--ink)]">
-              Coming soon
-            </span>
+            <span className={styles.planTagSoft}>{km ? 'នឹងមកដល់ឆាប់ៗ' : 'Coming soon'}</span>
           )}
         </div>
-        <p className="mt-2 text-sm leading-relaxed text-[var(--body)]">{desc}</p>
+        <p className={styles.enterpriseDesc}>{desc}</p>
       </div>
-      <ul className="flex flex-wrap gap-x-6 gap-y-2.5 text-sm text-[var(--body)]">
-        {features.filter(f => f.included).map((f, i) => (
-          <li key={i} className="flex items-center gap-2">
-            <Glyph kind="check" size={11} className="text-[var(--primary-text)]" />
+      <ul className={styles.enterpriseList}>
+        {features.filter((f) => f.included).map((f, i) => (
+          <li key={i}>
+            <Glyph kind="check" size={11} />
             {f.text}
           </li>
         ))}
       </ul>
-      <div className="md:w-44 md:justify-self-end">
+      <div className={styles.enterpriseCta}>
         <PlanCta plan={plan} activePlanCodes={activePlanCodes} />
       </div>
-    </motion.div>
+    </div>
   )
 }
 
@@ -933,6 +768,8 @@ async function fetchPlanModels(): Promise<PlanModels | null> {
 /** `initialPlans` is what the server has already put into the page. */
 export default function PlansView({ initialPlans }: { initialPlans: Plan[] | null }) {
   const { token } = useRayuToken()
+  const [uiLang] = useRelayLang()
+  const km = uiLang === 'km'
   const [plans, setPlans] = useState<Plan[]>(initialPlans ?? [])
   // Fallback TEAM tiers from `GET /plans/team`, used only when `GET /plans`
   // does not carry them (an older backend). Empty is a normal state.
@@ -1165,28 +1002,32 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
     return available.includes(billingInterval) ? billingInterval : available[0]
   }, [privatePlans, billingInterval])
 
+  const activeCardCount =
+    effectiveTab === 'teams' ? teamTiers.length : effectiveTab === 'addons' ? addonPlans.length : gridPlans.length
+  const activeCols = Math.min(Math.max(activeCardCount, 1), effectiveTab === 'personal' ? 5 : 3)
+  const showRail =
+    addonPlans.length > 0 || teamTiers.length > 0 || enabledIntervalsForPlans(activeTabPlans).length > 1
+
   const header = (
-    <header className={`${styles.head} rv`}>
-      <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
-        <div className="max-w-[640px]">
-          <span className="label"><Glyph />Pricing</span>
-          <h1 className="d-lg mt-4">Hosted credits, <em className="s">or</em> your own keys.</h1>
-          <p className="lead mt-4">
-            Plan credits pay for Rayu-hosted models and renew every 30 days. Your own
-            API keys work on every plan, including Free, and use no Rayu credits.
-          </p>
-        </div>
-        {maxHeadlineDiscount > 0 && (
-          <div className="flex shrink-0 items-center gap-3 self-start rounded-full border border-[var(--hairline)] bg-[var(--card)] py-1.5 pl-1.5 pr-4">
-            <span className="rounded-full bg-[var(--primary)] px-3 py-1 text-xs font-semibold text-[var(--on-primary)]">
-              Limited time
-            </span>
-            <span className="text-sm text-[var(--body)]">
-              Up to <strong className="font-semibold text-[var(--ink)]">{maxHeadlineDiscount}% off</strong> paid plans
-            </span>
-          </div>
-        )}
+    <header className={styles.headTop}>
+      <div className={styles.headCopy}>
+        <h1 className="d-lg">{km ? 'ឥណទានម៉ូដែលបង្ហោះ ឬកូនសោផ្ទាល់ខ្លួនរបស់អ្នក។' : 'Hosted credits, or your own keys.'}</h1>
+        <p className="lead">
+          {km
+            ? 'ឥណទានកញ្ចប់តម្លៃបង់សម្រាប់ម៉ូដែលដែល Rayu បង្ហោះ ហើយបន្តរៀងរាល់ 30 ថ្ងៃ។ កូនសោ API ផ្ទាល់ខ្លួនរបស់អ្នកដំណើរការលើគ្រប់កញ្ចប់តម្លៃ រួមទាំងកញ្ចប់ឥតគិតថ្លៃ ហើយមិនប្រើឥណទាន Rayu ទេ។'
+            : 'Plan credits pay for Rayu-hosted models and renew every 30 days. Your own API keys work on every plan, including Free, and use no Rayu credits.'}
+        </p>
       </div>
+      {maxHeadlineDiscount > 0 && (
+        <div className={styles.promoPill}>
+          <span className={styles.promoBadge}>{km ? 'មានកំណត់ពេល' : 'Limited time'}</span>
+          <span className={styles.promoText}>
+            {km
+              ? <>បញ្ចុះតម្លៃរហូតដល់ <strong>{maxHeadlineDiscount}%</strong> លើកញ្ចប់តម្លៃបង់ប្រាក់</>
+              : <>Up to <strong>{maxHeadlineDiscount}% off</strong> paid plans</>}
+          </span>
+        </div>
+      )}
     </header>
   )
 
@@ -1194,7 +1035,7 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
     return (
       <main className={`c ${styles.page}`}>
         {header}
-        <p className={`small ${styles.loading}`} role="status">Loading plans…</p>
+        <p className={styles.loading} role="status">{km ? 'កំពុងផ្ទុកកញ្ចប់តម្លៃ…' : 'Loading plans…'}</p>
       </main>
     )
   }
@@ -1204,9 +1045,9 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
       <main className={`c ${styles.page}`}>
         {header}
         <div className={styles.state} role="alert">
-          <h2 className="d-sm">Pricing could not load</h2>
-          <p>Live plan information is unavailable right now. Please try again shortly.</p>
-          <button type="button" onClick={() => setRetry(c => c + 1)} className="hbtn hbtn-white">Retry</button>
+          <h2>{km ? 'មិនអាចផ្ទុកតម្លៃបានទេ' : 'Pricing could not load'}</h2>
+          <p>{km ? 'ព័ត៌មានកញ្ចប់តម្លៃផ្ទាល់មិនអាចប្រើបាននៅពេលនេះទេ។ សូមព្យាយាមម្តងទៀតក្នុងពេលឆាប់ៗ។' : 'Live plan information is unavailable right now. Please try again shortly.'}</p>
+          <button type="button" onClick={() => setRetry(c => c + 1)}>{km ? 'ព្យាយាមម្តងទៀត' : 'Retry'}</button>
         </div>
       </main>
     )
@@ -1216,168 +1057,155 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
     <main className={`c ${styles.page}`}>
       {header}
 
-      {/* Plans grid — Personal, Add-ons, or Teams, switched by the pill toggle. */}
-      <section className={`${styles.group} ${styles.first}`} aria-label="Plans">
-        {/* Audience toggle + multi-cycle billing switcher */}
-        <div className="mb-6 flex flex-wrap items-center justify-center gap-3">
-          {(addonPlans.length > 0 || teamTiers.length > 0) && (
-            <div className="inline-flex rounded-full border border-[var(--hairline)] bg-[var(--strong)] p-1 gap-0.5">
-              <button
-                type="button"
-                onClick={() => setAudienceTab('personal')}
-                className={cn(
-                  'rounded-full px-5 py-1.5 text-sm font-medium transition-colors',
-                  effectiveTab === 'personal'
-                    ? 'bg-[var(--ink)] text-[var(--canvas)] shadow-sm'
-                    : 'text-[var(--muted)] hover:text-[var(--body)]',
+      {/* Plans grid — Personal, Add-ons, or Teams, switched by the segmented rail. */}
+      <section className={`${styles.group} ${styles.first}`} aria-label={km ? 'កញ្ចប់តម្លៃ' : 'Plans'}>
+        {showRail && (
+          <div className={styles.rail}>
+            {(addonPlans.length > 0 || teamTiers.length > 0) && (
+              <div className={styles.seg} role="group" aria-label={km ? 'ក្រុមអ្នកប្រើកញ្ចប់តម្លៃ' : 'Plan audience'}>
+                <button
+                  type="button"
+                  aria-pressed={effectiveTab === 'personal'}
+                  onClick={() => setAudienceTab('personal')}
+                  className={styles.segBtn}
+                >
+                  {km ? 'ផ្ទាល់ខ្លួន' : 'Personal'}
+                </button>
+                {addonPlans.length > 0 && (
+                  <button
+                    type="button"
+                    aria-pressed={effectiveTab === 'addons'}
+                    onClick={() => setAudienceTab('addons')}
+                    className={styles.segBtn}
+                  >
+                    {km ? 'កញ្ចប់បន្ថែម' : 'Add-ons'}
+                  </button>
                 )}
-              >
-                Personal
-              </button>
-              {addonPlans.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setAudienceTab('addons')}
-                  className={cn(
-                    'rounded-full px-5 py-1.5 text-sm font-medium transition-colors',
-                    effectiveTab === 'addons'
-                      ? 'bg-[var(--ink)] text-[var(--canvas)] shadow-sm'
-                      : 'text-[var(--muted)] hover:text-[var(--body)]',
-                  )}
-                >
-                  Add-ons
-                </button>
-              )}
-              {teamTiers.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setAudienceTab('teams')}
-                  className={cn(
-                    'rounded-full px-5 py-1.5 text-sm font-medium transition-colors',
-                    effectiveTab === 'teams'
-                      ? 'bg-[var(--ink)] text-[var(--canvas)] shadow-sm'
-                      : 'text-[var(--muted)] hover:text-[var(--body)]',
-                  )}
-                >
-                  Teams
-                </button>
-              )}
+                {teamTiers.length > 0 && (
+                  <button
+                    type="button"
+                    aria-pressed={effectiveTab === 'teams'}
+                    onClick={() => setAudienceTab('teams')}
+                    className={styles.segBtn}
+                  >
+                    {km ? 'ក្រុម' : 'Teams'}
+                  </button>
+                )}
+              </div>
+            )}
+            <div className={styles.interval}>
+              <BillingIntervalSwitcher
+                plans={activeTabPlans}
+                value={activeTabInterval}
+                onChange={setBillingInterval}
+                variant="public"
+                km={km}
+              />
             </div>
-          )}
-
-          <BillingIntervalSwitcher
-            plans={activeTabPlans}
-            value={activeTabInterval}
-            onChange={setBillingInterval}
-            variant="public"
-          />
-        </div>
-
-        <div className="rounded-2xl border border-[var(--hairline)] bg-gradient-to-b from-[var(--canvas-soft)] to-[var(--strong)] p-3 sm:p-4">
-          <div className="flex flex-wrap justify-center gap-4">
-            {effectiveTab === 'personal' &&
-              gridPlans.map((plan, index) => (
-                <PricingCard
-                  key={plan.code}
-                  plan={plan}
-                  index={index}
-                  billingInterval={activeTabInterval}
-                  featured={plan.code === featuredCode}
-                  onCheckout={setCheckoutPlan}
-                  activePlanCodes={activePlanCodes}
-                  previous={previousTier(plan, plans)}
-                  wideCard={gridPlans.length <= 3}
-                />
-              ))}
-            {effectiveTab === 'addons' &&
-              addonPlans.map((plan, index) => (
-                <PricingCard
-                  key={plan.code}
-                  plan={plan}
-                  index={index}
-                  billingInterval={activeTabInterval}
-                  featured={plan.isFeatured}
-                  onCheckout={setCheckoutPlan}
-                  activePlanCodes={activePlanCodes}
-                  previous={null}
-                  wideCard={addonPlans.length <= 3}
-                />
-              ))}
-            {effectiveTab === 'teams' &&
-              teamTiers.map((plan, index) => (
-                <PricingCard
-                  key={plan.code}
-                  plan={plan}
-                  index={index}
-                  billingInterval={activeTabInterval}
-                  featured={plan.code === teamFeaturedCode}
-                  token={token}
-                  team={myTeam}
-                  previous={previousTier(plan, plans)}
-                  wideCard={teamTiers.length <= 3}
-                />
-              ))}
           </div>
+        )}
+
+        <div
+          className={styles.cards}
+          style={{ '--cols': activeCols } as CSSProperties}
+        >
+          {effectiveTab === 'personal' &&
+            gridPlans.map((plan) => (
+              <PricingCard
+                key={plan.code}
+                plan={plan}
+                billingInterval={activeTabInterval}
+                featured={plan.code === featuredCode}
+                onCheckout={setCheckoutPlan}
+                activePlanCodes={activePlanCodes}
+                previous={previousTier(plan, plans)}
+              />
+            ))}
+          {effectiveTab === 'addons' &&
+            addonPlans.map((plan) => (
+              <PricingCard
+                key={plan.code}
+                plan={plan}
+                billingInterval={activeTabInterval}
+                featured={plan.isFeatured}
+                onCheckout={setCheckoutPlan}
+                activePlanCodes={activePlanCodes}
+                previous={null}
+              />
+            ))}
+          {effectiveTab === 'teams' &&
+            teamTiers.map((plan) => (
+              <PricingCard
+                key={plan.code}
+                plan={plan}
+                billingInterval={activeTabInterval}
+                featured={plan.code === teamFeaturedCode}
+                token={token}
+                team={myTeam}
+                previous={previousTier(plan, plans)}
+              />
+            ))}
         </div>
 
         {/* On the Personal tab, also surface published Add-on plans right below
             Base plans so visitors can immediately buy an Add-on standalone OR
             pair Base + Add-on without having to hunt for another tab. */}
         {effectiveTab === 'personal' && addonPlans.length > 0 && (
-          <div className="mt-8 space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-3 px-1">
+          <div className={styles.addonBlock}>
+            <div className={styles.addonHead}>
               <div>
-                <span className="label"><Glyph kind="ring" />Add-on plans</span>
-                <h2 className="d-sm mt-2">Buy standalone, or stack with any Base plan.</h2>
-                <p className="mt-1 text-sm text-[var(--muted)]">
-                  {addonDescription || DEFAULT_ADDON_SECTION_DESCRIPTION}
+                <span className="label"><Glyph kind="ring" />{km ? 'កញ្ចប់បន្ថែម' : 'Add-on plans'}</span>
+                <h2>{km ? 'ទិញដាច់ដោយឡែក ឬបញ្ចូលជាមួយកញ្ចប់មូលដ្ឋានណាមួយ។' : 'Buy standalone, or stack with any Base plan.'}</h2>
+                <p>
+                  {km
+                    ? planTextKm(addonDescription || DEFAULT_ADDON_SECTION_DESCRIPTION)
+                    : (addonDescription || DEFAULT_ADDON_SECTION_DESCRIPTION)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setAudienceTab('addons')}
-                className="text-sm font-medium text-[var(--primary-text)] hover:underline whitespace-nowrap"
+                className={styles.textLink}
               >
-                View Add-ons only →
+                {km ? 'មើលតែកញ្ចប់បន្ថែម →' : 'View Add-ons only →'}
               </button>
             </div>
-            <div className="rounded-2xl border border-[var(--hairline)] bg-gradient-to-b from-[var(--canvas-soft)] to-[var(--strong)] p-3 sm:p-4">
-              <div className="flex flex-wrap justify-center gap-4">
-                {addonPlans.map((plan, index) => (
-                  <PricingCard
-                    key={plan.code}
-                    plan={plan}
-                    index={index}
-                    billingInterval={activeTabInterval}
-                    featured={plan.isFeatured}
-                    onCheckout={setCheckoutPlan}
-                    activePlanCodes={activePlanCodes}
-                    previous={null}
-                    wideCard={addonPlans.length <= 3}
-                  />
-                ))}
-              </div>
+            <div
+              className={styles.cards}
+              style={{ '--cols': Math.min(Math.max(addonPlans.length, 1), 3) } as CSSProperties}
+            >
+              {addonPlans.map((plan) => (
+                <PricingCard
+                  key={plan.code}
+                  plan={plan}
+                  billingInterval={activeTabInterval}
+                  featured={plan.isFeatured}
+                  onCheckout={setCheckoutPlan}
+                  activePlanCodes={activePlanCodes}
+                  previous={null}
+                />
+              ))}
             </div>
           </div>
         )}
 
         {effectiveTab === 'addons' && (
-          <p className="mt-3 text-center text-xs leading-5 text-[var(--muted)]">
+          <p className={styles.centerNote}>
             {addonDescription ? (
-              addonDescription
+              km ? planTextKm(addonDescription) : addonDescription
             ) : (
               <>
-                <strong className="font-semibold text-[var(--ink)]">
-                  Standalone or stackable:
-                </strong>{' '}
-                {DEFAULT_ADDON_SECTION_DESCRIPTION}
+                <strong>{km ? 'ប្រើដាច់ដោយឡែក ឬបញ្ចូលគ្នាបាន៖' : 'Standalone or stackable:'}</strong>{' '}
+                {km ? planTextKm(DEFAULT_ADDON_SECTION_DESCRIPTION) : DEFAULT_ADDON_SECTION_DESCRIPTION}
               </>
             )}
           </p>
         )}
         {activeTabInterval !== 'monthly' && (
-          <p className="mt-3 text-center text-xs leading-5 text-[var(--muted)]">
-            Multi-month plans lock in your discounted rate for the full term while refreshing your credit allowance every 30 days.
+          <p className={styles.centerNote}>
+            {km
+              ? 'កញ្ចប់រយៈពេលច្រើនខែចាក់សោអត្រាបញ្ចុះតម្លៃរបស់អ្នកសម្រាប់រយៈពេលពេញ ខណៈដែលបន្ថែមឥណទានរបស់អ្នកឡើងវិញរៀងរាល់ 30 ថ្ងៃ។'
+              : 'Multi-month plans lock in your discounted rate for the full term while refreshing your credit allowance every 30 days.'}
           </p>
         )}
         {effectiveTab !== 'addons' &&
@@ -1387,9 +1215,10 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
               <EnterpriseRow key={p.code} plan={p} activePlanCodes={activePlanCodes} />
             ))}
         {effectiveTab === 'teams' && (
-          <p className="mt-3 text-center text-xs leading-5 text-[var(--muted)]">
-            One shared credit pool per team. Members keep their personal plan too.{' '}
-            Already have a team? Buy or change the plan from the team dashboard.
+          <p className={styles.centerNote}>
+            {km
+              ? 'ឥណទានចែករំលែកមួយសម្រាប់ក្រុមមួយ។ សមាជិកក៏រក្សាកញ្ចប់ផ្ទាល់ខ្លួនរបស់ពួកគេដែរ។ មានក្រុមរួចហើយមែនទេ? ទិញ ឬប្តូរកញ្ចប់តម្លៃពីផ្ទាំងគ្រប់គ្រងក្រុម។'
+              : 'One shared credit pool per team. Members keep their personal plan too. Already have a team? Buy or change the plan from the team dashboard.'}
           </p>
         )}
       </section>
@@ -1397,36 +1226,36 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
       {/* Assigned Private / Custom Plans for the signed-in account */}
       {privatePlans.length > 0 && (
         <section className={styles.group} aria-labelledby="custom-plans-heading">
-          <div className="sec-head rv">
-            <span className="label"><Glyph kind="ring" />Exclusive</span>
-            <h2 id="custom-plans-heading" className="d-lg">Custom plans for <em className="s">your</em> account.</h2>
+          <div className={styles.sectionHead}>
+            <span className="label"><Glyph kind="ring" />{km ? 'ផ្តាច់មុខ' : 'Exclusive'}</span>
+            <h2 id="custom-plans-heading" className="d-lg">{km ? 'កញ្ចប់តម្លៃផ្ទាល់ខ្លួនសម្រាប់គណនីរបស់អ្នក។' : 'Custom plans for your account.'}</h2>
           </div>
-          <div className="mb-4 flex justify-center">
+          <div className={styles.customSwitcher}>
             <BillingIntervalSwitcher
               plans={privatePlans}
               value={privateTabInterval}
               onChange={setBillingInterval}
               variant="public"
+              km={km}
             />
           </div>
-          <div className="rounded-2xl border border-[var(--hairline)] bg-gradient-to-b from-[var(--canvas-soft)] to-[var(--strong)] p-3 sm:p-4">
-            <div className="flex flex-wrap justify-center gap-4">
-              {privatePlans.map((plan, index) => (
-                <PricingCard
-                  key={plan.code}
-                  plan={plan}
-                  index={index}
-                  billingInterval={privateTabInterval}
-                  featured={plan.isFeatured}
-                  onCheckout={plan.isTeamPlan ? undefined : setCheckoutPlan}
-                  activePlanCodes={activePlanCodes}
-                  token={token}
-                  team={myTeam}
-                  previous={null}
-                  wideCard={privatePlans.length <= 3}
-                />
-              ))}
-            </div>
+          <div
+            className={styles.cards}
+            style={{ '--cols': Math.min(Math.max(privatePlans.length, 1), 3) } as CSSProperties}
+          >
+            {privatePlans.map((plan) => (
+              <PricingCard
+                key={plan.code}
+                plan={plan}
+                billingInterval={privateTabInterval}
+                featured={plan.isFeatured}
+                onCheckout={plan.isTeamPlan ? undefined : setCheckoutPlan}
+                activePlanCodes={activePlanCodes}
+                token={token}
+                team={myTeam}
+                previous={null}
+              />
+            ))}
           </div>
         </section>
       )}
@@ -1452,22 +1281,26 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
       {/* Pay As You Go — hidden entirely when disabled or the endpoint is down. */}
       {payg?.enabled && (
         <section className={styles.group}>
-          <div className="sec-head rv">
-            <span className="label"><Glyph kind="ring" />Pay as you go</span>
-            <h2 className="d-lg">Top up <em className="s">on</em> demand.</h2>
+          <div className={styles.sectionHead}>
+            <span className="label"><Glyph kind="ring" />{km ? 'បង់តាមការប្រើប្រាស់' : 'Pay as you go'}</span>
+            <h2 className="d-lg">{km ? 'បន្ថែមឥណទានតាមតម្រូវការ។' : 'Top up on demand.'}</h2>
           </div>
-          <div className={`${styles.payg} rv`}>
+          <div className={styles.payg}>
             <div>
-              <h3 className="t-md">Top-up credits</h3>
-              <p>{payg.description?.trim() || PAYG_DEFAULT_DESC}</p>
+              <h3>{km ? 'ឥណទានបន្ថែម' : 'Top-up credits'}</h3>
+              <p>
+                {km
+                  ? planTextKm(payg.description?.trim() || PAYG_DEFAULT_DESC)
+                  : (payg.description?.trim() || PAYG_DEFAULT_DESC)}
+              </p>
             </div>
             <div className={styles.paygRate}>
               <span className={styles.big}>
-                $1<small>= {payg.creditsPerDollar.toLocaleString()} credits</small>
+                $1<small>= {payg.creditsPerDollar.toLocaleString()} {km ? 'ឥណទាន' : 'credits'}</small>
               </span>
               {payg.minTopupCents > 0 && (
                 <span className={styles.min}>
-                  Minimum purchase <strong>{formatPrice(payg.minTopupCents)}</strong>
+                  {km ? 'ការទិញអប្បបរមា' : 'Minimum purchase'} <strong>{formatPrice(payg.minTopupCents)}</strong>
                 </span>
               )}
             </div>
@@ -1506,11 +1339,11 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
 
       {/* Footer note */}
       <p className={`small ${styles.note}`}>
-        All plans include the Rayu CLI and VS Code extension. Credits are used only by
-        Rayu-hosted models; paid plans also pace spending with a weekly budget and a
-        5-hour window.{' '}
-        <a href="/models">Browse models</a>{' · '}
-        <a href="/docs">Read the docs</a>
+        {km
+          ? 'គ្រប់កញ្ចប់តម្លៃរួមមាន Rayu CLI និងផ្នែកបន្ថែម VS Code។ ឥណទានប្រើតែសម្រាប់ម៉ូដែលដែល Rayu បង្ហោះប៉ុណ្ណោះ។ កញ្ចប់បង់ប្រាក់ក៏គ្រប់គ្រងការចំណាយតាមថវិកាប្រចាំសប្តាហ៍ និងបង្អួច 5 ម៉ោងផងដែរ។'
+          : 'All plans include the Rayu CLI and VS Code extension. Credits are used only by Rayu-hosted models; paid plans also pace spending with a weekly budget and a 5-hour window.'}{' '}
+        <a href="/models">{km ? 'រកមើលម៉ូដែល' : 'Browse models'}</a>{' · '}
+        <a href="/docs">{km ? 'អានឯកសារ' : 'Read the docs'}</a>
       </p>
     </main>
   )

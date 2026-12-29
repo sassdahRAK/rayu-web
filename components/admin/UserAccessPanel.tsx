@@ -188,7 +188,7 @@ export function UserAccessPanel({
         {apiKeys.length === 0 ? (
           <EmptyState>No API keys created.</EmptyState>
         ) : (
-          <TableScroll>
+          <TableScroll variant="paper">
             <table style={{ marginTop: 0 }}>
               <thead>
                 <tr>
@@ -269,7 +269,7 @@ export function UserAccessPanel({
 
       {memberships.length > 0 && (
         <Panel title="Team seats">
-          <TableScroll>
+          <TableScroll variant="paper">
             <table style={{ marginTop: 0 }}>
               <thead>
                 <tr>
@@ -363,7 +363,7 @@ export function UserAccessPanel({
           {referrals.sent.length === 0 ? (
             <EmptyState>Has not invited anyone.</EmptyState>
           ) : (
-            <TableScroll>
+            <TableScroll variant="paper">
               <table style={{ marginTop: 0 }}>
                 <thead>
                   <tr>

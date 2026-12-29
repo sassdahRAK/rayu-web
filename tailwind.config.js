@@ -4,9 +4,9 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        // CSS variables are set once in app/layout.tsx via next/font.
-        display: ['var(--font-display)', 'Space Grotesk', 'system-ui', 'sans-serif'],
-        sans: ['var(--font-sans)', 'system-ui', '-apple-system', 'sans-serif'],
+        // Canonical brand roles from public/brand/brand.css (linked in app/layout.tsx).
+        display: ['var(--rayu-heading)'],
+        sans: ['var(--rayu-body)'],
         mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
     },

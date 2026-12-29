@@ -168,7 +168,7 @@ export function UserBillingPanel({
         {subscriptions.length === 0 ? (
           <EmptyState>No subscriptions on record.</EmptyState>
         ) : (
-          <TableScroll>
+          <TableScroll variant="paper">
             <table style={{ marginTop: 0 }}>
               <thead>
                 <tr>
@@ -235,7 +235,7 @@ export function UserBillingPanel({
 
       {promoRedemptions.length > 0 && (
         <Panel title="Promo codes used">
-          <TableScroll>
+          <TableScroll variant="paper">
             <table style={{ marginTop: 0 }}>
               <thead>
                 <tr>
@@ -290,7 +290,7 @@ export function UserBillingPanel({
         {payments.length === 0 ? (
           <EmptyState>No payments on record.</EmptyState>
         ) : (
-          <TableScroll>
+          <TableScroll variant="paper">
             <table style={{ marginTop: 0 }}>
               <thead>
                 <tr>
