@@ -1,31 +1,14 @@
 /*
- * HeaderThemeButton.module.css — explicit light / dark pair for the shared
- * site chrome: two transparent 44px hit targets around centred SVG glyphs,
- * split by a slim blue divider. The active choice reads through a blue icon
- * against muted inactive glyphs, backed by aria-pressed; hover changes colour
- * only, with no fills, discs, rings or rounded shapes. Both themes resolve
- * their own contrast from the shared `.rs` / header tokens.
+ * HeaderThemeButton.module.css — single icon toggle for the shared header bar.
+ * A 44×44 button that shows the sun while dark is active and the crescent moon
+ * while light is active; hover raises a tinted fill and hairline border, focus
+ * draws the standard ring. Colours read the header's `--hc-*` tokens so the
+ * dark navy and light near-white bars each resolve their own contrast.
  *
  * The doubled class out-ranks the `.rs button` reset in ../_site/site.css.
  */
 
-.pair,
-.single {
-  --th-icon: var(--muted, #8fa8d8);
-  --th-icon-hover: var(--ink, #ffffff);
-  --th-active: var(--primary-text, #3b8bff);
-  --th-focus: var(--focus, #3b8bff);
-}
-
-.pair {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  height: 44px;
-}
-
-.choice.choice {
+.toggle.toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -35,105 +18,33 @@
   height: 44px;
   margin: 0;
   padding: 0;
-  border: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
   background: transparent;
+  color: var(--hc-muted, #8fa8d8);
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
-/* Rectangular outline on the 44px target, cancelling the shared 6px radius. */
-.choice.choice:focus-visible {
-  outline: 2px solid var(--th-focus);
-  outline-offset: 2px;
-  border-radius: 0;
-}
-
-.orb {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-  color: var(--th-icon);
-  transition: color 150ms ease;
-}
-
-.orb svg {
+.toggle.toggle svg {
   display: block;
   flex: none;
 }
 
-.choice:hover .orb {
-  color: var(--th-icon-hover);
+.toggle.toggle:hover {
+  background: var(--hc-hover, rgba(59, 139, 255, 0.12));
+  border-color: var(--hc-line, #1b315a);
+  color: var(--hc-white, #ffffff);
 }
 
-.choice[aria-pressed='true'] .orb {
-  color: var(--th-active);
-}
-
-/* Slim centred vertical divider between the two bare glyphs. */
-.sep {
-  flex: none;
-  width: 1px;
-  height: 16px;
-  border-radius: 1px;
-  background: var(--primary-text, #3b8bff);
-  opacity: 0.6;
-}
-
-/* Public phone header (<=760px): one bare 44px target showing only the glyph
-   for the opposite theme. Hidden above 760px; the pair below the bar is shown
-   there instead, so there is never a duplicate focusable control. */
-.single.single {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  box-sizing: border-box;
-  width: 44px;
-  height: 44px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--th-icon);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  transition: color 150ms ease, opacity 150ms ease;
-}
-
-.single.single svg {
-  display: block;
-  flex: none;
-}
-
-.single.single:hover {
-  background: transparent;
-  color: var(--th-icon-hover);
-}
-
-.single.single:active {
-  color: var(--th-icon-hover);
-  opacity: 0.72;
-}
-
-.single.single:focus-visible {
-  outline: 2px solid var(--th-focus);
+.toggle.toggle:focus-visible {
+  outline: 2px solid var(--hc-focus, #3b8bff);
   outline-offset: 2px;
-  border-radius: 0;
-}
-
-@media (max-width: 760px) {
-  .single.single {
-    display: inline-flex;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .orb,
-  .single.single {
+  .toggle.toggle {
     transition: none;
   }
 }

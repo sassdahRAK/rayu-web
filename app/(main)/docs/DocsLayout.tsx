@@ -32,7 +32,7 @@ import s from './docs.module.css'
 export type { DocItem, Heading } from './docText'
 export { slugify, createSlugger, extractHeadings } from './docText'
 import type { DocItem, Heading } from './docText'
-import { extractHeadings } from './docText'
+import { extractHeadings, stripTitleKhan } from './docText'
 
 function mirrorLabel(isoDate: string): string {
   const parsed = new Date(`${isoDate}T00:00:00Z`)
@@ -87,10 +87,18 @@ export default async function DocsLayout({
   const prev = at > 0 ? order[at - 1] : undefined
   const next = at >= 0 && at < order.length - 1 ? order[at + 1] : activeSlug === '' ? order[0] : undefined
   const titleOf = (slug: string) => docTitle(slug, docs.find((d) => d.slug === slug)?.title ?? slug, manifest)
-  const titleOfKm = (slug: string) => docTitleKm(slug, titleOf(slug))
-  const toc = tocItems ?? extractHeadings(content).filter((h) => h.depth === 2 || h.depth === 3)
+  const titleOfKm = (slug: string) => stripTitleKhan(docTitleKm(slug, titleOf(slug)))
+  const toc = (
+    tocItems ?? extractHeadings(content).filter((h) => h.depth === 2 || h.depth === 3)
+  ).map((h) => ({
+    ...h,
+    text: stripTitleKhan(h.text),
+    ...(h.textKm !== undefined ? { textKm: stripTitleKhan(h.textKm) } : {}),
+  }))
   const title = titleOverride ?? (activeSlug ? titleOf(activeSlug) : 'Rayu Code documentation')
-  const titleKm = titleOverrideKm ?? (activeSlug ? titleOfKm(activeSlug) : 'ឯកសារ Rayu Code')
+  const titleKm = stripTitleKhan(
+    titleOverrideKm ?? (activeSlug ? titleOfKm(activeSlug) : 'ឯកសារ Rayu Code'),
+  )
   const localDate = mirrorLabel(LOCAL_DOCS_MIRROR_DATE)
   const isHome = activeSlug === ''
 

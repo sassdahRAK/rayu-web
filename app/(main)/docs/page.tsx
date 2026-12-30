@@ -7,7 +7,7 @@ import ChapterFlows from './ChapterFlows'
 import DocsFlowHashRedirect from './DocsFlowHashRedirect'
 import LocalText from '../components/LocalText'
 import { getFlowIndex } from './fieldGuide'
-import { githubDocsRepoUrl, slugify } from './docText'
+import { githubDocsRepoUrl, slugify, stripTitleKhan } from './docText'
 import { getDocsState } from './getDocs'
 import { buildNav, docGroupKm, docTitleKm, type NavGroup } from './docsNav'
 import { ICONS } from './docIcons'
@@ -142,37 +142,6 @@ export default async function DocsPage() {
             </a>
           </div>
         </div>
-
-        <aside className={s.homeInstall} aria-label="Install RayuCode">
-          <div className={s.homeInstallHead}>
-            <span className={s.homeInstallTitle}>
-              <LocalText en="Install the CLI &amp; TUI" km="ដំឡើង CLI &amp; TUI" />
-            </span>
-            <Link href="/docs/01-installation" className={s.homeInstallLink}>
-              <LocalText en="Installation" km="ការដំឡើង" />
-            </Link>
-          </div>
-          <DocsCommand
-            options={[
-              { label: 'macOS & Linux', command: 'curl -fsSL https://rayucode.com/install | bash' },
-              { label: 'Windows', command: 'irm https://rayucode.com/install.ps1 | iex' },
-            ]}
-          />
-          <p className={s.homeInstallNote}>
-            <LocalText
-              en={
-                <>
-                  No Node, npm, or root required. Links <code>~/.local/bin/rayu</code>.
-                </>
-              }
-              km={
-                <>
-                  មិនត្រូវការ Node, npm ឬ root ទេ។ បង្កើតតំណទៅ <code>~/.local/bin/rayu</code>។
-                </>
-              }
-            />
-          </p>
-        </aside>
       </header>
 
       {!available && (
@@ -401,7 +370,7 @@ export default async function DocsPage() {
                 <section key={group.label} id={id} className={s.indexGroup} aria-labelledby={`${id}-title`}>
                   <div className={s.indexGroupHead}>
                     <h3 id={`${id}-title`} className={s.indexGroupTitle}>
-                      <LocalText en={group.label} km={docGroupKm(group.label)} />
+                      <LocalText en={group.label} km={stripTitleKhan(docGroupKm(group.label))} />
                     </h3>
                     {CHAPTER_INTRO[group.label] && (
                       <p className={s.indexGroupDesc}>
@@ -420,7 +389,7 @@ export default async function DocsPage() {
                           <Link href={`/docs/${item.slug}`} className={s.indexLink}>
                             <Icon size={15} strokeWidth={1.6} className={s.indexIcon} aria-hidden="true" />
                             <span>
-                              <LocalText en={item.title} km={docTitleKm(item.slug, item.title)} />
+                              <LocalText en={item.title} km={stripTitleKhan(docTitleKm(item.slug, item.title))} />
                             </span>
                           </Link>
                         </li>

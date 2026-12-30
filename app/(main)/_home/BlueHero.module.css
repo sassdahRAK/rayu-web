@@ -336,7 +336,7 @@
   display: none;
 }
 
-/* ── Stacked layout: copy above a full-width artwork ─────── */
+/* ── Stacked layout: full-width artwork above the copy ───── */
 
 @media (max-width: 959px) {
   .hero {
@@ -344,6 +344,10 @@
     --hero-pad-top: 10px;
     --hero-pad-bottom: 0px;
     --hero-title-size: clamp(32px, 9.8vw, 64px);
+    /* Flex column so the artwork (order: -1) stacks above the copy. The
+       absolute .heroAurora is out of flow and unaffected by flex order. */
+    display: flex;
+    flex-direction: column;
   }
 
   .hero .copy {
@@ -368,7 +372,11 @@
        the stacked column so the group is never clipped. */
     width: min(calc((100vw - 40px) / 0.574), 1040px);
     transform: translateX(-68.2%);
-    margin-top: clamp(20px, 3.6vw, 32px);
+    order: -1;
+    /* Artwork is first now: the gap that separated it from the copy above
+       moves below it, and no gap is added above the image. */
+    margin-top: 0;
+    margin-bottom: clamp(20px, 3.6vw, 32px);
   }
 }
 
@@ -393,7 +401,7 @@
    cool blue near-white stage as the site header: navy ink headline, blue body
    copy, Blue Aurora action. The artwork is a transparent cutout
    (public/media/agent-to-workers-light.webp) aligned to the shared content
-   gutter on the right (desktop) or centered below the copy (stacked); its
+   gutter on the right (desktop) or centered above the copy (stacked); its
    empty left third is cropped so the planner → workers group is centered,
    with gutters on every side and no frame, fill or dark-mode masks. */
 :global(html[data-theme='light']) .hero {
@@ -445,8 +453,9 @@
     right: auto;
     left: auto;
     transform: none;
+    order: -1;
     width: min(600px, calc(100% - var(--hero-pad-x) - var(--hero-pad-x)));
-    margin: clamp(20px, 3.6vw, 32px) auto 0;
+    margin: 0 auto clamp(20px, 3.6vw, 32px);
   }
 }
 

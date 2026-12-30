@@ -87,6 +87,73 @@ export default function SupportChatWidget(): React.ReactElement | null {
     if (hidden) setOpen(false)
   }, [hidden])
 
+  // On phones the panel is full-screen with no backdrop, so lock the page
+  // behind it and track the visual viewport while the on-screen keyboard is
+  // open so the composer stays visible. Desktop keeps its non-modal popover
+  // behavior: no lock, no viewport overrides.
+  useEffect(() => {
+    if (!open || hidden) return
+    const mq = window.matchMedia('(max-width: 640px)')
+    const vv = typeof window.visualViewport === 'undefined' ? null : window.visualViewport
+    const panel = panelRef.current
+    let locked = false
+    let savedOverflow = ''
+    let listening = false
+
+    const trackViewport = () => {
+      if (!panel) return
+      if (!mq.matches || !vv) {
+        panel.style.removeProperty('top')
+        panel.style.removeProperty('height')
+        return
+      }
+      const shrunk = vv.height < window.innerHeight - 1 || Math.abs(vv.offsetTop) > 0.5
+      if (shrunk) {
+        panel.style.top = `${vv.offsetTop}px`
+        panel.style.height = `${vv.height}px`
+      } else {
+        panel.style.removeProperty('top')
+        panel.style.removeProperty('height')
+      }
+    }
+
+    const sync = () => {
+      const small = mq.matches
+      if (small && !locked) {
+        savedOverflow = document.body.style.overflow
+        document.body.style.overflow = 'hidden'
+        locked = true
+      } else if (!small && locked) {
+        document.body.style.overflow = savedOverflow
+        locked = false
+      }
+      if (vv && small !== listening) {
+        listening = small
+        if (small) {
+          vv.addEventListener('resize', trackViewport)
+          vv.addEventListener('scroll', trackViewport)
+        } else {
+          vv.removeEventListener('resize', trackViewport)
+          vv.removeEventListener('scroll', trackViewport)
+        }
+      }
+      trackViewport()
+    }
+
+    sync()
+    mq.addEventListener('change', sync)
+    return () => {
+      mq.removeEventListener('change', sync)
+      if (vv && listening) {
+        vv.removeEventListener('resize', trackViewport)
+        vv.removeEventListener('scroll', trackViewport)
+      }
+      if (locked) document.body.style.overflow = savedOverflow
+      panel?.style.removeProperty('top')
+      panel?.style.removeProperty('height')
+    }
+  }, [open, hidden])
+
   if (hidden) return null
 
   return (

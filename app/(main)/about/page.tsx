@@ -67,10 +67,6 @@ export default async function AboutPage() {
                   }
                 />
               </h1>
-              <p className={s.heroKhmer}>
-                <span lang="km" className={s.heroKhmerText}>{'\u179A\u17C9\u17B6\u1799\u17BC \u1780\u17BC\u178A'}</span>
-                <span className={s.heroKhmerEn}>Rayu Code</span>
-              </p>
               <p className={s.heroLead}>
                 <LocalText
                   en="A purpose beyond profit: practical AI for developers, students, and businesses, without financial barriers."

@@ -30,9 +30,9 @@
   /* SiteNav is an in-flow sticky 72px bar (64px <=760px), so the docs shell
      starts below it without an extra fixed-pill offset. */
   --docs-header-h: 72px;
-  /* Sticky controls and anchor targets clear both the sticky header and the
-     theme row pinned beneath it (44px at 761px+, hidden on phones). */
-  --docs-sticky-top: calc(var(--docs-header-h) + var(--hc-theme-row-h, 44px));
+  /* Sticky controls and anchor targets clear the sticky header alone; the
+     theme switch now lives inside the bar, so nothing sits beneath it. */
+  --docs-sticky-top: var(--docs-header-h);
   /* Desktop keeps search + collapse in the sidebar head, so no sticky docs
      toolbar sits above the article; <=960px re-declares this per breakpoint. */
   --docs-tools-h: 0px;
@@ -564,6 +564,51 @@
 .toc .tocLink[data-active] { color: var(--action-text); }
 .toc .tocSub { padding-left: 34px; }
 .tocCopy { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--hairline); }
+.tocBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tocBarLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.tocBarLabel svg { color: var(--muted); }
+.tocToggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.tocToggle:hover {
+  background: var(--hover);
+  border-color: var(--hairline);
+  color: var(--ink);
+}
+.tocToggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.tocBar .tocToggle svg { color: inherit; }
+.tocPanel[hidden] { display: none; }
+/* The bar owns the single "On this page" label; hide DocsToc's own heading. */
+.toc .tocPanel .tocHead { display: none; }
+.tocCollapsed { max-height: none; overflow-y: visible; }
+.tocCollapsed .tocBar { justify-content: flex-end; }
 
 /* Prev / next */
 .pager {
@@ -629,7 +674,7 @@
 
 .homeHero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 40px;
   align-items: start;
   padding-bottom: 28px;
@@ -637,29 +682,6 @@
 }
 .homeHeroCopy { min-width: 0; }
 .homeHeroCopy .pageTitleBrand { margin: 10px 0 0; }
-.homeInstall { min-width: 0; padding-top: 2px; }
-.homeInstallHead {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-.homeInstallTitle {
-  font-size: 13.5px;
-  font-weight: 600;
-  letter-spacing: -0.003em;
-  color: var(--ink);
-}
-.homeInstallLink { font-size: 12.5px; font-weight: 500; color: var(--action-text); }
-.homeInstallLink:hover { text-decoration: underline; text-underline-offset: 3px; }
-.homeInstallNote {
-  margin: 10px 2px 0;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-.homeInstallNote code { font: 400 11.5px/1.4 var(--mono); color: var(--body); }
 
 /* Compact Blue Aurora command surface (hero install, setup steps). */
 .cmd {
@@ -1794,11 +1816,104 @@
 .notFound .stateSearch { max-width: 320px; }
 
 /* ---------- Breakpoints ---------- */
+/* Right rail hidden: the 208px TOC track is gone, so the article fills the
+   whole content box (same edges as the title band). The collapsed TOC aside
+   shares the article's grid cell and parks in the container's right padding
+   gutter, so its sticky toggle never covers the widened prose and still
+   reopens the rail. Placed before the 961px block on purpose: when the left
+   rail is also hidden, those later rules own the wider frame and the 24px
+   reading measure. */
+@media (min-width: 1241px) {
+  /* Left rail collapsed, right rail open: the article and the TOC share the
+     widened frame instead of leaving a void to the right of the TOC. */
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]):not(:has([data-docs-toc-toggle][aria-expanded="false"])) .columns:not(.columnsHome) {
+    grid-template-columns: minmax(0, 1fr) 220px;
+    column-gap: 48px;
+  }
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .columns:not(.columnsHome) {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .columns:not(.columnsHome) .article {
+    max-width: none;
+  }
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .columns:not(.columnsHome) .tocCollapsed {
+    grid-area: 1 / 1;
+    justify-self: end;
+    align-self: start;
+    margin-right: -32px;
+  }
+  /* Left rail open + right rail hidden: a slightly larger measure balances the
+     wider column without reaching the 24px left-collapsed reading size. */
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .article .md {
+    font-size: 18px;
+  }
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .article .md .h2 { font-size: 26px; }
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .article .md .h3 { font-size: 22px; }
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .article .md .h4 { font-size: 18px; }
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .article .md p,
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .article .md ul,
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .article .md ol {
+    max-width: none;
+  }
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .article .md .table,
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .article .md .td {
+    font-size: 15px;
+  }
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .article .md .th { font-size: 12.5px; }
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .article .md .codeBlock > pre,
+  .app:has([data-docs-toc-toggle][aria-expanded="false"]) .article .md .codeTabs .tabPanel pre {
+    font-size: 14px;
+  }
+}
 /* Desktop-only collapse: `.app:has()` narrows the shell to a slim rail while the
    client toggle hides the sidebar content, with no server layout state. */
 @media (min-width: 961px) {
   .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) {
     grid-template-columns: 40px minmax(0, 1fr);
+  }
+  /* Hiding the left rail frees its 200px: the docs frame (title band + flow,
+     column grid) grows to the body width with symmetric 32px gutters, and the
+     article fills the track, so the space goes to the prose instead of showing
+     as a void beside the TOC. */
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .pageBand:not(.pageBandHome),
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .columns:not(.columnsHome) {
+    max-width: 1500px;
+  }
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .columns:not(.columnsHome) {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
+  }
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article {
+    max-width: none;
+  }
+  /* The wider measure gets a larger reading size (24px) to match the space. */
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article .md {
+    font-size: 24px;
+    line-height: 1.6;
+  }
+  /* Khmer keeps its taller leading once the prose is enlarged. */
+  :global(html[data-lang="km"]) .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article .md {
+    line-height: 1.8;
+  }
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article .md .h1 { font-size: 38px; }
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article .md .h2 { font-size: 32px; }
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article .md .h3 { font-size: 27px; }
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article .md .h4 { font-size: 22px; }
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article .md p,
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article .md ul,
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article .md ol {
+    max-width: none;
+  }
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article .md .table,
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article .md .td {
+    font-size: 18px;
+  }
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article .md .th { font-size: 14px; }
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article .md .codeBlock > pre,
+  .app:has([data-docs-sidebar-toggle][aria-expanded="false"]) .article .md .codeTabs .tabPanel pre {
+    font-size: 17px;
+    line-height: 1.6;
   }
   .sidebarCollapsed .sideHead {
     flex-direction: column;
@@ -1884,7 +1999,7 @@
   .single,
   .notFound {
     --docs-header-h: 64px;
-    /* Phone header carries the single theme switch; no theme row below it. */
+    /* Phone header carries the theme switch; sticky offsets just follow it. */
     --docs-sticky-top: var(--docs-header-h);
   }
   .pathGrid { grid-template-columns: minmax(0, 1fr); }
@@ -1980,7 +2095,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .md .anchor, .chev, .pager .pagerLink, .sidebar .navLink, .toc .tocLink, .tocThumb, .sideToggle,
+  .md .anchor, .chev, .pager .pagerLink, .sidebar .navLink, .toc .tocLink, .tocThumb, .sideToggle, .tocToggle,
   .app .searchBtn, .searchEnter, .searchIcon, .railScrubber, .lessonChev,
   .cmdTab, .cmdCopy, .homeQuietLink, .indexLink, .setupLink, .textLink,
   .settingToggle i { transition: none; }

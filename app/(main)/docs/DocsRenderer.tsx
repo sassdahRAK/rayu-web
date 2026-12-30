@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import { createSlugger, extractHeadings, resolveDocHref, resolveDocImageSrc } from './docText'
+import { createSlugger, extractHeadings, resolveDocHref, resolveDocImageSrc, stripTitleKhan } from './docText'
 import BrandMark from '../components/BrandMark'
 import { useRelayLang } from '../components/relayLang'
 import { brandLogo } from '@/lib/brandLogo'
@@ -29,6 +29,16 @@ function toText(node: React.ReactNode): string {
   if (Array.isArray(node)) return node.map(toText).join('')
   if (React.isValidElement<{ children?: React.ReactNode }>(node)) return toText(node.props.children)
   return ''
+}
+
+/** Drops the Khmer full stop from heading text nodes, keeping inline spacing intact. */
+function stripKhanNodes(node: React.ReactNode): React.ReactNode {
+  if (typeof node === 'string') return node.replace(/។/g, '')
+  if (Array.isArray(node)) return React.Children.map(node, stripKhanNodes)
+  if (React.isValidElement<{ children?: React.ReactNode }>(node) && node.props.children != null) {
+    return React.cloneElement(node, {}, stripKhanNodes(node.props.children))
+  }
+  return node
 }
 
 function CopyButton({ text }: { text: string }) {
@@ -177,10 +187,11 @@ function buildComponents(
   const heading = (Tag: 'h1' | 'h2' | 'h3' | 'h4', cls: string) => {
     function MdHeading({ children, node }: { children?: React.ReactNode; node?: { position?: { start: { line: number } } } }) {
       const text = toText(children)
+      const cleanText = km ? stripTitleKhan(text) : text
       const line = node?.position?.start.line
-      const id = (line !== undefined && byLine.get(line)) || fallback(text)
+      const id = (line !== undefined && byLine.get(line)) || fallback(cleanText)
       if (variant === 'changelog' && Tag === 'h2') {
-        const rel = splitRelease(text)
+        const rel = splitRelease(cleanText)
         if (rel) {
           return (
             <h2 id={id} className={`${cls} ${s.release}`}>
@@ -193,11 +204,11 @@ function buildComponents(
       }
       return (
         <Tag id={id} className={cls}>
-          {children}
+          {km ? stripKhanNodes(children) : children}
           <a
             href={`#${id}`}
             className={s.anchor}
-            aria-label={km ? `តំណទៅផ្នែក ${text}` : `Link to section ${text}`}
+            aria-label={km ? `តំណទៅផ្នែក ${cleanText}` : `Link to section ${text}`}
           >
             #
           </a>

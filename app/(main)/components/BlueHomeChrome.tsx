@@ -13,9 +13,7 @@
  *
  * Desktop (≥1024px): full-bleed #050B1C bar — logo (with the elevated KH/EN
  * language superscript), Product ▾, Plans ▾, Docs, Q&A, About (direct),
- * Sign in/account and Get Start, with the compact light/dark pair centred
- * directly beneath the bar in normal flow on public routes (kept inside the
- * bar in the fixed `.rc` shell).
+ * Sign in/account, Get Start and the utility cluster.
  * The dropdowns are disclosure buttons that never
  * navigate: Arrow keys move through the links, Home/End jump, Escape closes
  * and returns focus to the trigger, Tab and an outside press close them, and
@@ -31,12 +29,13 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
+  useId,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  type ReactNode,
 } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -115,8 +114,6 @@ function GitHubMark({ size = 20 }: { size?: number }) {
     </svg>
   )
 }
-
-const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 interface MenuItem {
   key: string
@@ -222,10 +219,74 @@ function notifySamePageHash(e: ReactMouseEvent<HTMLAnchorElement>, href: string)
   window.setTimeout(dispatch, 0)
 }
 
-/** Opposite-language code raised as a superscript beside the header/drawer wordmark. */
-const LOGO_LANG_SWAP: Record<RelayLang, { code: string; label: string }> = {
-  en: { code: 'KH', label: 'Switch to Khmer language' },
-  km: { code: 'EN', label: 'ប្តូរទៅភាសាអង់គ្លេស' },
+/** Opposite-language code + flag raised as a superscript beside the header/drawer wordmark. */
+const LOGO_LANG_SWAP: Record<RelayLang, { code: string; label: string; flag: 'km' | 'en' }> = {
+  en: { code: 'KH', label: 'Switch to Khmer language', flag: 'km' },
+  km: { code: 'EN', label: 'ប្តូរទៅភាសាអង់គ្លេស', flag: 'en' },
+}
+
+/**
+ * Shared 14×10 frame for the language-superscript flags. The clip path id is
+ * derived from `useId` so the header and drawer lockups (two live copies in
+ * the DOM) never collide on a shared id.
+ */
+function FlagIcon({ children }: { children: ReactNode }) {
+  const clipId = `lang-flag-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
+  return (
+    <svg
+      className={styles.flagIcon}
+      viewBox="0 0 14 10"
+      width={14}
+      height={10}
+      aria-hidden="true"
+      focusable="false"
+    >
+      <clipPath id={clipId}>
+        <rect width="14" height="10" rx="1.5" />
+      </clipPath>
+      <g clipPath={`url(#${clipId})`}>{children}</g>
+      <rect
+        x="0.35"
+        y="0.35"
+        width="13.3"
+        height="9.3"
+        rx="1.25"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeOpacity="0.42"
+        strokeWidth="0.7"
+      />
+    </svg>
+  )
+}
+
+/** Cambodia — blue/red/blue triband with a white Angkor Wat silhouette. */
+function KhFlag() {
+  return (
+    <FlagIcon>
+      <rect width="14" height="10" fill="#032EA1" />
+      <rect y="2.5" width="14" height="5" fill="#E00025" />
+      <g fill="#FFFFFF">
+        <rect x="3.6" y="5.9" width="6.8" height="1.1" />
+        <polygon points="6.25,6 6.7,4 7,3.15 7.3,4 7.75,6" />
+        <polygon points="4.5,6 4.85,4.7 5,4.15 5.15,4.7 5.5,6" />
+        <polygon points="8.5,6 8.85,4.7 9,4.15 9.15,4.7 9.5,6" />
+      </g>
+    </FlagIcon>
+  )
+}
+
+/** United Kingdom — simplified Union Jack (blue field, saltire, St George cross). */
+function EnFlag() {
+  return (
+    <FlagIcon>
+      <rect width="14" height="10" fill="#012169" />
+      <path d="M0 0 14 10M14 0 0 10" stroke="#FFFFFF" strokeWidth="2.4" />
+      <path d="M0 0 14 10M14 0 0 10" stroke="#C8102E" strokeWidth="1.05" />
+      <path d="M7 0V10M0 5H14" stroke="#FFFFFF" strokeWidth="3.6" />
+      <path d="M7 0V10M0 5H14" stroke="#C8102E" strokeWidth="2" />
+    </FlagIcon>
+  )
 }
 
 function BrandLockup({
@@ -236,6 +297,7 @@ function BrandLockup({
   onClick,
   lang,
   onToggleLang,
+  englishWordmark = false,
 }: {
   href: string
   label: string
@@ -245,10 +307,13 @@ function BrandLockup({
   /** Current chrome language; enables the bilingual header/drawer lockup. */
   lang?: RelayLang
   onToggleLang?: () => void
+  /** Keep the wordmark in English ("RayuCode") even when the chrome language is Khmer. */
+  englishWordmark?: boolean
 }) {
   const bilingual = lang !== undefined && onToggleLang !== undefined
   const km = lang === 'km'
-  const wordmark = km ? 'រាយុកូដ' : 'RayuCode'
+  const wordmark = km && !englishWordmark ? 'រាយុកូដ' : 'RayuCode'
+  const wordLang = englishWordmark ? 'en' : km ? 'km' : undefined
   const logo = (
     <Link
       className={`${styles.logo}${className ? ` ${className}` : ''}`}
@@ -268,7 +333,7 @@ function BrandLockup({
       />
       {bilingual ? (
         <span className={styles.wordBox}>
-          <span className={styles.word} {...(km ? { lang: 'km' as const } : {})}>
+          <span className={styles.word} {...(wordLang ? { lang: wordLang } : {})}>
             {wordmark}
           </span>
           <svg
@@ -288,7 +353,7 @@ function BrandLockup({
           </svg>
         </span>
       ) : (
-        <span className={styles.word} {...(km ? { lang: 'km' as const } : {})}>
+        <span className={styles.word} {...(wordLang ? { lang: wordLang } : {})}>
           {wordmark}
         </span>
       )}
@@ -309,6 +374,7 @@ function BrandLockup({
         onClick={onToggleLang}
       >
         <span className={styles.langBadge} lang="en" aria-hidden="true">
+          {swap.flag === 'km' ? <KhFlag /> : <EnFlag />}
           {swap.code}
         </span>
       </button>
@@ -533,14 +599,6 @@ export function BlueHomeNav() {
   const drawerBtnRef = useRef<HTMLButtonElement>(null)
   const drawerRef = useRef<HTMLDivElement>(null)
   const closeBtnRef = useRef<HTMLButtonElement>(null)
-  const headerRef = useRef<HTMLElement>(null)
-  const [privateShell, setPrivateShell] = useState(false)
-
-  // The console fixes `.rc .rsNavHost .bhn-shell` to the viewport and collapses
-  // the host to zero height, so the theme pair stays in the header there.
-  useIsomorphicLayoutEffect(() => {
-    setPrivateShell(!!headerRef.current?.closest('.rc'))
-  }, [])
 
   const { requestSignOut, signOutDialog } = useConfirmSignOut(signOutToLanding)
 
@@ -622,10 +680,17 @@ export function BlueHomeNav() {
 
   return (
     <>
-      <header ref={headerRef} className={`bhn-shell ${styles.shell}`}>
+      <header className={`bhn-shell ${styles.shell}`}>
         <div className={styles.bar}>
           <div className={styles.brand}>
-            <BrandLockup href={logoHref} label={text.homeAria} priority lang={lang} onToggleLang={toggleLang} />
+            <BrandLockup
+              href={logoHref}
+              label={text.homeAria}
+              priority
+              lang={lang}
+              onToggleLang={toggleLang}
+              englishWordmark
+            />
           </div>
 
           <nav className={styles.nav} aria-label={text.mainNav} {...kmAttr}>
@@ -663,7 +728,7 @@ export function BlueHomeNav() {
           </nav>
 
           <div className={styles.right}>
-            {privateShell && <HeaderThemeButton />}
+            <HeaderThemeButton />
             <a
               className={styles.gh}
               href={GITHUB_URL}
@@ -688,7 +753,6 @@ export function BlueHomeNav() {
               <span {...kmAttr}>{text.getStarted}</span>
               <ChevronRight size={19} strokeWidth={3} aria-hidden="true" />
             </Link>
-            {!privateShell && <HeaderThemeButton variant="compact" />}
             <button
               ref={drawerBtnRef}
               type="button"
@@ -709,12 +773,6 @@ export function BlueHomeNav() {
         </div>
       </header>
 
-      {!privateShell && (
-        <div className={styles.themeRow}>
-          <HeaderThemeButton />
-        </div>
-      )}
-
       {drawer && (
         <div className={styles.drawerLayer}>
           <div className={styles.backdrop} aria-hidden="true" onClick={() => closeDrawer(true)} />
@@ -734,6 +792,7 @@ export function BlueHomeNav() {
                 onClick={() => closeDrawer(false)}
                 lang={lang}
                 onToggleLang={toggleLang}
+                englishWordmark
               />
               <button
                 ref={closeBtnRef}

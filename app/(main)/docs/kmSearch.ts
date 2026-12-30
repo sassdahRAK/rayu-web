@@ -3,7 +3,7 @@
  * Heading ids follow the English headings by order, matching DocsRenderer, so
  * a Khmer result deep-links to the same anchor as the English page.
  */
-import { extractDocIntro, extractHeadings, plainDocText, type DocItem } from './docText'
+import { extractDocIntro, extractHeadings, plainDocText, stripTitleKhan, type DocItem } from './docText'
 import {
   docGroup,
   docGroupKm,
@@ -26,8 +26,8 @@ export function buildKhmerSearchEntries(
     const km = getKhmerDoc(doc.slug)
     if (!km) continue
     const lines = km.split('\n')
-    const title = docTitleKm(doc.slug, docTitle(doc.slug, doc.title, manifest))
-    const group = docGroupKm(docGroup(doc.slug, manifest))
+    const title = stripTitleKhan(docTitleKm(doc.slug, docTitle(doc.slug, doc.title, manifest)))
+    const group = stripTitleKhan(docGroupKm(docGroup(doc.slug, manifest)))
     const icon = docIconName(doc.slug, manifest)
     const heads = extractHeadings(km)
     const en = files.get(doc.slug)

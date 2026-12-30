@@ -1,21 +1,30 @@
 /*
- * Chapter diagram flows picker. A docs-surface card framing an inset Blue
- * Aurora stage. Colors and fonts inherit the docs page scope tokens declared
- * in docs.module.css; headings use --rayu-heading and UI copy --rayu-body.
+ * Chapter diagram flows picker, laid out as a photo gallery: the dark diagram
+ * stage is the single visual surface (no outer card, no toolbar chrome), the
+ * caption (kicker, title, summary) sits directly underneath, and the gallery
+ * controls (prev/next arrows, position dots, counter) frame it. Colors and
+ * fonts inherit the docs page scope tokens declared in docs.module.css;
+ * headings use --rayu-heading and UI copy --rayu-body.
  */
 
 .root {
+  --fp-ctl-ink: var(--muted, #8fa8d8);
+  --fp-ctl-ink-strong: var(--ink, #ffffff);
+  --fp-ctl-line: var(--hairline, #1b315a);
+  --fp-ctl-line-strong: var(--hairline-strong, #4f6a99);
+  --fp-ctl-hover-bg: var(--hover, rgba(185, 207, 240, 0.08));
+  --fp-ctl-focus: var(--focus, #3b8bff);
+  --fp-dot: color-mix(in srgb, var(--muted, #8fa8d8) 42%, transparent);
+  --fp-dot-hover: color-mix(in srgb, var(--muted, #8fa8d8) 72%, transparent);
+  --fp-dot-active: var(--action-text, #3b8bff);
   position: relative;
   width: 100%;
   margin: 0;
-  border: 1px solid var(--hairline, #1b315a);
-  border-radius: 18px;
-  background: var(--card, #0b1433);
+  padding: 0;
   color: var(--ink, #ffffff);
   font-family: var(--rayu-body);
   font-weight: 400;
   line-height: 1.5;
-  overflow: hidden;
   scroll-margin-top: calc(var(--docs-header-h, 72px) + 14px);
 }
 
@@ -32,56 +41,51 @@
   white-space: nowrap;
 }
 
-/* ---------- header: picker toolbar, title, summary ---------- */
+/* ---------- gallery: stage flanked by prev/next arrows ---------- */
 
-.toolbar {
-  display: flex;
+.gallery {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  padding: 10px 12px 10px 16px;
-  border-bottom: 1px solid var(--hairline, #1b315a);
-  background: var(--card, #0b1433);
-  background: color-mix(in srgb, var(--card, #0b1433) 86%, var(--canvas-soft, #08112a));
 }
 
-.kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  white-space: nowrap;
-  font: 600 10.5px/1 var(--rayu-body);
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--action-text, #3b8bff);
+.gallery[data-multi-flow='true'] {
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  column-gap: 10px;
 }
 
-.kicker svg {
-  color: var(--action, #3b8bff);
-}
-
-.root .head .title {
-  margin: 14px 18px 0;
+.root .navArrow {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  font-family: var(--rayu-heading);
-  font-weight: 400;
-  font-size: clamp(1.35rem, 1.15rem + 0.9vw, 1.9rem);
-  line-height: 1.12;
-  letter-spacing: -0.01em;
-  color: var(--ink, #ffffff);
-  text-wrap: balance;
+  border: 1px solid var(--fp-ctl-line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fp-ctl-ink);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, color 0.15s, opacity 0.15s;
 }
 
-.root .head .summary {
-  margin: 7px 18px 0;
-  padding: 0;
-  max-width: 72ch;
-  font-size: 14.5px;
-  line-height: 1.55;
-  color: var(--body, #b9cff0);
+.root .navArrow:hover:not(:disabled) {
+  border-color: var(--fp-ctl-line-strong);
+  background: var(--fp-ctl-hover-bg);
+  color: var(--fp-ctl-ink-strong);
 }
 
-/* ---------- Blue Aurora stage ---------- */
+.root .navArrow:focus-visible {
+  outline: 2px solid var(--fp-ctl-focus);
+  outline-offset: 2px;
+}
+
+.root .navArrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ---------- Blue Aurora stage: the single "photo" surface ---------- */
 
 .stage {
   --fp-accent: #3b8bff;
@@ -93,9 +97,11 @@
   --fp-stage-ink: #ffffff;
   --fp-stage-body: #b9cff0;
   --fp-stage-muted: #8fa8d8;
-  margin: 14px 12px 12px;
-  border: 1px solid #1b315a;
-  border-radius: 13px;
+  position: relative;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
   background-color: #050b1c;
   background-image:
     radial-gradient(58% 72% at 50% 0%, rgba(59, 139, 255, 0.1), transparent 64%),
@@ -211,7 +217,7 @@
 }
 
 .canvas:focus-visible {
-  outline: 2px solid var(--ba-primary, #006eff);
+  outline: 2px solid var(--action, #3b8bff);
   outline-offset: -2px;
 }
 
@@ -232,11 +238,16 @@
   background: rgba(185, 207, 240, 0.42);
 }
 
+/* FlowScene renders its svg inside the keyed .scene wrapper that carries the
+   gallery slide animation; the wrapper itself adds no box. */
+.scene {
+  display: block;
+}
+
 /* Single-flow chapters keep the authored art at its intrinsic width: the
    desktop scene viewBox is 1080 wide and the mobile scene 360, so narrower
-   stages pan instead of squeezing the diagram. FlowScene renders the svg
-   directly in the canvas. */
-.canvas > svg {
+   stages pan instead of squeezing the diagram. */
+.scene > svg {
   display: block;
   width: 100%;
   min-width: 360px;
@@ -244,7 +255,7 @@
 }
 
 @media (min-width: 701px) {
-  .canvas > svg {
+  .scene > svg {
     min-width: 1080px;
   }
 }
@@ -263,14 +274,99 @@
   cursor: grabbing;
 }
 
-.canvas[data-multi-flow='true'] > svg {
+.canvas[data-multi-flow='true'] > .scene > svg {
   min-width: 0;
   touch-action: pan-y pinch-zoom;
   -webkit-user-select: none;
   user-select: none;
 }
 
-/* ---------- flow bars: compact indicator for multi-flow diagrams ---------- */
+/* ---------- gallery slide: incoming diagram enters from travel side ---------- */
+
+@keyframes fpSlideFromRight {
+  from {
+    opacity: 0;
+    transform: translateX(42px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes fpSlideFromLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-42px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.slideNext {
+  animation: fpSlideFromRight 220ms ease-out both;
+}
+
+.slidePrev {
+  animation: fpSlideFromLeft 220ms ease-out both;
+}
+
+/* ---------- caption: sits under the diagram, left-aligned, no box ---------- */
+
+.caption {
+  padding: 14px 0 0;
+  text-align: left;
+}
+
+.root .caption .kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  white-space: nowrap;
+  font: 600 10.5px/1 var(--rayu-body);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--action-text, #3b8bff);
+}
+
+.caption .kicker svg {
+  color: var(--action, #3b8bff);
+}
+
+.root .caption .title {
+  margin: 0;
+  padding: 0;
+  font-family: var(--rayu-heading);
+  font-weight: 400;
+  font-size: clamp(1.35rem, 1.15rem + 0.9vw, 1.9rem);
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  color: var(--ink, #ffffff);
+  text-wrap: balance;
+}
+
+.root .caption .summary {
+  margin: 7px 0 0;
+  padding: 0;
+  max-width: 72ch;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--body, #b9cff0);
+}
+
+/* ---------- gallery controls: position dots + "2 / 5" counter ---------- */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 14px;
+  padding: 10px 0 0;
+}
 
 .flowNav {
   display: flex;
@@ -278,45 +374,52 @@
   align-items: center;
   justify-content: center;
   gap: 0 2px;
-  padding: 4px 10px 10px;
-  border-top: 1px solid var(--hairline, #1b315a);
+  margin: 0;
 }
 
 .root .flowBarBtn {
   display: inline-grid;
   place-items: center;
   flex: none;
-  width: 44px;
+  width: 36px;
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: 999px;
   background: transparent;
   cursor: pointer;
 }
 
 .flowBar {
   display: block;
-  width: 18px;
+  width: 6px;
   height: 6px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--muted, #8fa8d8) 45%, transparent);
+  background: var(--fp-dot);
   transition: width 0.2s ease, background-color 0.2s ease;
 }
 
 .root .flowBarBtn:hover .flowBar {
-  background: color-mix(in srgb, var(--muted, #8fa8d8) 75%, transparent);
+  background: var(--fp-dot-hover);
 }
 
 .flowBar[data-active='true'],
 .root .flowBarBtn:hover .flowBar[data-active='true'] {
-  width: 26px;
-  background: var(--ba-primary, #006eff);
+  width: 22px;
+  background: var(--fp-dot-active);
 }
 
 .root .flowBarBtn:focus-visible {
-  outline: 2px solid var(--ba-primary, #006eff);
+  outline: 2px solid var(--fp-ctl-focus);
   outline-offset: -2px;
+}
+
+.counter {
+  font: 500 11.5px/1 var(--mono, ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: var(--fp-ctl-ink);
 }
 
 .motionNote {
@@ -331,31 +434,43 @@
 /* ---------- fullscreen: native API or fixed overlay fallback ---------- */
 
 .root[data-expanded='true'] {
+  /* Fullscreen is a dark lightbox surface in both docs themes, so the
+     controls flip to the stage's light-on-dark palette. */
+  --fp-ctl-ink: #b9cff0;
+  --fp-ctl-ink-strong: #ffffff;
+  --fp-ctl-line: rgba(185, 207, 240, 0.22);
+  --fp-ctl-line-strong: rgba(185, 207, 240, 0.46);
+  --fp-ctl-hover-bg: rgba(185, 207, 240, 0.1);
+  --fp-dot: rgba(185, 207, 240, 0.36);
+  --fp-dot-hover: rgba(185, 207, 240, 0.64);
+  --fp-dot-active: #3b8bff;
   position: fixed;
   inset: 0;
   z-index: 120;
   display: flex;
   flex-direction: column;
   margin: 0;
-  border: 0;
-  border-radius: 0;
+  padding: 0;
   background: #050b1c;
   overflow: hidden;
 }
 
-.root[data-expanded='true'] .head {
-  display: none;
+.root[data-expanded='true'] .gallery {
+  flex: 1;
+  min-height: 0;
+  align-items: stretch;
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .root[data-expanded='true'] .stage {
-  flex: 1;
-  min-height: 0;
   display: flex;
   flex-direction: column;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
+  min-height: 0;
+  height: 100%;
+}
+
+.root[data-expanded='true'] .caption {
+  display: none;
 }
 
 .root[data-expanded='true'] .canvas {
@@ -364,67 +479,35 @@
   padding: clamp(12px, 3vh, 32px) clamp(14px, 4vw, 56px);
 }
 
-.root[data-expanded='true'] .canvas > svg {
+.root[data-expanded='true'] .scene > svg {
   width: min(100%, 1360px);
   max-width: 1360px;
   max-height: calc(100dvh - 190px);
   margin: 0 auto;
 }
 
-/* ---------- light theme: white/navy canvas, chrome and vector art ---------- */
-
-:global(html[data-theme='light']) .stage {
-  --fp-accent: var(--action, #3b8bff);
-  --fp-accent-ring: rgba(0, 110, 255, 0.18);
-  --fp-stage-card: rgba(5, 11, 28, 0.04);
-  --fp-stage-line: var(--hairline, #1b315a);
-  --fp-stage-hover-line: var(--hairline-strong, #1b315a);
-  --fp-stage-hover-bg: var(--hover, rgba(5, 11, 28, 0.05));
-  --fp-stage-ink: var(--ink, #050b1c);
-  --fp-stage-body: var(--body, #1b315a);
-  --fp-stage-muted: var(--muted, #1b315a);
-  border-color: var(--hairline, #1b315a);
-  background-color: var(--stage-b, #ffffff);
-  background-image: linear-gradient(180deg, var(--stage-b, #ffffff) 0%, var(--stage-a, #ffffff) 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-}
-
-/* The Field guide scenes are authored as light-on-dark vectors. Inverting
-   the rendered vector canvas and rotating hues back keeps the original art
-   (per-node colours, captions, accents) legible on the light stage. */
-:global(html[data-theme='light']) .canvas > svg {
-  filter: invert(1) hue-rotate(180deg);
-}
-
-:global(html[data-theme='light']) .root[data-expanded='true'] {
-  background: var(--canvas, #ffffff);
-}
-
-:global(html[data-theme='light']) .canvas {
-  scrollbar-color: rgba(5, 11, 28, 0.28) transparent;
-}
-
-:global(html[data-theme='light']) .canvas::-webkit-scrollbar-thumb {
-  background: rgba(5, 11, 28, 0.26);
+.root[data-expanded='true'] .controls {
+  flex: none;
+  padding: 12px 0 14px;
 }
 
 /* ---------- Khmer copy: untracked labels and roomier line boxes ---------- */
 
-.kicker:lang(km),
+.root .caption .kicker:lang(km),
 .stageGroup:lang(km) {
   letter-spacing: normal;
   text-transform: none;
 }
 
-.kicker:lang(km) {
+.root .caption .kicker:lang(km) {
   font-size: 11px;
 }
 
-.root .head .title:lang(km) {
+.root .caption .title:lang(km) {
   line-height: 1.35;
 }
 
-.root .head .summary:lang(km) {
+.root .caption .summary:lang(km) {
   line-height: 1.8;
 }
 
@@ -432,28 +515,47 @@
   line-height: 1.7;
 }
 
-/* ---------- narrow screens ---------- */
+/* ---------- narrow screens: arrows overlay the stage edges ---------- */
+
+@media (max-width: 720px) {
+  .gallery[data-multi-flow='true'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .root .navArrow {
+    position: absolute;
+    top: 50%;
+    z-index: 3;
+    margin-top: -22px;
+    border-color: rgba(185, 207, 240, 0.22);
+    background: rgba(5, 11, 28, 0.6);
+    color: #eaf2ff;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .root .navPrev {
+    left: 10px;
+  }
+
+  .root .navNext {
+    right: 10px;
+  }
+
+  .root .navArrow:hover:not(:disabled) {
+    border-color: rgba(185, 207, 240, 0.46);
+    background: rgba(5, 11, 28, 0.78);
+    color: #ffffff;
+  }
+
+  .root .navArrow:disabled {
+    opacity: 0.42;
+  }
+}
 
 @media (max-width: 620px) {
-  .root {
-    border-radius: 14px;
-  }
-
-  .toolbar {
-    padding: 10px 10px 10px 12px;
-  }
-
-  .root .head .title {
-    margin: 12px 14px 0;
-  }
-
-  .root .head .summary {
-    margin: 6px 14px 0;
-    font-size: 13.5px;
-  }
-
-  .stage {
-    margin: 12px 8px 8px;
+  .stageTop {
+    padding: 8px 10px 0 12px;
   }
 
   .canvas {
@@ -461,9 +563,21 @@
     padding: 6px 8px 10px;
   }
 
-  .flowNav {
-    padding: 2px 6px 8px;
-    gap: 0;
+  .root .caption .title {
+    font-size: clamp(1.25rem, 1.1rem + 0.8vw, 1.6rem);
+  }
+
+  .root .caption .summary {
+    font-size: 13.5px;
+  }
+
+  .controls {
+    gap: 2px 10px;
+    padding: 8px 0 0;
+  }
+
+  .root .flowBarBtn {
+    width: 32px;
   }
 }
 
@@ -474,5 +588,10 @@
 
   .flowBar {
     transition: none;
+  }
+
+  .slideNext,
+  .slidePrev {
+    animation: none;
   }
 }

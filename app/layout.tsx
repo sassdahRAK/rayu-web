@@ -12,17 +12,18 @@ import './blue-aurora.css'
  * build therefore makes no request to a font CDN, and the browser only ever
  * talks to this origin (CSP `font-src 'self' data:`).
  *
- * Pre-paint preferences: theme (`rayu-theme`: light | dark, else the OS
- * setting) and the shared chrome language (`rayu-lang`: en | km, default en).
- * Both land on <html> as data attributes before first paint so the page never
- * flashes the wrong theme or the wrong chrome labels. The theme listener stays
- * attached so System follows live OS changes and other tabs on every route.
+ * Pre-paint preferences: theme (`rayu-theme`: light | dark, else dark) and the
+ * shared chrome language (`rayu-lang`: en | km, default en). Both land on
+ * <html> as data attributes before first paint so the page never flashes the
+ * wrong theme or the wrong chrome labels. Dark is the default for every first
+ * visit regardless of the OS setting; the header toggle writes an explicit
+ * choice, and a `storage` listener keeps other tabs in sync on every route.
  *
  * `data-lang` does NOT change `<html lang>`: page content stays English until
  * a Khmer edition is published (see the honest note beside the language
  * switch). Khmer chrome labels carry their own `lang="km"`.
  */
-const PREFS_SCRIPT = `(function(){var d=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)"),k="rayu-theme";function read(){try{return localStorage.getItem(k)}catch(e){return null}}function theme(){var t=read();if(t!=="light"&&t!=="dark")t=m.matches?"dark":"light";d.dataset.theme=t}theme();try{d.dataset.lang=localStorage.getItem("rayu-lang")==="km"?"km":"en"}catch(e){d.dataset.lang="en"}m.addEventListener("change",theme);addEventListener("storage",function(e){if(!e.key||e.key===k)theme()})})()`
+const PREFS_SCRIPT = `(function(){var d=document.documentElement,k="rayu-theme";function read(){try{return localStorage.getItem(k)}catch(e){return null}}function theme(){var t=read();if(t!=="light"&&t!=="dark")t="dark";d.dataset.theme=t}theme();try{d.dataset.lang=localStorage.getItem("rayu-lang")==="km"?"km":"en"}catch(e){d.dataset.lang="en"}addEventListener("storage",function(e){if(!e.key||e.key===k)theme()})})()`
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://rayucode.com'),
@@ -55,7 +56,7 @@ export default function WebLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" data-theme="light" data-lang="en" suppressHydrationWarning>
+    <html lang="en" data-theme="dark" data-lang="en" suppressHydrationWarning>
       <head>
         <link rel="stylesheet" href="/brand/brand.css" />
         <InlineScript html={PREFS_SCRIPT} />

@@ -51,14 +51,23 @@ export function createSlugger() {
   }
 }
 
+/**
+ * Khmer full stop (។, U+17D4) is dropped from headings and titles, so big
+ * Khmer headings and diagram titles never end in it.
+ */
+export function stripTitleKhan(text: string): string {
+  return text.replace(/។/g, '').replace(/[ \t]{2,}/g, ' ').trim()
+}
+
 /** Plain text of a markdown heading line (drops code ticks, emphasis and link targets). */
 export function headingText(raw: string): string {
-  return raw
+  const text = raw
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/`([^`]*)`/g, '$1')
     .replace(/(\*\*|__|\*|_|~~)(.+?)\1/g, '$2')
     .replace(/\s+#+\s*$/, '')
     .trim()
+  return stripTitleKhan(text)
 }
 
 /**

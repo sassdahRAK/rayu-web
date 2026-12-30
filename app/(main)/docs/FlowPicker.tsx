@@ -12,7 +12,13 @@ import type {
   KeyboardEvent as ReactKeyboardEvent,
   PointerEvent as ReactPointerEvent,
 } from 'react'
-import { Maximize2, Minimize2, Workflow } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Maximize2,
+  Minimize2,
+  Workflow,
+} from 'lucide-react'
 import type { GuideFlow } from './flowTypes'
 import FlowScene from './FlowScene'
 import { buildTimeline } from './flowSceneRuntime'
@@ -24,6 +30,7 @@ import {
   pickerKmLive,
 } from './flowKm'
 import { useRelayLang } from '../components/relayLang'
+import { stripTitleKhan } from './docText'
 import s from './FlowPicker.module.css'
 
 type MotionMode = 'unknown' | 'ok' | 'reduced'
@@ -75,10 +82,13 @@ export interface FlowPickerProps {
 }
 
 /**
- * Chapter diagram picker and playback chrome. Owns the flow selection
- * (synced with the URL fragment), the looping playback clock and fullscreen;
- * the artwork itself is rendered by <FlowScene>. progress is 0..1 over the
- * full loop (elapsed / cycleEnd); 1 is the completed final frame.
+ * Chapter diagram picker and playback chrome, laid out like a photo gallery:
+ * the dark diagram stage is the single visual surface, its caption (title +
+ * summary) sits underneath, and gallery controls (prev/next arrows, position
+ * dots, counter) frame it. Owns the flow selection (synced with the URL
+ * fragment), the looping playback clock and fullscreen; the artwork itself is
+ * rendered by <FlowScene>. progress is 0..1 over the full loop (elapsed /
+ * cycleEnd); 1 is the completed final frame.
  */
 export default function FlowPicker({ slug, flows }: FlowPickerProps) {
   const baseId = useId()
@@ -96,6 +106,8 @@ export default function FlowPicker({ slug, flows }: FlowPickerProps) {
   const [pageVisible, setPageVisible] = useState(true)
   const [expanded, setExpanded] = useState<ExpandMode>('none')
   const [clashId, setClashId] = useState<string | null>(null)
+  /** Travel direction of the latest flow change; picks the slide animation. */
+  const [slideDir, setSlideDir] = useState<-1 | 0 | 1>(0)
 
   const index = Math.max(
     0,
@@ -108,7 +120,7 @@ export default function FlowPicker({ slug, flows }: FlowPickerProps) {
   const currentKm = km && current ? FLOW_KM[current.id] : undefined
   const sceneFlow = useMemo(() => {
     if (!current || !currentKm) return current
-    return { ...current, title: currentKm.title, summary: currentKm.summary }
+    return { ...current, title: stripTitleKhan(currentKm.title), summary: currentKm.summary }
   }, [current, currentKm])
   const total = flows.length
   const totalMs = cycleMs(current)
@@ -124,6 +136,32 @@ export default function FlowPicker({ slug, flows }: FlowPickerProps) {
       : stateKey === 'reduced'
         ? 'Final frame'
         : 'Paused'
+
+  /* ---------- selection (shared by arrows, dots, gestures, hash) ---------- */
+
+  const selectFlow = useCallback(
+    (id: string, updateHash: boolean) => {
+      const nextIndex = flows.findIndex((flow) => flow.id === id)
+      if (nextIndex < 0) return
+      const match = flows[nextIndex]
+      if (id !== currentId) {
+        // Direction of travel decides which edge the incoming diagram enters.
+        setSlideDir(nextIndex > index ? 1 : nextIndex < index ? -1 : 0)
+        setCurrentId(id)
+        setElapsed(motion === 'reduced' ? cycleMs(match) : 0)
+      }
+      if (updateHash && typeof window !== 'undefined') {
+        const nextHash = `#${id}`
+        if (window.location.hash !== nextHash) {
+          // Preserve Next's history state and replace the fragment without
+          // scrolling or pushing TOC anchors off the history stack.
+          const state = window.history.state
+          window.history.replaceState(state ? { ...state } : null, '', nextHash)
+        }
+      }
+    },
+    [flows, currentId, index, motion],
+  )
 
   /* ---------- reduced motion ---------- */
 
@@ -150,22 +188,19 @@ export default function FlowPicker({ slug, flows }: FlowPickerProps) {
       if (!id || id === currentId) return
       const match = flows.find((flow) => flow.id === id)
       if (!match) return
-      setCurrentId(match.id)
-      setElapsed(motion === 'reduced' ? cycleMs(match) : 0)
+      selectFlow(match.id, false)
     }
     applyHash()
     window.addEventListener('hashchange', applyHash)
     return () => window.removeEventListener('hashchange', applyHash)
-  }, [flows, currentId, motion])
+  }, [flows, currentId, selectFlow])
 
   // Keep the selected flow valid when the picker is reused for another slug.
   useEffect(() => {
     if (flows.length === 0) return
     if (flows.some((flow) => flow.id === currentId)) return
-    const first = flows[0]
-    setCurrentId(first.id)
-    setElapsed(motion === 'reduced' ? cycleMs(first) : 0)
-  }, [flows, currentId, motion])
+    selectFlow(flows[0].id, false)
+  }, [flows, currentId, selectFlow])
 
   // Never duplicate an id the article already owns (e.g. a heading anchor).
   useEffect(() => {
@@ -251,27 +286,6 @@ export default function FlowPicker({ slug, flows }: FlowPickerProps) {
   }, [])
 
   /* ---------- actions ---------- */
-
-  const selectFlow = useCallback(
-    (id: string, updateHash: boolean) => {
-      const match = flows.find((flow) => flow.id === id)
-      if (!match) return
-      if (id !== currentId) {
-        setCurrentId(id)
-        setElapsed(motion === 'reduced' ? cycleMs(match) : 0)
-      }
-      if (updateHash && typeof window !== 'undefined') {
-        const nextHash = `#${id}`
-        if (window.location.hash !== nextHash) {
-          // Preserve Next's history state and replace the fragment without
-          // scrolling or pushing TOC anchors off the history stack.
-          const state = window.history.state
-          window.history.replaceState(state ? { ...state } : null, '', nextHash)
-        }
-      }
-    },
-    [flows, currentId, motion],
-  )
 
   const stepFlow = useCallback(
     (direction: 1 | -1) => {
@@ -412,6 +426,15 @@ export default function FlowPicker({ slug, flows }: FlowPickerProps) {
 
   const titleId = `${baseId}-title`
   const isExpanded = expanded !== 'none'
+  const gallery = total > 1
+  // Reduced motion swaps instantly; otherwise the incoming diagram slides in
+  // from the edge matching the direction of travel.
+  const slideClass =
+    motion === 'reduced' || slideDir === 0
+      ? ''
+      : slideDir > 0
+        ? s.slideNext
+        : s.slidePrev
 
   return (
     <section
@@ -428,120 +451,164 @@ export default function FlowPicker({ slug, flows }: FlowPickerProps) {
     >
       <p className={s.status} role="status" aria-live="polite" lang={kmLang}>
         {km
-          ? pickerKmLive(index + 1, total, currentKm?.title ?? current.title)
+          ? pickerKmLive(index + 1, total, stripTitleKhan(currentKm?.title ?? current.title))
           : `Flow ${index + 1} of ${total}: ${current.title}`}
       </p>
 
-      <header className={s.head}>
-        <div className={s.toolbar}>
-          <span className={s.kicker} lang={kmLang}>
-            <Workflow size={13} strokeWidth={1.9} aria-hidden="true" />
-            {km ? FLOW_PICKER_KM.kicker : 'Diagram flows'}
-          </span>
+      <div
+        className={s.gallery}
+        data-flow-gallery=""
+        data-multi-flow={gallery ? 'true' : undefined}
+      >
+        {gallery && (
+          <button
+            type="button"
+            className={`${s.navArrow} ${s.navPrev}`}
+            data-flow-step="prev"
+            onClick={() => stepFlow(-1)}
+            disabled={index <= 0}
+            aria-label={km ? FLOW_PICKER_KM.previousFlow : 'Previous flow'}
+            lang={kmLang}
+          >
+            <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
+          </button>
+        )}
+
+        <div className={s.stage} data-flow-stage="">
+          <div className={s.stageTop}>
+            <span className={s.stageGroup} aria-hidden="true" lang={kmLang}>
+              {km
+                ? current.group
+                  ? stripTitleKhan(FLOW_GROUP_KM[current.group] ?? current.group)
+                  : FLOW_PICKER_KM.flowFallback
+                : current.group || 'Flow'}
+            </span>
+            <span className={s.stageTopRight}>
+              <span className={s.stageState} data-state={stateKey} aria-hidden="true" lang={kmLang}>
+                <i className={s.dot} />
+                {stateLabel}
+              </span>
+              <button
+                type="button"
+                className={s.stageFull}
+                onClick={() => {
+                  void toggleFullscreen()
+                }}
+                aria-label={
+                  km
+                    ? isExpanded
+                      ? FLOW_PICKER_KM.exitFullscreen
+                      : FLOW_PICKER_KM.fullscreen
+                    : isExpanded
+                      ? 'Exit fullscreen'
+                      : 'Fullscreen'
+                }
+                lang={kmLang}
+              >
+                {isExpanded ? (
+                  <Minimize2 size={14} aria-hidden="true" />
+                ) : (
+                  <Maximize2 size={14} aria-hidden="true" />
+                )}
+              </button>
+            </span>
+          </div>
+
+          <div
+            ref={canvasRef}
+            className={s.canvas}
+            role="group"
+            tabIndex={0}
+            aria-label={km ? 'ផ្ទាំងដ្យាក្រាម' : 'Diagram canvas'}
+            data-multi-flow={gallery ? 'true' : undefined}
+            onKeyDown={gallery ? onCanvasKeyDown : undefined}
+            onPointerDown={gallery ? onPointerDown : undefined}
+            onPointerUp={gallery ? endDrag : undefined}
+            onPointerCancel={gallery ? cancelDrag : undefined}
+            onLostPointerCapture={gallery ? cancelDrag : undefined}
+          >
+            <div
+              key={current.id}
+              className={slideClass ? `${s.scene} ${slideClass}` : s.scene}
+            >
+              <FlowScene flow={sceneFlow ?? current} progress={progress} />
+            </div>
+          </div>
+
+          {motion === 'reduced' && (
+            <p className={s.motionNote} lang={kmLang}>
+              {km ? MOTION_NOTE_KM : 'Reduced motion is on — showing the final frame.'}
+            </p>
+          )}
         </div>
+
+        {gallery && (
+          <button
+            type="button"
+            className={`${s.navArrow} ${s.navNext}`}
+            data-flow-step="next"
+            onClick={() => stepFlow(1)}
+            disabled={index >= total - 1}
+            aria-label={km ? FLOW_PICKER_KM.nextFlow : 'Next flow'}
+            lang={kmLang}
+          >
+            <ChevronRight size={20} strokeWidth={2} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      <div className={s.caption} data-flow-caption="">
+        <span className={s.kicker} lang={kmLang}>
+          <Workflow size={12} strokeWidth={1.9} aria-hidden="true" />
+          {km ? FLOW_PICKER_KM.kicker : 'Diagram flows'}
+        </span>
         <h2 id={titleId} className={s.title} lang={kmLang}>
-          {currentKm?.title ?? current.title}
+          {stripTitleKhan(currentKm?.title ?? current.title)}
         </h2>
         <p className={s.summary} lang={kmLang}>
           {currentKm?.summary ?? current.summary}
         </p>
-      </header>
-
-      <div className={s.stage}>
-        <div className={s.stageTop}>
-          <span className={s.stageGroup} aria-hidden="true" lang={kmLang}>
-            {km
-              ? current.group
-                ? FLOW_GROUP_KM[current.group] ?? current.group
-                : FLOW_PICKER_KM.flowFallback
-              : current.group || 'Flow'}
-          </span>
-          <span className={s.stageTopRight}>
-            <span className={s.stageState} data-state={stateKey} aria-hidden="true" lang={kmLang}>
-              <i className={s.dot} />
-              {stateLabel}
-            </span>
-            <button
-              type="button"
-              className={s.stageFull}
-              onClick={() => {
-                void toggleFullscreen()
-              }}
-              aria-label={
-                km
-                  ? isExpanded
-                    ? FLOW_PICKER_KM.exitFullscreen
-                    : FLOW_PICKER_KM.fullscreen
-                  : isExpanded
-                    ? 'Exit fullscreen'
-                    : 'Fullscreen'
-              }
-              lang={kmLang}
-            >
-              {isExpanded ? (
-                <Minimize2 size={14} aria-hidden="true" />
-              ) : (
-                <Maximize2 size={14} aria-hidden="true" />
-              )}
-            </button>
-          </span>
-        </div>
-
-        <div
-          ref={canvasRef}
-          className={s.canvas}
-          role="group"
-          tabIndex={0}
-          aria-label={km ? 'ផ្ទាំងដ្យាក្រាម' : 'Diagram canvas'}
-          data-multi-flow={total > 1 ? 'true' : undefined}
-          onKeyDown={total > 1 ? onCanvasKeyDown : undefined}
-          onPointerDown={total > 1 ? onPointerDown : undefined}
-          onPointerUp={total > 1 ? endDrag : undefined}
-          onPointerCancel={total > 1 ? cancelDrag : undefined}
-          onLostPointerCapture={total > 1 ? cancelDrag : undefined}
-        >
-          <FlowScene key={current.id} flow={sceneFlow ?? current} progress={progress} />
-        </div>
-
-        {motion === 'reduced' && (
-          <p className={s.motionNote} lang={kmLang}>
-            {km ? MOTION_NOTE_KM : 'Reduced motion is on — showing the final frame.'}
-          </p>
-        )}
       </div>
 
-      {total > 1 && (
-        <nav
-          className={s.flowNav}
-          aria-label={km ? FLOW_PICKER_KM.chooseFlow : 'Choose a diagram flow'}
-          lang={kmLang}
-        >
-          {flows.map((flow, flowIndex) => {
-            const active = flow.id === current.id
-            const labelTitle = km ? FLOW_KM[flow.id]?.title ?? flow.title : flow.title
-            return (
-              <button
-                key={flow.id}
-                type="button"
-                className={s.flowBarBtn}
-                onClick={() => selectFlow(flow.id, true)}
-                aria-label={
-                  km
-                    ? pickerKmLive(flowIndex + 1, total, labelTitle)
-                    : `Show flow ${flowIndex + 1} of ${total}: ${labelTitle}`
-                }
-                aria-current={active ? 'true' : undefined}
-                lang={kmLang}
-              >
-                <span
-                  className={s.flowBar}
-                  data-active={active ? 'true' : undefined}
-                  aria-hidden="true"
-                />
-              </button>
-            )
-          })}
-        </nav>
+      {gallery && (
+        <div className={s.controls}>
+          <nav
+            className={s.flowNav}
+            aria-label={km ? FLOW_PICKER_KM.chooseFlow : 'Choose a diagram flow'}
+            lang={kmLang}
+          >
+            {flows.map((flow, flowIndex) => {
+              const active = flow.id === current.id
+              const labelTitle = stripTitleKhan(
+                km ? FLOW_KM[flow.id]?.title ?? flow.title : flow.title,
+              )
+              return (
+                <button
+                  key={flow.id}
+                  type="button"
+                  className={s.flowBarBtn}
+                  onClick={() => selectFlow(flow.id, true)}
+                  aria-label={
+                    km
+                      ? pickerKmLive(flowIndex + 1, total, labelTitle)
+                      : `Show flow ${flowIndex + 1} of ${total}: ${labelTitle}`
+                  }
+                  aria-current={active ? 'true' : undefined}
+                  lang={kmLang}
+                >
+                  <span
+                    className={s.flowBar}
+                    data-active={active ? 'true' : undefined}
+                    aria-hidden="true"
+                  />
+                </button>
+              )
+            })}
+          </nav>
+          <span className={s.counter} data-flow-counter="" aria-hidden="true">
+            {index + 1} / {total}
+          </span>
+        </div>
       )}
     </section>
   )

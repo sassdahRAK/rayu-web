@@ -20,7 +20,6 @@
 
 /* ── 1. Tokens ──────────────────────────────────────────── */
 .shell,
-.themeRow,
 .drawerLayer,
 .footer {
   --hc-bg: var(--ba-bg, #050B1C);
@@ -59,8 +58,7 @@
   --hc-lang-active-text: var(--ba-accent, #3b8bff);
 }
 
-.shell,
-.themeRow {
+.shell {
   --hc-header-h: 72px;
 }
 
@@ -69,7 +67,6 @@
    Aurora pages (`.rs.rs-blue`), so the compact bar and footer stay light on
    `/`, `/download` and `/product`. Dark mode keeps the navy palette above. */
 :global(html[data-theme='light']) :global(.rs) .shell,
-:global(html[data-theme='light']) :global(.rs) .themeRow,
 :global(html[data-theme='light']) :global(.rs) .drawerLayer,
 :global(html[data-theme='light']) :global(.rs) .footer {
   color-scheme: light;
@@ -100,16 +97,6 @@
   --hc-logo-shadow: drop-shadow(0 2px 4px rgba(7, 26, 58, 0.24)) drop-shadow(0 1px 1px rgba(7, 26, 58, 0.16));
 }
 
-/* Sticky theme-row height exposed to every element (registered custom property
-   so it inherits from the root without a global selector): docs toolbars can
-   offset by --docs-header-h + --hc-theme-row-h (72 + 44 desktop, 64 + 44
-   <=760px) and anchor scroll margins can add the same amount. */
-@property --hc-theme-row-h {
-  syntax: '<length>';
-  inherits: true;
-  initial-value: 44px;
-}
-
 .shell ::selection,
 .footer ::selection {
   background: var(--hc-cta);
@@ -132,13 +119,6 @@
   font-family: var(--rayu-body);
 }
 
-/* Public routes: the transparent theme strip beneath the bar drops the header
-   hairline so the two bare glyphs aren't framed by lines. The private console
-   shell has no `.themeRow` sibling and keeps its border. */
-.shell:has(+ .themeRow) {
-  border-bottom-color: transparent;
-}
-
 /* Content box follows the standard grid: 1200px cap with the shared
    --ba-gutter clamp (32px desktop, ~24px tablet, 20px phone), matching
    `.bh-wrap` and the download/product containers so the logo and Get Start
@@ -151,35 +131,6 @@
   height: 100%;
   margin-inline: auto;
   padding-inline: 0;
-}
-
-/* Centred light/dark pair with a slim vertical divider pinned beneath the
-   sticky header on public routes above 760px. 44px tall so it hugs the bar;
-   transparent so page copy scrolls through with no frame or hairline covering
-   text; z-index 55 sits below the header (60) and above page content. The strip
-   itself ignores pointer events while its two 44px buttons stay clickable.
-   Phone widths swap it for the single header toggle. */
-.themeRow {
-  position: sticky;
-  top: var(--hc-header-h);
-  z-index: 55;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  box-sizing: border-box;
-  width: 100%;
-  height: var(--hc-theme-row-h, 44px);
-  background: transparent;
-  box-shadow: none;
-  pointer-events: none;
-}
-
-/* The divider stays visible between the two bare glyphs; pointer events pass
-   through the transparent strip everywhere except the buttons. */
-
-.themeRow button {
-  pointer-events: auto;
 }
 
 .shell .brand {
@@ -256,6 +207,15 @@
   line-height: 1;
 }
 
+/* The header/drawer wordmark is always English, so its box must keep the same
+   geometry in both languages: `.rs :lang(km)` matches this wrapper by inherited
+   language and would raise its strut to 1.75, shifting the wordmark and its
+   underline. */
+.shell .wordBox:lang(km),
+.drawerLayer .wordBox:lang(km) {
+  line-height: 1;
+}
+
 .shell .word:lang(km),
 .drawerLayer .word:lang(km) {
   font-family: var(--rayu-heading);
@@ -306,7 +266,9 @@
 
 .shell .langBadge,
 .drawerLayer .langBadge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-top: 8px;
   margin-left: 1px;
   padding: 0;
@@ -318,6 +280,15 @@
   text-transform: uppercase;
   white-space: nowrap;
   transition: color 150ms ease;
+}
+
+.shell .flagIcon,
+.drawerLayer .flagIcon {
+  display: block;
+  flex: none;
+  width: 14px;
+  height: 10px;
+  margin: 0;
 }
 
 .shell .langSwap:hover .langBadge,
@@ -872,24 +843,13 @@
 
 /* Matches docs --docs-header-h and console --rc-pill-bottom (64px <=760px). */
 @media (max-width: 760px) {
-  .shell,
-  .themeRow {
+  .shell {
     --hc-header-h: 64px;
-  }
-
-  /* Public phones: the pair row is hidden and the header carries one compact
-     toggle beside the menu; its hairline returns now that no glyphs sit below. */
-  .themeRow {
-    display: none;
-  }
-
-  .shell:has(+ .themeRow) {
-    border-bottom-color: var(--hc-line);
   }
 
   /* GitHub stays one tap away in the drawer on phones, freeing the header slot
      for the theme toggle (private console keeps its header icon). */
-  .shell:has(+ .themeRow) .gh {
+  .shell .gh {
     display: none;
   }
 }
@@ -935,7 +895,7 @@
   }
 }
 
-/* Small phones (<=365px): brand plus the 44px theme toggle and menu must fit
+/* Small phones (<=365px): brand plus the 44px theme toggle and 44px menu must fit
    inside the 20px gutters at 320px (280px content). Compacts the lockup and
    gaps while keeping the full fox + RayuCode wordmark. */
 @media (max-width: 365px) {
@@ -1012,11 +972,11 @@
   }
 }
 
-/* Narrow phones (≤439px): below 440px the full lockup with the language
+/* Narrow phones (≤479px): below 480px the full lockup with the language
    superscript, the 44px theme toggle and the 44px menu button need the whole
    bar, so the header's Get Start steps out — the drawer keeps its own Get
-   Start action. 440px and up fit all three. */
-@media (max-width: 439px) {
+   Start action. 480px and up fit all three. */
+@media (max-width: 479px) {
   .shell .cta {
     display: none;
   }

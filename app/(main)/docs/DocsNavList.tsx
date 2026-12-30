@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { BookOpen } from 'lucide-react'
 import { useRelayLang } from '../components/relayLang'
 import { docGroupKm, docTitleKm, type NavGroup } from './docsNav'
+import { stripTitleKhan } from './docText'
 import { ICONS } from './docIcons'
 import s from './docs.module.css'
 
@@ -20,7 +21,7 @@ export default function DocsNavList({ nav, activeSlug }: { nav: NavGroup[]; acti
       </Link>
       {nav.map((g) => (
         <div key={g.label} className={s.navGroup}>
-          <div className={s.groupLabel}>{km ? docGroupKm(g.label) : g.label}</div>
+          <div className={s.groupLabel}>{km ? stripTitleKhan(docGroupKm(g.label)) : g.label}</div>
           <ul className={s.navList}>
             {g.items.map((item) => {
               const Icon = ICONS[item.icon]
@@ -32,7 +33,7 @@ export default function DocsNavList({ nav, activeSlug }: { nav: NavGroup[]; acti
                     aria-current={item.slug === activeSlug ? 'page' : undefined}
                   >
                     <Icon size={16} strokeWidth={1.6} aria-hidden="true" />
-                    <span>{km ? docTitleKm(item.slug, item.title) : item.title}</span>
+                    <span>{km ? stripTitleKhan(docTitleKm(item.slug, item.title)) : item.title}</span>
                   </Link>
                 </li>
               )

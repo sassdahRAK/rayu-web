@@ -527,18 +527,32 @@
     max-height: none;
     border: 0;
     border-radius: 0;
-    transform: translateY(10px);
+    transform: translateY(24px);
   }
   .panelOpen { transform: none; }
   .backdrop { display: none; }
   .page {
     height: calc(100dvh - 250px);
-    min-height: 420px;
+    min-height: min(420px, calc(100dvh - 250px));
     border-radius: 8px;
   }
-  .log { padding: 14px 14px 12px; }
+  .log {
+    padding: 14px calc(14px + env(safe-area-inset-right)) 12px calc(14px + env(safe-area-inset-left));
+  }
   .head { padding-left: 14px; }
-  .composer { padding-left: 10px; padding-right: 10px; }
+  /* Full-screen panel only: clear the status bar/notch at the top and the
+     notch in landscape so the title and controls never clip. */
+  .panel .head {
+    padding-top: calc(6px + env(safe-area-inset-top));
+    padding-left: calc(14px + env(safe-area-inset-left));
+    padding-right: calc(6px + env(safe-area-inset-right));
+  }
+  .composer {
+    padding-left: calc(10px + env(safe-area-inset-left));
+    padding-right: calc(10px + env(safe-area-inset-right));
+  }
+  :global(.rs) .starter { padding-left: 8px; padding-right: 8px; }
+  :global(.rs) .moreTopics { padding-left: 8px; padding-right: 8px; }
 }
 @media (hover: none) {
   .launcherHint { display: none; }
