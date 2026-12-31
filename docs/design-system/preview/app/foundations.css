@@ -1,0 +1,138 @@
+/* RayuCode Design System Preview — Foundations specimen.
+   Every size and colour reads the shared .specimen contract:
+   --bg/--surface/--raised/--line/--ink/--body/--muted/--accent/--action
+   --link/--focus/--success/--warning/--danger, --radius, --scale, --gap,
+   --pad-x, --control-h, --label-size, --weight, --mono, --rayu-heading. */
+
+.fnd {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--gap) * 1.15);
+  padding: calc(var(--pad-x) * 1.1) var(--pad-x) calc(var(--pad-x) * 1.35);
+  color: var(--body);
+  font-size: calc(14px * var(--scale));
+  line-height: 1.55;
+}
+
+.fnd-head { display: flex; flex-direction: column; gap: 4px; }
+.fnd-title { min-width: 0; overflow-wrap: anywhere; font-size: calc(23px * var(--scale)); line-height: 1.18; letter-spacing: -0.01em; }
+.specimen[data-lang="km"] .fnd-title { letter-spacing: normal; line-height: 1.42; }
+.fnd-sub { max-width: 62ch; color: var(--muted); font-size: calc(13px * var(--scale)); overflow-wrap: anywhere; }
+.fnd-h3 { color: var(--ink); font-size: calc(13px * var(--scale)); font-weight: 600; line-height: 1.4; }
+.fnd-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+
+/* Brand ------------------------------------------------------------------ */
+
+.fnd-brand { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--gap) * 1.1); padding: calc(var(--gap) * 1.1); }
+.fnd-brand-mark { flex: none; width: calc(84px * var(--scale)); height: calc(84px * var(--scale)); overflow: hidden; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--raised); }
+.fnd-brand-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.fnd-brand-copy { display: flex; flex: 1 1 220px; flex-direction: column; gap: 5px; min-width: 0; }
+.fnd-wordmark { min-width: 0; overflow-wrap: anywhere; font-family: var(--rayu-heading, "Rayu Custom Color", "Rayu Khmer", sans-serif); font-size: calc(28px * var(--scale)); font-weight: 400; line-height: 1.12; letter-spacing: -0.01em; color: var(--ink); }
+.fnd-tagline { color: var(--body); font-size: calc(14px * var(--scale)); line-height: 1.55; overflow-wrap: anywhere; }
+.fnd-specs { display: grid; gap: 5px; margin: 6px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.fnd-specs > div { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+.fnd-specs dt { flex: none; color: var(--ink); font-size: calc(13px * var(--scale)); font-weight: 600; line-height: 1.45; }
+.fnd-specs dd { margin: 0; color: var(--muted); font-size: calc(13px * var(--scale)); line-height: 1.45; overflow-wrap: anywhere; }
+
+/* Colors ----------------------------------------------------------------- */
+
+.fnd-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(172px, 100%), 1fr)); gap: calc(var(--gap) * 0.6); }
+.fnd-swatch { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: var(--control-h); padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); color: var(--ink); font: inherit; text-align: left; cursor: pointer; transition: border-color 150ms var(--ds-ease), background-color 150ms var(--ds-ease); }
+.fnd-swatch:hover { border-color: var(--line-strong); background: var(--surface); }
+.fnd-swatch.is-copied { border-color: var(--focus); }
+.fnd-swatch-chip { flex: none; width: 32px; height: 32px; border: 1px solid var(--line-strong); border-radius: 8px; }
+.fnd-swatch-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.fnd-swatch-name { font-size: calc(13px * var(--scale)); font-weight: 500; line-height: 1.35; }
+.fnd-swatch-hex { font-family: var(--mono); font-size: calc(13px * var(--scale)); line-height: 1.35; color: var(--muted); overflow-wrap: anywhere; }
+.fnd-swatch-check { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--raised); color: var(--ink); }
+.fnd-status { min-height: 1.4em; color: var(--muted); font-size: calc(13px * var(--scale)); }
+.fnd-status.is-error { color: var(--danger); }
+
+/* Typography ------------------------------------------------------------- */
+
+.fnd-fields { display: grid; gap: var(--gap); }
+.fnd-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fnd-field-label { color: var(--ink); font-size: calc(13px * var(--scale)); font-weight: 500; line-height: 1.4; }
+.fnd-proof { color: var(--ink); overflow-wrap: anywhere; }
+.fnd-proof-display { margin-top: 2px; font-family: var(--rayu-heading, "Rayu Custom Color", "Rayu Khmer", sans-serif); font-size: calc(26px * var(--scale)); font-weight: 400; line-height: 1.12; letter-spacing: -0.01em; }
+.fnd-proof-display[lang="km"] { line-height: 1.42; letter-spacing: normal; }
+.fnd-proof-body { color: var(--body); font-size: calc(15px * var(--scale)); line-height: 1.6; }
+.fnd-proof-body[lang="km"] { line-height: 1.75; }
+.fnd-scale-note { max-width: 68ch; color: var(--muted); font-size: calc(13px * var(--scale)); line-height: 1.45; }
+.fnd-scale { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.fnd-scale-row { display: grid; gap: 2px 16px; min-width: 0; padding: 11px 14px; border-top: 1px solid var(--line); }
+.fnd-scale-row:first-child { border-top: 0; }
+.fnd-scale-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.fnd-scale-name { color: var(--ink); font-size: calc(13px * var(--scale)); font-weight: 500; line-height: 1.4; }
+.fnd-scale-meta code { font-family: var(--mono); font-size: calc(13px * var(--scale)); line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
+.fnd-scale-line { min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+.fnd-scale-line.is-heading { font-family: var(--rayu-heading, "Rayu Custom Color", "Rayu Khmer", sans-serif); font-weight: 400; letter-spacing: -0.01em; }
+.fnd-scale-line.is-body { color: var(--body); }
+.fnd-scale-line.is-mono { font-family: var(--mono); color: var(--body); }
+.fnd-scale-line.is-heading[lang="km"] { letter-spacing: normal; }
+
+/* Spacing and radii ------------------------------------------------------ */
+
+.fnd-split { display: grid; gap: calc(var(--gap) * 1.1); }
+.fnd-bars { display: flex; flex-direction: column; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.fnd-bar-row { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 10px; min-width: 0; }
+.fnd-bar-num { font-family: var(--mono); font-size: calc(13px * var(--scale)); line-height: 1.2; color: var(--muted); }
+.fnd-bar { display: block; max-width: 100%; height: 10px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--accent) 55%, var(--surface)); }
+.fnd-radii { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.fnd-radius { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.fnd-radius-box { width: 46px; height: 46px; border: 1px solid var(--line-strong); background: var(--raised); }
+.fnd-radius-name { font-family: var(--mono); font-size: calc(13px * var(--scale)); line-height: 1.4; color: var(--ink); }
+.fnd-radius-use { color: var(--muted); font-size: calc(13px * var(--scale)); line-height: 1.4; }
+
+/* Icons ------------------------------------------------------------------ */
+
+.fnd-icon-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.fnd-seg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.fnd-seg button { min-height: 34px; padding: 0 12px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--body); font: inherit; font-size: calc(13px * var(--scale)); font-weight: 500; line-height: 1.2; cursor: pointer; transition: background-color 150ms var(--ds-ease), color 150ms var(--ds-ease); }
+.fnd-seg button:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+.fnd-seg button[aria-pressed="true"] { border-color: var(--line-strong); background: var(--raised); color: var(--ink); }
+.fnd-toolbar-note { color: var(--muted); font-size: calc(13px * var(--scale)); }
+.fnd-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fnd-icon { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.fnd-icon-glyph { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--ink); transition: transform 150ms var(--ds-ease), border-color 150ms var(--ds-ease), color 150ms var(--ds-ease); }
+.fnd-icon:hover .fnd-icon-glyph { transform: translateY(-2px); border-color: var(--line-strong); color: var(--accent); }
+.fnd-icon-name { color: var(--muted); font-size: calc(13px * var(--scale)); line-height: 1.3; overflow-wrap: anywhere; }
+
+/* Accessibility ---------------------------------------------------------- */
+
+.fnd-checks { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.fnd-check { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-width: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.fnd-check-pair { display: inline-flex; flex: none; align-items: center; }
+.fnd-check-pair span { width: 18px; height: 18px; border: 1px solid var(--line-strong); border-radius: 999px; }
+.fnd-check-pair span + span { margin-left: -8px; }
+.fnd-check-name { display: flex; flex: 1 1 120px; flex-direction: column; gap: 1px; min-width: 0; color: var(--ink); font-size: calc(13px * var(--scale)); font-weight: 500; line-height: 1.35; }
+.fnd-check-name code { font-family: var(--mono); font-weight: 400; font-size: calc(13px * var(--scale)); color: var(--muted); overflow-wrap: anywhere; }
+.fnd-check-ratio { flex: none; font-family: var(--mono); font-size: calc(13px * var(--scale)); color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fnd-chip { display: inline-flex; flex: none; align-items: center; gap: 5px; max-width: 100%; padding: 3px 8px; border: 1px solid currentColor; border-radius: 999px; font-size: calc(13px * var(--scale)); font-weight: 500; line-height: 1.35; white-space: nowrap; }
+.fnd-chip svg { flex: none; }
+.fnd-chip.is-pass { color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
+.fnd-chip.is-fail { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.fnd-focus { display: flex; flex-wrap: wrap; align-items: center; gap: 12px var(--gap); }
+.fnd-focus-sample { display: inline-flex; align-items: center; justify-content: center; max-width: 100%; min-width: 0; overflow-wrap: anywhere; min-height: var(--control-h); padding: 0 var(--pad-x); border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--raised); color: var(--ink); font-size: var(--label-size); font-weight: var(--weight); line-height: 1.2; }
+.fnd-focus-sample.is-ring { outline: 2px solid var(--focus); outline-offset: 2px; }
+.fnd-focus-note { flex: 1 1 200px; min-width: 0; color: var(--muted); font-size: calc(13px * var(--scale)); }
+
+/* Container queries ------------------------------------------------------ */
+
+@container (min-width: 540px) {
+  .fnd-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+@container (min-width: 600px) {
+  .fnd-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 32px; }
+  .fnd-scale-row { grid-template-columns: 142px minmax(0, 1fr); align-items: baseline; gap: 4px 16px; padding: 12px 16px; }
+}
+
+/* Motion preferences ----------------------------------------------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .fnd-swatch,
+  .fnd-seg button,
+  .fnd-icon-glyph { transition: none; }
+  .fnd-icon:hover .fnd-icon-glyph { transform: none; }
+}

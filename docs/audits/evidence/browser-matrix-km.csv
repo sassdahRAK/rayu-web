@@ -1,0 +1,17 @@
+route,width,theme,lang,status,applied_lang,applied_theme,overflow_px,small_targets,contrast_checked,contrast_viol,contrast_skip,anims,skip,h1,console_err,failed_req,load_ms
+/,390,dark,km,200,km,dark,0,7,433,9,30,0,1,1,0,0,2252
+/,1280,dark,km,200,km,dark,0,7,440,9,30,0,1,1,0,0,2032
+/,390,light,km,200,km,light,0,7,433,79,30,0,1,1,0,0,1759
+/,1280,light,km,200,km,light,0,7,440,79,30,0,1,1,0,0,1954
+/docs,390,dark,km,200,km,dark,0,3,156,2,28,2,0,1,0,0,1955
+/docs,1280,dark,km,200,km,dark,0,3,165,3,32,2,0,1,0,0,1702
+/docs,390,light,km,200,km,light,0,3,156,7,28,2,0,1,0,0,1604
+/docs,1280,light,km,200,km,light,0,3,165,8,32,2,0,1,0,0,1680
+/docs/01-installation,390,dark,km,200,km,dark,0,0,285,1,20,2,0,1,0,0,8214
+/docs/01-installation,1280,dark,km,200,km,dark,0,1,313,2,25,2,0,1,0,0,2047
+/docs/01-installation,390,light,km,200,km,light,0,0,285,21,20,2,0,1,0,0,1691
+/docs/01-installation,1280,light,km,200,km,light,0,1,313,14,25,2,0,1,0,0,1955
+/dashboard,390,dark,km,200,km,dark,0,2,150,1,0,0,1,1,0,0,4907
+/dashboard,1280,dark,km,200,km,dark,0,2,172,1,0,0,1,1,0,0,4860
+/dashboard,390,light,km,200,km,light,0,2,150,3,0,0,1,1,0,0,4821
+/dashboard,1280,light,km,200,km,light,0,2,172,3,0,0,1,1,0,0,4911

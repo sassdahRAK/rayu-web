@@ -1,0 +1,31 @@
+check,route,width,theme,result,notes
+keyboard_tab14,/,1280,dark,stops=14;no_indicator=0;offscreen=0,"first=a.skip;name=Skip to content;outline=solid 2px rgb(59, 139, 255)"
+keyboard_tab14,/docs,1280,dark,stops=14;no_indicator=0;offscreen=0,"first=a.BlueHomeChrome_logo__3UXeZ;name=RayuCode home;outline=solid 2px rgb(59, 139, 255)"
+keyboard_tab14,/docs/01-installation,1280,dark,stops=14;no_indicator=0;offscreen=0,"first=a.BlueHomeChrome_logo__3UXeZ;name=RayuCode home;outline=solid 2px rgb(59, 139, 255)"
+keyboard_tab14,/dashboard,1280,dark,stops=14;no_indicator=0;offscreen=0,"first=a.skip;name=Skip to content;outline=solid 2px rgb(59, 139, 255)"
+keyboard_tab14,/sign-in,1280,dark,stops=14;no_indicator=2;offscreen=1,"first=a.auth_brand__M9DPj;name=Rayu Code home;outline=solid 2px rgb(59, 139, 255)"
+reduced_motion,/,390,dark,normal_running=0;reduced_running=0,long_transition_samples=div.rs t=0.35s a=0s
+reduced_motion,/models,390,dark,normal_running=0;reduced_running=0,long_transition_samples=div.rs t=0.35s a=0s
+reduced_motion,/faq,390,dark,normal_running=0;reduced_running=0,long_transition_samples=div.rs t=0.35s a=0s
+reduced_motion,/docs,390,dark,normal_running=2;reduced_running=0,long_transition_samples=div.rs t=0.35s a=0s
+reduced_motion,/docs/01-installation,390,dark,normal_running=2;reduced_running=0,long_transition_samples=div.rs t=0.35s a=0s
+reduced_motion,/dashboard,390,dark,normal_running=0;reduced_running=0,long_transition_samples=div.h-full t=0.5s a=0s
+skip_link_first_tab,/,1280,dark,hash=#main;target_exists=true;initial_y=-100;first_tab=a:Skip to content;first_tab_on_viewport=true;skip_activation=#main->div#main,
+skip_link_first_tab,/models,1280,dark,hash=#main;target_exists=true;initial_y=-100;first_tab=a:Skip to content;first_tab_on_viewport=true;skip_activation=#main->div#main,
+skip_link_first_tab,/plans,1280,dark,hash=#main;target_exists=true;initial_y=-100;first_tab=a:Skip to content;first_tab_on_viewport=true;skip_activation=#main->div#main,
+skip_link_first_tab,/faq,1280,dark,hash=#main;target_exists=true;initial_y=-100;first_tab=a:Skip to content;first_tab_on_viewport=true;skip_activation=#main->div#main,
+skip_link_first_tab,/sign-in,1280,dark,hash=none;target_exists=false;initial_y=;first_tab=a:Rayu Code;first_tab_on_viewport=true;skip_activation=not-first,
+skip_link_first_tab,/docs,1280,dark,hash=#docs-main;target_exists=true;initial_y=-60;first_tab=a:RayuCode;first_tab_on_viewport=true;skip_activation=not-first,
+skip_link_first_tab,/docs/01-installation,1280,dark,hash=#docs-main;target_exists=true;initial_y=-60;first_tab=a:RayuCode;first_tab_on_viewport=true;skip_activation=not-first,
+skip_link_first_tab,/dashboard,1280,dark,hash=#main;target_exists=true;initial_y=-100;first_tab=a:Skip to content;first_tab_on_viewport=true;skip_activation=#main->main#main,
+skip_link_first_tab,/dashboard/usage,1280,dark,hash=#main;target_exists=true;initial_y=-100;first_tab=a:Skip to content;first_tab_on_viewport=true;skip_activation=#main->main#main,
+skip_link_first_tab,/dashboard/api-keys,1280,dark,hash=#main;target_exists=true;initial_y=-100;first_tab=a:Skip to content;first_tab_on_viewport=true;skip_activation=#main->main#main,
+text_resize_200pct_heuristic,/,1280,light,overflow_before=0;overflow_after=0;clipped=5;offscreen=8,clipped_sample=p.MomentsFromTheRoad_cardCaption__0rFyc;offscreen_sample=em.BlueHero_builds__qX_It
+text_resize_200pct_heuristic,/faq,1280,light,overflow_before=0;overflow_after=0;clipped=0;offscreen=1,clipped_sample=;offscreen_sample=span
+text_resize_200pct_heuristic,/docs/01-installation,1280,light,overflow_before=0;overflow_after=0;clipped=0;offscreen=8,clipped_sample=;offscreen_sample=text
+text_resize_200pct_heuristic,/dashboard,1280,light,overflow_before=0;overflow_after=92;clipped=0;offscreen=0,clipped_sample=;offscreen_sample=
+text_resize_200pct_heuristic,/sign-in,1280,light,overflow_before=0;overflow_after=0;clipped=0;offscreen=0,clipped_sample=;offscreen_sample=
+drawer_modal,/,390,dark,button=44x44;role=dialog;aria-modal=true;focus_inside=true;tabs_outside=0,escape_focus_return=true;dialog_node_after_escape=true
+docs_skip_link_focus,/docs/01-installation,1280,light,tab_index_pos=10;initial_top=-60;focused_top=11,"focused_color=rgb(244, 248, 255);focused_bg=rgb(7, 26, 58);outline=solid 2px rgb(0, 110, 255)"
+docs_skip_link_focus,/docs/01-installation,1280,dark,tab_index_pos=10;initial_top=-60;focused_top=10,"focused_color=rgb(5, 11, 28);focused_bg=rgb(255, 255, 255);outline=solid 2px rgb(59, 139, 255)"
+landmarks,/,1280,dark,main_landmarks=0;wrapper_div_main=true;navs=4;unlabeled_navs=0,h1=One model plans.A swarm builds.
