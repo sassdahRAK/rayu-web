@@ -1,0 +1,56 @@
+<svg role="img" aria-labelledby="logo-title" id="logo" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title id="logo-title">Fox logo</title>
+  <g id="background">
+    <rect width="1024" height="1024" data-color="right" fill="#FFFFFF"/>
+    <path data-color="left" fill="#08072D" d="M0 0H779L776 24 662 184 486 460 493 840 520 1024H0Z"/>
+  </g>
+  <defs>
+    <linearGradient id="fox-base" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1024">
+      <stop offset="0" data-color="shadow" stop-color="#4D83DB"/>
+      <stop offset=".14" data-color="red" stop-color="#054CA8"/>
+      <stop offset=".31" data-color="orange" stop-color="#006EFF"/>
+      <stop offset=".36" data-color="red" stop-color="#054CA8"/>
+      <stop offset=".53" data-color="orange" stop-color="#006EFF"/>
+      <stop offset=".57" data-color="shadow" stop-color="#4D83DB"/>
+      <stop offset=".75" data-color="red" stop-color="#054CA8"/>
+      <stop offset="1" data-color="orange" stop-color="#006EFF"/>
+    </linearGradient>
+    <linearGradient id="fox-rear-shade" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1024">
+      <stop offset="0" data-color="shadow" stop-color="#4D83DB"/>
+      <stop offset=".33" data-color="red" stop-color="#054CA8"/>
+      <stop offset=".55" data-color="shadow" stop-color="#4D83DB"/>
+      <stop offset=".72" data-color="shadow" stop-color="#4D83DB"/>
+      <stop offset="1" data-color="orange" stop-color="#006EFF"/>
+    </linearGradient>
+    <linearGradient id="fox-mane" gradientUnits="userSpaceOnUse" x1="0" y1="50" x2="0" y2="990">
+      <stop offset="0" data-color="shadow" stop-color="#4D83DB"/>
+      <stop offset=".25" data-color="orange" stop-color="#006EFF"/>
+      <stop offset=".52" data-color="red" stop-color="#054CA8"/>
+      <stop offset=".67" data-color="red" stop-color="#054CA8"/>
+      <stop offset=".9" data-color="gold" stop-color="#00E6CB"/>
+      <stop offset="1" data-color="gold" stop-color="#00E6CB"/>
+    </linearGradient>
+    <clipPath id="silhouette-clip">
+      <use href="#silhouette"/>
+    </clipPath>
+  </defs>
+  <path id="silhouette" fill="url(#fox-base)" d="M359 0H368 C407 20 471 98 510 164 Q530 161 550 162 Q540 122 505 101 Q555 112 581 158 Q579 109 543 68 Q592 90 609 141 L616 135 Q615 115 608 102 Q621 113 627 125 C689 76 766 9 780 22 C801 43 780 194 749 284 Q770 322 778 359 C769 390 772 412 751 434 Q765 466 856 560 Q869 573 854 593 C780 696 695 650 637 632 C600 621 585 636 577 669 C564 730 644 767 641 862 Q622 832 597 815 C625 911 585 979 535 1024H510 C454 917 342 903 287 802 Q284 838 298 876 C210 811 166 704 195 603 Q171 627 150 668 C131 533 200 387 279 296 C277 153 331 19 359 0Z"/>
+  <g id="fox" clip-path="url(#silhouette-clip)">
+    <path id="rear-shading" fill="url(#fox-rear-shade)" d="M362 0 C291 96 276 241 317 327 Q210 405 187 551 Q211 517 254 491 Q180 640 251 751 Q250 692 271 650 Q278 768 401 850 Q381 818 373 789 C401 828 503 868 519 988 L545 1030 H100 V0Z"/>
+    <path id="mane" fill="url(#fox-mane)" d="M355 80 Q270 231 317 327 Q211 406 187 551 Q213 513 254 491 Q183 643 251 751 Q250 692 271 650 Q278 768 401 850 Q381 818 373 789 C401 828 503 868 519 988 C655 838 495 761 517 671 Q490 708 512 758 Q429 687 480 616 Q392 648 408 746 L418 773 L360 653 L374 340 L403 304 L418 186Z"/>
+    <path id="inner-ear" fill="url(#fox-base)" d="M370 89L442 223 438 277 381 243 356 308 341 186Z"/>
+    <g id="gold-accents">
+        <path id="mane-spark-1" data-color="gold" fill="#00E6CB" opacity="0.5" d="M256 576 Q272 594 285 617 Q267 603 252 589 Q249 581 256 576Z"/>
+        <path id="mane-spark-2" data-color="gold" fill="#00E6CB" opacity="0.5" d="M312 703 Q332 721 348 750 Q328 733 306 716 Q304 708 312 703Z"/>
+        <path id="mane-spark-3" data-color="gold" fill="#00E6CB" opacity="0.5" d="M432 875 Q455 895 475 928 Q451 907 425 888 Q424 880 432 875Z"/>
+        <path id="mane-spark-4" data-color="gold" fill="#00E6CB" opacity="0.5" d="M579 757 Q590 768 603 790 Q586 776 571 765 Q570 759 579 757Z"/>
+        <path id="mane-spark-5" data-color="gold" fill="#00E6CB" opacity="0.5" d="M225 441 Q241 453 255 474 Q237 462 219 449 Q217 443 225 441Z"/>
+      <path id="mane-sweep" data-color="gold" fill="#00E6CB" opacity="0.5" d="M468 784 Q546 844 528 908 Q523 848 468 784Z"/>
+    </g>
+    <g id="face-details">
+      <path id="face" data-color="face" fill="#FFFFFF" d="M353 297 C315 210 337 102 363 54 Q367 46 374 50 C416 76 462 155 469 242 Q502 224 539 216 L514 171 Q530 169 552 171 Q558 188 557 208 Q573 170 536 119 Q577 142 584 214 Q599 158 573 96 Q618 149 602 216 Q626 181 622 127 Q643 169 621 230 Q633 217 639 193 Q654 199 671 212 Q701 117 764 57 Q777 128 735 264 Q714 238 684 222 Q745 286 761 364 C690 416 762 477 828 551 Q778 550 784 578 Q790 602 813 611 C792 639 741 642 694 626 C631 605 574 567 502 574 C408 585 369 671 418 773 C333 710 279 598 355 503 Q312 512 277 541 Q286 476 341 421 Q306 426 277 445 Q306 374 363 322 Q404 287 393 248 Q412 252 430 266 Q426 228 391 193 Q418 199 436 215 Q420 147 373 101 Q342 174 363 266 Q366 286 353 297Z"/>
+      <path id="eye" data-color="eye" fill="#02619C" d="M489 383 C598 361 625 399 646 461 C594 419 566 457 531 410 Q516 391 489 383Z"/>
+      <path id="nose" data-color="nose" fill="#004085" d="M798 556 Q828 579 856 560 Q872 586 818 613 Q785 602 783 575 Q782 561 798 556Z"/>
+    </g>
+  </g>
+</svg>

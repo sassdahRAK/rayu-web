@@ -11,17 +11,13 @@ import {
   type PointerEvent,
 } from 'react'
 import Link from 'next/link'
+import Image from 'next/image'
 import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Code2,
-  Globe,
-  Monitor,
   Pause,
   Play,
-  Terminal,
-  type LucideIcon,
 } from 'lucide-react'
 import { PRODUCTS } from '@/lib/installProducts'
 import { useRelayLang } from '../components/relayLang'
@@ -52,7 +48,12 @@ type SurfaceKey = 'terminal' | 'vscode' | 'desktop' | 'studio'
 
 interface Surface {
   key: SurfaceKey
-  icon: LucideIcon
+  /** Product mark under public/brand/surfaces/. The card title names the
+   *  surface, so the mark is decorative and carries no alt text. */
+  iconSrc: string
+  /** Monochrome glyph painted through a CSS mask so it takes the deck ink;
+   *  multi-colour marks (fox, Chrome) ship their own colours as an image. */
+  mono?: boolean
   /** Short surface word for the live region, index buttons and card position. */
   short: Bi
   name: string
@@ -66,7 +67,8 @@ interface Surface {
 const SURFACES: Surface[] = [
   {
     key: 'terminal',
-    icon: Terminal,
+    iconSrc: '/brand/surfaces/terminal.svg',
+    mono: true,
     short: { en: 'Terminal', km: 'Terminal' },
     name: PRODUCTS.cli.name,
     line: { en: PRODUCTS.cli.oneLiner, km: 'binary តែមួយ មិនត្រូវការ Node.js។' },
@@ -76,7 +78,7 @@ const SURFACES: Surface[] = [
   },
   {
     key: 'vscode',
-    icon: Code2,
+    iconSrc: '/brand/surfaces/vscode.svg',
     short: { en: 'VS Code', km: 'VS Code' },
     name: PRODUCTS.vscode.name,
     line: { en: PRODUCTS.vscode.oneLiner, km: 'ភ្នាក់ងារដូចគ្នានៅក្នុង editor របស់អ្នក។' },
@@ -86,7 +88,7 @@ const SURFACES: Surface[] = [
   },
   {
     key: 'desktop',
-    icon: Monitor,
+    iconSrc: '/brand/surfaces/desktop.svg',
     short: { en: 'Desktop', km: 'Desktop' },
     name: PRODUCTS.desktop.name,
     line: {
@@ -99,7 +101,7 @@ const SURFACES: Surface[] = [
   },
   {
     key: 'studio',
-    icon: Globe,
+    iconSrc: '/brand/surfaces/studio-chrome.svg',
     short: { en: 'Studio', km: 'Studio' },
     name: PRODUCTS.studio.name,
     line: { en: PRODUCTS.studio.oneLiner, km: 'Rayu នៅក្នុង browser មិនចាំបាច់ដំឡើងអ្វីទេ។' },
@@ -346,7 +348,6 @@ export default function SurfaceDeck() {
               {SURFACES.map((surface, positionIndex) => {
                 const depth = (positionIndex - index + COUNT) % COUNT
                 const isFront = depth === 0
-                const Icon = surface.icon
                 const style = {
                   '--d': depth,
                   '--sign': depth % 2 === 1 ? -1 : 1,
@@ -365,12 +366,25 @@ export default function SurfaceDeck() {
                     style={style}
                   >
                     <div className={styles.cardTop}>
-                      <Icon
-                        className={styles.cardIcon}
-                        size={20}
-                        strokeWidth={2}
-                        aria-hidden="true"
-                      />
+                      {surface.mono ? (
+                        <span
+                          className={`${styles.cardIcon} ${styles.cardIconMono}`}
+                          style={
+                            { '--brand-mask': `url(${surface.iconSrc})` } as CSSProperties
+                          }
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Image
+                          className={styles.cardIcon}
+                          src={surface.iconSrc}
+                          alt=""
+                          width={24}
+                          height={24}
+                          unoptimized
+                          aria-hidden="true"
+                        />
+                      )}
                       <span className={styles.cardPos} aria-hidden="true">
                         {position}
                       </span>

@@ -173,9 +173,20 @@
 
 .cardIcon {
   flex: 0 0 auto;
-  width: 20px;
-  height: 20px;
+  display: block;
+  width: 24px;
+  height: 24px;
   color: var(--ba-accent);
+  object-fit: contain;
+}
+
+/* A monochrome brand glyph is an image file, and an <img> cannot inherit the
+   page's colour, so paint it as a mask over `currentColor` instead: it then
+   follows the card ink (--ba-accent) in both themes. */
+.cardIconMono {
+  background: currentColor;
+  -webkit-mask: var(--brand-mask) center / contain no-repeat;
+  mask: var(--brand-mask) center / contain no-repeat;
 }
 
 .cardPos {
