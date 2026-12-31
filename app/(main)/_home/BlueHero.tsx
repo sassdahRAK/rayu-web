@@ -193,15 +193,12 @@ export default function BlueHero() {
             {km ? (
               <>
                 <span className={styles.brandword}>រាយុកូដ</span> ជាអ្នកជំនួយសរសេរកូដសម្រាប់ប្រើក្នុង Terminal,
-                VS Code និងកម្មវិធីលើកុំព្យូទ័រ។ ម៉ូដែលមួយរៀបចំផែនការ ហើយក្រុមភ្នាក់ងារធ្វើការស្របគ្នានៅពេលអាចបែងចែកការងារបាន។
-                អ្នកអាចពិនិត្យ និងអនុម័តការកែប្រែទាំងអស់ក្នុងពេលតែមួយ។
+                VS Code និងកម្មវិធីលើកុំព្យូទ័រ។ ការកែប្រែទាំងអស់ជា diff ដែលអ្នកអនុម័ត។
               </>
             ) : (
               <>
                 <span className={styles.brandword}>RayuCode</span> is the coding agent for your
-                terminal, VS Code and desktop. One model plans the work, workers build in parallel only
-                when the job divides cleanly, and every change comes back as a diff you review and
-                approve.
+                terminal, VS Code and desktop. Every change is a diff you approve.
               </>
             )}
           </p>

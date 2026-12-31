@@ -108,12 +108,17 @@
 /* ── Grid ────────────────────────────────────────────────── */
 
 .grid {
+  --mc-card-bg: #24272F;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(16px, 1.7vw, 22px);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+:global(html[data-theme="light"]) .grid {
+  --mc-card-bg: var(--ba-raised);
 }
 
 @media (max-width: 1023px) {
@@ -171,7 +176,7 @@
   padding: clamp(18px, 1.6vw, 24px);
   border: 1px solid var(--ba-line);
   border-radius: var(--mc-radius);
-  background: var(--ba-raised);
+  background: var(--mc-card-bg);
   box-shadow: var(--mc-shadow);
   color: var(--ba-body);
   text-decoration: none;
@@ -378,13 +383,6 @@
 
 .arrow {
   display: inline-block;
-}
-
-.note {
-  margin: clamp(14px, 1.6vw, 20px) 0 0;
-  color: var(--ba-muted);
-  font-size: 13px;
-  line-height: 1.5;
 }
 
 /* ── Fine-pointer tilt, spotlight and glare ──────────────── */

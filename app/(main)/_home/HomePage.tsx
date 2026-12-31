@@ -39,7 +39,7 @@ export default function HomePage({ data }: { data: HomeData }) {
       <BlueHero />
       <div className={s.aurora} id="home-aurora">
         <HomeReveal rootId="home-aurora" />
-        <ModelTiltCards models={models} usingDefaults={usingDefaults} />
+        <ModelTiltCards models={models} />
         <RequestTransform />
         <SurfaceDeck />
         <ToolkitSection />

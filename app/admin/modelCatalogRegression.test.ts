@@ -100,7 +100,7 @@ describe('dynamic customer model catalog', () => {
     const personal = read('app/(main)/models/ModelAccessViews.tsx')
 
     // The homepage mounts the interactive model cards; HomeSections keeps ModelsSection for other uses.
-    expect(home).toContain('<ModelTiltCards models={models} usingDefaults={usingDefaults} />')
+    expect(home).toContain('<ModelTiltCards models={models} />')
     for (const src of [homeSections, catalog, table, detail, personal]) {
       expect(src).toContain('<ModelDiscountBadge')
       expect(src).not.toContain('applyDiscountPreview')

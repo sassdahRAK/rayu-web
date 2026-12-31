@@ -15,7 +15,6 @@ import { useRelayLang } from '../components/relayLang'
 import { ctxLabel, fmt, type HomeModel } from './data'
 import s from './ModelTiltCards.module.css'
 
-const MAX_CARDS = 6
 /** Must match the mcFloat keyframes duration in ModelTiltCards.module.css. */
 const FLOAT_CYCLE_S = 7
 /** Tilt variables (--tx/--ty, −1..1); cleared on leave so the card springs back. */
@@ -32,7 +31,17 @@ function capsFor(model: HomeModel): Cap[] {
   ].filter((cap): cap is Cap => cap !== null)
 }
 
-function TiltCard({ model, km, index }: { model: HomeModel; km: boolean; index: number }) {
+function TiltCard({
+  model,
+  km,
+  index,
+  total,
+}: {
+  model: HomeModel
+  km: boolean
+  index: number
+  total: number
+}) {
   const cardRef = useRef<HTMLAnchorElement>(null)
   const frameRef = useRef(0)
   const reducedRef = useRef(false)
@@ -93,7 +102,7 @@ function TiltCard({ model, km, index }: { model: HomeModel; km: boolean; index: 
 
   const ctx = ctxLabel(model.ctx, km)
   const caps = capsFor(model)
-  const floatDelay = `${(-index * (FLOAT_CYCLE_S / MAX_CARDS)).toFixed(2)}s`
+  const floatDelay = `${(-index * (FLOAT_CYCLE_S / Math.max(total, 1))).toFixed(2)}s`
 
   return (
     <li className={s.cell} style={{ '--mc-delay': floatDelay } as CSSProperties}>
@@ -149,16 +158,9 @@ function TiltCard({ model, km, index }: { model: HomeModel; km: boolean; index: 
   )
 }
 
-export default function ModelTiltCards({
-  models,
-  usingDefaults,
-}: {
-  models: HomeModel[]
-  usingDefaults: boolean
-}) {
+export default function ModelTiltCards({ models }: { models: HomeModel[] }) {
   const [lang] = useRelayLang()
   const km = lang === 'km'
-  const shown = models.slice(0, MAX_CARDS)
   const gridRef = useRef<HTMLUListElement>(null)
   const [live, setLive] = useState(false)
 
@@ -186,7 +188,7 @@ export default function ModelTiltCards({
       observer?.disconnect()
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [shown.length])
+  }, [models.length])
 
   return (
     <section className={s.section} id="models" aria-labelledby="bh-models-title">
@@ -208,20 +210,18 @@ export default function ModelTiltCards({
           </Link>
         </div>
 
-        {shown.length > 0 ? (
+        {models.length > 0 ? (
           <ul className={s.grid} ref={gridRef} data-live={live ? 'true' : 'false'}>
-            {shown.map((model, index) => (
-              <TiltCard key={model.id} model={model} km={km} index={index} />
+            {models.map((model, index) => (
+              <TiltCard
+                key={model.id}
+                model={model}
+                km={km}
+                index={index}
+                total={models.length}
+              />
             ))}
           </ul>
-        ) : null}
-
-        {usingDefaults ? (
-          <p className={s.note}>
-            {km
-              ? 'អត្រាខ្លះជាតម្លៃលំនាំដើម ព្រោះទិន្នន័យផ្ទាល់មិនបានផ្ទុកពេញលេញ។'
-              : 'Some rates are built-in defaults because live data did not fully load.'}
-          </p>
         ) : null}
       </div>
     </section>
