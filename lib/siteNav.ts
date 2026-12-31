@@ -34,7 +34,6 @@ export const PRODUCT_MENU = [
   { key: 'vscode', href: '/product/vscode' },
   { key: 'desktop', href: '/product/desktop' },
   { key: 'studio', href: '/download#studio' },
-  { key: 'swarm', href: '/product/swarm' },
 ] as const
 
 export type ProductMenuKey = (typeof PRODUCT_MENU)[number]['key']

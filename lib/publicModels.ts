@@ -1,4 +1,6 @@
 import { apiUrl } from './config'
+import { DEV_MOCK_MODELS } from './devMockFixtures'
+import { isDevMockSessionEnabled } from './devMockSession'
 import { isModelAvailable, type ModelAvailabilityFields } from './modelAvailability'
 import { isValidDiscountPercent } from './modelDiscount'
 
@@ -115,6 +117,9 @@ export function parsePublicModelCatalog(value: unknown): PublicModelCatalog {
 }
 
 export async function fetchPublicModelCatalog(signal?: AbortSignal): Promise<PublicModelCatalog> {
+  if (isDevMockSessionEnabled()) {
+    return parsePublicModelCatalog({ models: DEV_MOCK_MODELS })
+  }
   const response = await fetch(apiUrl('/models'), { cache: 'no-store', signal })
   if (!response.ok) throw new Error(`Model catalog request failed (${response.status})`)
   return parsePublicModelCatalog(await response.json())
@@ -158,6 +163,9 @@ function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Promise<
 
 /** Server-side catalog for indexable pages and sitemap; admin changes appear within 5 minutes. */
 export async function fetchPublicModelCatalogCached(): Promise<PublicModelCatalog> {
+  if (isDevMockSessionEnabled()) {
+    return parsePublicModelCatalog({ models: DEV_MOCK_MODELS })
+  }
   const response = await withTimeout(
     fetch(apiUrl('/models'), { next: { revalidate: 300 } }),
     CATALOG_TIMEOUT_MS,

@@ -30,6 +30,9 @@ const REFERRAL_CODE_KEY = 'rayu_referral_code'
 const REFRESH_SKEW_MS = 60_000
 
 function readStoredSession(): RayuSession | null {
+  // Local preview: the fixed mock session is in-memory only; never read real
+  // stored credentials.
+  if (isDevMockSessionEnabled()) return null
   if (typeof window === 'undefined') return null
   const raw = localStorage.getItem(RAYU_SESSION_KEY)
   if (!raw) return null
@@ -50,6 +53,9 @@ function readStoredSession(): RayuSession | null {
 export type TransientExchangeFields = { referralClaimable?: boolean }
 
 function writeStoredSession(s: RayuSession): void {
+  // Local preview: auth handoffs and refreshes must never overwrite a real
+  // stored session.
+  if (isDevMockSessionEnabled()) return
   if (typeof window === 'undefined') return
   localStorage.setItem(RAYU_SESSION_KEY, JSON.stringify(s))
 }
@@ -69,6 +75,8 @@ export function persistRayuSession(raw: RayuSession & TransientExchangeFields): 
 }
 
 function clearStoredSession(): void {
+  // Local preview: never clear real stored credentials.
+  if (isDevMockSessionEnabled()) return
   if (typeof window === 'undefined') return
   localStorage.removeItem(RAYU_SESSION_KEY)
 }

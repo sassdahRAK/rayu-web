@@ -6,9 +6,6 @@
  * catalog fetch used by the homepage. No product fact is retyped in JSX.
  */
 import { PRODUCTS } from '@/lib/installProducts'
-import { normalizeDiscountPercent } from '@/lib/modelDiscount'
-import { fetchPublicModelCatalogCached } from '@/lib/publicModels'
-import type { HomeModel } from '../_home/data'
 
 /** Docs snapshot routes used across the product family (all live under /docs). */
 export const DOCS = {
@@ -59,56 +56,4 @@ export function getDesktopAvailability(): DesktopAvailability {
       desktop.byOs.windows?.cmd,
   )
   return { verified, version: verified ? version : null }
-}
-
-/**
- * Neutral role labels for the illustrative Swarm demo when the live catalogue
- * is unavailable. The ids are internal placeholders for `pickAgentRoles` and
- * are never rendered; only the neutral names are shown.
- */
-const NEUTRAL_DEMO_MODELS: HomeModel[] = [
-  {
-    id: '__neutral_planner__',
-    name: 'Planner model',
-    inp: 0,
-    out: 0,
-    read: 0,
-    ctx: null,
-    image: false,
-    tools: false,
-    reasoning: false,
-  },
-  {
-    id: '__neutral_worker__',
-    name: 'Worker model',
-    inp: 0,
-    out: 0,
-    read: 0,
-    ctx: null,
-    image: false,
-    tools: false,
-    reasoning: false,
-  },
-]
-
-/** Load the live model catalogue for the illustrative demo, or neutral labels. */
-export async function loadSwarmDemoModels(): Promise<HomeModel[]> {
-  try {
-    const { models } = await fetchPublicModelCatalogCached()
-    const mapped: HomeModel[] = models.map((model) => ({
-      id: model.id,
-      name: model.name,
-      inp: model.creditChargePer1M.input,
-      out: model.creditChargePer1M.output,
-      read: model.creditChargePer1M.cacheRead,
-      discountPercent: normalizeDiscountPercent(model.discountPercent),
-      ctx: model.contextWindow,
-      image: model.capabilities.image,
-      tools: model.capabilities.tools,
-      reasoning: model.capabilities.reasoning,
-    }))
-    return mapped.length >= 2 ? mapped : NEUTRAL_DEMO_MODELS
-  } catch {
-    return NEUTRAL_DEMO_MODELS
-  }
 }

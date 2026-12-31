@@ -491,7 +491,7 @@ export default function DesktopProductPage() {
               <ActionLink href="/product/vscode" variant="text">
                 <LocalText en="VS Code extension" km="ផ្នែកបន្ថែម VS Code" />
               </ActionLink>
-              <ActionLink href="/product/swarm" variant="text">
+              <ActionLink href={DOCS.orchestrator} variant="text">
                 <LocalText en="Orchestrator story" km="រឿងរ៉ាវ Orchestrator" />
               </ActionLink>
               <ActionLink href={PRODUCTS.studio.url} variant="text" external>

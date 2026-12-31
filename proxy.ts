@@ -2,8 +2,25 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { studioRedirectTarget } from './lib/studioRedirect'
 import { allowWebsiteRequest } from './lib/server/requestProtection'
 import { isTier1PublicPath } from './lib/cachePolicy.js'
+import { DEV_MOCK_API_BASE, isDevMockSessionEnabled } from './lib/devMockSession'
 
 const STUDIO_PREFIX = '/studio'
+const ISOLATED_DEMO_LOGIN_PATHS = new Set([
+  '/sign-in',
+  '/sign-up',
+  '/cli-login',
+  '/vscode-login',
+  '/studio-login',
+])
+
+function normalizePathname(pathname: string): string {
+  return pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname
+}
+
+/** Hosted mock-preview build only; local `dev:mock` and production stay untouched. */
+function isHostedIsolatedDemo(): boolean {
+  return process.env.RAYU_ISOLATED_DEMO_BUILD === '1' && isDevMockSessionEnabled()
+}
 
 /**
  * One codebase, two domains:
@@ -103,6 +120,44 @@ export default async function proxy(req: NextRequest) {
   // `Cache-Control` for these sources is set in next.config.mjs, which runs
   // before proxy and is therefore not overwritten by this response.
   if (isTier1PublicPath(pathname)) return NextResponse.next()
+
+  // ─── Hosted isolated demo: never run real auth or backend APIs ───
+  // Compiled to true only in the mock-preview Vercel preview build. Sign-in
+  // pages collapse to the mock dashboard, the session endpoint reports no
+  // NextAuth session, and only the mock API + public docs search pass through
+  // without the auth wrapper. Private pages still reach the existing routing.
+  if (isHostedIsolatedDemo()) {
+    const demoPath = normalizePathname(pathname)
+
+    // The console is driven entirely by the in-memory mock customer; skipping
+    // NextAuth here avoids reading session cookies or needing NEXTAUTH_SECRET.
+    if (demoPath === '/dashboard' || demoPath.startsWith('/dashboard/')) {
+      return NextResponse.next()
+    }
+
+    if (ISOLATED_DEMO_LOGIN_PATHS.has(demoPath)) {
+      return NextResponse.redirect(new URL('/dashboard', req.url))
+    }
+
+    if (demoPath === '/api/auth/session') {
+      return NextResponse.json(null, { headers: { 'Cache-Control': 'no-store' } })
+    }
+
+    if (
+      demoPath === DEV_MOCK_API_BASE ||
+      demoPath.startsWith(`${DEV_MOCK_API_BASE}/`) ||
+      demoPath === '/api/docs-search'
+    ) {
+      return NextResponse.next()
+    }
+
+    if (demoPath === '/api' || demoPath.startsWith('/api/')) {
+      return NextResponse.json(
+        { message: 'Not found' },
+        { status: 404, headers: { 'Cache-Control': 'no-store' } },
+      )
+    }
+  }
 
   const { auth } = await import('./auth')
   const authProxy = auth(() => {

@@ -1,15 +1,10 @@
 import {
   ArrowRight,
-  Brain,
-  CheckCircle2,
   Code2,
   FileCode2,
-  FileText,
   Folder,
   Globe,
   Monitor,
-  PencilLine,
-  Search,
   Terminal,
 } from 'lucide-react'
 import { CLI_CHANNEL_META } from '@/lib/cliInstallers'
@@ -431,77 +426,6 @@ export function DesktopHeroSchematic({ showVersion }: { showVersion: boolean }) 
           km="ប្លង់ Desktop ជាគំនូសបំព្រួញ · ឧទាហរណ៍បង្ហាញ"
         />
       </p>
-    </div>
-  )
-}
-
-/* ── /product/swarm hero: static status vocabulary + mode cycle ─ */
-
-export function SwarmHeroPanel() {
-  const vocab = [
-    { en: 'Thinking', km: 'កំពុងគិត', Icon: Brain },
-    { en: 'Grepping', km: 'កំពុងស្វែងរក', Icon: Search },
-    { en: 'Reading', km: 'កំពុងអាន', Icon: FileText },
-    { en: 'Editing', km: 'កំពុងកែសម្រួល', Icon: PencilLine },
-    { en: 'Done', km: 'រួចរាល់', Icon: CheckCircle2 },
-  ]
-  const modes = ['Full Manage', 'Plan', 'Ask', 'Auto-edit', 'Orchestrator']
-
-  return (
-    <div className={s.stage}>
-      <HeroAurora />
-      <div className={s.panel} aria-hidden="true">
-        <div className={s.panelBar}>
-          <PanelDots />
-          <span className={s.panelTitle}>
-            <LocalText
-              en="orchestrator · status vocabulary"
-              km="orchestrator · វាក្យសព្ទស្ថានភាព"
-            />
-          </span>
-          <span className={s.panelMeta}>
-            <LocalText en="illustrative" km="ឧទាហរណ៍បង្ហាញ" />
-          </span>
-        </div>
-        <div className={s.vocabBody}>
-          <div className={s.vocabRow}>
-            {vocab.map((item, index) => (
-              <span className={s.vocabItem} key={item.en}>
-                <span className={`${s.vocabChip}${index === vocab.length - 1 ? ` ${s.vocabChipDone}` : ''}`}>
-                  <item.Icon size={13} strokeWidth={1.8} />
-                  <LocalText en={item.en} km={item.km} />
-                </span>
-                {index < vocab.length - 1 ? (
-                  <span className={s.vocabArrow} aria-hidden="true">
-                    →
-                  </span>
-                ) : null}
-              </span>
-            ))}
-          </div>
-          <p className={s.vocabLabel}>
-            <LocalText
-              en="A shared vocabulary for streamed work — chips are static examples, not live status."
-              km="វាក្យសព្ទរួមសម្រាប់ការងារដែលបញ្ចាំងជាចរន្ត — បន្ទះទាំងនេះជាឧទាហរណ៍ស្ថិតស្ថេរ មិនមែនស្ថានភាពផ្ទាល់ទេ។"
-            />
-          </p>
-          <div className={s.cycleBox}>
-            <p className={s.cycleTitle}>
-              <LocalText en="Shift+Tab · permission modes" km="Shift+Tab · របៀបអនុញ្ញាត" />
-            </p>
-            <div className={s.cycleRow}>
-              {modes.map((mode, index) => (
-                <span className={s.cycleItem} key={mode}>
-                  <span className={`${s.modeChip}${index === modes.length - 1 ? ` ${s.modeChipOn}` : ''}`}>
-                    {mode}
-                  </span>
-                  {index < modes.length - 1 ? <span className={s.vocabArrow}>→</span> : null}
-                </span>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   )
 }

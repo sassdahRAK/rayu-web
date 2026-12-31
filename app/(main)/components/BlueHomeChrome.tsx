@@ -59,7 +59,6 @@ import {
   LogOut,
   Menu as MenuIcon,
   Monitor,
-  Network,
   Palette,
   ReceiptText,
   Share2,
@@ -171,7 +170,6 @@ function productSections(text: ChromeText, km: boolean): MenuSection[] {
     vscode: { label: 'VS Code', Icon: Code2 },
     desktop: { label: 'Desktop', Icon: Monitor },
     studio: { label: 'Studio', Icon: Globe },
-    swarm: { label: 'Swarm', Icon: Network },
   }
   return [
     {
@@ -1147,7 +1145,6 @@ export function BlueHomeFooter() {
     { href: '/product/vscode', label: 'VS Code' },
     { href: '/product/desktop', label: 'Desktop' },
     { href: '/download#studio', label: 'Studio' },
-    { href: '/product/swarm', label: 'Swarm' },
     {
       href: GITHUB_URL,
       label: 'GitHub',

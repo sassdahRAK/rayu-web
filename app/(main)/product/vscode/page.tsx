@@ -422,7 +422,7 @@ export default function VscodeProductPage() {
               <ActionLink href="/product/desktop" variant="text">
                 RayuCode Desktop
               </ActionLink>
-              <ActionLink href="/product/swarm" variant="text">
+              <ActionLink href={DOCS.orchestrator} variant="text">
                 <LocalText en="Orchestrator story" km="រឿងរ៉ាវ Orchestrator" />
               </ActionLink>
             </div>

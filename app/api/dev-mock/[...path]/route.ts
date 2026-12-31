@@ -1,4 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import {
+  DEV_MOCK_CREDIT_HISTORY,
+  DEV_MOCK_MODELS,
+  DEV_MOCK_PAYG,
+  DEV_MOCK_PLAN,
+  DEV_MOCK_PLAN_MODELS,
+  DEV_MOCK_PLANS,
+  devMockModelCredits,
+} from '@/lib/devMockFixtures'
 import { DEV_MOCK_SESSION, isDevMockSessionEnabled } from '@/lib/devMockSession'
 
 /**
@@ -14,15 +23,20 @@ const DAY_MS = 86_400_000
 const WEEK_MS = 7 * DAY_MS
 
 const PROFILE = { ...DEV_MOCK_SESSION.user, id: 10_001 }
-const PLAN = { code: 'pro', name: 'Pro', priceCents: 1_000, tier: 2 } as const
+const PLAN = {
+  code: DEV_MOCK_PLAN.code,
+  name: DEV_MOCK_PLAN.name,
+  priceCents: DEV_MOCK_PLAN.priceCents,
+  tier: DEV_MOCK_PLAN.tier,
+} as const
 
-const TOKENS_PER_CREDIT = 1_000
-const PRO_ALLOWANCE = 50_000
+const TOKENS_PER_CREDIT = DEV_MOCK_PLAN.tokensPerCredit
+const PRO_ALLOWANCE = DEV_MOCK_PLAN.creditsPerPeriod
 const PRO_USED = 16_700
 const PRO_REMAINING = PRO_ALLOWANCE - PRO_USED
-const PRO_WEEKLY_CAP = 12_500
+const PRO_WEEKLY_CAP = DEV_MOCK_PLAN.creditsPerWeek
 const PRO_WEEK_USED = 4_200
-const PRO_SESSION_CAP = 625
+const PRO_SESSION_CAP = DEV_MOCK_PLAN.creditsPer5h
 const PRO_WINDOW_USED = 180
 const PAYG_BALANCE = 8_500
 const PAYG_LIFETIME_PURCHASED = 15_000
@@ -80,7 +94,7 @@ function pacing(clock: Clock) {
   const week = weekState(clock)
   return {
     creditsPerWeek: PRO_WEEKLY_CAP,
-    creditsPer5hPercent: 5,
+    creditsPer5hPercent: DEV_MOCK_PLAN.creditsPer5hPercent,
     creditsPer5h: PRO_SESSION_CAP,
     sessionWindowMinutes: 300,
     weekNumber: week.weekNumber,
@@ -210,8 +224,8 @@ function gatewayCreditsResponse(clock: Clock) {
     weekNumber: week.weekNumber,
     topupBalance: PAYG_BALANCE,
     topUpEnabled: true,
-    creditsPerDollar: 5_000,
-    minTopupCents: 100,
+    creditsPerDollar: DEV_MOCK_PAYG.creditsPerDollar,
+    minTopupCents: DEV_MOCK_PAYG.minTopupCents,
     maxDailyTurns: null,
     turnsUsedToday: 0,
     turnsRemaining: null,
@@ -252,32 +266,21 @@ function usageSummaryResponse(from: string | null, to: string | null, now: numbe
   }
 }
 
-/** Recent ledger rows; credits follow the published per-1M-token model prices. */
-const CREDIT_HISTORY_ROWS = [
-  { modelCode: 'kimi-k2.7', inTokens: 18_400, outTokens: 2_600, credits: 52.5, source: 'plan', minutesAgo: 6, realCostCents: 9 },
-  { modelCode: 'deepseek-v4-pro', inTokens: 24_800, outTokens: 5_200, credits: 30, source: 'plan', minutesAgo: 23, realCostCents: 5 },
-  { modelCode: 'qwen3.5-397b', inTokens: 42_000, outTokens: 8_000, credits: 37.5, source: 'plan', minutesAgo: 72, realCostCents: 7 },
-  { modelCode: 'deepseek-v4-flash', inTokens: 96_000, outTokens: 24_000, credits: 39.6, source: 'plan', minutesAgo: 245, realCostCents: 4 },
-  { modelCode: 'glm-5.2', inTokens: 16_000, outTokens: 4_000, credits: 50, source: 'plan', minutesAgo: 570, realCostCents: 8 },
-  { modelCode: 'deepseek-v4-pro', inTokens: 60_000, outTokens: 14_000, credits: 74, source: 'plan', minutesAgo: 1_620, realCostCents: 12 },
-  { modelCode: 'gpt-oss-120b', inTokens: 88_000, outTokens: 12_000, credits: 75, source: 'plan', minutesAgo: 2_520, realCostCents: 6 },
-  { modelCode: 'kimi-k2.7', inTokens: 28_000, outTokens: 6_000, credits: 85, source: 'plan', minutesAgo: 3_360, realCostCents: 14 },
-  { modelCode: 'deepseek-v4-flash', inTokens: 150_000, outTokens: 30_000, credits: 59.4, source: 'plan', minutesAgo: 4_440, realCostCents: 6 },
-  { modelCode: 'deepseek-v4-pro', inTokens: 40_000, outTokens: 10_000, credits: 50, source: 'topup', minutesAgo: 23_040, realCostCents: 8 },
-] as const
-
 function creditHistoryResponse(clock: Clock, limit: number) {
-  return CREDIT_HISTORY_ROWS.slice(0, limit).map((row, index) => ({
-    id: 9_010 - index,
-    modelCode: row.modelCode,
-    inTokens: row.inTokens,
-    outTokens: row.outTokens,
-    billableTokens: Math.round(row.credits * TOKENS_PER_CREDIT),
-    credits: row.credits,
-    realCostCents: row.realCostCents,
-    source: row.source,
-    createdAt: iso(clock.now - row.minutesAgo * 60_000),
-  }))
+  return DEV_MOCK_CREDIT_HISTORY.slice(0, limit).map((row, index) => {
+    const credits = devMockModelCredits(row.modelCode, row.inTokens, row.outTokens)
+    return {
+      id: 9_010 - index,
+      modelCode: row.modelCode,
+      inTokens: row.inTokens,
+      outTokens: row.outTokens,
+      billableTokens: Math.round(credits * TOKENS_PER_CREDIT),
+      credits,
+      realCostCents: row.realCostCents,
+      source: row.source,
+      createdAt: iso(clock.now - row.minutesAgo * 60_000),
+    }
+  })
 }
 
 /** `isNewCode: false` keeps the first-run invite modal closed. */
@@ -299,6 +302,19 @@ function referralsResponse(origin: string) {
 function resolveMock(route: string, request: NextRequest, clock: Clock): unknown | null {
   const params = request.nextUrl.searchParams
   switch (route) {
+    case '/models':
+      return { models: DEV_MOCK_MODELS }
+    case '/plans':
+    case '/me/plans':
+      return DEV_MOCK_PLANS
+    case '/plans/team':
+      return DEV_MOCK_PLANS.filter((plan) => plan.isTeamPlan && !plan.contactSales)
+    case '/plans/payg':
+      return DEV_MOCK_PAYG
+    case '/plans/models':
+      return DEV_MOCK_PLAN_MODELS
+    case '/testimonials':
+      return []
     case '/me':
       return { user: PROFILE, status: 'active' }
     case '/me/entitlements':
@@ -338,5 +354,7 @@ export async function GET(
   const payload = resolveMock(`/${(path ?? []).join('/')}`, request, currentClock())
   if (payload === null) return notFound()
 
-  return NextResponse.json(payload, { headers: { 'cache-control': 'no-store' } })
+  return NextResponse.json(payload, {
+    headers: { 'cache-control': 'no-store', 'x-rayu-mock': 'synthetic' },
+  })
 }

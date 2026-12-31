@@ -84,7 +84,6 @@ describe('public marketing pages skip NextAuth', () => {
     '/product/cli',
     '/product/vscode',
     '/product/desktop',
-    '/product/swarm',
     '/product/',
     '/plans',
     '/about',
@@ -151,6 +150,7 @@ describe('public marketing pages skip NextAuth', () => {
     '/docsfoo',
     '/models-archive',
     '/product/studio',
+    '/product/swarm',
     '/products',
   ]
 
@@ -185,5 +185,136 @@ describe('public marketing pages skip NextAuth', () => {
     expect(new URL(res.headers.get('x-middleware-rewrite')!).pathname).toBe('/admin')
     expect(res.headers.get('x-middleware-next')).toBeNull()
     expect(auth).not.toHaveBeenCalled()
+  })
+})
+
+describe('hosted isolated demo guard', () => {
+  const originalEnv = process.env
+
+  function setEnv(overrides: Record<string, string | undefined> = {}): void {
+    const next: Record<string, string | undefined> = {
+      ...originalEnv,
+      NODE_ENV: 'production',
+      VERCEL: '1',
+      VERCEL_ENV: 'preview',
+      VERCEL_GIT_COMMIT_REF: 'mock-preview',
+      RAYU_ISOLATED_DEMO_BUILD: '1',
+      NEXT_PUBLIC_RAYU_MOCK: '1',
+      NEXT_PUBLIC_RAYU_API_URL: '/api/dev-mock',
+      NEXT_PUBLIC_RAYU_GATEWAY_URL: '/api/dev-mock',
+    }
+    for (const [key, value] of Object.entries(overrides)) {
+      if (value === undefined) delete next[key]
+      else next[key] = value
+    }
+    process.env = next as NodeJS.ProcessEnv
+  }
+
+  afterEach(() => {
+    process.env = originalEnv
+  })
+
+  it('returns no NextAuth session and keeps the mock API off auth', async () => {
+    setEnv()
+    const session = await proxy(request('/api/auth/session', 'rayucode.com', {
+      cookie: 'authjs.session-token=example',
+    })) as NextResponse
+    expect(session.status).toBe(200)
+    expect(await session.json()).toBeNull()
+    expect(session.headers.get('cache-control')).toBe('no-store')
+    expect(session.headers.get('set-cookie')).toBeNull()
+
+    for (const path of ['/api/dev-mock/me', '/api/dev-mock/']) {
+      const res = await proxy(request(path, 'rayucode.com', {
+        cookie: 'authjs.session-token=example',
+      })) as NextResponse
+      expect(res.headers.get('x-middleware-next')).toBe('1')
+      expect(res.headers.get('location')).toBeNull()
+      expect(res.headers.get('set-cookie')).toBeNull()
+    }
+    expect(auth).not.toHaveBeenCalled()
+  })
+
+  it('blocks real auth, bridge, support and backend APIs with no-store 404', async () => {
+    setEnv()
+    const blocked = [
+      '/api/auth/callback/google',
+      '/api/auth/csrf',
+      '/api/auth/signout',
+      '/api/studio-login',
+      '/api/support-chat',
+      '/api/docs-revalidate',
+      '/api/version',
+      '/api/dev-mockevil',
+    ]
+    for (const path of blocked) {
+      const res = await proxy(request(path)) as NextResponse
+      expect(res.status).toBe(404)
+      expect(res.headers.get('cache-control')).toBe('no-store')
+      expect(res.headers.get('location')).toBeNull()
+      expect(res.headers.get('set-cookie')).toBeNull()
+      expect(await res.json()).toEqual({ message: 'Not found' })
+    }
+    expect(auth).not.toHaveBeenCalled()
+  })
+
+  it('redirects demo login pages to the dashboard', async () => {
+    setEnv()
+    const logins = ['/sign-in', '/sign-up', '/cli-login', '/vscode-login', '/studio-login', '/sign-in/']
+    for (const path of logins) {
+      const res = await proxy(request(`${path}?next=%2Fplans`)) as NextResponse
+      expect(res.status).toBe(307)
+      const location = new URL(res.headers.get('location')!)
+      expect(location.pathname).toBe('/dashboard')
+      expect(location.search).toBe('')
+      expect(res.headers.get('set-cookie')).toBeNull()
+    }
+    expect(auth).not.toHaveBeenCalled()
+  })
+
+  it('keeps public pages/docs search and the demo dashboard available without auth', async () => {
+    setEnv()
+    const docsSearch = await proxy(request('/api/docs-search')) as NextResponse
+    expect(docsSearch.headers.get('x-middleware-next')).toBe('1')
+    expect(docsSearch.headers.get('location')).toBeNull()
+
+    const landing = await proxy(request('/')) as NextResponse
+    expect(landing.headers.get('x-middleware-next')).toBe('1')
+
+    for (const path of ['/dashboard', '/dashboard/', '/dashboard/usage', '/dashboard/settings']) {
+      const res = await proxy(request(path, 'rayucode.com', {
+        cookie: 'authjs.session-token=example',
+      })) as NextResponse
+      expect(res.headers.get('x-middleware-next')).toBe('1')
+      expect(res.headers.get('location')).toBeNull()
+      expect(res.headers.get('set-cookie')).toBeNull()
+    }
+    expect(auth).not.toHaveBeenCalled()
+
+    // Other private pages still take the existing auth-wrapped path.
+    const billing = await proxy(request('/billing')) as NextResponse
+    expect(auth).toHaveBeenCalledTimes(1)
+    expect(billing.headers.get('x-middleware-next')).toBe('1')
+    expect(billing.headers.get('location')).toBeNull()
+  })
+
+  it('keeps admin domain routing ahead of the demo guard', async () => {
+    setEnv()
+    const res = await proxy(request('/plans', 'admin.rayucode.com')) as NextResponse
+    expect(new URL(res.headers.get('x-middleware-rewrite')!).pathname).toBe('/admin/plans')
+    expect(auth).not.toHaveBeenCalled()
+  })
+
+  it('stays inactive for local mock dev and when promoted to production', async () => {
+    setEnv({ RAYU_ISOLATED_DEMO_BUILD: '0', NODE_ENV: 'development' })
+    const localSignIn = await proxy(request('/sign-in')) as NextResponse
+    expect(auth).toHaveBeenCalledTimes(1)
+    expect(localSignIn.headers.get('location')).toBeNull()
+
+    setEnv({ VERCEL_ENV: 'production' })
+    jest.mocked(auth).mockClear()
+    const promoted = await proxy(request('/api/auth/session')) as NextResponse
+    expect(auth).toHaveBeenCalledTimes(1)
+    expect(promoted.headers.get('cache-control')).toBeNull()
   })
 })

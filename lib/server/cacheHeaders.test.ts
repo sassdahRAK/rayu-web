@@ -29,7 +29,6 @@ describe('Cache-Control policy', () => {
         '/product/cli',
         '/product/vscode',
         '/product/desktop',
-        '/product/swarm',
         '/plans',
         '/docs',
         '/docs/01-installation',
@@ -129,6 +128,8 @@ describe('Cache-Control policy', () => {
       // Studio is an external host; there is no /product/studio route, and the
       // product entries are exact rather than a /product/:path* prefix.
       expect(cacheControlFor('/product/studio', 'rayucode.com')).toBeUndefined()
+      // The retired Swarm product page redirects instead of rendering HTML.
+      expect(cacheControlFor('/product/swarm', 'rayucode.com')).toBeUndefined()
       expect(cacheControlFor('/products', 'rayucode.com')).toBeUndefined()
     })
 

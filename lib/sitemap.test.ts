@@ -45,8 +45,8 @@ describe('dynamic model sitemap', () => {
       'https://rayucode.com/product/cli',
       'https://rayucode.com/product/vscode',
       'https://rayucode.com/product/desktop',
-      'https://rayucode.com/product/swarm',
     ]))
+    expect(urls).not.toContain('https://rayucode.com/product/swarm')
     expect(urls).not.toContain('https://rayucode.com/product/studio')
     expect(urls).not.toContain('https://rayucode.com/concept')
   })

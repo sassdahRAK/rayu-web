@@ -1,5 +1,7 @@
 import { apiUrl } from './config'
-import { fetchPublicPlanSettings, isPrivatePlan, normalizePlan, sortLadder, type Plan, type PublicPaygInfo } from './plans'
+import { DEV_MOCK_PLANS } from './devMockFixtures'
+import { isDevMockSessionEnabled } from './devMockSession'
+import { fetchPublicPlanSettings, normalizePublicPlans, type Plan, type PublicPaygInfo } from './plans'
 import { fetchPublicModelCatalogCached, type PublicHostedModel } from './publicModels'
 
 /** What changes without a new version of the site. `null` means that it cannot be read right now. */
@@ -39,14 +41,16 @@ function orLastGoodPage<T>(facts: T | null, what: string): T | null {
 }
 
 async function readPlans(): Promise<Plan[] | null> {
+  if (isDevMockSessionEnabled()) {
+    const plans = normalizePublicPlans(DEV_MOCK_PLANS)
+    return plans.length > 0 ? plans : null
+  }
   const response = await fetch(apiUrl('/plans'), { next: { revalidate: 300 } })
   if (!response.ok) return null
   const rows: unknown = await response.json()
   if (!Array.isArray(rows)) return null
-  const plans = rows
-    .map((row) => normalizePlan(row))
-    .filter((plan): plan is Plan => plan != null && plan.availability === 'active' && !isPrivatePlan(plan))
-  return plans.length > 0 ? sortLadder(plans) : null
+  const plans = normalizePublicPlans(rows)
+  return plans.length > 0 ? plans : null
 }
 
 async function readModels(): Promise<PublicHostedModel[] | null> {

@@ -1,4 +1,5 @@
 import cachePolicy from './lib/cachePolicy.js'
+import previewMode from './lib/previewMode.js'
 
 // `npm run dev:mock` builds into its own directory so it can run beside the
 // regular dev server without contending for the `.next/dev` lock. Only the
@@ -9,8 +10,17 @@ const isDevMock =
   process.env.NEXT_PUBLIC_RAYU_API_URL === '/api/dev-mock' &&
   process.env.NEXT_PUBLIC_RAYU_GATEWAY_URL === '/api/dev-mock'
 
+// Isolated Vercel preview of `mock-preview`: force the mock env via Next's
+// DefinePlugin (`env` wins over pre-set NEXT_PUBLIC_* for client and server
+// bundles). Every other build compiles the isolated constant to '0'.
+const buildEnv = previewMode.isolatedDemoBuildEnv(process.env) ?? {
+  [previewMode.ISOLATED_DEMO_BUILD_ENV]: '0',
+}
+Object.assign(process.env, buildEnv)
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  env: buildEnv,
   ...(isDevMock ? { distDir: '.next/mock' } : {}),
   output: 'standalone',
   experimental: {
@@ -53,6 +63,8 @@ const nextConfig = {
       { source: '/docs/cli', destination: '/docs/06-cli-reference', permanent: true },
       { source: '/pricing', destination: '/plans', permanent: true },
       { source: '/account', destination: '/dashboard', permanent: true },
+      // Dedicated Swarm product page retired; orchestration now lives in the docs.
+      { source: '/product/swarm', destination: '/docs/28-subagents-and-orchestrator', permanent: true },
       // Typo-tolerant aliases for legacy installer scripts.
       { source: '/install-rayu-lagacy.sh', destination: '/install-rayu-legacy.sh', permanent: true },
       { source: '/install-rayu-lagacy.ps1', destination: '/install-rayu-legacy.ps1', permanent: true },

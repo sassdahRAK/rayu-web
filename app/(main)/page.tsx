@@ -1,5 +1,4 @@
 import JsonLd from '@/components/JsonLd'
-import { apiUrl } from '@/lib/config'
 import { faqEntries, type FaqEntry } from '@/lib/faq'
 import { pageMetadata } from '@/lib/pageMetadata'
 import { fetchPublicPlansCached, loadPublicFacts, type PublicFacts } from '@/lib/publicFacts'
@@ -13,11 +12,8 @@ import {
   isAddonPlan,
   isContactSalesPlan,
   monthlyEquivalentCents,
-  normalizePlan,
   planBenefits,
   resolvePlanBillingOption,
-  sortLadder,
-  type Plan,
 } from '@/lib/plans'
 import { getLatestChangelogVersion } from '@/lib/version'
 import HomePage from './_home/HomePage'
@@ -78,18 +74,13 @@ function num(v: unknown): number | null {
 
 async function loadPlans(): Promise<HomePlan[] | null> {
   try {
-    const res = await withTimeout(fetch(apiUrl('/plans'), { next: { revalidate: 300 } }), FETCH_TIMEOUT_MS)
-    if (!res.ok) return null
-    const raw: unknown = await res.json()
-    if (!Array.isArray(raw)) return null
-    const data = raw
-      .map((row) => normalizePlan(row))
-      .filter((p): p is Plan => p != null)
+    const data = await fetchPublicPlansCached()
+    if (!data) return null
     // Individual plans only (Base plans first, then published Add-on plans):
     // team tiers are bought for an organization, so mixing them into the
     // personal price strip would compare two audiences.
-    const eligible = sortLadder(data).filter(
-      (p) => p.availability === 'active' && !isContactSalesPlan(p) && !p.isTeamPlan,
+    const eligible = data.filter(
+      (p) => !isContactSalesPlan(p) && !p.isTeamPlan,
     )
     const ordered = [
       ...eligible.filter((p) => !isAddonPlan(p)),

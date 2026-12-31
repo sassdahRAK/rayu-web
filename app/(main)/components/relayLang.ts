@@ -43,7 +43,6 @@ export interface ChromeText {
   productVscodeDesc: string
   productDesktopDesc: string
   productStudioDesc: string
-  productSwarmDesc: string
   menu: string
   plansLearn: string
   companyLegal: string
@@ -123,7 +122,6 @@ const EN: ChromeText = {
   productVscodeDesc: 'Editor extension for Rayu Code',
   productDesktopDesc: 'The desktop app',
   productStudioDesc: 'Rayu Studio in the browser',
-  productSwarmDesc: 'How orchestration works',
   menu: 'Menu',
   plansLearn: 'Plans & learn',
   companyLegal: 'Company & legal',
@@ -204,7 +202,6 @@ const KM: ChromeText = {
   productVscodeDesc: 'ផ្នែកបន្ថែមកម្មវិធីនិពន្ធសម្រាប់ Rayu Code',
   productDesktopDesc: 'កម្មវិធីលើកុំព្យូទ័រ',
   productStudioDesc: 'Rayu Studio ក្នុងកម្មវិធីរុករក',
-  productSwarmDesc: 'របៀបរៀបចំសម្របសម្រួលការងារ',
   menu: 'ម៉ឺនុយ',
   plansLearn: 'កញ្ចប់តម្លៃ និងការសិក្សា',
   companyLegal: 'ក្រុមហ៊ុន និងច្បាប់',

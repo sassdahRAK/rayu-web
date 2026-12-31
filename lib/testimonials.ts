@@ -1,4 +1,5 @@
 import { apiUrl } from './config'
+import { isDevMockSessionEnabled } from './devMockSession'
 
 /** Public shape served by GET /api/testimonials (active rows only, in display order). */
 export interface PublicTestimonial {
@@ -71,6 +72,8 @@ function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Promise<
  * five minutes; the caller renders nothing when this rejects.
  */
 export async function fetchTestimonialsCached(): Promise<PublicTestimonial[]> {
+  // Synthetic previews have no real customer quotes; show the honest invite card.
+  if (isDevMockSessionEnabled()) return []
   const response = await withTimeout(
     fetch(apiUrl('/testimonials'), { next: { revalidate: 300 } }),
     5_000,

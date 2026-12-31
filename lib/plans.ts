@@ -17,6 +17,8 @@
 
 import { apiUrl } from './config'
 import { authPageHref } from './authNext'
+import { DEV_MOCK_PAYG, DEV_MOCK_PLANS } from './devMockFixtures'
+import { isDevMockSessionEnabled } from './devMockSession'
 
 export type PlanAvailability = 'active' | 'coming_soon' | 'retired'
 export type PlanVisibility = 'public' | 'private'
@@ -808,6 +810,22 @@ export function normalizePlan(raw: unknown, teamFallback = false): Plan | null {
   }
 }
 
+/** Normalize `GET /plans` rows: active, public plans in ladder order. */
+export function normalizePublicPlans(rows: unknown[]): Plan[] {
+  return sortLadder(
+    rows
+      .map((row) => normalizePlan(row))
+      .filter(
+        (plan): plan is Plan =>
+          plan != null && plan.availability === 'active' && !isPrivatePlan(plan),
+      ),
+  )
+}
+
+function devMockPublicPlans(): Plan[] {
+  return normalizePublicPlans(DEV_MOCK_PLANS)
+}
+
 /**
  * Fetch plans visible to the current visitor: `GET /me/plans` when signed in
  * (which includes any private custom plans assigned to their account or org),
@@ -817,6 +835,7 @@ export async function fetchEligiblePlans(
   token?: string | null,
   signal?: AbortSignal,
 ): Promise<Plan[]> {
+  if (isDevMockSessionEnabled()) return devMockPublicPlans()
   if (token) {
     try {
       const res = await fetch(apiUrl('/me/plans'), {
@@ -862,6 +881,7 @@ export async function fetchTeamTiers(
   token?: string | null,
   signal?: AbortSignal,
 ): Promise<Plan[]> {
+  if (isDevMockSessionEnabled()) return purchasableTeamTiers(devMockPublicPlans())
   try {
     const eligible = await fetchEligiblePlans(token, signal)
     const tiers = purchasableTeamTiers(eligible)
@@ -892,6 +912,17 @@ export async function fetchPublicPlanSettings(options?: {
   signal?: AbortSignal
   revalidate?: number
 }): Promise<PublicPlanSettings> {
+  if (isDevMockSessionEnabled()) {
+    return {
+      payg: {
+        enabled: DEV_MOCK_PAYG.enabled,
+        creditsPerDollar: DEV_MOCK_PAYG.creditsPerDollar,
+        minTopupCents: DEV_MOCK_PAYG.minTopupCents,
+        description: DEV_MOCK_PAYG.description,
+      },
+      addonDescription: DEV_MOCK_PAYG.addonDescription,
+    }
+  }
   try {
     const init: RequestInit & { next?: { revalidate: number } } =
       options?.revalidate != null

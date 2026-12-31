@@ -33,7 +33,6 @@ describe('site navigation model', () => {
       '/product/vscode',
       '/product/desktop',
       '/download#studio',
-      '/product/swarm',
     ])
     expect(PLANS_MENU.map((item) => item.href)).toEqual([
       '/plans',

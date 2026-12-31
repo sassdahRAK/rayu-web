@@ -128,9 +128,6 @@ export default function HomeOrchestration() {
                 ? 'មិនមែនគ្រប់ការងារត្រូវបែងចែកទេ។ ការកែតូចតាច ផ្តោតលើចំណុចតែមួយ ជាធម្មតាសម្រាប់ session តែមួយ។'
                 : 'Not every task should split. Small, focused edits usually fit one session.'}
             </span>
-            <Link className={s.link} href="/product/swarm">
-              {km ? 'មើលពេលណាគួរបែងចែក' : 'See when it splits'}
-            </Link>
           </p>
           <p className={s.p}>
             {km ? (

@@ -314,9 +314,6 @@ export default function ProductHubPage() {
               />
             </p>
             <div className={s.linkRow}>
-              <ActionLink href="/product/swarm" variant="text">
-                <LocalText en="Explore swarm" km="ស្វែងយល់ពី Swarm" />
-              </ActionLink>
               <ActionLink href={DOCS.orchestrator} variant="text">
                 <LocalText
                   en="How Orchestrator works"
