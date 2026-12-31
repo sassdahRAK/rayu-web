@@ -1,0 +1,64 @@
+/*
+ * AuroraField — full-bleed canvas aurora with a static CSS gradient fallback.
+ *
+ * The fallback gradient is what renders before hydration, without JS and under
+ * `prefers-reduced-motion: reduce`. The canvas only fades in once the rAF loop
+ * has painted its first frame (`data-live="true"`), then covers the fallback
+ * with the same tokens plus drift and star twinkle.
+ */
+
+.field {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      56vw 15vw at 30% 38%,
+      color-mix(in srgb, var(--ba-primary) 20%, transparent) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      52vw 14vw at 72% 56%,
+      color-mix(in srgb, var(--ba-accent) 16%, transparent) 0%,
+      transparent 74%
+    ),
+    radial-gradient(
+      50vw 10vw at 50% 28%,
+      color-mix(in srgb, var(--ba-body) 10%, transparent) 0%,
+      transparent 72%
+    );
+}
+
+.field[data-variant='section'] {
+  background:
+    radial-gradient(
+      54vw 14vw at 36% 52%,
+      color-mix(in srgb, var(--ba-primary) 15%, transparent) 0%,
+      transparent 72%
+    ),
+    radial-gradient(
+      48vw 12vw at 74% 44%,
+      color-mix(in srgb, var(--ba-accent) 12%, transparent) 0%,
+      transparent 74%
+    ),
+    radial-gradient(
+      46vw 10vw at 56% 62%,
+      color-mix(in srgb, var(--ba-body) 8%, transparent) 0%,
+      transparent 72%
+    );
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.field[data-live='true'] .canvas {
+  opacity: 1;
+}

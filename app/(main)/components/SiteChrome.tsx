@@ -105,6 +105,36 @@ export default function SiteChrome({ children }: SiteChromeProps) {
     }
   }, [pathname])
 
+  /* Scroll state for the shared header: past 8px the bar condenses to 60px,
+     picks up the --glass backdrop and fades its 1px hairline in (all styled in
+     BlueHomeChrome.module.css). The state rides on the header element as
+     `data-scrolled` so BlueHomeNav stays untouched; expanding again below 4px
+     adds hysteresis so the 12px height change never flickers at the edge. */
+  useEffect(() => {
+    if (bare) return
+    const header = document.querySelector<HTMLElement>('header.bhn-shell')
+    if (!header) return
+    let raf = 0
+    let condensed = header.hasAttribute('data-scrolled')
+    const apply = () => {
+      raf = 0
+      const y = window.scrollY
+      const next = y > 8 || (condensed && y >= 4)
+      if (next === condensed) return
+      condensed = next
+      header.toggleAttribute('data-scrolled', condensed)
+    }
+    const onScroll = () => {
+      if (!raf) raf = window.requestAnimationFrame(apply)
+    }
+    apply()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (raf) window.cancelAnimationFrame(raf)
+    }
+  }, [bare, pathname])
+
   if (isDashboard) {
     return (
       <div className="rc-site">

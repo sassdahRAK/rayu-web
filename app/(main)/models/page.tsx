@@ -1,6 +1,7 @@
 import { pageMetadata } from '@/lib/pageMetadata'
 import { fetchPublicModelCatalogCached } from '@/lib/publicModels'
 import LocalText from '../components/LocalText'
+import AuroraField from '../_home/AuroraField'
 import ModelsCatalogExperience from './ModelsCatalogExperience'
 import s from './models.module.css'
 
@@ -21,13 +22,18 @@ export default async function ModelsPage() {
   const min = blended.length ? Math.min(...blended) : null
 
   return (
-    <main className={s.page}>
-      <div className="c">
-        <header className={s.head}>
-          <h1 className="d-lg"><LocalText en="AI model APIs hosted by Rayu" km="API ម៉ូដែល AI ដែលបង្ហោះដោយ Rayu" /></h1>
-          <p className="lead"><LocalText en="Use one Rayu API and one credit balance across every enabled model. Catalog availability and prices are managed live by Rayu." km="ប្រើ API Rayu តែមួយ និងសមតុល្យឥណទានតែមួយ សម្រាប់គ្រប់ម៉ូដែលដែលបានបើក។ ភាពអាចប្រើបាន និងតម្លៃក្នុងកាតាឡុកត្រូវបានគ្រប់គ្រងផ្ទាល់ដោយ Rayu។" /></p>
-        </header>
+    <main className={`${s.page} ${s.pageIndex}`}>
+      <div className={s.headBand}>
+        <AuroraField variant="section" intensity={0.5} className={s.headAurora} />
+        <div className={`c ${s.headInner}`}>
+          <header className={s.head}>
+            <h1 className="d-lg"><LocalText en="AI model APIs hosted by Rayu" km="API ម៉ូដែល AI ដែលបង្ហោះដោយ Rayu" /></h1>
+            <p className="lead"><LocalText en="Use one Rayu API and one credit balance across every enabled model. Catalog availability and prices are managed live by Rayu." km="ប្រើ API Rayu តែមួយ និងសមតុល្យឥណទានតែមួយ សម្រាប់គ្រប់ម៉ូដែលដែលបានបើក។ ភាពអាចប្រើបាន និងតម្លៃក្នុងកាតាឡុកត្រូវបានគ្រប់គ្រងផ្ទាល់ដោយ Rayu។" /></p>
+          </header>
+        </div>
+      </div>
 
+      <div className="c">
         <ModelsCatalogExperience models={models} minBlended={min} />
       </div>
     </main>

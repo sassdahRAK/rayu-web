@@ -1,0 +1,423 @@
+/* Blue Aurora · Credits desk — presentation layer only. Tokens come from
+   globals.css so both light and dark themes follow the site palette. */
+
+.page {
+  --cx-line: var(--hairline);
+  --cx-line-soft: var(--hairline-soft);
+  --cx-panel: var(--surface-raised);
+  --cx-raise: var(--canvas-soft);
+  --cx-mono: ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, monospace;
+  min-width: 0;
+}
+
+.page :focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* ------------------------------------------------------------ balance sheet */
+
+.sheet {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  padding: clamp(18px, 2.6vw, 32px);
+  border: 1px solid var(--cx-line);
+  border-radius: 20px;
+  background:
+    radial-gradient(120% 150% at 100% 0%, var(--primary-tint) 0%, transparent 58%),
+    var(--cx-panel);
+}
+
+.sheet::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 10%;
+  width: 46%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--primary), transparent);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.sheetGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: clamp(18px, 3vw, 40px);
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .sheetGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.kicker {
+  margin: 0;
+  font-family: var(--cx-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--mute);
+}
+
+.availRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+}
+
+.availNum {
+  font-family: var(--cx-mono);
+  font-size: clamp(2.4rem, 1.8rem + 2.6vw, 3.8rem);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-strong);
+  overflow-wrap: anywhere;
+}
+
+.availUnit {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--mute);
+}
+
+/* Proportional meter: plan used · plan left · top-up */
+.meter {
+  display: flex;
+  height: 12px;
+  margin-top: 18px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--canvas-3);
+}
+
+.meter > span {
+  display: block;
+  height: 100%;
+  transition: width 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.segUsed {
+  background: var(--primary);
+}
+
+.segPlan {
+  background: var(--primary);
+  opacity: 0.42;
+}
+
+.segPayg {
+  background: var(--success);
+  opacity: 0.85;
+}
+
+.meterLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--mute);
+}
+
+.meterLegend b {
+  font-family: var(--cx-mono);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.sw {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-radius: 3px;
+  vertical-align: baseline;
+}
+
+.swUsed {
+  background: var(--primary);
+}
+.swPlan {
+  background: var(--primary);
+  opacity: 0.42;
+}
+.swPayg {
+  background: var(--success);
+  opacity: 0.85;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 14px 20px;
+  margin: 22px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--cx-line-soft);
+}
+
+.facts dt {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--mute);
+}
+
+.facts dd {
+  margin: 3px 0 0;
+  font-family: var(--cx-mono);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  color: var(--ink-strong);
+  overflow-wrap: anywhere;
+}
+
+.factHint {
+  display: block;
+  margin-top: 2px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--mute);
+}
+
+/* Right column of the sheet: plan vs top-up pool cards */
+.pools {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pool {
+  padding: 14px 16px;
+  border: 1px solid var(--cx-line);
+  border-radius: 14px;
+  background: var(--cx-raise);
+  min-width: 0;
+}
+
+.poolHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.poolName {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink-strong);
+}
+
+.poolValue {
+  font-family: var(--cx-mono);
+  font-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.55rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  color: var(--ink-strong);
+}
+
+.poolUnit {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--mute);
+}
+
+.poolMeter {
+  height: 6px;
+  margin-top: 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--canvas-3);
+}
+
+.poolMeter > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--primary);
+  transition: width 0.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.poolMeter > span[data-warn='true'] {
+  background: var(--danger);
+}
+
+.poolNote {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--mute);
+}
+
+.poolWarn {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--warn);
+}
+
+.poolFoot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 2px 0;
+  border-top: 1px solid var(--cx-line-soft);
+  font-size: 13px;
+  color: var(--mute);
+}
+
+.poolFoot strong {
+  font-family: var(--cx-mono);
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-strong);
+}
+
+/* --------------------------------------------------------------- desk grid */
+
+.desk {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .desk {
+    grid-template-columns: minmax(0, 1fr) 390px;
+  }
+  .deskRail {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .deskMain {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+
+.deskMain {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------ panels */
+
+.panel {
+  min-width: 0;
+  border-radius: 16px;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink-strong);
+}
+
+.cardLead {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--mute);
+}
+
+/* ------------------------------------------------------------- cashier desk */
+
+.cashier {
+  border-radius: 18px;
+  background:
+    linear-gradient(180deg, var(--primary-tint) 0%, transparent 120px),
+    var(--canvas-soft);
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.preset {
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--cx-line);
+  background: var(--canvas);
+  font-family: var(--cx-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--body);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.preset:hover {
+  border-color: var(--hairline-strong);
+  color: var(--ink);
+}
+
+.preset[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+  color: var(--primary-text);
+}
+
+.quote {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--cx-line);
+  border-radius: 12px;
+  background: var(--canvas);
+}
+
+.quoteRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.quoteLabel {
+  font-size: 12.5px;
+  color: var(--mute);
+}
+
+.quoteValue {
+  font-family: var(--cx-mono);
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-strong);
+}
+
+.quoteRate {
+  margin-top: 4px;
+  text-align: right;
+  font-family: var(--cx-mono);
+  font-size: 11px;
+  color: var(--mute);
+}

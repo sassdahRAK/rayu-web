@@ -1,5 +1,10 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import {
+  ArrowRight,
   BookOpen,
   Code2,
   Cpu,
@@ -8,18 +13,25 @@ import {
   FileDiff,
   Globe,
   Languages,
+  MessageSquare,
   Monitor,
   Plug,
   SquareTerminal,
+  Star,
   Terminal,
 } from 'lucide-react'
 import BrandMark from '../components/BrandMark'
 import LocalText from '../components/LocalText'
+import { useRelayLang } from '../components/relayLang'
 import { ModelDiscountBadge } from '@/components/ModelDiscountBadge'
 import { PRODUCTS } from '@/lib/installProducts'
-import MomentsFromTheRoad from '../components/road/MomentsFromTheRoad'
-import { EVENT_META, EVENT_META_KM } from '../about/eventMomentsData'
-import CommunityFeedback from '../components/road/CommunityFeedback'
+import {
+  EVENT_META,
+  EVENT_META_KM,
+  EVENT_MOMENTS,
+  EVENT_MOMENTS_KM,
+  type EventMoment,
+} from '../about/eventMomentsData'
 import {
   ctxLabel,
   fmt,
@@ -31,6 +43,62 @@ import {
 import s from './sections.module.css'
 
 type Bi = { en: string; km: string }
+
+/** Index-based entrance stagger read by the `--hm-i` custom property in CSS. */
+const stagger = (index: number) => ({ '--hm-i': index }) as React.CSSProperties
+
+/**
+ * Ambient loops only animate while their element is on screen, motion is
+ * allowed and the tab is visible. CSS keeps every loop paused by default, so
+ * SSR, no-JS and reduced motion all render a clean still frame.
+ */
+function useAmbientLive<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null)
+  const [live, setLive] = useState(false)
+
+  useEffect(() => {
+    const node = ref.current
+    if (!node) return
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let visible = false
+    let observer: IntersectionObserver | null = null
+
+    const sync = () => setLive(visible && !document.hidden && !motion.matches)
+
+    if (typeof IntersectionObserver === 'undefined') {
+      visible = true
+      sync()
+    } else {
+      observer = new IntersectionObserver(
+        (entries) => {
+          visible = entries.some((entry) => entry.isIntersecting)
+          sync()
+        },
+        { threshold: 0.08 },
+      )
+      observer.observe(node)
+    }
+
+    motion.addEventListener('change', sync)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      observer?.disconnect()
+      motion.removeEventListener('change', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [])
+
+  return [ref, live] as const
+}
+
+/** Cursor spotlight: stores pointer coordinates as CSS custom properties. */
+function spotOn(event: React.PointerEvent<HTMLElement>) {
+  if (event.pointerType === 'touch') return
+  const el = event.currentTarget
+  const rect = el.getBoundingClientRect()
+  el.style.setProperty('--mx', `${event.clientX - rect.left}px`)
+  el.style.setProperty('--my', `${event.clientY - rect.top}px`)
+}
 
 /* ── 2. Supported models ─────────────────────────────────── */
 
@@ -86,10 +154,10 @@ export function ModelsSection({
     <section className={s.sec} id="models" aria-labelledby="bh-models-title">
       <div className="bh-wrap">
         <div className={s.head}>
-          <h2 id="bh-models-title" className={s.h2}>
+          <h2 id="bh-models-title" className={s.h2} data-hm="head">
             <LocalText en="Supported models" km="ម៉ូដែលដែលគាំទ្រ" />
           </h2>
-          <p className={s.lead}>
+          <p className={s.lead} data-hm="lead">
             <LocalText
               en={
                 <>
@@ -110,11 +178,11 @@ export function ModelsSection({
         </div>
 
         <ul className={s.modelList}>
-          {shown.map((model) => {
+          {shown.map((model, index) => {
             const ctx = ctxLabel(model.ctx)
             const ctxKm = ctxLabel(model.ctx, true)
             return (
-              <li className={s.model} key={model.id}>
+              <li className={s.model} key={model.id} data-hm="row" style={stagger(index)}>
                 <div className={s.modelInfo}>
                   <div className={s.modelMain}>
                     <BrandMark of={model.id} size={18} />
@@ -351,10 +419,10 @@ export function FeaturesSection() {
     <section className={`${s.sec} ${s.band}`} id="toolkit" aria-labelledby="bh-toolkit-title">
       <div className="bh-wrap">
         <div className={s.head}>
-          <h2 id="bh-toolkit-title" className={s.h2}>
+          <h2 id="bh-toolkit-title" className={s.h2} data-hm="head">
             <LocalText en="More of what it does" km="អ្វីផ្សេងទៀតដែលវាធ្វើបាន" />
           </h2>
-          <p className={s.lead}>
+          <p className={s.lead} data-hm="lead">
             <LocalText
               en="Models, review, extensions, memory, scripts and Khmer — all in the same agent."
               km="ម៉ូដែល ការពិនិត្យ ផ្នែកបន្ថែម ការចងចាំ ស្គ្រីប និងភាសាខ្មែរ — ទាំងអស់នៅក្នុងភ្នាក់ងារតែមួយ។"
@@ -363,8 +431,13 @@ export function FeaturesSection() {
         </div>
 
         <ul className={s.grid3}>
-          {FEATURES.map((feature) => (
-            <li className={s.feature} key={feature.title.en}>
+          {FEATURES.map((feature, index) => (
+            <li
+              className={s.feature}
+              key={feature.title.en}
+              data-hm="card"
+              style={stagger(index)}
+            >
               <span className={s.featureIcon} aria-hidden="true">
                 {feature.icon}
               </span>
@@ -486,10 +559,10 @@ export function SurfacesSection() {
     <section className={s.sec} id="features" aria-labelledby="bh-features-title">
       <div className="bh-wrap">
         <div className={s.head}>
-          <h2 id="bh-features-title" className={s.h2}>
+          <h2 id="bh-features-title" className={s.h2} data-hm="head">
             <LocalText en="One agent. Every surface." km="ភ្នាក់ងារតែមួយ។ ប្រើបានគ្រប់ទីកន្លែង។" />
           </h2>
-          <p className={s.lead}>
+          <p className={s.lead} data-hm="lead">
             <LocalText
               en="The CLI, Desktop app and VS Code extension share one local daemon, so sessions, skills, MCP servers and settings stay in sync. Rayu Studio opens in the browser and attaches to a running session."
               km="CLI កម្មវិធី Desktop និងផ្នែកបន្ថែម VS Code ប្រើ daemon មូលដ្ឋានតែមួយ ដូច្នេះ session ជំនាញ MCP server និងការកំណត់នៅសមកាលកម្មគ្នា។ Rayu Studio បើកក្នុង browser ហើយភ្ជាប់ទៅ session ដែលកំពុងដំណើរការ។"
@@ -498,8 +571,13 @@ export function SurfacesSection() {
         </div>
 
         <ul className={s.surfaces}>
-          {SURFACES.map((surface) => (
-            <li className={s.surface} key={surface.name}>
+          {SURFACES.map((surface, index) => (
+            <li
+              className={s.surface}
+              key={surface.name}
+              data-hm="card"
+              style={stagger(index)}
+            >
               <div className={s.surfaceTop}>
                 <span className={s.surfaceIcon} aria-hidden="true">
                   {surface.icon}
@@ -565,6 +643,234 @@ export function SurfacesSection() {
   )
 }
 
+/* ── 6b. Toolkit (bento with a real terminal command) ────── */
+
+const TOOLKIT_TERMINAL: {
+  icon: React.ReactNode
+  title: Bi
+  line: Bi
+  href: string
+} = {
+  icon: <SquareTerminal size={20} strokeWidth={2} aria-hidden="true" />,
+  title: { en: 'Headless and CI', km: 'Headless និង CI' },
+  line: { en: 'Scriptable runs with JSON output.', km: 'ដំណើរការស្គ្រីប ជាមួយ JSON។' },
+  href: '/docs/30-headless-and-ci',
+}
+
+const TOOLKIT_KHMER: {
+  icon: React.ReactNode
+  title: Bi
+  line: Bi
+  href: string
+} = {
+  icon: <Languages size={20} strokeWidth={2} aria-hidden="true" />,
+  title: { en: 'Khmer in the terminal', km: 'ភាសាខ្មែរក្នុង terminal' },
+  line: {
+    en: 'Khmer text, fonts and clustering built in.',
+    km: 'អក្សរខ្មែរ ពុម្ពអក្សរ និងការភ្ជាប់អក្សរមានស្រាប់។',
+  },
+  href: '/faq#khmer',
+}
+
+const TOOLKIT: {
+  icon: React.ReactNode
+  title: Bi
+  line: Bi
+  href: string
+  extra?: { href: string; label: Bi }[]
+}[] = [
+  {
+    icon: <Cpu size={20} strokeWidth={2} aria-hidden="true" />,
+    title: { en: 'A model for each job', km: 'ម៉ូដែលមួយសម្រាប់ការងារនីមួយៗ' },
+    line: { en: 'One balance, per-role models.', km: 'សមតុល្យតែមួយ ម៉ូដែលតាមតួនាទី។' },
+    href: '/models',
+    extra: [{ href: '/docs/04-models', label: { en: 'Models docs', km: 'ឯកសារម៉ូដែល' } }],
+  },
+  {
+    icon: <FileDiff size={20} strokeWidth={2} aria-hidden="true" />,
+    title: { en: 'Review every change', km: 'ពិនិត្យរាល់ការផ្លាស់ប្តូរ' },
+    line: { en: 'Diffs, permission modes, risk gates.', km: 'Diff ម៉ូដសិទ្ធិ និងច្រកសុវត្ថិភាព។' },
+    href: '/docs/23-permissions-and-plan-mode',
+  },
+  {
+    icon: <Plug size={20} strokeWidth={2} aria-hidden="true" />,
+    title: { en: 'MCP, skills and hooks', km: 'MCP ជំនាញ និង hook' },
+    line: { en: 'Extend Rayu without forking it.', km: 'ពង្រីក Rayu ដោយមិនបែក fork។' },
+    href: '/docs/27-mcp',
+    extra: [
+      {
+        href: '/docs/26-skills-and-plugins',
+        label: { en: 'Skills and plugins', km: 'ជំនាញ និង plugin' },
+      },
+      { href: '/docs/29-hooks', label: { en: 'Hooks', km: 'Hook' } },
+    ],
+  },
+  {
+    icon: <BookOpen size={20} strokeWidth={2} aria-hidden="true" />,
+    title: { en: 'Memory and project rules', km: 'ការចងចាំ និងច្បាប់គម្រោង' },
+    line: {
+      en: 'Project instructions and reviewable auto-memory.',
+      km: 'បញ្ជាគម្រោង និងការចងចាំស្វ័យប្រវត្តិ ពិនិត្យបាន។',
+    },
+    href: '/docs/25-memory-and-project-instructions',
+  },
+]
+
+/** Real documented command from /docs/30-headless-and-ci. */
+const TERMINAL_CMD = 'rayu run --json "list all TODO comments in src/"'
+const TYPE_MS = 32
+
+function ToolkitTerminal() {
+  const [termRef, live] = useAmbientLive<HTMLDivElement>()
+  const [typed, setTyped] = useState<number | null>(null)
+  const started = useRef(false)
+  const total = Array.from(TERMINAL_CMD).length
+
+  useEffect(() => {
+    const node = termRef.current
+    if (!node || started.current) return
+    if (typeof IntersectionObserver === 'undefined') return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // Already on screen at load: keep the command static (no flash).
+    const viewport = window.innerHeight || document.documentElement.clientHeight
+    if (node.getBoundingClientRect().top < viewport) return
+
+    let timer: number | undefined
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return
+        observer.disconnect()
+        started.current = true
+        let count = 0
+        setTyped(0)
+        timer = window.setInterval(() => {
+          count += 1
+          if (count >= total) {
+            if (timer !== undefined) window.clearInterval(timer)
+            timer = undefined
+            setTyped(null)
+            return
+          }
+          setTyped(count)
+        }, TYPE_MS)
+      },
+      { threshold: 0.3 },
+    )
+    observer.observe(node)
+    return () => {
+      observer.disconnect()
+      if (timer !== undefined) window.clearInterval(timer)
+    }
+  }, [termRef, total])
+
+  const text = typed === null ? TERMINAL_CMD : Array.from(TERMINAL_CMD).slice(0, typed).join('')
+
+  return (
+    <div
+      className={s.tkTerm}
+      ref={termRef}
+      data-live={live ? 'on' : undefined}
+      data-done={typed === null ? '' : undefined}
+    >
+      <span className={s.tkPrompt} aria-hidden="true">
+        $
+      </span>
+      <code className={s.tkCmd}>
+        <span className={s.srOnly}>{TERMINAL_CMD}</span>
+        <span aria-hidden="true">{text}</span>
+        <span className={s.tkCursor} aria-hidden="true" />
+      </code>
+    </div>
+  )
+}
+
+export function ToolkitSection() {
+  return (
+    <section className={s.sec} id="toolkit" aria-labelledby="bh-toolkit-title">
+      <div className="bh-wrap">
+        <div className={s.head}>
+          <h2 id="bh-toolkit-title" className={s.h2} data-hm="head">
+            <LocalText en="The toolkit" km="ប្រអប់ឧបករណ៍" />
+          </h2>
+          <p className={s.lead} data-hm="lead">
+            <LocalText
+              en="Everything beyond chat, in one agent."
+              km="អ្វីៗក្រៅពីជជែក នៅក្នុងភ្នាក់ងារតែមួយ។"
+            />
+          </p>
+        </div>
+
+        <ul className={s.toolkit}>
+          <li className={`${s.tkCard} ${s.tkTermCell}`} data-hm="card" style={stagger(0)}>
+            <div className={s.tkCellHead}>
+              <span className={s.tkIcon} aria-hidden="true">
+                {TOOLKIT_TERMINAL.icon}
+              </span>
+              <h3 className={s.tkTitle}>
+                <LocalText en={TOOLKIT_TERMINAL.title.en} km={TOOLKIT_TERMINAL.title.km} />
+              </h3>
+            </div>
+            <p className={s.tkLine}>
+              <LocalText en={TOOLKIT_TERMINAL.line.en} km={TOOLKIT_TERMINAL.line.km} />
+            </p>
+            <ToolkitTerminal />
+            <div className={s.tkLinks}>
+              <Link className={s.tkMore} href={TOOLKIT_TERMINAL.href}>
+                <LocalText en="Learn more →" km="អានបន្ថែម →" />
+              </Link>
+            </div>
+
+            <div className={s.tkSub}>
+              <div className={s.tkCellHead}>
+                <span className={s.tkIcon} aria-hidden="true">
+                  {TOOLKIT_KHMER.icon}
+                </span>
+                <h3 className={s.tkTitle}>
+                  <LocalText en={TOOLKIT_KHMER.title.en} km={TOOLKIT_KHMER.title.km} />
+                </h3>
+              </div>
+              <p className={s.tkLine}>
+                <LocalText en={TOOLKIT_KHMER.line.en} km={TOOLKIT_KHMER.line.km} />
+              </p>
+              <div className={s.tkLinks}>
+                <Link className={s.tkMore} href={TOOLKIT_KHMER.href}>
+                  <LocalText en="Learn more →" km="អានបន្ថែម →" />
+                </Link>
+              </div>
+            </div>
+          </li>
+
+          {TOOLKIT.map((item, index) => (
+            <li className={s.tkCard} key={item.title.en} data-hm="card" style={stagger(index + 1)}>
+              <div className={s.tkCellHead}>
+                <span className={s.tkIcon} aria-hidden="true">
+                  {item.icon}
+                </span>
+                <h3 className={s.tkTitle}>
+                  <LocalText en={item.title.en} km={item.title.km} />
+                </h3>
+              </div>
+              <p className={s.tkLine}>
+                <LocalText en={item.line.en} km={item.line.km} />
+              </p>
+              <div className={s.tkLinks}>
+                <Link className={s.tkMore} href={item.href}>
+                  <LocalText en="Learn more →" km="អានបន្ថែម →" />
+                </Link>
+                {item.extra?.map((link) => (
+                  <Link className={s.link} href={link.href} key={link.href}>
+                    <LocalText en={link.label.en} km={link.label.km} />
+                  </Link>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
 /* ── 7. Plans ────────────────────────────────────────────── */
 
 function planNote(plan: HomePlan, km: boolean): string {
@@ -584,6 +890,20 @@ function planNote(plan: HomePlan, km: boolean): string {
   return features ? `${features}.` : ''
 }
 
+function PlanShimmer() {
+  const [shimmerRef, live] = useAmbientLive<HTMLSpanElement>()
+  return (
+    <span
+      className={s.planShimmer}
+      ref={shimmerRef}
+      aria-hidden="true"
+      data-live={live ? 'on' : undefined}
+    >
+      <span className={s.planShimmerSpin} />
+    </span>
+  )
+}
+
 export function PlansSection({
   plans,
   usingDefaults,
@@ -598,25 +918,29 @@ export function PlansSection({
     <section className={`${s.sec} ${s.band}`} id="plans" aria-labelledby="bh-plans-title">
       <div className="bh-wrap">
         <div className={s.head}>
-          <h2 id="bh-plans-title" className={s.h2}>
+          <h2 id="bh-plans-title" className={s.h2} data-hm="head">
             <LocalText en="Plans" km="កញ្ចប់តម្លៃ" />
           </h2>
-          <p className={s.lead}>
+          <p className={s.lead} data-hm="lead">
             <LocalText
-              en="Plan credits renew each month. Top-up credits never expire and are used after plan credits. Pay by card, or by QR with Bakong KHQR in Cambodia."
-              km="ឥណទានកញ្ចប់បន្តប្រើបានរៀងរាល់ខែ។ ឥណទានបន្ថែមមិនផុតកំណត់ ហើយប្រើបន្ទាប់ពីឥណទានកញ្ចប់។ បង់ដោយកាត ឬដោយ QR ជាមួយ Bakong KHQR នៅកម្ពុជា។"
+              en="Monthly credits, non-expiring top-ups. Pay by card or KHQR."
+              km="ឥណទានប្រចាំខែ និងឥណទានបន្ថែមមិនផុតកំណត់។ បង់ដោយកាត ឬ KHQR។"
             />
           </p>
         </div>
 
         <ul className={s.planGrid}>
-          {shown.map((plan) => {
+          {shown.map((plan, index) => {
             const free = !plan.isAddon && plan.priceCents === 0
             return (
               <li
                 className={`${s.plan}${plan.isFeatured ? ` ${s.planFeatured}` : ''}`}
                 key={plan.code}
+                data-hm="card"
+                style={stagger(index)}
+                onPointerMove={spotOn}
               >
+                {plan.isFeatured ? <PlanShimmer /> : null}
                 <div className={s.planName}>
                   <span>{plan.name}</span>
                   {plan.isFeatured ? (
@@ -682,66 +1006,304 @@ export function PlansSection({
   )
 }
 
-/* ── 8. Built in Cambodia ────────────────────────────────── */
+/* ── 8. Built in Cambodia (event timeline) ───────────────── */
+
+type EventDay = {
+  key: string
+  date: string
+  dateKm: string
+  moments: { moment: EventMoment; km: EventMoment }[]
+}
+
+const EVENT_DAYS: EventDay[] = (() => {
+  const days = new Map<string, EventDay>()
+  EVENT_MOMENTS.forEach((moment, index) => {
+    const km = EVENT_MOMENTS_KM[index] ?? moment
+    let day = days.get(moment.dateLabel)
+    if (!day) {
+      day = { key: moment.dateLabel, date: moment.dateLabel, dateKm: km.dateLabel, moments: [] }
+      days.set(moment.dateLabel, day)
+    }
+    day.moments.push({ moment, km })
+  })
+  return Array.from(days.values()).sort((a, b) => Date.parse(a.key) - Date.parse(b.key))
+})()
+
+function TimelineMarker({ current }: { current: boolean }) {
+  const [markerRef, live] = useAmbientLive<HTMLSpanElement>()
+  return (
+    <span
+      className={current ? `${s.tlMarker} ${s.tlMarkerCurrent}` : s.tlMarker}
+      ref={current ? markerRef : undefined}
+      data-live={current && live ? 'on' : undefined}
+      aria-hidden="true"
+    >
+      <span className={s.tlDot} />
+      {current ? <span className={s.tlPulse} /> : null}
+    </span>
+  )
+}
 
 export function EventsSection() {
   return (
-    <div className={s.events}>
-      <MomentsFromTheRoad
-        heading="Built in Cambodia."
-        headingKm="បង្កើតនៅកម្ពុជា។"
-        intro="RayuCode is built in Cambodia, by people you can meet. At Franco tech in Phnom Penh we put the agent in front of developers and students and let the demos speak."
-        introKm="រាយុកូដ ត្រូវបានបង្កើតនៅកម្ពុជា ដោយមនុស្សដែលអ្នកអាចជួបផ្ទាល់។ នៅ Franco tech ក្នុងរាជធានីភ្នំពេញ យើងបាននាំភ្នាក់ងារនេះមកឲ្យអ្នកអភិវឌ្ឍន៍ និងនិស្សិតមើលផ្ទាល់ ហើយឲ្យការបង្ហាញនិយាយដោយខ្លួនឯង។"
-      />
-      <div className={`bh-wrap ${s.eventsLinks}`}>
-        <p className={s.muted}>
-          <LocalText
-            en={`${EVENT_META.name}, ${EVENT_META.location} · ${EVENT_META.dates}`}
-            km={`${EVENT_META_KM.name}, ${EVENT_META_KM.location} · ${EVENT_META_KM.dates}`}
-          />
-        </p>
-        <div className={s.linkRow}>
-          <Link className={s.link} href="/about">
-            <LocalText en="More about RayuCode" km="បន្ថែមអំពី រាយុកូដ" />
-          </Link>
-          <Link className={s.link} href="/about#moments">
-            <LocalText en="Events" km="ព្រឹត្តិការណ៍" />
-          </Link>
+    <section className={s.sec} id="events" aria-labelledby="bh-events-title">
+      <div className="bh-wrap">
+        <div className={s.head}>
+          <h2 id="bh-events-title" className={s.h2} data-hm="head">
+            <LocalText en="Built in Cambodia." km="បង្កើតនៅកម្ពុជា។" />
+          </h2>
+          <p className={s.lead} data-hm="lead">
+            <LocalText
+              en="RayuCode is built in Cambodia, by people you can meet. At Franco tech in Phnom Penh we put the agent in front of developers and students and let the demos speak."
+              km="រាយុកូដ ត្រូវបានបង្កើតនៅកម្ពុជា ដោយមនុស្សដែលអ្នកអាចជួបផ្ទាល់។ នៅ Franco tech ក្នុងរាជធានីភ្នំពេញ យើងបាននាំភ្នាក់ងារនេះមកឲ្យអ្នកអភិវឌ្ឍន៍ និងនិស្សិតមើលផ្ទាល់ ហើយឲ្យការបង្ហាញនិយាយដោយខ្លួនឯង។"
+            />
+          </p>
+        </div>
+
+        <ol className={s.timeline}>
+          {EVENT_DAYS.map((day, dayIndex) => {
+            const current = dayIndex === EVENT_DAYS.length - 1
+            return (
+              <li className={s.tlDay} key={day.key} data-hm="row" style={stagger(dayIndex)}>
+                <div className={s.tlRail}>
+                  <TimelineMarker current={current} />
+                </div>
+                <div className={s.tlBody}>
+                  <p className={s.tlDate}>
+                    <LocalText en={day.date} km={day.dateKm} />
+                  </p>
+                  <ul className={s.tlMoments}>
+                    {day.moments.map(({ moment, km }) => (
+                      <li className={s.tlMoment} key={moment.id}>
+                        <figure className={s.tlFigure}>
+                          <span className={s.tlThumb}>
+                            <Image
+                              src={moment.src}
+                              alt={moment.alt}
+                              width={moment.width}
+                              height={moment.height}
+                              sizes="112px"
+                            />
+                          </span>
+                          <figcaption className={s.tlCap}>
+                            <span className={s.tlTitle}>
+                              <LocalText en={moment.title} km={km.title} />
+                            </span>
+                            <span className={s.tlText}>
+                              <LocalText en={moment.caption} km={km.caption} />
+                            </span>
+                          </figcaption>
+                        </figure>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </li>
+            )
+          })}
+        </ol>
+
+        <div className={s.footRow}>
+          <p className={s.muted}>
+            <LocalText
+              en={`${EVENT_META.name}, ${EVENT_META.location} · ${EVENT_META.dates}`}
+              km={`${EVENT_META_KM.name}, ${EVENT_META_KM.location} · ${EVENT_META_KM.dates}`}
+            />
+          </p>
+          <div className={s.linkRow}>
+            <Link className={s.link} href="/about">
+              <LocalText en="More about RayuCode" km="បន្ថែមអំពី រាយុកូដ" />
+            </Link>
+            <Link className={s.link} href="/about#moments">
+              <LocalText en="Events" km="ព្រឹត្តិការណ៍" />
+            </Link>
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   )
 }
 
 /* ── 9. Community feedback ───────────────────────────────── */
 
-export function TestimonialsSection({ testimonials }: { testimonials: HomeTestimonial[] }) {
+function initialsOf(name: string): string {
+  const parts = name.split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return 'A'
+  const first = parts[0]?.[0] ?? ''
+  const last = parts.length > 1 ? parts[parts.length - 1]?.[0] ?? '' : ''
+  return `${first}${last}`.toUpperCase()
+}
+
+function TestimonialStars({ rating }: { rating: number }) {
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
+  const rounded = Math.max(0, Math.min(5, Math.round(rating)))
+  const stars = [1, 2, 3, 4, 5]
   return (
-    <div id="testimonials">
-      <CommunityFeedback
-        testimonials={testimonials}
-        heading="Community feedback, straight from the people who use it."
-        headingKm="មតិយោបល់សហគមន៍ ដោយផ្ទាល់ពីអ្នកដែលប្រើវា។"
-      />
+    <div
+      className={s.tmStars}
+      role="img"
+      aria-label={km ? `វាយតម្លៃ ${rounded} ក្នុងចំណោម 5` : `Rated ${rounded} out of 5`}
+    >
+      {stars.map((n) => (
+        <Star
+          key={n}
+          size={16}
+          strokeWidth={2}
+          aria-hidden="true"
+          className={n <= rounded ? s.tmStarOn : s.tmStarOff}
+        />
+      ))}
     </div>
+  )
+}
+
+export function TestimonialsSection({ testimonials }: { testimonials: HomeTestimonial[] }) {
+  const [lang] = useRelayLang()
+  const km = lang === 'km'
+  const published = Array.isArray(testimonials) ? testimonials : []
+
+  return (
+    <section
+      className={`${s.sec} ${s.band}`}
+      id="testimonials"
+      aria-labelledby="bh-testimonials-title"
+    >
+      <div className="bh-wrap">
+        <div className={s.head}>
+          <p className={s.tmKicker}>
+            <LocalText en="Community feedback" km="មតិយោបល់សហគមន៍" />
+          </p>
+          <h2 id="bh-testimonials-title" className={s.h2} data-hm="head">
+            <LocalText
+              en="Community feedback, straight from the people who use it."
+              km="មតិយោបល់សហគមន៍ ដោយផ្ទាល់ពីអ្នកដែលប្រើវា។"
+            />
+          </h2>
+          <p className={s.lead} data-hm="lead">
+            <LocalText
+              en="Notes from people using Rayu Code. Only community feedback published by our team appears here."
+              km="កំណត់សម្គាល់ពីអ្នកដែលកំពុងប្រើ រាយុកូដ។ មានតែមតិយោបល់សហគមន៍ដែលក្រុមការងារបានបង្ហោះប៉ុណ្ណោះដែលបង្ហាញនៅទីនេះ។"
+            />
+          </p>
+        </div>
+
+        {published.length === 0 ? (
+          <div className={s.tmInvite} data-hm="card">
+            <div className={s.tmInviteHead}>
+              <MessageSquare size={20} strokeWidth={2} aria-hidden="true" className={s.tmInviteIcon} />
+              <h3 className={s.tmInviteTitle}>
+                <LocalText
+                  en="Used RayuCode? Tell us how it went."
+                  km="បានប្រើ រាយុកូដ ហើយមែនទេ? ប្រាប់យើងពីបទពិសោធន៍របស់អ្នក។"
+                />
+              </h3>
+            </div>
+            <p className={s.tmInviteText}>
+              <LocalText
+                en="Share feedback with the team or in the Rayu community. Admin-approved community quotes appear here — you can ask to stay anonymous."
+                km="ចែករំលែកមតិយោបល់ជាមួយក្រុមការងារ ឬក្នុងសហគមន៍ Rayu។ សម្តីសហគមន៍ដែលបានអនុម័តដោយ អ្នកគ្រប់គ្រងនឹងបង្ហាញនៅទីនេះ — អ្នកអាចស្នើសុំបង្ហាញដោយអនាមិក។"
+              />
+            </p>
+            <div className={s.tmInviteActions}>
+              <Link className={`${s.btn} ${s.btnPrimary}`} href="/social">
+                <LocalText en="Join the community" km="ចូលរួមសហគមន៍" />
+                <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
+              </Link>
+              <a
+                className={s.btn}
+                href="https://t.me/rayu_code"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Telegram @rayu_code
+                <span className={s.srOnly}>
+                  <LocalText en=" (opens in new tab)" km=" (បើកក្នុងផ្ទាំងថ្មី)" />
+                </span>
+              </a>
+              <Link className={s.link} href="/download">
+                <LocalText en="Install Rayu Code" km="ដំឡើង រាយុកូដ" />
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <ul className={s.tmGrid}>
+            {published.map((t, index) => {
+              const rawName = t.authorName.trim()
+              const isAnonymous = rawName === '' || rawName.toLowerCase() === 'anonymous'
+              const displayName = isAnonymous ? (km ? 'អនាមិក' : 'Anonymous') : rawName
+              const role = t.authorRole?.trim()
+              const rating = t.rating ?? 0
+              const quote = t.quote.trim()
+              return (
+                <li
+                  className={s.tmCard}
+                  key={t.id}
+                  data-hm="card"
+                  style={stagger(index)}
+                  onPointerMove={spotOn}
+                >
+                  <figure className={s.tmFigure}>
+                    {rating > 0 ? <TestimonialStars rating={rating} /> : null}
+                    <blockquote className={s.tmQuote}>
+                      <p className={s.tmQuoteText}>{`\u201C${quote}\u201D`}</p>
+                    </blockquote>
+                  </figure>
+                  <div className={s.tmPerson}>
+                    <span className={s.tmAvatar} aria-hidden="true">
+                      {initialsOf(displayName)}
+                    </span>
+                    <span className={s.tmPersonText}>
+                      <span className={s.tmName}>{displayName}</span>
+                      {role ? <span className={s.tmRole}>{role}</span> : null}
+                    </span>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </div>
+    </section>
   )
 }
 
 /* ── 11. Closing CTA ─────────────────────────────────────── */
 
 export function ClosingSection({ version }: { version: string }) {
+  const [orbitRef, live] = useAmbientLive<HTMLDivElement>()
   return (
     <section className={s.closing} aria-labelledby="bh-close-title">
-      <div className={s.closingAurora} aria-hidden="true" />
+      <div className={s.closingAurora} data-hm="bloom" aria-hidden="true" />
+      <div
+        className={s.closingOrbit}
+        ref={orbitRef}
+        data-live={live ? 'on' : undefined}
+        aria-hidden="true"
+      >
+        <span className={s.orbitRing} />
+        {[0, 120, 240].map((deg, index) => (
+          <span
+            key={deg}
+            className={s.orbitDot}
+            style={
+              {
+                '--orbit-from': `${deg}deg`,
+                animationDelay: `${index * -4}s`,
+              } as React.CSSProperties
+            }
+          />
+        ))}
+      </div>
       <div className={`bh-wrap ${s.closingInner}`}>
         <div className={s.closingCopy}>
-          <h2 id="bh-close-title" className={s.h2}>
+          <h2 id="bh-close-title" className={s.h2} data-hm="head">
             <LocalText
               en="Your next commit could use a companion."
               km="commit បន្ទាប់របស់អ្នកអាចមានដៃគូម្នាក់។"
             />
           </h2>
-          <p className={s.lead}>
+          <p className={s.lead} data-hm="lead">
             <LocalText
               en={
                 <>
@@ -760,7 +1322,7 @@ export function ClosingSection({ version }: { version: string }) {
             />
           </p>
         </div>
-        <div className={s.closingActions}>
+        <div className={s.closingActions} data-hm="actions">
           <Link className={`${s.btn} ${s.btnPrimary}`} href="/download">
             <Download size={17} strokeWidth={2} aria-hidden="true" />
             <span>

@@ -284,8 +284,8 @@ export default function VscodeProductPage() {
           <div style={{ marginTop: 32 }}>
             <VscodeInstallPanel />
           </div>
-          <div className={s.infoGrid}>
-            <div className={s.infoCard}>
+          <div className={s.infoGrid} data-pm-stagger="">
+            <div className={s.infoCard} data-pm-reveal="card">
               <h3 className={s.h3}>
                 <LocalText
                   en="First-run engine"
@@ -334,7 +334,7 @@ export default function VscodeProductPage() {
                 />
               </p>
             </div>
-            <div className={s.infoCard}>
+            <div className={s.infoCard} data-pm-reveal="card">
               <h3 className={s.h3}>
                 <LocalText
                   en="Engine auto-update"

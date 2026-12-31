@@ -1,91 +1,66 @@
 /*
- * Identity shell for /sign-in, /sign-up, /cli-login, /vscode-login and
- * /studio-login (agent.md §5). SiteChrome renders the .rs root with no nav or
- * footer on these routes; this module draws the whole page: a 440px warm-paper
- * card, the locked-up fox wordmark, and the footer line.
+ * Auth shell for /sign-in, /sign-up, /cli-login, /vscode-login and
+ * /studio-login.
  *
- * Tokens are declared on `.page` so the auth screens follow the Blue Aurora
- * action roles (shared --primary / --primary-text / --on-primary, paper
- * #f7f7f4, graphite client chip #1b1b17) even if the site shell changes. Dark
- * mode follows [data-theme="dark"]. Selectors that touch native elements are
- * scoped with `.page` so they out-rank `.rs button` / `.rs a` from site.css.
+ * AuthShell renders `.rs rs-blue` on this root, so the Blue Aurora tokens
+ * (app/blue-aurora.css + the `.rs` remap in _home/blue-home.css) drive both
+ * themes — dark is the default and html[data-theme="light"] flips the same
+ * tokens. Every colour below derives from those variables. An AuroraField
+ * (variant="section", intensity 0.4) paints the ambient backdrop behind the
+ * card; the card itself stays a solid raised surface.
+ *
+ * Selectors that target native elements carry `.page` so they out-rank the
+ * `.rs` element resets in ../_site/site.css.
  */
 
 .page {
-  color-scheme: light;
-  --a-action: var(--primary, #3b8bff);
-  --a-action-hover: var(--primary-hover, #006eff);
-  --a-on-action: var(--on-primary, #ffffff);
-  --a-tint: var(--primary-tint, rgba(59, 139, 255, 0.1));
-  --a-link: var(--primary-text, #3b8bff);
-  --a-ink: #26251e;
-  --a-ink-strong: #1c1b14;
-  --a-body: #5a5852;
-  --a-muted: #6f6c62;
-  --a-paper: #f7f7f4;
-  --a-raised: #ffffff;
-  --a-hover: rgba(38, 37, 30, 0.05);
-  --a-hairline: #e6e5e0;
-  --a-hairline-strong: #cfcdc4;
-  --a-success: #0f7b4f;
-  --a-success-tint: rgba(15, 123, 79, 0.08);
-  --a-success-line: rgba(15, 123, 79, 0.35);
-  --a-on-success: #ffffff;
-  --a-danger: #cf2d56;
-  --a-danger-tint: rgba(207, 45, 86, 0.07);
-  --a-danger-line: rgba(207, 45, 86, 0.4);
-  --a-focus: var(--primary, #3b8bff);
-  --a-demo: #1b1b17;
-  --a-demo-ink: #eceae3;
-  --a-demo-muted: #a8a498;
-  --a-demo-line: #32302a;
-  --a-shadow: 0 1px 2px rgba(38, 37, 30, 0.04), 0 24px 48px -32px rgba(38, 37, 30, 0.25);
-  --a-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --a-action: var(--ba-accent);
+  --a-action-hover: var(--ba-primary);
+  --a-action-active: color-mix(in srgb, var(--ba-primary) 84%, var(--ba-bg));
+  --a-on-action: var(--ba-on-accent);
+  --a-link: var(--ba-link);
+  --a-focus: var(--ba-focus);
+  --a-ink: var(--ba-white);
+  --a-body: var(--ba-body);
+  --a-muted: var(--ba-muted);
+  --a-surface: var(--ba-surface);
+  --a-raised: var(--ba-raised);
+  --a-line: var(--ba-line);
+  /* Control boundary: >=3:1 against the raised card in both themes. */
+  --a-field-line: color-mix(in srgb, var(--ba-muted) 72%, var(--ba-raised));
+  --a-hover: color-mix(in srgb, var(--ba-accent) 10%, transparent);
+  --a-tint: color-mix(in srgb, var(--ba-accent) 16%, transparent);
+  /* State roles stay inside the approved palette; every state also carries an
+     icon and text (see Status, .errorLine, .hint). */
+  --a-success: var(--ba-body);
+  --a-success-tint: color-mix(in srgb, var(--ba-accent) 12%, transparent);
+  --a-success-line: color-mix(in srgb, var(--ba-accent) 45%, transparent);
+  --a-on-success: var(--ba-bg);
+  --a-danger: var(--ba-body);
+  --a-danger-tint: color-mix(in srgb, var(--ba-muted) 12%, transparent);
+  --a-danger-line: color-mix(in srgb, var(--ba-muted) 45%, transparent);
+  --a-shadow-ink: var(--ba-bg);
+  --a-shadow:
+    0 1px 2px color-mix(in srgb, var(--a-shadow-ink) 26%, transparent),
+    0 28px 56px -36px color-mix(in srgb, var(--a-shadow-ink) 65%, transparent);
 
   position: relative;
   flex: 1;
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 32px 20px 24px;
   isolation: isolate;
-  background: var(--a-paper);
   color: var(--a-ink);
   font-family: var(--rayu-body);
-  font-size: 15px;
-  line-height: 1.5;
+  font-size: var(--ba-text-body);
+  line-height: var(--ba-leading-body);
 }
 
-:global([data-theme="dark"]) .page {
-  color-scheme: dark;
-  --a-action: var(--ba-accent, #3b8bff);
-  --a-action-hover: var(--ba-primary, #006eff);
-  --a-on-action: #ffffff;
-  --a-tint: rgba(59, 139, 255, 0.16);
-  --a-link: var(--ba-accent, #3b8bff);
-  --a-ink: #eceae3;
-  --a-ink-strong: #f4f3ec;
-  --a-body: #b4b0a5;
-  --a-muted: #8f8b80;
-  --a-paper: #11110e;
-  --a-raised: #1b1b17;
-  --a-hover: rgba(255, 255, 255, 0.06);
-  --a-hairline: #2a2924;
-  --a-hairline-strong: #3a3832;
-  --a-success: #7fd1a8;
-  --a-success-tint: rgba(127, 209, 168, 0.12);
-  --a-success-line: rgba(127, 209, 168, 0.4);
-  --a-on-success: #050b1c;
-  --a-danger: #f47b97;
-  --a-danger-tint: rgba(244, 123, 151, 0.13);
-  --a-danger-line: rgba(244, 123, 151, 0.45);
-  --a-focus: var(--ba-accent, #3b8bff);
-  --a-demo: #1b1b17;
-  --a-demo-ink: #eceae3;
-  --a-demo-muted: #a8a498;
-  --a-demo-line: #32302a;
-  --a-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 24px 48px -28px rgba(0, 0, 0, 0.7);
+:global(html[data-theme="light"]) .page {
+  --a-shadow-ink: var(--ba-white);
 }
 
 .page :focus-visible {
@@ -102,24 +77,26 @@
 /* ------------------------------------------------------------- top lockup */
 
 .top {
+  position: relative;
+  z-index: 1;
   display: flex;
   justify-content: center;
   width: 100%;
 }
 
-.brand {
+.page .brand {
   display: inline-flex;
   align-items: center;
   gap: 9px;
   min-height: 44px;
   padding: 0 12px;
-  border-radius: 12px;
+  border-radius: var(--ba-radius);
   color: var(--a-ink);
   text-decoration: none;
-  transition: background-color 0.15s var(--a-ease);
+  transition: background-color var(--ba-dur-micro) var(--ba-ease);
 }
 
-.brand:hover {
+.page .brand:hover {
   background: var(--a-hover);
 }
 
@@ -140,13 +117,17 @@
 
 /* ------------------------------------------------------------------- card */
 
+/* Top-anchored so the Suspense fallback and the ready card share the same
+   title position — resolving the boundary grows the card downward only. */
 .center {
+  position: relative;
+  z-index: 1;
   flex: 1;
   width: 100%;
   display: flex;
-  align-items: center;
   justify-content: center;
-  padding: 36px 0;
+  align-items: flex-start;
+  padding: clamp(28px, 8vh, 96px) 0 36px;
 }
 
 .card {
@@ -154,10 +135,11 @@
   width: 100%;
   max-width: 440px;
   padding: 36px 36px 32px;
-  border-radius: 20px;
+  border-radius: var(--ba-radius-lg);
   background: var(--a-raised);
-  border: 1px solid var(--a-hairline);
+  border: 1px solid var(--a-line);
   box-shadow: var(--a-shadow);
+  animation: auth-card-in var(--ba-dur-ui) var(--ba-ease) backwards;
 }
 
 /* The one trace tick entering the card — the single action accent on the frame. */
@@ -172,17 +154,37 @@
   background: var(--a-action);
 }
 
-.eyebrow {
+@keyframes auth-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page .eyebrow {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-bottom: 14px;
-  font-family: var(--mono, var(--font-mono)), "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10.5px;
+  font-family: var(--ba-font-mono);
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--a-muted);
+}
+
+/* Khmer labels never take tracking or caps. */
+.page .eyebrow:lang(km) {
+  font-family: var(--rayu-body);
+  font-size: var(--ba-text-small);
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.6;
 }
 
 .eyebrow::before {
@@ -194,12 +196,12 @@
   box-shadow: 0 0 0 3px var(--a-tint);
 }
 
-.title {
+.page .title {
   margin: 0;
   font-family: var(--rayu-heading);
   font-weight: 400;
   font-size: clamp(28px, 4.2vw, 34px);
-  line-height: 1.12;
+  line-height: 1.14;
   letter-spacing: -0.02em;
   color: var(--a-ink);
   text-wrap: balance;
@@ -213,11 +215,11 @@
   letter-spacing: 0;
 }
 
-.intro {
+.page .intro {
   margin: 10px 0 0;
   color: var(--a-body);
-  font-size: 14.5px;
-  line-height: 1.6;
+  font-size: var(--ba-text-body);
+  line-height: var(--ba-leading-lead);
 }
 
 .body {
@@ -230,6 +232,8 @@
 
 /* `.page > .foot` outranks site.css's `.rs footer` (border, padding, margin). */
 .page > .foot {
+  position: relative;
+  z-index: 1;
   margin: 0 auto;
   padding: 0;
   border: 0;
@@ -240,18 +244,23 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px 14px;
+  gap: 2px 8px;
   color: var(--a-muted);
-  font-size: 12.5px;
+  font-size: var(--ba-text-small);
   letter-spacing: 0;
 }
 
 .page .foot a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 6px;
   color: var(--a-body);
   border-radius: 4px;
   text-decoration: underline;
-  text-decoration-color: var(--a-hairline-strong);
+  text-decoration-color: var(--a-field-line);
   text-underline-offset: 3px;
+  transition: color var(--ba-dur-micro) var(--ba-ease);
 }
 
 .page .foot a:hover {
@@ -259,44 +268,92 @@
   text-decoration-color: currentColor;
 }
 
+/* site.css draws a hairline + 14s sheen across `.rs footer`; the auth footer
+   is a quiet legal line, so drop both pseudo-elements here. */
+.page > .foot::before,
+.page > .foot::after {
+  content: none;
+}
+
 /* --------------------------------------------------------------- actions */
 
-.page .primary {
+.page .primary,
+.page .action {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   width: 100%;
-  min-height: 48px;
-  padding: 12px 18px;
-  border: 0;
-  border-radius: 12px;
+  min-height: var(--ba-control-h);
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  border-radius: var(--ba-radius);
   background: var(--a-action);
   color: var(--a-on-action);
-  font-family: inherit;
-  font-size: 14.5px;
+  font-family: var(--rayu-body);
+  font-size: var(--ba-text-button);
   font-weight: 600;
   line-height: 1.2;
-  letter-spacing: -0.005em;
+  letter-spacing: 0;
+  text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.15s var(--a-ease), transform 0.15s var(--a-ease);
+  transition:
+    background-color var(--ba-dur-micro) var(--ba-ease),
+    border-color var(--ba-dur-micro) var(--ba-ease),
+    box-shadow var(--ba-dur-ui) var(--ba-ease),
+    opacity var(--ba-dur-micro) var(--ba-ease),
+    transform var(--ba-dur-micro) var(--ba-ease);
 }
 
-.page .primary:hover {
-  background: var(--a-action-hover);
-}
 /* Khmer controls keep room for vowel and coeng marks. */
 .page .primary:lang(km),
 .page .action:lang(km) {
   line-height: 1.6;
 }
-.page .input:lang(km) {
-  font-family: var(--rayu-body);
-  letter-spacing: 0;
+
+/* Cursor-following highlight inside the filled button. --a-px/--a-py are
+   written by AuthShell's pointer handler; the fallback centres it for keyboard
+   hover. Sits under the label because it paints at z-index -1 inside the
+   button's own stacking context. */
+.page .primary::before,
+.page .action::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: radial-gradient(
+    120px circle at var(--a-px, 50%) var(--a-py, 50%),
+    color-mix(in srgb, var(--ba-on-accent) 32%, transparent) 0%,
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity var(--ba-dur-ui) var(--ba-ease);
+  pointer-events: none;
 }
 
-.page .primary:active {
-  transform: translateY(1px);
+.page .primary:not(:disabled):hover,
+.page .action:hover {
+  background: var(--a-action-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 30px -20px color-mix(in srgb, var(--ba-primary) 90%, transparent);
+}
+
+.page .primary:not(:disabled):hover::before,
+.page .primary:not(:disabled):focus-visible::before,
+.page .action:hover::before,
+.page .action:focus-visible::before {
+  opacity: 1;
+}
+
+.page .primary:not(:disabled):active,
+.page .action:active {
+  transform: scale(0.98);
+  background: var(--a-action-active);
+  box-shadow: none;
 }
 
 .page .primary:disabled,
@@ -304,43 +361,50 @@
   cursor: default;
   opacity: 0.6;
   transform: none;
+  box-shadow: none;
 }
 
-/* An anchor that acts as the page's primary CTA (hand-back links). */
-.page .action {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 46px;
-  padding: 10px 16px;
-  border-radius: 12px;
-  background: var(--a-action);
-  color: var(--a-on-action);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.2;
-  text-decoration: none;
-  transition: background-color 0.15s var(--a-ease), transform 0.15s var(--a-ease);
+.page .primary:disabled::before {
+  opacity: 0;
 }
 
-.page .action:hover {
-  background: var(--a-action-hover);
-  color: var(--a-on-action);
+/* Loading state: a spinner joins the label inside the same 48px row, so the
+   button never changes height between ready and loading. */
+.page .primary[aria-busy="true"]::after {
+  content: "";
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2px solid color-mix(in srgb, var(--a-on-action) 40%, transparent);
+  border-top-color: var(--a-on-action);
+  animation: auth-spin 0.8s linear infinite;
 }
 
-.page .action:active {
-  transform: translateY(1px);
+/* Provider mark (Google) carried in a white chip inside the primary CTA. */
+.providerMark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: calc(var(--ba-radius) - 2px);
+  background: var(--a-on-action);
 }
 
-.alt {
+.page .providerMark img {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.page .alt {
   margin: 2px 0 0;
   padding-top: 18px;
-  border-top: 1px solid var(--a-hairline);
+  border-top: 1px solid var(--a-line);
   color: var(--a-body);
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: var(--ba-text-small);
+  line-height: 1.6;
 }
 
 .page .alt a,
@@ -351,7 +415,7 @@
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 3px;
-  transition: text-decoration-color 0.15s;
+  transition: text-decoration-color var(--ba-dur-micro) var(--ba-ease);
 }
 
 .page .alt a:hover,
@@ -359,11 +423,24 @@
   text-decoration-color: currentColor;
 }
 
-.errorLine {
+/* Form error banner: icon + text + tinted frame, never colour alone. */
+.page .errorLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
   margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--a-danger-line);
+  border-radius: var(--ba-radius);
+  background: var(--a-danger-tint);
   color: var(--a-danger);
-  font-size: 13.5px;
-  line-height: 1.5;
+  font-size: var(--ba-text-small);
+  line-height: 1.6;
+}
+
+.page .errorLine svg {
+  flex: none;
+  margin-top: 2px;
 }
 
 /* ----------------------------------------------------------- form fields */
@@ -373,14 +450,14 @@
   gap: 8px;
 }
 
-.fieldLabel {
-  font-size: 13px;
+.page .fieldLabel {
+  font-size: var(--ba-text-small);
   font-weight: 500;
   color: var(--a-ink);
   letter-spacing: 0;
 }
 
-.fieldLabel span {
+.page .fieldLabel span {
   color: var(--a-muted);
   font-weight: 400;
 }
@@ -391,21 +468,21 @@
   display: grid;
   gap: 8px;
   padding: 14px 16px 12px;
-  border: 1px dashed var(--a-hairline-strong);
-  border-radius: 14px;
-  background: var(--a-raised);
+  border: 1px dashed var(--a-field-line);
+  border-radius: var(--ba-radius-lg);
+  background: var(--a-surface);
 }
 
 .stub::before,
 .stub::after {
   content: "";
   position: absolute;
-  top: 31px;
+  top: 33px;
   width: 12px;
   height: 12px;
   border-radius: 999px;
-  background: var(--a-paper);
-  border: 1px solid var(--a-hairline-strong);
+  background: var(--a-raised);
+  border: 1px solid var(--a-field-line);
 }
 
 .stub::before {
@@ -416,17 +493,25 @@
   right: -7px;
 }
 
-.stubHead {
+.page .stubHead {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
-  font-family: var(--mono, var(--font-mono)), "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10px;
+  font-family: var(--ba-font-mono);
+  font-size: 12px;
   font-weight: 500;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--a-muted);
+}
+
+.page .stubHead:lang(km) {
+  font-family: var(--rayu-body);
+  font-size: var(--ba-text-small);
+  letter-spacing: 0;
+  text-transform: none;
+  line-height: 1.6;
 }
 
 .inputRow {
@@ -439,19 +524,21 @@
   width: 100%;
   min-height: 44px;
   padding: 0 14px;
-  border-radius: 10px;
-  border: 1px solid var(--a-hairline-strong);
+  border-radius: var(--ba-radius);
+  border: 1px solid var(--a-field-line);
   background: var(--a-raised);
   color: var(--a-ink);
-  font-family: var(--mono, var(--font-mono)), "JetBrains Mono", ui-monospace, monospace;
-  font-size: 13.5px;
+  font-family: var(--ba-font-mono);
+  font-size: var(--ba-text-code);
   letter-spacing: 0.04em;
   outline: none;
-  transition: border-color 0.15s, background-color 0.15s;
+  transition:
+    border-color var(--ba-dur-micro) var(--ba-ease),
+    box-shadow var(--ba-dur-micro) var(--ba-ease);
 }
 
 .page .inputRow .input {
-  padding-right: 46px;
+  padding-right: 50px;
 }
 
 .page .input::placeholder {
@@ -466,29 +553,37 @@
 
 .page .input:focus-visible {
   border-color: var(--a-action);
-  background: var(--a-raised);
   outline: 2px solid var(--a-focus);
   outline-offset: 1px;
 }
 
 .page .input[aria-invalid="true"] {
   border-color: var(--a-danger);
+  box-shadow: inset 0 0 0 1px var(--a-danger);
+}
+
+.page .input:lang(km) {
+  font-family: var(--rayu-body);
+  letter-spacing: 0;
 }
 
 .page .clear {
   position: absolute;
-  right: 4px;
+  right: 2px;
   top: 50%;
   transform: translateY(-50%);
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--ba-radius);
   background: transparent;
   color: var(--a-muted);
   cursor: pointer;
+  transition:
+    background-color var(--ba-dur-micro) var(--ba-ease),
+    color var(--ba-dur-micro) var(--ba-ease);
 }
 
 .page .clear:hover {
@@ -496,24 +591,37 @@
   color: var(--a-ink);
 }
 
-.hint {
+.page .hint {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 18px;
+  min-height: 21px;
   margin: 0;
-  font-size: 12.5px;
-  line-height: 1.45;
+  font-size: var(--ba-text-small);
+  line-height: 1.5;
   color: var(--a-muted);
   letter-spacing: 0;
 }
 
-.hint.ok {
+.page .hint:lang(km) {
+  line-height: 1.6;
+}
+
+.page .hint svg {
+  flex: none;
+}
+
+.page .hint.ok {
   color: var(--a-success);
 }
 
-.hint strong {
+.page .hint.invalid {
+  color: var(--a-danger);
+}
+
+.page .hint strong {
   font-weight: 600;
+  color: var(--a-ink);
 }
 
 /* ---------------------------------------------------------- referral note */
@@ -524,12 +632,12 @@
   gap: 12px;
   align-items: flex-start;
   padding: 12px 14px 12px 16px;
-  border: 1px solid var(--a-hairline);
-  border-radius: 12px;
-  background: var(--a-raised);
+  border: 1px solid var(--a-line);
+  border-radius: var(--ba-radius);
+  background: var(--a-surface);
   color: var(--a-ink);
-  font-size: 13.5px;
-  line-height: 1.55;
+  font-size: var(--ba-text-small);
+  line-height: 1.6;
 }
 
 .note::before {
@@ -551,7 +659,7 @@
 
 .note strong {
   font-weight: 600;
-  color: var(--a-ink-strong);
+  color: var(--a-ink);
 }
 
 /* ---------------------------------------------------------- client chip */
@@ -561,10 +669,10 @@
   align-items: center;
   gap: 12px;
   padding: 12px;
-  border-radius: 14px;
-  border: 1px solid var(--a-demo-line);
-  background: var(--a-demo);
-  color: var(--a-demo-ink);
+  border-radius: var(--ba-radius-lg);
+  border: 1px solid var(--a-line);
+  background: var(--a-surface);
+  color: var(--a-ink);
 }
 
 .clientIcon {
@@ -573,27 +681,31 @@
   height: 40px;
   display: grid;
   place-items: center;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: var(--a-demo-ink);
+  border-radius: var(--ba-radius);
+  background: color-mix(in srgb, var(--ba-accent) 12%, transparent);
+  border: 1px solid var(--a-line);
+  color: var(--a-ink);
+}
+
+.clientText {
+  min-width: 0;
 }
 
 .clientName {
-  font-size: 14px;
+  font-size: var(--ba-text-small);
   font-weight: 600;
-  line-height: 1.35;
-  letter-spacing: -0.005em;
-  color: var(--a-demo-ink);
+  line-height: 1.4;
+  letter-spacing: 0;
+  color: var(--a-ink);
 }
 
-.clientMeta {
-  margin-top: 3px;
-  font-family: var(--mono, var(--font-mono)), "JetBrains Mono", ui-monospace, monospace;
-  font-size: 11.5px;
-  line-height: 1.45;
+.page .clientMeta {
+  margin-top: 2px;
+  font-family: var(--ba-font-mono);
+  font-size: 12.5px;
+  line-height: 1.5;
   letter-spacing: 0;
-  color: var(--a-demo-muted);
+  color: var(--a-muted);
   overflow-wrap: anywhere;
 }
 
@@ -613,7 +725,7 @@
   gap: 12px;
   padding-bottom: 16px;
   color: var(--a-muted);
-  font-size: 13.5px;
+  font-size: var(--ba-text-small);
   line-height: 24px;
   letter-spacing: 0;
 }
@@ -631,7 +743,7 @@
   top: 24px;
   bottom: -2px;
   width: 2px;
-  background: var(--a-hairline-strong);
+  background: var(--a-field-line);
 }
 
 .page .step:last-child::before {
@@ -641,7 +753,7 @@
 .page .step:has(+ .step[data-state="current"])::before {
   background: var(--a-action);
   transform-origin: center top;
-  animation: auth-trace 180ms var(--a-ease) both;
+  animation: auth-trace 180ms var(--ba-ease) both;
 }
 
 .page .step:has(+ .step[data-state="done"])::before {
@@ -657,10 +769,10 @@
   display: grid;
   place-items: center;
   border-radius: 999px;
-  border: 1.5px solid var(--a-hairline-strong);
+  border: 1.5px solid var(--a-field-line);
   background: var(--a-raised);
-  font-family: var(--mono, var(--font-mono)), "JetBrains Mono", ui-monospace, monospace;
-  font-size: 10.5px;
+  font-family: var(--ba-font-mono);
+  font-size: 12px;
   font-weight: 600;
   color: var(--a-muted);
 }
@@ -702,9 +814,9 @@
   gap: 12px;
   align-items: flex-start;
   padding: 14px;
-  border-radius: 12px;
-  border: 1px solid var(--a-hairline);
-  background: var(--a-paper);
+  border-radius: var(--ba-radius);
+  border: 1px solid var(--a-line);
+  background: var(--a-surface);
 }
 
 .statusIcon {
@@ -716,13 +828,13 @@
   border-radius: 999px;
   color: var(--a-body);
   background: var(--a-raised);
-  border: 1px solid var(--a-hairline-strong);
+  border: 1px solid var(--a-line);
 }
 
 .statusTitle {
-  font-size: 14px;
+  font-size: var(--ba-text-small);
   font-weight: 600;
-  letter-spacing: -0.005em;
+  letter-spacing: 0;
   color: var(--a-ink);
   line-height: 1.4;
 }
@@ -730,24 +842,25 @@
 .statusText {
   margin-top: 4px;
   color: var(--a-body);
-  font-size: 13.5px;
-  line-height: 1.55;
+  font-size: var(--ba-text-small);
+  line-height: 1.6;
 }
 
-.statusText code,
-.statusDetail code {
-  font-size: 12px;
+.page .statusText code,
+.page .statusDetail code {
+  font-family: var(--ba-font-mono);
+  font-size: 12.5px;
   padding: 1px 5px;
-  border-radius: 5px;
+  border-radius: 4px;
   background: var(--a-raised);
-  border: 1px solid var(--a-hairline);
+  border: 1px solid var(--a-line);
   color: var(--a-ink);
 }
 
 .statusDetail {
   margin-top: 8px;
-  font-family: var(--mono, var(--font-mono)), "JetBrains Mono", ui-monospace, monospace;
-  font-size: 11.5px;
+  font-family: var(--ba-font-mono);
+  font-size: 12.5px;
   line-height: 1.5;
   letter-spacing: 0;
   color: var(--a-muted);
@@ -787,7 +900,7 @@
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  border: 2px solid var(--a-hairline-strong);
+  border: 2px solid color-mix(in srgb, var(--ba-muted) 40%, transparent);
   border-top-color: var(--a-action);
   animation: auth-spin 0.8s linear infinite;
 }
@@ -798,6 +911,14 @@
   }
 }
 
+/* Khmer copy keeps its natural rhythm everywhere inside the card: no tracking,
+   taller leading. Component rules that need a tighter value (title, controls)
+   are more specific and win. */
+.page :lang(km) {
+  letter-spacing: 0;
+  line-height: 1.7;
+}
+
 /* --------------------------------------------------------------- mobile */
 
 @media (max-width: 480px) {
@@ -806,33 +927,42 @@
   }
 
   .center {
-    padding: 28px 0;
+    padding: 24px 0 28px;
   }
 
   .card {
     padding: 30px 22px 24px;
-    border-radius: 18px;
   }
 
   .card::before {
     left: 22px;
   }
 
-  .title {
+  .page .title {
     font-size: 27px;
   }
 
   .stub::before,
   .stub::after {
-    top: 33px;
+    top: 35px;
   }
 }
 
+/* Reduced motion: no entrance, no spinner spin, no trace draw, no hover
+   lift/scale; every state keeps its colour + icon feedback. */
 @media (prefers-reduced-motion: reduce) {
   .page,
+  .page *,
   .page *::before,
   .page *::after {
     animation: none !important;
     transition: none !important;
+  }
+
+  .page .primary:not(:disabled):hover,
+  .page .action:hover,
+  .page .primary:not(:disabled):active,
+  .page .action:active {
+    transform: none;
   }
 }

@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
 import type { FaqEntry } from '@/lib/faq'
 import { useRelayLang } from '../components/relayLang'
 import FaqCommands from './FaqCommands'
@@ -23,6 +24,12 @@ function marked(text: string): ReactNode[] {
   })
 }
 
+/**
+ * The question list. Each answer is a native `<details>` card with the same
+ * open/close treatment as the home FAQ (grid 0fr→1fr, rotating chevron,
+ * accent left edge); every card starts open so the page reads and indexes
+ * without a click, and the sticky index can still collapse targets.
+ */
 export default function FaqAnswers({
   entriesEn,
   entriesKm,
@@ -40,16 +47,25 @@ export default function FaqAnswers({
 
       <div className={s.answers}>
         {entries.map(({ id, question, answer: [first, ...rest], commands }) => (
-          <section key={id} id={id} tabIndex={-1} className={s.entry} aria-labelledby={`${id}-title`}>
-            <h2 id={`${id}-title`}>
-              <span lang={km ? 'km' : undefined}>{question}</span>
-            </h2>
-            <p lang={km ? 'km' : undefined}>{marked(first)}</p>
-            {commands && <FaqCommands commands={commands} />}
-            {rest.map((paragraph) => (
-              <p key={paragraph} lang={km ? 'km' : undefined}>{marked(paragraph)}</p>
-            ))}
-          </section>
+          <details key={id} id={id} open tabIndex={-1} className={s.faqItem}>
+            <summary className={s.faqSummary}>
+              <h2 id={`${id}-title`} className={s.faqQuestion}>
+                <span lang={km ? 'km' : undefined}>{question}</span>
+                <ChevronDown className={s.faqChevron} size={18} strokeWidth={2} aria-hidden="true" />
+              </h2>
+            </summary>
+            <div className={s.faqBodyWrap}>
+              <div className={s.faqBodyClip}>
+                <div className={s.faqBody}>
+                  <p lang={km ? 'km' : undefined}>{marked(first)}</p>
+                  {commands && <FaqCommands commands={commands} />}
+                  {rest.map((paragraph) => (
+                    <p key={paragraph} lang={km ? 'km' : undefined}>{marked(paragraph)}</p>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </details>
         ))}
         <p className={s.backTop}>
           <a href="#faq-top" lang={km ? 'km' : undefined}>

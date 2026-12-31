@@ -646,6 +646,7 @@ export default function PlanCheckoutModal({
               <button
                 type="button"
                 disabled={!promoInput.trim() || promoChecking}
+                aria-busy={promoChecking}
                 onClick={revalidatePromo}
                 className={styles.applyBtn}
               >
@@ -716,6 +717,7 @@ export default function PlanCheckoutModal({
               <button
                 type="button"
                 disabled={claimBusy || !acceptedTerms}
+                aria-busy={claimBusy}
                 onClick={() => void claimFree()}
                 className={`${styles.wide} ${styles.primaryBtn}`}
               >
@@ -750,6 +752,7 @@ export default function PlanCheckoutModal({
                   <button
                     type="button"
                     disabled={loading || cardBusy != null || !acceptedTerms}
+                    aria-busy={loading}
                     onClick={() => void initiatePayment()}
                     className={`${styles.wide} ${styles.primaryBtn} ${styles.payPrimaryBtn}`}
                   >
@@ -776,6 +779,7 @@ export default function PlanCheckoutModal({
                     <button
                       type="button"
                       disabled={cardBusy != null || loading || !acceptedTerms}
+                      aria-busy={cardBusy === 'dodo'}
                       onClick={() => void payByCard('dodo')}
                       className={`${styles.wide} ${styles.cardBtn}`}
                     >
@@ -793,6 +797,7 @@ export default function PlanCheckoutModal({
                     <button
                       type="button"
                       disabled={cardBusy != null || loading || !acceptedTerms}
+                      aria-busy={cardBusy === 'stripe'}
                       onClick={() => void payByCard('stripe')}
                       className={`${styles.wide} ${styles.cardBtn}`}
                     >

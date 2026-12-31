@@ -27,7 +27,8 @@
   outline-offset: 2px;
 }
 
-.aurora.aurora .btnPrimary:focus-visible {
+.aurora.aurora .btnPrimary:focus-visible,
+.aurora.aurora .planFeatured .planCta:focus-visible {
   outline-color: var(--ba-white);
 }
 
@@ -797,6 +798,162 @@
   margin-top: 4px;
 }
 
+/* ── 6b. Toolkit (bento: terminal + supporting cells) ─────── */
+
+.aurora .toolkit {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 32px;
+}
+
+.aurora .tkCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+}
+
+.aurora .tkTermCell {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  gap: 12px;
+  padding: 24px;
+}
+
+.aurora .tkCellHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.aurora .tkIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--ba-accent);
+}
+
+.aurora .tkTitle {
+  font-family: var(--rayu-heading);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--ba-white);
+}
+
+.aurora .tkLine {
+  flex: 1;
+  color: var(--ba-body);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.aurora .tkTerm {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 72px;
+  padding: 12px 14px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-bg);
+}
+
+.aurora .tkPrompt {
+  flex: none;
+  color: var(--ba-accent);
+  font-family: var(--ba-font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  user-select: none;
+}
+
+.aurora.aurora .tkCmd {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ba-white);
+  font-family: var(--ba-font-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.aurora .tkCursor {
+  display: inline-block;
+  width: 8px;
+  height: 1.05em;
+  margin-left: 3px;
+  border-radius: 1px;
+  background: var(--ba-accent);
+  opacity: 1;
+  vertical-align: -0.16em;
+  animation: tkBlink 1.05s steps(1, end) infinite;
+  animation-play-state: paused;
+}
+
+.aurora .tkTerm[data-live='on'][data-done] .tkCursor {
+  animation-play-state: running;
+}
+
+@keyframes tkBlink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.aurora .tkSub {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ba-line);
+}
+
+.aurora .tkSub .tkLine {
+  flex: none;
+}
+
+.aurora .tkLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  margin-top: 4px;
+}
+
+.aurora .tkMore {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  color: var(--ba-accent);
+  font: 500 14px/1.4 var(--rayu-body);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.aurora .tkMore:hover {
+  color: var(--ba-white);
+}
+
 /* ── 6. One agent. Every surface. ────────────────────────── */
 
 .aurora .surfaces {
@@ -865,6 +1022,7 @@
 }
 
 .aurora .plan {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -877,6 +1035,63 @@
 .aurora .planFeatured {
   border-color: var(--ba-accent);
   background: var(--ba-raised);
+}
+
+/* A rotating conic highlight masked down to the featured card's 1px border. */
+.aurora .planShimmer {
+  position: absolute;
+  inset: -1px;
+  z-index: 1;
+  overflow: hidden;
+  padding: 1px;
+  border-radius: var(--ba-radius);
+  pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.aurora .planShimmerSpin {
+  position: absolute;
+  inset: -100%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 250deg,
+    color-mix(in srgb, var(--ba-accent) 55%, transparent) 300deg,
+    color-mix(in srgb, var(--ba-primary) 70%, transparent) 330deg,
+    transparent 360deg
+  );
+  animation: planShimmerSpin 8s linear infinite;
+  animation-play-state: paused;
+}
+
+.aurora .planShimmer[data-live='on'] .planShimmerSpin {
+  animation-play-state: running;
+}
+
+@keyframes planShimmerSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Cursor spotlight shared by the featured plan and testimonial cards. */
+.aurora .planFeatured::after,
+.aurora .tmCard::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    240px circle at var(--mx, 50%) var(--my, 40%),
+    color-mix(in srgb, var(--ba-accent) 15%, transparent),
+    transparent 72%
+  );
+  transition: opacity 200ms var(--ba-ease);
 }
 
 .aurora .planName {
@@ -896,7 +1111,7 @@
   border: 1px solid var(--ba-line);
   border-radius: 999px;
   color: var(--ba-muted);
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.02em;
   line-height: 1;
 }
@@ -914,11 +1129,11 @@
 }
 
 .aurora .planPrice b {
-  font-family: var(--rayu-heading);
-  font-synthesis-weight: none;
-  font-weight: 400;
-  font-size: 30px;
-  line-height: 1.1;
+  font-family: var(--ba-font-mono);
+  font-weight: 500;
+  font-size: 26px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 
@@ -936,9 +1151,40 @@
 
 .aurora .planCta {
   align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-raised);
+  color: var(--ba-white);
+  font: 500 14px/1 var(--rayu-body);
+  text-decoration: none;
+  transition: background-color 160ms var(--ba-ease), border-color 160ms var(--ba-ease),
+    color 160ms var(--ba-ease);
 }
 
-/* ── 8. Built in Cambodia ────────────────────────────────── */
+.aurora .planCta:hover {
+  border-color: var(--ba-accent);
+  color: var(--ba-white);
+}
+
+.aurora .planFeatured .planCta {
+  border-color: var(--ba-accent);
+  background: var(--ba-accent);
+  color: var(--ba-on-accent);
+  font-weight: 600;
+}
+
+.aurora .planFeatured .planCta:hover {
+  border-color: var(--ba-primary);
+  background: var(--ba-primary);
+  color: var(--ba-on-accent);
+}
+
+/* ── 8. Built in Cambodia (event timeline) ───────────────── */
 
 .aurora .events {
   position: relative;
@@ -951,6 +1197,293 @@
   justify-content: space-between;
   gap: 6px 24px;
   padding-block: 14px 0;
+}
+
+.aurora .timeline {
+  position: relative;
+  display: grid;
+  gap: 34px;
+  margin-top: 34px;
+}
+
+.aurora .tlDay {
+  display: grid;
+  grid-template-columns: 19px minmax(0, 1fr);
+  column-gap: 20px;
+}
+
+.aurora .tlRail {
+  position: relative;
+}
+
+.aurora .tlDay:not(:last-child) .tlRail::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: -44px;
+  left: 50%;
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--ba-line);
+}
+
+.aurora .tlMarker {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 11px;
+  height: 11px;
+  margin: 4px auto 0;
+}
+
+.aurora .tlDot {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--ba-bg);
+  box-shadow: inset 0 0 0 2px var(--ba-accent);
+}
+
+.aurora .tlMarkerCurrent .tlDot {
+  background: var(--ba-accent);
+}
+
+.aurora .tlPulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--ba-accent);
+  opacity: 0;
+  animation: tlPulse 2.4s var(--ba-ease) infinite;
+  animation-play-state: paused;
+  pointer-events: none;
+}
+
+.aurora .tlMarker[data-live='on'] .tlPulse {
+  animation-play-state: running;
+}
+
+@keyframes tlPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1.35);
+    opacity: 0;
+  }
+}
+
+.aurora .tlBody {
+  min-width: 0;
+}
+
+.aurora .tlDate {
+  color: var(--ba-white);
+  font-family: var(--ba-font-mono), var(--rayu-body);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  line-height: 1.4;
+}
+
+.aurora .tlMoments {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin-top: 14px;
+}
+
+.aurora .tlMoment {
+  min-width: 0;
+}
+
+.aurora .tlFigure {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 0;
+}
+
+.aurora .tlThumb {
+  flex: none;
+  width: 100px;
+  height: 75px;
+  overflow: hidden;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-raised);
+}
+
+.aurora .tlThumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.aurora .tlCap {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.aurora .tlTitle {
+  color: var(--ba-white);
+  font: 500 14.5px/1.4 var(--rayu-body);
+}
+
+.aurora .tlText {
+  color: var(--ba-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ── 9. Community feedback ───────────────────────────────── */
+
+.aurora .tmKicker {
+  margin-bottom: 10px;
+  color: var(--ba-muted);
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+.aurora .tmInvite {
+  display: grid;
+  gap: 12px;
+  max-width: 820px;
+  margin-top: 32px;
+  padding: 26px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+}
+
+.aurora .tmInviteHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.aurora .tmInviteIcon {
+  flex: none;
+  margin-top: 3px;
+  color: var(--ba-accent);
+}
+
+.aurora .tmInviteTitle {
+  font-family: var(--rayu-heading);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  font-size: clamp(19px, 1.6vw, 23px);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  color: var(--ba-white);
+}
+
+.aurora .tmInviteText {
+  max-width: 60ch;
+  color: var(--ba-body);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+.aurora .tmInviteActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 6px;
+}
+
+.aurora .tmGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.aurora .tmCard {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+}
+
+.aurora .tmFigure {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.aurora .tmStars {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.aurora .tmStarOn {
+  color: var(--ba-white);
+  fill: currentColor;
+}
+
+.aurora .tmStarOff {
+  color: var(--ba-muted);
+  fill: none;
+}
+
+.aurora .tmQuote {
+  margin: 0;
+}
+
+.aurora .tmQuoteText {
+  color: var(--ba-white);
+  font-size: 15.5px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.aurora .tmPerson {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+}
+
+.aurora .tmAvatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--ba-line);
+  border-radius: 50%;
+  background: var(--ba-raised);
+  color: var(--ba-accent);
+  font: 500 12.5px/1 var(--rayu-body);
+}
+
+.aurora .tmPersonText {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.aurora .tmName {
+  color: var(--ba-white);
+  font: 500 14.5px/1.35 var(--rayu-body);
+}
+
+.aurora .tmRole {
+  color: var(--ba-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
 /* ── 10. FAQ ─────────────────────────────────────────────── */
@@ -1043,6 +1576,57 @@
     radial-gradient(50% 100% at 88% 100%, color-mix(in srgb, var(--ba-accent) 16%, transparent) 0%, transparent 70%);
 }
 
+.aurora .closingOrbit {
+  position: absolute;
+  top: 50%;
+  right: clamp(-30px, 3vw, 48px);
+  z-index: 0;
+  width: clamp(250px, 26vw, 320px);
+  aspect-ratio: 1;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.aurora .orbitRing {
+  position: absolute;
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--ba-accent) 20%, transparent);
+  border-radius: 50%;
+}
+
+.aurora .orbitDot {
+  position: absolute;
+  inset: 0;
+  transform: rotate(var(--orbit-from, 0deg));
+  animation: orbitSpin 12s linear infinite;
+  animation-play-state: paused;
+}
+
+.aurora .closingOrbit[data-live='on'] .orbitDot {
+  animation-play-state: running;
+}
+
+.aurora .orbitDot::before {
+  content: '';
+  position: absolute;
+  top: -2.5px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  margin-left: -2.5px;
+  border-radius: 50%;
+  background: var(--ba-accent);
+}
+
+@keyframes orbitSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .aurora .closingInner {
   position: relative;
   z-index: 1;
@@ -1061,11 +1645,152 @@
   gap: 8px 18px;
 }
 
+/* ── Section entrances and card feedback ─────────────────── */
+
+/* Content is static and visible by default. The observer adds `data-hm-in`
+   only when a below-fold element first enters the viewport; the keyframe
+   plays once and the attribute is removed when it settles. */
+@keyframes hmRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 15px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hmBarGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes hmBloom {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.aurora [data-hm='head'][data-hm-in] {
+  animation: hmRise 600ms var(--ba-ease) backwards;
+}
+
+.aurora [data-hm='lead'][data-hm-in] {
+  animation: hmRise 540ms var(--ba-ease) 80ms backwards;
+}
+
+.aurora [data-hm='row'][data-hm-in] {
+  animation: hmRise 520ms var(--ba-ease) calc(120ms + var(--hm-i, 0) * 55ms) backwards;
+}
+
+.aurora [data-hm='row'][data-hm-in] .rateBar i {
+  transform-origin: left center;
+  animation: hmBarGrow 620ms var(--ba-ease) calc(200ms + var(--hm-i, 0) * 55ms) backwards;
+}
+
+.aurora [data-hm='card'][data-hm-in] {
+  animation: hmRise 560ms var(--ba-ease) calc(100ms + var(--hm-i, 0) * 65ms) backwards;
+}
+
+.aurora [data-hm='actions'][data-hm-in] {
+  animation: hmRise 520ms var(--ba-ease) 180ms backwards;
+}
+
+.aurora [data-hm='bloom'][data-hm-in] {
+  animation: hmBloom 900ms var(--ba-ease) backwards;
+}
+
+/* Only cards that hold real links acknowledge hover or keyboard focus;
+   inert tiles, demo stages and plain list rows stay still. */
+.aurora .model,
+.aurora .feature,
+.aurora .surface,
+.aurora .plan,
+.aurora .tkCard {
+  transition: transform 180ms var(--ba-ease), border-color 180ms var(--ba-ease);
+}
+
+.aurora .btnPrimary svg,
+.aurora .surfaceLinks svg {
+  transition: transform 160ms var(--ba-ease);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aurora .model:focus-within,
+  .aurora .feature:focus-within,
+  .aurora .surface:focus-within,
+  .aurora .plan:not(.planFeatured):focus-within,
+  .aurora .tkCard:focus-within {
+    transform: translate3d(0, -2px, 0);
+    border-color: color-mix(in srgb, var(--ba-accent) 45%, var(--ba-line));
+  }
+
+  .aurora .planFeatured:focus-within {
+    border-color: var(--ba-accent);
+  }
+
+  .aurora .planFeatured:focus-within::after,
+  .aurora .tmCard:focus-within::after {
+    opacity: 1;
+  }
+
+  .aurora .surfaceLinks a:focus-visible svg {
+    transform: translate3d(2px, -2px, 0);
+  }
+
+  .aurora .btnPrimary:focus-visible svg {
+    transform: translate3d(0, 2px, 0);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .aurora .model:has(a:hover),
+  .aurora .feature:has(a:hover),
+  .aurora .surface:has(a:hover),
+  .aurora .plan:not(.planFeatured):hover,
+  .aurora .plan:not(.planFeatured):has(a:hover),
+  .aurora .tkCard:has(a:hover) {
+    transform: translate3d(0, -2px, 0);
+    border-color: color-mix(in srgb, var(--ba-accent) 45%, var(--ba-line));
+  }
+
+  .aurora .planFeatured:has(a:hover) {
+    border-color: var(--ba-accent);
+  }
+
+  .aurora .planFeatured:hover::after,
+  .aurora .tmCard:hover::after {
+    opacity: 1;
+  }
+
+  .aurora .surfaceLinks a:hover svg {
+    transform: translate3d(2px, -2px, 0);
+  }
+
+  .aurora .btnPrimary:hover svg {
+    transform: translate3d(0, 2px, 0);
+  }
+}
+
 /* ── Responsive ──────────────────────────────────────────── */
 
 @media (max-width: 1024px) {
-  .aurora .grid3 {
+  .aurora .grid3,
+  .aurora .toolkit {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .aurora .tkTermCell {
+    grid-column: 1 / -1;
+    grid-row: auto;
   }
 
   .aurora .model {
@@ -1095,14 +1820,40 @@
   }
 }
 
+@media (max-width: 760px) {
+  .aurora .tlMoments {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 640px) {
   .aurora .grid3,
-  .aurora .surfaces {
+  .aurora .surfaces,
+  .aurora .toolkit {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .aurora .tkTermCell {
+    grid-column: auto;
+    padding: 20px;
   }
 
   .aurora .planGrid {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+
+  .aurora .tlDay {
+    column-gap: 14px;
+  }
+
+  .aurora .tlThumb {
+    width: 84px;
+    height: 64px;
+  }
+
+  .aurora .closingOrbit {
+    right: -70px;
+    width: 260px;
   }
 
   .aurora .copyWrap {
@@ -1116,13 +1867,48 @@
 
 @media (prefers-reduced-motion: reduce) {
   .aurora .animate .traceRun,
-  .aurora .animate .traceNode {
+  .aurora .animate .traceNode,
+  .aurora [data-hm][data-hm-in],
+  .aurora [data-hm='row'][data-hm-in] .rateBar i {
     animation: none;
+  }
+
+  .aurora .tkCursor,
+  .aurora .planShimmerSpin,
+  .aurora .tlPulse,
+  .aurora .orbitDot {
+    animation: none;
+  }
+
+  .aurora .tkCursor {
+    opacity: 1;
+  }
+
+  .aurora .planShimmerSpin {
+    transform: rotate(140deg);
+  }
+
+  .aurora .tlPulse {
+    opacity: 0;
+  }
+
+  .aurora .orbitDot {
+    transform: rotate(var(--orbit-from, 0deg));
   }
 
   .aurora .btn,
   .aurora .link,
-  .aurora .tab {
+  .aurora .planCta,
+  .aurora .tab,
+  .aurora .model,
+  .aurora .feature,
+  .aurora .surface,
+  .aurora .plan,
+  .aurora .tkCard,
+  .aurora .planFeatured::after,
+  .aurora .tmCard::after,
+  .aurora .btnPrimary svg,
+  .aurora .surfaceLinks svg {
     transition: none;
   }
 }
@@ -1142,7 +1928,8 @@
    Dark mode above is untouched. In light the primary button keeps a visible
    focus ring on the paper surface (dark ink/white ring would vanish), and the
    closing aurora wash is reduced so it stays a quiet tint on paper. */
-:global(html[data-theme='light']) .aurora .btnPrimary:focus-visible {
+:global(html[data-theme='light']) .aurora .btnPrimary:focus-visible,
+:global(html[data-theme='light']) .aurora .planFeatured .planCta:focus-visible {
   outline-color: var(--ba-accent);
 }
 
@@ -1172,6 +1959,12 @@
 :global(html[data-lang="km"]) .aurora .stepText,
 :global(html[data-lang="km"]) .aurora .stepTitle,
 :global(html[data-lang="km"]) .aurora .featureText,
+:global(html[data-lang="km"]) .aurora .tkLine,
+:global(html[data-lang="km"]) .aurora .tmInviteText,
+:global(html[data-lang="km"]) .aurora .tmQuoteText,
+:global(html[data-lang="km"]) .aurora .tmRole,
+:global(html[data-lang="km"]) .aurora .tlTitle,
+:global(html[data-lang="km"]) .aurora .tlText,
 :global(html[data-lang="km"]) .aurora .surfaceText,
 :global(html[data-lang="km"]) .aurora .planNote,
 :global(html[data-lang="km"]) .aurora .faqItem summary,
@@ -1198,6 +1991,19 @@
 }
 :global(html[data-lang="km"]) .aurora .brandword {
   white-space: normal;
+}
+:global(html[data-lang="km"]) .aurora .tlDate,
+:global(html[data-lang="km"]) .aurora .tlText,
+:global(html[data-lang="km"]) .aurora .tmKicker,
+:global(html[data-lang="km"]) .aurora .tmRole,
+:global(html[data-lang="km"]) .aurora .tmAvatar,
+:global(html[data-lang="km"]) .aurora .flag {
+  font-size: 14px;
+}
+:global(html[data-lang="km"]) .aurora .tmInviteTitle,
+:global(html[data-lang="km"]) .aurora .tkTitle {
+  line-height: 1.5;
+  letter-spacing: 0;
 }
 :global(html[data-lang="km"]) .aurora :is(.flag, .tag, .planName span, .stepNum, .stepTitle) {
   letter-spacing: 0;

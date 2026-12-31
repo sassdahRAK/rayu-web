@@ -454,8 +454,8 @@ export default function CliProductPage() {
             <LocalText en="Quickstart" km="ចាប់ផ្តើមរហ័ស" />
           </ActionLink>
         </div>
-        <ol className={s.beats}>
-          <li className={s.beat}>
+        <ol className={s.beats} data-pm-stagger="">
+          <li className={s.beat} data-pm-reveal="card">
             <span className={s.beatNum} aria-hidden="true">
               01
             </span>
@@ -488,7 +488,7 @@ export default function CliProductPage() {
               </div>
             </div>
           </li>
-          <li className={s.beat}>
+          <li className={s.beat} data-pm-reveal="card">
             <span className={s.beatNum} aria-hidden="true">
               02
             </span>
@@ -523,7 +523,7 @@ export default function CliProductPage() {
               </div>
             </div>
           </li>
-          <li className={s.beat}>
+          <li className={s.beat} data-pm-reveal="card">
             <span className={s.beatNum} aria-hidden="true">
               03
             </span>
@@ -559,7 +559,7 @@ export default function CliProductPage() {
               </div>
             </div>
           </li>
-          <li className={s.beat}>
+          <li className={s.beat} data-pm-reveal="card">
             <span className={s.beatNum} aria-hidden="true">
               04
             </span>
@@ -616,8 +616,8 @@ export default function CliProductPage() {
                 />
               }
             />
-            <div className={s.commandList}>
-              <div className={s.commandRow}>
+            <div className={s.commandList} data-pm-stagger="">
+              <div className={s.commandRow} data-pm-reveal="card">
                 <Code>rayu model list</Code>
                 <span className={s.commandDesc}>
                   <LocalText
@@ -626,7 +626,7 @@ export default function CliProductPage() {
                   />
                 </span>
               </div>
-              <div className={s.commandRow}>
+              <div className={s.commandRow} data-pm-reveal="card">
                 <Code>rayu model list --json</Code>
                 <span className={s.commandDesc}>
                   <LocalText
@@ -635,7 +635,7 @@ export default function CliProductPage() {
                   />
                 </span>
               </div>
-              <div className={s.commandRow}>
+              <div className={s.commandRow} data-pm-reveal="card">
                 <Code>rayu --model &lt;id&gt;</Code>
                 <span className={s.commandDesc}>
                   <LocalText
@@ -644,7 +644,7 @@ export default function CliProductPage() {
                   />
                 </span>
               </div>
-              <div className={s.commandRow}>
+              <div className={s.commandRow} data-pm-reveal="card">
                 <Code>/model</Code>
                 <span className={s.commandDesc}>
                   <LocalText
@@ -653,7 +653,7 @@ export default function CliProductPage() {
                   />
                 </span>
               </div>
-              <div className={s.commandRow}>
+              <div className={s.commandRow} data-pm-reveal="card">
                 <Code>/refresh-model-list</Code>
                 <span className={s.commandDesc}>
                   <LocalText
@@ -662,7 +662,7 @@ export default function CliProductPage() {
                   />
                 </span>
               </div>
-              <div className={s.commandRow}>
+              <div className={s.commandRow} data-pm-reveal="card">
                 <Code>/agents</Code>
                 <span className={s.commandDesc}>
                   <LocalText
@@ -681,33 +681,33 @@ export default function CliProductPage() {
               </ActionLink>
             </div>
           </div>
-          <aside className={s.panelCard}>
+          <aside className={s.panelCard} data-pm-reveal="panel">
             <p className={s.panelLabel}>
               <LocalText
                 en="Model picker keys"
                 km="គ្រាប់ចុចឧបករណ៍ជ្រើសម៉ូដែល"
               />
             </p>
-            <div className={s.keyGrid}>
-              <div className={s.keyItem}>
+            <div className={s.keyGrid} data-pm-stagger="">
+              <div className={s.keyItem} data-pm-reveal="card">
                 <Kbd>Ctrl+O</Kbd>
                 <span className={s.keyDesc}>
                   <LocalText en="Set default" km="កំណត់លំនាំដើម" />
                 </span>
               </div>
-              <div className={s.keyItem}>
+              <div className={s.keyItem} data-pm-reveal="card">
                 <Kbd>Ctrl+N</Kbd>
                 <span className={s.keyDesc}>
                   <LocalText en="Favorite" km="ចូលចិត្ត" />
                 </span>
               </div>
-              <div className={s.keyItem}>
+              <div className={s.keyItem} data-pm-reveal="card">
                 <Kbd>Ctrl+Tab</Kbd>
                 <span className={s.keyDesc}>
                   <LocalText en="Next model" km="ម៉ូដែលបន្ទាប់" />
                 </span>
               </div>
-              <div className={s.keyItem}>
+              <div className={s.keyItem} data-pm-reveal="card">
                 <Kbd>Ctrl+Shift+Tab</Kbd>
                 <span className={s.keyDesc}>
                   <LocalText en="Previous model" km="ម៉ូដែលមុន" />

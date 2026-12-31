@@ -9,6 +9,7 @@ import { authPageHref, resolveAuthNext } from '@/lib/authNext'
 import { persistRayuSession, type RayuSession, type TransientExchangeFields } from '@/lib/useRayuToken'
 import { stashReferralClaimable } from '@/lib/referralClaimFlag'
 import AuthShell, { AuthLoading, Icon, authStyles as s } from '../_auth/AuthShell'
+import BrandMark from '../components/BrandMark'
 import { useRelayLang } from '../components/relayLang'
 
 const REFERRAL_CODE_KEY = 'rayu_referral_code'
@@ -151,10 +152,18 @@ function SignInInner() {
         disabled={loading}
         aria-busy={loading}
       >
-        {loading ? t.signingIn : t.continueGoogle}
+        <span className={s.providerMark} aria-hidden="true">
+          <BrandMark of="gemini-login" size={18} />
+        </span>
+        <span>{loading ? t.signingIn : t.continueGoogle}</span>
       </button>
 
-      {error && <p className={s.errorLine} role="alert">{error}</p>}
+      {error && (
+        <p className={s.errorLine} role="alert">
+          <Icon name="alert" size={16} />
+          <span>{error}</span>
+        </p>
+      )}
 
       <p className={s.alt}>
         {t.noAccount} <Link href={switchHref}>{t.createOne}</Link>

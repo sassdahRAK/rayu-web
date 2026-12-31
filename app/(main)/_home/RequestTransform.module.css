@@ -1,0 +1,655 @@
+/* How it works — request → reviewed change flow diagram.
+   The looping packets, node lighting and request rotation are driven by one
+   rAF clock in RequestTransform.tsx. Nothing animates by keyframes except the
+   one-shot heading entrance and the per-cycle request swap. Without motion
+   (reduced motion, SSR, no JS) the diagram rests on its final state: every
+   node lit and labelled, no packets, no progress bar. */
+
+.section {
+  --rt-flow: var(--ba-accent);
+  --rt-rail: color-mix(in srgb, var(--ba-line) 58%, var(--ba-muted));
+  --rt-glow: color-mix(in srgb, var(--ba-accent) 9%, transparent);
+  position: relative;
+  padding-block: var(--ba-section-y);
+  background: var(--ba-bg);
+  color: var(--ba-body);
+  font-family: var(--rayu-body, ui-sans-serif, system-ui, sans-serif);
+}
+
+:global(html[data-theme='light']) .section {
+  --rt-flow: var(--ba-primary);
+  --rt-glow: color-mix(in srgb, var(--ba-accent) 8%, transparent);
+}
+
+.inner {
+  display: grid;
+  gap: clamp(20px, 2.4vw, 30px);
+}
+
+/* ── Heading ─────────────────────────────────────────────── */
+
+.head {
+  max-width: 760px;
+}
+
+.eyebrow {
+  margin: 0 0 10px;
+  color: var(--ba-link, var(--ba-accent));
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0;
+  color: var(--ba-white);
+  font-family: var(--rayu-heading, var(--rayu-body, sans-serif));
+  font-synthesis-weight: none;
+  font-weight: 400;
+  font-size: clamp(28px, 2.8vw, 40px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.lead {
+  margin: 12px 0 0;
+  color: var(--ba-body);
+  font-size: clamp(16px, 1.25vw, 18px);
+  line-height: 1.6;
+}
+
+.head[data-in='true'] .eyebrow {
+  animation: rtRise 520ms var(--ba-ease) both;
+}
+
+.head[data-in='true'] .title {
+  animation: rtRise 620ms var(--ba-ease) 70ms both;
+}
+
+.head[data-in='true'] .lead {
+  animation: rtRise 620ms var(--ba-ease) 150ms both;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Stage shell ─────────────────────────────────────────── */
+
+.stage {
+  position: relative;
+  display: grid;
+  gap: clamp(14px, 1.6vw, 20px);
+  padding: clamp(16px, 2vw, 26px);
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius-lg, 8px);
+  background:
+    radial-gradient(58% 88% at 50% 44%, var(--rt-glow), transparent 72%),
+    var(--ba-surface);
+  overflow: hidden;
+}
+
+/* ── Diagram grid: request | five step nodes | outcome ───── */
+
+.diagram {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(190px, 0.85fr) minmax(0, 3fr) auto;
+  align-items: center;
+  gap: clamp(18px, 2.1vw, 28px);
+}
+
+.rail {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.railPath {
+  fill: none;
+  stroke: var(--rt-rail);
+  stroke-width: 1.25;
+  stroke-linecap: round;
+}
+
+.pin {
+  stroke: var(--rt-rail);
+  stroke-width: 1;
+  transition: stroke 200ms var(--ba-ease);
+}
+
+.pin[data-lit='true'] {
+  stroke: var(--rt-flow);
+}
+
+.port {
+  fill: var(--ba-surface);
+  stroke: var(--rt-rail);
+  stroke-width: 1.25;
+  transition:
+    fill 200ms var(--ba-ease),
+    stroke 200ms var(--ba-ease);
+}
+
+.port[data-lit='true'] {
+  fill: var(--rt-flow);
+  stroke: var(--rt-flow);
+}
+
+.packet {
+  opacity: 0;
+}
+
+.packet circle {
+  fill: var(--rt-flow);
+}
+
+.packet line {
+  stroke: var(--rt-flow);
+  stroke-width: 1;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+
+.stage[data-live='false'] .packet,
+.stage[data-live='false'] .progress {
+  display: none;
+}
+
+/* ── Request card (the source) ───────────────────────────── */
+
+.request {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px 17px;
+  border: 1px solid color-mix(in srgb, var(--rt-flow) 32%, var(--ba-line));
+  border-radius: var(--ba-radius-lg, 8px);
+  background: var(--ba-raised);
+  overflow: hidden;
+}
+
+.reqMeta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  color: var(--ba-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.reqMeta svg {
+  flex: none;
+  color: var(--rt-flow);
+}
+
+.reqLabel {
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.reqPrompt {
+  margin: 3px 0 0;
+  color: var(--ba-white);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-wrap: pretty;
+  animation: rtReq 360ms var(--ba-ease) both;
+}
+
+.reqFile {
+  margin: 0;
+  color: var(--ba-muted);
+  font-family: var(--ba-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12.5px;
+  line-height: 1.45;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.progress {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: color-mix(in srgb, var(--ba-line) 55%, transparent);
+}
+
+.progress i {
+  display: block;
+  height: 100%;
+  background: var(--rt-flow);
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+/* ── Step nodes (real buttons) ───────────────────────────── */
+
+.nodes {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(10px, 1.15vw, 16px);
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 50px;
+  list-style: none;
+}
+
+.nodeItem {
+  display: flex;
+  min-width: 0;
+}
+
+/* Scoped under .stage so the card surface outranks the site-wide `.rs button`
+   reset (background: none; border: 0), which is one specificity step higher
+   than a lone class. */
+.stage .node {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+  min-height: 92px;
+  padding: 11px 11px 13px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius-lg, 8px);
+  background: var(--ba-raised);
+  color: var(--ba-body);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 220ms var(--ba-ease),
+    border-color 220ms var(--ba-ease),
+    background-color 220ms var(--ba-ease),
+    box-shadow 220ms var(--ba-ease);
+}
+
+.nodeTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.nodeIcon {
+  display: inline-flex;
+  color: var(--ba-muted);
+  transition: color 200ms var(--ba-ease);
+}
+
+.nodeNum {
+  color: var(--ba-muted);
+  font-family: var(--ba-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.nodeText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nodeTitle {
+  color: var(--ba-white);
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: break-word;
+  transition: color 200ms var(--ba-ease);
+}
+
+.nodeLabel {
+  color: var(--ba-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 280ms var(--ba-ease),
+    transform 280ms var(--ba-ease);
+}
+
+/* While the loop is live, an unlit node keeps its title quiet and hides the
+   step label until a packet lights it. Static states show everything. */
+.stage[data-live='true'] .node[data-lit='false'] .nodeTitle {
+  color: var(--ba-body);
+}
+
+.stage[data-live='true'] .node[data-lit='false'] .nodeLabel {
+  opacity: 0;
+  transform: translate3d(0, 4px, 0);
+}
+
+.node[data-lit='true'] {
+  transform: scale(1.04);
+  border-color: var(--rt-flow);
+  background: color-mix(in srgb, var(--ba-accent) 8%, var(--ba-raised));
+  box-shadow: 0 14px 26px -20px color-mix(in srgb, var(--rt-flow) 60%, transparent);
+}
+
+.node[data-lit='true'] .nodeIcon {
+  color: var(--rt-flow);
+}
+
+.node[data-lit='true'] .nodeTitle {
+  color: var(--ba-white);
+}
+
+.node[data-lit='true'] .nodeLabel {
+  opacity: 1;
+  transform: none;
+}
+
+.node[aria-pressed='true'] {
+  border-color: var(--rt-flow);
+  background: color-mix(in srgb, var(--ba-accent) 13%, var(--ba-raised));
+}
+
+.node[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  right: 11px;
+  bottom: 5px;
+  left: 11px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--rt-flow);
+}
+
+.stage .node.node:focus-visible,
+.foot .toggle.toggle:focus-visible {
+  outline: 2px solid var(--ba-focus, var(--ba-accent));
+  outline-offset: 2px;
+}
+
+/* ── Outcome (the transformed response) ──────────────────── */
+
+.outcome {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 200px;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid color-mix(in srgb, var(--rt-flow) 42%, var(--ba-line));
+  border-radius: var(--ba-radius-lg, 8px);
+  background: var(--ba-raised);
+  color: var(--ba-white);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.outcomeMark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--ba-primary);
+  color: var(--ba-on-accent);
+}
+
+/* ── Readout + pause control ─────────────────────────────── */
+
+.foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.readout {
+  display: flex;
+  flex: 1 1 260px;
+  align-items: center;
+  min-width: 0;
+  min-height: 58px;
+  padding: 11px 14px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius, 6px);
+  background: color-mix(in srgb, var(--ba-raised) 55%, var(--ba-surface));
+}
+
+.readoutBody {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.readoutIcon {
+  display: inline-flex;
+  flex: none;
+  margin-top: 2px;
+  color: var(--rt-flow);
+}
+
+.readoutTitle {
+  margin: 0;
+  color: var(--ba-white);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.readoutDesc {
+  max-width: 72ch;
+  margin: 2px 0 0;
+  color: var(--ba-body);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.readoutHint {
+  margin: 0;
+  color: var(--ba-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.foot .toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--ba-line);
+  border-radius: 999px;
+  background: var(--ba-raised);
+  color: var(--ba-body);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    border-color 200ms var(--ba-ease),
+    color 200ms var(--ba-ease);
+}
+
+.foot .toggle:hover {
+  border-color: var(--rt-flow);
+  color: var(--ba-white);
+}
+
+/* ── Khmer: no tracking, no uppercase, taller leading ────── */
+
+:global(html[data-lang='km']) .eyebrow,
+:global(html[data-lang='km']) .reqLabel {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+:global(html[data-lang='km']) .title {
+  line-height: 1.55;
+  letter-spacing: 0;
+}
+
+:global(html[data-lang='km']) .reqPrompt {
+  line-height: 1.65;
+}
+
+:global(html[data-lang='km']) .nodeTitle,
+:global(html[data-lang='km']) .nodeLabel,
+:global(html[data-lang='km']) .readoutTitle,
+:global(html[data-lang='km']) .readoutDesc,
+:global(html[data-lang='km']) .outcome {
+  line-height: 1.55;
+}
+
+/* ── Keyframes ───────────────────────────────────────────── */
+
+@keyframes rtRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes rtReq {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── Narrow screens: request → vertical rail → outcome ───── */
+
+@media (max-width: 1099px) {
+  .diagram {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+  }
+
+  .request {
+    width: 100%;
+  }
+
+  .nodes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 0 0 0 40px;
+  }
+
+  .stage .node {
+    flex-direction: row;
+    align-items: center;
+    gap: 11px;
+    min-height: 58px;
+    padding: 10px 13px;
+    transform-origin: left center;
+  }
+
+  .nodeTop {
+    flex: none;
+  }
+
+  .nodeNum {
+    display: none;
+  }
+
+  .nodeText {
+    gap: 1px;
+  }
+
+  .node[aria-pressed='true']::after {
+    display: none;
+  }
+
+  .outcome {
+    justify-self: start;
+    max-width: min(100%, 320px);
+    margin-left: 40px;
+  }
+
+  .foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .readout {
+    flex: none;
+  }
+
+  .toggle {
+    align-self: flex-start;
+  }
+}
+
+/* ── Reduced motion: static final state, no transforms ───── */
+
+@media (prefers-reduced-motion: reduce) {
+  .head[data-in='true'] .eyebrow,
+  .head[data-in='true'] .title,
+  .head[data-in='true'] .lead,
+  .reqPrompt {
+    animation: none;
+  }
+
+  .stage .node,
+  .nodeIcon,
+  .nodeTitle,
+  .nodeLabel,
+  .pin,
+  .port,
+  .foot .toggle {
+    transition: none;
+  }
+
+  .node[data-lit='true'] {
+    transform: none;
+  }
+
+  .packet,
+  .progress {
+    display: none;
+  }
+}

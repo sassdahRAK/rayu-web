@@ -2,12 +2,15 @@
  * Announcement popup — "the note that lands".
  *
  * The card is an object that settles onto the page: it arrives with a short
- * spring, an accent ribbon draws itself across the top edge and carries the
+ * spring, a 1px accent rule draws itself across the top edge and carries the
  * queue position as segments, and one light sweep crosses it once — the only
  * "surprise" gesture. Everything else stays quiet on purpose.
  *
- * All colours resolve from the site tokens in app/globals.css; the tone accent
- * arrives from the component as --pm-accent / --pm-accent-soft / --pm-accent-glow.
+ * Colour resolves from the Blue Aurora tokens in app/blue-aurora.css (--ba-*)
+ * because this dialog mounts beside SiteChrome, outside the `.rs` / `.rc`
+ * scopes — it can only inherit :root. The tone accent arrives as --pm-accent
+ * from the .tone* class; soft / line / glow are derived from it with
+ * color-mix, never written as hexes.
  */
 
 /* ---------------------------------------------------------------- backdrop */
@@ -24,6 +27,43 @@
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   animation: pmBackdropIn 200ms ease-out both;
+
+  /*
+   * Outside `.rs` / `.rc`, :root still holds the legacy relay violet for the
+   * shared role names. Re-pin the roles this surface consumes — including the
+   * ones the shared <Button> variants read in the footer — to Blue Aurora.
+   */
+  --primary: var(--ba-accent);
+  --primary-soft: var(--ba-primary);
+  --on-primary-button: var(--ba-on-accent);
+  --hairline: var(--ba-line);
+  --hairline-soft: color-mix(in srgb, var(--ba-line) 70%, var(--ba-raised));
+  --canvas-soft: var(--ba-surface);
+  --canvas-3: color-mix(in srgb, var(--ba-accent) 10%, var(--ba-raised));
+  --ink: var(--ba-white);
+
+  /* Tone accent channel — ribbon, badge, bloom and focus ring all read these. */
+  --pm-accent: var(--ba-accent);
+  --pm-accent-soft: color-mix(in srgb, var(--pm-accent) 14%, transparent);
+  --pm-accent-line: color-mix(in srgb, var(--pm-accent) 32%, transparent);
+  --pm-accent-glow: color-mix(in srgb, var(--pm-accent) 28%, transparent);
+}
+
+/* Status tones map to the semantic roles; must trail .backdrop to win the cascade. */
+.toneInfo {
+  --pm-accent: var(--ba-accent);
+}
+
+.toneSuccess {
+  --pm-accent: var(--success);
+}
+
+.toneWarning {
+  --pm-accent: var(--warn);
+}
+
+.toneDanger {
+  --pm-accent: var(--danger);
 }
 
 .backdropClosing {
@@ -38,7 +78,7 @@
   border-radius: 50%;
   background: radial-gradient(
     closest-side,
-    var(--pm-accent-glow, rgba(137, 94, 246, 0.3)),
+    var(--pm-accent-glow),
     transparent 72%
   );
   opacity: 0.55;
@@ -56,15 +96,12 @@
   width: min(640px, 100%);
   max-height: min(86dvh, 800px);
   overflow: hidden;
-  border: 1px solid var(--hairline, #3d3a39);
-  border-radius: 18px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0) 42%),
-    var(--canvas-soft, #1a1a1a);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 30px 70px -18px rgba(0, 0, 0, 0.78),
-    0 0 0 1px rgba(0, 0, 0, 0.35);
+  /* The accent rule owns the top edge (see .ribbon), so no top hairline. */
+  border: 1px solid var(--ba-line);
+  border-top: 0;
+  border-radius: var(--ba-radius-lg);
+  background: var(--ba-raised);
+  box-shadow: 0 24px 60px -20px rgba(0, 0, 0, 0.55);
   transform-origin: 50% 88%;
   animation: pmCardIn 340ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
@@ -79,31 +116,31 @@
 
 /* ------------------------------------------------------------------ ribbon */
 
+/* One 1px rule on the top edge: accent for the messages reached, --ba-line for
+   the queue ahead. A single message reads as a full-width accent rule. */
 .ribbon {
   position: relative;
   display: flex;
-  gap: 3px;
-  height: 4px;
+  height: 1px;
   flex: none;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--ba-line);
 }
 
 .seg {
   flex: 1;
   height: 100%;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: transparent;
   transform-origin: left center;
   animation: pmSegIn 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
   animation-delay: calc(90ms + var(--seg, 0) * 70ms);
 }
 
 .segOn {
-  background: var(--pm-accent, var(--primary, #895ef6));
-  box-shadow: 0 0 14px var(--pm-accent-glow, rgba(137, 94, 246, 0.3));
+  background: var(--pm-accent);
+  box-shadow: 0 0 12px var(--pm-accent-glow);
 }
 
-/* One light sweep across the ribbon on entry — the foil-edge "gift" moment. */
+/* One light sweep across the rule on entry — the foil-edge "gift" moment. */
 .glint {
   position: absolute;
   top: 0;
@@ -113,7 +150,7 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.9),
+    var(--ba-white),
     transparent
   );
   pointer-events: none;
@@ -136,10 +173,10 @@
   width: 44px;
   height: 44px;
   flex: none;
-  border: 1px solid var(--pm-accent-soft, rgba(137, 94, 246, 0.16));
-  border-radius: 14px;
-  background: var(--pm-accent-soft, rgba(137, 94, 246, 0.12));
-  color: var(--pm-accent, var(--primary, #895ef6));
+  border: 1px solid var(--pm-accent-line);
+  border-radius: var(--ba-radius);
+  background: var(--pm-accent-soft);
+  color: var(--pm-accent);
   animation: pmRise 340ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
 }
 
@@ -152,49 +189,63 @@
 
 .eyebrow {
   margin: 0 0 6px;
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: var(--ba-font-mono, var(--font-mono, ui-monospace, monospace));
   font-size: 10.5px;
   font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--mute, #8b949e);
+  color: var(--ba-muted);
+}
+
+/* Khmer labels never take tracking, caps or sub-14px type. */
+.eyebrow:lang(km) {
+  font-family: var(--font-sans);
+  font-size: var(--ba-text-small, 14px);
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .title {
   margin: 0;
   font-family: var(--font-display, inherit);
   font-size: 23px;
-  font-weight: 600;
-  line-height: 1.24;
+  font-weight: 400;
+  line-height: 1.2;
   letter-spacing: -0.012em;
-  color: var(--ink-strong, #ffffff);
+  color: var(--ba-white);
   text-wrap: balance;
+}
+
+/* Khmer title keeps the Khmer display cut and room for vowel marks. */
+.title:lang(km) {
+  line-height: 1.4;
+  letter-spacing: 0;
 }
 
 .close {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   flex: none;
-  margin: -4px -6px 0 0;
+  margin: -6px -8px 0 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--ba-radius);
   background: transparent;
-  color: var(--mute, #8b949e);
+  color: var(--ba-muted);
   cursor: pointer;
   transition: background 160ms ease, color 160ms ease;
 }
 
 .close:hover {
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--ink, #f2f2f2);
+  background: var(--pm-accent-soft);
+  color: var(--ba-white);
 }
 
 .close:focus-visible,
 .cta:focus-visible,
 .footer button:focus-visible {
-  outline: 2px solid var(--pm-accent, var(--primary, #895ef6));
+  outline: 2px solid var(--ba-focus);
   outline-offset: 2px;
 }
 
@@ -213,18 +264,18 @@
   width: 100%;
   max-height: 240px;
   margin: 0 0 18px;
-  border: 1px solid var(--hairline, #3d3a39);
-  border-radius: 12px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
   object-fit: cover;
   aspect-ratio: 16 / 9;
-  background: var(--canvas-3, #141414);
+  background: var(--ba-surface);
 }
 
 /* -------------------------------------------------------------------- body */
 
 .markdown {
   max-width: 62ch;
-  color: var(--body, #bdbdbd);
+  color: var(--ba-body);
   font-size: 15px;
   line-height: 1.62;
   overflow-wrap: anywhere;
@@ -248,9 +299,9 @@
 .markdown h4 {
   margin: 20px 0 8px;
   font-family: var(--font-display, inherit);
-  font-weight: 600;
+  font-weight: 400;
   line-height: 1.3;
-  color: var(--ink-strong, #ffffff);
+  color: var(--ba-white);
 }
 
 .markdown h1 {
@@ -277,20 +328,24 @@
 }
 
 .markdown li::marker {
-  color: var(--pm-accent, var(--primary, #895ef6));
+  color: var(--pm-accent);
 }
 
 .markdown a {
-  color: var(--primary-text, var(--primary, #895ef6));
+  color: var(--ba-link);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
+.markdown a:hover {
+  color: var(--ba-link-hover);
+}
+
 .markdown code {
   padding: 1px 5px;
-  border: 1px solid var(--hairline, #3d3a39);
+  border: 1px solid var(--ba-line);
   border-radius: 4px;
-  background: var(--canvas-3, #141414);
+  background: var(--ba-surface);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.9em;
 }
@@ -299,9 +354,9 @@
   margin: 0 0 11px;
   padding: 12px;
   overflow-x: auto;
-  border: 1px solid var(--hairline, #3d3a39);
+  border: 1px solid var(--ba-line);
   border-radius: 8px;
-  background: var(--canvas-3, #141414);
+  background: var(--ba-surface);
 }
 
 .markdown pre code {
@@ -313,14 +368,14 @@
 .markdown blockquote {
   margin: 0 0 11px;
   padding: 2px 0 2px 12px;
-  border-left: 2px solid var(--hairline-soft, #b8b3b0);
-  color: var(--mute, #8b949e);
+  border-left: 2px solid var(--ba-line);
+  color: var(--ba-muted);
 }
 
 .markdown hr {
   margin: 18px 0;
   border: 0;
-  border-top: 1px solid var(--hairline, #3d3a39);
+  border-top: 1px solid var(--ba-line);
 }
 
 .markdown table {
@@ -333,7 +388,7 @@
 .markdown th,
 .markdown td {
   padding: 6px 10px;
-  border: 1px solid var(--hairline, #3d3a39);
+  border: 1px solid var(--ba-line);
   text-align: left;
 }
 
@@ -343,7 +398,7 @@
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--mute, #8b949e);
+  color: var(--ba-muted);
 }
 
 /* ------------------------------------------------------------------ footer */
@@ -356,8 +411,8 @@
   justify-content: flex-end;
   gap: 10px;
   padding: 18px 30px 22px;
-  border-top: 1px solid var(--hairline, #3d3a39);
-  background: rgba(0, 0, 0, 0.16);
+  border-top: 1px solid var(--ba-line);
+  background: var(--ba-surface);
   animation: pmRise 340ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both;
 }
 
@@ -365,16 +420,18 @@
   min-height: 44px;
 }
 
+/* Secondary action: surface with a hairline border (the shared outline Button
+   beside it reads the same --hairline / --canvas-soft roles pinned above). */
 .cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-height: 44px;
   padding: 0 18px;
-  border: 1px solid var(--hairline, #3d3a39);
-  border-radius: 8px;
-  background: var(--canvas, #101010);
-  color: var(--ink, #f2f2f2);
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius-lg);
+  background: var(--ba-surface);
+  color: var(--ba-white);
   font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
@@ -383,9 +440,9 @@
 }
 
 .cta:hover {
-  border-color: var(--hairline-soft, #b8b3b0);
-  color: var(--ink-strong, #ffffff);
-  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--ba-accent);
+  color: var(--ba-white);
+  background: color-mix(in srgb, var(--ba-accent) 10%, var(--ba-surface));
 }
 
 /* Screen-reader-only queue announcement. */
@@ -502,7 +559,6 @@
   .card {
     width: 100%;
     max-height: 90dvh;
-    border-radius: 16px;
   }
 
   .head {
@@ -513,17 +569,10 @@
   .badge {
     width: 40px;
     height: 40px;
-    border-radius: 12px;
   }
 
   .title {
     font-size: 20px;
-  }
-
-  .close {
-    width: 44px;
-    height: 44px;
-    margin: -6px -8px 0 0;
   }
 
   .scroll {

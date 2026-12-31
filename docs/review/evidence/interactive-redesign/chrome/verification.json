@@ -1,0 +1,1100 @@
+{
+  "generatedAt": "2026-12-31T15:03:01.132Z",
+  "base": "http://127.0.0.1:3340",
+  "results": [
+    {
+      "routeName": "models",
+      "route": "/models",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "matrix": {
+        "dark-1280": {
+          "base": {
+            "title": "AI models and their rates | Rayu Code",
+            "overflow": {
+              "doc": 0,
+              "body": 0
+            },
+            "header": {
+              "exists": true,
+              "scrolled": false,
+              "height": 72,
+              "bg": "rgb(5, 11, 28)",
+              "borderBottom": "rgba(0, 0, 0, 0)",
+              "transitionDuration": "1e-05s"
+            },
+            "nav": {
+              "links": 0,
+              "buttons": 0,
+              "current": null,
+              "currentAriaCurrent": null,
+              "currentUnderlineTransform": null,
+              "underlineTransformOrigin": null,
+              "underlineTransitionDuration": null,
+              "linkTransitionDuration": null
+            },
+            "themeToggle": {
+              "exists": true,
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "iconCount": 2,
+              "iconOpacity": [
+                "1",
+                "0"
+              ],
+              "iconTransition": "1e-05s"
+            },
+            "footer": {
+              "exists": true,
+              "linkCount": 28,
+              "rowLinks": 25,
+              "minRowHeight": 48,
+              "sheenAnimation": "none",
+              "sheenDuration": "1e-05s",
+              "sheenIteration": "1",
+              "sheenTransform": "matrix(1, 0, 0, 1, 485.356, 0)"
+            },
+            "skipLink": true,
+            "rootClass": "rs rs-blue rv-on"
+          },
+          "scrolled": {
+            "scrolled": true,
+            "height": 60,
+            "bg": "rgba(5, 11, 28, 0.88)",
+            "borderBottom": "rgb(27, 49, 90)",
+            "backdrop": "saturate(1.8) blur(18px)",
+            "restored": {
+              "scrolled": false,
+              "height": 72
+            }
+          },
+          "hover": null,
+          "drawer": null,
+          "toggle": {
+            "found": true,
+            "before": {
+              "theme": "dark",
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "opacities": [
+                "1",
+                "0"
+              ]
+            },
+            "after": {
+              "theme": "light",
+              "label": "Switch to dark theme",
+              "pressed": "true",
+              "current": "light",
+              "opacities": [
+                "0",
+                "1"
+              ]
+            },
+            "restoredTheme": "dark"
+          },
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": []
+        },
+        "light-1280": {
+          "base": {
+            "title": "AI models and their rates | Rayu Code",
+            "overflow": {
+              "doc": 0,
+              "body": 0
+            },
+            "header": {
+              "exists": true,
+              "scrolled": false,
+              "height": 72,
+              "bg": "rgb(244, 248, 255)",
+              "borderBottom": "rgba(0, 0, 0, 0)",
+              "transitionDuration": "1e-05s"
+            },
+            "nav": {
+              "links": 0,
+              "buttons": 0,
+              "current": null,
+              "currentAriaCurrent": null,
+              "currentUnderlineTransform": null,
+              "underlineTransformOrigin": null,
+              "underlineTransitionDuration": null,
+              "linkTransitionDuration": null
+            },
+            "themeToggle": {
+              "exists": true,
+              "label": "Switch to dark theme",
+              "pressed": "true",
+              "current": "light",
+              "iconCount": 2,
+              "iconOpacity": [
+                "0",
+                "1"
+              ],
+              "iconTransition": "1e-05s"
+            },
+            "footer": {
+              "exists": true,
+              "linkCount": 28,
+              "rowLinks": 25,
+              "minRowHeight": 48,
+              "sheenAnimation": "none",
+              "sheenDuration": "1e-05s",
+              "sheenIteration": "1",
+              "sheenTransform": "matrix(1, 0, 0, 1, 485.356, 0)"
+            },
+            "skipLink": true,
+            "rootClass": "rs rs-blue rv-on"
+          },
+          "scrolled": {
+            "scrolled": true,
+            "height": 60,
+            "bg": "rgba(244, 248, 255, 0.84)",
+            "borderBottom": "rgb(201, 218, 245)",
+            "backdrop": "saturate(1.8) blur(18px)",
+            "restored": {
+              "scrolled": false,
+              "height": 72
+            }
+          },
+          "hover": null,
+          "drawer": null,
+          "toggle": {
+            "found": true,
+            "before": {
+              "theme": "light",
+              "label": "Switch to dark theme",
+              "pressed": "true",
+              "current": "light",
+              "opacities": [
+                "0",
+                "1"
+              ]
+            },
+            "after": {
+              "theme": "dark",
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "opacities": [
+                "1",
+                "0"
+              ]
+            },
+            "restoredTheme": "light"
+          },
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": []
+        },
+        "dark-390": {
+          "base": {
+            "title": "AI models and their rates | Rayu Code",
+            "overflow": {
+              "doc": 0,
+              "body": 0
+            },
+            "header": {
+              "exists": true,
+              "scrolled": false,
+              "height": 64,
+              "bg": "rgb(5, 11, 28)",
+              "borderBottom": "rgba(0, 0, 0, 0)",
+              "transitionDuration": "1e-05s"
+            },
+            "nav": {
+              "links": 0,
+              "buttons": 0,
+              "current": null,
+              "currentAriaCurrent": null,
+              "currentUnderlineTransform": null,
+              "underlineTransformOrigin": null,
+              "underlineTransitionDuration": null,
+              "linkTransitionDuration": null
+            },
+            "themeToggle": {
+              "exists": true,
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "iconCount": 2,
+              "iconOpacity": [
+                "1",
+                "0"
+              ],
+              "iconTransition": "1e-05s"
+            },
+            "footer": {
+              "exists": true,
+              "linkCount": 28,
+              "rowLinks": 25,
+              "minRowHeight": 48,
+              "sheenAnimation": "none",
+              "sheenDuration": "1e-05s",
+              "sheenIteration": "1",
+              "sheenTransform": "matrix(1, 0, 0, 1, 147.878, 0)"
+            },
+            "skipLink": true,
+            "rootClass": "rs rs-blue rv-on"
+          },
+          "scrolled": {
+            "scrolled": true,
+            "height": 60,
+            "bg": "rgba(5, 11, 28, 0.88)",
+            "borderBottom": "rgb(27, 49, 90)",
+            "backdrop": "saturate(1.8) blur(18px)",
+            "restored": {
+              "scrolled": false,
+              "height": 64
+            }
+          },
+          "hover": null,
+          "drawer": {
+            "found": true,
+            "anim": {
+              "animationName": "none",
+              "duration": "1e-05s"
+            },
+            "openState": {
+              "open": true,
+              "opacity": "1",
+              "transform": "none",
+              "role": "dialog",
+              "ariaModal": "true",
+              "expanded": "true"
+            },
+            "closed": {
+              "open": false,
+              "focusOnButton": true,
+              "expanded": "false"
+            }
+          },
+          "toggle": {
+            "found": true,
+            "before": {
+              "theme": "dark",
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "opacities": [
+                "1",
+                "0"
+              ]
+            },
+            "after": {
+              "theme": "light",
+              "label": "Switch to dark theme",
+              "pressed": "true",
+              "current": "light",
+              "opacities": [
+                "0",
+                "1"
+              ]
+            },
+            "restoredTheme": "dark"
+          },
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": []
+        },
+        "light-390": {
+          "base": {
+            "title": "AI models and their rates | Rayu Code",
+            "overflow": {
+              "doc": 0,
+              "body": 0
+            },
+            "header": {
+              "exists": true,
+              "scrolled": false,
+              "height": 64,
+              "bg": "rgb(244, 248, 255)",
+              "borderBottom": "rgba(0, 0, 0, 0)",
+              "transitionDuration": "1e-05s"
+            },
+            "nav": {
+              "links": 0,
+              "buttons": 0,
+              "current": null,
+              "currentAriaCurrent": null,
+              "currentUnderlineTransform": null,
+              "underlineTransformOrigin": null,
+              "underlineTransitionDuration": null,
+              "linkTransitionDuration": null
+            },
+            "themeToggle": {
+              "exists": true,
+              "label": "Switch to dark theme",
+              "pressed": "true",
+              "current": "light",
+              "iconCount": 2,
+              "iconOpacity": [
+                "0",
+                "1"
+              ],
+              "iconTransition": "1e-05s"
+            },
+            "footer": {
+              "exists": true,
+              "linkCount": 28,
+              "rowLinks": 25,
+              "minRowHeight": 48,
+              "sheenAnimation": "none",
+              "sheenDuration": "1e-05s",
+              "sheenIteration": "1",
+              "sheenTransform": "matrix(1, 0, 0, 1, 147.878, 0)"
+            },
+            "skipLink": true,
+            "rootClass": "rs rs-blue rv-on"
+          },
+          "scrolled": {
+            "scrolled": true,
+            "height": 60,
+            "bg": "rgba(244, 248, 255, 0.84)",
+            "borderBottom": "rgb(201, 218, 245)",
+            "backdrop": "saturate(1.8) blur(18px)",
+            "restored": {
+              "scrolled": false,
+              "height": 64
+            }
+          },
+          "hover": null,
+          "drawer": {
+            "found": true,
+            "anim": {
+              "animationName": "none",
+              "duration": "1e-05s"
+            },
+            "openState": {
+              "open": true,
+              "opacity": "1",
+              "transform": "none",
+              "role": "dialog",
+              "ariaModal": "true",
+              "expanded": "true"
+            },
+            "closed": {
+              "open": false,
+              "focusOnButton": true,
+              "expanded": "false"
+            }
+          },
+          "toggle": {
+            "found": true,
+            "before": {
+              "theme": "light",
+              "label": "Switch to dark theme",
+              "pressed": "true",
+              "current": "light",
+              "opacities": [
+                "0",
+                "1"
+              ]
+            },
+            "after": {
+              "theme": "dark",
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "opacities": [
+                "1",
+                "0"
+              ]
+            },
+            "restoredTheme": "light"
+          },
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": []
+        }
+      },
+      "motion": {
+        "desktop": {
+          "base": {
+            "title": "AI models and their rates | Rayu Code",
+            "overflow": {
+              "doc": 0,
+              "body": 0
+            },
+            "header": {
+              "exists": true,
+              "scrolled": false,
+              "height": 72,
+              "bg": "rgb(5, 11, 28)",
+              "borderBottom": "rgba(0, 0, 0, 0)",
+              "transitionDuration": "0.2s, 0.2s, 0.2s"
+            },
+            "nav": {
+              "links": 0,
+              "buttons": 0,
+              "current": null,
+              "currentAriaCurrent": null,
+              "currentUnderlineTransform": null,
+              "underlineTransformOrigin": null,
+              "underlineTransitionDuration": null,
+              "linkTransitionDuration": null
+            },
+            "themeToggle": {
+              "exists": true,
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "iconCount": 2,
+              "iconOpacity": [
+                "1",
+                "0"
+              ],
+              "iconTransition": "0.2s"
+            },
+            "footer": {
+              "exists": true,
+              "linkCount": 28,
+              "rowLinks": 25,
+              "minRowHeight": 48,
+              "sheenAnimation": "rs-footer-sheen",
+              "sheenDuration": "14s",
+              "sheenIteration": "infinite",
+              "sheenTransform": "matrix(1, 0, 0, 1, -288.277, 0)"
+            },
+            "skipLink": true,
+            "rootClass": "rs rs-blue rv-on"
+          },
+          "scrolled": {
+            "scrolled": true,
+            "height": 60,
+            "bg": "rgba(5, 11, 28, 0.88)",
+            "borderBottom": "rgb(27, 49, 90)",
+            "backdrop": "saturate(1.8) blur(18px)",
+            "restored": {
+              "scrolled": false,
+              "height": 72
+            }
+          },
+          "hover": null
+        },
+        "mobile": {
+          "base": {
+            "title": "AI models and their rates | Rayu Code",
+            "overflow": {
+              "doc": 0,
+              "body": 0
+            },
+            "header": {
+              "exists": true,
+              "scrolled": false,
+              "height": 64,
+              "bg": "rgb(5, 11, 28)",
+              "borderBottom": "rgba(0, 0, 0, 0)",
+              "transitionDuration": "0.2s, 0.2s, 0.2s"
+            },
+            "nav": {
+              "links": 0,
+              "buttons": 0,
+              "current": null,
+              "currentAriaCurrent": null,
+              "currentUnderlineTransform": null,
+              "underlineTransformOrigin": null,
+              "underlineTransitionDuration": null,
+              "linkTransitionDuration": null
+            },
+            "themeToggle": {
+              "exists": true,
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "iconCount": 2,
+              "iconOpacity": [
+                "1",
+                "0"
+              ],
+              "iconTransition": "0.2s"
+            },
+            "footer": {
+              "exists": true,
+              "linkCount": 28,
+              "rowLinks": 25,
+              "minRowHeight": 48,
+              "sheenAnimation": "rs-footer-sheen",
+              "sheenDuration": "14s",
+              "sheenIteration": "infinite",
+              "sheenTransform": "matrix(1, 0, 0, 1, -45.207, 0)"
+            },
+            "skipLink": true,
+            "rootClass": "rs rs-blue rv-on"
+          },
+          "drawer": {
+            "found": true,
+            "anim": {
+              "animationName": "BlueHomeChrome_drawerIn__X9but",
+              "duration": "0.2s"
+            },
+            "openState": {
+              "open": true,
+              "opacity": "1",
+              "transform": "none",
+              "role": "dialog",
+              "ariaModal": "true",
+              "expanded": "true"
+            },
+            "closed": {
+              "open": false,
+              "focusOnButton": true,
+              "expanded": "false"
+            }
+          }
+        }
+      }
+    },
+    {
+      "routeName": "home",
+      "route": "/",
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "matrix": {
+        "dark-1280": {
+          "base": {
+            "title": "RayuCode - AI Coding Agent for CLI, Desktop & VS Code",
+            "overflow": {
+              "doc": 0,
+              "body": 0
+            },
+            "header": {
+              "exists": true,
+              "scrolled": false,
+              "height": 72,
+              "bg": "rgb(5, 11, 28)",
+              "borderBottom": "rgba(0, 0, 0, 0)",
+              "transitionDuration": "1e-05s"
+            },
+            "nav": {
+              "links": 0,
+              "buttons": 0,
+              "current": null,
+              "currentAriaCurrent": null,
+              "currentUnderlineTransform": null,
+              "underlineTransformOrigin": null,
+              "underlineTransitionDuration": null,
+              "linkTransitionDuration": null
+            },
+            "themeToggle": {
+              "exists": true,
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "iconCount": 2,
+              "iconOpacity": [
+                "1",
+                "0"
+              ],
+              "iconTransition": "1e-05s"
+            },
+            "footer": {
+              "exists": true,
+              "linkCount": 28,
+              "rowLinks": 25,
+              "minRowHeight": 48,
+              "sheenAnimation": "none",
+              "sheenDuration": "1e-05s",
+              "sheenIteration": "1",
+              "sheenTransform": "matrix(1, 0, 0, 1, 485.356, 0)"
+            },
+            "skipLink": true,
+            "rootClass": "rs rs-blue"
+          },
+          "scrolled": {
+            "scrolled": false,
+            "height": 72,
+            "bg": "rgb(5, 11, 28)",
+            "borderBottom": "rgba(0, 0, 0, 0)",
+            "backdrop": "none",
+            "restored": {
+              "scrolled": false,
+              "height": 72
+            }
+          },
+          "hover": null,
+          "drawer": null,
+          "toggle": {
+            "found": true,
+            "before": {
+              "theme": "dark",
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "opacities": [
+                "1",
+                "0"
+              ]
+            },
+            "after": {
+              "theme": "light",
+              "label": "Switch to dark theme",
+              "pressed": "true",
+              "current": "light",
+              "opacities": [
+                "0",
+                "1"
+              ]
+            },
+            "restoredTheme": "dark"
+          },
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": []
+        },
+        "light-1280": {
+          "base": {
+            "title": "RayuCode - AI Coding Agent for CLI, Desktop & VS Code",
+            "overflow": {
+              "doc": 0,
+              "body": 0
+            },
+            "header": {
+              "exists": true,
+              "scrolled": false,
+              "height": 72,
+              "bg": "rgb(244, 248, 255)",
+              "borderBottom": "rgba(0, 0, 0, 0)",
+              "transitionDuration": "1e-05s"
+            },
+            "nav": {
+              "links": 0,
+              "buttons": 0,
+              "current": null,
+              "currentAriaCurrent": null,
+              "currentUnderlineTransform": null,
+              "underlineTransformOrigin": null,
+              "underlineTransitionDuration": null,
+              "linkTransitionDuration": null
+            },
+            "themeToggle": {
+              "exists": true,
+              "label": "Switch to dark theme",
+              "pressed": "true",
+              "current": "light",
+              "iconCount": 2,
+              "iconOpacity": [
+                "0",
+                "1"
+              ],
+              "iconTransition": "1e-05s"
+            },
+            "footer": {
+              "exists": true,
+              "linkCount": 28,
+              "rowLinks": 25,
+              "minRowHeight": 48,
+              "sheenAnimation": "none",
+              "sheenDuration": "1e-05s",
+              "sheenIteration": "1",
+              "sheenTransform": "matrix(1, 0, 0, 1, 485.356, 0)"
+            },
+            "skipLink": true,
+            "rootClass": "rs rs-blue"
+          },
+          "scrolled": {
+            "scrolled": true,
+            "height": 60,
+            "bg": "rgba(244, 248, 255, 0.84)",
+            "borderBottom": "rgb(201, 218, 245)",
+            "backdrop": "saturate(1.8) blur(18px)",
+            "restored": {
+              "scrolled": false,
+              "height": 72
+            }
+          },
+          "hover": null,
+          "drawer": null,
+          "toggle": {
+            "found": true,
+            "before": {
+              "theme": "light",
+              "label": "Switch to dark theme",
+              "pressed": "true",
+              "current": "light",
+              "opacities": [
+                "0",
+                "1"
+              ]
+            },
+            "after": {
+              "theme": "dark",
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "opacities": [
+                "1",
+                "0"
+              ]
+            },
+            "restoredTheme": "light"
+          },
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": []
+        },
+        "dark-390": {
+          "base": {
+            "title": "RayuCode - AI Coding Agent for CLI, Desktop & VS Code",
+            "overflow": {
+              "doc": 0,
+              "body": 0
+            },
+            "header": {
+              "exists": true,
+              "scrolled": false,
+              "height": 64,
+              "bg": "rgb(5, 11, 28)",
+              "borderBottom": "rgba(0, 0, 0, 0)",
+              "transitionDuration": "1e-05s"
+            },
+            "nav": {
+              "links": 0,
+              "buttons": 0,
+              "current": null,
+              "currentAriaCurrent": null,
+              "currentUnderlineTransform": null,
+              "underlineTransformOrigin": null,
+              "underlineTransitionDuration": null,
+              "linkTransitionDuration": null
+            },
+            "themeToggle": {
+              "exists": true,
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "iconCount": 2,
+              "iconOpacity": [
+                "1",
+                "0"
+              ],
+              "iconTransition": "1e-05s"
+            },
+            "footer": {
+              "exists": true,
+              "linkCount": 28,
+              "rowLinks": 25,
+              "minRowHeight": 48,
+              "sheenAnimation": "none",
+              "sheenDuration": "1e-05s",
+              "sheenIteration": "1",
+              "sheenTransform": "matrix(1, 0, 0, 1, 147.878, 0)"
+            },
+            "skipLink": true,
+            "rootClass": "rs rs-blue"
+          },
+          "scrolled": {
+            "scrolled": true,
+            "height": 60,
+            "bg": "rgba(5, 11, 28, 0.88)",
+            "borderBottom": "rgb(27, 49, 90)",
+            "backdrop": "saturate(1.8) blur(18px)",
+            "restored": {
+              "scrolled": false,
+              "height": 64
+            }
+          },
+          "hover": null,
+          "drawer": {
+            "found": true,
+            "anim": {
+              "animationName": "none",
+              "duration": "1e-05s"
+            },
+            "openState": {
+              "open": true,
+              "opacity": "1",
+              "transform": "none",
+              "role": "dialog",
+              "ariaModal": "true",
+              "expanded": "true"
+            },
+            "closed": {
+              "open": false,
+              "focusOnButton": true,
+              "expanded": "false"
+            }
+          },
+          "toggle": {
+            "found": true,
+            "before": {
+              "theme": "dark",
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "opacities": [
+                "1",
+                "0"
+              ]
+            },
+            "after": {
+              "theme": "light",
+              "label": "Switch to dark theme",
+              "pressed": "true",
+              "current": "light",
+              "opacities": [
+                "0",
+                "1"
+              ]
+            },
+            "restoredTheme": "dark"
+          },
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": []
+        },
+        "light-390": {
+          "base": {
+            "title": "RayuCode - AI Coding Agent for CLI, Desktop & VS Code",
+            "overflow": {
+              "doc": 0,
+              "body": 0
+            },
+            "header": {
+              "exists": true,
+              "scrolled": false,
+              "height": 64,
+              "bg": "rgb(244, 248, 255)",
+              "borderBottom": "rgba(0, 0, 0, 0)",
+              "transitionDuration": "1e-05s"
+            },
+            "nav": {
+              "links": 0,
+              "buttons": 0,
+              "current": null,
+              "currentAriaCurrent": null,
+              "currentUnderlineTransform": null,
+              "underlineTransformOrigin": null,
+              "underlineTransitionDuration": null,
+              "linkTransitionDuration": null
+            },
+            "themeToggle": {
+              "exists": true,
+              "label": "Switch to dark theme",
+              "pressed": "true",
+              "current": "light",
+              "iconCount": 2,
+              "iconOpacity": [
+                "0",
+                "1"
+              ],
+              "iconTransition": "1e-05s"
+            },
+            "footer": {
+              "exists": true,
+              "linkCount": 28,
+              "rowLinks": 25,
+              "minRowHeight": 48,
+              "sheenAnimation": "none",
+              "sheenDuration": "1e-05s",
+              "sheenIteration": "1",
+              "sheenTransform": "matrix(1, 0, 0, 1, 147.878, 0)"
+            },
+            "skipLink": true,
+            "rootClass": "rs rs-blue"
+          },
+          "scrolled": {
+            "scrolled": true,
+            "height": 60,
+            "bg": "rgba(244, 248, 255, 0.84)",
+            "borderBottom": "rgb(201, 218, 245)",
+            "backdrop": "saturate(1.8) blur(18px)",
+            "restored": {
+              "scrolled": false,
+              "height": 64
+            }
+          },
+          "hover": null,
+          "drawer": {
+            "found": true,
+            "anim": {
+              "animationName": "none",
+              "duration": "1e-05s"
+            },
+            "openState": {
+              "open": true,
+              "opacity": "1",
+              "transform": "none",
+              "role": "dialog",
+              "ariaModal": "true",
+              "expanded": "true"
+            },
+            "closed": {
+              "open": false,
+              "focusOnButton": true,
+              "expanded": "false"
+            }
+          },
+          "toggle": {
+            "found": true,
+            "before": {
+              "theme": "light",
+              "label": "Switch to dark theme",
+              "pressed": "true",
+              "current": "light",
+              "opacities": [
+                "0",
+                "1"
+              ]
+            },
+            "after": {
+              "theme": "dark",
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "opacities": [
+                "1",
+                "0"
+              ]
+            },
+            "restoredTheme": "light"
+          },
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": []
+        }
+      },
+      "motion": {
+        "desktop": {
+          "base": {
+            "title": "RayuCode - AI Coding Agent for CLI, Desktop & VS Code",
+            "overflow": {
+              "doc": 0,
+              "body": 0
+            },
+            "header": {
+              "exists": true,
+              "scrolled": false,
+              "height": 72,
+              "bg": "rgb(5, 11, 28)",
+              "borderBottom": "rgba(0, 0, 0, 0)",
+              "transitionDuration": "0.2s, 0.2s, 0.2s"
+            },
+            "nav": {
+              "links": 0,
+              "buttons": 0,
+              "current": null,
+              "currentAriaCurrent": null,
+              "currentUnderlineTransform": null,
+              "underlineTransformOrigin": null,
+              "underlineTransitionDuration": null,
+              "linkTransitionDuration": null
+            },
+            "themeToggle": {
+              "exists": true,
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "iconCount": 2,
+              "iconOpacity": [
+                "1",
+                "0"
+              ],
+              "iconTransition": "0.2s"
+            },
+            "footer": {
+              "exists": true,
+              "linkCount": 28,
+              "rowLinks": 25,
+              "minRowHeight": 48,
+              "sheenAnimation": "rs-footer-sheen",
+              "sheenDuration": "14s",
+              "sheenIteration": "infinite",
+              "sheenTransform": "matrix(1, 0, 0, 1, -307.188, 0)"
+            },
+            "skipLink": true,
+            "rootClass": "rs rs-blue"
+          },
+          "scrolled": {
+            "scrolled": true,
+            "height": 60,
+            "bg": "rgba(5, 11, 28, 0.88)",
+            "borderBottom": "rgb(27, 49, 90)",
+            "backdrop": "saturate(1.8) blur(18px)",
+            "restored": {
+              "scrolled": false,
+              "height": 72
+            }
+          },
+          "hover": null
+        },
+        "mobile": {
+          "base": {
+            "title": "RayuCode - AI Coding Agent for CLI, Desktop & VS Code",
+            "overflow": {
+              "doc": 0,
+              "body": 0
+            },
+            "header": {
+              "exists": true,
+              "scrolled": false,
+              "height": 69.59375,
+              "bg": "rgb(5, 11, 28)",
+              "borderBottom": "rgba(0, 0, 0, 0)",
+              "transitionDuration": "0.2s, 0.2s, 0.2s"
+            },
+            "nav": {
+              "links": 0,
+              "buttons": 0,
+              "current": null,
+              "currentAriaCurrent": null,
+              "currentUnderlineTransform": null,
+              "underlineTransformOrigin": null,
+              "underlineTransitionDuration": null,
+              "linkTransitionDuration": null
+            },
+            "themeToggle": {
+              "exists": true,
+              "label": "Switch to light theme",
+              "pressed": "false",
+              "current": "dark",
+              "iconCount": 2,
+              "iconOpacity": [
+                "1",
+                "0"
+              ],
+              "iconTransition": "0.2s"
+            },
+            "footer": {
+              "exists": true,
+              "linkCount": 28,
+              "rowLinks": 25,
+              "minRowHeight": 48,
+              "sheenAnimation": "rs-footer-sheen",
+              "sheenDuration": "14s",
+              "sheenIteration": "infinite",
+              "sheenTransform": "matrix(1, 0, 0, 1, -23.8943, 0)"
+            },
+            "skipLink": true,
+            "rootClass": "rs rs-blue"
+          },
+          "drawer": {
+            "found": true,
+            "anim": {
+              "animationName": "BlueHomeChrome_drawerIn__X9but",
+              "duration": "0.2s"
+            },
+            "openState": {
+              "open": true,
+              "opacity": "1",
+              "transform": "none",
+              "role": "dialog",
+              "ariaModal": "true",
+              "expanded": "true"
+            },
+            "closed": {
+              "open": false,
+              "focusOnButton": true,
+              "expanded": "false"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

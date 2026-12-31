@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useRelayLang } from '../components/relayLang'
 import s from './docs.module.css'
 
@@ -23,14 +24,20 @@ export default function DocsPager({ prev, next }: { prev?: PagerLink; next?: Pag
     >
       {prev && (
         <Link href={`/docs/${prev.slug}`} className={s.pagerLink} rel="prev">
-          <span className={s.pagerDir}>{km ? 'មុន' : 'Previous'}</span>
-          <span className={s.pagerTitle}>{km ? prev.titleKm : prev.title}</span>
+          <ChevronLeft size={18} strokeWidth={2} className={s.pagerArrow} aria-hidden="true" />
+          <span className={s.pagerText}>
+            <span className={s.pagerDir}>{km ? 'មុន' : 'Previous'}</span>
+            <span className={s.pagerTitle}>{km ? prev.titleKm : prev.title}</span>
+          </span>
         </Link>
       )}
       {next && (
         <Link href={`/docs/${next.slug}`} className={`${s.pagerLink} ${s.pagerNext}`} rel="next">
-          <span className={s.pagerDir}>{km ? 'បន្ទាប់' : 'Next'}</span>
-          <span className={s.pagerTitle}>{km ? next.titleKm : next.title}</span>
+          <ChevronRight size={18} strokeWidth={2} className={s.pagerArrow} aria-hidden="true" />
+          <span className={s.pagerText}>
+            <span className={s.pagerDir}>{km ? 'បន្ទាប់' : 'Next'}</span>
+            <span className={s.pagerTitle}>{km ? next.titleKm : next.title}</span>
+          </span>
         </Link>
       )}
     </nav>

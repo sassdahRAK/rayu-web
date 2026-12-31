@@ -1,6 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+} from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -14,8 +21,9 @@ import {
   Monitor,
   SquareTerminal,
 } from "lucide-react";
-import GuidedTerminal from "./GuidedTerminal";
+import GuidedTerminal, { TypedCommand } from "./GuidedTerminal";
 import WalkthroughStage from "./WalkthroughStage";
+import AuroraField from "../_home/AuroraField";
 import s from "./download.module.css";
 import {
   CLI_CHANNEL_META,
@@ -193,8 +201,11 @@ function selectCommand(key: string): void {
   );
   if (!el) return;
   try {
+    // TypedCommand paints a decorative overlay over its real command text;
+    // select the base span so a manual copy yields the command exactly once.
+    const base = el.querySelector<HTMLElement>("[data-cmd-base]") ?? el;
     const range = document.createRange();
-    range.selectNodeContents(el);
+    range.selectNodeContents(base);
     const selection = window.getSelection();
     selection?.removeAllRanges();
     selection?.addRange(range);
@@ -209,6 +220,9 @@ export default function DownloadPage() {
   const km = lang === "km";
   const { os, setOs } = useInstallOs();
   const [horizontalTabs, setHorizontalTabs] = useState(false);
+  const pageRef = useRef<HTMLElement | null>(null);
+  const osPickerRef = useRef<HTMLDivElement | null>(null);
+  const [osMark, setOsMark] = useState<{ x: number; w: number } | null>(null);
   useEffect(() => {
     const query = window.matchMedia("(max-width: 900px)");
     const update = () => setHorizontalTabs(query.matches);
@@ -245,6 +259,103 @@ export default function DownloadPage() {
   const active = PRODUCTS[product];
   const command = installCommandFor(product, currentOs, channel);
   const installKey = `install-${product}-${currentOs}-${channel}`;
+
+  // Sliding accent indicator for the OS tabs: measured from the pressed
+  // button so it stays exact in both the inline and the stacked layout, and
+  // re-measured on resize, a remount of the card, or when fonts land.
+  useEffect(() => {
+    const picker = osPickerRef.current;
+    if (!picker) return;
+    let cancelled = false;
+    const measure = () => {
+      if (cancelled) return;
+      const pressed = picker.querySelector<HTMLElement>('[data-os][aria-pressed="true"]');
+      if (!pressed) {
+        setOsMark(null);
+        return;
+      }
+      const box = picker.getBoundingClientRect();
+      const btn = pressed.getBoundingClientRect();
+      if (!btn.width) {
+        setOsMark(null);
+        return;
+      }
+      const x = btn.left - box.left - picker.clientLeft;
+      const w = btn.width;
+      setOsMark((prev) => (prev && prev.x === x && prev.w === w ? prev : { x, w }));
+    };
+
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(picker);
+    picker.querySelectorAll<HTMLElement>("[data-os]").forEach((node) => observer?.observe(node));
+    window.addEventListener("resize", measure);
+    if (document.fonts?.ready) void document.fonts.ready.then(measure).catch(() => {});
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [currentOs, osUnknown, product, hydrated]);
+
+  // One-shot section entrances: only content that starts below the fold is
+  // armed, so server markup, no-JS and the first paint stay fully visible.
+  // Each element is released again once its entrance has settled.
+  useEffect(() => {
+    const root = pageRef.current;
+    if (!root) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (typeof IntersectionObserver === "undefined") return;
+
+    const viewport = window.innerHeight || document.documentElement.clientHeight;
+    const targets = Array.from(root.querySelectorAll<HTMLElement>("[data-reveal]"));
+    const pending = new Set<HTMLElement>();
+    const timers = new Map<HTMLElement, number>();
+
+    function onEnd(event: AnimationEvent) {
+      const el = event.currentTarget as HTMLElement;
+      if (event.target === el) settle(el);
+    }
+
+    function settle(el: HTMLElement) {
+      el.removeAttribute("data-reveal-armed");
+      el.removeAttribute("data-reveal-in");
+      el.removeEventListener("animationend", onEnd);
+      const timer = timers.get(el);
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timers.delete(el);
+      }
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) continue;
+          const el = entry.target as HTMLElement;
+          pending.delete(el);
+          observer.unobserve(el);
+          el.setAttribute("data-reveal-in", "");
+          el.addEventListener("animationend", onEnd);
+          timers.set(el, window.setTimeout(() => settle(el), 2400));
+        }
+      },
+      { threshold: 0.15, rootMargin: "0px 0px -4% 0px" },
+    );
+
+    for (const el of targets) {
+      if (el.getBoundingClientRect().top < viewport * 0.94) continue;
+      el.setAttribute("data-reveal-armed", "");
+      pending.add(el);
+      observer.observe(el);
+    }
+
+    return () => {
+      observer.disconnect();
+      for (const el of pending) el.removeAttribute("data-reveal-armed");
+      timers.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, []);
 
   // Deep links: #desktop / #cli / #vscode / #studio, plus the legacy aliases
   // (#legacy, ?version=legacy) that open the CLI on the legacy channel.
@@ -302,7 +413,7 @@ export default function DownloadPage() {
       if (key === installKey) {
         setFilled((list) => (list.includes(product) ? list : [...list, product]));
       }
-      copyTimer.current = setTimeout(() => setCopiedKey(null), 2200);
+      copyTimer.current = setTimeout(() => setCopiedKey(null), 1500);
       return true;
     },
     [installKey, product, km],
@@ -368,6 +479,9 @@ export default function DownloadPage() {
       >
         {copiedKey === key ? (km ? "បានចម្លង" : "Copied") : km ? "ចម្លង" : "Copy"}
       </button>
+      <span className="sr-only" role="status">
+        {copiedKey === key ? (km ? "បានចម្លងពាក្យបញ្ជា។" : "Command copied.") : ""}
+      </span>
     </span>
   );
 
@@ -626,12 +740,14 @@ export default function DownloadPage() {
           : "Terminal command";
 
   return (
-    <main className={s.page}>
+    <main className={s.page} ref={pageRef}>
       <div className={s.wrap}>
         {/* Head + rail + install card. One box so the phone rail can be sticky
             for exactly this span and stop before the walkthrough. */}
         <div className={s.top}>
-          <div className={s.heroAurora} aria-hidden="true" />
+          <div className={s.heroField} aria-hidden="true">
+            <AuroraField variant="hero" intensity={0.6} />
+          </div>
           <header className={s.head}>
             <h1 className={s.title}>{km ? "ដំឡើង Rayu" : "Install Rayu"}</h1>
             <p className={s.lede}>
@@ -732,11 +848,28 @@ export default function DownloadPage() {
                     </span>
                   )}
 
-                  <div className={s.osPicker} role="group" aria-label={km ? "ប្រព័ន្ធប្រតិបត្តិការ" : "Operating system"}>
+                  <div
+                    ref={osPickerRef}
+                    className={s.osPicker}
+                    role="group"
+                    aria-label={km ? "ប្រព័ន្ធប្រតិបត្តិការ" : "Operating system"}
+                    data-indicator={osMark ? "on" : "off"}
+                  >
+                    <span
+                      className={s.osIndicator}
+                      aria-hidden="true"
+                      style={
+                        {
+                          transform: `translate3d(${osMark?.x ?? 0}px, 0, 0)`,
+                          width: `${osMark?.w ?? 0}px`,
+                        } as CSSProperties
+                      }
+                    />
                     {INSTALL_OS_ORDER.map((osId) => (
                       <button
                         key={osId}
                         type="button"
+                        data-os={osId}
                         aria-pressed={!osUnknown && currentOs === osId}
                         onClick={() => selectOs(osId)}
                       >
@@ -777,6 +910,7 @@ export default function DownloadPage() {
                     <button
                       type="button"
                       className={s.cmdCopy}
+                      data-copied={copiedKey === installKey || undefined}
                       aria-label={
                         km
                           ? `ចម្លងពាក្យបញ្ជា ${RAIL_LABEL[product]}`
@@ -791,9 +925,12 @@ export default function DownloadPage() {
                       )}
                       {copiedKey === installKey ? (km ? "បានចម្លង" : "Copied") : km ? "ចម្លង" : "Copy"}
                     </button>
-                    <code className={s.cmdText} data-cmd={installKey} tabIndex={0}>
-                      {command}
-                    </code>
+                    <TypedCommand
+                      className={s.cmdText}
+                      text={command}
+                      cmdKey={installKey}
+                      resetKey={installKey}
+                    />
                     {(product === "vscode" || product === "studio") && (
                       <p className={s.cmdHint}>
                         {product === "studio" ? (
@@ -836,7 +973,7 @@ export default function DownloadPage() {
         </div>
 
         {/* ── Walkthrough ─────────────────────────────────────────── */}
-        <section className={s.demo} aria-labelledby="walkthrough-title">
+        <section className={s.demo} aria-labelledby="walkthrough-title" data-reveal="">
           <div className={s.demoHead}>
             <h2 className={s.demoTitle} id="walkthrough-title">
               {km ? "ការណែនាំមួយជំហានម្តង" : "Walkthrough"}
@@ -876,7 +1013,7 @@ export default function DownloadPage() {
 
         {/* ── What's next ─────────────────────────────────────────── */}
         <section className={s.nextSection} aria-labelledby="next-title">
-          <div className={s.nextHead}>
+          <div className={s.nextHead} data-reveal="">
             <h2 id="next-title">
               {km ? "ចូលគណនី ជ្រើសម៉ូដែល ចាប់ផ្តើម។" : "Sign in, pick a model, start."}
             </h2>
@@ -888,7 +1025,7 @@ export default function DownloadPage() {
           </div>
 
           <div className={s.next}>
-            <article className={s.nextStep}>
+            <article className={s.nextStep} data-reveal="" style={{ "--reveal-i": 0 } as CSSProperties}>
               <span className={s.nextNum} aria-hidden="true">
                 01
               </span>
@@ -912,7 +1049,7 @@ export default function DownloadPage() {
               </Link>
             </article>
 
-            <article className={s.nextStep}>
+            <article className={s.nextStep} data-reveal="" style={{ "--reveal-i": 1 } as CSSProperties}>
               <span className={s.nextNum} aria-hidden="true">
                 02
               </span>
@@ -936,7 +1073,7 @@ export default function DownloadPage() {
               </Link>
             </article>
 
-            <article className={s.nextStep}>
+            <article className={s.nextStep} data-reveal="" style={{ "--reveal-i": 2 } as CSSProperties}>
               <span className={s.nextNum} aria-hidden="true">
                 03
               </span>
@@ -961,7 +1098,7 @@ export default function DownloadPage() {
             </article>
           </div>
 
-          <p className={s.foot}>
+          <p className={s.foot} data-reveal="">
             {km ? (
               <>
                 ចូលចិត្តប្រើ browser?{" "}

@@ -10,6 +10,7 @@ import { persistRayuSession, type RayuSession, type TransientExchangeFields } fr
 import { stashReferralClaimable } from '@/lib/referralClaimFlag'
 import { useReferralPreview } from '@/lib/useReferralPreview'
 import AuthShell, { AuthLoading, Icon, authStyles as s } from '../_auth/AuthShell'
+import BrandMark from '../components/BrandMark'
 import { useRelayLang } from '../components/relayLang'
 import { X } from 'lucide-react'
 
@@ -176,18 +177,18 @@ function SignUpInner() {
                 onClick={() => setRefInput('')}
                 aria-label={t.clear}
               >
-                <X size={14} aria-hidden="true" />
+                <X size={16} aria-hidden="true" />
               </button>
             )}
           </div>
           <p
             id="referral-hint"
-            className={`${s.hint}${refStatus === 'valid' ? ` ${s.ok}` : ''}`}
+            className={`${s.hint}${refStatus === 'valid' ? ` ${s.ok}` : refStatus === 'invalid' ? ` ${s.invalid}` : ''}`}
             aria-live="polite"
           >
             {refStatus === 'valid' && (
               <>
-                <Icon name="check" size={14} />
+                <Icon name="check" size={16} />
                 {referrerName ? (
                   km ? (
                     <>
@@ -203,7 +204,12 @@ function SignUpInner() {
                 )}
               </>
             )}
-            {refStatus === 'invalid' && t.invalid}
+            {refStatus === 'invalid' && (
+              <>
+                <Icon name="alert" size={16} />
+                {t.invalid}
+              </>
+            )}
             {refStatus === 'idle' && !refInput && t.hint}
           </p>
         </div>
@@ -216,10 +222,18 @@ function SignUpInner() {
         disabled={loading}
         aria-busy={loading}
       >
-        {loading ? t.creating : t.signUpGoogle}
+        <span className={s.providerMark} aria-hidden="true">
+          <BrandMark of="gemini-login" size={18} />
+        </span>
+        <span>{loading ? t.creating : t.signUpGoogle}</span>
       </button>
 
-      {error && <p className={s.errorLine} role="alert">{error}</p>}
+      {error && (
+        <p className={s.errorLine} role="alert">
+          <Icon name="alert" size={16} />
+          <span>{error}</span>
+        </p>
+      )}
 
       <p className={s.alt}>
         {t.haveAccount} <Link href={switchHref}>{t.signIn}</Link>

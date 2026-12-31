@@ -1,6 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, Check, Copy, X } from "lucide-react";
 import { promptFor, shellLabel, type ProductId } from "@/lib/installProducts";
@@ -36,6 +45,13 @@ interface SetupStep {
 }
 
 const TITLE_ID = "guided-terminal-title";
+
+/** How long a copy button keeps its check + "Copied" state. */
+const COPIED_MS = 1500;
+
+/** Type-in pacing: about 24ms a character, capped so long commands stay quick. */
+const TYPE_STEP_MS = 24;
+const TYPE_TOTAL_MS = 1200;
 
 /** Where to find a terminal on each OS, in the words the OS itself uses. */
 const OPEN_TERMINAL_HINT: Record<InstallOs, string> = {
@@ -77,6 +93,160 @@ async function writeClipboard(text: string): Promise<boolean> {
   }
 }
 
+/**
+ * TypedCommand
+ *
+ * The real install command shown as a terminal line. It types itself in once
+ * when the bar scrolls into view — and again whenever the OS tab, product or
+ * CLI channel changes the command — then leaves a 1s blinking cursor.
+ *
+ * The full command is the element's own text (`cmdBase`), so assistive tech,
+ * select-all and Copy always read the whole string. While typing, the same
+ * glyphs are painted in an overlay on top and the base goes transparent: the
+ * base still reserves the finished height, so nothing on the page shifts.
+ * The cursor blink is an ambient loop — it only runs while the bar is on
+ * screen, the tab is visible and motion is allowed, and is a still frame
+ * under `prefers-reduced-motion: reduce`.
+ */
+export function TypedCommand({
+  text,
+  resetKey,
+  cmdKey,
+  className,
+}: {
+  text: string;
+  /** A new OS tab, product or channel changes this and retypes the command. */
+  resetKey: string;
+  /** data-cmd key the page uses to select the command when copy is blocked. */
+  cmdKey: string;
+  className?: string;
+}) {
+  const chars = useMemo(() => Array.from(text), [text]);
+  // null = whole command, no typing layer (SSR, no-JS and reduced motion).
+  const [typed, setTyped] = useState<number | null>(null);
+  const [live, setLive] = useState(false);
+  const hostRef = useRef<HTMLElement | null>(null);
+  const firstRef = useRef(true);
+
+  // Ambient gate for the cursor blink: on screen, tab visible, motion allowed.
+  useEffect(() => {
+    const node = hostRef.current;
+    if (!node) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let onScreen = false;
+    let observer: IntersectionObserver | null = null;
+    const sync = () => setLive(onScreen && !document.hidden && !motion.matches);
+
+    if (typeof IntersectionObserver === "undefined") {
+      onScreen = true;
+      sync();
+    } else {
+      observer = new IntersectionObserver(
+        (entries) => {
+          onScreen = entries.some((entry) => entry.isIntersecting);
+          sync();
+        },
+        { threshold: 0.1 },
+      );
+      observer.observe(node);
+    }
+
+    motion.addEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      observer?.disconnect();
+      motion.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, []);
+
+  // One-shot type-in, repeated only when the command itself changes.
+  useEffect(() => {
+    const node = hostRef.current;
+    if (!node) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const isFirst = firstRef.current;
+    firstRef.current = false;
+    setTyped(null);
+    if (motion.matches || chars.length === 0) return;
+
+    let interval: number | undefined;
+    const stop = () => {
+      if (interval !== undefined) window.clearInterval(interval);
+      interval = undefined;
+    };
+    const start = () => {
+      stop();
+      const total = Math.min(TYPE_TOTAL_MS, Math.max(420, chars.length * TYPE_STEP_MS));
+      const step = Math.max(8, total / chars.length);
+      let count = 0;
+      setTyped(0);
+      interval = window.setInterval(() => {
+        count += 1;
+        if (count >= chars.length) {
+          stop();
+          setTyped(null);
+          return;
+        }
+        setTyped(count);
+      }, step);
+    };
+
+    const inViewport = () =>
+      node.getBoundingClientRect().top < (window.innerHeight || document.documentElement.clientHeight);
+
+    // First paint: the server-rendered command is already whole on wide
+    // layouts, so it stays still; a bar below the fold types when it scrolls in.
+    if (isFirst && inViewport()) return;
+    if (typeof IntersectionObserver === "undefined") {
+      if (!isFirst && inViewport()) start();
+      return stop;
+    }
+    if (!isFirst && inViewport()) {
+      start();
+      return stop;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        start();
+      },
+      { threshold: 0.35 },
+    );
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      stop();
+    };
+  }, [resetKey, text, chars.length]);
+
+  const typing = typed !== null;
+  return (
+    <code
+      ref={hostRef}
+      className={className}
+      data-cmd={cmdKey}
+      data-typing={typing ? "on" : undefined}
+      data-live={live && !typing ? "on" : undefined}
+      tabIndex={0}
+    >
+      <span className={s.cmdBase} data-cmd-base="">
+        {text}
+      </span>
+      {typing ? (
+        <span className={s.cmdOverlay} aria-hidden="true">
+          {chars.slice(0, typed ?? 0).join("")}
+          <span className={s.cmdCursor} aria-hidden="true" />
+        </span>
+      ) : (
+        <span className={s.cmdCursor} aria-hidden="true" />
+      )}
+    </code>
+  );
+}
+
 export default function GuidedTerminal({
   open,
   onClose,
@@ -97,7 +267,9 @@ export default function GuidedTerminal({
   const [active, setActive] = useState(0);
   const [done, setDone] = useState<string[]>([]);
   const [localCopied, setLocalCopied] = useState(false);
+  const [copiedFlash, setCopiedFlash] = useState(false);
   const [status, setStatus] = useState("");
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const steps: SetupStep[] = [];
   const copyDone = copied || localCopied;
@@ -242,9 +414,17 @@ export default function GuidedTerminal({
     if (!open) return;
     setActive(0);
     setLocalCopied(false);
+    setCopiedFlash(false);
     setStatus("");
     setDone(copied ? ["copy"] : []);
   }, [open, copied]);
+
+  useEffect(
+    () => () => {
+      if (flashTimer.current) clearTimeout(flashTimer.current);
+    },
+    [],
+  );
 
   // Esc closes, Tab stays inside the dialog, the body stops scrolling, and
   // focus moves to Close and returns to the opener on cleanup.
@@ -320,6 +500,9 @@ export default function GuidedTerminal({
     const ok = await writeClipboard(command);
     if (ok) {
       setLocalCopied(true);
+      setCopiedFlash(true);
+      if (flashTimer.current) clearTimeout(flashTimer.current);
+      flashTimer.current = setTimeout(() => setCopiedFlash(false), COPIED_MS);
       setStatus(km ? "បានចម្លងពាក្យបញ្ជា។" : "Command copied.");
       setDone((list) => (list.includes("copy") ? list : [...list, "copy"]));
     } else {
@@ -382,9 +565,14 @@ export default function GuidedTerminal({
           <code ref={codeRef} tabIndex={-1} className={s.dialogCmdText}>
             {command}
           </code>
-          <button type="button" className={s.dialogCopy} onClick={() => void copyLocally()}>
-            {localCopied ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
-            {localCopied ? (km ? "បានចម្លង" : "Copied") : km ? "ចម្លង" : "Copy"}
+          <button
+            type="button"
+            className={s.dialogCopy}
+            data-copied={copiedFlash || undefined}
+            onClick={() => void copyLocally()}
+          >
+            {copiedFlash ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}
+            {copiedFlash ? (km ? "បានចម្លង" : "Copied") : km ? "ចម្លង" : "Copy"}
           </button>
         </div>
 

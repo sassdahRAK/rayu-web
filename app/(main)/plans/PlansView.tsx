@@ -1,6 +1,15 @@
 'use client'
 
-import { useEffect, useState, useMemo, type CSSProperties, type ReactNode } from 'react'
+import {
+  useEffect,
+  useState,
+  useMemo,
+  useRef,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from 'react'
 import { apiUrl } from '@/lib/config'
 import {
   BILLING_INTERVAL_META,
@@ -40,7 +49,7 @@ import {
   type PlanCheckoutIntent,
   type PublicPaygInfo,
 } from '@/lib/plans'
-import BillingIntervalSwitcher from '@/components/BillingIntervalSwitcher'
+import PlansIntervalToggle from './PlansIntervalToggle'
 import type { TeamMembership } from '@/lib/team'
 import { isModelAvailable, type ModelAvailabilityFields } from '@/lib/modelAvailability'
 import { activePlanCodesOf, billingApi, type BillingOverview } from '@/lib/billingApi'
@@ -64,6 +73,60 @@ const INTERVAL_SUFFIX_KM: Record<BillingInterval, string> = {
   quarterly: '/ 3 ខែ',
   semiannual: '/ 6 ខែ',
   yearly: '/ ឆ្នាំ',
+}
+
+/**
+ * Ambient loops only animate while their element is on screen, motion is
+ * allowed and the tab is visible. CSS keeps the loop paused by default, so
+ * SSR, no-JS and reduced motion all render a clean still frame.
+ */
+function useAmbientLive<T extends HTMLElement>() {
+  const ref = useRef<T | null>(null)
+  const [live, setLive] = useState(false)
+
+  useEffect(() => {
+    const node = ref.current
+    if (!node) return
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let visible = false
+    let observer: IntersectionObserver | null = null
+
+    const sync = () => setLive(visible && !document.hidden && !motion.matches)
+
+    if (typeof IntersectionObserver === 'undefined') {
+      visible = true
+      sync()
+    } else {
+      observer = new IntersectionObserver(
+        (entries) => {
+          visible = entries.some((entry) => entry.isIntersecting)
+          sync()
+        },
+        { threshold: 0.08 },
+      )
+      observer.observe(node)
+    }
+
+    motion.addEventListener('change', sync)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      observer?.disconnect()
+      motion.removeEventListener('change', sync)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [])
+
+  return [ref, live] as const
+}
+
+/** Cursor spotlight: stores pointer coordinates as CSS custom properties. */
+function spotOn(event: ReactPointerEvent<HTMLElement>) {
+  if (event.pointerType === 'touch') return
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const el = event.currentTarget
+  const rect = el.getBoundingClientRect()
+  el.style.setProperty('--mx', `${event.clientX - rect.left}px`)
+  el.style.setProperty('--my', `${event.clientY - rect.top}px`)
 }
 
 function priceText(cents: number, km: boolean): string {
@@ -508,6 +571,7 @@ function PlanCta({
 function PricingCard({
   plan,
   featured,
+  selectedDetail,
   billingInterval = 'monthly',
   onCheckout,
   activePlanCodes,
@@ -517,6 +581,8 @@ function PricingCard({
 }: {
   plan: Plan
   featured?: boolean
+  /** Stage rendering of the plan currently chosen in the pill selector. */
+  selectedDetail?: boolean
   /** Active billing cycle selected on the pricing page. */
   billingInterval?: BillingInterval
   /** Paid plans open the checkout modal in place instead of redirecting to /billing. */
@@ -536,6 +602,7 @@ function PricingCard({
 }) {
   const [uiLang] = useRelayLang()
   const km = uiLang === 'km'
+  const [shimmerRef, shimmerLive] = useAmbientLive<HTMLSpanElement>()
   const isAddon = isAddonPlan(plan)
   const isFree = planTier(plan) === 0 && !isAddon
   const isSalesLed = isContactSalesPlan(plan)
@@ -575,7 +642,20 @@ function PricingCard({
   const topBadge = rawBadge ? (km ? planTextKm(rawBadge) : rawBadge) : null
 
   return (
-    <article className={`${styles.card}${featured ? ` ${styles.cardFeatured}` : ''}`}>
+    <article
+      className={`${styles.card}${featured ? ` ${styles.cardFeatured}` : ''}${selectedDetail ? ` ${styles.cardDetail}` : ''}`}
+      onPointerMove={featured ? spotOn : undefined}
+    >
+      {featured && (
+        <span
+          ref={shimmerRef}
+          className={styles.shimmer}
+          aria-hidden="true"
+          data-live={shimmerLive ? 'on' : undefined}
+        >
+          <span className={styles.shimmerSpin} />
+        </span>
+      )}
       {topBadge && <span className={styles.topBadge}>{topBadge}</span>}
 
       <div className={styles.priceRow}>
@@ -688,6 +768,239 @@ function PricingCard({
         )}
       </div>
     </article>
+  )
+}
+
+interface Outcome {
+  key: string
+  k: string
+  v: string
+  sub?: string
+  chips?: string[]
+}
+
+/**
+ * Short practical lines for the selected plan, read only from its live `limits`
+ * and the hosted-model catalog — the same sources as the comparison table.
+ */
+function planOutcomes(plan: Plan, km: boolean, planModels: PlanModels | null): Outcome[] {
+  const lim = limitsOf(plan)
+  const out: Outcome[] = []
+  const credits = creditsLabel(lim.creditsPerPeriod)
+  if (credits) {
+    out.push({
+      key: 'credits',
+      k: km ? 'ឥណទានម៉ូដែលបង្ហោះ' : 'Hosted credits',
+      v: km ? `${credits} / 30 ថ្ងៃ` : `${credits} / 30 days`,
+      sub: plan.isTeamPlan
+        ? (km ? 'អាងចែករំលែកមួយ សម្រាប់សមាជិកទាំងអស់' : 'One shared pool for every member')
+        : isAddonPlan(plan)
+          ? (km ? 'ដាច់ដោយឡែកពីកញ្ចប់មូលដ្ឋាន' : 'Dedicated to this add-on')
+          : (km ? 'ចាប់ផ្តើមឡើងវិញរៀងរាល់ 30 ថ្ងៃ' : 'Refreshes every 30 days'),
+    })
+  }
+  const weekly = creditsLabel(lim.creditsPerWeek)
+  const turns = lim.maxDailyTurns
+  const paceBits: string[] = []
+  if (weekly) paceBits.push(km ? `ថវិកាសប្តាហ៍ ${weekly}` : `${weekly} weekly budget`)
+  if (lim.topUpEnabled === true) paceBits.push(km ? 'បន្ថែមឥណទានបាន' : 'Top-up available')
+  out.push({
+    key: 'pace',
+    k: km ? 'ចង្វាក់ប្រើប្រាស់' : 'Pacing',
+    v:
+      turns == null || turns <= 0
+        ? (km ? 'គ្មានដែនកំណត់ប្រចាំថ្ងៃ' : 'No daily cap')
+        : (km
+            ? `${turns.toLocaleString('en-US')} វេន / ថ្ងៃ`
+            : `${turns.toLocaleString('en-US')} turns / day`),
+    sub: paceBits.length ? paceBits.join(' · ') : undefined,
+  })
+  const models = planVisibleHostedModels(plan, planModels)
+  if (models.length > 0) {
+    out.push({
+      key: 'models',
+      k: km ? 'ម៉ូដែលបង្ហោះ' : 'Hosted models',
+      v: km ? `${models.length} ម៉ូដែល` : `${models.length} models`,
+      sub: models.slice(0, 3).map((m) => m.name).join(' · '),
+    })
+  }
+  const chips = [
+    featureOn(plan, 'collaborator_swarm') && (km ? 'Swarm' : 'Swarm workers'),
+    featureOn(plan, 'subagent_model') && (km ? 'ម៉ូដែលតាមតួនាទី' : 'Model per role'),
+    featureOn(plan, 'image_generation') &&
+      featureOn(plan, 'video_generation') &&
+      (km ? 'រូបភាព និងវីដេអូ' : 'Image & video'),
+    featureOn(plan, 'telegram') && (km ? 'បុត Telegram' : 'Telegram bot'),
+    featureOn(plan, 'ocr_access') && featureOn(plan, 'audio_access') && (km ? 'OCR និងសំឡេង' : 'OCR & audio'),
+    featureOn(plan, 'api_access') && (km ? 'ការចូលប្រើ API' : 'API access'),
+  ].filter((c): c is string => Boolean(c))
+  if (chips.length) out.push({ key: 'agents', k: km ? 'មុខងារ' : 'Features', v: '', chips })
+  const byok = lim.bringYourOwnKey !== false
+  out.push({
+    key: 'byok',
+    k: km ? 'កូនសោផ្ទាល់ខ្លួន' : 'Your own keys',
+    v: byok
+      ? (km ? 'ប្រើបានលើកញ្ចប់នេះ' : 'Works on this plan')
+      : (km ? 'មិនរួមបញ្ចូល' : 'Not included'),
+    sub: byok
+      ? (km ? 'អ្នកផ្តល់ 30+ ដោយគ្មានឥណទាន Rayu' : '30+ providers, no Rayu credits')
+      : undefined,
+  })
+  return out
+}
+
+/**
+ * Pill selector + selected-plan detail + practical outcome cards. The detail
+ * card is the same PricingCard, so every CTA, badge and checkout path is
+ * unchanged; only the presentation is staged. The token beam re-mounts (keyed)
+ * when the selection changes, so its one-shot CSS run replays each time.
+ */
+function PlanStage({
+  plans,
+  billingInterval,
+  featuredCode,
+  onCheckout,
+  activePlanCodes,
+  token,
+  team,
+  previousOf,
+  planModels,
+  km,
+  selectedCode,
+  onSelect,
+}: {
+  plans: Plan[]
+  billingInterval: BillingInterval
+  featuredCode: string | null
+  onCheckout?: (plan: Plan) => void
+  activePlanCodes?: ReadonlySet<string> | null
+  token?: string | null
+  team?: { slug: string; role: 'admin' | 'member' } | null
+  previousOf: (plan: Plan) => Plan | null
+  planModels: PlanModels | null
+  km: boolean
+  selectedCode: string | null
+  onSelect: (code: string) => void
+}) {
+  const pillRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const selected =
+    plans.find((p) => p.code === selectedCode) ??
+    plans.find((p) => planTier(p) === 0 && !isAddonPlan(p)) ??
+    plans[0]
+  if (!selected) return null
+
+  const pillPrice = (p: Plan): string => {
+    if (isContactSalesPlan(p)) return km ? 'តាមតម្រូវការ' : 'Custom'
+    const { option } = resolvePlanBillingOption(p, billingInterval)
+    const activeInterval = option.interval
+    const monthlyCents =
+      activeInterval === 'monthly' ? option.priceCents : monthlyEquivalentCents(option)
+    const promo =
+      p.isTeamPlan || activeInterval !== 'monthly' ? null : planPromo(p, activeInterval)
+    const cents = promo ? promo.priceCents : monthlyCents
+    const label = priceText(cents, km)
+    if (cents === 0) return label
+    return `${label}${km ? '/ខែ' : '/mo'}`
+  }
+
+  function handleKeys(event: ReactKeyboardEvent<HTMLButtonElement>) {
+    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']
+    if (!keys.includes(event.key)) return
+    event.preventDefault()
+    const current = plans.findIndex((p) => p.code === selected.code)
+    const last = plans.length - 1
+    let next = current
+    if (event.key === 'Home') next = 0
+    else if (event.key === 'End') next = last
+    else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (current - 1 + plans.length) % plans.length
+    else next = (current + 1) % plans.length
+    const target = plans[next]
+    if (!target) return
+    onSelect(target.code)
+    pillRefs.current[next]?.focus()
+  }
+
+  const outcomes = planOutcomes(selected, km, planModels)
+  const sig = `${selected.code}:${billingInterval}`
+
+  return (
+    <div className={styles.stageWrap}>
+      <div
+        className={styles.pills}
+        role="radiogroup"
+        aria-label={km ? 'ជ្រើសរើសកញ្ចប់តម្លៃ' : 'Choose a plan'}
+      >
+        {plans.map((p, i) => {
+          const on = p.code === selected.code
+          return (
+            <button
+              key={p.code}
+              ref={(el) => {
+                pillRefs.current[i] = el
+              }}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              tabIndex={on ? 0 : -1}
+              className={styles.pill}
+              onClick={() => {
+                if (!on) onSelect(p.code)
+              }}
+              onKeyDown={handleKeys}
+            >
+              <span className={styles.pillName}>{p.name}</span>
+              <span className={styles.pillPrice}>{pillPrice(p)}</span>
+            </button>
+          )
+        })}
+      </div>
+      <p className="sr-only" role="status">
+        {km
+          ? `បានជ្រើស ${selected.name}។ ${pillPrice(selected)}។`
+          : `${selected.name} selected, ${pillPrice(selected)}.`}
+      </p>
+      <div className={styles.stage}>
+        <div className={styles.stageDetail}>
+          <PricingCard
+            plan={selected}
+            billingInterval={billingInterval}
+            featured={selected.code === featuredCode}
+            selectedDetail
+            onCheckout={onCheckout}
+            activePlanCodes={activePlanCodes}
+            token={token}
+            team={team}
+            previous={previousOf(selected)}
+          />
+        </div>
+        <div className={styles.stageBeam} aria-hidden="true">
+          <span className={styles.beamTrack} />
+          <span key={sig} className={styles.beamTok} />
+        </div>
+        <aside
+          className={styles.outcomes}
+          aria-label={km ? 'អត្ថន័យជាក់ស្តែង' : 'In practice'}
+        >
+          <h2 className={styles.outcomesHead}>{km ? 'អត្ថន័យជាក់ស្តែង' : 'In practice'}</h2>
+          <ul key={sig} className={styles.outcomeList}>
+            {outcomes.map((o, i) => (
+              <li key={o.key} className={styles.outcome} style={{ '--i': i } as CSSProperties}>
+                <span className={styles.outcomeK}>{o.k}</span>
+                {o.v && <span className={styles.outcomeV}>{o.v}</span>}
+                {o.chips && (
+                  <span className={styles.outcomeChips}>
+                    {o.chips.map((c) => (
+                      <span key={c} className={styles.outcomeChip}>{c}</span>
+                    ))}
+                  </span>
+                )}
+                {o.sub && <span className={styles.outcomeSub}>{o.sub}</span>}
+              </li>
+            ))}
+          </ul>
+        </aside>
+      </div>
+    </div>
   )
 }
 
@@ -841,6 +1154,8 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
   const [audienceTab, setAudienceTab] = useState<'personal' | 'addons' | 'teams'>('personal')
   // Selected billing cycle (1m / 3m / 6m / 12m).
   const [billingInterval, setBillingInterval] = useState<BillingInterval>('monthly')
+  // Pill selector for the plan stage. Null = the default (Free, else first plan).
+  const [selectedPlanCode, setSelectedPlanCode] = useState<string | null>(null)
 
   useEffect(() => {
     if (!token) {
@@ -1096,9 +1411,14 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
     return available.includes(billingInterval) ? billingInterval : available[0]
   }, [privatePlans, billingInterval])
 
-  const activeCardCount =
-    effectiveTab === 'teams' ? teamTiers.length : effectiveTab === 'addons' ? addonPlans.length : gridPlans.length
-  const activeCols = Math.min(Math.max(activeCardCount, 1), effectiveTab === 'personal' ? 5 : 3)
+  const stagePlans =
+    effectiveTab === 'teams' ? teamTiers : effectiveTab === 'addons' ? addonPlans : gridPlans
+  const stageFeaturedCode =
+    effectiveTab === 'teams'
+      ? teamFeaturedCode
+      : effectiveTab === 'addons'
+        ? (addonPlans.find((p) => p.isFeatured)?.code ?? null)
+        : featuredCode
   const showRail =
     addonPlans.length > 0 || teamTiers.length > 0 || enabledIntervalsForPlans(activeTabPlans).length > 1
 
@@ -1249,60 +1569,31 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
               </div>
             )}
             <div className={styles.interval}>
-              <BillingIntervalSwitcher
+              <PlansIntervalToggle
                 plans={activeTabPlans}
                 value={activeTabInterval}
                 onChange={setBillingInterval}
-                variant="public"
                 km={km}
               />
             </div>
           </div>
         )}
 
-        <div
-          className={styles.cards}
-          style={{ '--cols': activeCols } as CSSProperties}
-        >
-          {effectiveTab === 'personal' &&
-            gridPlans.map((plan) => (
-              <PricingCard
-                key={plan.code}
-                plan={plan}
-                billingInterval={activeTabInterval}
-                featured={plan.code === featuredCode}
-                onCheckout={openCheckout}
-                activePlanCodes={activePlanCodes}
-                token={token}
-                previous={previousTier(plan, plans)}
-              />
-            ))}
-          {effectiveTab === 'addons' &&
-            addonPlans.map((plan) => (
-              <PricingCard
-                key={plan.code}
-                plan={plan}
-                billingInterval={activeTabInterval}
-                featured={plan.isFeatured}
-                onCheckout={openCheckout}
-                activePlanCodes={activePlanCodes}
-                token={token}
-                previous={null}
-              />
-            ))}
-          {effectiveTab === 'teams' &&
-            teamTiers.map((plan) => (
-              <PricingCard
-                key={plan.code}
-                plan={plan}
-                billingInterval={activeTabInterval}
-                featured={plan.code === teamFeaturedCode}
-                token={token}
-                team={myTeam}
-                previous={previousTier(plan, plans)}
-              />
-            ))}
-        </div>
+        <PlanStage
+          key={effectiveTab}
+          plans={stagePlans}
+          billingInterval={activeTabInterval}
+          featuredCode={stageFeaturedCode}
+          onCheckout={effectiveTab === 'teams' ? undefined : openCheckout}
+          activePlanCodes={activePlanCodes}
+          token={token}
+          team={effectiveTab === 'teams' ? myTeam : null}
+          previousOf={(p) => (effectiveTab === 'addons' ? null : previousTier(p, plans))}
+          planModels={planModels}
+          km={km}
+          selectedCode={selectedPlanCode}
+          onSelect={setSelectedPlanCode}
+        />
 
         {/* On the Personal tab, also surface published Add-on plans right below
             Base plans so visitors can immediately buy an Add-on standalone OR
@@ -1394,11 +1685,10 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
             <h2 id="custom-plans-heading" className="d-lg">{km ? 'កញ្ចប់តម្លៃផ្ទាល់ខ្លួនសម្រាប់គណនីរបស់អ្នក។' : 'Custom plans for your account.'}</h2>
           </div>
           <div className={styles.customSwitcher}>
-            <BillingIntervalSwitcher
+            <PlansIntervalToggle
               plans={privatePlans}
               value={privateTabInterval}
               onChange={setBillingInterval}
-              variant="public"
               km={km}
             />
           </div>

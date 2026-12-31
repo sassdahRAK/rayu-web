@@ -1,0 +1,410 @@
+/*
+ * Public 404 panel — a calm Blue Aurora stage shared by the root not-found
+ * shell and the (main) route group's notFound() boundary.
+ *
+ * The AuroraField canvas paints the backdrop; the copy column and the
+ * destination list sit on the same navy stage (the --ba-* palette from
+ * app/blue-aurora.css, like the home hero). Selectors are scoped through
+ * `.panel` so they out-rank the shared `.rs` element rules in site.css.
+ *
+ * Motion: the headline and actions enter once (700ms, 80ms stagger), the
+ * AuroraField bands drift on 19–33s cycles and stars twinkle on 7–16s cycles
+ * (paused off-screen / hidden, off under prefers-reduced-motion). Pointer
+ * motion only moves the spotlight/CTA highlight CSS vars and is skipped under
+ * reduced motion, leaving the centred static highlight.
+ */
+
+.panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  min-height: clamp(520px, calc(100svh - var(--ba-header-h)), 820px);
+  background: var(--ba-bg);
+  color: var(--ba-white);
+}
+
+.panel ::selection {
+  background: var(--ba-accent);
+  color: var(--ba-bg);
+}
+
+.panel .inner {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(280px, 0.75fr);
+  align-items: center;
+  gap: clamp(32px, 5vw, 72px);
+  padding: clamp(56px, 8vw, 96px) max(var(--ba-gutter), calc((100% - var(--ba-max)) / 2));
+}
+
+.panel .copy {
+  min-width: 0;
+}
+
+/* ── Headline block ─────────────────────────────────────── */
+
+.panel .code {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 500 12px/1 var(--ba-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ba-accent);
+}
+
+.panel .code::before {
+  content: '';
+  width: 24px;
+  height: 1px;
+  background: var(--ba-accent);
+}
+
+.panel .code:lang(km) {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.panel .title {
+  margin: 18px 0 0;
+  max-width: 16ch;
+  font-family: var(--rayu-heading);
+  font-synthesis: none;
+  font-weight: 400;
+  font-size: var(--ba-text-title);
+  line-height: var(--ba-leading-hero);
+  letter-spacing: -0.02em;
+  color: var(--ba-white);
+  text-wrap: balance;
+}
+
+.panel .title:lang(km) {
+  max-width: 22ch;
+  font-family: var(--rayu-heading);
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+
+.panel .brandWord {
+  color: var(--ba-accent);
+}
+
+.panel .lead {
+  margin: 16px 0 0;
+  max-width: 52ch;
+  color: var(--ba-body);
+  font-family: var(--rayu-body);
+  font-size: var(--ba-text-lead);
+  line-height: var(--ba-leading-lead);
+  text-wrap: pretty;
+}
+
+/* ── Actions — primary CTA with cursor-following highlight ── */
+
+.panel .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: clamp(24px, 2.6vw, 32px);
+}
+
+.panel .cta {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: var(--ba-control-h);
+  padding: 0 24px;
+  border: 1px solid var(--ba-accent);
+  border-radius: var(--ba-radius);
+  background: var(--ba-accent);
+  color: var(--ba-on-accent);
+  font-family: var(--rayu-body);
+  font-size: var(--ba-text-button);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-decoration: none;
+  box-shadow: 0 16px 36px -22px color-mix(in srgb, var(--ba-primary) 90%, transparent);
+  transition:
+    background-color var(--ba-dur-micro) var(--ba-ease),
+    border-color var(--ba-dur-micro) var(--ba-ease),
+    color var(--ba-dur-micro) var(--ba-ease),
+    box-shadow var(--ba-dur-ui) var(--ba-ease),
+    transform var(--ba-dur-micro) var(--ba-ease);
+}
+
+.panel .cta > * {
+  position: relative;
+  z-index: 1;
+}
+
+.panel .cta svg {
+  flex: none;
+  transition: transform var(--ba-dur-micro) var(--ba-ease);
+}
+
+.panel .cta:hover svg {
+  transform: translateX(-3px);
+}
+
+.panel .cta::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(
+    120px circle at var(--cta-x, 50%) var(--cta-y, 50%),
+    color-mix(in srgb, var(--ba-on-accent) 34%, transparent) 0%,
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity var(--ba-dur-ui) var(--ba-ease);
+  pointer-events: none;
+}
+
+.panel .cta:hover,
+.panel .cta:focus-visible {
+  background: var(--ba-primary);
+  border-color: var(--ba-primary);
+  color: var(--ba-on-accent);
+}
+
+.panel .cta:hover::before,
+.panel .cta:focus-visible::before {
+  opacity: 1;
+}
+
+.panel .cta:active {
+  transform: scale(0.98);
+  background: color-mix(in srgb, var(--ba-primary) 84%, var(--ba-bg));
+  border-color: color-mix(in srgb, var(--ba-primary) 84%, var(--ba-bg));
+  color: var(--ba-on-accent);
+}
+
+.panel .cta:focus-visible {
+  outline: 2px solid var(--ba-focus-inverse);
+  outline-offset: 2px;
+}
+
+/* ── Destinations — one solid surface, rows with spotlight hover ── */
+
+.panel .dest {
+  min-width: 0;
+  align-self: center;
+}
+
+.panel .destTitle {
+  margin: 0 0 12px;
+  font: 500 12px/1.3 var(--ba-font-mono);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ba-muted);
+}
+
+.panel .destTitle:lang(km) {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.panel .destList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius-lg);
+  background: var(--ba-raised);
+  overflow: hidden;
+}
+
+.panel .destList li + li {
+  border-top: 1px solid var(--ba-line);
+}
+
+.panel .destLink {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 8px 14px;
+  color: var(--ba-body);
+  font-family: var(--rayu-body);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: 0;
+  text-decoration: none;
+  transition:
+    color var(--ba-dur-micro) var(--ba-ease),
+    background-color var(--ba-dur-micro) var(--ba-ease);
+}
+
+.panel .destLink > * {
+  position: relative;
+  z-index: 1;
+}
+
+.panel .destLink::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(
+    140px circle at var(--spot-x, 50%) var(--spot-y, 50%),
+    color-mix(in srgb, var(--ba-accent) 26%, transparent) 0%,
+    transparent 72%
+  );
+  opacity: 0;
+  transition: opacity var(--ba-dur-ui) var(--ba-ease);
+  pointer-events: none;
+}
+
+.panel .destLink:hover,
+.panel .destLink:focus-visible {
+  color: var(--ba-white);
+  background: var(--ba-surface);
+}
+
+.panel .destLink:hover::before,
+.panel .destLink:focus-visible::before {
+  opacity: 1;
+}
+
+.panel .destLink:active {
+  background: color-mix(in srgb, var(--ba-surface) 82%, var(--ba-accent) 10%);
+}
+
+.panel .destLink:focus-visible {
+  outline: 2px solid var(--ba-focus-inverse);
+  outline-offset: -2px;
+}
+
+.panel .destIcon {
+  flex: none;
+  color: var(--ba-muted);
+  transition: color var(--ba-dur-micro) var(--ba-ease);
+}
+
+.panel .destArrow {
+  flex: none;
+  color: var(--ba-muted);
+  transition:
+    color var(--ba-dur-micro) var(--ba-ease),
+    transform var(--ba-dur-micro) var(--ba-ease);
+}
+
+.panel .destLink:hover .destIcon,
+.panel .destLink:focus-visible .destIcon,
+.panel .destLink:hover .destArrow,
+.panel .destLink:focus-visible .destArrow {
+  color: var(--ba-accent);
+}
+
+.panel .destLink:hover .destArrow,
+.panel .destLink:focus-visible .destArrow {
+  transform: translateX(3px);
+}
+
+.panel .destLabel {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ── One-shot entrance ─────────────────────────────────── */
+
+@media (prefers-reduced-motion: no-preference) {
+  .panel .code,
+  .panel .title,
+  .panel .lead,
+  .panel .actions,
+  .panel .dest {
+    animation: nfRise var(--ba-dur-reveal) var(--ba-ease) both;
+  }
+  .panel .code {
+    animation-delay: 0ms;
+  }
+  .panel .title {
+    animation-delay: 60ms;
+  }
+  .panel .lead {
+    animation-delay: 140ms;
+  }
+  .panel .actions {
+    animation-delay: 200ms;
+  }
+  .panel .dest {
+    animation-delay: 260ms;
+  }
+}
+
+@keyframes nfRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── Responsive ────────────────────────────────────────── */
+
+@media (max-width: 860px) {
+  .panel .inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+  }
+  .panel .dest {
+    width: 100%;
+    max-width: 520px;
+  }
+}
+
+@media (max-width: 480px) {
+  .panel .title {
+    max-width: none;
+  }
+  .panel .cta {
+    width: 100%;
+  }
+}
+
+@media print {
+  .panel {
+    min-height: 0;
+    background: #fff;
+    color: #000;
+  }
+  .panel .inner {
+    display: block;
+    padding: 0;
+  }
+  .panel .dest {
+    display: none;
+  }
+  .panel .title,
+  .panel .lead,
+  .panel .code {
+    color: #000;
+  }
+}

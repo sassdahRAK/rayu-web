@@ -8,8 +8,8 @@ import s from './product.module.css'
 /**
  * Clipboard control shared by every product command bar.
  *
- * Writes the text, swaps its label to "Copied" for 2.2 seconds and announces
- * the result in a polite status region. When the clipboard is denied it selects
+ * Writes the text, swaps its label to "Copied" for 1.5 seconds and announces
+ * the result in a polite live region. When the clipboard is denied it selects
  * the matching command text and explains how to copy it by hand.
  */
 export function CopyButton({
@@ -73,12 +73,12 @@ export function CopyButton({
     setNotice('')
     setCopied(true)
     if (timer.current) clearTimeout(timer.current)
-    timer.current = setTimeout(() => setCopied(false), 2200)
+    timer.current = setTimeout(() => setCopied(false), 1500)
   }, [text, targetId, km])
 
   return (
     <span className={s.copyWrap}>
-      <button type="button" className={s.copyBtn} onClick={copy}>
+      <button type="button" className={s.copyBtn} onClick={copy} data-copied={copied ? 'true' : undefined}>
         {copied ? (
           <Check size={15} strokeWidth={2.2} aria-hidden="true" />
         ) : (
@@ -87,7 +87,7 @@ export function CopyButton({
         <span>{copied ? (km ? 'បានចម្លង' : 'Copied') : km ? 'ចម្លង' : 'Copy'}</span>
         <span className={s.srOnly}>{shownLabel}</span>
       </button>
-      <span className={notice ? s.copyNotice : s.srOnly} role="status">
+      <span className={notice ? s.copyNotice : s.srOnly} role="status" aria-live="polite">
         {copied
           ? km
             ? `${shownLabel} ត្រូវបានចម្លង។`

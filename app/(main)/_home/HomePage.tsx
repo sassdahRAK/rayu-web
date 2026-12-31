@@ -11,17 +11,17 @@
  * illustrative, and testimonials render only when the API returns real ones.
  */
 import BlueHero from './BlueHero'
-import HomeOrchestration from './HomeOrchestration'
-import HomeDemo from './HomeDemo'
+import HomeReveal from './HomeReveal'
+import ModelTiltCards from './ModelTiltCards'
+import RequestTransform from './RequestTransform'
+import SurfaceDeck from './SurfaceDeck'
 import HomeFaq from './HomeFaq'
 import {
   ClosingSection,
   EventsSection,
-  FeaturesSection,
-  ModelsSection,
   PlansSection,
-  SurfacesSection,
   TestimonialsSection,
+  ToolkitSection,
 } from './HomeSections'
 import type { HomeData } from './data'
 import './blue-home.css'
@@ -37,12 +37,12 @@ export default function HomePage({ data }: { data: HomeData }) {
   return (
     <div className="bh-page">
       <BlueHero />
-      <div className={s.aurora}>
-        <ModelsSection models={models} usingDefaults={usingDefaults} />
-        <HomeOrchestration />
-        <HomeDemo models={models} />
-        <FeaturesSection />
-        <SurfacesSection />
+      <div className={s.aurora} id="home-aurora">
+        <HomeReveal rootId="home-aurora" />
+        <ModelTiltCards models={models} usingDefaults={usingDefaults} />
+        <RequestTransform />
+        <SurfaceDeck />
+        <ToolkitSection />
         <PlansSection plans={plans} usingDefaults={usingDefaults} />
         <EventsSection />
         <TestimonialsSection testimonials={testimonials} />

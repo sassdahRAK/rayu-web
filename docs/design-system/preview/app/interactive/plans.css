@@ -1,0 +1,1101 @@
+/* RayuCode Interactive — Plans module (view: plans).
+   Scoped entirely under .di-plans. Consumes the .di-root contract tokens
+   (--di-*) and falls back to the dark Blue Aurora palette when a token is
+   absent. Owned alongside Plans.jsx only. */
+
+.di-plans {
+  --pl-panel: var(--di-panel, #08112a);
+  --pl-raised: var(--di-raised, #0b1433);
+  --pl-ink: var(--di-ink, #ffffff);
+  --pl-body: var(--di-body, #b9cff0);
+  --pl-muted: var(--di-muted, #8fa8d8);
+  --pl-line: var(--di-line, #1b315a);
+  --pl-line-strong: var(--di-line-strong, #4e6b9c);
+  --pl-accent: var(--di-accent, #3b8bff);
+  --pl-action: var(--di-action, #005bd4);
+  --pl-focus: var(--di-focus, #3b8bff);
+  --pl-ease: var(--di-ease, cubic-bezier(0.2, 0.7, 0.2, 1));
+  --pl-hover: var(--di-hover, rgba(185, 207, 240, 0.08));
+  --pl-pick-bg: var(--di-pick-bg, rgba(59, 139, 255, 0.2));
+  --pl-pick-line: var(--di-pick-line, rgba(59, 139, 255, 0.5));
+  --pl-filament: var(--di-filament-mid, #a9caff);
+  --pl-glow: var(--di-filament-glow, rgba(59, 139, 255, 0.55));
+  --pl-soft: color-mix(in srgb, var(--pl-accent) 13%, transparent);
+  --pl-accent-line: color-mix(in srgb, var(--pl-accent) 44%, transparent);
+
+  position: relative;
+  display: block;
+  min-width: 0;
+  color: var(--pl-body);
+  font-family: var(--rayu-body, "Kantumruy Pro", ui-sans-serif, system-ui,
+      -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  font-size: 16px;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+}
+
+/* --------------------------------------------------------------- heading -- */
+
+.di-plans-headtop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.di-plans-datanote {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 30px;
+  max-width: 100%;
+  padding: 4px 12px 4px 10px;
+  border: 1px solid var(--pl-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pl-panel) 72%, transparent);
+  color: var(--pl-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.di-plans-datanote svg {
+  flex: none;
+  color: var(--pl-accent);
+}
+
+.di-plans:lang(km) .di-plans-datanote {
+  padding-block: 5px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.di-plans h1.di-plans-title {
+  margin-top: 16px;
+}
+
+.di-plans p.di-plans-lead {
+  margin-top: 14px;
+}
+
+/* -------------------------------------------------------------- controls -- */
+
+.di-plans-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px 24px;
+  margin-top: clamp(26px, 4vw, 38px);
+}
+
+.di-plans-ctl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.di-plans-ctl--plans {
+  flex: 1 1 420px;
+}
+
+.di-plans-ctl--term {
+  flex: 0 1 auto;
+}
+
+.di-plans-ctl-label {
+  margin: 0;
+  padding: 0;
+  color: var(--pl-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+}
+
+.di-plans:lang(km) .di-plans-ctl-label {
+  font-size: 13.5px;
+  line-height: 1.55;
+  letter-spacing: normal;
+}
+
+.di-plans-pills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--pl-line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--pl-panel) 82%, transparent);
+}
+
+.di-plans-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  min-height: 54px;
+  padding: 7px 11px 8px;
+  border-radius: 12px;
+  color: var(--pl-muted);
+  text-align: left;
+  transition: background-color 0.18s var(--pl-ease), color 0.18s var(--pl-ease),
+    box-shadow 0.18s var(--pl-ease);
+}
+
+.di-plans-pill:hover:not([aria-pressed="true"]) {
+  background: var(--pl-hover);
+  color: var(--pl-ink);
+}
+
+.di-plans-pill[aria-pressed="true"] {
+  background: var(--pl-pick-bg);
+  color: var(--pl-ink);
+  box-shadow: inset 0 0 0 1px var(--pl-pick-line);
+}
+
+.di-plans-pill:focus-visible {
+  outline: 3px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+.di-plans-pill-name {
+  color: inherit;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.di-plans-pill-price {
+  color: var(--pl-muted);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.di-plans-pill[aria-pressed="true"] .di-plans-pill-price {
+  color: var(--pl-body);
+}
+
+/* Billing term */
+
+.di-plans-term {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.di-plans-term .di-plans-ctl-label {
+  display: block;
+  margin: 0 0 8px;
+}
+
+.di-plans-terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.di-plans-term-opt {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 13px;
+  border: 1px solid var(--pl-line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pl-panel) 70%, transparent);
+  color: var(--pl-body);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.18s var(--pl-ease), border-color 0.18s var(--pl-ease),
+    color 0.18s var(--pl-ease);
+}
+
+.di-plans-term-opt:hover {
+  border-color: var(--pl-line-strong);
+  color: var(--pl-ink);
+}
+
+.di-plans-term-opt:has(.di-plans-term-input:checked) {
+  background: var(--pl-pick-bg);
+  border-color: var(--pl-pick-line);
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
+.di-plans-term-opt:has(.di-plans-term-input:focus-visible) {
+  outline: 3px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+.di-plans-term-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.di-plans-term-text {
+  position: relative;
+}
+
+.di-plans-term-off {
+  position: relative;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pl-ink) 9%, transparent);
+  color: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.di-plans-term-opt:not(:has(.di-plans-term-input:checked)) .di-plans-term-off {
+  color: var(--pl-body);
+}
+
+.di-plans:lang(km) .di-plans-term-opt {
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.di-plans:lang(km) .di-plans-term-off {
+  font-size: 12.5px;
+}
+
+.di-plans-termfree {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 44px;
+  justify-content: flex-end;
+}
+
+.di-plans-termfree-text {
+  max-width: 34ch;
+  color: var(--pl-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.di-plans:lang(km) .di-plans-termfree-text {
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* ------------------------------------------------------------------ board -- */
+
+.di-plans-board {
+  position: relative;
+  display: grid;
+  grid-template-columns:
+    minmax(0, 0.98fr) clamp(104px, 12vw, 160px)
+    minmax(0, 1.06fr);
+  grid-template-rows: auto repeat(6, auto);
+  row-gap: 10px;
+  margin-top: clamp(22px, 3.2vw, 30px);
+}
+
+/* One continuous refined card behind the plan header and its six lines. */
+.di-plans-cardbg {
+  grid-column: 1;
+  grid-row: 1 / span 7;
+  border: 1px solid var(--pl-line);
+  border-radius: 24px;
+  background-color: var(--pl-panel);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--pl-raised) 92%, transparent),
+    transparent 46%
+  );
+  box-shadow: 0 32px 62px -46px rgba(3, 8, 20, 0.55),
+    inset 0 1px 0 color-mix(in srgb, var(--pl-ink) 8%, transparent);
+  pointer-events: none;
+}
+
+.di-plans-cardhead {
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  padding: 22px 22px 12px;
+}
+
+.di-plans-cardhead-in {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  animation: di-plans-pop 0.32s var(--pl-ease) both;
+}
+
+.di-plans-cardhead-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 14px;
+}
+
+.di-plans-name {
+  color: var(--pl-ink);
+  font-family: var(--rayu-heading, "Rayu Custom Color", "Rayu Khmer",
+      "Kantumruy Pro", ui-sans-serif, system-ui, sans-serif);
+  font-weight: 400;
+  font-synthesis-weight: none;
+  font-size: clamp(1.85rem, 1.45rem + 1.1vw, 2.35rem);
+  line-height: 1.05;
+  letter-spacing: -0.012em;
+}
+
+.di-plans-price {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.di-plans-price-main {
+  color: var(--pl-ink);
+  font-family: var(--rayu-heading, "Rayu Custom Color", "Rayu Khmer",
+      "Kantumruy Pro", ui-sans-serif, system-ui, sans-serif);
+  font-weight: 400;
+  font-synthesis-weight: none;
+  font-size: clamp(1.85rem, 1.45rem + 1.1vw, 2.35rem);
+  line-height: 1.05;
+  letter-spacing: -0.012em;
+  font-variant-numeric: tabular-nums;
+}
+
+.di-plans-price-suffix {
+  color: var(--pl-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.di-plans-pill-price,
+.di-plans-row-main {
+  font-variant-numeric: tabular-nums;
+}
+
+.di-plans-desc {
+  max-width: 40ch;
+  color: var(--pl-body);
+  font-size: 14.5px;
+  line-height: 1.58;
+}
+
+.di-plans:lang(km) .di-plans-desc {
+  line-height: 1.8;
+}
+
+.di-plans-termsline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-height: 26px;
+  color: var(--pl-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.di-plans:lang(km) .di-plans-termsline {
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.di-plans-save {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border: 1px solid var(--pl-accent-line);
+  border-radius: 999px;
+  color: var(--pl-accent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* Plan lines */
+
+.di-plans-rowcell {
+  grid-column: 1;
+  grid-row: var(--pl-row);
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  padding: 0 8px;
+}
+
+.di-plans-rowcell--last {
+  padding-bottom: 10px;
+}
+
+.di-plans-row {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  width: 100%;
+  min-height: 62px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  color: var(--pl-body);
+  text-align: left;
+  transition: background-color 0.18s var(--pl-ease), box-shadow 0.18s var(--pl-ease),
+    color 0.18s var(--pl-ease);
+}
+
+.di-plans-row:hover:not([aria-pressed="true"]) {
+  background: var(--pl-hover);
+}
+
+.di-plans-row[aria-pressed="true"] {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--pl-accent) 15%, transparent),
+    color-mix(in srgb, var(--pl-accent) 4%, transparent) 70%,
+    transparent
+  );
+  box-shadow: inset 3px 0 0 var(--pl-accent),
+    inset 0 0 0 1px var(--pl-accent-line);
+}
+
+.di-plans-row:focus-visible {
+  outline: 3px solid var(--pl-focus);
+  outline-offset: 2px;
+}
+
+.di-plans-row-label {
+  flex: 1 1 38%;
+  min-width: 0;
+  color: var(--pl-body);
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.di-plans-row[aria-pressed="true"] .di-plans-row-label {
+  color: var(--pl-ink);
+  font-weight: 600;
+}
+
+.di-plans-row-val {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+  text-align: right;
+  animation: di-plans-pop 0.3s var(--pl-ease) both;
+}
+
+.di-plans-row-main {
+  color: var(--pl-ink);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+}
+
+.di-plans-row-sub {
+  color: var(--pl-muted);
+  font-size: 12.25px;
+  font-weight: 500;
+  line-height: 1.42;
+  overflow-wrap: break-word;
+}
+
+.di-plans-row[aria-pressed="true"] .di-plans-row-sub {
+  color: var(--pl-body);
+}
+
+.di-plans:lang(km) .di-plans-row-label {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.di-plans:lang(km) .di-plans-row-main {
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.di-plans:lang(km) .di-plans-row-sub {
+  font-size: 13px;
+  line-height: 1.65;
+}
+
+/* Fox den (top of the trail column; divider when stacked) */
+
+.di-plans-den {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: end;
+  justify-self: center;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(76px, 7.2vw, 92px);
+  min-width: 0;
+  padding-bottom: 2px;
+}
+
+.di-plans-den-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.di-plans-stop-a {
+  stop-color: var(--pl-filament);
+}
+
+.di-plans-stop-b {
+  stop-color: var(--pl-accent);
+}
+
+.di-plans-stop-c {
+  stop-color: var(--pl-action);
+}
+
+.di-plans-den-halo {
+  fill: color-mix(in srgb, var(--pl-accent) 13%, transparent);
+}
+
+.di-plans-den-inner {
+  fill: color-mix(in srgb, var(--pl-panel) 46%, transparent);
+}
+
+.di-plans-den-face {
+  fill: var(--pl-panel);
+}
+
+.di-plans-den-stem {
+  fill: none;
+  stroke: var(--pl-accent);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
+/* Right column heading */
+
+.di-plans-rhead {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: end;
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  padding: 8px 4px 6px 20px;
+}
+
+.di-plans-rhead-title {
+  color: var(--pl-ink);
+  font-family: var(--rayu-heading, "Rayu Custom Color", "Rayu Khmer",
+      "Kantumruy Pro", ui-sans-serif, system-ui, sans-serif);
+  font-weight: 400;
+  font-synthesis-weight: none;
+  font-size: clamp(1.3rem, 1.15rem + 0.5vw, 1.55rem);
+  line-height: 1.18;
+  letter-spacing: -0.01em;
+}
+
+.di-plans:lang(km) .di-plans-rhead-title {
+  font-size: 1.3rem;
+  line-height: 1.5;
+  letter-spacing: normal;
+}
+
+.di-plans-rhead-sub {
+  max-width: 46ch;
+  margin-top: 6px;
+  color: var(--pl-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.di-plans:lang(km) .di-plans-rhead-sub {
+  max-width: 42ch;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+/* Outcomes */
+
+.di-plans-outcome {
+  grid-column: 3;
+  grid-row: var(--pl-row);
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  padding: 15px 18px 16px 20px;
+  border: 1px solid var(--pl-line);
+  border-radius: 18px;
+  background-color: var(--pl-panel);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--pl-raised) 48%, transparent),
+    transparent 70%
+  );
+  transition: border-color 0.22s var(--pl-ease), box-shadow 0.22s var(--pl-ease),
+    background-color 0.22s var(--pl-ease);
+}
+
+.di-plans-outcome[data-on="true"] {
+  border-color: var(--pl-accent-line);
+  background-color: color-mix(in srgb, var(--pl-panel) 80%, var(--pl-raised));
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--pl-accent) 9%, transparent),
+    transparent 62%
+  );
+  box-shadow: 0 0 0 1px var(--pl-accent-line),
+    0 28px 48px -40px color-mix(in srgb, var(--pl-accent) 60%, transparent);
+}
+
+.di-plans-out-k {
+  color: var(--pl-accent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+}
+
+.di-plans:lang(km) .di-plans-out-k {
+  font-size: 13px;
+  line-height: 1.6;
+  letter-spacing: normal;
+}
+
+.di-plans-out-slot {
+  margin-top: 6px;
+}
+
+.di-plans-out-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  animation: di-plans-pop 0.32s var(--pl-ease) both;
+}
+
+.di-plans-out-title {
+  color: var(--pl-ink);
+  font-family: var(--rayu-heading, "Rayu Custom Color", "Rayu Khmer",
+      "Kantumruy Pro", ui-sans-serif, system-ui, sans-serif);
+  font-weight: 400;
+  font-synthesis-weight: none;
+  font-size: clamp(1.08rem, 1rem + 0.35vw, 1.24rem);
+  line-height: 1.24;
+  letter-spacing: -0.006em;
+  text-wrap: pretty;
+}
+
+.di-plans:lang(km) .di-plans-out-title {
+  font-size: 1.12rem;
+  line-height: 1.6;
+  letter-spacing: normal;
+}
+
+.di-plans-out-text {
+  max-width: 58ch;
+  color: var(--pl-body);
+  font-size: 14px;
+  line-height: 1.62;
+}
+
+.di-plans:lang(km) .di-plans-out-text {
+  font-size: 14.5px;
+  line-height: 1.82;
+}
+
+.di-plans-out-note {
+  max-width: 58ch;
+  color: var(--pl-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.di-plans:lang(km) .di-plans-out-note {
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.di-plans-out-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.di-plans-models {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.di-plans-model {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 3px 9px;
+  border: 1px solid var(--pl-line);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pl-raised) 55%, transparent);
+  color: var(--pl-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.di-plans-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.di-plans-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--pl-body);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.di-plans:lang(km) .di-plans-check {
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.di-plans-check-ic {
+  flex: none;
+  margin-top: 3px;
+  color: var(--pl-accent);
+}
+
+.di-plans-check.is-off {
+  color: var(--pl-muted);
+}
+
+.di-plans-check.is-off .di-plans-check-ic {
+  color: var(--pl-muted);
+  opacity: 0.85;
+}
+
+.di-plans-check-tx {
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------- fox trail -- */
+
+.di-plans-map {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.di-plans-spine {
+  fill: none;
+  stroke: var(--pl-line-strong);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+.di-plans-track {
+  fill: none;
+  stroke: var(--pl-line-strong);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.48;
+}
+
+.di-plans-spine-live {
+  fill: none;
+  stroke: var(--pl-accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0.92;
+  animation: di-plans-draw 0.5s var(--pl-ease) both;
+}
+
+.di-plans-track-glow {
+  fill: none;
+  stroke: var(--pl-accent);
+  stroke-width: 6;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+
+.di-plans-track-live {
+  fill: none;
+  stroke: var(--pl-accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: di-plans-draw 0.72s var(--pl-ease) both;
+}
+
+.di-plans-node-dot,
+.di-plans-node-junction {
+  fill: var(--pl-panel);
+  stroke: var(--pl-line-strong);
+  stroke-width: 1.5;
+  transition: fill 0.2s var(--pl-ease), stroke 0.2s var(--pl-ease);
+}
+
+.di-plans-node.is-on .di-plans-node-dot,
+.di-plans-node.is-on .di-plans-node-junction {
+  fill: var(--pl-accent);
+  stroke: var(--pl-accent);
+}
+
+.di-plans-node.is-on .di-plans-node-junction {
+  filter: drop-shadow(0 0 8px var(--pl-glow));
+}
+
+.di-plans-runner {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.di-plans-runner[data-placed="true"] {
+  opacity: 1;
+}
+
+.di-plans-runner-halo {
+  fill: color-mix(in srgb, var(--pl-accent) 22%, transparent);
+}
+
+.di-plans-runner-body {
+  fill: var(--pl-action);
+  stroke: var(--pl-accent);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 2px 10px color-mix(in srgb, var(--pl-accent) 55%, transparent));
+}
+
+.di-plans-runner-fox {
+  fill: #ffffff;
+}
+
+/* ------------------------------------------------------------ provenance -- */
+
+.di-plans-provenance {
+  max-width: 92ch;
+  margin-top: 22px;
+  padding-top: 14px;
+  border-top: 1px solid var(--pl-line);
+  color: var(--pl-muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.di-plans:lang(km) .di-plans-provenance {
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+/* -------------------------------------------------------------- keyframes -- */
+
+@keyframes di-plans-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes di-plans-pop {
+  from {
+    opacity: 0.45;
+    transform: translateY(5px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------- responsive -- */
+
+/* Stacked layout: card first, then the fox divider, then every outcome. */
+@media (max-width: 900px) {
+  .di-plans-board {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+  }
+
+  .di-plans-cardbg {
+    grid-column: 1;
+    grid-row: 1 / span 7;
+  }
+
+  .di-plans-cardhead {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .di-plans-rowcell {
+    grid-column: 1;
+    grid-row: var(--pl-row);
+  }
+
+  .di-plans-den {
+    grid-column: 1;
+    grid-row: 8;
+    align-self: center;
+    justify-self: stretch;
+    width: auto;
+    gap: 14px;
+    padding: 14px 0 8px;
+  }
+
+  .di-plans-den::before,
+  .di-plans-den::after {
+    content: "";
+    flex: 1 1 0;
+    min-width: 12px;
+    height: 1px;
+    opacity: 0.75;
+  }
+
+  .di-plans-den::before {
+    background: linear-gradient(90deg, transparent, var(--pl-line-strong));
+  }
+
+  .di-plans-den::after {
+    background: linear-gradient(90deg, var(--pl-line-strong), transparent);
+  }
+
+  .di-plans-den-svg {
+    width: 64px;
+  }
+
+  .di-plans-rhead {
+    grid-column: 1;
+    grid-row: 9;
+    align-self: start;
+    padding: 10px 4px 4px;
+  }
+
+  .di-plans-outcome {
+    grid-column: 1;
+    grid-row: calc(var(--pl-row) + 8);
+  }
+}
+
+@media (max-width: 640px) {
+  .di-plans-ctl--plans,
+  .di-plans-ctl--term {
+    flex: 1 1 100%;
+  }
+
+  .di-plans-terms {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .di-plans-term-opt {
+    padding-inline: 8px;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .di-plans-cardhead {
+    padding: 18px 18px 10px;
+  }
+
+  .di-plans-rowcell {
+    padding-inline: 6px;
+  }
+
+  .di-plans-rhead {
+    padding-left: 2px;
+  }
+
+  .di-plans-outcome {
+    padding: 14px 15px 15px 16px;
+  }
+}
+
+@media (max-width: 460px) {
+  .di-plans-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 11px 12px;
+  }
+
+  .di-plans-row-val {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .di-plans-model {
+    white-space: normal;
+  }
+}
+
+/* ---------------------------------------------------------- reduced motion -- */
+
+@media (prefers-reduced-motion: reduce) {
+  .di-plans-cardhead-in,
+  .di-plans-row-val,
+  .di-plans-out-inner,
+  .di-plans-track-live,
+  .di-plans-spine-live,
+  .di-plans-runner {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .di-plans-track-live,
+  .di-plans-spine-live {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+  }
+}

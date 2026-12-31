@@ -2,7 +2,9 @@ import type { ReactNode } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import { pageMetadata } from '@/lib/pageMetadata'
 import { LINKS } from '@/lib/site'
+import AuroraField from '../_home/AuroraField'
 import LocalText from '../components/LocalText'
+import SocialMotion from './SocialMotion'
 import s from './social.module.css'
 
 export const metadata = pageMetadata({
@@ -216,93 +218,106 @@ function RowInner({
 export default function SocialPage() {
   return (
     <main className={s.page}>
-      <div className="c">
-        <header className={s.head}>
-          <h1 className={s.title}>
-            <LocalText
-              en="Pick the room that fits your question."
-              km="ជ្រើសរើសបន្ទប់ដែលត្រូវនឹងសំណួររបស់អ្នក។"
-            />
-          </h1>
-          <p className={s.lead}>
-            <LocalText
-              en="Rayu release alerts, community help, demos and founder notes each live in one place. Follow the rooms you need."
-              km="ការជូនដំណឹងអំពីការចេញផ្សាយរបស់ Rayu ជំនួយសហគមន៍ ការបង្ហាញ និងកំណត់ចំណាំស្ថាបនិក ស្ថិតនៅកន្លែងតែមួយ។ តាមដានបន្ទប់ដែលអ្នកត្រូវការ។"
-            />
-          </p>
-        </header>
-
-        <div className={s.groups}>
-          {GROUPS.map((group) => (
-            <section key={group.id} className={s.group} aria-labelledby={`social-${group.id}`}>
-              <h2 id={`social-${group.id}`} className={s.groupTitle}>
-                <LocalText en={group.title} km={group.titleKm} />
-              </h2>
-              <ul className={s.rows}>
-                {group.rows.map((social) =>
-                  social.url ? (
-                    <li key={social.name}>
-                      <a
-                        href={social.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`${s.row}${social.primary ? ` ${s.rowPrimary}` : ''}`}
-                      >
-                        <RowInner
-                          social={social}
-                          primaryLabel="Join the community group"
-                          primaryLabelKm="ចូលរួមក្រុមសហគមន៍"
-                        />
-                      </a>
-                    </li>
-                  ) : (
-                    <li key={social.name}>
-                      <div className={`${s.row} ${s.rowRetired}`}>
-                        <RowInner social={social} />
-                      </div>
-                    </li>
-                  ),
-                )}
-              </ul>
-            </section>
-          ))}
+      <section className={s.hero} aria-labelledby="social-title">
+        <AuroraField variant="section" intensity={0.4} />
+        <div className={`c ${s.heroInner}`}>
+          <header className={s.head}>
+            <h1 id="social-title" className={s.title}>
+              <LocalText
+                en="Pick the room that fits your question."
+                km="ជ្រើសរើសបន្ទប់ដែលត្រូវនឹងសំណួររបស់អ្នក។"
+              />
+            </h1>
+            <p className={s.lead}>
+              <LocalText
+                en="Rayu release alerts, community help, demos and founder notes each live in one place. Follow the rooms you need."
+                km="ការជូនដំណឹងអំពីការចេញផ្សាយរបស់ Rayu ជំនួយសហគមន៍ ការបង្ហាញ និងកំណត់ចំណាំស្ថាបនិក ស្ថិតនៅកន្លែងតែមួយ។ តាមដានបន្ទប់ដែលអ្នកត្រូវការ។"
+              />
+            </p>
+          </header>
         </div>
+      </section>
 
-        <aside className={s.note} aria-labelledby="social-contribute">
-          <p className={s.noteKicker}>
-            <LocalText en="Contribute" km="ចូលរួមចំណែក" />
-          </p>
-          <h2 id="social-contribute" className={s.noteTitle}>
-            <LocalText
-              en="Found a bug, or want to contribute?"
-              km="រកឃើញកំហុស ឬចង់ចូលរួមចំណែក?"
-            />
-          </h2>
-          <p className={s.noteBody}>
-            <LocalText
-              en={
-                <>
-                  The terminal program and its engine live in the open.{' '}
-                  <a href={LINKS.engineSource} target="_blank" rel="noopener noreferrer">
-                    Visit the GitHub repository
-                    <span className="sr-only"> (opens in a new tab)</span>
-                  </a>{' '}
-                  to open an issue or send a pull request.
-                </>
-              }
-              km={
-                <>
-                  កម្មវិធី terminal និងម៉ាស៊ីនរបស់វានៅបើកចំហ។{' '}
-                  <a href={LINKS.engineSource} target="_blank" rel="noopener noreferrer">
-                    ចូលមើលឃ្លាំង GitHub
-                    <span className="sr-only"> (បើកក្នុងផ្ទាំងថ្មី)</span>
-                  </a>{' '}
-                  ដើម្បីបើកបញ្ហា ឬផ្ញើ pull request។
-                </>
-              }
-            />
-          </p>
-        </aside>
+      <div className={`c ${s.body}`}>
+        <SocialMotion className={s.motion}>
+          <div className={s.groups}>
+            {GROUPS.map((group) => (
+              <section
+                key={group.id}
+                className={s.group}
+                aria-labelledby={`social-${group.id}`}
+                data-soc-reveal=""
+              >
+                <h2 id={`social-${group.id}`} className={s.groupTitle}>
+                  <LocalText en={group.title} km={group.titleKm} />
+                </h2>
+                <ul className={s.rows}>
+                  {group.rows.map((social) =>
+                    social.url ? (
+                      <li key={social.name}>
+                        <a
+                          href={social.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`${s.row}${social.primary ? ` ${s.rowPrimary}` : ''}`}
+                          data-soc-spot=""
+                        >
+                          <RowInner
+                            social={social}
+                            primaryLabel="Join the community group"
+                            primaryLabelKm="ចូលរួមក្រុមសហគមន៍"
+                          />
+                        </a>
+                      </li>
+                    ) : (
+                      <li key={social.name}>
+                        <div className={`${s.row} ${s.rowRetired}`}>
+                          <RowInner social={social} />
+                        </div>
+                      </li>
+                    ),
+                  )}
+                </ul>
+              </section>
+            ))}
+          </div>
+
+          <aside className={s.note} aria-labelledby="social-contribute" data-soc-reveal="">
+            <p className={s.noteKicker}>
+              <LocalText en="Contribute" km="ចូលរួមចំណែក" />
+            </p>
+            <h2 id="social-contribute" className={s.noteTitle}>
+              <LocalText
+                en="Found a bug, or want to contribute?"
+                km="រកឃើញកំហុស ឬចង់ចូលរួមចំណែក?"
+              />
+            </h2>
+            <p className={s.noteBody}>
+              <LocalText
+                en={
+                  <>
+                    The terminal program and its engine live in the open.{' '}
+                    <a href={LINKS.engineSource} target="_blank" rel="noopener noreferrer">
+                      Visit the GitHub repository
+                      <span className="sr-only"> (opens in a new tab)</span>
+                    </a>{' '}
+                    to open an issue or send a pull request.
+                  </>
+                }
+                km={
+                  <>
+                    កម្មវិធី terminal និងម៉ាស៊ីនរបស់វានៅបើកចំហ។{' '}
+                    <a href={LINKS.engineSource} target="_blank" rel="noopener noreferrer">
+                      ចូលមើលឃ្លាំង GitHub
+                      <span className="sr-only"> (បើកក្នុងផ្ទាំងថ្មី)</span>
+                    </a>{' '}
+                    ដើម្បីបើកបញ្ហា ឬផ្ញើ pull request។
+                  </>
+                }
+              />
+            </p>
+          </aside>
+        </SocialMotion>
       </div>
     </main>
   )

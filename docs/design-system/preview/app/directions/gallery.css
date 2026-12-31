@@ -387,6 +387,24 @@
   color: var(--dr-active-ink);
 }
 
+/* Direction D entry point — a link, not a pressed direction toggle. */
+.dr-dir--link {
+  border-color: var(--dr-active-line);
+  background: var(--dr-active-soft);
+  color: var(--dr-ink);
+}
+
+.dr-dir--link .dr-dir__key {
+  background: var(--dr-active);
+  color: var(--dr-active-ink);
+}
+
+.dr-dir.dr-dir--link:hover {
+  border-color: var(--dr-active-line);
+  background: var(--dr-active-soft);
+  color: var(--dr-ink);
+}
+
 /* ------------------------------------------------------------- workspace -- */
 
 .dr-main {
@@ -638,7 +656,7 @@
 
   .dr-dirs {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 6px;
   }
 

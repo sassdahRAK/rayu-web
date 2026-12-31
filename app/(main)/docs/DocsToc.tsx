@@ -13,7 +13,7 @@ const BEND = 12
 /** Space under the sticky search bar; a section above this line has scrolled away. */
 const TOP_OFFSET = 88
 
-interface Seg { top: number; bottom: number; x: number }
+interface Seg { top: number; bottom: number; x: number; mid: number }
 
 /** One continuous rail through every item, bending where the depth changes. */
 function railPath(segs: Seg[]): string {
@@ -51,11 +51,19 @@ export default function DocsToc({ items }: { items: Heading[] }) {
   const measure = useCallback(() => {
     const links = list.current?.querySelectorAll<HTMLAnchorElement>('a[data-toc]')
     if (!links) return
-    setSegs([...links].map((a, i) => ({
-      top: a.offsetTop,
-      bottom: a.offsetTop + a.offsetHeight,
-      x: X[items[i].depth] ?? X[2],
-    })))
+    setSegs([...links].map((a, i) => {
+      // First-line centre: where the marker bead sits, so a wrapped heading
+      // keeps its bead on the line that starts it.
+      const cs = getComputedStyle(a)
+      const line = parseFloat(cs.lineHeight) || a.offsetHeight
+      const pad = parseFloat(cs.paddingTop) || 0
+      return {
+        top: a.offsetTop,
+        bottom: a.offsetTop + a.offsetHeight,
+        x: X[items[i].depth] ?? X[2],
+        mid: a.offsetTop + pad + line / 2,
+      }
+    }))
   }, [items])
 
   useLayoutEffect(() => {
@@ -136,6 +144,8 @@ export default function DocsToc({ items }: { items: Heading[] }) {
 
   const height = segs.length ? segs[segs.length - 1].bottom : 0
   const d = railPath(segs)
+  // Bead for the heading that is being read; it slides between rail positions.
+  const head = active.length ? segs[active[0]] : undefined
 
   return (
     <>
@@ -149,6 +159,13 @@ export default function DocsToc({ items }: { items: Heading[] }) {
             <path d={d} className={s.tocTrack} />
             <path ref={thumb} d={d} className={s.tocThumb} />
           </svg>
+        )}
+        {segs.length > 0 && head && (
+          <span
+            className={s.tocMarker}
+            aria-hidden="true"
+            style={{ transform: `translate3d(${head.x}px, ${head.mid.toFixed(2)}px, 0)` }}
+          />
         )}
         {items.map((h, i) => (
           <li key={h.id}>

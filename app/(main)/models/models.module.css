@@ -13,6 +13,10 @@
   --link:var(--primary-text,#3b8bff);
   --ok:#0f7b4f;
   --ok-tint:rgba(15,123,79,.09);
+  /* Card tilt/spotlight roles shared by catalog and personal-view cards. */
+  --card-spot:color-mix(in srgb,var(--ba-accent,var(--link)) 92%,var(--ba-white,var(--ink)) 8%);
+  --card-wash:color-mix(in srgb,var(--ba-accent,var(--link)) 20%,transparent);
+  --card-line-hover:color-mix(in srgb,var(--hairline) 45%,var(--link) 55%);
   padding:20px 0 0;
 }
 :global([data-theme="dark"]) .page{
@@ -26,13 +30,55 @@
 }
 .page a:focus-visible,.page button:focus-visible,.page input:focus-visible{outline:2px solid var(--action);outline-offset:2px}
 
+/* Index page: the h1 band sits on the AuroraField backdrop, so the page
+   drops its top padding and the band supplies its own rhythm. */
+.pageIndex{padding-top:0}
+.headBand{
+  position:relative;isolation:isolate;overflow:hidden;
+  margin-bottom:clamp(12px,2vw,20px);
+  padding:clamp(36px,5.4vw,64px) 0 clamp(26px,3.4vw,40px);
+}
+/* Fade the canvas band into the page surface at its lower edge. */
+.headAurora{
+  -webkit-mask-image:linear-gradient(180deg,#000 42%,transparent 100%);
+  mask-image:linear-gradient(180deg,#000 42%,transparent 100%);
+}
+.headInner{position:relative;z-index:1}
 .head{max-width:720px}
 .head :global(.lead){margin-top:16px;max-width:590px}
 
 /* ── Controls above the catalog sheet ─────────────────────── */
-.tools{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:40px}
+/*
+ * Sticky search/filter bar. It pins just below the shared site header, which
+ * is 60px tall once scrolled (header data-scrolled). Past COMPACT_AFTER_PX the
+ * component flips data-compact: the bar tightens padding and gap over
+ * --ba-dur-ui (200ms), takes the solid page fill and paints its hairline so
+ * cards sliding underneath never show through. The search label becomes
+ * visually hidden but stays the input's accessible name.
+ */
+.tools{
+  position:sticky;top:60px;z-index:30;
+  display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;
+  margin:26px -14px 0;padding:14px 14px 12px;
+  border-bottom:1px solid transparent;border-radius:0 0 var(--ba-radius-lg,8px) var(--ba-radius-lg,8px);
+  transition:
+    padding var(--ba-dur-ui,200ms) var(--ba-ease,ease),
+    gap var(--ba-dur-ui,200ms) var(--ba-ease,ease),
+    background-color var(--ba-dur-ui,200ms) var(--ba-ease,ease),
+    border-color var(--ba-dur-ui,200ms) var(--ba-ease,ease),
+    box-shadow var(--ba-dur-ui,200ms) var(--ba-ease,ease);
+}
+.tools[data-compact="true"]{
+  gap:8px;padding:8px 14px;
+  background:var(--canvas);border-bottom-color:var(--hairline);
+  box-shadow:0 16px 26px -24px rgba(var(--sh),var(--sh-a));
+}
+.tools[data-compact="true"] .searchLabel{
+  position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+  clip-path:inset(50%);white-space:nowrap;border:0;
+}
 .searchRow{flex:1 1 280px;max-width:420px}
-.searchLabel{display:block;margin-bottom:7px;font:500 11.5px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.searchLabel{display:block;margin-bottom:7px;font:500 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .searchField{position:relative;display:flex;align-items:center}
 .searchIcon{position:absolute;left:12px;color:var(--muted);pointer-events:none}
 .searchInput{width:100%;height:44px;padding:0 40px 0 36px;border-radius:10px;border:1px solid var(--hairline-strong);background:var(--card);color:var(--ink);font:400 14.5px/1.2 var(--sans);letter-spacing:0;transition:border-color .15s}
@@ -73,7 +119,7 @@
 .best .num.in,.best .num.out{color:var(--link);font-weight:500}
 .ctx{font:400 13px/1.2 var(--mono);color:var(--body);white-space:nowrap}
 .caps{display:flex;gap:4px;flex-wrap:wrap}
-.cheap{display:inline-flex;align-items:center;border-radius:999px;padding:4px 8px;background:var(--action-tint);color:var(--link);font:600 11px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.cheap{display:inline-flex;align-items:center;border-radius:999px;padding:4px 8px;background:var(--action-tint);color:var(--link);font:600 12px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
 .note{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px}
 .note a{color:var(--link);text-decoration:underline;text-underline-offset:2px}
 .note a:hover{color:var(--ink)}
@@ -239,11 +285,11 @@
 .tab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;margin-bottom:-1px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font:500 14px/1.2 var(--sans);letter-spacing:0;cursor:pointer;transition:color .15s,border-color .15s}
 .tab:hover{color:var(--ink)}
 .tab[aria-selected="true"]{color:var(--link);border-bottom-color:var(--action)}
-.tabCount{display:inline-flex;align-items:center;justify-content:center;min-width:22px;border-radius:999px;border:1px solid var(--hairline);background:var(--canvas-soft);padding:3px 7px;font:400 11px/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--muted)}
+.tabCount{display:inline-flex;align-items:center;justify-content:center;min-width:22px;border-radius:999px;border:1px solid var(--hairline);background:var(--canvas-soft);padding:3px 7px;font:400 12px/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--muted)}
 .tab[aria-selected="true"] .tabCount{color:var(--link);border-color:var(--action-line);background:var(--action-tint)}
 .viewMeta{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-bottom:10px}
 .creditHint{font:400 12px/1.4 var(--mono);color:var(--muted)}
-.planPill{display:inline-flex;align-items:center;border-radius:999px;border:1px solid var(--hairline);background:var(--canvas-soft);padding:4px 9px;font:500 11px/1 var(--mono);color:var(--body);white-space:nowrap}
+.planPill{display:inline-flex;align-items:center;border-radius:999px;border:1px solid var(--hairline);background:var(--canvas-soft);padding:4px 9px;font:500 12px/1 var(--mono);color:var(--body);white-space:nowrap}
 .dashLink{font-size:13px;font-weight:500;color:var(--link);text-decoration:underline;text-underline-offset:3px}
 .dashLink:hover{color:var(--ink)}
 .tabPanel{margin-top:20px}
@@ -257,7 +303,7 @@
 .cardTop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .cardTitle{margin:0;font-size:15px;font-weight:600;line-height:1.35;letter-spacing:-.01em;color:var(--ink)}
 .cardBadges{display:flex;flex:none;flex-wrap:wrap;justify-content:flex-end;gap:6px}
-.multiplier{display:inline-flex;align-items:center;border-radius:999px;border:1px solid var(--hairline);padding:3px 7px;font:500 10px/1 var(--mono);color:var(--muted);white-space:nowrap}
+.multiplier{display:inline-flex;align-items:center;border-radius:999px;border:1px solid var(--hairline);padding:3px 7px;font:500 12px/1 var(--mono);color:var(--muted);white-space:nowrap}
 .codeCopy{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-top:8px;padding:0;border:0;background:none;color:var(--muted);font:400 12px/1.4 var(--mono);text-align:left;cursor:pointer;transition:color .15s}
 .codeCopy:hover{color:var(--ink)}
 .codeCopy code{min-width:0;overflow-wrap:anywhere}
@@ -266,17 +312,17 @@
 .cardDesc{margin-top:12px;font-size:13px;line-height:1.5;color:var(--body)}
 .cardRates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin-top:16px;border-radius:10px;overflow:hidden;background:var(--hairline-soft);border:1px solid var(--hairline-soft)}
 .cardRate{background:var(--canvas-soft);padding:9px 10px}
-.cardRateLabel{font:500 10px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
-.cardRateVal{margin-top:5px;font:500 11.5px/1.3 var(--mono);font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}
+.cardRateLabel{font:500 12px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.cardRateVal{margin-top:5px;font:500 12px/1.3 var(--mono);font-variant-numeric:tabular-nums;color:var(--ink);overflow-wrap:anywhere}
 .cardTags{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
-.cardTag{display:inline-flex;align-items:center;border-radius:999px;border:1px solid var(--hairline);padding:4px 9px;font:400 11px/1 var(--mono);color:var(--body)}
+.cardTag{display:inline-flex;align-items:center;border-radius:999px;border:1px solid var(--hairline);padding:4px 9px;font:400 12px/1 var(--mono);color:var(--body)}
 .policyTag{color:var(--link);text-decoration:underline;text-underline-offset:2px}
 .policyTag:hover{color:var(--ink);border-color:var(--hairline-strong)}
 .cardFoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:auto;padding-top:16px}
 .cardLink{display:inline-flex;align-items:center;gap:5px;color:var(--link);font-size:13px;font-weight:500;text-decoration:underline;text-underline-offset:3px}
 .cardLink:hover{color:var(--ink)}
-.cardPolicy{font:400 11px/1.4 var(--mono);color:var(--muted)}
-.statusPill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;border:1px solid var(--hairline);padding:4px 8px;font:600 10px/1 var(--sans);letter-spacing:.02em;white-space:nowrap}
+.cardPolicy{font:400 12px/1.4 var(--mono);color:var(--muted)}
+.statusPill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;border:1px solid var(--hairline);padding:4px 8px;font:600 12px/1 var(--sans);letter-spacing:.02em;white-space:nowrap}
 .statusAllow{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent);background:var(--ok-tint)}
 .statusInfo{color:var(--link);border-color:var(--action-line);background:var(--action-tint)}
 .statusWarn{color:var(--warn);border-color:var(--warn-line);background:var(--warn-tint)}
@@ -288,10 +334,10 @@
 .bannerTitle{font-size:14px;font-weight:600;line-height:1.4;color:var(--ink)}
 .bannerText{margin-top:6px;font-size:13px;line-height:1.55;color:var(--body)}
 .bannerActions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
-.bannerPath{font:400 11px/1.4 var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.bannerPath{font:400 12px/1.4 var(--mono);color:var(--muted);overflow-wrap:anywhere}
 .bannerClose{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;color:var(--muted);transition:background-color .15s,color .15s}
 .bannerClose:hover{background:var(--card);color:var(--ink)}
-.accessBadge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;border:1px solid var(--hairline);padding:3px 8px;font:600 10.5px/1.2 var(--sans);letter-spacing:.02em;white-space:nowrap;text-decoration:none}
+.accessBadge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;border:1px solid var(--hairline);padding:3px 8px;font:600 12px/1.2 var(--sans);letter-spacing:.02em;white-space:nowrap;text-decoration:none}
 .accessBadge:hover{border-color:currentColor}
 .accessActive{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent);background:var(--ok-tint)}
 .accessWarn{color:var(--warn);border-color:var(--warn-line);background:var(--warn-tint)}
@@ -342,3 +388,179 @@
 }
 /* Hovered rows use --hover, which matches the tag fill in dark mode; a hairline keeps tags legible. */
 .table tbody tr :global(.tag){box-shadow:inset 0 0 0 1px var(--hairline-strong)}
+
+/* ── Catalog tilt-card grid (home ModelTiltCards treatment) ──
+ * Each card lives in a .cardCell grid item so the ambient float (translate3d)
+ * and the pointer tilt (rotateX/rotateY on .card) never fight over transform.
+ * Tilt max is ±6°; spotlight ring (::before, masked to the 1px border) and the
+ * interior .cardGlare follow --mx/--my set while the pointer drives data-tilt.
+ * Everything transform-based is stripped under reduced motion or coarse
+ * pointers, leaving the flat bordered card. */
+.cardGrid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:18px;perspective:1400px;
+}
+.cardCell,.modelCell{display:flex;min-width:0}
+.cardCellOpen{grid-column:1 / -1}
+@keyframes cardFloat{
+  0%,100%{transform:translate3d(0,-4px,0)}
+  50%{transform:translate3d(0,4px,0)}
+}
+@media (prefers-reduced-motion:no-preference){
+  .cardGrid[data-live="true"] .cardCell,
+  .modelGrid[data-live="true"] .modelCell{
+    animation:cardFloat 7s ease-in-out infinite;
+    animation-delay:var(--card-delay,0s);
+  }
+  .cardGrid[data-live="true"] .cardCell:hover,
+  .cardGrid[data-live="true"] .cardCell:focus-within,
+  .modelGrid[data-live="true"] .modelCell:hover,
+  .modelGrid[data-live="true"] .modelCell:focus-within{
+    animation-play-state:paused;
+  }
+}
+.card,.modelCard{
+  position:relative;overflow:hidden;isolation:isolate;
+  box-shadow:0 1px 2px rgba(var(--sh),.05),0 14px 30px -22px rgba(var(--sh),.45);
+}
+.card{
+  display:flex;flex-direction:column;flex:1 1 auto;min-width:0;min-height:100%;
+  padding:20px;border-radius:16px;border:1px solid var(--hairline);background:var(--card);color:var(--ink);
+}
+.modelCard{flex:1 1 auto;min-width:0}
+/* Masked spotlight ring: sits above the hairline so the accent appears only
+   once the pointer drives --mx/--my (data-tilt). */
+.card::before,.modelCard::before{
+  content:"";position:absolute;inset:-1px;padding:1px;border-radius:inherit;
+  background:radial-gradient(240px circle at var(--mx,50%) var(--my,50%),
+    var(--card-spot) 0%,
+    color-mix(in srgb,var(--card-spot) 40%,transparent) 40%,
+    transparent 72%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  mask-composite:exclude;
+  opacity:0;pointer-events:none;transition:opacity .24s var(--ba-ease,ease);
+}
+.card > *,.modelCard > *{position:relative;z-index:1}
+.cardGlare{
+  position:absolute;inset:0;z-index:0 !important;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(280px circle at var(--mx,50%) var(--my,50%),var(--card-wash) 0%,transparent 68%);
+  opacity:0;transition:opacity .24s var(--ba-ease,ease);
+}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+  .card,.modelCard{
+    transform:perspective(1000px) translate3d(0,var(--card-lift,0px),0)
+      rotateX(calc(var(--ty,0) * -6deg)) rotateY(calc(var(--tx,0) * 6deg));
+    transform-style:preserve-3d;
+    transition:
+      transform .62s cubic-bezier(.34,1.4,.5,1),
+      box-shadow .28s var(--ba-ease,ease),
+      border-color .18s ease;
+    will-change:transform;
+  }
+  /* While the pointer drives the tilt, track it tightly; leaving restores the
+     spring above so the card eases home with a slight overshoot. */
+  .card[data-tilt="on"],.modelCard[data-tilt="on"]{
+    transition:
+      transform .12s var(--ba-ease,ease),
+      box-shadow .28s var(--ba-ease,ease),
+      border-color .18s ease;
+  }
+  .card:hover,.modelCard:hover{
+    --card-lift:-3px;
+    border-color:var(--card-line-hover);
+    box-shadow:0 2px 4px rgba(var(--sh),.06),0 28px 54px -24px rgba(var(--sh),.5),0 0 40px -16px color-mix(in srgb,var(--link) 34%,transparent);
+  }
+  /* Restricted cards keep their warning-coloured hover edge. */
+  .modelCardRestricted:hover{border-color:var(--warn-line,var(--hairline-strong))}
+  .card[data-tilt="on"]::before,
+  .card[data-tilt="on"] .cardGlare,
+  .modelCard[data-tilt="on"]::before,
+  .modelCard[data-tilt="on"] .cardGlare{opacity:1}
+  .card:hover .detailsArrow{transform:translateX(2px)}
+}
+@media (hover:none),(pointer:coarse),(prefers-reduced-motion:reduce){
+  .card,.modelCard{transform:none !important;transition:border-color .15s,box-shadow .15s}
+  .cardGlare,.card::before,.modelCard::before{display:none}
+}
+.cardBest{border-color:var(--action-line)}
+
+.cardHead{display:flex;align-items:flex-start;gap:12px}
+.cardSigil{
+  flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:13px;
+  border:1px solid var(--hairline);background:var(--canvas-soft);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 6px 14px -10px rgba(var(--sh),.5);
+}
+.cardSigil :global(.brand-mark){display:block}
+.cardHeading{flex:1;min-width:0}
+.cardName{margin:0;font-size:16px;font-weight:600;line-height:1.3;letter-spacing:-.01em;color:var(--ink)}
+.cardNameLink{color:var(--ink);border-radius:4px;transition:color .15s}
+.cardNameLink:hover{color:var(--link)}
+.cardHeading .id{margin-top:5px;font-size:12px}
+.cardBadges{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px}
+.cardBadges:empty{display:none}
+
+.cardMeta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:14px}
+.ctxChip,.capPill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 10px;white-space:nowrap;line-height:1}
+.ctxChip{
+  border:1px solid var(--hairline);background:var(--canvas-soft);
+  font:500 12px/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--ink);
+}
+.ctxChipLabel{font:500 12px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.capPill{
+  border:1px solid var(--action-line);background:var(--action-tint);
+  font:600 12px/1 var(--sans);letter-spacing:.01em;color:var(--link);
+}
+
+.rateRow{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;
+  margin-top:16px;padding-top:16px;border-top:1px solid var(--hairline-soft);
+}
+.rateBlock{min-width:0}
+.rateLabel{display:block;font:500 12px/1 var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.rateFigure{
+  display:block;margin-top:8px;font:500 26px/1 var(--ba-font-mono,var(--mono));letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;font-feature-settings:'tnum' 1;color:var(--ink);overflow-wrap:anywhere;
+}
+.rateUnit{display:block;margin-top:7px;font:400 12px/1.3 var(--mono);color:var(--muted)}
+.cardBest .rateFigure.in,.cardBest .rateFigure.out{color:var(--link)}
+.rateCache{
+  display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  margin-top:12px;padding-top:10px;border-top:1px dashed var(--hairline-soft);
+  font:400 12px/1.45 var(--mono);color:var(--muted);
+}
+.rateCache b{font-family:var(--ba-font-mono,var(--mono));font-weight:400;color:var(--body);font-variant-numeric:tabular-nums;font-feature-settings:'tnum' 1;text-align:right}
+
+.cardFoot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:auto;padding-top:18px}
+.detailsLink{
+  display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 13px;border-radius:999px;
+  border:1px solid var(--hairline-strong);background:var(--card);color:var(--ink);
+  font:500 12.5px/1 var(--sans);letter-spacing:0;white-space:nowrap;
+  transition:border-color .15s,color .15s,background-color .15s,gap .15s;
+}
+.detailsLink:hover{border-color:var(--action-line);background:var(--action-tint);color:var(--link);gap:9px}
+.detailsArrow{flex:none;transition:transform .15s}
+.detailsLink:hover .detailsArrow{transform:translateX(2px)}
+.cardNameLink:focus-visible,.detailsLink:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+.cardExample{margin-top:16px}
+.cardExample .ex{margin-top:0}
+
+@media (prefers-reduced-motion:reduce){
+  .tools{transition:none}
+}
+@media (max-width:1040px){
+  .cardGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:640px){
+  .cardGrid{grid-template-columns:minmax(0,1fr);gap:14px}
+  .card{padding:18px;border-radius:16px}
+  .rateFigure{font-size:23px}
+  .cardFoot{align-items:stretch}
+  .detailsLink{justify-content:center}
+}
+@media (max-width:360px){
+  .card{padding:16px}
+  .rateRow{gap:8px}
+  .rateFigure{font-size:21px}
+  .cardFoot .exBtn,.detailsLink{flex:1 1 auto;justify-content:center}
+}

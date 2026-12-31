@@ -1,8 +1,11 @@
 import Link from 'next/link'
 import { ArrowRight, Download, ExternalLink } from 'lucide-react'
 import LocalText from '../components/LocalText'
+import AuroraField from '../_home/AuroraField'
 import { CopyButton } from './ProductCopy'
+import ProductReveal from './ProductReveal'
 import s from './product.module.css'
+import './product-global.css'
 
 export type LinkItem = { href: string; label: React.ReactNode; external?: boolean }
 
@@ -10,7 +13,12 @@ export type ActionVariant = 'primary' | 'secondary' | 'text'
 
 /** Root wrapper: everything in product.module.css is scoped under `.page`. */
 export function ProductPage({ children }: { children: React.ReactNode }) {
-  return <div className={s.page}>{children}</div>
+  return (
+    <div className={s.page} data-pm-page="">
+      <ProductReveal />
+      {children}
+    </div>
+  )
 }
 
 export function Wrap({
@@ -38,7 +46,7 @@ export function Hero({
 }) {
   return (
     <section className={s.hero} aria-labelledby={id}>
-      <div className={s.heroAuroraX} aria-hidden="true" />
+      <AuroraField variant="hero" intensity={0.6} />
       <Wrap className={s.heroInner}>
         <div className={s.heroCopy}>
           <h1 id={id} className={s.h1}>
@@ -151,7 +159,7 @@ export function SectionHead({
   lead?: React.ReactNode
 }) {
   return (
-    <div className={s.sectionHead}>
+    <div className={s.sectionHead} data-pm-reveal="head">
       {overline ? <p className={s.overline}>{overline}</p> : null}
       <h2 id={id} className={s.h2}>
         {title}
@@ -178,9 +186,12 @@ export function FeatureGrid({
   className?: string
 }) {
   return (
-    <ul className={`${s.cardGrid} ${cols === 2 ? s.grid2 : s.grid3}${className ? ` ${className}` : ''}`}>
+    <ul
+      className={`${s.cardGrid} ${cols === 2 ? s.grid2 : s.grid3}${className ? ` ${className}` : ''}`}
+      data-pm-stagger=""
+    >
       {items.map((item, index) => (
-        <li className={s.card} key={index}>
+        <li className={s.card} key={index} data-pm-reveal="card">
           <span className={s.cardIcon} aria-hidden="true">
             {item.icon}
           </span>
@@ -238,9 +249,12 @@ export function CommandBar({
             {prompt}
           </span>
         ) : null}
-        <code id={targetId} data-cmd={targetId} className={s.cmdText}>
-          {command}
-        </code>
+        <span className={s.cmdLine}>
+          <code id={targetId} data-cmd={targetId} className={s.cmdText}>
+            {command}
+          </code>
+          <span className={s.cmdCursor} data-pm-blink="" aria-hidden="true" />
+        </span>
       </div>
       <CopyButton text={command} label={label} labelKm={labelKm} targetId={targetId} />
     </div>
@@ -265,13 +279,13 @@ export function ClosingCta({
   return (
     <section className={s.closing} aria-labelledby={id}>
       <Wrap className={s.closingInner}>
-        <div className={s.closingCopy}>
+        <div className={s.closingCopy} data-pm-reveal="head">
           <h2 id={id} className={s.h2}>
             {title}
           </h2>
           {lead ? <p className={s.lead}>{lead}</p> : null}
         </div>
-        <div className={s.closingActions}>
+        <div className={s.closingActions} data-pm-reveal="lead">
           <ActionLink
             href={primary.href}
             variant="primary"

@@ -1,27 +1,39 @@
 /*
- * Homepage hero — full-bleed Blue Aurora stage (#050B1C dark, cool blue
- * near-white in light) with the planner → workers artwork and one crossed X
- * aurora.
+ * Homepage hero — full-bleed Blue Aurora stage with the planner → workers
+ * artwork, a looping AuroraField behind the copy and a loop of electron
+ * comets riding the artwork's three wires.
  *
  * Every rule is scoped through `.hero` (a module-local class) so the hero
  * out-ranks the shared `.rs` / `.rs.rs-blue` element rules without touching
- * any legacy `.bh-*` selector. On desktop the artwork sits in the right column
- * with its right edge on the shared centered 1200px content gutter, visually
- * centered on the copy; its edges feather to true transparency over the
- * aurora, and the illustration rises/settles once on arrival.
+ * any legacy `.bh-*` selector. Colours come from the `--ba-*` tokens in
+ * app/blue-aurora.css, so dark (default) and light stay on-palette.
+ * On desktop the artwork sits in the right column with its right edge on the
+ * shared centered 1200px content gutter, visually centered on the copy; its
+ * edges feather to true transparency over the aurora. Below 960px the hero
+ * becomes one column with the artwork stacked after the copy.
+ *
+ * Motion: content enters once on arrival (700ms, 80ms line stagger); only
+ * ambient layers loop (route comets + wake glow every 6.5s, scroll-cue line
+ * fill every 6.5s, AuroraField canvas drift). Loops pause while the hero is
+ * off-screen or the tab is hidden and are removed entirely under
+ * prefers-reduced-motion: reduce.
  */
 
 .hero {
-  --hero-bg: #050b1c;
-  --hero-ink: #ffffff;
-  --hero-body: #b9cff0;
-  --hero-accent-text: #3b8bff;
-  --hero-on-accent: #ffffff;
-  --hero-focus: #ffffff;
+  --hero-bg: var(--ba-bg);
+  --hero-ink: var(--ba-white);
+  --hero-body: var(--ba-body);
+  --hero-accent-text: var(--ba-accent);
+  --hero-on-accent: var(--ba-on-accent);
+  --hero-focus: var(--ba-focus-inverse);
+  /* Luminous route overlay (planner → workers artwork) */
+  --hero-route-halo: var(--ba-accent);
+  --hero-route-mid: color-mix(in srgb, var(--ba-accent) 58%, var(--ba-white));
+  --hero-route-core: var(--ba-on-accent);
   --hero-pad-x: var(--hero-inline);
   --hero-pad-top: clamp(12px, 1.11vw, 16px);
   --hero-pad-bottom: clamp(24px, 2.22vw, 32px);
-  --hero-title-size: clamp(64px, 6.03vw, 76px);
+  --hero-title-size: var(--ba-text-hero);
   /* Shared centered 1200px content gutter (matches .bh-wrap and the header). */
   --hero-max: 1200px;
   --hero-gutter: var(--ba-gutter, clamp(20px, 3vw, 32px));
@@ -48,24 +60,8 @@
 }
 
 .hero ::selection {
-  background: #3b8bff;
-  color: #050b1c;
-}
-
-.heroAurora {
-  composes: x from '../components/AuroraX.module.css';
-}
-
-/* One crossed Blue Aurora X behind the hero content: two soft ribbons sweep
-   in once on arrival and settle. Placement is tuned per breakpoint below. */
-.hero .heroAurora {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  --x-left: 50%;
-  --x-top: 48%;
-  --x-w: min(62vw, 940px);
-  --x-h: clamp(120px, 12vw, 176px);
+  background: var(--ba-accent);
+  color: var(--ba-bg);
 }
 
 .hero .inner {
@@ -73,32 +69,44 @@
   z-index: 1;
   width: 100%;
   padding: var(--hero-pad-top) var(--hero-pad-x) var(--hero-pad-bottom);
+  /* Let the AuroraField behind stay non-interactive; the copy column
+     re-enables events for selection and controls. */
+  pointer-events: none;
 }
 
 .hero .copy {
   min-width: 0;
   max-width: var(--hero-copy-w);
+  pointer-events: auto;
 }
 
 /* ── Headline ─────────────────────────────────────────────── */
 
 /* Headline: the canonical brand display face (Rayu Custom Color for Latin,
    Rayu Khmer for Khmer) loaded by /brand/brand.css. It ships Regular 400 only,
-   so weights and italics are never synthesised. */
+   so weights and italics are never synthesised. Tracking tightens the Latin
+   display cut only; Khmer resets it to 0 via :lang(km). */
 .hero .copy .title {
   margin: 0;
   font-family: var(--rayu-heading);
   font-synthesis: none;
   font-weight: 400;
   font-size: var(--hero-title-size);
-  line-height: 1.04;
-  letter-spacing: 0;
+  line-height: var(--ba-leading-hero);
+  letter-spacing: -0.02em;
   color: var(--hero-ink);
+  text-wrap: balance;
 }
 
 .hero .copy .title .titleLine {
   display: block;
-  white-space: nowrap;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.hero .copy .title:lang(km),
+.hero .copy .title :lang(km) {
+  letter-spacing: 0;
 }
 
 /* Blue emphasis stays colour-only: the display cut has no italic, so the
@@ -109,7 +117,7 @@
   font-weight: 400;
   font-size: 1em;
   line-height: inherit;
-  letter-spacing: 0;
+  letter-spacing: inherit;
   color: var(--hero-accent-text);
 }
 
@@ -117,12 +125,12 @@
 
 .hero .copy .lead {
   margin: clamp(18px, 1.8vw, 24px) 0 0;
-  max-width: 54ch;
+  max-width: 56ch;
   color: var(--hero-body);
   font-family: var(--rayu-body);
-  font-size: clamp(16px, 1.3vw, 17.5px);
-  line-height: 1.65;
-  letter-spacing: -0.003em;
+  font-size: var(--ba-text-lead);
+  line-height: var(--ba-leading-lead);
+  letter-spacing: 0;
   text-wrap: pretty;
 }
 
@@ -147,63 +155,109 @@
 }
 
 .hero .cta {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 9px;
-  min-height: 50px;
+  min-height: var(--ba-control-h);
   padding: 0 24px;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: var(--ba-radius);
   font-family: var(--rayu-body);
-  font-size: 16px;
+  font-size: var(--ba-text-button);
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0;
   white-space: nowrap;
   text-decoration: none;
-  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease,
-    box-shadow 0.16s ease;
+  transition:
+    background-color var(--ba-dur-micro) var(--ba-ease),
+    border-color var(--ba-dur-micro) var(--ba-ease),
+    color var(--ba-dur-micro) var(--ba-ease),
+    box-shadow var(--ba-dur-ui) var(--ba-ease),
+    transform var(--ba-dur-micro) var(--ba-ease);
+}
+
+/* Keep labels and icons above the primary button's spotlight layer. */
+.hero .cta > * {
+  position: relative;
+  z-index: 1;
 }
 
 .hero .cta svg {
   flex: none;
 }
 
-.hero .ctaPrimary {
-  background: #3b8bff;
-  border-color: #3b8bff;
-  color: var(--hero-on-accent);
-  box-shadow: 0 16px 36px -22px rgba(0, 110, 255, 0.9);
+/* Cursor-following radial highlight inside the primary button. --cta-x/y are
+   written by the pointer handler; the fallback centres it for keyboard hover. */
+.hero .ctaPrimary::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(
+    120px circle at var(--cta-x, 50%) var(--cta-y, 50%),
+    color-mix(in srgb, var(--ba-on-accent) 34%, transparent) 0%,
+    transparent 70%
+  );
+  opacity: 0;
+  transition: opacity var(--ba-dur-ui) var(--ba-ease);
+  pointer-events: none;
 }
 
-.hero .ctaPrimary:hover {
-  background: #006eff;
-  border-color: #006eff;
+.hero .ctaPrimary {
+  background: var(--ba-accent);
+  border-color: var(--ba-accent);
   color: var(--hero-on-accent);
+  box-shadow: 0 16px 36px -22px color-mix(in srgb, var(--ba-primary) 90%, transparent);
+}
+
+.hero .ctaPrimary:hover,
+.hero .ctaPrimary:focus-visible {
+  background: var(--ba-primary);
+  border-color: var(--ba-primary);
+  color: var(--hero-on-accent);
+}
+
+.hero .ctaPrimary:hover::before,
+.hero .ctaPrimary:focus-visible::before {
+  opacity: 1;
 }
 
 .hero .ctaPrimary:active {
-  background: color-mix(in srgb, #006eff 84%, #050b1c);
-  border-color: color-mix(in srgb, #006eff 84%, #050b1c);
+  transform: scale(0.98);
+  background: color-mix(in srgb, var(--ba-primary) 84%, var(--ba-bg));
+  border-color: color-mix(in srgb, var(--ba-primary) 84%, var(--ba-bg));
   color: var(--hero-on-accent);
 }
 
 .hero .ctaSecondary {
-  background: rgba(59, 139, 255, 0.06);
-  border-color: rgba(143, 168, 216, 0.55);
+  background: color-mix(in srgb, var(--ba-accent) 6%, transparent);
+  border-color: color-mix(in srgb, var(--ba-muted) 55%, transparent);
   color: var(--hero-ink);
 }
 
 .hero .ctaSecondary:hover {
-  background: rgba(59, 139, 255, 0.14);
-  border-color: #3b8bff;
+  background: color-mix(in srgb, var(--ba-accent) 14%, transparent);
+  border-color: var(--ba-accent);
 }
 
 .hero .ctaSecondary:active {
-  background: rgba(59, 139, 255, 0.22);
-  border-color: #3b8bff;
+  background: color-mix(in srgb, var(--ba-accent) 22%, transparent);
+  border-color: var(--ba-accent);
   color: var(--hero-ink);
+}
+
+.hero .ctaArrow {
+  transition: transform var(--ba-dur-micro) var(--ba-ease);
+}
+
+.hero .ctaSecondary:hover .ctaArrow,
+.hero .ctaSecondary:focus-visible .ctaArrow {
+  transform: translateX(3px);
 }
 
 .hero .copy .actions .cta:focus-visible {
@@ -240,14 +294,16 @@
   letter-spacing: 0;
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-decoration-color: rgba(59, 139, 255, 0.45);
+  text-decoration-color: color-mix(in srgb, var(--ba-accent) 45%, transparent);
   text-underline-offset: 4px;
-  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+  transition:
+    color var(--ba-dur-micro) var(--ba-ease),
+    text-decoration-color var(--ba-dur-micro) var(--ba-ease);
 }
 
 .hero .copy .quietLink svg {
   flex: none;
-  transition: transform 0.15s ease;
+  transition: transform var(--ba-dur-micro) var(--ba-ease);
 }
 
 .hero .copy .quietLink:hover {
@@ -265,19 +321,76 @@
   border-radius: 3px;
 }
 
+/* ── Scroll cue ──────────────────────────────────────────── */
+
+/* Honest navigation cue: an anchor to the first section below the hero, with
+   a 1px line whose accent fill draws down on a 6.5s loop (transform/opacity
+   only). The static state is a half-filled line when motion is reduced. */
+.hero .copy .scrollCue {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  margin-top: clamp(14px, 2vw, 24px);
+  color: var(--ba-muted);
+  font-family: var(--rayu-body);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+  transition: color var(--ba-dur-micro) var(--ba-ease);
+}
+
+.hero .copy .scrollCue:hover {
+  color: var(--hero-ink);
+}
+
+.hero .copy .scrollCue:focus-visible {
+  outline: 2px solid var(--hero-focus);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+
+.hero .copy .scrollLabel {
+  padding-top: 1px;
+}
+
+.hero .copy .scrollLine {
+  position: relative;
+  display: block;
+  width: 1px;
+  height: 40px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ba-muted) 35%, transparent);
+}
+
+.hero .copy .scrollFill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, transparent 0%, var(--ba-accent) 100%);
+  transform-origin: 50% 0;
+  transform: scaleY(0.55);
+  opacity: 0.7;
+}
+
 /* ── Artwork: inset to the 1200px gutter, edges feathered to transparency ── */
 
 .hero .art {
+  --hero-art-x: var(--hero-art-px, 0px);
+  --hero-art-y: var(--hero-art-py, 0px);
   position: absolute;
   z-index: 0;
   top: 50%;
   right: var(--hero-inline);
   width: var(--hero-art-w);
-  transform: translateY(-50%);
+  max-width: 100%;
+  transform: translate3d(var(--hero-art-x), calc(-50% + var(--hero-art-y)), 0);
+  transition: transform 180ms linear;
   pointer-events: none;
   user-select: none;
   /* Left/right feather: the bitmap's dark ground and empty left half dissolve
-     to true transparency, so the stage and Aurora X show through with no
+     to true transparency, so the stage and aurora show through with no
      rectangular seam. Full opacity from 38.5% (before the planner at ~39.5%)
      through 97% (past the worker plinths at ~96.9%). */
   -webkit-mask-image: linear-gradient(
@@ -336,47 +449,61 @@
   display: none;
 }
 
-/* ── Stacked layout: full-width artwork above the copy ───── */
+/* ── Stacked layout: one column, artwork AFTER the copy ──── */
 
 @media (max-width: 959px) {
   .hero {
-    --hero-pad-x: clamp(20px, 5vw, 32px);
+    --hero-pad-x: var(--ba-gutter);
     --hero-pad-top: 10px;
     --hero-pad-bottom: 0px;
-    --hero-title-size: clamp(32px, 9.8vw, 64px);
-    /* Flex column so the artwork (order: -1) stacks above the copy. The
-       absolute .heroAurora is out of flow and unaffected by flex order. */
+    /* Flex column so the artwork follows the copy in reading order. The
+       absolute AuroraField is out of flow and unaffected by flex order. */
     display: flex;
     flex-direction: column;
+    padding-bottom: clamp(20px, 3.2vw, 32px);
   }
 
   .hero .copy {
-    max-width: 640px;
+    max-width: 100%;
   }
 
-  .hero .heroAurora {
-    --x-left: 52%;
-    --x-top: 32%;
-    --x-w: min(118vw, 560px);
-    --x-h: clamp(96px, 28vw, 150px);
+  .hero .copy .lead {
+    max-width: 100%;
   }
 
   .hero .art {
     position: relative;
     top: auto;
     right: auto;
-    left: 50%;
-    z-index: 0;
-    /* Subjects occupy x=39.5–96.9% (centre 68.2%); size the bitmap so their
-       span leaves at least 20px of viewport padding, then center that span on
-       the stacked column so the group is never clipped. */
-    width: min(calc((100vw - 40px) / 0.574), 1040px);
-    transform: translateX(-68.2%);
-    order: -1;
-    /* Artwork is first now: the gap that separated it from the copy above
-       moves below it, and no gap is added above the image. */
-    margin-top: 0;
-    margin-bottom: clamp(20px, 3.6vw, 32px);
+    left: auto;
+    width: min(620px, calc(100% - var(--hero-pad-x) - var(--hero-pad-x)));
+    max-width: 100%;
+    margin: clamp(16px, 3vw, 28px) auto 0;
+    transform: translate3d(var(--hero-art-x), var(--hero-art-y), 0);
+    /* The bitmap is cropped to the planner → workers group below (157.233%
+       wide, shifted left), so the horizontal feather is only a hairline at
+       the box edges; the vertical feather on the image still applies. */
+    -webkit-mask-image: linear-gradient(
+      to right,
+      rgba(0, 0, 0, 0) 0%,
+      #000 2.5%,
+      #000 97.5%,
+      rgba(0, 0, 0, 0) 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      rgba(0, 0, 0, 0) 0%,
+      #000 2.5%,
+      #000 97.5%,
+      rgba(0, 0, 0, 0) 100%
+    );
+  }
+
+  .hero .artImage {
+    width: 157.233%;
+    max-width: none;
+    height: auto;
+    margin-left: -57.233%;
   }
 }
 
@@ -397,19 +524,15 @@
 }
 
 /* ── Light theme (cool blue near-white) ────────────────────
-   Dark mode above is untouched. In light the hero copy sits on the same
-   cool blue near-white stage as the site header: navy ink headline, blue body
-   copy, Blue Aurora action. The artwork is a transparent cutout
-   (public/media/agent-to-workers-light.webp) aligned to the shared content
-   gutter on the right (desktop) or centered above the copy (stacked); its
-   empty left third is cropped so the planner → workers group is centered,
-   with gutters on every side and no frame, fill or dark-mode masks. */
+   The base tokens above already flip with the theme; this block only
+   re-points the roles that need a different token in light: deeper link
+   blue for text, primary blue for the route mid, and the blue focus ring. */
 :global(html[data-theme='light']) .hero {
-  --hero-bg: #f4f8ff;
-  --hero-ink: #071a3a;
-  --hero-body: #27446f;
-  --hero-accent-text: var(--ba-link, #0050bc);
-  --hero-focus: #006eff;
+  --hero-accent-text: var(--ba-link);
+  --hero-focus: var(--ba-focus);
+  --hero-route-halo: var(--ba-accent);
+  --hero-route-mid: var(--ba-primary);
+  --hero-route-core: var(--ba-on-accent);
 }
 
 :global(html[data-theme='light']) .hero .art {
@@ -419,7 +542,7 @@
     600px,
     calc(100% - var(--hero-inline) - var(--hero-pad-x) - var(--hero-copy-w) - var(--hero-art-gap))
   );
-  transform: translateY(-50%);
+  transform: translate3d(var(--hero-art-x), calc(-50% + var(--hero-art-y)), 0);
   -webkit-mask-image: none;
   mask-image: none;
 }
@@ -443,52 +566,233 @@
 }
 
 @media (max-width: 959px) {
-  :global(html[data-theme='light']) .hero {
-    padding-bottom: clamp(28px, 4vw, 40px);
-  }
-
   :global(html[data-theme='light']) .hero .art {
     position: relative;
     top: auto;
     right: auto;
     left: auto;
-    transform: none;
-    order: -1;
     width: min(600px, calc(100% - var(--hero-pad-x) - var(--hero-pad-x)));
-    margin: 0 auto clamp(20px, 3.6vw, 32px);
+    transform: translate3d(var(--hero-art-x), var(--hero-art-y), 0);
+    margin: clamp(16px, 3vw, 28px) auto 0;
   }
 }
 
 :global(html[data-theme='light']) .hero .ctaPrimary {
-  box-shadow: 0 16px 36px -22px rgba(0, 110, 255, 0.45);
+  box-shadow: 0 16px 36px -22px color-mix(in srgb, var(--ba-primary) 45%, transparent);
 }
 
 :global(html[data-theme='light']) .hero .ctaSecondary {
-  background: #ffffff;
-  border-color: var(--ba-muted, #4f6a99);
+  background: var(--ba-raised);
+  border-color: var(--ba-muted);
   color: var(--hero-ink);
 }
 
 :global(html[data-theme='light']) .hero .ctaSecondary:hover {
-  background: rgba(0, 110, 255, 0.06);
+  background: color-mix(in srgb, var(--ba-primary) 6%, transparent);
   border-color: var(--hero-accent-text);
 }
 
 :global(html[data-theme='light']) .hero .ctaSecondary:active {
-  background: rgba(0, 110, 255, 0.12);
+  background: color-mix(in srgb, var(--ba-primary) 12%, transparent);
   border-color: var(--hero-accent-text);
   color: var(--hero-ink);
 }
 
 :global(html[data-theme='light']) .hero .copy .quietLink {
-  text-decoration-color: rgba(0, 110, 255, 0.45);
+  text-decoration-color: color-mix(in srgb, var(--ba-primary) 45%, transparent);
 }
 
-:global(html[data-theme='light']) .hero .copy .quietLinks .quietLink:focus-visible {
-  outline-color: var(--hero-focus);
+/* ── Route pulses: planner dispatches work along the illustrated wires ──
+   A transparent SVG overlay shares the artwork's 1774×887 viewBox. In dark
+   mode it sits exactly over the bitmap and lightens it with `screen`; in
+   light mode it repeats the cutout's 157.233% crop so the same paths sit on
+   the same pixels. Each layer is a dashed stroke whose short dash is much
+   shorter than the measured path (pathLength=1), so one luminous comet rides
+   the whole wire, paints a fading wake behind it and rests until the next
+   6.5s cycle. Only stroke-dashoffset, opacity and transform animate. */
+
+.hero .routes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  transform-box: border-box;
+  transform-origin: 100% 50%;
 }
 
-/* ── Artwork arrival: one-shot rise + settle, synced with the Aurora X ── */
+:global(html[data-theme='light']) .hero .routes {
+  inset: 0 auto auto -57.233%;
+  width: 157.233%;
+  height: 100%;
+  mix-blend-mode: normal;
+}
+
+.hero .stopCore {
+  stop-color: var(--hero-route-core);
+}
+
+.hero .stopMid {
+  stop-color: var(--hero-route-mid);
+}
+
+.hero .stopHalo {
+  stop-color: var(--hero-route-halo);
+}
+
+.hero .routeRun {
+  --seq-delay: 400ms;
+}
+
+/* Stagger: middle wire first, then top, then bottom. */
+.hero .lane {
+  --lane-delay: 0ms;
+}
+
+.hero .laneTop {
+  --lane-delay: 140ms;
+}
+
+.hero .laneMid {
+  --lane-delay: 0ms;
+}
+
+.hero .laneBottom {
+  --lane-delay: 280ms;
+}
+
+.hero .pulse {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: var(--pulse-len) 2;
+  stroke-dashoffset: var(--pulse-len);
+  opacity: 0;
+}
+
+/* Four nested dashes share the same head position but have different tail
+   lengths, so together they read as a tapered comet: a wide soft blue aura, a
+   saturated halo, a bright mid body and a thin white core. */
+.hero .pulseAura {
+  --pulse-len: 0.34;
+  --pulse-alpha: 0.34;
+  stroke: var(--hero-route-halo);
+  stroke-width: 24px;
+}
+
+.hero .pulseHalo {
+  --pulse-len: 0.3;
+  --pulse-alpha: 0.62;
+  stroke: var(--hero-route-halo);
+  stroke-width: 13px;
+}
+
+.hero .pulseMid {
+  --pulse-len: 0.22;
+  --pulse-alpha: 0.92;
+  stroke: var(--hero-route-mid);
+  stroke-width: 6.5px;
+}
+
+.hero .pulseCore {
+  --pulse-len: 0.13;
+  --pulse-alpha: 1;
+  stroke: var(--hero-route-core);
+  stroke-width: 3px;
+}
+
+/* Leading electron bead: a near-zero-length round-capped dash whose cap
+   radius forms a bright dot riding the comet's head, so each sweep reads as
+   one electron leaving the hub and reaching the worker. */
+.hero .bead {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: var(--pulse-len) 2;
+  stroke-dashoffset: var(--pulse-len);
+  opacity: 0;
+}
+
+.hero .beadHalo {
+  --pulse-len: 0.005;
+  --pulse-alpha: 0.55;
+  stroke: var(--hero-route-mid);
+  stroke-width: 20px;
+}
+
+.hero .beadCore {
+  --pulse-len: 0.002;
+  --pulse-alpha: 1;
+  stroke: var(--hero-route-core);
+  stroke-width: 8px;
+}
+
+/* Energised wire wake: a solid glow layer that draws in behind the comet as
+   it passes along the wire and then lingers as a faint trailing glow before
+   fading out well ahead of the next cycle. */
+.hero .wake {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1;
+  opacity: 0;
+}
+
+.hero .wakeHalo {
+  --wake-alpha: 0.3;
+  stroke: var(--hero-route-halo);
+  stroke-width: 18px;
+}
+
+.hero .wakeMid {
+  --wake-alpha: 0.6;
+  stroke: var(--hero-route-mid);
+  stroke-width: 5px;
+}
+
+.hero .portGlow {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (max-width: 959px) {
+  .hero .pulseAura {
+    stroke-width: 18px;
+  }
+
+  .hero .pulseHalo {
+    stroke-width: 10px;
+  }
+
+  .hero .pulseMid {
+    stroke-width: 5px;
+  }
+
+  .hero .pulseCore {
+    stroke-width: 2.5px;
+  }
+
+  .hero .beadHalo {
+    stroke-width: 15px;
+  }
+
+  .hero .beadCore {
+    stroke-width: 6.5px;
+  }
+
+  .hero .wakeHalo {
+    stroke-width: 14px;
+  }
+
+  .hero .wakeMid {
+    stroke-width: 4px;
+  }
+}
+
+/* ── Motion ────────────────────────────────────────────────
+   One-shot entrances on arrival + slow ambient loops. Nothing loops except
+   the wire sweeps, the scroll-cue fill and the AuroraField canvas. ── */
 
 @keyframes heroArtSettle {
   from {
@@ -501,19 +805,235 @@
   }
 }
 
+@keyframes heroLineReveal {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes heroRouteTravel {
+  0% {
+    stroke-dashoffset: var(--pulse-len);
+    animation-timing-function: cubic-bezier(0.3, 0.05, 0.18, 1);
+  }
+  20%,
+  100% {
+    stroke-dashoffset: calc(var(--pulse-len) - 1.14);
+  }
+}
+
+@keyframes heroRouteFade {
+  0% {
+    opacity: 0;
+  }
+  2%,
+  14% {
+    opacity: var(--pulse-alpha);
+  }
+  20.5%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes heroWakeDraw {
+  0% {
+    stroke-dashoffset: 1;
+    animation-timing-function: cubic-bezier(0.3, 0.05, 0.18, 1);
+  }
+  20%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes heroWakeFade {
+  0% {
+    opacity: 0;
+  }
+  3%,
+  17% {
+    opacity: var(--wake-alpha);
+  }
+  42%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes heroRoutePort {
+  0%,
+  13% {
+    opacity: 0;
+    transform: scale(0.5);
+    animation-timing-function: cubic-bezier(0.25, 0.6, 0.3, 1);
+  }
+  17% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  20.5% {
+    opacity: 0.7;
+    transform: scale(1.22);
+  }
+  24.5%,
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes heroRouteHub {
+  0% {
+    opacity: 0;
+    transform: scale(0.5);
+    animation-timing-function: cubic-bezier(0.3, 0.5, 0.3, 1);
+  }
+  4% {
+    opacity: 0.95;
+    transform: scale(1.02);
+  }
+  9% {
+    opacity: 0.6;
+    transform: scale(1.2);
+  }
+  14%,
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+@keyframes heroScrollFill {
+  0% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  78% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  92% {
+    transform: scaleY(1);
+    opacity: 0;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 0;
+  }
+}
+
+/* Pause every ambient loop while the hero is off-screen or the tab is hidden
+   (data-motion is toggled by BlueHero's IntersectionObserver). */
+.hero[data-motion='pause'] .pulse,
+.hero[data-motion='pause'] .bead,
+.hero[data-motion='pause'] .wake,
+.hero[data-motion='pause'] .portGlow,
+.hero[data-motion='pause'] .scrollFill {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  .hero .artImage {
-    animation: heroArtSettle 850ms cubic-bezier(0.2, 0.7, 0.2, 1) 60ms both;
+  .hero .artImage,
+  .hero .routes {
+    animation: heroArtSettle 850ms var(--ba-ease) 60ms both;
+  }
+
+  /* Headline: one-shot staggered line reveal (700ms, 80ms stagger). */
+  .hero .copy .title .titleLine {
+    animation: heroLineReveal var(--ba-dur-reveal) var(--ba-ease) backwards;
+  }
+
+  .hero .copy .title .titleLine + .titleLine {
+    animation-delay: 80ms;
+  }
+
+  .hero .copy .lead {
+    animation: heroLineReveal var(--ba-dur-reveal) var(--ba-ease) 180ms backwards;
+  }
+
+  .hero .copy .actions {
+    animation: heroLineReveal var(--ba-dur-reveal) var(--ba-ease) 280ms backwards;
+  }
+
+  .hero .copy .quietLinks {
+    animation: heroLineReveal var(--ba-dur-reveal) var(--ba-ease) 360ms backwards;
+  }
+
+  .hero .copy .scrollCue {
+    animation: heroLineReveal var(--ba-dur-reveal) var(--ba-ease) 440ms backwards;
+  }
+
+  /* Continuous route loop: 6.5s cadence per lane, 1.3s travel (20% of the
+     cycle), then rest while the wake's trailing glow lingers and fades. */
+  .hero .pulse,
+  .hero .bead {
+    animation:
+      heroRouteTravel 6.5s infinite,
+      heroRouteFade 6.5s linear infinite;
+    animation-delay: calc(var(--seq-delay) + var(--lane-delay));
+  }
+
+  .hero .wake {
+    animation:
+      heroWakeDraw 6.5s infinite,
+      heroWakeFade 6.5s linear infinite;
+    animation-delay: calc(var(--seq-delay) + var(--lane-delay));
+  }
+
+  .hero .portPulse {
+    animation: heroRoutePort 6.5s infinite;
+    animation-delay: calc(var(--seq-delay) + var(--lane-delay) + 880ms);
+  }
+
+  .hero .hubGlow {
+    animation: heroRouteHub 6.5s infinite;
+    animation-delay: var(--seq-delay);
+  }
+
+  .hero .copy .scrollFill {
+    animation: heroScrollFill 6.5s var(--ba-ease) infinite;
   }
 }
 
 /* ── Reduced motion ──────────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
-  .hero .cta,
-  .hero .copy .quietLink,
-  .hero .copy .quietLink svg {
+  .hero .routeRun {
+    display: none;
+  }
+
+  .hero .art {
     transition: none;
+  }
+
+  .hero .cta,
+  .hero .ctaArrow,
+  .hero .copy .quietLink,
+  .hero .copy .quietLink svg,
+  .hero .copy .scrollCue {
+    transition: none;
+  }
+
+  .hero .ctaPrimary::before {
+    display: none;
+  }
+
+  .hero .ctaPrimary:active {
+    transform: none;
+  }
+
+  .hero .ctaSecondary:hover .ctaArrow,
+  .hero .ctaSecondary:focus-visible .ctaArrow {
+    transform: none;
   }
 
   .hero .copy .quietLink:hover svg {
@@ -523,40 +1043,62 @@
 
 /* ── Khmer typography ─────────────────────────────────────── */
 /* Rayu Khmer and Kantumruy Pro Khmer need taller lines than Latin and must
-   never inherit nowrap or tight display leading; the two title lines wrap at
-   word boundaries instead of clipping. */
-:global(html[data-lang="km"]) .hero {
+   never inherit tight display leading or negative tracking; the title lines
+   wrap at word boundaries instead of clipping. */
+:global(html[data-lang='km']) .hero {
   --hero-title-size: clamp(44px, 4vw, 52px);
   --hero-copy-w: 552px;
 }
-:global(html[data-lang="km"]) .hero .copy .title {
+
+:global(html[data-lang='km']) .hero .copy .title {
   line-height: 1.4;
   letter-spacing: 0;
 }
-:global(html[data-lang="km"]) .hero .copy .title .titleLine {
+
+:global(html[data-lang='km']) .hero .copy .title .titleLine {
   font-family: inherit;
   line-height: inherit;
   white-space: normal;
   text-wrap: balance;
 }
+
+:global(html[data-lang='km']) .hero .copy .title .builds {
+  letter-spacing: 0;
+}
+
 @media (max-width: 959px) {
-  :global(html[data-lang="km"]) .hero {
+  :global(html[data-lang='km']) .hero {
     --hero-title-size: clamp(30px, 8.6vw, 43px);
   }
 }
-:global(html[data-lang="km"]) .hero .copy .lead {
+
+:global(html[data-lang='km']) .hero .copy .lead {
   max-width: 55ch;
   line-height: 1.85;
   letter-spacing: 0;
 }
-:global(html[data-lang="km"]) .hero .copy .lead .brandword {
+
+:global(html[data-lang='km']) .hero .copy .lead .brandword {
   letter-spacing: 0;
 }
-:global(html[data-lang="km"]) .hero .cta {
+
+:global(html[data-lang='km']) .hero .cta {
   line-height: 1.4;
   white-space: normal;
 }
-:global(html[data-lang="km"]) .hero .copy .quietLink {
+
+:global(html[data-lang='km']) .hero .copy .quietLink {
   min-height: 44px;
   line-height: 1.4;
+}
+
+:global(html[data-lang='km']) .hero .copy .scrollCue {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+
+@media (max-width: 959px) {
+  :global(html[data-lang='km']) .hero .copy .lead {
+    max-width: 100%;
+  }
 }

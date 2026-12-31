@@ -101,3 +101,24 @@ html[data-theme="light"]:has(.rs.rs-blue) {
   --ba-focus: #006EFF;
   --ba-focus-inverse: #FFFFFF;
 }
+
+/* Light --ba-* for AuroraField and other consumers on non-blue public routes. */
+html[data-theme="light"] {
+  --ba-bg: #F4F8FF;
+  --ba-surface: #EAF2FF;
+  --ba-raised: #FFFFFF;
+  --ba-line: #C9DAF5;
+  --ba-primary: #006EFF;
+  --ba-accent: #3B8BFF;
+  --ba-white: #071A3A;
+  --ba-body: #27446F;
+  --ba-text: #27446F;
+  --ba-muted: #4F6A99;
+
+  --ba-on-accent: #FFFFFF;
+  --ba-link: color-mix(in srgb, #006EFF 68%, #00112E);
+  --ba-link-hover: color-mix(in srgb, #006EFF 54%, #000B1F);
+  --ba-link-active: color-mix(in srgb, #006EFF 46%, #00091A);
+  --ba-focus: #006EFF;
+  --ba-focus-inverse: #FFFFFF;
+}

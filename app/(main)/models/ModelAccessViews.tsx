@@ -7,7 +7,7 @@
  * (split via lib/modelAccess). Nothing here reads eligibility from the public
  * catalog, so these panels still work when the public catalog is unavailable.
  */
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
 import {
   AlertTriangle,
@@ -30,6 +30,7 @@ import {
   type ModelAccessStatus,
 } from '@/lib/modelAccess'
 import { capabilityKm, modelDescriptionKm } from './modelTextKm'
+import { cardFloatDelay, useCardGridLive, useCardTilt } from './cardMotion'
 import s from './models.module.css'
 
 function compact(n: number): string {
@@ -77,6 +78,134 @@ function NoSearchMatch({ km, totalCount, search }: { km: boolean; totalCount: nu
   )
 }
 
+function PersonalModelCard({
+  m,
+  index,
+  km,
+  copiedCode,
+  onCopyCode,
+  publicModelIds,
+}: {
+  m: ModelAccessModel
+  index: number
+  km: boolean
+  copiedCode: string | null
+  onCopyCode: (code: string) => void
+  publicModelIds: ReadonlySet<string>
+}) {
+  const { ref: cardRef, onPointerMove, onPointerLeave, onPointerCancel } = useCardTilt<HTMLElement>()
+  const description = m.description ?? noDescription(km)
+  const displayedDescription = km ? modelDescriptionKm(description) : description
+  const capabilities = [
+    m.supportsReasoning && (km ? capabilityKm('Reasoning') : 'Reasoning'),
+    m.supportsImage && (km ? capabilityKm('Vision') : 'Vision'),
+    m.supportsTools && (km ? capabilityKm('Tools') : 'Tools'),
+  ].filter(Boolean) as string[]
+  return (
+    <div
+      className={s.modelCell}
+      style={{ '--card-delay': cardFloatDelay(index) } as CSSProperties}
+    >
+      <article
+        ref={cardRef}
+        className={s.modelCard}
+        onPointerMove={onPointerMove}
+        onPointerLeave={onPointerLeave}
+        onPointerCancel={onPointerCancel}
+      >
+        <span className={s.cardGlare} aria-hidden="true" />
+        <div className={s.cardTop}>
+          <h3 className={s.cardTitle}>{m.label}</h3>
+          <div className={s.cardBadges}>
+            <ModelDiscountBadge discountPercent={m.discountPercent} variant="site" />
+            {m.creditMultiplier !== 1 && (
+              <span className={s.multiplier}>{m.creditMultiplier}×</span>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => onCopyCode(m.code)}
+          aria-label={km ? `ចម្លង ID ម៉ូដែល ${m.code}` : `Copy model ID ${m.code}`}
+          className={s.codeCopy}
+        >
+          <code>{m.code}</code>
+          {copiedCode === m.code ? (
+            <Check size={13} aria-hidden />
+          ) : (
+            <Copy size={13} aria-hidden />
+          )}
+        </button>
+        <p className={s.cardDesc}>{displayedDescription}</p>
+
+        <div className={s.cardRates}>
+          {(
+            [
+              ['Input', m.creditPricePer1M.input],
+              ['Output', m.creditPricePer1M.output],
+              ['Cache', m.creditPricePer1M.cacheRead],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className={s.cardRate}>
+              <div className={s.cardRateLabel}>
+                {km ? (RATE_LABEL_KM[label] ?? label) : label}
+              </div>
+              <div className={s.cardRateVal}>
+                {compact(value)} {km ? 'ឥណទាន' : 'credits'} / 1M
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className={s.cardTags}>
+          {m.contextWindow != null && (
+            <span className={s.cardTag}>
+              {compact(m.contextWindow)} {km ? 'បរិបទ' : 'context'}
+            </span>
+          )}
+          {m.maxInputTokens != null && m.maxInputTokens !== m.contextWindow && (
+            <span className={s.cardTag}>
+              {compact(m.maxInputTokens)} {km ? 'បញ្ចូលអតិបរមា' : 'max in'}
+            </span>
+          )}
+          {m.maxOutputTokens != null && (
+            <span className={s.cardTag}>
+              {compact(m.maxOutputTokens)} {km ? 'បញ្ចេញអតិបរមា' : 'max out'}
+            </span>
+          )}
+          {capabilities.map((label) => (
+            <span key={label} className={s.cardTag}>
+              {label}
+            </span>
+          ))}
+          {m.requiresPolicy && (
+            <Link
+              href={`/dashboard/models/request/${encodeURIComponent(m.code)}`}
+              className={`${s.cardTag} ${s.policyTag}`}
+            >
+              {km ? `គោលការណ៍ v${m.policyVersion ?? 1}` : `Policy v${m.policyVersion ?? 1}`}
+            </Link>
+          )}
+        </div>
+
+        <div className={s.cardFoot}>
+          <span className={`${s.statusPill} ${s.statusAllow}`}>
+            {km ? 'សកម្ម' : 'Active'}
+          </span>
+          {publicModelIds.has(m.code) && (
+            <Link
+              href={`/models/${encodeURIComponent(m.code)}`}
+              className={s.cardLink}
+            >
+              {km ? 'មើលព័ត៌មានលម្អិត API →' : 'View API details →'}
+            </Link>
+          )}
+        </div>
+      </article>
+    </div>
+  )
+}
+
 interface MyModelsPanelProps {
   models: ModelAccessModel[]
   totalCount: number
@@ -102,6 +231,8 @@ export function MyModelsPanel({
   onShowRestricted,
 }: MyModelsPanelProps) {
   const [copiedCode, setCopiedCode] = useState<string | null>(null)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const gridLive = useCardGridLive(gridRef, totalCount !== 0 && models.length > 0)
 
   function copyCode(code: string) {
     void navigator.clipboard.writeText(code)
@@ -154,107 +285,18 @@ export function MyModelsPanel({
   }
 
   return (
-    <div className={s.modelGrid}>
-      {models.map((m) => {
-        const description = m.description ?? noDescription(km)
-        const displayedDescription = km ? modelDescriptionKm(description) : description
-        const capabilities = [
-          m.supportsReasoning && (km ? capabilityKm('Reasoning') : 'Reasoning'),
-          m.supportsImage && (km ? capabilityKm('Vision') : 'Vision'),
-          m.supportsTools && (km ? capabilityKm('Tools') : 'Tools'),
-        ].filter(Boolean) as string[]
-        return (
-          <article key={m.code} className={s.modelCard}>
-            <div className={s.cardTop}>
-              <h3 className={s.cardTitle}>{m.label}</h3>
-              <div className={s.cardBadges}>
-                <ModelDiscountBadge discountPercent={m.discountPercent} variant="site" />
-                {m.creditMultiplier !== 1 && (
-                  <span className={s.multiplier}>{m.creditMultiplier}×</span>
-                )}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => copyCode(m.code)}
-              aria-label={km ? `ចម្លង ID ម៉ូដែល ${m.code}` : `Copy model ID ${m.code}`}
-              className={s.codeCopy}
-            >
-              <code>{m.code}</code>
-              {copiedCode === m.code ? (
-                <Check size={13} aria-hidden />
-              ) : (
-                <Copy size={13} aria-hidden />
-              )}
-            </button>
-            <p className={s.cardDesc}>{displayedDescription}</p>
-
-            <div className={s.cardRates}>
-              {(
-                [
-                  ['Input', m.creditPricePer1M.input],
-                  ['Output', m.creditPricePer1M.output],
-                  ['Cache', m.creditPricePer1M.cacheRead],
-                ] as const
-              ).map(([label, value]) => (
-                <div key={label} className={s.cardRate}>
-                  <div className={s.cardRateLabel}>
-                    {km ? (RATE_LABEL_KM[label] ?? label) : label}
-                  </div>
-                  <div className={s.cardRateVal}>
-                    {compact(value)} {km ? 'ឥណទាន' : 'credits'} / 1M
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            <div className={s.cardTags}>
-              {m.contextWindow != null && (
-                <span className={s.cardTag}>
-                  {compact(m.contextWindow)} {km ? 'បរិបទ' : 'context'}
-                </span>
-              )}
-              {m.maxInputTokens != null && m.maxInputTokens !== m.contextWindow && (
-                <span className={s.cardTag}>
-                  {compact(m.maxInputTokens)} {km ? 'បញ្ចូលអតិបរមា' : 'max in'}
-                </span>
-              )}
-              {m.maxOutputTokens != null && (
-                <span className={s.cardTag}>
-                  {compact(m.maxOutputTokens)} {km ? 'បញ្ចេញអតិបរមា' : 'max out'}
-                </span>
-              )}
-              {capabilities.map((label) => (
-                <span key={label} className={s.cardTag}>
-                  {label}
-                </span>
-              ))}
-              {m.requiresPolicy && (
-                <Link
-                  href={`/dashboard/models/request/${encodeURIComponent(m.code)}`}
-                  className={`${s.cardTag} ${s.policyTag}`}
-                >
-                  {km ? `គោលការណ៍ v${m.policyVersion ?? 1}` : `Policy v${m.policyVersion ?? 1}`}
-                </Link>
-              )}
-            </div>
-
-            <div className={s.cardFoot}>
-              <span className={`${s.statusPill} ${s.statusAllow}`}>
-                {km ? 'សកម្ម' : 'Active'}
-              </span>
-              {publicModelIds.has(m.code) && (
-                <Link
-                  href={`/models/${encodeURIComponent(m.code)}`}
-                  className={s.cardLink}
-                >
-                  {km ? 'មើលព័ត៌មានលម្អិត API →' : 'View API details →'}
-                </Link>
-              )}
-            </div>
-          </article>
-        )
-      })}
+    <div ref={gridRef} className={s.modelGrid} data-live={gridLive ? 'true' : 'false'}>
+      {models.map((m, index) => (
+        <PersonalModelCard
+          key={m.code}
+          m={m}
+          index={index}
+          km={km}
+          copiedCode={copiedCode}
+          onCopyCode={copyCode}
+          publicModelIds={publicModelIds}
+        />
+      ))}
     </div>
   )
 }
@@ -377,6 +419,82 @@ function lockedBannerCopy(model: ModelAccessModel, km: boolean) {
   }
 }
 
+function RestrictedModelCard({
+  m,
+  index,
+  km,
+  onSelect,
+}: {
+  m: ModelAccessModel
+  index: number
+  km: boolean
+  onSelect: (model: ModelAccessModel) => void
+}) {
+  const { ref: cardRef, onPointerMove, onPointerLeave, onPointerCancel } = useCardTilt<HTMLDivElement>()
+  const action = modelAccessAction(m.code, m.accessStatus)
+  const actionCopy = modelAccessActionCopy(m.accessStatus)
+  const description =
+    m.description ??
+    (km
+      ? 'ម៉ូដែលមានកំណត់ដែលត្រូវការការអនុម័តពីអ្នកគ្រប់គ្រង និងកិច្ចព្រមព្រៀងលើគោលការណ៍។'
+      : 'Restricted model requiring administrator approval and policy agreement.')
+  return (
+    <div
+      className={s.modelCell}
+      style={{ '--card-delay': cardFloatDelay(index) } as CSSProperties}
+    >
+      <div
+        ref={cardRef}
+        onClick={() => onSelect(m)}
+        onPointerMove={onPointerMove}
+        onPointerLeave={onPointerLeave}
+        onPointerCancel={onPointerCancel}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            onSelect(m)
+          }
+        }}
+        className={`${s.modelCard} ${s.modelCardRestricted}`}
+      >
+        <span className={s.cardGlare} aria-hidden="true" />
+        <div className={s.cardTop}>
+          <h3 className={s.cardTitle}>{m.label}</h3>
+          <div className={s.cardBadges}>
+            <ModelDiscountBadge discountPercent={m.discountPercent} variant="site" />
+            {restrictedStatusPill(m.accessStatus, km)}
+          </div>
+        </div>
+        <div className={s.cardCodeLine}>
+          <code>{m.code}</code>
+        </div>
+        <p className={s.cardDesc}>{km ? modelDescriptionKm(description) : description}</p>
+        <div className={s.cardFoot}>
+          <span className={s.cardPolicy}>
+            {m.policyTitle
+              ? `${m.policyTitle} (v${m.policyVersion ?? 1})`
+              : km
+                ? 'ត្រូវការគោលការណ៍'
+                : 'Policy required'}
+          </span>
+          {action && (
+            <Link
+              href={action.href}
+              onClick={(e) => e.stopPropagation()}
+              className={s.cardLink}
+            >
+              {km ? actionCopy.km : actionCopy.en}
+              <ArrowRight size={12} aria-hidden />
+            </Link>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 interface RestrictedModelsPanelProps {
   models: ModelAccessModel[]
   totalCount: number
@@ -398,6 +516,8 @@ export function RestrictedModelsPanel({
   km,
 }: RestrictedModelsPanelProps) {
   const [selected, setSelected] = useState<ModelAccessModel | null>(null)
+  const gridRef = useRef<HTMLDivElement>(null)
+  const gridLive = useCardGridLive(gridRef, totalRestricted !== 0 && models.length > 0)
 
   const banner = useMemo(
     () => (selected ? lockedBannerCopy(selected, km) : null),
@@ -456,62 +576,10 @@ export function RestrictedModelsPanel({
         )
       })()}
 
-      <div className={s.modelGrid}>
-        {models.map((m) => {
-          const action = modelAccessAction(m.code, m.accessStatus)
-          const actionCopy = modelAccessActionCopy(m.accessStatus)
-          const description =
-            m.description ??
-            (km
-              ? 'ម៉ូដែលមានកំណត់ដែលត្រូវការការអនុម័តពីអ្នកគ្រប់គ្រង និងកិច្ចព្រមព្រៀងលើគោលការណ៍។'
-              : 'Restricted model requiring administrator approval and policy agreement.')
-          return (
-            <div
-              key={m.code}
-              onClick={() => setSelected(m)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault()
-                  setSelected(m)
-                }
-              }}
-              className={`${s.modelCard} ${s.modelCardRestricted}`}
-            >
-              <div className={s.cardTop}>
-                <h3 className={s.cardTitle}>{m.label}</h3>
-                <div className={s.cardBadges}>
-                  <ModelDiscountBadge discountPercent={m.discountPercent} variant="site" />
-                  {restrictedStatusPill(m.accessStatus, km)}
-                </div>
-              </div>
-              <div className={s.cardCodeLine}>
-                <code>{m.code}</code>
-              </div>
-              <p className={s.cardDesc}>{km ? modelDescriptionKm(description) : description}</p>
-              <div className={s.cardFoot}>
-                <span className={s.cardPolicy}>
-                  {m.policyTitle
-                    ? `${m.policyTitle} (v${m.policyVersion ?? 1})`
-                    : km
-                      ? 'ត្រូវការគោលការណ៍'
-                      : 'Policy required'}
-                </span>
-                {action && (
-                  <Link
-                    href={action.href}
-                    onClick={(e) => e.stopPropagation()}
-                    className={s.cardLink}
-                  >
-                    {km ? actionCopy.km : actionCopy.en}
-                    <ArrowRight size={12} aria-hidden />
-                  </Link>
-                )}
-              </div>
-            </div>
-          )
-        })}
+      <div ref={gridRef} className={s.modelGrid} data-live={gridLive ? 'true' : 'false'}>
+        {models.map((m, index) => (
+          <RestrictedModelCard key={m.code} m={m} index={index} km={km} onSelect={setSelected} />
+        ))}
       </div>
     </>
   )

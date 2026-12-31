@@ -39,7 +39,7 @@ async function writeClipboard(text: string): Promise<boolean> {
 
 /**
  * Command strips in FAQ answers. Each command sits on a graphite strip with a
- * Copy button that announces "Command copied." for 2.2 seconds; when the
+ * Copy button that shows and announces "Copied" for 1.5 seconds; when the
  * clipboard is denied the strip's command is selected for manual copying.
  */
 export default function FaqCommands({ commands }: { commands: Command[] }) {
@@ -80,7 +80,7 @@ export default function FaqCommands({ commands }: { commands: Command[] }) {
     setNotice("");
     setCopied(text);
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setCopied(null), 2200);
+    timerRef.current = setTimeout(() => setCopied(null), 1500);
   }, [failedNotice]);
 
   return (
@@ -97,6 +97,7 @@ export default function FaqCommands({ commands }: { commands: Command[] }) {
                   <button
                     type="button"
                     className={s.cmdCopy}
+                    data-copied={isCopied ? "true" : undefined}
                     aria-label={km ? `ចម្លងពាក្យបញ្ជា៖ ${label}` : `Copy command: ${label}`}
                     onClick={() => void copy(command, label)}
                   >
@@ -115,7 +116,7 @@ export default function FaqCommands({ commands }: { commands: Command[] }) {
           );
         })}
       </dl>
-      <p className="sr-only" role="status" lang={km ? "km" : undefined}>
+      <p className="sr-only" role="status" aria-live="polite" lang={km ? "km" : undefined}>
         {copied ? (km ? "បានចម្លងពាក្យបញ្ជា។" : "Command copied.") : notice}
       </p>
     </div>

@@ -296,6 +296,15 @@ function DirectionsGallery() {
                   <span className="dr-dir__name">{item.name}</span>
                 </button>
               ))}
+              <Link
+                href={`/interactive?view=gallery&lang=${lang}&theme=${theme}`}
+                className="dr-dir dr-dir--link"
+                title="Open Direction D — Interactive (local draft)"
+                aria-label="Direction D — Interactive — open the local draft preview"
+              >
+                <span className="dr-dir__key" aria-hidden="true">D</span>
+                <span className="dr-dir__name">Interactive</span>
+              </Link>
             </div>
           </div>
 

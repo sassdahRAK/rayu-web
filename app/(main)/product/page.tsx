@@ -22,6 +22,7 @@ import {
   SectionHead,
 } from './ProductUI'
 import { FlowTrace, HubHeroPanel, SharedStateCard } from './ProductVisuals'
+import TiltPanel from './ProductTilt'
 import { DOCS, getDesktopAvailability } from './data'
 import { PRODUCT_TEXT_KM, productBadgeKm } from './productTextKm'
 import s from './product.module.css'
@@ -150,14 +151,14 @@ export default function ProductHubPage() {
             />
           }
         />
-        <ul className={s.surfaceGrid}>
+        <ul className={s.surfaceGrid} data-pm-stagger="">
           {CARD_META.map((card) => {
             const product = PRODUCTS[card.id]
             const kmCopy = PRODUCT_TEXT_KM[card.id]
             const isStudio = card.id === 'studio'
             const isDesktop = card.id === 'desktop'
             return (
-              <li className={s.surfaceCard} key={card.id}>
+              <li className={s.surfaceCard} key={card.id} data-pm-reveal="card">
                 <div className={s.surfaceTop}>
                   <div className={s.surfaceHead}>
                     <span className={s.surfaceIconBox} aria-hidden="true">
@@ -322,9 +323,9 @@ export default function ProductHubPage() {
               </ActionLink>
             </div>
           </div>
-          <div className={s.flowCard}>
+          <TiltPanel className={s.flowCard} floatIndex={3}>
             <FlowTrace steps={ORCH_STEPS} />
-          </div>
+          </TiltPanel>
         </div>
       </Section>
 
@@ -378,8 +379,8 @@ export default function ProductHubPage() {
             />
           }
         />
-        <ol className={s.numGrid}>
-          <li className={s.numStep}>
+        <ol className={s.numGrid} data-pm-stagger="">
+          <li className={s.numStep} data-pm-reveal="card">
             <span className={s.numNum}>01</span>
             <p className={s.numTitle}>
               <LocalText en="Choose a surface" km="ជ្រើសរើសផ្ទាំងប្រើប្រាស់" />
@@ -391,7 +392,7 @@ export default function ProductHubPage() {
               />
             </p>
           </li>
-          <li className={s.numStep}>
+          <li className={s.numStep} data-pm-reveal="card">
             <span className={s.numNum}>02</span>
             <p className={s.numTitle}>
               <LocalText en="Copy the command" km="ចម្លងពាក្យបញ្ជា" />
@@ -403,7 +404,7 @@ export default function ProductHubPage() {
               />
             </p>
           </li>
-          <li className={s.numStep}>
+          <li className={s.numStep} data-pm-reveal="card">
             <span className={s.numNum}>03</span>
             <p className={s.numTitle}>
               <LocalText

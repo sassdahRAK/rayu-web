@@ -1,0 +1,254 @@
+/* Blue Aurora · Usage section chrome. Panels inside keep their own styles. */
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.section :focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 160% at 0% 0%, var(--primary-tint) 0%, transparent 60%),
+    var(--canvas-soft);
+}
+
+.titleBlock {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink-strong);
+}
+
+.lead {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--mute);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.seg {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--canvas);
+}
+
+.segIcon {
+  margin-left: 6px;
+  color: var(--mute);
+}
+
+.segBtn {
+  min-width: 48px;
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  font-family: ui-monospace, 'SFMono-Regular', 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mute);
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.segBtn:hover {
+  background: var(--canvas-3);
+  color: var(--ink);
+}
+
+.segBtn[aria-pressed='true'] {
+  background: var(--primary);
+  color: var(--on-primary-button);
+}
+
+.refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--canvas-soft);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.refresh:hover {
+  border-color: var(--hairline-strong);
+  background: var(--canvas-3);
+}
+
+.refresh:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.refreshSpin {
+  color: var(--primary-text);
+  animation: uds-spin 0.9s linear infinite;
+}
+
+.refreshIdle {
+  color: var(--mute);
+}
+
+@keyframes uds-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .refreshSpin {
+    animation: none;
+  }
+}
+
+.alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--danger-line);
+  border-radius: 12px;
+  background: var(--danger-tint);
+  font-size: 13px;
+}
+
+.alertText {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--danger);
+  min-width: 0;
+}
+
+.alertAction {
+  flex-shrink: 0;
+  height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font-weight: 500;
+  color: var(--ink);
+  text-decoration: underline dashed;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.alertAction:hover {
+  color: var(--primary-text);
+}
+
+/* ---------------------------------------------------------- request logbook */
+
+.records {
+  border: 1px solid var(--hairline);
+  border-radius: 16px;
+  background: var(--canvas-soft);
+  padding: 14px 16px;
+}
+
+.recordsBtn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recordsMain {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.recordsIcon {
+  flex-shrink: 0;
+  color: var(--primary-text);
+}
+
+.recordsTitle {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink-strong);
+}
+
+.recordsMeta {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--mute);
+}
+
+.recordsChevron {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  color: var(--mute);
+}
+
+.recordsChevron svg {
+  transition: transform 0.2s ease;
+}
+
+.recordsChevron[data-open='true'] svg {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .recordsChevron svg {
+    transition: none;
+  }
+}
+
+.recordsBody {
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+}

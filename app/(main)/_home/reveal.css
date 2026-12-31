@@ -1,0 +1,73 @@
+/*
+ * Shared homepage entrance motion, imported from HomeReveal.tsx so the reveal
+ * system owns its keyframes instead of borrowing a section module.
+ *
+ * Global, but scoped to the Blue Aurora homepage root. Content is visible by
+ * default (SSR, no JS, reduced motion): HomeReveal adds `data-hm-in` once to a
+ * below-fold element when it enters the viewport, and strips it when the
+ * animation settles.
+ *
+ * Variants (all 700ms, --ba-ease):
+ *   head | lead | card  rise 14px into place with opacity
+ *   fade                opacity only, for elements that should not move
+ *   line                a rule drawn from its left edge
+ * The delay reads `--hm-i`, which a `data-hm-stagger` parent fills in at 60ms
+ * steps (HomeReveal assigns it in document order).
+ */
+
+@keyframes hm-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes hm-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes hm-line {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.rs.rs-blue .bh-page [data-hm='head'][data-hm-in],
+.rs.rs-blue .bh-page [data-hm='lead'][data-hm-in],
+.rs.rs-blue .bh-page [data-hm='card'][data-hm-in] {
+  animation: hm-rise var(--ba-dur-reveal) var(--ba-ease) calc(var(--hm-i, 0) * 60ms) backwards;
+}
+
+.rs.rs-blue .bh-page [data-hm='fade'][data-hm-in] {
+  animation: hm-fade var(--ba-dur-reveal) var(--ba-ease) calc(var(--hm-i, 0) * 60ms) backwards;
+}
+
+.rs.rs-blue .bh-page [data-hm='line'][data-hm-in] {
+  transform-origin: left center;
+  animation: hm-line var(--ba-dur-reveal) var(--ba-ease) calc(var(--hm-i, 0) * 60ms) backwards;
+}
+
+/* Staggered group: children step 60ms apart in document order. This outranks
+   the variant rules (and any section module delay) so the group reads as one
+   sequence. */
+.rs.rs-blue .bh-page [data-hm-stagger] [data-hm][data-hm-in] {
+  animation-delay: calc(var(--hm-i, 0) * 60ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rs.rs-blue .bh-page [data-hm][data-hm-in] {
+    animation: none;
+  }
+}

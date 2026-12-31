@@ -25,6 +25,7 @@ import {
 } from '@/lib/billingApi'
 import { clearReadCache } from '@/lib/clientReadCache'
 import { Calendar, Activity, ChevronDown, RefreshCw, AlertCircle } from 'lucide-react'
+import styles from './UsageDashboardSection.module.css'
 
 const WINDOWS = [7, 30, 90] as const
 
@@ -112,36 +113,26 @@ export default function UsageDashboardSection({ token }: { token: string | null 
   }
 
   return (
-    <div className="space-y-5">
+    <div className={styles.section}>
       {/* Pinned logbook header with the time range switcher */}
-      <div className="rc-toolbar flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
-            Request usage
-          </h2>
-          <p className="m-0 mt-0.5 hidden text-[12.5px] leading-[1.5] text-[var(--mute)] sm:block">
-            {days}-day window · Requests, model routing, and cache efficiency across your sessions.
+      <div className={`rc-toolbar ${styles.toolbar}`}>
+        <div className={styles.titleBlock}>
+          <h2 className={styles.title}>Request usage</h2>
+          <p className={`${styles.lead} hidden sm:block`}>
+            {days}-day window · requests, model routing, cache efficiency
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="group"
-            aria-label="Time range"
-            className="flex items-center gap-1 rounded-[12px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-1"
-          >
-            <Calendar size={13} className="ml-1.5 text-[var(--mute)]" aria-hidden="true" />
+        <div className={styles.controls}>
+          <div role="group" aria-label="Time range" className={styles.seg}>
+            <Calendar size={13} className={styles.segIcon} aria-hidden="true" />
             {WINDOWS.map((w) => (
               <button
                 key={w}
                 type="button"
                 onClick={() => setDays(w)}
                 aria-pressed={days === w}
-                className={`h-9 min-w-[48px] cursor-pointer rounded-[9px] px-3 font-mono text-[12px] font-medium transition-colors ${
-                  days === w
-                    ? 'bg-[var(--primary)] text-[var(--on-primary-button)]'
-                    : 'text-[var(--mute)] hover:bg-[var(--canvas-3)] hover:text-[var(--ink)]'
-                }`}
+                className={styles.segBtn}
               >
                 {w}d
               </button>
@@ -154,12 +145,12 @@ export default function UsageDashboardSection({ token }: { token: string | null 
             disabled={loading}
             aria-label={loading ? 'Refreshing usage' : 'Refresh usage'}
             aria-busy={loading}
-            className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas-soft)] px-3.5 text-[13px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--hairline-soft)] hover:bg-[var(--canvas-3)] disabled:opacity-50"
+            className={styles.refresh}
           >
             <RefreshCw
               size={14}
               aria-hidden="true"
-              className={loading ? 'animate-spin text-[var(--primary-text)]' : 'text-[var(--mute)]'}
+              className={loading ? styles.refreshSpin : styles.refreshIdle}
             />
             <span className="hidden sm:inline">{loading ? 'Refreshing…' : 'Refresh'}</span>
           </button>
@@ -167,18 +158,15 @@ export default function UsageDashboardSection({ token }: { token: string | null 
       </div>
 
       {error && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-[12px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px]"
-        >
-          <div className="flex items-center gap-2 text-[var(--danger)]">
+        <div role="alert" className={styles.alert}>
+          <div className={styles.alertText}>
             <AlertCircle size={15} aria-hidden="true" className="shrink-0" />
-            <span>{error}</span>
+            <span className="min-w-0 break-words">{error}</span>
           </div>
           <button
             type="button"
             onClick={() => void load(undefined, { fresh: true })}
-            className="h-10 shrink-0 rounded-lg px-2.5 font-medium text-[var(--ink)] underline decoration-dashed underline-offset-2 hover:text-[var(--primary-text)]"
+            className={styles.alertAction}
           >
             Retry
           </button>
@@ -205,35 +193,29 @@ export default function UsageDashboardSection({ token }: { token: string | null 
       {byProduct && <ProductUsagePanel summary={byProduct} />}
 
       {/* Collapsible individual requests section */}
-      <section className="rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 sm:p-5">
+      <section className={styles.records}>
         <button
           type="button"
           onClick={() => setShowRecords((v) => !v)}
-          className="flex min-h-[44px] w-full items-center justify-between gap-2 border-0 bg-transparent p-0 text-left"
+          className={styles.recordsBtn}
           aria-expanded={showRecords}
         >
-          <div className="flex min-w-0 items-center gap-2">
-            <Activity size={16} aria-hidden="true" className="shrink-0 text-[var(--primary-text)]" />
-            <span className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
-              Request log
-            </span>
-            <span className="hidden text-[12.5px] font-normal text-[var(--mute)] sm:inline">
+          <div className={styles.recordsMain}>
+            <Activity size={16} aria-hidden="true" className={styles.recordsIcon} />
+            <span className={styles.recordsTitle}>Request log</span>
+            <span className={`${styles.recordsMeta} hidden sm:inline`}>
               ({showRecords ? 'Hide recent requests' : 'Show the last 50 requests'})
             </span>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5 text-[var(--mute)]">
-            <span className="hidden text-[12.5px] sm:inline">
+          <div className={styles.recordsChevron} data-open={showRecords}>
+            <span className={`${styles.recordsMeta} hidden sm:inline`}>
               {showRecords ? 'Collapse' : 'Expand'}
             </span>
-            <ChevronDown
-              size={14}
-              aria-hidden="true"
-              className={`transform transition-transform duration-200 ${showRecords ? 'rotate-180' : ''}`}
-            />
+            <ChevronDown size={14} aria-hidden="true" />
           </div>
         </button>
         {showRecords && (
-          <div className="mt-2 border-t border-[var(--hairline)] pt-4">
+          <div className={styles.recordsBody}>
             <UsageRecordsTable rows={records} />
           </div>
         )}

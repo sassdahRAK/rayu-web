@@ -61,7 +61,7 @@ async function writeClipboard(text: string): Promise<boolean> {
 /**
  * Common RayuCode issues with a Copy for AI action on every issue. Copying
  * puts a self-contained prompt (issue, checks, docs URL, environment
- * checklist) on the clipboard; the button shows "Copied" for two seconds and
+ * checklist) on the clipboard; the button shows "Copied" for 1.5 seconds and
  * a polite status region announces it.
  */
 export default function FaqIssues() {
@@ -91,7 +91,7 @@ export default function FaqIssues() {
       setNotice('')
       setCopiedId(issue.id)
       if (timerRef.current) clearTimeout(timerRef.current)
-      timerRef.current = setTimeout(() => setCopiedId(null), 2000)
+      timerRef.current = setTimeout(() => setCopiedId(null), 1500)
     },
     [km, text.failed],
   )

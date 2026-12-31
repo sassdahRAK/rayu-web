@@ -1,0 +1,509 @@
+/*
+ * Supported models — tilt + spotlight cards (Blue Aurora, home route only).
+ *
+ * Each card is a link: brand sigil, name, context + capability chips, In/Out
+ * rates and a details affordance. On fine pointers with motion allowed the card
+ * tilts up to ±8° toward the cursor (rAF-throttled, springs back on leave) and
+ * a masked ::before ring paints a radial spotlight along the 1px border while
+ * the .glare layer washes the interior; both follow --mx/--my set on
+ * pointermove. An ambient 7s float (translateY ±4px, staggered per card) runs
+ * only while the grid is on-screen and the tab is visible, pauses on hover or
+ * focus, and is stripped together with every transform under
+ * prefers-reduced-motion. Nothing is revealed only on hover, so layout never
+ * shifts.
+ */
+
+.section {
+  --mc-radius: var(--ba-radius-lg);
+  --mc-line-hover: color-mix(in srgb, var(--ba-line) 55%, var(--ba-accent) 45%);
+  --mc-spot: color-mix(in srgb, var(--ba-accent) 92%, var(--ba-white) 8%);
+  --mc-wash: color-mix(in srgb, var(--ba-accent) 20%, transparent);
+  --mc-shadow:
+    0 1px 0 color-mix(in srgb, var(--ba-white) 6%, transparent) inset,
+    0 2px 4px color-mix(in srgb, var(--ba-bg) 78%, transparent),
+    0 20px 40px -24px color-mix(in srgb, var(--ba-bg) 96%, transparent);
+  --mc-shadow-hover:
+    0 1px 0 color-mix(in srgb, var(--ba-white) 12%, transparent) inset,
+    0 3px 6px color-mix(in srgb, var(--ba-bg) 72%, transparent),
+    0 30px 56px -26px color-mix(in srgb, var(--ba-bg) 96%, transparent),
+    0 0 44px -14px color-mix(in srgb, var(--ba-accent) 42%, transparent);
+  padding-block: var(--ba-section-y);
+  color: var(--ba-body);
+  font-family: var(--rayu-body, inherit);
+}
+
+:global(html[data-theme="light"]) .section {
+  --mc-spot: color-mix(in srgb, var(--ba-primary) 82%, var(--ba-accent) 18%);
+  --mc-wash: color-mix(in srgb, var(--ba-accent) 13%, transparent);
+  --mc-shadow:
+    0 1px 0 color-mix(in srgb, var(--ba-raised) 94%, transparent) inset,
+    0 1px 2px color-mix(in srgb, var(--ba-white) 8%, transparent),
+    0 16px 34px -20px color-mix(in srgb, var(--ba-white) 26%, transparent);
+  --mc-shadow-hover:
+    0 1px 0 color-mix(in srgb, var(--ba-raised) 94%, transparent) inset,
+    0 2px 5px color-mix(in srgb, var(--ba-white) 10%, transparent),
+    0 26px 48px -22px color-mix(in srgb, var(--ba-white) 30%, transparent),
+    0 0 38px -16px color-mix(in srgb, var(--ba-primary) 26%, transparent);
+}
+
+/* ── Section head ────────────────────────────────────────── */
+
+.headRow {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-bottom: clamp(24px, 2.6vw, 36px);
+}
+
+.heading {
+  max-width: 700px;
+}
+
+.h2 {
+  margin: 0;
+  color: var(--ba-white);
+  font-family: var(--rayu-heading, inherit);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  font-size: clamp(28px, 2.8vw, 40px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.lead {
+  margin: 12px 0 0;
+  color: var(--ba-body);
+  font-size: clamp(16px, 1.2vw, 18px);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: var(--ba-radius);
+  color: var(--ba-link, var(--ba-accent));
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.all > span {
+  display: inline-block;
+}
+
+.section .all.all:focus-visible {
+  outline: 3px solid var(--ba-focus, var(--ba-accent));
+  outline-offset: 3px;
+}
+
+/* ── Grid ────────────────────────────────────────────────── */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(16px, 1.7vw, 22px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 1023px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.cell {
+  min-width: 0;
+}
+
+/*
+ * Ambient float: ±4px over 7s, staggered by --mc-delay (set per card from its
+ * index) so the row breathes out of phase. Only runs while the grid is on
+ * screen and the tab is visible (data-live), pauses while hovered or focused,
+ * and never exists under prefers-reduced-motion.
+ */
+@keyframes mcFloat {
+  0%,
+  100% {
+    transform: translate3d(0, -4px, 0);
+  }
+  50% {
+    transform: translate3d(0, 4px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .grid[data-live="true"] .cell {
+    animation: mcFloat 7s ease-in-out infinite;
+    animation-delay: var(--mc-delay, 0s);
+  }
+
+  .grid[data-live="true"] .cell:hover,
+  .grid[data-live="true"] .cell:focus-within {
+    animation-play-state: paused;
+  }
+}
+
+/* ── Card ────────────────────────────────────────────────── */
+
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+  padding: clamp(18px, 1.6vw, 24px);
+  border: 1px solid var(--ba-line);
+  border-radius: var(--mc-radius);
+  background: var(--ba-raised);
+  box-shadow: var(--mc-shadow);
+  color: var(--ba-body);
+  text-decoration: none;
+}
+
+/*
+ * Spotlight border: a 1px ring cut out of a radial gradient by an alpha mask.
+ * inset -1px lines the ring up with the card's border box so the base
+ * var(--ba-line) border stays visible in grayscale and the accent only
+ * appears once the pointer is driving --mx/--my (data-tilt).
+ */
+.card::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(
+    240px circle at var(--mx, 50%) var(--my, 50%),
+    var(--mc-spot) 0%,
+    color-mix(in srgb, var(--mc-spot) 40%, transparent) 40%,
+    transparent 72%
+  );
+  -webkit-mask:
+    linear-gradient(var(--ba-white) 0 0) content-box,
+    linear-gradient(var(--ba-white) 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(var(--ba-white) 0 0) content-box,
+    linear-gradient(var(--ba-white) 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.section .card.card:focus-visible {
+  outline: 3px solid var(--ba-focus, var(--ba-accent));
+  outline-offset: 3px;
+}
+
+.glare {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--mc-radius) - 1px);
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    var(--mc-wash) 0%,
+    transparent 68%
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+
+.card > :not(.glare) {
+  position: relative;
+  z-index: 1;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sigil {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--ba-line) 68%, var(--ba-accent) 32%);
+  border-radius: var(--ba-radius-lg);
+  background:
+    linear-gradient(150deg, color-mix(in srgb, var(--ba-accent) 20%, transparent), transparent 72%),
+    var(--ba-bg);
+  box-shadow: 0 8px 16px -10px color-mix(in srgb, var(--ba-accent) 70%, transparent);
+}
+
+:global(html[data-theme="light"]) .sigil {
+  background:
+    linear-gradient(150deg, color-mix(in srgb, var(--ba-accent) 14%, transparent), transparent 72%),
+    var(--ba-raised);
+}
+
+.name {
+  min-width: 0;
+  color: var(--ba-white);
+  font-family: var(--rayu-heading, inherit);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  font-size: clamp(18px, 1.45vw, 20px);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.badge {
+  flex: none;
+  margin-left: auto;
+}
+
+/* ── Chips ───────────────────────────────────────────────── */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: color-mix(in srgb, var(--ba-bg) 52%, transparent);
+  color: var(--ba-muted);
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.ctx {
+  border-color: color-mix(in srgb, var(--ba-line) 58%, var(--ba-accent) 42%);
+  color: var(--ba-body);
+}
+
+:global(html[data-theme="light"]) .chip {
+  background: color-mix(in srgb, var(--ba-surface) 70%, var(--ba-raised) 30%);
+}
+
+/* ── Rates ───────────────────────────────────────────────── */
+
+.rateBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.rates {
+  display: flex;
+  align-items: stretch;
+  gap: clamp(16px, 1.5vw, 24px);
+}
+
+.rateCol {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.rateCol + .rateCol {
+  padding-left: clamp(16px, 1.5vw, 24px);
+  border-left: 1px solid color-mix(in srgb, var(--ba-line) 70%, transparent);
+}
+
+.rateKey {
+  color: var(--ba-muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.rateVal {
+  color: var(--ba-white);
+  font-family: var(--ba-font-mono);
+  font-size: clamp(24px, 2.1vw, 30px);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+.rateUnits {
+  color: var(--ba-muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+/* ── Affordance ──────────────────────────────────────────── */
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 7px;
+  margin-top: auto;
+  padding-top: 6px;
+  color: var(--ba-link, var(--ba-accent));
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.arrow {
+  display: inline-block;
+}
+
+.note {
+  margin: clamp(14px, 1.6vw, 20px) 0 0;
+  color: var(--ba-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ── Fine-pointer tilt, spotlight and glare ──────────────── */
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .all,
+  .all > span,
+  .arrow,
+  .cta {
+    transition:
+      color var(--ba-dur-micro) ease,
+      transform var(--ba-dur-ui) var(--ba-ease, ease);
+  }
+
+  .all:hover {
+    color: var(--ba-link-hover, var(--ba-white));
+  }
+
+  .all:hover > span {
+    transform: translateX(3px);
+  }
+
+  .card {
+    transform: perspective(1000px) translate3d(0, var(--mc-lift, 0px), 0)
+      rotateX(calc(var(--ty, 0) * -8deg)) rotateY(calc(var(--tx, 0) * 8deg));
+    transform-style: preserve-3d;
+    transition:
+      transform 0.62s cubic-bezier(0.34, 1.4, 0.5, 1),
+      box-shadow 0.28s var(--ba-ease, ease),
+      border-color 0.18s ease;
+    will-change: transform;
+  }
+
+  /* While the pointer drives the tilt, track it tightly; leaving restores the
+     spring transition above so the card eases home with a slight overshoot. */
+  .card[data-tilt="on"] {
+    transition:
+      transform 0.12s var(--ba-ease, ease),
+      box-shadow 0.28s var(--ba-ease, ease),
+      border-color 0.18s ease;
+  }
+
+  .card:hover {
+    --mc-lift: -4px;
+    border-color: var(--mc-line-hover);
+    box-shadow: var(--mc-shadow-hover);
+  }
+
+  .card > :not(.glare) {
+    transform: translateZ(var(--mc-z, 0px));
+  }
+
+  .head {
+    --mc-z: 16px;
+  }
+
+  .chips {
+    --mc-z: 8px;
+  }
+
+  .rateBlock {
+    --mc-z: 12px;
+  }
+
+  .cta {
+    --mc-z: 6px;
+  }
+
+  .card::before,
+  .glare {
+    transition: opacity 0.24s var(--ba-ease, ease);
+  }
+
+  .card[data-tilt="on"]::before,
+  .card[data-tilt="on"] .glare {
+    opacity: 1;
+  }
+
+  .card:hover .cta {
+    color: var(--ba-link-hover, var(--ba-white));
+  }
+
+  .card:hover .arrow {
+    transform: translateX(4px);
+  }
+}
+
+/* Khmer copy sits taller than Latin; keep clipped marks inside their boxes. */
+
+:global(html[data-lang="km"]) .h2 {
+  line-height: 1.36;
+  letter-spacing: 0;
+}
+
+:global(html[data-lang="km"]) .lead {
+  line-height: 1.75;
+}
+
+:global(html[data-lang="km"]) .name {
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+:global(html[data-lang="km"]) .chip,
+:global(html[data-lang="km"]) .rateKey,
+:global(html[data-lang="km"]) .rateUnits {
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
+:global(html[data-lang="km"]) .rateKey {
+  text-transform: none;
+}
+
+:global(html[data-lang="km"]) .chip {
+  padding-block: 3px;
+}
+
+:global(html[data-lang="km"]) .cta,
+:global(html[data-lang="km"]) .all {
+  line-height: 1.6;
+}

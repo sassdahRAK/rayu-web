@@ -35,7 +35,8 @@ import {
   useCardReturnPoll,
   type CardRail,
 } from '@/lib/stripeCheckout'
-import { CreditsPanel, LedgerTable, PaygHistoryTable } from '@/components/billing/BillingPanels'
+import { LedgerTable, PaygHistoryTable } from '@/components/billing/BillingPanels'
+import styles from './credits.module.css'
 import {
   activeAddonSubscriptionsOf,
   billingApi,
@@ -49,8 +50,6 @@ import {
   PageHeader,
   Pill,
   Skeleton,
-  Stat,
-  StatRow,
   Surface,
 } from '@/components/app/ui'
 import { TraceSteps } from '@/components/app/Relay'
@@ -89,8 +88,6 @@ interface PaymentStatus {
 const PRESET_DOLLARS = [5, 10, 25, 50]
 const FAILED_STATUSES = ['failed', 'expired', 'canceled', 'refunded']
 
-const CARD_TITLE =
-  'text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]'
 const BODY = 'text-[13px] leading-[1.5] text-[var(--body)]'
 
 export default function CreditsPage() {
@@ -382,47 +379,170 @@ export default function CreditsPage() {
     )
   }
 
+  // Display-only proportions for the balance meter, derived from real reads.
+  const planAllocated = overview?.credits.subscriptionAllocated ?? 0
+  const planUsed = overview?.credits.subscriptionUsed ?? 0
+  const planRemaining = overview?.credits.subscriptionRemaining ?? 0
+  const paygBalance = overview?.credits.paygBalance ?? 0
+  const planMeterPct =
+    planAllocated > 0 ? Math.min(100, Math.max(0, (planUsed / planAllocated) * 100)) : 0
+  const poolCapacity = planAllocated + paygBalance
+  const usedShare = poolCapacity > 0 ? Math.min(100, (planUsed / poolCapacity) * 100) : 0
+  const leftShare = poolCapacity > 0 ? Math.min(100, (planRemaining / poolCapacity) * 100) : 0
+  const paygShare = poolCapacity > 0 ? Math.min(100, (paygBalance / poolCapacity) * 100) : 0
+  const addonList = overview ? activeAddonSubscriptionsOf(overview) : []
+
   return (
-    <div className="space-y-6">
+    <div className={`${styles.page} space-y-6`}>
       <PageHeader
         eyebrow="Dashboard"
         title="Credits"
-        description="Pay as you go balance, top ups, and credit history, separate from your plan credits."
+        description="Plan credits, top-up balance, and ledger."
         actions={<Pill tone={topUpEnabled ? 'positive' : 'default'} dot>{topUpEnabled ? 'Top up enabled' : 'Top up disabled'}</Pill>}
       />
 
-      <StatRow>
-        <Stat label="Pay as you go balance" value={topupBalance.toLocaleString()} hint="credits" tone="positive" />
-        <Stat
-          label="Rate"
-          value={creditsPerDollar > 0 ? creditsPerDollar.toLocaleString() : 'None'}
-          hint={creditsPerDollar > 0 ? `credits per $1 (min $${minDollars.toFixed(2)})` : 'Pricing unavailable'}
-        />
-        <Stat
-          label="Monthly credits"
-          value={ent?.creditAllowance.creditsPerPeriod?.toLocaleString() ?? 'None'}
-          hint="credits per period"
-        />
-        {ent && (
-          <Stat
-            label="Credit size"
-            value={`${ent.creditConfig.tokensPerCredit.toLocaleString()} tokens`}
-            hint="per credit"
-          />
-        )}
-      </StatRow>
+      {/* Balance sheet: one number on top, then the two pools and the meter. */}
+      {overview ? (
+        <section className={styles.sheet} aria-label="Credit balance">
+          <div className={styles.sheetGrid}>
+            <div>
+              <p className={styles.kicker}>Available now · {overview.subscription.planName}</p>
+              <p className={styles.availRow}>
+                <span className={styles.availNum}>
+                  {overview.credits.totalAvailable.toLocaleString()}
+                </span>
+                <span className={styles.availUnit}>credits</span>
+              </p>
+              {poolCapacity > 0 && (
+                <div
+                  className={styles.meter}
+                  role="img"
+                  aria-label={`Plan credits: ${planUsed.toLocaleString()} used, ${planRemaining.toLocaleString()} left of ${planAllocated.toLocaleString()}. Top-up credits: ${paygBalance.toLocaleString()}.`}
+                >
+                  <span className={styles.segUsed} style={{ width: `${usedShare}%` }} />
+                  <span className={styles.segPlan} style={{ width: `${leftShare}%` }} />
+                  <span className={styles.segPayg} style={{ width: `${paygShare}%` }} />
+                </div>
+              )}
+              <div className={styles.meterLegend}>
+                <span>
+                  <i className={`${styles.sw} ${styles.swUsed}`} aria-hidden="true" />
+                  Plan used <b>{planUsed.toLocaleString()}</b>
+                </span>
+                <span>
+                  <i className={`${styles.sw} ${styles.swPlan}`} aria-hidden="true" />
+                  Plan left <b>{planRemaining.toLocaleString()}</b>
+                </span>
+                <span>
+                  <i className={`${styles.sw} ${styles.swPayg}`} aria-hidden="true" />
+                  Top-up <b>{paygBalance.toLocaleString()}</b>
+                </span>
+              </div>
+
+              <dl className={styles.facts}>
+                <div>
+                  <dt>Rate</dt>
+                  <dd>
+                    {creditsPerDollar > 0 ? `${creditsPerDollar.toLocaleString()} / $1` : 'None'}
+                    <span className={styles.factHint}>
+                      {creditsPerDollar > 0 ? `min $${minDollars.toFixed(2)}` : 'Pricing unavailable'}
+                    </span>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Monthly credits</dt>
+                  <dd>
+                    {ent?.creditAllowance.creditsPerPeriod?.toLocaleString() ?? 'None'}
+                    <span className={styles.factHint}>per period</span>
+                  </dd>
+                </div>
+                {ent && (
+                  <div>
+                    <dt>Credit size</dt>
+                    <dd>
+                      {ent.creditConfig.tokensPerCredit.toLocaleString()}
+                      <span className={styles.factHint}>tokens per credit</span>
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt>Top-up balance</dt>
+                  <dd>
+                    {topupBalance.toLocaleString()}
+                    <span className={styles.factHint}>gateway</span>
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className={styles.pools}>
+              <div className={styles.pool}>
+                <div className={styles.poolHead}>
+                  <span className={styles.poolName}>
+                    <i className={`${styles.sw} ${styles.swPlan}`} aria-hidden="true" />
+                    Plan credits
+                  </span>
+                  <span className={styles.poolValue}>
+                    {planRemaining.toLocaleString()} <span className={styles.poolUnit}>left</span>
+                  </span>
+                </div>
+                <div className={styles.poolMeter}>
+                  <span
+                    style={{ width: `${planMeterPct}%` }}
+                    data-warn={planMeterPct > 90 ? 'true' : undefined}
+                  />
+                </div>
+                <p className={styles.poolNote}>
+                  {planUsed.toLocaleString()} used of {planAllocated.toLocaleString()} · resets each period, no rollover
+                </p>
+              </div>
+
+              <div className={styles.pool}>
+                <div className={styles.poolHead}>
+                  <span className={styles.poolName}>
+                    <i className={`${styles.sw} ${styles.swPayg}`} aria-hidden="true" />
+                    Top-up credits
+                  </span>
+                  <span className={styles.poolValue}>
+                    {paygBalance.toLocaleString()} <span className={styles.poolUnit}>available</span>
+                  </span>
+                </div>
+                <p className={styles.poolNote}>
+                  {overview.credits.lifetimePaygPurchased.toLocaleString()} purchased ·{' '}
+                  {overview.credits.lifetimePaygConsumed.toLocaleString()} used · never expire
+                </p>
+                {!overview.credits.paygEnabled && (
+                  <p className={styles.poolWarn}>
+                    Your current plan cannot buy more. Existing credits stay spendable.
+                  </p>
+                )}
+              </div>
+
+              <div className={styles.poolFoot}>
+                <span>{addonList.length > 0 ? 'Base plan + top-up available' : 'Total available'}</span>
+                <strong>{overview.credits.totalAvailable.toLocaleString()}</strong>
+              </div>
+              {addonList.length > 0 && (
+                <p className={styles.poolNote}>
+                  Add-on credit pools are tracked independently in your active add-ons section.
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+      ) : !billingError ? (
+        <Skeleton h={180} />
+      ) : null}
 
       {/* Cashier desk: the top-up ticket is first in the DOM (so phones meet it
           before the ledger) and moves to a sticky right column at lg. */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_390px] lg:items-start">
+      <div className={styles.desk}>
 
       {/* ------------------------------------------------------------------ top up */}
       {topUpEnabled && (
-        <Surface className="rc-ticket p-4 sm:p-5 lg:col-start-2 lg:row-start-1">
-          <h2 className={CARD_TITLE}>Top up credits</h2>
-          <p className="mt-1 text-[12.5px] leading-[1.5] text-[var(--mute)]">
-            Add credits with Bakong KHQR or a card. Your plan is not affected.
-          </p>
+        <Surface className={`rc-ticket ${styles.deskRail} ${styles.cashier} p-4 sm:p-5`}>
+          <h2 className={styles.cardTitle}>Top up</h2>
+          <p className={styles.cardLead}>Bakong KHQR or card · your plan is unchanged.</p>
 
           <div className="mt-4">
             <TraceSteps
@@ -452,19 +572,14 @@ export default function CreditsPage() {
             </div>
           )}
 
-          <div className="mt-5 grid grid-cols-4 gap-2" role="group" aria-label="Top up amount">
+          <div className={`mt-5 ${styles.presets}`} role="group" aria-label="Top up amount">
             {PRESET_DOLLARS.map((v) => (
               <button
                 key={v}
                 type="button"
                 onClick={() => setDollars(v)}
                 aria-pressed={dollars === v}
-                className={
-                  'h-11 rounded-[10px] border px-2 text-center font-mono text-[13px] font-medium transition-colors ' +
-                  (dollars === v
-                    ? 'border-[var(--primary)] bg-[var(--primary-tint)] text-[var(--primary-text)]'
-                    : 'border-[var(--hairline)] bg-[var(--canvas)] text-[var(--body)] hover:border-[var(--hairline-strong)] hover:text-[var(--ink)]')
-                }
+                className={styles.preset}
               >
                 ${v}
               </button>
@@ -486,17 +601,17 @@ export default function CreditsPage() {
             </span>
           </label>
 
-          <div className="mt-4 rounded-[12px] border border-[var(--hairline)] bg-[var(--canvas)] p-3.5">
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="text-[12.5px] text-[var(--mute)]">You get</span>
-              <span className="font-mono text-[18px] font-semibold tabular-nums text-[var(--ink-strong)]">
+          <div className={styles.quote}>
+            <div className={styles.quoteRow}>
+              <span className={styles.quoteLabel}>You get</span>
+              <span className={styles.quoteValue}>
                 {creditsPerDollar > 0
                   ? `${topupCredits.toLocaleString()} credits`
                   : 'Pricing unavailable'}
               </span>
             </div>
             {creditsPerDollar > 0 && (
-              <div className="mt-1 text-right font-mono text-[11px] text-[var(--mute)]">
+              <div className={styles.quoteRate}>
                 at {creditsPerDollar.toLocaleString()} credits per $1 · min ${minDollars.toFixed(2)}
               </div>
             )}
@@ -615,23 +730,18 @@ export default function CreditsPage() {
         </Surface>
       )}
 
-      <div className="space-y-5 lg:col-start-1 lg:row-start-1">
-      {/* ---------------------------------------------------------------- balances */}
-      {overview ? (
+      <div className={styles.deskMain}>
+      {/* ---------------------------------------------------------------- add-ons */}
+      {overview && addonList.length > 0 && (
         <>
-          <CreditsPanel
-            credits={overview.credits}
-            addonCount={activeAddonSubscriptionsOf(overview).length}
-          />
-          {activeAddonSubscriptionsOf(overview).length > 0 && (
-            <Surface className="p-4 sm:p-5">
+            <Surface className={`${styles.panel} p-4 sm:p-5`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div>
-                  <h2 className={CARD_TITLE}>
-                    Add-on credit pools ({activeAddonSubscriptionsOf(overview).length})
+                  <h2 className={styles.cardTitle}>
+                    Add-on credit pools ({addonList.length})
                   </h2>
-                  <p className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--mute)]">
-                    Each add-on maintains an isolated monthly balance used automatically for its assigned models.
+                  <p className={styles.cardLead}>
+                    Isolated monthly balances for their assigned models.
                   </p>
                 </div>
                 <Link
@@ -680,9 +790,9 @@ export default function CreditsPage() {
                 })}
               </div>
             </Surface>
-          )}
         </>
-      ) : billingError ? (
+      )}
+      {!overview && billingError && (
         <Surface className="p-4 sm:p-5">
           <p className="text-[13px] leading-[1.5] text-[var(--danger)]">
             Could not load billing: {billingError}
@@ -691,13 +801,11 @@ export default function CreditsPage() {
             Try again
           </Button>
         </Surface>
-      ) : (
-        <Skeleton h={180} />
       )}
 
       {/* ----------------------------------------------------------------- history */}
-      <Surface className="p-4 sm:p-5">
-        <h2 className={CARD_TITLE}>Credit activity</h2>
+      <Surface className={`${styles.panel} p-4 sm:p-5`}>
+        <h2 className={styles.cardTitle}>Credit activity</h2>
         <div className="mt-4">
           {ledger.length === 0 ? (
             <EmptyState title="No credit activity yet" description="Grants, usage, and top ups appear here." />
@@ -707,8 +815,8 @@ export default function CreditsPage() {
         </div>
       </Surface>
 
-      <Surface className="p-4 sm:p-5">
-        <h2 className={CARD_TITLE}>Purchases</h2>
+      <Surface className={`${styles.panel} p-4 sm:p-5`}>
+        <h2 className={styles.cardTitle}>Purchases</h2>
         <div className="mt-4">
           {purchases.length === 0 ? (
             <EmptyState title="No purchases yet" description="Top ups and bonus credits appear here." />

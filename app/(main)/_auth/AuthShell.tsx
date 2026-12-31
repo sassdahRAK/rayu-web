@@ -1,7 +1,9 @@
 'use client'
 
+import { useEffect, useRef } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
+import AuroraField from '../_home/AuroraField'
 import { useRelayLang } from '../components/relayLang'
 import s from './auth.module.css'
 import { Check, CircleAlert, Gift, Link2, UserRound } from 'lucide-react'
@@ -29,11 +31,12 @@ const AUTH_TEXT = {
 
 /**
  * Presentational frame shared by /sign-in, /sign-up, /cli-login, /vscode-login
- * and /studio-login. SiteChrome renders the `.rs` token root for these routes
- * but no nav or footer, so this draws the wordmark lockup, the centred 440px
- * warm-paper card and the footer line. It holds no auth logic: every page
- * keeps its own signIn calls, exchanges and redirects, and passes finished
- * markup in as children.
+ * and /studio-login. SiteChrome renders the outer `.rs` root for these routes
+ * but no nav or footer, so this draws the Blue Aurora field, the wordmark
+ * lockup, the 440px raised card and the footer line. The page root carries
+ * `.rs.rs-blue` so the Blue Aurora tokens (blue-aurora.css + blue-home.css)
+ * drive both themes. It holds no auth logic: every page keeps its own signIn
+ * calls, exchanges and redirects, and passes finished markup in as children.
  */
 export default function AuthShell({
   eyebrow,
@@ -50,8 +53,53 @@ export default function AuthShell({
   const km = lang === 'km'
   const kmProps = km ? { lang: 'km' as const } : {}
   const t = AUTH_TEXT[lang]
+  const pageRef = useRef<HTMLDivElement>(null)
+
+  /* Cursor-following highlight for the primary actions (buttons and the
+     hand-back anchors), delegated from the page root so every route that
+     shares this shell gets it with no extra handlers. Writes --a-px/--a-py;
+     the CSS fades a radial highlight in on hover / focus-visible. One frame
+     per move, off for touch, coarse pointers and prefers-reduced-motion. */
+  useEffect(() => {
+    const root = pageRef.current
+    if (!root) return
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const coarseQuery = window.matchMedia('(hover: none), (pointer: coarse)')
+    let raf = 0
+    let target: HTMLElement | null = null
+    let x = 0
+    let y = 0
+    const flush = () => {
+      raf = 0
+      if (!target) return
+      target.style.setProperty('--a-px', `${x.toFixed(1)}px`)
+      target.style.setProperty('--a-py', `${y.toFixed(1)}px`)
+    }
+    const onMove = (event: PointerEvent) => {
+      if (event.pointerType === 'touch' || coarseQuery.matches || motionQuery.matches) return
+      const el = event.target instanceof Element ? event.target.closest<HTMLElement>(`.${s.primary}, .${s.action}`) : null
+      if (!el || el.matches(':disabled')) return
+      const rect = el.getBoundingClientRect()
+      if (!rect.width || !rect.height) return
+      target = el
+      x = event.clientX - rect.left
+      y = event.clientY - rect.top
+      if (!raf) raf = window.requestAnimationFrame(flush)
+    }
+    root.addEventListener('pointermove', onMove)
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf)
+      root.removeEventListener('pointermove', onMove)
+      if (target) {
+        target.style.removeProperty('--a-px')
+        target.style.removeProperty('--a-py')
+      }
+    }
+  }, [])
+
   return (
-    <div className={s.page}>
+    <div ref={pageRef} className={`rs rs-blue ${s.page}`}>
+      <AuroraField variant="section" intensity={0.4} />
       <header className={s.top}>
         <Link className={s.brand} href="/" aria-label={t.homeAria} {...kmProps}>
           <Image className={s.logo} src="/rayu-fox.png" width={30} height={30} alt="" priority />
@@ -86,7 +134,7 @@ const ICONS = { check: Check, alert: CircleAlert, link: Link2, user: UserRound, 
 
 export function Icon({ name, size = 16 }: { name: keyof typeof ICONS; size?: number }) {
   const C = ICONS[name]
-  return <C size={size} strokeWidth={1.7} aria-hidden="true" />
+  return <C size={size} strokeWidth={2} aria-hidden="true" />
 }
 
 /** The client being paired (terminal, VS Code, Studio): a graphite app chip. */
@@ -113,7 +161,7 @@ export function Steps({ items }: { items: { label: string; state: StepState }[] 
       {items.map((it, i) => (
         <li key={it.label} className={s.step} data-state={it.state} aria-current={it.state === 'current' ? 'step' : undefined}>
           <span className={s.stepDot} aria-hidden="true">
-            {it.state === 'done' ? <Icon name="check" size={12} /> : i + 1}
+            {it.state === 'done' ? <Icon name="check" size={16} /> : i + 1}
           </span>
           <span>
             {it.label}
@@ -141,7 +189,7 @@ export function Status({
   return (
     <div className={s.status} data-tone={tone} role={live} aria-live={tone === 'error' ? 'assertive' : 'polite'}>
       <span className={s.statusIcon} aria-hidden="true">
-        {tone === 'loading' ? <span className={s.spinner} /> : tone === 'ok' ? <Icon name="check" size={14} /> : tone === 'error' ? <Icon name="alert" size={14} /> : <Icon name="link" size={14} />}
+        {tone === 'loading' ? <span className={s.spinner} /> : tone === 'ok' ? <Icon name="check" size={16} /> : tone === 'error' ? <Icon name="alert" size={16} /> : <Icon name="link" size={16} />}
       </span>
       <div>
         <div className={s.statusTitle}>{title}</div>

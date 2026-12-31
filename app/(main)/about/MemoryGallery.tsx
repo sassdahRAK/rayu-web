@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useRelayLang } from "../components/relayLang";
@@ -15,6 +23,9 @@ import s from "./about.module.css";
  * collapse to vertical spines; Esc collapses the open plate; arrow keys move
  * between plates. Without JavaScript, on phones, and below the accordion
  * breakpoint every plate stacks as a plain readable list.
+ *
+ * Each card carries `data-rv` for the page's one-shot reveal and tracks the
+ * cursor into `--mx` / `--my` for the spotlight glow (pure CSS on hover).
  */
 
 export interface MemoryPlate {
@@ -27,6 +38,14 @@ export interface MemoryPlate {
   alt: string;
   art: ReactNode;
   link?: { href: string; label: string };
+}
+
+function trackSpotlight(event: ReactPointerEvent<HTMLLIElement>) {
+  if (event.pointerType !== "mouse") return;
+  const el = event.currentTarget;
+  const rect = el.getBoundingClientRect();
+  el.style.setProperty("--mx", `${event.clientX - rect.left}px`);
+  el.style.setProperty("--my", `${event.clientY - rect.top}px`);
 }
 
 export default function MemoryGallery() {
@@ -104,16 +123,19 @@ export default function MemoryGallery() {
       onKeyDown={handleKeyDown}
     >
       <ul className={s.galleryList}>
-        {plates.map((plate) => {
+        {plates.map((plate, index) => {
           const isOpen = openId === plate.id;
           return (
             <li
               key={plate.id}
               className={s.plateItem}
               data-open={isOpen}
+              data-rv="card"
+              style={{ "--rv-i": index } as CSSProperties}
               onPointerEnter={(event) => {
                 if (event.pointerType === "mouse") openPlate(plate.id);
               }}
+              onPointerMove={trackSpotlight}
             >
               <button
                 type="button"

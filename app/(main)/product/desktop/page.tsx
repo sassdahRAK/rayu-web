@@ -362,8 +362,8 @@ export default function DesktopProductPage() {
             />
           }
         />
-        <ul className={s.trustGrid}>
-          <li className={s.trustCard}>
+        <ul className={s.trustGrid} data-pm-stagger="">
+          <li className={s.trustCard} data-pm-reveal="card">
             <p className={s.trustTitle}>
               <ShieldCheck size={18} strokeWidth={1.7} aria-hidden="true" />
               macOS
@@ -376,7 +376,7 @@ export default function DesktopProductPage() {
               />
             </p>
           </li>
-          <li className={s.trustCard}>
+          <li className={s.trustCard} data-pm-reveal="card">
             <p className={s.trustTitle}>
               <Terminal size={18} strokeWidth={1.7} aria-hidden="true" />
               Linux
@@ -401,7 +401,7 @@ export default function DesktopProductPage() {
               />
             </p>
           </li>
-          <li className={s.trustCard}>
+          <li className={s.trustCard} data-pm-reveal="card">
             <p className={s.trustTitle}>
               <Store size={18} strokeWidth={1.7} aria-hidden="true" />
               Windows

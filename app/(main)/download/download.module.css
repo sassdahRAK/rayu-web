@@ -68,27 +68,22 @@
   text-wrap: pretty;
 }
 
-/* One crossed Blue Aurora X beside the header on wide screens only, never
-   under the copy or the card. */
-.heroAurora {
-  composes: x from '../components/AuroraX.module.css';
-  display: none;
+/* Blue Aurora canvas behind the head and the install card, masked so it
+   dissolves into the page before the walkthrough. */
+.heroField {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 0;
+  height: clamp(360px, 54vw, 640px);
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 56%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 56%, transparent 100%);
 }
 
-@media (min-width: 1100px) {
-  .heroAurora {
-    position: absolute;
-    z-index: 0;
-    top: -36px;
-    right: 0;
-    display: block;
-    width: clamp(340px, 32vw, 460px);
-    height: 250px;
-    --x-left: 52%;
-    --x-top: 48%;
-    --x-w: 112%;
-    --x-h: 32%;
-  }
+.heroField > * {
+  position: absolute;
+  inset: 0;
 }
 
 /* ── Rail + install card ──────────────────────────────────── */
@@ -370,6 +365,7 @@
 }
 
 .osPicker {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -380,7 +376,32 @@
   background: var(--ba-bg, #050b1c);
 }
 
+/* One accent pill slides under the selected OS tab (transform only). The
+   pressed button keeps its label above it; until the page measures the
+   pressed button the solid pressed style below stands in. */
+.osIndicator {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  width: 0;
+  border-radius: var(--ba-radius, 6px);
+  background: var(--ba-accent, #3b8bff);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  transition: transform var(--ba-dur-ui, 200ms) var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1)),
+    width var(--ba-dur-ui, 200ms) var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1)),
+    opacity var(--ba-dur-micro, 150ms) var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1));
+}
+
+.osPicker[data-indicator="on"] .osIndicator {
+  opacity: 1;
+}
+
 .page .osPicker button {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -418,6 +439,15 @@
   border-color: var(--ba-primary, #006eff);
   background: var(--ba-primary, #006eff);
   color: #ffffff;
+}
+
+/* When the sliding indicator is live it carries the accent, so the pressed
+   button itself stays clear to let the pill show through. */
+.page .osPicker[data-indicator="on"] button[aria-pressed="true"],
+.page .osPicker[data-indicator="on"] button[aria-pressed="true"]:hover {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ba-on-accent, #ffffff);
 }
 
 .page .osPicker button:focus-visible {
@@ -553,7 +583,24 @@
   outline-offset: 2px;
 }
 
+/* Success state: the check icon pops in once when the copy lands. */
+.page .cmdCopy[data-copied="true"] svg {
+  animation: dlCheckPop var(--ba-dur-ui, 200ms) var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1)) both;
+}
+
+@keyframes dlCheckPop {
+  from {
+    opacity: 0.4;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .page .cmdText {
+  position: relative;
   grid-column: 1 / -1;
   display: block;
   min-width: 0;
@@ -569,12 +616,65 @@
   line-height: 1.65;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
   user-select: all;
+}
+
+/* TypedCommand: the base span is the real, selectable command and keeps the
+   finished height. While typing, the base goes transparent and an overlay
+   paints the same glyphs typed so far plus the cursor. */
+.cmdBase {
+  color: inherit;
+}
+
+.page .cmdText[data-typing="on"] .cmdBase {
+  color: transparent;
+}
+
+.cmdOverlay {
+  position: absolute;
+  inset: 0;
+  padding: 10px 12px;
+  color: var(--ba-white, #ffffff);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  user-select: none;
+}
+
+.cmdCursor {
+  display: inline-block;
+  width: 0.58em;
+  height: 1.05em;
+  margin-left: 2px;
+  border-radius: 1px;
+  background: var(--ba-accent, #3b8bff);
+  vertical-align: -0.16em;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 1s blink loop: paused by default, so SSR, no JS and reduced motion all
+   show a still cursor; the page starts it only while it is on screen and
+   the tab is visible. */
+.page .cmdText[data-live="on"] .cmdCursor {
+  animation: dlCursorBlink 1s steps(1, end) infinite;
+}
+
+@keyframes dlCursorBlink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
 }
 
 .cmdBar .cmdHint {
@@ -1112,40 +1212,80 @@
   line-height: 1.45;
 }
 
-.page .stagePlay {
+.stageControls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.stageCount {
+  margin-right: 4px;
+  color: var(--ba-muted, #8fa8d8);
+  font-family: var(--ba-font-mono, ui-monospace, Menlo, Consolas, monospace);
+  font-size: 14px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.page .stageNav {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 16px;
-  border: 1px solid var(--ba-muted, #8fa8d8);
-  border-radius: var(--ba-radius, 6px);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--ba-line, #1b315a);
+  border-radius: 999px;
   background: var(--ba-surface, #08112a);
-  color: var(--ba-white, #ffffff);
-  font-family: var(--rayu-body);
-  font-size: 14.5px;
-  font-weight: 500;
-  line-height: 1;
+  color: var(--ba-body, #b9cff0);
   cursor: pointer;
   transition: background-color var(--ba-dur-micro, 150ms) var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1)),
     border-color var(--ba-dur-micro, 150ms) var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1)),
-    color var(--ba-dur-micro, 150ms) var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1));
+    color var(--ba-dur-micro, 150ms) var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1)),
+    transform 120ms var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1));
 }
 
-.page .stagePlay:hover {
+.page .stageNav:hover {
   border-color: var(--ba-accent, #3b8bff);
-  background: var(--ba-raised, #0b1433);
+  background: color-mix(in srgb, var(--ba-accent, #3b8bff) 10%, var(--ba-surface, #08112a));
   color: var(--ba-white, #ffffff);
 }
 
-.page .stagePlay:active {
-  border-color: var(--ba-line, #1b315a);
-  background: var(--ba-line, #1b315a);
+.page .stageNav:active {
+  transform: scale(0.95);
 }
 
-.page .stagePlay svg {
+.page .stageNav svg {
   flex: none;
+}
+
+/* Thin 6s progress line under the bar — transform-only, frozen when the
+   stage is hovered, focused, off-screen, hidden or reduced. */
+.stageTrack {
+  height: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--ba-line, #1b315a) 70%, transparent);
+}
+
+.stageFill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--ba-accent, #3b8bff);
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: dlStageFill var(--auto-ms, 6000ms) linear forwards;
+}
+
+@keyframes dlStageFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
 .stageList {
@@ -2144,6 +2284,26 @@
   .page .nextLink:hover svg {
     transform: none;
   }
+
+  .stageTrack {
+    display: none;
+  }
+
+  .stageFill {
+    animation: none;
+  }
+
+  .page .cmdText[data-live="on"] .cmdCursor {
+    animation: none;
+  }
+
+  .page .cmdCopy[data-copied="true"] svg {
+    animation: none;
+  }
+
+  .page .stageNav:active {
+    transform: none;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -2151,7 +2311,7 @@
     background: var(--ba-bg, #050b1c);
   }
 
-  .heroAurora {
+  .heroField {
     display: none;
   }
 }
@@ -2164,7 +2324,7 @@
   .page .cmdCopy,
   .page .copySmall,
   .page .secondaryBtn,
-  .page .stagePlay,
+  .page .stageNav,
   .page .versionSelect,
   .dialog .dialogCopy,
   .dialog .stepNext,
@@ -2175,6 +2335,20 @@
   }
 
   .page .railItem[aria-selected="true"]::after {
+    background: Highlight;
+  }
+
+  .osPicker[data-indicator="on"] .osIndicator {
+    display: none;
+  }
+
+  .page .osPicker[data-indicator="on"] button[aria-pressed="true"] {
+    border: 1px solid ButtonText;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  .stageFill {
     background: Highlight;
   }
 
@@ -2227,6 +2401,31 @@
   box-shadow: 0 10px 24px -18px rgba(7, 26, 58, 0.28);
 }
 
+/* ── One-shot section entrances ───────────────────────────── */
+/* Armed only by JS for content that starts below the fold; the element is
+   left visible by default so the server markup, no-JS and reduced motion
+   always show the full page. Released again once the entrance settles. */
+.page [data-reveal-armed] {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+}
+
+.page [data-reveal-armed][data-reveal-in] {
+  animation: dlReveal var(--ba-dur-reveal, 700ms) var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1)) both;
+  animation-delay: calc(var(--reveal-i, 0) * 80ms);
+}
+
+@keyframes dlReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* ── Khmer typography ─────────────────────────────────────── */
 /* Khmer headings take Rayu Khmer through --rayu-heading; body copy gets the
    1.8 leading the brand rules ask for, with no negative tracking. */
@@ -2265,7 +2464,7 @@
 :global(html[data-lang="km"]) .page :is(button, a, summary, label, .fact) {
   letter-spacing: 0;
 }
-:global(html[data-lang="km"]) .page :is(.primaryBtn, .secondaryBtn, .cmdCopy, .stagePlay) {
+:global(html[data-lang="km"]) .page :is(.primaryBtn, .secondaryBtn, .cmdCopy, .stageNav) {
   line-height: 1.4;
 }
 :global(html[data-lang="km"]) .dialogTitle,

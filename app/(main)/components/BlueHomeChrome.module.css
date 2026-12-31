@@ -114,9 +114,31 @@
   box-sizing: border-box;
   height: var(--hc-header-h);
   background: var(--hc-bg);
-  border-bottom: 1px solid var(--hc-line);
+  border-bottom: 1px solid transparent;
   color: var(--hc-link);
   font-family: var(--rayu-body);
+  transition:
+    height var(--ba-dur-ui, 200ms) var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1)),
+    background-color var(--ba-dur-ui, 200ms) var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1)),
+    border-color var(--ba-dur-ui, 200ms) var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1));
+}
+
+/* Scroll state (SiteChrome toggles data-scrolled once scrollY > 8): the bar
+   condenses from --ba-header-h (72px) to 60px, resolves to the shared --glass
+   translucent fill and fades its 1px --ba-line hairline in. State-driven only,
+   200ms, never looping. */
+.shell[data-scrolled] {
+  height: 60px;
+  background: var(--glass, rgba(5, 11, 28, 0.88));
+  border-bottom-color: var(--hc-line);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .shell[data-scrolled] {
+    background: var(--hc-bg);
+  }
 }
 
 /* Content box follows the standard grid: 1200px cap with the shared
@@ -339,8 +361,12 @@
   color: var(--hc-white);
 }
 
-.shell .navLink[aria-current='page']::after,
-.shell .navBtnActive::after {
+/* Sliding underline: one transform-only scaleX line per link (200ms --ba-ease)
+   that sweeps in on hover/focus and holds under the current route. While any
+   other item is hovered/focused the resting line retracts, so the indicator
+   reads as moving to the link under the pointer; an open menu keeps its line. */
+.shell .navLink::after,
+.shell .navBtn::after {
   content: '';
   position: absolute;
   left: 12px;
@@ -349,6 +375,27 @@
   height: 2px;
   border-radius: 2px;
   background: var(--hc-cta);
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+  transition: transform var(--ba-dur-ui, 200ms) var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1));
+}
+
+.shell .navLink:hover::after,
+.shell .navLink:focus-visible::after,
+.shell .navBtn:hover::after,
+.shell .navBtn:focus-visible::after,
+.shell .navBtn[aria-expanded='true']::after,
+.shell .navLink[aria-current='page']::after,
+.shell .navBtnActive::after {
+  transform: scaleX(1);
+}
+
+.shell .nav:has(:is(.navLink, .navBtn):is(:hover, :focus-visible))
+  .navLink[aria-current='page']:not(:hover):not(:focus-visible)::after,
+.shell .nav:has(:is(.navLink, .navBtn):is(:hover, :focus-visible))
+  .navBtnActive:not([aria-expanded='true']):not(:hover):not(:focus-visible)::after {
+  transform: scaleX(0);
 }
 
 .shell .navLink:focus-visible,
@@ -999,6 +1046,7 @@
   border: 0;
   background: var(--hc-backdrop);
   cursor: pointer;
+  animation: backdropIn 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 .drawerLayer .drawer {
@@ -1017,9 +1065,18 @@
   animation: drawerIn 200ms cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
+@keyframes backdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @keyframes drawerIn {
   from {
-    transform: translateX(24px);
+    transform: translateX(8px);
     opacity: 0;
   }
   to {
@@ -1355,10 +1412,54 @@
 
 /* ── 6. Footer ──────────────────────────────────────────── */
 .footer {
+  position: relative;
+  overflow: hidden;
   background: var(--hc-surface);
-  border-top: 1px solid var(--hc-line);
+  border-top: 0;
   color: var(--hc-body);
   font-family: var(--rayu-body);
+}
+
+/* Top edge: a static 1px hairline with one slow accent-family sheen crossing
+   it. Decorative empty pseudo-elements (invisible to AT); transform-only,
+   14s linear loop, frozen at centre under reduced motion. */
+.footer::before,
+.footer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 1px;
+  pointer-events: none;
+}
+
+.footer::before {
+  right: 0;
+  background: var(--hc-line);
+}
+
+.footer::after {
+  width: 24%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--hc-accent) 35%,
+    var(--hc-primary) 50%,
+    var(--hc-accent) 65%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: footerSheen 14s linear infinite;
+  will-change: transform;
+}
+
+@keyframes footerSheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(417%);
+  }
 }
 
 /* Light footer sits on the opaque cool-blue near-white band. */
@@ -1605,6 +1706,12 @@
   .drawerLayer .backdrop {
     background: var(--hc-bg);
   }
+
+  .shell[data-scrolled] {
+    background: var(--hc-bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1628,6 +1735,15 @@
 
   .drawerLayer .drawer {
     animation: none;
+  }
+
+  .drawerLayer .backdrop {
+    animation: none;
+  }
+
+  .footer::after {
+    animation: none;
+    transform: translateX(158%);
   }
 }
 

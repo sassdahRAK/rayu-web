@@ -1,7 +1,11 @@
+import type { CSSProperties } from 'react'
 import { pageMetadata } from '@/lib/pageMetadata'
 import Link from 'next/link'
 import { Accessibility, ArrowRight, Compass, Eye, HandCoins, Lightbulb, MapPin, Mail, Sparkles, UserRound, Users } from 'lucide-react'
 import MemoryGallery from './MemoryGallery'
+import AudienceDeck from './AudienceDeck'
+import AboutReveal from './AboutReveal'
+import AuroraField from '../_home/AuroraField'
 import LocalText from '../components/LocalText'
 import MomentsFromTheRoad from '../components/road/MomentsFromTheRoad'
 import CommunityFeedback from '../components/road/CommunityFeedback'
@@ -37,6 +41,9 @@ const VALUES_KM = [
 const RING_WORDS_EN = [...VALUES_EN.map((v) => v.name), ...VALUES_EN.map((v) => v.name)]
 const RING_WORDS_KM = [...VALUES_KM.map((v) => v.name), ...VALUES_KM.map((v) => v.name)]
 
+/** Stagger slot for the one-shot reveal choreography (AboutReveal). */
+const rvIndex = (index: number) => ({ '--rv-i': index }) as CSSProperties
+
 export default async function AboutPage() {
   // Testimonials are optional: if the backend is offline the feedback section
   // falls back to its honest invite card instead of failing the page.
@@ -48,80 +55,54 @@ export default async function AboutPage() {
   }
 
   return (
-    <main className={s.page}>
-      <div className="c">
-        <header className={s.hero}>
-          <div className={s.heroGrid}>
-            <div className={s.heroCopy}>
-              <h1 className={s.heroTitle}>
-                <LocalText
-                  en={
-                    <>
-                      Bringing AI within <span className={s.brandAccent}>everyone&rsquo;s reach.</span>
-                    </>
-                  }
-                  km={
-                    <>
-                      ធ្វើឱ្យមនុស្សគ្រប់គ្នា <span className={s.brandAccent}>អាចប្រើ AI បាន។</span>
-                    </>
-                  }
-                />
-              </h1>
-              <p className={s.heroLead}>
-                <LocalText
-                  en="A purpose beyond profit: practical AI for developers, students, and businesses, without financial barriers."
-                  km="គោលបំណងលើសពីប្រាក់ចំណេញ៖ AI ជាក់ស្តែងសម្រាប់អ្នកអភិវឌ្ឍន៍ និស្សិត និងអាជីវកម្ម ដោយគ្មានឧបសគ្គហិរញ្ញវត្ថុ។"
-                />
-              </p>
-              <div className={s.ctas}>
-                <Link className="hbtn hbtn-primary" href="/download">
-                  <LocalText en="Install Rayu Code" km="ដំឡើង រាយុកូដ" />{' '}
-                  <ArrowRight size={16} aria-hidden="true" />
-                </Link>
-                <Link className="hbtn hbtn-white" href="/plans">
-                  <LocalText en="See plans" km="មើលកញ្ចប់តម្លៃ" />
-                </Link>
-              </div>
-            </div>
-
-            {/* One thin Relay orbit: four audience stops and one trace, violet
-                only at "Everyone". Static in every theme and motion setting. */}
-            <div className={s.heroArt} aria-hidden="true">
-              <svg className={s.heroSvg} viewBox="0 0 420 420" focusable="false">
-                <circle className={s.orbitDashed} cx="210" cy="210" r="178" />
-                <circle className={s.orbitInner} cx="210" cy="210" r="112" />
-                <path className={s.orbitTrace} d="M80.1 135 A 150 150 0 1 1 210 360" />
-                <circle className={s.orbitNode} cx="80.1" cy="135" r="5" />
-                <circle className={s.orbitNode} cx="210" cy="60" r="5" />
-                <circle className={s.orbitNode} cx="339.9" cy="135" r="5" />
-                <circle className={s.orbitRing} cx="210" cy="360" r="12" />
-                <circle className={s.orbitEvery} cx="210" cy="360" r="5.5" />
-                <path className={s.orbitCross} d="M204 210 H216 M210 204 V216" />
-              </svg>
-              <span className={`${s.chip} ${s.chipDev}`}>
-                <LocalText en="Developers" km="អ្នកអភិវឌ្ឍន៍" />
-              </span>
-              <span className={`${s.chip} ${s.chipStu}`}>
-                <LocalText en="Students" km="និស្សិត" />
-              </span>
-              <span className={`${s.chip} ${s.chipBiz}`}>
-                <LocalText en="Businesses" km="អាជីវកម្ម" />
-              </span>
-              <span className={s.chipAll}>
-                <span className={s.chipDot} />
-                <LocalText en="Everyone" km="អ្នកទាំងអស់គ្នា" />
-              </span>
+    <main id="about-page" className={s.page} data-about-page>
+      <header className={s.hero}>
+        <AuroraField variant="section" intensity={0.5} />
+        <div className={`c ${s.heroGrid}`}>
+          <div className={s.heroCopy}>
+            <h1 className={s.heroTitle} data-rv="head">
+              <LocalText
+                en={
+                  <>
+                    Bringing AI within <span className={s.brandAccent}>everyone&rsquo;s reach.</span>
+                  </>
+                }
+                km={
+                  <>
+                    ធ្វើឱ្យមនុស្សគ្រប់គ្នា <span className={s.brandAccent}>អាចប្រើ AI បាន។</span>
+                  </>
+                }
+              />
+            </h1>
+            <p className={s.heroLead} data-rv="lead" style={rvIndex(1)}>
+              <LocalText
+                en="A purpose beyond profit: practical AI for developers, students, and businesses, without financial barriers."
+                km="គោលបំណងលើសពីប្រាក់ចំណេញ៖ AI ជាក់ស្តែងសម្រាប់អ្នកអភិវឌ្ឍន៍ និស្សិត និងអាជីវកម្ម ដោយគ្មានឧបសគ្គហិរញ្ញវត្ថុ។"
+              />
+            </p>
+            <div className={s.ctas} data-rv="lead" style={rvIndex(2)}>
+              <Link className="hbtn hbtn-primary" href="/download">
+                <LocalText en="Install Rayu Code" km="ដំឡើង រាយុកូដ" />{' '}
+                <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
+              </Link>
+              <Link className="hbtn hbtn-white" href="/plans">
+                <LocalText en="See plans" km="មើលកញ្ចប់តម្លៃ" />
+              </Link>
             </div>
           </div>
-        </header>
-        <div className={s.accessLine} aria-hidden="true" />
+
+          <AudienceDeck />
+        </div>
+      </header>
+      <div className={`c ${s.heroRule}`}>
+        <div className={s.accessLine} data-rv="line" aria-hidden="true" />
       </div>
 
       <section className={s.section} aria-labelledby="about-vision">
         <div className={`c ${s.pair}`}>
-          <div className={s.statement}>
+          <div className={s.statement} data-rv="card" style={rvIndex(0)}>
             <p className={s.kicker}>
-              <Eye size={14} strokeWidth={1.6} aria-hidden="true" />
+              <Eye size={16} strokeWidth={2} aria-hidden="true" />
               <LocalText en="Vision" km="ចក្ខុវិស័យ" />
             </p>
             <h2 id="about-vision" className={s.h2}>
@@ -137,9 +118,9 @@ export default async function AboutPage() {
               />
             </p>
           </div>
-          <div className={s.statement}>
+          <div className={s.statement} data-rv="card" style={rvIndex(1)}>
             <p className={s.kicker}>
-              <Compass size={14} strokeWidth={1.6} aria-hidden="true" />
+              <Compass size={16} strokeWidth={2} aria-hidden="true" />
               <LocalText en="Mission" km="បេសកកម្ម" />
             </p>
             <h2 className={s.h2}>
@@ -160,7 +141,7 @@ export default async function AboutPage() {
 
       <section className={s.band} aria-labelledby="about-why">
         <div className="c">
-          <div className={s.bandInner}>
+          <div className={s.bandInner} data-rv="head">
             <p className={s.kicker}>
               <LocalText en="Why we exist" km="ហេតុអ្វីយើងមានវត្តមាន" />
             </p>
@@ -182,7 +163,7 @@ export default async function AboutPage() {
 
       <section className={s.section} aria-labelledby="about-values">
         <div className="c">
-          <div className={s.sectionHead}>
+          <div className={s.sectionHead} data-rv="head">
             <p className={s.kicker}>
               <LocalText en="Core values" km="គុណតម្លៃស្នូល" />
             </p>
@@ -200,13 +181,14 @@ export default async function AboutPage() {
             </p>
           </div>
           <div className={s.ledgerWrap}>
+            <span className={s.ledgerNow} data-loop="now" aria-hidden="true" />
             <ul className={s.ledger}>
               {VALUES_EN.map(({ Icon }, index) => {
                 const kmValue = VALUES_KM[index]
                 return (
-                  <li className={s.row} key={kmValue.name}>
+                  <li className={s.row} key={kmValue.name} data-rv="card" style={rvIndex(index)}>
                     <span className={s.node} aria-hidden="true">
-                      <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
+                      <Icon size={18} strokeWidth={2} aria-hidden="true" />
                     </span>
                     <div className={s.rowText}>
                       <h3>
@@ -226,7 +208,7 @@ export default async function AboutPage() {
 
       <section className={s.section} aria-labelledby="about-origin">
         <div className="c">
-          <div className={s.sectionHead}>
+          <div className={s.sectionHead} data-rv="head">
             <p className={s.kicker}>
               <LocalText en="Origins" km="ប្រភពដើម" />
             </p>
@@ -234,10 +216,10 @@ export default async function AboutPage() {
               <LocalText en="Where RayuCode comes from." km="រាយុកូដ មកពីណា។" />
             </h2>
           </div>
-          <dl className={s.origin}>
+          <dl className={s.origin} data-rv="card">
             <div className={s.originItem}>
               <dt>
-                <UserRound size={13} strokeWidth={1.6} aria-hidden="true" />
+                <UserRound size={16} strokeWidth={2} aria-hidden="true" />
                 <LocalText en="Founder" km="ស្ថាបនិក" />
               </dt>
               <dd>
@@ -246,7 +228,7 @@ export default async function AboutPage() {
             </div>
             <div className={s.originItem}>
               <dt>
-                <MapPin size={13} strokeWidth={1.6} aria-hidden="true" />
+                <MapPin size={16} strokeWidth={2} aria-hidden="true" />
                 <LocalText en="Made in" km="ផលិតនៅ" />
               </dt>
               <dd>
@@ -255,7 +237,7 @@ export default async function AboutPage() {
             </div>
             <div className={s.originItem}>
               <dt>
-                <Mail size={13} strokeWidth={1.6} aria-hidden="true" />
+                <Mail size={16} strokeWidth={2} aria-hidden="true" />
                 <LocalText en="Contact" km="ទំនាក់ទំនង" />
               </dt>
               <dd>
@@ -274,7 +256,7 @@ export default async function AboutPage() {
 
       <section className={s.section} aria-labelledby="about-memory">
         <div className="c">
-          <div className={s.sectionHead}>
+          <div className={s.sectionHead} data-rv="head">
             <p className={s.kicker}>
               <LocalText en="Memory" km="ការចងចាំ" />
             </p>
@@ -318,7 +300,7 @@ export default async function AboutPage() {
                 </textPath>
               </text>
             </svg>
-            <div className={s.orbitInner}>
+            <div className={s.orbitInner} data-rv="head">
               <h2 id="about-belief" className={s.belief}>
                 <LocalText
                   en="The future of AI should belong to everyone."
@@ -334,7 +316,7 @@ export default async function AboutPage() {
               <div className={s.ctas}>
                 <Link className="hbtn hbtn-primary" href="/download">
                   <LocalText en="Install Rayu Code" km="ដំឡើង រាយុកូដ" />{' '}
-                  <ArrowRight size={16} aria-hidden="true" />
+                  <ArrowRight size={16} strokeWidth={2} aria-hidden="true" />
                 </Link>
                 <Link className="hbtn hbtn-white" href="/plans">
                   <LocalText en="See plans" km="មើលកញ្ចប់តម្លៃ" />
@@ -344,6 +326,7 @@ export default async function AboutPage() {
           </div>
         </div>
       </section>
+      <AboutReveal />
     </main>
   )
 }

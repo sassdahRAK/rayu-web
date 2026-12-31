@@ -1,0 +1,279 @@
+/*
+ * FAQ section — self-contained styles for HomeFaq.tsx so the section no longer
+ * borrows classes from sections.module.css. Palette and layout tokens come from
+ * app/blue-aurora.css; the heading uses var(--rayu-heading) at weight 400 only.
+ *
+ * <details>/<summary> keep their native semantics and keyboard behaviour. The
+ * answer row stays in layout (see ::details-content below) and opens with the
+ * CSS grid `0fr → 1fr` technique, so height animates both ways without JS while
+ * `visibility` keeps the closed answer out of tab order and the a11y tree.
+ */
+
+.sec {
+  padding-block: clamp(64px, 6vw, 100px);
+  scroll-margin-top: calc(var(--ba-header-h) + 16px);
+}
+
+/* Doubled specificity (`.head .h2`, `.head .lead`, `.faqBody .faqLink`,
+   `.footRow .link`) so the Blue Aurora values outrank the `.rs h2` / `.rs p` /
+   `.rs a` element resets in site.css. */
+
+.head {
+  max-width: 780px;
+}
+
+.head .h2 {
+  margin: 0;
+  color: var(--ba-white);
+  font-family: var(--rayu-heading);
+  font-synthesis-weight: none;
+  font-weight: 400;
+  font-size: clamp(28px, 2.8vw, 40px);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.head .lead {
+  margin: 14px 0 0;
+  max-width: 68ch;
+  color: var(--ba-body);
+  font-size: clamp(16px, 1.25vw, 18px);
+  line-height: 1.65;
+}
+
+/* ── List ─────────────────────────────────────────────────── */
+
+.faqList {
+  display: grid;
+  gap: 10px;
+  margin-top: 30px;
+  max-width: 900px;
+}
+
+.faqItem {
+  border: 1px solid var(--ba-line);
+  border-radius: var(--ba-radius);
+  background: var(--ba-surface);
+  transition: border-color var(--ba-dur-ui) var(--ba-ease);
+}
+
+/* Open item: the 1px left edge turns accent. The border width never changes,
+   so opening does not shift the answer text. */
+.faqItem[open] {
+  border-left-color: var(--ba-accent);
+}
+
+.faqSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 52px;
+  padding: 12px 16px 12px 18px;
+  color: var(--ba-white);
+  font-family: var(--rayu-body);
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.45;
+  list-style: none;
+  cursor: pointer;
+}
+
+.faqSummary::-webkit-details-marker {
+  display: none;
+}
+
+.faqSummary:focus-visible {
+  border-radius: var(--ba-radius);
+  outline: 2px solid var(--ba-focus);
+  outline-offset: 2px;
+}
+
+.faqQuestion {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.faqChevron {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  /* Same blue as --ba-accent in dark; a deeper blue in light so the icon
+     clears 3:1 on the light surface. */
+  color: var(--ba-link);
+  transform-origin: center;
+  transition: transform var(--ba-dur-ui) var(--ba-ease);
+}
+
+.faqItem[open] .faqChevron {
+  transform: rotate(180deg);
+}
+
+.faqItem[open] .faqSummary {
+  border-bottom: 1px solid var(--ba-line);
+}
+
+/* Keep the answer rendered while closed (Chrome's ::details-content normally
+   hides it) so the grid row can animate shut as well as open. The wrapper's
+   visibility does the hiding instead. */
+.faqItem::details-content {
+  content-visibility: visible;
+}
+
+.faqBodyWrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--ba-dur-ui) var(--ba-ease),
+    visibility 0s linear var(--ba-dur-ui);
+}
+
+.faqItem[open] .faqBodyWrap {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--ba-dur-ui) var(--ba-ease),
+    visibility 0s;
+}
+
+.faqBodyClip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.faqBody {
+  display: grid;
+  gap: 10px;
+  padding: 14px 18px 18px;
+  color: var(--ba-body);
+  font-family: var(--rayu-body);
+  font-size: var(--ba-text-body);
+  line-height: 1.65;
+}
+
+.faqBody p {
+  max-width: 68ch;
+}
+
+/* Inline `code` chips inside answers. */
+.faqBody code {
+  padding: 1px 6px;
+  border: 1px solid var(--ba-line);
+  border-radius: 5px;
+  background: var(--ba-raised);
+  color: var(--ba-white);
+  font-family: var(--ba-font-mono);
+  font-size: 0.86em;
+  letter-spacing: 0;
+}
+
+.faqBody .faqLink {
+  color: var(--ba-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.faqBody .faqLink:hover {
+  color: var(--ba-link-hover);
+}
+
+/* ── Footer row ───────────────────────────────────────────── */
+
+.footRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 26px;
+  max-width: 900px;
+}
+
+.footRule {
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--ba-line);
+  transform-origin: left center;
+}
+
+.footRow .link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--ba-link);
+  font-family: var(--rayu-body);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, var(--ba-link) 45%, transparent);
+  text-underline-offset: 4px;
+  transition:
+    color var(--ba-dur-micro) var(--ba-ease),
+    text-decoration-color var(--ba-dur-micro) var(--ba-ease);
+}
+
+.footRow .link:hover {
+  color: var(--ba-link-hover);
+  text-decoration-color: currentColor;
+}
+
+/* ── Pointer feedback ─────────────────────────────────────── */
+
+@media (hover: hover) and (pointer: fine) {
+  .faqItem:not([open]):hover {
+    border-color: color-mix(in srgb, var(--ba-accent) 45%, var(--ba-line));
+  }
+
+  .faqSummary:hover .faqChevron {
+    color: var(--ba-white);
+  }
+}
+
+/* ── Responsive ───────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .faqSummary {
+    padding: 12px 14px 12px 16px;
+  }
+
+  .faqBody {
+    padding: 12px 14px 16px;
+  }
+}
+
+/* ── Khmer typography ─────────────────────────────────────── */
+/* Khmer copy loosens leading and drops tracking/clipping assumptions. */
+
+:global(html[data-lang='km']) .head .h2 {
+  font-size: clamp(25px, 2.5vw, 35px);
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+:global(html[data-lang='km']) .head .lead,
+:global(html[data-lang='km']) .faqSummary,
+:global(html[data-lang='km']) .faqBody,
+:global(html[data-lang='km']) .faqBody p,
+:global(html[data-lang='km']) .faqBody .faqLink,
+:global(html[data-lang='km']) .footRow .link {
+  line-height: 1.8;
+  letter-spacing: 0;
+}
+
+:global(html[data-lang='km']) .footRow .link {
+  white-space: normal;
+}
+
+/* ── Reduced motion ───────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .faqItem,
+  .faqChevron,
+  .faqBodyWrap,
+  .footRow .link {
+    transition: none;
+  }
+}

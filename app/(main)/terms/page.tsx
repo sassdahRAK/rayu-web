@@ -32,7 +32,7 @@ const TOC = LOCAL_PAYMENT_TERMS_SECTIONS.map((label, i) => ({
 
 export default function TermsPage() {
   return (
-    <div className={`c ${s.page}`}>
+    <div className={`c ${s.page}`} data-legal-page="">
       <header className={s.head}>
         <h1 className="d-lg">
           <LocalText
@@ -78,7 +78,7 @@ export default function TermsPage() {
             />
           </p>
 
-          <section id="section-1" className={s.section} aria-labelledby="section-1-title">
+          <section data-reveal="pending" id="section-1" className={s.section} aria-labelledby="section-1-title">
             <h2 id="section-1-title">
               <span className={s.num}>1.</span>
               <span>
@@ -136,7 +136,7 @@ export default function TermsPage() {
             </ul>
           </section>
 
-          <section id="section-2" className={s.section} aria-labelledby="section-2-title">
+          <section data-reveal="pending" id="section-2" className={s.section} aria-labelledby="section-2-title">
             <h2 id="section-2-title">
               <span className={s.num}>2.</span>
               <span>
@@ -239,7 +239,7 @@ export default function TermsPage() {
             </ul>
           </section>
 
-          <section id="section-3" className={s.section} aria-labelledby="section-3-title">
+          <section data-reveal="pending" id="section-3" className={s.section} aria-labelledby="section-3-title">
             <h2 id="section-3-title">
               <span className={s.num}>3.</span>
               <span>
@@ -306,7 +306,7 @@ export default function TermsPage() {
             </ul>
           </section>
 
-          <section id="section-4" className={s.section} aria-labelledby="section-4-title">
+          <section data-reveal="pending" id="section-4" className={s.section} aria-labelledby="section-4-title">
             <h2 id="section-4-title">
               <span className={s.num}>4.</span>
               <span>
@@ -364,7 +364,7 @@ export default function TermsPage() {
             </ul>
           </section>
 
-          <section id="section-5" className={s.section} aria-labelledby="section-5-title">
+          <section data-reveal="pending" id="section-5" className={s.section} aria-labelledby="section-5-title">
             <h2 id="section-5-title">
               <span className={s.num}>5.</span>
               <span>
@@ -430,7 +430,7 @@ export default function TermsPage() {
             </ul>
           </section>
 
-          <section id="section-6" className={s.section} aria-labelledby="section-6-title">
+          <section data-reveal="pending" id="section-6" className={s.section} aria-labelledby="section-6-title">
             <h2 id="section-6-title">
               <span className={s.num}>6.</span>
               <span>
@@ -501,7 +501,7 @@ export default function TermsPage() {
             </ul>
           </section>
 
-          <section id="section-7" className={s.section} aria-labelledby="section-7-title">
+          <section data-reveal="pending" id="section-7" className={s.section} aria-labelledby="section-7-title">
             <h2 id="section-7-title">
               <span className={s.num}>7.</span>
               <span>
@@ -548,7 +548,7 @@ export default function TermsPage() {
             </ul>
           </section>
 
-          <section id="section-8" className={s.section} aria-labelledby="section-8-title">
+          <section data-reveal="pending" id="section-8" className={s.section} aria-labelledby="section-8-title">
             <h2 id="section-8-title">
               <span className={s.num}>8.</span>
               <span>
@@ -596,7 +596,7 @@ export default function TermsPage() {
             </ul>
           </section>
 
-          <section id="section-9" className={s.section} aria-labelledby="section-9-title">
+          <section data-reveal="pending" id="section-9" className={s.section} aria-labelledby="section-9-title">
             <h2 id="section-9-title">
               <span className={s.num}>9.</span>
               <span>

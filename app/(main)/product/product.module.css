@@ -390,35 +390,13 @@
   min-width: 0;
 }
 
-.heroAuroraX {
-  composes: x from '../components/AuroraX.module.css';
-}
-
-/* One crossed Blue Aurora X per hero, behind the hero content. */
-.page .heroAuroraX {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  --x-left: 50%;
-  --x-top: 47%;
-  --x-w: min(62vw, 900px);
-  --x-h: clamp(128px, 11vw, 176px);
-}
-
-/* The hero visuals still render their old per-stage glow; the section-level X
-   above replaces it so each hero carries a single aurora field. */
-.page .heroAurora,
-.page .heroStars {
-  display: none;
-}
-
 .page .stage {
   position: relative;
   isolation: isolate;
   width: 100%;
 }
 
-.page .stage > :not(.heroAurora) {
+.page .stage > * {
   position: relative;
   z-index: 1;
 }
@@ -2681,13 +2659,6 @@
     padding-block: clamp(14px, 2vw, 20px) clamp(40px, 5vw, 56px);
   }
 
-  .page .heroAuroraX {
-    --x-left: 50%;
-    --x-top: 30%;
-    --x-w: min(118vw, 600px);
-    --x-h: clamp(104px, 26vw, 156px);
-  }
-
   .page .heroCopy {
     max-width: 680px;
   }
@@ -2866,6 +2837,222 @@
   }
 }
 
+/* ── Interactive layer: reveal, tilt panels, float, cursor ── */
+/*
+ * One-shot entrances and ambient motion for the /product family. Content is
+ * visible by default (SSR, no JS, reduced motion): the hero reveal is a
+ * backwards-fill CSS animation, ProductReveal adds data-pm-in only to
+ * below-fold blocks on first entry, and every loop lives inside
+ * prefers-reduced-motion: no-preference. The page-wide reduce rule below
+ * still wins for anything that slips through.
+ */
+
+@keyframes pmRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pmFloat {
+  0%,
+  100% {
+    transform: translate3d(0, -4px, 0);
+  }
+  50% {
+    transform: translate3d(0, 4px, 0);
+  }
+}
+
+@keyframes pmCursorBlink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes pmCopyPop {
+  from {
+    opacity: 0.35;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Tilt + spotlight panels (the outer .pmFloat carries the ambient float). */
+
+.page .pmFloat {
+  min-width: 0;
+}
+
+.page .tiltPanel {
+  position: relative;
+}
+
+.page .tiltPanel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--ba-accent) 92%, var(--ba-white) 8%) 0%,
+    color-mix(in srgb, var(--ba-accent) 40%, transparent) 40%,
+    transparent 72%
+  );
+  -webkit-mask:
+    linear-gradient(var(--ba-white) 0 0) content-box,
+    linear-gradient(var(--ba-white) 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(var(--ba-white) 0 0) content-box,
+    linear-gradient(var(--ba-white) 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.page .tiltPanel > :not(.pmGlare) {
+  position: relative;
+  z-index: 1;
+}
+
+.page .pmGlare {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--ba-accent) 13%, transparent) 0%,
+    transparent 68%
+  );
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Command bars: the caret sits inline right after the command text. */
+
+.page .cmdLine {
+  flex: 1;
+  min-width: 0;
+}
+
+.page .cmdCursor,
+.page .termCursor {
+  display: inline-block;
+  width: 8px;
+  height: 1.05em;
+  margin-left: 4px;
+  border-radius: 1px;
+  background: var(--ba-accent);
+  vertical-align: -0.16em;
+  opacity: 1;
+  pointer-events: none;
+}
+
+.page .copyBtn[data-copied='true'] {
+  border-color: var(--ba-accent);
+  background: color-mix(in srgb, var(--ba-accent) 14%, var(--ba-raised));
+  color: var(--ba-white);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .page .tiltPanel {
+    transform: perspective(1200px) rotateX(calc(var(--ty, 0) * -3deg))
+      rotateY(calc(var(--tx, 0) * 3deg));
+    transform-style: preserve-3d;
+    transition:
+      transform 0.62s cubic-bezier(0.34, 1.4, 0.5, 1),
+      box-shadow 0.28s var(--ba-ease),
+      border-color 0.18s ease;
+    will-change: transform;
+  }
+
+  .page .tiltPanel[data-tilt='on'] {
+    transition:
+      transform 0.12s var(--ba-ease),
+      box-shadow 0.28s var(--ba-ease),
+      border-color 0.18s ease;
+  }
+
+  .page .tiltPanel:hover {
+    border-color: color-mix(in srgb, var(--ba-line) 55%, var(--ba-accent) 45%);
+    box-shadow:
+      0 3px 6px color-mix(in srgb, var(--ba-bg) 72%, transparent),
+      0 30px 56px -28px color-mix(in srgb, var(--ba-bg) 96%, transparent),
+      0 0 44px -16px color-mix(in srgb, var(--ba-accent) 40%, transparent);
+  }
+
+  .page .tiltPanel::before,
+  .page .pmGlare {
+    transition: opacity 0.24s var(--ba-ease);
+  }
+
+  .page .tiltPanel[data-tilt='on']::before,
+  .page .tiltPanel[data-tilt='on'] .pmGlare {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Hero: one-shot headline reveal (content is visible without JS). */
+  .page .hero .h1 {
+    animation: pmRise var(--ba-dur-reveal) var(--ba-ease) backwards;
+  }
+
+  .page .hero .heroLead {
+    animation: pmRise var(--ba-dur-reveal) var(--ba-ease) 80ms backwards;
+  }
+
+  .page .hero .actions {
+    animation: pmRise var(--ba-dur-reveal) var(--ba-ease) 160ms backwards;
+  }
+
+  .page .hero .heroAside {
+    animation: pmRise var(--ba-dur-reveal) var(--ba-ease) 220ms backwards;
+  }
+
+  /* Section entrances: one-shot, driven by ProductReveal (--pm-i stagger). */
+  .page [data-pm-reveal][data-pm-in] {
+    animation: pmRise var(--ba-dur-reveal) var(--ba-ease) calc(var(--pm-i, 0) * 60ms) backwards;
+  }
+
+  /* Ambient float: 7s ±4px, only while on screen and the tab is visible. */
+  .page .pmFloat[data-pm-live='true'] {
+    animation: pmFloat 7s ease-in-out infinite;
+    animation-delay: var(--pm-float-delay, 0s);
+  }
+
+  .page .pmFloat[data-pm-live='true']:hover,
+  .page .pmFloat[data-pm-live='true']:focus-within {
+    animation-play-state: paused;
+  }
+
+  /* Terminal caret: subtle 1s blink while on screen and the tab is visible. */
+  .page [data-pm-blink][data-pm-on] {
+    animation: pmCursorBlink 1s steps(1, end) infinite;
+  }
+
+  .page .copyBtn[data-copied='true'] svg {
+    animation: pmCopyPop 0.32s var(--ba-ease);
+  }
+
+}
+
 /* ── Motion, transparency and forced colours ──────────────── */
 
 @media (prefers-reduced-motion: reduce) {
@@ -2951,4 +3138,28 @@
 
 :global(html[data-theme='light']) .page .copyNotice {
   box-shadow: 0 16px 30px -18px rgba(7, 26, 58, 0.28);
+}
+
+:global(html[data-theme='light']) .page .tiltPanel::before {
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--ba-primary) 82%, var(--ba-accent) 18%) 0%,
+    color-mix(in srgb, var(--ba-primary) 36%, transparent) 40%,
+    transparent 72%
+  );
+}
+
+:global(html[data-theme='light']) .page .pmGlare {
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--ba-primary) 10%, transparent) 0%,
+    transparent 68%
+  );
+}
+
+:global(html[data-theme='light']) .page .tiltPanel:hover {
+  box-shadow:
+    0 2px 5px color-mix(in srgb, var(--ba-white) 10%, transparent),
+    0 26px 48px -22px color-mix(in srgb, var(--ba-white) 30%, transparent),
+    0 0 38px -16px color-mix(in srgb, var(--ba-primary) 26%, transparent);
 }

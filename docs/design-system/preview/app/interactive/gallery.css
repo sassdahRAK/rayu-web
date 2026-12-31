@@ -1,0 +1,690 @@
+/* Direction D · Product gallery — layered deck of current-site screens.
+   Scoped under .dg. Shared .di-* classes are adjusted only through
+   .di-root .dg selectors so stylesheet order in the shell cannot undo them. */
+
+.dg {
+  --dg-card-radius: clamp(12px, 1.2vw, 18px);
+  --dg-ease-out: cubic-bezier(0.22, 0.86, 0.24, 1);
+  position: relative;
+}
+
+/* --------------------------------------------------------- editorial side -- */
+
+.dg .dg-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  align-items: center;
+  gap: clamp(26px, 3.6vw, 54px);
+}
+
+.dg .dg-copy {
+  min-width: 0;
+}
+
+.di-root .dg .dg-title {
+  margin-top: 14px;
+}
+
+.di-root .dg .dg-lead {
+  margin-top: 18px;
+  max-width: 40ch;
+}
+
+.di-root[lang="km"] .dg .dg-lead {
+  max-width: 36ch;
+}
+
+/* The text stack keeps the height of its tallest slide, so stepping through
+   the deck never moves the controls under the pointer. */
+.dg .dg-now {
+  display: grid;
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid var(--di-line);
+}
+
+.dg .dg-now-slide {
+  grid-area: 1 / 1;
+  min-width: 0;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 0.22s ease, visibility 0s linear 0.22s;
+}
+
+.dg .dg-now-slide[data-current="true"] {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 0.24s ease 0.06s, visibility 0s linear 0s;
+}
+
+.dg .dg-now-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.dg .dg-count {
+  color: var(--di-accent);
+  font-family: var(--di-mono);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+}
+
+.dg .dg-count-total {
+  color: var(--di-muted);
+  font-weight: 400;
+}
+
+.dg .dg-now-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--di-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+}
+
+.dg .dg-now-name::before {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 1px;
+  background: var(--di-line-strong);
+}
+
+.dg .dg-now-title {
+  margin-top: 9px;
+  color: var(--di-ink);
+  font-family: var(--rayu-heading);
+  font-size: clamp(1.5rem, 1.22rem + 0.9vw, 1.95rem);
+  font-weight: 400;
+  font-synthesis-weight: none;
+  line-height: 1.16;
+  letter-spacing: -0.012em;
+  text-wrap: balance;
+}
+
+.di-root[lang="km"] .dg .dg-now-title {
+  font-size: clamp(1.32rem, 1.1rem + 0.75vw, 1.7rem);
+  line-height: 1.6;
+  letter-spacing: normal;
+}
+
+.dg .dg-now-body {
+  margin-top: 10px;
+  max-width: 44ch;
+  color: var(--di-body);
+  font-size: 15.5px;
+  line-height: 1.66;
+  text-wrap: pretty;
+}
+
+.di-root[lang="km"] .dg .dg-now-body {
+  max-width: 40ch;
+  font-size: 15px;
+  line-height: 1.9;
+}
+
+.dg .dg-progress {
+  position: relative;
+  height: 2px;
+  margin-top: 18px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--di-line) 55%, transparent);
+}
+
+.dg .dg-progress-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--di-accent);
+  animation-name: dg-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes dg-fill {
+  from {
+    width: 0%;
+  }
+
+  to {
+    width: 100%;
+  }
+}
+
+.dg .dg-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.di-root .dg .dg-iconbtn {
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+}
+
+.di-root .dg .dg-play {
+  min-width: 118px;
+  padding: 0 18px;
+  gap: 8px;
+}
+
+.dg .dg-play svg {
+  flex: none;
+}
+
+.dg .dg-reduced {
+  margin-top: 10px;
+  max-width: 46ch;
+  color: var(--di-muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.di-root[lang="km"] .dg .dg-reduced {
+  font-size: 13.5px;
+  line-height: 1.75;
+}
+
+/* ------------------------------------------------------------ the deck -- */
+
+.dg .dg-stage-wrap {
+  min-width: 0;
+  align-self: center;
+}
+
+.dg .dg-stage {
+  --dg-peek: 8px;
+  --dg-rise: 12px;
+  position: relative;
+  padding: calc(var(--dg-rise) * 3 + 36px) calc(var(--dg-peek) * 3 + 36px) 0 0;
+  border-radius: 20px;
+  perspective: 1500px;
+  perspective-origin: 58% 36%;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.dg .dg-stage:active {
+  cursor: grabbing;
+}
+
+.di-root .dg .dg-stage:focus-visible {
+  outline-offset: 6px;
+}
+
+/* One aurora bloom grounds the deck; all other atmosphere comes from the shell. */
+.dg .dg-stage::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  inset: 4% -3% -6% 4%;
+  border-radius: 50%;
+  background: radial-gradient(
+    58% 56% at 56% 42%,
+    color-mix(in srgb, var(--di-accent) 26%, transparent) 0%,
+    transparent 72%
+  );
+  opacity: 0.78;
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+.dg[data-dg-theme="light"] .dg-stage::before {
+  opacity: 0.46;
+}
+
+.dg .dg-deck {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  transform-style: preserve-3d;
+}
+
+.dg .dg-card {
+  grid-area: 1 / 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--di-line);
+  border-color: color-mix(in srgb, var(--di-line) 82%, transparent);
+  border-radius: var(--dg-card-radius);
+  background: var(--di-panel);
+  box-shadow:
+    0 2px 3px rgba(2, 8, 22, 0.35),
+    0 28px 54px -22px rgba(2, 8, 22, 0.82),
+    0 10px 22px -14px rgba(2, 8, 22, 0.6);
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transform-origin: 50% 50%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: transform 620ms var(--dg-ease-out), opacity 360ms ease;
+  will-change: transform, opacity;
+}
+
+.dg[data-dg-theme="light"] .dg-card {
+  border-color: color-mix(in srgb, var(--di-line) 92%, transparent);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9) inset,
+    0 26px 48px -24px rgba(23, 48, 94, 0.34),
+    0 10px 20px -14px rgba(23, 48, 94, 0.2);
+}
+
+.dg .dg-card[data-rel="0"] {
+  z-index: 50;
+  --dg-veil: 0;
+  opacity: 1;
+  transform: translate3d(var(--dg-drag-x, 0px), 0, 34px) rotateY(-6deg) rotateX(3deg)
+    rotateZ(calc(-1.1deg + var(--dg-drag-rot, 0deg)));
+}
+
+.dg .dg-card[data-rel="1"] {
+  z-index: 40;
+  --dg-veil: 0.18;
+  opacity: 1;
+  transform: translate3d(var(--dg-peek), calc(var(--dg-rise) * -1), 0) rotateY(-4deg)
+    rotateX(2deg) rotateZ(0.7deg) scale(0.955);
+}
+
+.dg .dg-card[data-rel="2"] {
+  z-index: 30;
+  --dg-veil: 0.33;
+  opacity: 1;
+  transform: translate3d(calc(var(--dg-peek) * 2), calc(var(--dg-rise) * -2), -36px)
+    rotateY(-2.4deg) rotateX(1.4deg) rotateZ(1.5deg) scale(0.916);
+}
+
+.dg .dg-card[data-rel="3"] {
+  z-index: 20;
+  --dg-veil: 0.47;
+  opacity: 1;
+  transform: translate3d(calc(var(--dg-peek) * 3), calc(var(--dg-rise) * -3), -72px)
+    rotateY(-1deg) rotateX(0.8deg) rotateZ(2.3deg) scale(0.881);
+}
+
+/* The active screen leaves sideways, then re-enters at the back of the stack. */
+.dg .dg-card[data-exit] {
+  z-index: 60;
+  --dg-veil: 0;
+  opacity: 0;
+  transition: transform 430ms cubic-bezier(0.5, 0, 0.72, 0.24), opacity 320ms ease;
+}
+
+.dg .dg-card[data-exit="next"] {
+  transform: translate3d(-52%, -3%, 140px) rotateY(-16deg) rotateZ(-8deg) scale(0.93);
+}
+
+.dg .dg-card[data-exit="prev"] {
+  transform: translate3d(52%, 3%, 140px) rotateY(16deg) rotateZ(8deg) scale(0.93);
+}
+
+.dg .dg-card[data-settle="true"] {
+  transition: none;
+}
+
+.dg .dg-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--di-bg);
+  opacity: var(--dg-veil, 0);
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+}
+
+.dg .dg-deck[data-dragging="true"] .dg-card[data-rel="0"] {
+  transition: none;
+}
+
+.dg .dg-card-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  overflow: hidden;
+  border-bottom: 1px solid color-mix(in srgb, var(--di-line) 78%, transparent);
+  background: color-mix(in srgb, var(--di-raised) 92%, var(--di-panel));
+  color: var(--di-muted);
+  font-family: var(--di-mono);
+  font-size: 11px;
+  line-height: 1;
+  letter-spacing: 0.015em;
+  white-space: nowrap;
+}
+
+.dg .dg-card-host {
+  color: var(--di-muted);
+}
+
+.dg .dg-card-path {
+  color: var(--di-body);
+  font-weight: 500;
+}
+
+.dg .dg-card-shot {
+  position: relative;
+  flex: 1 1 auto;
+  overflow: hidden;
+  background: var(--di-bg);
+}
+
+.dg .dg-card-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.dg .dg-hint {
+  margin-top: 18px;
+  color: var(--di-ink);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+.dg .dg-caption {
+  margin-top: 6px;
+  max-width: 54ch;
+  color: var(--di-muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.di-root[lang="km"] .dg .dg-hint {
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+
+.di-root[lang="km"] .dg .dg-caption {
+  max-width: 48ch;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+/* ------------------------------------------------ chapters (direct select) -- */
+
+.dg .dg-chapters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: clamp(34px, 4.4vw, 54px);
+  border-top: 1px solid var(--di-line);
+  border-bottom: 1px solid var(--di-line-soft);
+}
+
+.dg .dg-chapter {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  min-height: 58px;
+  padding: 15px 14px 14px 0;
+  color: var(--di-muted);
+  text-align: left;
+  transition: color 0.16s ease;
+}
+
+.dg .dg-chapter + .dg-chapter {
+  padding-left: 16px;
+  border-left: 1px solid var(--di-line-soft);
+}
+
+.dg .dg-chapter::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  left: 0;
+  right: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--di-accent);
+  box-shadow: 0 0 12px var(--di-filament-glow, rgba(59, 139, 255, 0.5));
+  opacity: 0;
+  transform: scaleX(0.4);
+  transform-origin: left center;
+  transition: opacity 0.18s ease, transform 0.32s var(--di-ease, cubic-bezier(0.2, 0.7, 0.2, 1));
+}
+
+.dg .dg-chapter + .dg-chapter::before {
+  left: 16px;
+}
+
+.dg .dg-chapter:hover {
+  color: var(--di-ink);
+}
+
+.dg .dg-chapter[aria-current="true"] {
+  color: var(--di-ink);
+}
+
+.dg .dg-chapter[aria-current="true"]::before {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.dg .dg-chapter-num {
+  flex: none;
+  color: var(--di-muted);
+  font-family: var(--di-mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+}
+
+.dg .dg-chapter[aria-current="true"] .dg-chapter-num {
+  color: var(--di-accent);
+}
+
+.dg .dg-chapter-name {
+  min-width: 0;
+  color: inherit;
+  font-family: var(--rayu-body);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.di-root[lang="km"] .dg .dg-chapter-name {
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* ------------------------------------------------------- next in preview -- */
+
+.dg .dg-related {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 18px 32px;
+  margin-top: clamp(30px, 4vw, 46px);
+}
+
+.dg .dg-related-copy {
+  min-width: 0;
+  max-width: 54ch;
+}
+
+.dg .dg-related-title {
+  margin-top: 8px;
+  color: var(--di-ink);
+  font-family: var(--rayu-heading);
+  font-size: clamp(1.4rem, 1.15rem + 0.8vw, 1.85rem);
+  font-weight: 400;
+  font-synthesis-weight: none;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+}
+
+.di-root[lang="km"] .dg .dg-related-title {
+  line-height: 1.55;
+  letter-spacing: normal;
+}
+
+.dg .dg-related-body {
+  margin-top: 8px;
+  color: var(--di-muted);
+  font-size: 14.5px;
+  line-height: 1.65;
+}
+
+.di-root[lang="km"] .dg .dg-related-body {
+  line-height: 1.85;
+}
+
+.dg .dg-related-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* --------------------------------------------------------------- mobile -- */
+
+@media (max-width: 1020px) {
+  .dg .dg-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .dg .dg-copy {
+    max-width: 660px;
+  }
+
+  .dg .dg-stage-wrap {
+    width: 100%;
+    max-width: 760px;
+  }
+
+  .di-root .dg .dg-lead {
+    max-width: 46ch;
+  }
+}
+
+@media (max-width: 620px) {
+  .dg .dg-stage {
+    --dg-peek: 5px;
+    --dg-rise: 8px;
+    padding: calc(var(--dg-rise) * 3 + 16px) calc(var(--dg-peek) * 3 + 15px) 0 0;
+    border-radius: 16px;
+  }
+
+  .di-root .dg .dg-stage:focus-visible {
+    outline-offset: 4px;
+  }
+
+  .dg .dg-card-bar {
+    min-height: 26px;
+    padding: 0 10px;
+    font-size: 10.5px;
+  }
+
+  .dg .dg-now {
+    margin-top: 22px;
+    padding-top: 16px;
+  }
+
+  .dg .dg-chapters {
+    margin-top: 28px;
+  }
+
+  .dg .dg-chapter {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-height: 60px;
+    padding: 11px 8px 11px 0;
+  }
+
+  .dg .dg-chapter + .dg-chapter {
+    padding-left: 10px;
+  }
+
+  .dg .dg-chapter + .dg-chapter::before {
+    left: 10px;
+  }
+
+  .dg .dg-chapter::before {
+    right: 10px;
+  }
+
+  .dg .dg-chapter-name {
+    font-size: 13.5px;
+    line-height: 1.4;
+  }
+
+  .di-root[lang="km"] .dg .dg-chapter-name {
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .dg .dg-hint {
+    margin-top: 14px;
+  }
+
+  .dg .dg-related {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 380px) {
+  .dg .dg-stage {
+    --dg-peek: 4px;
+    --dg-rise: 7px;
+    padding: calc(var(--dg-rise) * 3 + 14px) calc(var(--dg-peek) * 3 + 12px) 0 0;
+  }
+
+  .di-root .dg .dg-play {
+    min-width: 104px;
+    padding: 0 14px;
+  }
+}
+
+/* ------------------------------------------------------- reduced motion -- */
+
+@media (prefers-reduced-motion: reduce) {
+  .dg .dg-card,
+  .dg .dg-card::after,
+  .dg .dg-now-slide,
+  .dg .dg-chapter::before,
+  .dg .dg-stage::before {
+    transition: none !important;
+  }
+
+  .dg .dg-progress {
+    display: none;
+  }
+
+  .dg .dg-progress-fill {
+    animation: none !important;
+  }
+
+  .dg .dg-card[data-rel="0"] {
+    transform: translate3d(0, 0, 34px) rotateY(-6deg) rotateX(3deg) rotateZ(-1.1deg);
+  }
+
+  .dg .dg-deck[data-dragging="true"] .dg-card[data-rel="0"] {
+    transform: translate3d(var(--dg-drag-x, 0px), 0, 34px) rotateY(-6deg) rotateX(3deg)
+      rotateZ(calc(-1.1deg + var(--dg-drag-rot, 0deg)));
+  }
+}

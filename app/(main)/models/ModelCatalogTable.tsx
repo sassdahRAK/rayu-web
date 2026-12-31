@@ -1,8 +1,8 @@
 'use client'
 
-import { Fragment, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
-import { ChevronRight, Code2, Search, X } from 'lucide-react'
+import { ArrowRight, ChevronRight, Code2, Search, X } from 'lucide-react'
 import type { PublicHostedModel } from '@/lib/publicModels'
 import {
   modelAccessAction,
@@ -14,6 +14,7 @@ import { ModelDiscountBadge } from '@/components/ModelDiscountBadge'
 import BrandMark from '../components/BrandMark'
 import ModelApiExample, { ModelIdCopy } from '../components/ModelApiExample'
 import { useRelayLang } from '../components/relayLang'
+import { cardFloatDelay, useCardGridLive, useCardTilt } from './cardMotion'
 import { capabilityKm } from './modelTextKm'
 import s from './models.module.css'
 
@@ -34,6 +35,17 @@ function capabilitiesOf(model: PublicHostedModel): string[] {
 }
 
 const CAP_FILTERS = ['Reasoning', 'Vision', 'Tools'] as const
+
+/*
+ * Card tilt (--tx/--ty → ±6°), spotlight ring (--mx/--my) and the 7s float
+ * loop come from cardMotion.ts and the card block of models.module.css, the
+ * same treatment as the home's ModelTiltCards. The float is gated by
+ * `data-live` on the grid (on-screen and tab visible) and pauses on hover or
+ * focus-within.
+ */
+/** Scroll distance past which the sticky filter bar condenses (12px hysteresis). */
+const COMPACT_AFTER_PX = 140
+const EXPAND_BELOW_PX = 60
 
 function ModelAccessBadge({
   status,
@@ -66,10 +78,141 @@ function ModelAccessBadge({
   return <span className={`${s.accessBadge} ${tone}`}>{label}</span>
 }
 
+function ModelCard({
+  model,
+  index,
+  minBlended,
+  modelsCount,
+  km,
+  open,
+  onToggleExample,
+  accessStatus,
+}: {
+  model: PublicHostedModel
+  index: number
+  minBlended: number | null
+  modelsCount: number
+  km: boolean
+  open: boolean
+  onToggleExample: () => void
+  accessStatus?: ModelAccessStatus
+}) {
+  const { ref: cardRef, onPointerMove, onPointerLeave, onPointerCancel } = useCardTilt<HTMLElement>()
+
+  const best =
+    minBlended !== null &&
+    model.creditChargePer1M.input + model.creditChargePer1M.output === minBlended &&
+    modelsCount > 1
+  const caps = capabilitiesOf(model)
+  const r = model.creditChargePer1M
+  const panelId = `api-example-${index}-${model.id.replace(/[^A-Za-z0-9_-]/g, '-')}-row`
+  const unit = km ? 'ឥណទាន / 1M token' : 'credits / 1M tokens'
+  const detailHref = `/models/${encodeURIComponent(model.id)}`
+  const floatDelay = cardFloatDelay(index)
+
+  return (
+    <div
+      className={`${s.cardCell}${open ? ` ${s.cardCellOpen}` : ''}`}
+      style={{ '--card-delay': floatDelay } as CSSProperties}
+    >
+      <article
+        ref={cardRef}
+        className={`${s.card}${best ? ` ${s.cardBest}` : ''}`}
+        onPointerMove={onPointerMove}
+        onPointerLeave={onPointerLeave}
+        onPointerCancel={onPointerCancel}
+      >
+        <span className={s.cardGlare} aria-hidden="true" />
+        <header className={s.cardHead}>
+          <span className={s.cardSigil} aria-hidden="true">
+            <BrandMark of={model.id} size={22} />
+          </span>
+          <div className={s.cardHeading}>
+            <h3 className={s.cardName}>
+              <Link href={detailHref} className={s.cardNameLink}>{model.name}</Link>
+            </h3>
+            <code className={s.id}><ModelIdCopy id={model.id} /></code>
+          </div>
+        </header>
+
+        <div className={s.cardBadges}>
+          <ModelDiscountBadge discountPercent={model.discountPercent} variant="site" />
+          {best && <span className={s.cheap}>{km ? 'ថោកបំផុត' : 'Cheapest'}</span>}
+          {accessStatus && (
+            <ModelAccessBadge status={accessStatus} code={model.id} km={km} />
+          )}
+        </div>
+
+        <div className={s.cardMeta}>
+          <span className={s.ctxChip}>
+            <span className={s.ctxChipLabel}>{km ? 'បរិបទ' : 'Context'}</span>
+            {ctxLabel(model.contextWindow)}
+          </span>
+          {caps.length ? (
+            caps.map((c) => (
+              <span key={c} className={s.capPill}>
+                {km ? capabilityKm(c) : c}
+              </span>
+            ))
+          ) : (
+            <span className={s.capPill}>{km ? 'អត្ថបទ' : 'Text'}</span>
+          )}
+        </div>
+
+        <div className={s.rateRow}>
+          <div className={s.rateBlock}>
+            <span className={s.rateLabel}>{km ? 'បញ្ចូល' : 'Input'}</span>
+            <span className={`${s.rateFigure} ${s.in}`}>{fmt(r.input)}</span>
+            <span className={s.rateUnit}>{unit}</span>
+          </div>
+          <div className={s.rateBlock}>
+            <span className={s.rateLabel}>{km ? 'បញ្ចេញ' : 'Output'}</span>
+            <span className={`${s.rateFigure} ${s.out}`}>{fmt(r.output)}</span>
+            <span className={s.rateUnit}>{unit}</span>
+          </div>
+        </div>
+
+        <div className={s.rateCache}>
+          <span>{km ? 'អានឃ្លាំងសម្ងាត់' : 'Cache read'}</span>
+          <b>{fmt(r.cacheRead)} {unit}</b>
+        </div>
+
+        <div className={s.cardFoot}>
+          <button
+            type="button"
+            className={s.exBtn}
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={onToggleExample}
+          >
+            <Code2 aria-hidden="true" size={14} />
+            {km ? 'ឧទាហរណ៍ API' : 'API example'}
+          </button>
+          <Link
+            href={detailHref}
+            className={s.detailsLink}
+            aria-label={km ? `ព័ត៌មានលម្អិតម៉ូដែល៖ ${model.name}` : `Model details for ${model.name}`}
+          >
+            {km ? 'ព័ត៌មានលម្អិតម៉ូដែល' : 'Model details'}
+            <ArrowRight aria-hidden="true" size={14} className={s.detailsArrow} />
+          </Link>
+        </div>
+
+        {open && (
+          <div id={panelId} className={s.cardExample}>
+            <ModelApiExample modelId={model.id} />
+          </div>
+        )}
+      </article>
+    </div>
+  )
+}
+
 /**
- * The public model catalog table. A client component because each row can
- * expand an in-place API example and the sheet can be searched and filtered;
- * the catalog itself is fetched on the server.
+ * The public model catalog: a sticky filter/search bar that condenses on
+ * scroll and the tilt/spotlight card grid. A client component because each
+ * card can expand an in-place API example and the grid can be searched and
+ * filtered; the catalog itself is fetched on the server.
  */
 export default function ModelCatalogTable({
   models,
@@ -86,6 +229,8 @@ export default function ModelCatalogTable({
   const [openId, setOpenId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [activeCaps, setActiveCaps] = useState<string[]>([])
+  const [toolsCompact, setToolsCompact] = useState(false)
+  const gridRef = useRef<HTMLDivElement>(null)
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -100,6 +245,28 @@ export default function ModelCatalogTable({
   }, [models, query, activeCaps])
 
   const filtering = query.trim() !== '' || activeCaps.length > 0
+  const hasResults = visible.length > 0
+  const gridLive = useCardGridLive(gridRef, hasResults)
+
+  // Condense the sticky search/filter bar once the page has scrolled past the
+  // header, with hysteresis so the height change never flickers at the edge.
+  useEffect(() => {
+    let raf = 0
+    const read = () => {
+      raf = 0
+      const y = window.scrollY
+      setToolsCompact((prev) => (prev ? y > EXPAND_BELOW_PX : y > COMPACT_AFTER_PX))
+    }
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(read)
+    }
+    read()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      if (raf) cancelAnimationFrame(raf)
+    }
+  }, [])
 
   function toggleCap(cap: string) {
     setActiveCaps((prev) => (prev.includes(cap) ? prev.filter((c) => c !== cap) : [...prev, cap]))
@@ -112,7 +279,7 @@ export default function ModelCatalogTable({
 
   return (
     <>
-      <div className={s.tools}>
+      <div className={s.tools} data-compact={toolsCompact ? 'true' : 'false'}>
         <div className={s.searchRow}>
           <label htmlFor="model-search" className={s.searchLabel}>{km ? 'ស្វែងរកម៉ូដែល ឬ ID' : 'Search model or ID'}</label>
           <div className={s.searchField}>
@@ -169,81 +336,20 @@ export default function ModelCatalogTable({
           <button type="button" onClick={clearFilters}>{km ? 'សម្អាតតម្រង' : 'Clear filters'}</button>
         </div>
       ) : (
-        <div className={s.wrap}>
-          <div className={s.tableScroll}>
-            <table className={s.table}>
-              <thead>
-                <tr>
-                  <th scope="col">{km ? 'ម៉ូដែល' : 'Model'}</th>
-                  <th scope="col">{km ? 'បរិបទ' : 'Context'}</th>
-                  <th scope="col">{km ? 'សមត្ថភាព' : 'Capabilities'}</th>
-                  <th scope="col" className={s.n}>{km ? 'បញ្ចូល' : 'Input'}<small>{km ? 'ក្នុង 1M' : 'per 1M'}</small></th>
-                  <th scope="col" className={s.n}>{km ? 'បញ្ចេញ' : 'Output'}<small>{km ? 'ក្នុង 1M' : 'per 1M'}</small></th>
-                  <th scope="col" className={s.n}>{km ? 'អានឃ្លាំងសម្ងាត់' : 'Cache read'}<small>{km ? 'ក្នុង 1M' : 'per 1M'}</small></th>
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((model, k) => {
-                  const best =
-                    minBlended !== null &&
-                    model.creditChargePer1M.input + model.creditChargePer1M.output === minBlended &&
-                    models.length > 1
-                  const caps = capabilitiesOf(model)
-                  const r = model.creditChargePer1M
-                  const open = openId === model.id
-                  const accessStatus = accessByCode?.[model.id]
-                  const panelId = `api-example-${k}-${model.id.replace(/[^A-Za-z0-9_-]/g, '-')}-row`
-                  return (
-                    <Fragment key={model.id}>
-                      <tr className={best ? s.best : undefined}>
-                        <td className={s.first}>
-                          <span className={s.name}>
-                            <BrandMark of={model.id} />
-                            <Link href={`/models/${encodeURIComponent(model.id)}`} className={s.nameLink}>
-                              {model.name}
-                              <ChevronRight aria-hidden="true" size={13} className={s.tick} />
-                            </Link>
-                            <ModelDiscountBadge discountPercent={model.discountPercent} variant="site" />
-                            {best && <span className={s.cheap}>{km ? 'ថោកបំផុត' : 'Cheapest'}</span>}
-                            {accessStatus && (
-                              <ModelAccessBadge status={accessStatus} code={model.id} km={km} />
-                            )}
-                          </span>
-                          <code className={s.id}><ModelIdCopy id={model.id} /></code>
-                          <div style={{ marginTop: 8 }}>
-                            <button
-                              type="button"
-                              className={s.exBtn}
-                              aria-expanded={open}
-                              aria-controls={panelId}
-                              onClick={() => setOpenId(open ? null : model.id)}
-                            >
-                              <Code2 aria-hidden="true" size={14} />
-                              {km ? 'ឧទាហរណ៍ API' : 'API example'}
-                            </button>
-                          </div>
-                        </td>
-                        <td data-label={km ? 'បរិបទ' : 'Context'}><span className={s.ctx}>{ctxLabel(model.contextWindow)}</span></td>
-                        <td data-label={km ? 'សមត្ថភាព' : 'Capabilities'} className={s.wide}>
-                          <span className={s.caps}>{caps.length ? caps.map((c) => <span className="tag" key={c}>{km ? capabilityKm(c) : c}</span>) : <span className="small">{km ? 'អត្ថបទ' : 'Text'}</span>}</span>
-                        </td>
-                        <td data-label={km ? 'បញ្ចូល / 1M' : 'Input / 1M'} className={s.n}><span className={`${s.num} ${s.in}`}>{fmt(r.input)}</span></td>
-                        <td data-label={km ? 'បញ្ចេញ / 1M' : 'Output / 1M'} className={s.n}><span className={`${s.num} ${s.out}`}>{fmt(r.output)}</span></td>
-                        <td data-label={km ? 'ឃ្លាំងសម្ងាត់ / 1M' : 'Cache / 1M'} className={s.n}><span className={s.num}>{fmt(r.cacheRead)}</span></td>
-                      </tr>
-                      {open && (
-                        <tr className={`${s.exRow}`} id={panelId}>
-                          <td colSpan={6} className={s.exCell}>
-                            <ModelApiExample modelId={model.id} />
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+        <div ref={gridRef} className={s.cardGrid} data-live={gridLive ? 'true' : 'false'}>
+          {visible.map((model, k) => (
+            <ModelCard
+              key={model.id}
+              model={model}
+              index={k}
+              minBlended={minBlended}
+              modelsCount={models.length}
+              km={km}
+              open={openId === model.id}
+              onToggleExample={() => setOpenId(openId === model.id ? null : model.id)}
+              accessStatus={accessByCode?.[model.id]}
+            />
+          ))}
         </div>
       )}
     </>

@@ -1,0 +1,1317 @@
+[
+  {
+    "case": "dark-1280",
+    "width": 1280,
+    "height": 900,
+    "theme": "dark",
+    "reduced": false,
+    "errors": [],
+    "typing": {
+      "mid": "rayu run --json \"list all TODO comments in src/\"",
+      "midLen": 48
+    },
+    "hoverOther": {
+      "hover": true,
+      "transform": "matrix(1, 0, 0, 1, 0, -2)",
+      "border": "color(srgb 0.162353 0.35098 0.644118)"
+    },
+    "hoverFeatured": {
+      "hover": true,
+      "after": "1",
+      "mx": "114.396240234375px",
+      "my": "98.6143798828125px"
+    },
+    "doc": {
+      "url": "http://127.0.0.1:3249/",
+      "media": {
+        "hover": true,
+        "fine": true,
+        "noPref": true,
+        "reduce": false
+      },
+      "theme": "dark",
+      "overflow": 0,
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "ids": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "sectionIds": [
+        "models",
+        "how-it-works",
+        "features",
+        "toolkit",
+        "plans",
+        "events",
+        "testimonials",
+        "faq"
+      ],
+      "toolkit": {
+        "cells": 5,
+        "support": 4,
+        "wide": 1,
+        "termVisible": "rayu run --json \"list all TODO comments in src/\"",
+        "termFull": "rayu run --json \"list all TODO comments in src/\"rayu run --json \"list all TODO comments in src/\"",
+        "cursorAnim": "sections_tkBlink__bZpNr",
+        "cursorDur": "1.05s",
+        "cursorState": "running",
+        "cursorOpacity": "1",
+        "termLive": "on",
+        "termDone": true,
+        "headText": [
+          "Headless and CI",
+          "Khmer in the terminal",
+          "A model for each job",
+          "Review every change",
+          "MCP, skills and hooks",
+          "Memory and project rules"
+        ],
+        "iconBg": "rgba(0, 0, 0, 0)",
+        "iconSizes": [
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20"
+        ]
+      },
+      "plans": {
+        "count": 5,
+        "featured": true,
+        "shimmerLive": null,
+        "spinAnim": "sections_planShimmerSpin__03cRX",
+        "spinDur": "8s",
+        "spinState": "paused",
+        "shimmerMask": {
+          "webkit": "exclude, exclude",
+          "standard": "exclude, exclude",
+          "maskImage": "linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px), linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px)"
+        },
+        "priceText": "$10",
+        "priceFont": "ui-monospace, \"JetBrains Mono\", SFMono-Regular, Menlo, Consolas, monospace",
+        "priceNumeric": "tabular-nums",
+        "ctaHeight": 44,
+        "ctaText": "See plans",
+        "spotlightAfter": "0",
+        "usingDefaultsText": "Plan features and checkout are on the plans page.Compare all plans"
+      },
+      "events": {
+        "days": 3,
+        "dates": [
+          "14 November 2026",
+          "15 November 2026",
+          "16 November 2026"
+        ],
+        "dateNumeric": "tabular-nums",
+        "current": true,
+        "pulse": true,
+        "pulseAriaHidden": true,
+        "pulseAnim": "sections_tlPulse__mL1SS",
+        "pulseDur": "2.4s",
+        "pulseState": "paused",
+        "pulseOpacity": "0.191198",
+        "markerLive": null,
+        "pastPulses": 0,
+        "imgs": 10,
+        "imgsLoaded": 5
+      },
+      "testimonials": {
+        "invite": true,
+        "inviteTitle": "Used RayuCode? Tell us how it went.",
+        "inviteActions": [
+          "Join the community",
+          "Telegram @rayu_code (opens in new tab)",
+          "Install Rayu Code"
+        ],
+        "stars": 0,
+        "cardCount": 0,
+        "heading": "Community feedback, straight from the people who use it."
+      },
+      "closing": {
+        "orbit": true,
+        "orbitHidden": "true",
+        "ring": true,
+        "dots": 3,
+        "dotAnim": "sections_orbitSpin__nVZHt",
+        "dotDur": "12s",
+        "dotState": "paused",
+        "dotTransform": "matrix(0.939693, 0.34202, -0.34202, 0.939693, 0, 0)",
+        "live": null,
+        "headingHm": "head",
+        "actionsHm": "actions"
+      },
+      "tokens": {
+        "bg": "#050B1C",
+        "surface": "#08112A",
+        "plansBg": "rgb(8, 17, 42)"
+      }
+    },
+    "measureToolkit": {
+      "cells": 5,
+      "support": 4,
+      "wide": 1,
+      "termVisible": "rayu run --json \"list all TODO comments in src/\"",
+      "termFull": "rayu run --json \"list all TODO comments in src/\"rayu run --json \"list all TODO comments in src/\"",
+      "cursorAnim": "sections_tkBlink__bZpNr",
+      "cursorDur": "1.05s",
+      "cursorState": "running",
+      "cursorOpacity": "1",
+      "termLive": "on",
+      "termDone": true,
+      "headText": [
+        "Headless and CI",
+        "Khmer in the terminal",
+        "A model for each job",
+        "Review every change",
+        "MCP, skills and hooks",
+        "Memory and project rules"
+      ],
+      "iconBg": "rgba(0, 0, 0, 0)",
+      "iconSizes": [
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20"
+      ]
+    },
+    "measurePlans": {
+      "count": 5,
+      "featured": true,
+      "shimmerLive": "on",
+      "spinAnim": "sections_planShimmerSpin__03cRX",
+      "spinDur": "8s",
+      "spinState": "running",
+      "shimmerMask": {
+        "webkit": "exclude, exclude",
+        "standard": "exclude, exclude",
+        "maskImage": "linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px), linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px)"
+      },
+      "priceText": "$10",
+      "priceFont": "ui-monospace, \"JetBrains Mono\", SFMono-Regular, Menlo, Consolas, monospace",
+      "priceNumeric": "tabular-nums",
+      "ctaHeight": 44,
+      "ctaText": "See plans",
+      "spotlightAfter": "0",
+      "usingDefaultsText": "Plan features and checkout are on the plans page.Compare all plans"
+    },
+    "measureEvents": {
+      "days": 3,
+      "dates": [
+        "14 November 2026",
+        "15 November 2026",
+        "16 November 2026"
+      ],
+      "dateNumeric": "tabular-nums",
+      "current": true,
+      "pulse": true,
+      "pulseAriaHidden": true,
+      "pulseAnim": "sections_tlPulse__mL1SS",
+      "pulseDur": "2.4s",
+      "pulseState": "running",
+      "pulseOpacity": "0.0864577",
+      "markerLive": "on",
+      "pastPulses": 0,
+      "imgs": 10,
+      "imgsLoaded": 5
+    },
+    "measureTestimonials": {
+      "invite": true,
+      "inviteTitle": "Used RayuCode? Tell us how it went.",
+      "inviteActions": [
+        "Join the community",
+        "Telegram @rayu_code (opens in new tab)",
+        "Install Rayu Code"
+      ],
+      "stars": 0,
+      "cardCount": 0,
+      "heading": "Community feedback, straight from the people who use it."
+    },
+    "measureClosing": {
+      "orbit": true,
+      "orbitHidden": "true",
+      "ring": true,
+      "dots": 3,
+      "dotAnim": "sections_orbitSpin__nVZHt",
+      "dotDur": "12s",
+      "dotState": "running",
+      "dotTransform": "matrix(0.8339, 0.551916, -0.551916, 0.8339, 0, 0)",
+      "live": "on",
+      "headingHm": "head",
+      "actionsHm": "actions"
+    },
+    "tokens": {
+      "bg": "#050B1C",
+      "surface": "#08112A",
+      "plansBg": "rgb(8, 17, 42)"
+    },
+    "overflow": {
+      "doc": 0,
+      "body": 0
+    },
+    "shots": [
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/toolkit-dark-1280.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/plans-dark-1280.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/events-dark-1280.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/testimonials-dark-1280.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/closing-dark-1280.png"
+    ]
+  },
+  {
+    "case": "light-1280",
+    "width": 1280,
+    "height": 900,
+    "theme": "light",
+    "reduced": false,
+    "errors": [],
+    "typing": {
+      "mid": "rayu",
+      "midLen": 4
+    },
+    "hoverOther": {
+      "hover": true,
+      "transform": "matrix(1, 0, 0, 1, 0, -2)",
+      "border": "color(srgb 0.537647 0.71549 0.978431)"
+    },
+    "hoverFeatured": {
+      "hover": true,
+      "after": "1",
+      "mx": "114.396240234375px",
+      "my": "98.6143798828125px"
+    },
+    "doc": {
+      "url": "http://127.0.0.1:3249/",
+      "media": {
+        "hover": true,
+        "fine": true,
+        "noPref": true,
+        "reduce": false
+      },
+      "theme": "light",
+      "overflow": 0,
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "ids": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "sectionIds": [
+        "models",
+        "how-it-works",
+        "features",
+        "toolkit",
+        "plans",
+        "events",
+        "testimonials",
+        "faq"
+      ],
+      "toolkit": {
+        "cells": 5,
+        "support": 4,
+        "wide": 1,
+        "termVisible": "rayu run --json \"list all TODO comments in src/\"",
+        "termFull": "rayu run --json \"list all TODO comments in src/\"rayu run --json \"list all TODO comments in src/\"",
+        "cursorAnim": "sections_tkBlink__bZpNr",
+        "cursorDur": "1.05s",
+        "cursorState": "running",
+        "cursorOpacity": "0",
+        "termLive": "on",
+        "termDone": true,
+        "headText": [
+          "Headless and CI",
+          "Khmer in the terminal",
+          "A model for each job",
+          "Review every change",
+          "MCP, skills and hooks",
+          "Memory and project rules"
+        ],
+        "iconBg": "rgba(0, 0, 0, 0)",
+        "iconSizes": [
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20"
+        ]
+      },
+      "plans": {
+        "count": 5,
+        "featured": true,
+        "shimmerLive": null,
+        "spinAnim": "sections_planShimmerSpin__03cRX",
+        "spinDur": "8s",
+        "spinState": "paused",
+        "shimmerMask": {
+          "webkit": "exclude, exclude",
+          "standard": "exclude, exclude",
+          "maskImage": "linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px), linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px)"
+        },
+        "priceText": "$10",
+        "priceFont": "ui-monospace, \"JetBrains Mono\", SFMono-Regular, Menlo, Consolas, monospace",
+        "priceNumeric": "tabular-nums",
+        "ctaHeight": 44,
+        "ctaText": "See plans",
+        "spotlightAfter": "0",
+        "usingDefaultsText": "Plan features and checkout are on the plans page.Compare all plans"
+      },
+      "events": {
+        "days": 3,
+        "dates": [
+          "14 November 2026",
+          "15 November 2026",
+          "16 November 2026"
+        ],
+        "dateNumeric": "tabular-nums",
+        "current": true,
+        "pulse": true,
+        "pulseAriaHidden": true,
+        "pulseAnim": "sections_tlPulse__mL1SS",
+        "pulseDur": "2.4s",
+        "pulseState": "paused",
+        "pulseOpacity": "0.274284",
+        "markerLive": null,
+        "pastPulses": 0,
+        "imgs": 10,
+        "imgsLoaded": 10
+      },
+      "testimonials": {
+        "invite": true,
+        "inviteTitle": "Used RayuCode? Tell us how it went.",
+        "inviteActions": [
+          "Join the community",
+          "Telegram @rayu_code (opens in new tab)",
+          "Install Rayu Code"
+        ],
+        "stars": 0,
+        "cardCount": 0,
+        "heading": "Community feedback, straight from the people who use it."
+      },
+      "closing": {
+        "orbit": true,
+        "orbitHidden": "true",
+        "ring": true,
+        "dots": 3,
+        "dotAnim": "sections_orbitSpin__nVZHt",
+        "dotDur": "12s",
+        "dotState": "paused",
+        "dotTransform": "matrix(0.725411, 0.688316, -0.688316, 0.725411, 0, 0)",
+        "live": null,
+        "headingHm": "head",
+        "actionsHm": "actions"
+      },
+      "tokens": {
+        "bg": "#F4F8FF",
+        "surface": "#EAF2FF",
+        "plansBg": "rgb(234, 242, 255)"
+      }
+    },
+    "measureToolkit": {
+      "cells": 5,
+      "support": 4,
+      "wide": 1,
+      "termVisible": "rayu run --json \"list all TODO comments in src/\"",
+      "termFull": "rayu run --json \"list all TODO comments in src/\"rayu run --json \"list all TODO comments in src/\"",
+      "cursorAnim": "sections_tkBlink__bZpNr",
+      "cursorDur": "1.05s",
+      "cursorState": "running",
+      "cursorOpacity": "0",
+      "termLive": "on",
+      "termDone": true,
+      "headText": [
+        "Headless and CI",
+        "Khmer in the terminal",
+        "A model for each job",
+        "Review every change",
+        "MCP, skills and hooks",
+        "Memory and project rules"
+      ],
+      "iconBg": "rgba(0, 0, 0, 0)",
+      "iconSizes": [
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20"
+      ]
+    },
+    "measurePlans": {
+      "count": 5,
+      "featured": true,
+      "shimmerLive": "on",
+      "spinAnim": "sections_planShimmerSpin__03cRX",
+      "spinDur": "8s",
+      "spinState": "running",
+      "shimmerMask": {
+        "webkit": "exclude, exclude",
+        "standard": "exclude, exclude",
+        "maskImage": "linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px), linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px)"
+      },
+      "priceText": "$10",
+      "priceFont": "ui-monospace, \"JetBrains Mono\", SFMono-Regular, Menlo, Consolas, monospace",
+      "priceNumeric": "tabular-nums",
+      "ctaHeight": 44,
+      "ctaText": "See plans",
+      "spotlightAfter": "0",
+      "usingDefaultsText": "Plan features and checkout are on the plans page.Compare all plans"
+    },
+    "measureEvents": {
+      "days": 3,
+      "dates": [
+        "14 November 2026",
+        "15 November 2026",
+        "16 November 2026"
+      ],
+      "dateNumeric": "tabular-nums",
+      "current": true,
+      "pulse": true,
+      "pulseAriaHidden": true,
+      "pulseAnim": "sections_tlPulse__mL1SS",
+      "pulseDur": "2.4s",
+      "pulseState": "running",
+      "pulseOpacity": "0.130147",
+      "markerLive": "on",
+      "pastPulses": 0,
+      "imgs": 10,
+      "imgsLoaded": 10
+    },
+    "measureTestimonials": {
+      "invite": true,
+      "inviteTitle": "Used RayuCode? Tell us how it went.",
+      "inviteActions": [
+        "Join the community",
+        "Telegram @rayu_code (opens in new tab)",
+        "Install Rayu Code"
+      ],
+      "stars": 0,
+      "cardCount": 0,
+      "heading": "Community feedback, straight from the people who use it."
+    },
+    "measureClosing": {
+      "orbit": true,
+      "orbitHidden": "true",
+      "ring": true,
+      "dots": 3,
+      "dotAnim": "sections_orbitSpin__nVZHt",
+      "dotDur": "12s",
+      "dotState": "running",
+      "dotTransform": "matrix(0.573624, 0.819119, -0.819119, 0.573624, 0, 0)",
+      "live": "on",
+      "headingHm": "head",
+      "actionsHm": "actions"
+    },
+    "tokens": {
+      "bg": "#F4F8FF",
+      "surface": "#EAF2FF",
+      "plansBg": "rgb(234, 242, 255)"
+    },
+    "overflow": {
+      "doc": 0,
+      "body": 0
+    },
+    "shots": [
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/toolkit-light-1280.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/plans-light-1280.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/events-light-1280.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/testimonials-light-1280.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/closing-light-1280.png"
+    ]
+  },
+  {
+    "case": "dark-390",
+    "width": 390,
+    "height": 844,
+    "theme": "dark",
+    "reduced": false,
+    "errors": [],
+    "typing": {
+      "mid": "rayu r",
+      "midLen": 6
+    },
+    "hoverOther": {
+      "hover": true,
+      "transform": "matrix(1, 0, 0, 1, 0, -2)",
+      "border": "color(srgb 0.162353 0.35098 0.644118)"
+    },
+    "hoverFeatured": {
+      "hover": true,
+      "after": "1",
+      "mx": "84px",
+      "my": "99.86123657226562px"
+    },
+    "doc": {
+      "url": "http://127.0.0.1:3249/",
+      "media": {
+        "hover": true,
+        "fine": true,
+        "noPref": true,
+        "reduce": false
+      },
+      "theme": "dark",
+      "overflow": 0,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "ids": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "sectionIds": [
+        "models",
+        "how-it-works",
+        "features",
+        "toolkit",
+        "plans",
+        "events",
+        "testimonials",
+        "faq"
+      ],
+      "toolkit": {
+        "cells": 5,
+        "support": 4,
+        "wide": 1,
+        "termVisible": "rayu run --json \"list all TODO comments in src/\"",
+        "termFull": "rayu run --json \"list all TODO comments in src/\"rayu run --json \"list all TODO comments in src/\"",
+        "cursorAnim": "sections_tkBlink__bZpNr",
+        "cursorDur": "1.05s",
+        "cursorState": "running",
+        "cursorOpacity": "1",
+        "termLive": "on",
+        "termDone": true,
+        "headText": [
+          "Headless and CI",
+          "Khmer in the terminal",
+          "A model for each job",
+          "Review every change",
+          "MCP, skills and hooks",
+          "Memory and project rules"
+        ],
+        "iconBg": "rgba(0, 0, 0, 0)",
+        "iconSizes": [
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20"
+        ]
+      },
+      "plans": {
+        "count": 5,
+        "featured": true,
+        "shimmerLive": null,
+        "spinAnim": "sections_planShimmerSpin__03cRX",
+        "spinDur": "8s",
+        "spinState": "paused",
+        "shimmerMask": {
+          "webkit": "exclude, exclude",
+          "standard": "exclude, exclude",
+          "maskImage": "linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px), linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px)"
+        },
+        "priceText": "$10",
+        "priceFont": "ui-monospace, \"JetBrains Mono\", SFMono-Regular, Menlo, Consolas, monospace",
+        "priceNumeric": "tabular-nums",
+        "ctaHeight": 44,
+        "ctaText": "See plans",
+        "spotlightAfter": "0",
+        "usingDefaultsText": "Plan features and checkout are on the plans page.Compare all plans"
+      },
+      "events": {
+        "days": 3,
+        "dates": [
+          "14 November 2026",
+          "15 November 2026",
+          "16 November 2026"
+        ],
+        "dateNumeric": "tabular-nums",
+        "current": true,
+        "pulse": true,
+        "pulseAriaHidden": true,
+        "pulseAnim": "sections_tlPulse__mL1SS",
+        "pulseDur": "2.4s",
+        "pulseState": "paused",
+        "pulseOpacity": "0.191228",
+        "markerLive": null,
+        "pastPulses": 0,
+        "imgs": 10,
+        "imgsLoaded": 10
+      },
+      "testimonials": {
+        "invite": true,
+        "inviteTitle": "Used RayuCode? Tell us how it went.",
+        "inviteActions": [
+          "Join the community",
+          "Telegram @rayu_code (opens in new tab)",
+          "Install Rayu Code"
+        ],
+        "stars": 0,
+        "cardCount": 0,
+        "heading": "Community feedback, straight from the people who use it."
+      },
+      "closing": {
+        "orbit": true,
+        "orbitHidden": "true",
+        "ring": true,
+        "dots": 3,
+        "dotAnim": "sections_orbitSpin__nVZHt",
+        "dotDur": "12s",
+        "dotState": "paused",
+        "dotTransform": "matrix(0.945525, 0.32555, -0.32555, 0.945525, 0, 0)",
+        "live": null,
+        "headingHm": "head",
+        "actionsHm": "actions"
+      },
+      "tokens": {
+        "bg": "#050B1C",
+        "surface": "#08112A",
+        "plansBg": "rgb(8, 17, 42)"
+      }
+    },
+    "measureToolkit": {
+      "cells": 5,
+      "support": 4,
+      "wide": 1,
+      "termVisible": "rayu run --json \"list all TODO comments in src/\"",
+      "termFull": "rayu run --json \"list all TODO comments in src/\"rayu run --json \"list all TODO comments in src/\"",
+      "cursorAnim": "sections_tkBlink__bZpNr",
+      "cursorDur": "1.05s",
+      "cursorState": "running",
+      "cursorOpacity": "1",
+      "termLive": "on",
+      "termDone": true,
+      "headText": [
+        "Headless and CI",
+        "Khmer in the terminal",
+        "A model for each job",
+        "Review every change",
+        "MCP, skills and hooks",
+        "Memory and project rules"
+      ],
+      "iconBg": "rgba(0, 0, 0, 0)",
+      "iconSizes": [
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20"
+      ]
+    },
+    "measurePlans": {
+      "count": 5,
+      "featured": true,
+      "shimmerLive": "on",
+      "spinAnim": "sections_planShimmerSpin__03cRX",
+      "spinDur": "8s",
+      "spinState": "running",
+      "shimmerMask": {
+        "webkit": "exclude, exclude",
+        "standard": "exclude, exclude",
+        "maskImage": "linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px), linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px)"
+      },
+      "priceText": "$10",
+      "priceFont": "ui-monospace, \"JetBrains Mono\", SFMono-Regular, Menlo, Consolas, monospace",
+      "priceNumeric": "tabular-nums",
+      "ctaHeight": 44,
+      "ctaText": "See plans",
+      "spotlightAfter": "0",
+      "usingDefaultsText": "Plan features and checkout are on the plans page.Compare all plans"
+    },
+    "measureEvents": {
+      "days": 3,
+      "dates": [
+        "14 November 2026",
+        "15 November 2026",
+        "16 November 2026"
+      ],
+      "dateNumeric": "tabular-nums",
+      "current": true,
+      "pulse": true,
+      "pulseAriaHidden": true,
+      "pulseAnim": "sections_tlPulse__mL1SS",
+      "pulseDur": "2.4s",
+      "pulseState": "running",
+      "pulseOpacity": "0.0803056",
+      "markerLive": "on",
+      "pastPulses": 0,
+      "imgs": 10,
+      "imgsLoaded": 10
+    },
+    "measureTestimonials": {
+      "invite": true,
+      "inviteTitle": "Used RayuCode? Tell us how it went.",
+      "inviteActions": [
+        "Join the community",
+        "Telegram @rayu_code (opens in new tab)",
+        "Install Rayu Code"
+      ],
+      "stars": 0,
+      "cardCount": 0,
+      "heading": "Community feedback, straight from the people who use it."
+    },
+    "measureClosing": {
+      "orbit": true,
+      "orbitHidden": "true",
+      "ring": true,
+      "dots": 3,
+      "dotAnim": "sections_orbitSpin__nVZHt",
+      "dotDur": "12s",
+      "dotState": "running",
+      "dotTransform": "matrix(0.848063, 0.529896, -0.529896, 0.848063, 0, 0)",
+      "live": "on",
+      "headingHm": "head",
+      "actionsHm": "actions"
+    },
+    "tokens": {
+      "bg": "#050B1C",
+      "surface": "#08112A",
+      "plansBg": "rgb(8, 17, 42)"
+    },
+    "overflow": {
+      "doc": 0,
+      "body": 0
+    },
+    "shots": [
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/toolkit-dark-390.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/plans-dark-390.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/events-dark-390.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/testimonials-dark-390.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/closing-dark-390.png"
+    ]
+  },
+  {
+    "case": "light-390",
+    "width": 390,
+    "height": 844,
+    "theme": "light",
+    "reduced": false,
+    "errors": [],
+    "typing": {
+      "mid": "rayu",
+      "midLen": 4
+    },
+    "hoverOther": {
+      "hover": true,
+      "transform": "matrix(1, 0, 0, 1, 0, -2)",
+      "border": "color(srgb 0.537647 0.71549 0.978431)"
+    },
+    "hoverFeatured": {
+      "hover": true,
+      "after": "1",
+      "mx": "84px",
+      "my": "99.86123657226562px"
+    },
+    "doc": {
+      "url": "http://127.0.0.1:3249/",
+      "media": {
+        "hover": true,
+        "fine": true,
+        "noPref": true,
+        "reduce": false
+      },
+      "theme": "light",
+      "overflow": 0,
+      "scrollWidth": 390,
+      "innerWidth": 390,
+      "ids": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "sectionIds": [
+        "models",
+        "how-it-works",
+        "features",
+        "toolkit",
+        "plans",
+        "events",
+        "testimonials",
+        "faq"
+      ],
+      "toolkit": {
+        "cells": 5,
+        "support": 4,
+        "wide": 1,
+        "termVisible": "rayu run --json \"list all TODO comments in src/\"",
+        "termFull": "rayu run --json \"list all TODO comments in src/\"rayu run --json \"list all TODO comments in src/\"",
+        "cursorAnim": "sections_tkBlink__bZpNr",
+        "cursorDur": "1.05s",
+        "cursorState": "running",
+        "cursorOpacity": "0",
+        "termLive": "on",
+        "termDone": true,
+        "headText": [
+          "Headless and CI",
+          "Khmer in the terminal",
+          "A model for each job",
+          "Review every change",
+          "MCP, skills and hooks",
+          "Memory and project rules"
+        ],
+        "iconBg": "rgba(0, 0, 0, 0)",
+        "iconSizes": [
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20"
+        ]
+      },
+      "plans": {
+        "count": 5,
+        "featured": true,
+        "shimmerLive": null,
+        "spinAnim": "sections_planShimmerSpin__03cRX",
+        "spinDur": "8s",
+        "spinState": "paused",
+        "shimmerMask": {
+          "webkit": "exclude, exclude",
+          "standard": "exclude, exclude",
+          "maskImage": "linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px), linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px)"
+        },
+        "priceText": "$10",
+        "priceFont": "ui-monospace, \"JetBrains Mono\", SFMono-Regular, Menlo, Consolas, monospace",
+        "priceNumeric": "tabular-nums",
+        "ctaHeight": 44,
+        "ctaText": "See plans",
+        "spotlightAfter": "0",
+        "usingDefaultsText": "Plan features and checkout are on the plans page.Compare all plans"
+      },
+      "events": {
+        "days": 3,
+        "dates": [
+          "14 November 2026",
+          "15 November 2026",
+          "16 November 2026"
+        ],
+        "dateNumeric": "tabular-nums",
+        "current": true,
+        "pulse": true,
+        "pulseAriaHidden": true,
+        "pulseAnim": "sections_tlPulse__mL1SS",
+        "pulseDur": "2.4s",
+        "pulseState": "paused",
+        "pulseOpacity": "0.233378",
+        "markerLive": null,
+        "pastPulses": 0,
+        "imgs": 10,
+        "imgsLoaded": 10
+      },
+      "testimonials": {
+        "invite": true,
+        "inviteTitle": "Used RayuCode? Tell us how it went.",
+        "inviteActions": [
+          "Join the community",
+          "Telegram @rayu_code (opens in new tab)",
+          "Install Rayu Code"
+        ],
+        "stars": 0,
+        "cardCount": 0,
+        "heading": "Community feedback, straight from the people who use it."
+      },
+      "closing": {
+        "orbit": true,
+        "orbitHidden": "true",
+        "ring": true,
+        "dots": 3,
+        "dotAnim": "sections_orbitSpin__nVZHt",
+        "dotDur": "12s",
+        "dotState": "paused",
+        "dotTransform": "matrix(0.945527, 0.325542, -0.325542, 0.945527, 0, 0)",
+        "live": null,
+        "headingHm": "head",
+        "actionsHm": "actions"
+      },
+      "tokens": {
+        "bg": "#F4F8FF",
+        "surface": "#EAF2FF",
+        "plansBg": "rgb(234, 242, 255)"
+      }
+    },
+    "measureToolkit": {
+      "cells": 5,
+      "support": 4,
+      "wide": 1,
+      "termVisible": "rayu run --json \"list all TODO comments in src/\"",
+      "termFull": "rayu run --json \"list all TODO comments in src/\"rayu run --json \"list all TODO comments in src/\"",
+      "cursorAnim": "sections_tkBlink__bZpNr",
+      "cursorDur": "1.05s",
+      "cursorState": "running",
+      "cursorOpacity": "0",
+      "termLive": "on",
+      "termDone": true,
+      "headText": [
+        "Headless and CI",
+        "Khmer in the terminal",
+        "A model for each job",
+        "Review every change",
+        "MCP, skills and hooks",
+        "Memory and project rules"
+      ],
+      "iconBg": "rgba(0, 0, 0, 0)",
+      "iconSizes": [
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20"
+      ]
+    },
+    "measurePlans": {
+      "count": 5,
+      "featured": true,
+      "shimmerLive": "on",
+      "spinAnim": "sections_planShimmerSpin__03cRX",
+      "spinDur": "8s",
+      "spinState": "running",
+      "shimmerMask": {
+        "webkit": "exclude, exclude",
+        "standard": "exclude, exclude",
+        "maskImage": "linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px), linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px)"
+      },
+      "priceText": "$10",
+      "priceFont": "ui-monospace, \"JetBrains Mono\", SFMono-Regular, Menlo, Consolas, monospace",
+      "priceNumeric": "tabular-nums",
+      "ctaHeight": 44,
+      "ctaText": "See plans",
+      "spotlightAfter": "0",
+      "usingDefaultsText": "Plan features and checkout are on the plans page.Compare all plans"
+    },
+    "measureEvents": {
+      "days": 3,
+      "dates": [
+        "14 November 2026",
+        "15 November 2026",
+        "16 November 2026"
+      ],
+      "dateNumeric": "tabular-nums",
+      "current": true,
+      "pulse": true,
+      "pulseAriaHidden": true,
+      "pulseAnim": "sections_tlPulse__mL1SS",
+      "pulseDur": "2.4s",
+      "pulseState": "running",
+      "pulseOpacity": "0.107978",
+      "markerLive": "on",
+      "pastPulses": 0,
+      "imgs": 10,
+      "imgsLoaded": 10
+    },
+    "measureTestimonials": {
+      "invite": true,
+      "inviteTitle": "Used RayuCode? Tell us how it went.",
+      "inviteActions": [
+        "Join the community",
+        "Telegram @rayu_code (opens in new tab)",
+        "Install Rayu Code"
+      ],
+      "stars": 0,
+      "cardCount": 0,
+      "heading": "Community feedback, straight from the people who use it."
+    },
+    "measureClosing": {
+      "orbit": true,
+      "orbitHidden": "true",
+      "ring": true,
+      "dots": 3,
+      "dotAnim": "sections_orbitSpin__nVZHt",
+      "dotDur": "12s",
+      "dotState": "running",
+      "dotTransform": "matrix(0.843425, 0.537247, -0.537247, 0.843425, 0, 0)",
+      "live": "on",
+      "headingHm": "head",
+      "actionsHm": "actions"
+    },
+    "tokens": {
+      "bg": "#F4F8FF",
+      "surface": "#EAF2FF",
+      "plansBg": "rgb(234, 242, 255)"
+    },
+    "overflow": {
+      "doc": 0,
+      "body": 0
+    },
+    "shots": [
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/toolkit-light-390.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/plans-light-390.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/events-light-390.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/testimonials-light-390.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/closing-light-390.png"
+    ]
+  },
+  {
+    "case": "reduced-1280",
+    "width": 1280,
+    "height": 900,
+    "theme": "dark",
+    "reduced": true,
+    "errors": [],
+    "typing": {
+      "mid": "rayu run --json \"list all TODO comments in src/\"",
+      "midLen": 48
+    },
+    "hoverOther": {
+      "hover": true,
+      "transform": "none",
+      "border": "rgb(27, 49, 90)"
+    },
+    "hoverFeatured": {
+      "hover": true,
+      "after": "0",
+      "mx": "114.396240234375px",
+      "my": "98.6143798828125px"
+    },
+    "doc": {
+      "url": "http://127.0.0.1:3249/",
+      "media": {
+        "hover": true,
+        "fine": true,
+        "noPref": false,
+        "reduce": true
+      },
+      "theme": "dark",
+      "overflow": 0,
+      "scrollWidth": 1280,
+      "innerWidth": 1280,
+      "ids": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "sectionIds": [
+        "models",
+        "how-it-works",
+        "features",
+        "toolkit",
+        "plans",
+        "events",
+        "testimonials",
+        "faq"
+      ],
+      "toolkit": {
+        "cells": 5,
+        "support": 4,
+        "wide": 1,
+        "termVisible": "rayu run --json \"list all TODO comments in src/\"",
+        "termFull": "rayu run --json \"list all TODO comments in src/\"rayu run --json \"list all TODO comments in src/\"",
+        "cursorAnim": "none",
+        "cursorDur": "1e-05s",
+        "cursorState": "running",
+        "cursorOpacity": "1",
+        "termLive": null,
+        "termDone": true,
+        "headText": [
+          "Headless and CI",
+          "Khmer in the terminal",
+          "A model for each job",
+          "Review every change",
+          "MCP, skills and hooks",
+          "Memory and project rules"
+        ],
+        "iconBg": "rgba(0, 0, 0, 0)",
+        "iconSizes": [
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20",
+          "20x20"
+        ]
+      },
+      "plans": {
+        "count": 5,
+        "featured": true,
+        "shimmerLive": null,
+        "spinAnim": "none",
+        "spinDur": "1e-05s",
+        "spinState": "running",
+        "shimmerMask": {
+          "webkit": "exclude, exclude",
+          "standard": "exclude, exclude",
+          "maskImage": "linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px), linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px)"
+        },
+        "priceText": "$10",
+        "priceFont": "ui-monospace, \"JetBrains Mono\", SFMono-Regular, Menlo, Consolas, monospace",
+        "priceNumeric": "tabular-nums",
+        "ctaHeight": 44,
+        "ctaText": "See plans",
+        "spotlightAfter": "0",
+        "usingDefaultsText": "Plan features and checkout are on the plans page.Compare all plans"
+      },
+      "events": {
+        "days": 3,
+        "dates": [
+          "14 November 2026",
+          "15 November 2026",
+          "16 November 2026"
+        ],
+        "dateNumeric": "tabular-nums",
+        "current": true,
+        "pulse": true,
+        "pulseAriaHidden": true,
+        "pulseAnim": "none",
+        "pulseDur": "1e-05s",
+        "pulseState": "running",
+        "pulseOpacity": "0",
+        "markerLive": null,
+        "pastPulses": 0,
+        "imgs": 10,
+        "imgsLoaded": 10
+      },
+      "testimonials": {
+        "invite": true,
+        "inviteTitle": "Used RayuCode? Tell us how it went.",
+        "inviteActions": [
+          "Join the community",
+          "Telegram @rayu_code (opens in new tab)",
+          "Install Rayu Code"
+        ],
+        "stars": 0,
+        "cardCount": 0,
+        "heading": "Community feedback, straight from the people who use it."
+      },
+      "closing": {
+        "orbit": true,
+        "orbitHidden": "true",
+        "ring": true,
+        "dots": 3,
+        "dotAnim": "none",
+        "dotDur": "1e-05s",
+        "dotState": "running",
+        "dotTransform": "matrix(1, 0, 0, 1, 0, 0)",
+        "live": null,
+        "headingHm": "head",
+        "actionsHm": "actions"
+      },
+      "tokens": {
+        "bg": "#050B1C",
+        "surface": "#08112A",
+        "plansBg": "rgb(8, 17, 42)"
+      }
+    },
+    "measureToolkit": {
+      "cells": 5,
+      "support": 4,
+      "wide": 1,
+      "termVisible": "rayu run --json \"list all TODO comments in src/\"",
+      "termFull": "rayu run --json \"list all TODO comments in src/\"rayu run --json \"list all TODO comments in src/\"",
+      "cursorAnim": "none",
+      "cursorDur": "1e-05s",
+      "cursorState": "running",
+      "cursorOpacity": "1",
+      "termLive": null,
+      "termDone": true,
+      "headText": [
+        "Headless and CI",
+        "Khmer in the terminal",
+        "A model for each job",
+        "Review every change",
+        "MCP, skills and hooks",
+        "Memory and project rules"
+      ],
+      "iconBg": "rgba(0, 0, 0, 0)",
+      "iconSizes": [
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20",
+        "20x20"
+      ]
+    },
+    "measurePlans": {
+      "count": 5,
+      "featured": true,
+      "shimmerLive": null,
+      "spinAnim": "none",
+      "spinDur": "1e-05s",
+      "spinState": "running",
+      "shimmerMask": {
+        "webkit": "exclude, exclude",
+        "standard": "exclude, exclude",
+        "maskImage": "linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px), linear-gradient(rgb(0, 0, 0) 0px, rgb(0, 0, 0) 0px)"
+      },
+      "priceText": "$10",
+      "priceFont": "ui-monospace, \"JetBrains Mono\", SFMono-Regular, Menlo, Consolas, monospace",
+      "priceNumeric": "tabular-nums",
+      "ctaHeight": 44,
+      "ctaText": "See plans",
+      "spotlightAfter": "0",
+      "usingDefaultsText": "Plan features and checkout are on the plans page.Compare all plans"
+    },
+    "measureEvents": {
+      "days": 3,
+      "dates": [
+        "14 November 2026",
+        "15 November 2026",
+        "16 November 2026"
+      ],
+      "dateNumeric": "tabular-nums",
+      "current": true,
+      "pulse": true,
+      "pulseAriaHidden": true,
+      "pulseAnim": "none",
+      "pulseDur": "1e-05s",
+      "pulseState": "running",
+      "pulseOpacity": "0",
+      "markerLive": null,
+      "pastPulses": 0,
+      "imgs": 10,
+      "imgsLoaded": 10
+    },
+    "measureTestimonials": {
+      "invite": true,
+      "inviteTitle": "Used RayuCode? Tell us how it went.",
+      "inviteActions": [
+        "Join the community",
+        "Telegram @rayu_code (opens in new tab)",
+        "Install Rayu Code"
+      ],
+      "stars": 0,
+      "cardCount": 0,
+      "heading": "Community feedback, straight from the people who use it."
+    },
+    "measureClosing": {
+      "orbit": true,
+      "orbitHidden": "true",
+      "ring": true,
+      "dots": 3,
+      "dotAnim": "none",
+      "dotDur": "1e-05s",
+      "dotState": "running",
+      "dotTransform": "matrix(1, 0, 0, 1, 0, 0)",
+      "live": null,
+      "headingHm": "head",
+      "actionsHm": "actions"
+    },
+    "tokens": {
+      "bg": "#050B1C",
+      "surface": "#08112A",
+      "plansBg": "rgb(8, 17, 42)"
+    },
+    "overflow": {
+      "doc": 0,
+      "body": 0
+    },
+    "shots": [
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/toolkit-dark-1280-reduced.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/plans-dark-1280-reduced.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/events-dark-1280-reduced.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/testimonials-dark-1280-reduced.png",
+      "/Users/mac/Documents/rayu-web/docs/review/evidence/interactive-redesign/sections/closing-dark-1280-reduced.png"
+    ]
+  }
+]

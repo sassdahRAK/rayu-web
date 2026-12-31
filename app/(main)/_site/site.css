@@ -763,10 +763,50 @@ html:has(.rs) body {
 
 /* ── Footer ────────────────────────────────────────────── */
 .rs footer {
-  border-top: 1px solid var(--hairline);
+  position: relative;
+  border-top: 0;
   padding: 72px 0 36px;
   overflow: hidden;
   margin-top: 120px;
+}
+
+/* Footer top edge: a static 1px hairline with one slow accent-family sheen
+   crossing it. Decorative empty pseudo-elements (invisible to AT);
+   transform-only, 14s linear loop, frozen at centre under reduced motion. */
+.rs footer::before,
+.rs footer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 1px;
+  pointer-events: none;
+}
+.rs footer::before {
+  right: 0;
+  background: var(--hairline);
+}
+.rs footer::after {
+  width: 24%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--primary) 35%,
+    var(--primary-text) 50%,
+    var(--primary) 65%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: rs-footer-sheen 14s linear infinite;
+  will-change: transform;
+}
+@keyframes rs-footer-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(417%);
+  }
 }
 .rs .fgrid {
   display: grid;
@@ -1507,6 +1547,10 @@ html:has(.rs) body {
     margin-top: 96px;
     padding-top: 56px;
   }
+  .rs .fgrid a.l {
+    min-height: 44px;
+    padding-block: 0;
+  }
   .rs .nf {
     padding-top: 48px;
   }
@@ -1524,5 +1568,8 @@ html:has(.rs) body {
   .rs.rv-on .rv:not(.in) {
     opacity: 1 !important;
     transform: none !important;
+  }
+  .rs footer::after {
+    transform: translateX(158%);
   }
 }

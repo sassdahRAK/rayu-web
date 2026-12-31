@@ -1,0 +1,6 @@
+/* In-page anchors scroll smoothly only when motion is allowed. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-pm-page]) {
+    scroll-behavior: smooth;
+  }
+}

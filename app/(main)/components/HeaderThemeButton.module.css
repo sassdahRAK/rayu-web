@@ -27,9 +27,32 @@
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
-.toggle.toggle svg {
+.toggle.toggle .icon {
+  position: relative;
   display: block;
+  width: 18px;
+  height: 18px;
   flex: none;
+}
+
+.toggle.toggle .icon svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: opacity var(--ba-dur-ui, 200ms) var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1));
+}
+
+/* Sun while dark is active, crescent while light is active; the outgoing glyph
+   fades out over the incoming one (200ms cross-fade). */
+.toggle[data-theme-current='dark'] .sun,
+.toggle[data-theme-current='light'] .moon {
+  opacity: 1;
+}
+.toggle[data-theme-current='dark'] .moon,
+.toggle[data-theme-current='light'] .sun {
+  opacity: 0;
 }
 
 .toggle.toggle:hover {
@@ -44,7 +67,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .toggle.toggle {
+  .toggle.toggle,
+  .toggle.toggle .icon svg {
     transition: none;
   }
 }

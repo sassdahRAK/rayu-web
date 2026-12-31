@@ -1,0 +1,21 @@
+{
+  "generatedAt": "2026-12-31T15:09:43.711Z",
+  "path": "/",
+  "hydrated": true,
+  "reducedMotion": "reduce",
+  "msToCondense": 19,
+  "msToRestore": 1,
+  "scrolled": {
+    "scrolled": true,
+    "y": 48,
+    "height": 60,
+    "bg": "rgba(5, 11, 28, 0.88)",
+    "borderBottom": "rgb(27, 49, 90)",
+    "backdrop": "saturate(1.8) blur(18px)",
+    "transitionDuration": "1e-05s"
+  },
+  "restored": {
+    "scrolled": false,
+    "height": 72
+  }
+}

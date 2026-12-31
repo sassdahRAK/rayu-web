@@ -1,7 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { Check, Pause, Play, RotateCcw } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FocusEvent,
+  type PointerEvent,
+} from "react";
+import { Check, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { getCliInstallOption, type CliChannel } from "@/lib/cliInstallers";
 import { PRODUCTS, type ProductId } from "@/lib/installProducts";
 import type { InstallOs } from "@/lib/installOs";
@@ -12,11 +21,19 @@ import s from "./download.module.css";
  * The install walkthrough on `/download`.
  *
  * It replays the real install commands for the selected surface, OS and CLI
- * channel as a short, one-shot sequence on a graphite stage. Nothing runs here
- * and no output is simulated: every line is a command from lib/installers or an
- * instruction from the docs. It never starts by itself, pauses on request, and
- * under reduced motion a press of Play shows the final frame at once.
+ * channel as a short sequence on a graphite stage. Nothing runs here and no
+ * output is simulated: every line is a command from lib/installers or an
+ * instruction from the docs.
+ *
+ * Auto-advance moves to the next step every 6s and draws the wait as a thin
+ * transform-only progress line. It pauses on hover, focus-within, a hidden
+ * tab and whenever the stage scrolls off-screen, has its own pause button
+ * (WCAG 2.2.2), and is turned off entirely under reduced motion — the
+ * previous/next buttons keep working there, as do the step buttons.
  */
+
+/** Time one step stays on stage before the next one takes over. */
+const AUTO_MS = 6000;
 
 type WalkthroughProduct = Exclude<ProductId, "studio">;
 
@@ -151,96 +168,191 @@ export default function WalkthroughStage({ product, os, channel = "v3" }: Walkth
   const km = lang === "km";
   const steps = useMemo(() => buildSteps(product, os, channel, km), [product, os, channel, km]);
   const [active, setActive] = useState(0);
-  const [playing, setPlaying] = useState(false);
+  const [playing, setPlaying] = useState(true);
+  const [hovering, setHovering] = useState(false);
+  const [focusWithin, setFocusWithin] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [reduced, setReduced] = useState(false);
+  const [inView, setInView] = useState(false);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const elapsedRef = useRef(0);
+  const startedRef = useRef<number | null>(null);
 
-  // A new surface, OS or channel starts from the first step and stops playback.
+  /** Manual move restarts the 6s cycle from zero. */
+  const show = useCallback(
+    (next: number) => {
+      elapsedRef.current = 0;
+      startedRef.current = null;
+      setActive(((next % steps.length) + steps.length) % steps.length);
+    },
+    [steps.length],
+  );
+
+  // A new surface, OS or channel starts from the first step.
   useEffect(() => {
-    setPlaying(false);
+    elapsedRef.current = 0;
+    startedRef.current = null;
     setActive(0);
   }, [product, os, channel]);
 
-  // One-shot advance: each step holds for 1.1s, then playback stops at the last.
   useEffect(() => {
-    if (!playing) return;
-    if (active >= steps.length - 1) {
-      setPlaying(false);
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReduced(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  useEffect(() => {
+    const sync = () => setHidden(document.hidden);
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
+
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setInView(true);
       return;
     }
-    const timer = setTimeout(() => {
-      setActive((i) => Math.min(i + 1, steps.length - 1));
-    }, 1100);
-    return () => clearTimeout(timer);
-  }, [playing, active, steps.length]);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[entries.length - 1];
+        if (entry) setInView(entry.isIntersecting);
+      },
+      { threshold: 0.25 },
+    );
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, []);
 
-  const last = steps.length - 1;
+  const paused = !playing || hovering || focusWithin || hidden || reduced || !inView;
 
-  function handlePlay() {
-    if (playing) {
-      setPlaying(false);
+  // Auto-advance: the JS timer and the CSS progress line share one paused flag
+  // and keep the elapsed time, so resuming continues where the line froze.
+  useEffect(() => {
+    if (paused) {
+      if (startedRef.current !== null) {
+        elapsedRef.current = Math.min(
+          AUTO_MS,
+          elapsedRef.current + performance.now() - startedRef.current,
+        );
+        startedRef.current = null;
+      }
       return;
     }
-    const reduce =
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce) {
-      setActive(last);
-      setPlaying(false);
-      return;
-    }
-    if (active >= last) setActive(0);
-    setPlaying(true);
-  }
+    startedRef.current = performance.now();
+    const remaining = Math.max(250, AUTO_MS - elapsedRef.current);
+    const timer = window.setTimeout(() => {
+      elapsedRef.current = 0;
+      startedRef.current = null;
+      setActive((index) => (index + 1) % steps.length);
+    }, remaining);
+    return () => {
+      window.clearTimeout(timer);
+      if (startedRef.current !== null) {
+        elapsedRef.current = Math.min(
+          AUTO_MS,
+          elapsedRef.current + performance.now() - startedRef.current,
+        );
+        startedRef.current = null;
+      }
+    };
+  }, [paused, active, steps.length]);
 
-  const playLabel = playing
-    ? km
-      ? "ផ្អាក"
-      : "Pause"
-    : active >= last
-      ? km
-        ? "ចាក់ម្តងទៀត"
-        : "Replay"
-      : active > 0
-        ? km
-          ? "បន្ត"
-          : "Continue"
-        : km
-          ? "ចាក់ការណែនាំ"
-          : "Play walkthrough";
+  const onPointerEnter = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse") setHovering(true);
+  };
+
+  const onPointerLeave = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "mouse") setHovering(false);
+  };
+
+  const onFocus = () => setFocusWithin(true);
+
+  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusWithin(false);
+  };
 
   return (
-    <div className={s.stage}>
+    <div
+      ref={stageRef}
+      className={s.stage}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+      onFocus={onFocus}
+      onBlur={onBlur}
+    >
       <div className={s.stageBar}>
         <span className={s.stageMeta}>
           {km
             ? "ការណែនាំជាឧទាហរណ៍។ មានតែពាក្យបញ្ជាប៉ុណ្ណោះ — គ្មានអ្វីដំណើរការនៅលើទំព័រនេះទេ។"
             : "Illustrative walkthrough. Commands only — nothing runs on this page."}
         </span>
-        <button
-          type="button"
-          className={s.stagePlay}
-          onClick={handlePlay}
-          aria-pressed={playing}
-          aria-label={
-            playing
-              ? km
-                ? "ផ្អាកការណែនាំ"
-                : "Pause walkthrough"
-              : km
-                ? `${playLabel} (${steps.length} ជំហាន)`
-                : `${playLabel} (${steps.length} steps)`
-          }
-        >
-          {playing ? (
-            <Pause size={14} aria-hidden="true" />
-          ) : active >= last ? (
-            <RotateCcw size={14} aria-hidden="true" />
-          ) : (
-            <Play size={14} aria-hidden="true" />
+        <div className={s.stageControls}>
+          <span className={s.stageCount} aria-hidden="true">
+            {active + 1} / {steps.length}
+          </span>
+          <button
+            type="button"
+            className={s.stageNav}
+            data-action="prev"
+            onClick={() => show(active - 1)}
+            aria-label={km ? "ជំហានមុន" : "Previous step"}
+          >
+            <ChevronLeft size={20} strokeWidth={2} aria-hidden="true" />
+          </button>
+          {!reduced && (
+            <button
+              type="button"
+              className={s.stageNav}
+              data-action="play-pause"
+              onClick={() => setPlaying((value) => !value)}
+              aria-label={
+                playing
+                  ? km
+                    ? "ផ្អាកការបង្ហាញជំហាន"
+                    : "Pause auto-advance"
+                  : km
+                    ? "បន្តការបង្ហាញជំហាន"
+                    : "Start auto-advance"
+              }
+            >
+              {playing ? (
+                <Pause size={18} strokeWidth={2} aria-hidden="true" />
+              ) : (
+                <Play size={18} strokeWidth={2} aria-hidden="true" />
+              )}
+            </button>
           )}
-          {playLabel}
-        </button>
+          <button
+            type="button"
+            className={s.stageNav}
+            data-action="next"
+            onClick={() => show(active + 1)}
+            aria-label={km ? "ជំហានបន្ទាប់" : "Next step"}
+          >
+            <ChevronRight size={20} strokeWidth={2} aria-hidden="true" />
+          </button>
+        </div>
       </div>
+
+      {!reduced && (
+        <div className={s.stageTrack} aria-hidden="true">
+          <span
+            key={active}
+            className={s.stageFill}
+            style={
+              {
+                "--auto-ms": `${AUTO_MS}ms`,
+                animationPlayState: paused ? "paused" : "running",
+              } as CSSProperties
+            }
+          />
+        </div>
+      )}
 
       <ol className={s.stageList}>
         {steps.map((step, i) => {
@@ -251,10 +363,7 @@ export default function WalkthroughStage({ product, os, channel = "v3" }: Walkth
                 type="button"
                 className={s.stageStep}
                 aria-current={i === active ? "step" : undefined}
-                onClick={() => {
-                  setPlaying(false);
-                  setActive(i);
-                }}
+                onClick={() => show(i)}
               >
                 <span className={s.stageNode} aria-hidden="true">
                   {i < active ? <Check size={14} strokeWidth={2.5} /> : i + 1}
@@ -270,12 +379,10 @@ export default function WalkthroughStage({ product, os, channel = "v3" }: Walkth
         })}
       </ol>
 
-      <p className="sr-only" role="status">
-        {playing ? (km ? "កំពុងចាក់។ " : "Playing. ") : ""}
+      <p className="sr-only" role="status" aria-live={paused ? "polite" : "off"}>
         {km
           ? `ជំហាន ${active + 1} ក្នុងចំណោម ${steps.length}: ${steps[active].title}។`
           : `Step ${active + 1} of ${steps.length}: ${steps[active].title}.`}
-        {active === last ? (km ? " ការណែនាំបានបញ្ចប់។" : " Walkthrough complete.") : ""}
       </p>
     </div>
   );

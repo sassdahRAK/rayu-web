@@ -10,24 +10,19 @@ import {
 import { CLI_CHANNEL_META } from '@/lib/cliInstallers'
 import { PRODUCTS, type ProductId } from '@/lib/installProducts'
 import LocalText from '../components/LocalText'
+import TiltPanel from './ProductTilt'
 import { PRODUCT_TEXT_KM, productBadgeKm } from './productTextKm'
 import s from './product.module.css'
 
 /**
- * Static, data-driven hero and section visuals for the /product family.
+ * Data-driven hero and section visuals for the /product family.
  *
  * Every panel is decorative (aria-hidden) or paired with a visible caption;
  * the surrounding page copy carries the same facts for assistive tech. All
- * colours come from the shared --ba-* tokens and nothing animates.
+ * colours come from the shared --ba-* tokens. Each panel sits in TiltPanel
+ * for pointer tilt + spotlight and a slow 7s float (motion-safe only); the
+ * CLI terminal adds a small blinking cursor.
  */
-
-export function HeroAurora() {
-  return (
-    <div className={s.heroAurora} aria-hidden="true">
-      <span className={s.heroStars} />
-    </div>
-  )
-}
 
 function PanelDots() {
   return (
@@ -83,8 +78,7 @@ export function HubHeroPanel() {
 
   return (
     <div className={s.stage}>
-      <HeroAurora />
-      <div className={s.panel} aria-hidden="true">
+      <TiltPanel className={s.panel} ariaHidden>
         <div className={s.panelBar}>
           <PanelDots />
           <span className={s.panelTitle}>
@@ -128,7 +122,7 @@ export function HubHeroPanel() {
             />
           </span>
         </div>
-      </div>
+      </TiltPanel>
     </div>
   )
 }
@@ -138,8 +132,7 @@ export function HubHeroPanel() {
 export function CliHeroTerminal() {
   return (
     <div className={s.stage}>
-      <HeroAurora />
-      <div className={s.term} aria-hidden="true">
+      <TiltPanel className={s.term} ariaHidden floatIndex={1}>
         <div className={s.panelBar}>
           <PanelDots />
           <span className={s.panelTitle}>
@@ -150,7 +143,10 @@ export function CliHeroTerminal() {
         <div className={s.termBody}>
           <p className={s.termLine}>
             <span className={s.prompt}>$</span>
-            <code>rayu</code>
+            <code>
+              rayu
+              <span className={s.termCursor} data-pm-blink="" aria-hidden="true" />
+            </code>
           </p>
           <p className={s.termLine}>
             <span className={s.prompt}>&gt;</span>
@@ -202,7 +198,7 @@ export function CliHeroTerminal() {
             <kbd>/agents</kbd> <LocalText en="per-role" km="តាមតួនាទី" />
           </span>
         </div>
-      </div>
+      </TiltPanel>
     </div>
   )
 }
@@ -212,8 +208,7 @@ export function CliHeroTerminal() {
 export function VscodeHeroSchematic() {
   return (
     <div className={s.stage}>
-      <HeroAurora />
-      <div className={s.window} aria-hidden="true">
+      <TiltPanel className={s.window} ariaHidden floatIndex={2}>
         <div className={s.windowBar}>
           <PanelDots />
           <span className={s.windowTitle}>VS Code · RayuCode.rayucode</span>
@@ -303,7 +298,7 @@ export function VscodeHeroSchematic() {
             <LocalText en="Swarm view · rayucode.swarm" km="ទិដ្ឋភាព Swarm · rayucode.swarm" />
           </span>
         </div>
-      </div>
+      </TiltPanel>
       <p className={s.stageCaption}>
         <LocalText
           en="Schematic editor layout · illustrative"
@@ -319,8 +314,7 @@ export function VscodeHeroSchematic() {
 export function DesktopHeroSchematic({ showVersion }: { showVersion: boolean }) {
   return (
     <div className={s.stage}>
-      <HeroAurora />
-      <div className={s.window} aria-hidden="true">
+      <TiltPanel className={s.window} ariaHidden floatIndex={2}>
         <div className={s.windowBar}>
           <PanelDots />
           <span className={s.windowTitle}>RayuCode Desktop</span>
@@ -419,7 +413,7 @@ export function DesktopHeroSchematic({ showVersion }: { showVersion: boolean }) 
             />
           </span>
         </div>
-      </div>
+      </TiltPanel>
       <p className={s.stageCaption}>
         <LocalText
           en="Schematic desktop layout · illustrative"
@@ -467,7 +461,7 @@ export function FlowTrace({ steps }: { steps: FlowStep[] }) {
 
 export function SharedStateCard() {
   return (
-    <div className={s.stateCard}>
+    <TiltPanel className={s.stateCard} floatIndex={2}>
       <div className={s.stateBar}>
         <span className={s.stateBarTitle}>
           <LocalText
@@ -542,6 +536,6 @@ export function SharedStateCard() {
           />
         </span>
       </div>
-    </div>
+    </TiltPanel>
   )
 }

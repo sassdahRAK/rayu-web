@@ -189,15 +189,56 @@
   scrollbar-color: var(--hairline-strong) transparent;
 }
 
-.navGroup { margin-top: 18px; min-width: 0; }
-.groupLabel {
-  padding: 0 10px 7px;
-  font: 600 10.5px/1 var(--sans);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
+.navRoot { position: relative; min-width: 0; }
+/* One 2px rule for the whole list; it slides between pages (transform only). */
+.navRule {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--action);
+  opacity: 0;
+  pointer-events: none;
 }
-.navList { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; }
+.navRoot[data-marked] .navRule {
+  transition: transform 0.2s var(--ease), opacity 0.15s linear;
+}
+.navGroup { margin-top: 14px; min-width: 0; }
+.groupToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  margin: 0 0 3px;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font: 600 12px/1.2 var(--sans);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+.groupToggle:hover { background: var(--hover); color: var(--ink); }
+.groupLabel { min-width: 0; }
+.groupChev { flex: none; color: inherit; transition: transform 0.2s var(--ease); }
+.groupToggle[aria-expanded="false"] .groupChev { transform: rotate(-90deg); }
+/* Groups fold with the 0fr -> 1fr grid row, so links keep their own line heights. */
+.navFold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.2s var(--ease);
+}
+.navFold[data-open="false"] { grid-template-rows: 0fr; }
+.navFoldInner { min-height: 0; overflow: hidden; }
+.navList { list-style: none; margin: 0; padding: 4px 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; }
 .navList > li { min-width: 0; }
 
 .sidebar .navLink,
@@ -249,6 +290,9 @@
 }
 .sidebar .navLink[aria-current="page"] svg,
 .mobileSheet .navLink[aria-current="page"] svg { color: var(--action-text); }
+/* The sliding rule takes over from the per-link rule once it has been placed. */
+.sidebar .navRoot[data-marked] .navLink[aria-current="page"]::before,
+.mobileSheet .navRoot[data-marked] .navLink[aria-current="page"]::before { display: none; }
 
 .sideFoot {
   padding: 12px;
@@ -552,6 +596,20 @@
   clip-path: inset(0 0 100% 0);
   will-change: clip-path;
 }
+/* Bead on the rail marking the heading being read; slides with transform. */
+.tocMarker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--trace);
+  box-shadow: 0 0 0 2px var(--canvas);
+  pointer-events: none;
+  transition: transform 0.2s var(--ease);
+}
 .toc .tocLink {
   display: block;
   padding: 5px 0 5px 22px;
@@ -614,23 +672,33 @@
 .pager {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 24px;
+  gap: 16px;
   margin: 52px 0 84px;
-  padding-top: 22px;
-  border-top: 1px solid var(--hairline);
 }
 .pagerInGrid { grid-column: 1; }
 .pager .pagerLink {
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: none;
-  transition: color 0.15s;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--card);
+  transition: transform 0.2s var(--ease), border-color 0.15s, box-shadow 0.2s var(--ease);
 }
-.pager .pagerNext { align-items: flex-end; text-align: right; grid-column: 2; }
+.pager .pagerLink:hover {
+  transform: translateY(-2px);
+  border-color: var(--hairline-strong);
+  box-shadow: 0 12px 26px -20px rgba(var(--sh), 0.5);
+}
+.pager .pagerLink:active { transform: translateY(0); }
+.pagerArrow { flex: none; margin-top: 1px; color: var(--muted); transition: transform 0.2s var(--ease), color 0.15s; }
+.pager .pagerLink:hover .pagerArrow { color: var(--action-text); transform: translateX(-3px); }
+.pager .pagerNext { flex-direction: row-reverse; grid-column: 2; }
+.pager .pagerNext:hover .pagerArrow { transform: translateX(3px); }
+.pagerText { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.pagerNext .pagerText { align-items: flex-end; text-align: right; }
 .pagerDir { font-size: 12px; color: var(--muted); }
 .pagerTitle { font-size: 15px; font-weight: 500; color: var(--ink); }
 .pager .pagerLink:hover .pagerTitle { color: var(--action-text); }
@@ -955,7 +1023,7 @@
   animation: docRise 0.2s var(--ease);
 }
 @keyframes docFade { from { opacity: 0; } }
-@keyframes docRise { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes docRise { from { opacity: 0; transform: translateY(4px); } }
 
 .searchField {
   flex: none;
@@ -1950,25 +2018,27 @@
   .columns { padding: 0 24px; }
 
   .mobileNav { display: block; flex: 1; min-width: 0; }
-  .mobileNav summary {
+  .mobileToggle {
     display: flex;
     align-items: center;
     gap: 8px;
+    width: 100%;
     height: 40px;
     padding: 0 12px;
-    list-style: none;
     border: 1px solid var(--hairline);
     border-radius: 10px;
     background: var(--card);
-    cursor: pointer;
+    color: var(--ink);
     font-size: 14px;
     font-weight: 500;
-    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s;
   }
-  .mobileNav summary::-webkit-details-marker { display: none; }
+  .mobileToggle:hover { border-color: var(--hairline-strong); }
   .mobileTitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .chev { flex: none; color: var(--muted); transition: transform 0.2s var(--ease); }
-  .mobileNav[open] .chev { transform: rotate(180deg); }
+  .mobileToggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
   .mobileSheet {
     position: absolute;
     left: 24px;
@@ -1984,6 +2054,16 @@
     border-radius: 12px;
     background: var(--card);
     box-shadow: 0 20px 44px -24px rgba(var(--sh), 0.36);
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-8px);
+    transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s linear 0.2s;
+  }
+  .mobileSheet[data-open="true"] {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s;
   }
   .app .docsTools .searchBtn { flex: none; width: 40px; height: 40px; padding: 0; justify-content: center; }
   .docsTools .searchBtn span,
@@ -2031,7 +2111,7 @@
   .cmdPre { font-size: 12px; padding: 9px 10px 11px; }
 
   .pager { grid-template-columns: 1fr; margin: 44px 0 64px; }
-  .pager .pagerNext { grid-column: auto; text-align: left; }
+  .pager .pagerNext { grid-column: auto; }
 
   .lessonSummary { gap: 10px; padding: 10px 12px; }
   .lessonMeta { display: none; }
@@ -2099,6 +2179,8 @@
   .app .searchBtn, .searchEnter, .searchIcon, .railScrubber, .lessonChev,
   .cmdTab, .cmdCopy, .homeQuietLink, .indexLink, .setupLink, .textLink,
   .settingToggle i { transition: none; }
+  .navRoot[data-marked] .navRule, .navFold, .groupChev, .tocMarker, .pagerArrow,
+  .mobileToggle, .mobileSheet, .mobileSheet[data-open="true"] { transition: none; }
   .searchOverlay, .searchPanel, .skipLink, .stageCount { animation: none; transition: none; }
   .themeThumb { transition: none; }
   .flowActive, .sbPathActive, .sbStackLink[data-state="active"], .laneBar i { animation: none; }
@@ -2151,12 +2233,13 @@
   word-break: normal;
 }
 
-:global(html[data-lang="km"]) .app .groupLabel,
+:global(html[data-lang="km"]) .app .groupToggle,
 :global(html[data-lang="km"]) .app .md .th {
   letter-spacing: normal;
   text-transform: none;
   line-height: 1.5;
 }
+:global(html[data-lang="km"]) .app .groupToggle { font-size: 14px; }
 
 :global(html[data-lang="km"]) .app .md .td:first-child {
   white-space: normal;
@@ -2199,3 +2282,10 @@
   letter-spacing: normal;
   line-height: 1.6;
 }
+
+:global(html[data-lang="km"]) .app .pagerDir,
+:global(html[data-lang="km"]) .app .pagerTitle {
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+:global(html[data-lang="km"]) .app .pagerDir { font-size: 14px; }

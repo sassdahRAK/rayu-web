@@ -9,6 +9,9 @@
  *
  * All visual styles for the bar, dropdowns, language switch, account menu and
  * mobile drawer live in BlueHomeChrome.module.css (the reused BlueHomeNav).
+ * Past 8px of scroll SiteChrome sets `data-scrolled` on this header; the bar
+ * then condenses to 60px and reads the `--glass` token mapped below for its
+ * translucent fill (dark: rgba(5,11,28,0.88), light: rgba(244,248,255,0.84)).
  * This file only maps the shared `.rs` tokens inside the header subtree so
  * shared `.rs` controls/account CSS cannot repaint the bar, and keeps keyboard
  * focus rings on the header palette.

@@ -1,0 +1,290 @@
+{
+  "generatedAt": "2026-12-31T15:08:03.724Z",
+  "base": "http://127.0.0.1:3340",
+  "results": {
+    "models": {
+      "reducedRest": {
+        "count": 5,
+        "items": [
+          {
+            "tag": "button",
+            "text": "Dashboard",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": true,
+            "afterTransform": "matrix(1, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "1e-05s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "button",
+            "text": "Product",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "1e-05s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "button",
+            "text": "Plans",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "1e-05s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "a",
+            "text": "Docs",
+            "ariaCurrent": null,
+            "ariaExpanded": null,
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "1e-05s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "button",
+            "text": "Resources",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "1e-05s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          }
+        ]
+      },
+      "motionRest": {
+        "count": 5,
+        "items": [
+          {
+            "tag": "button",
+            "text": "Dashboard",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": true,
+            "afterTransform": "matrix(1, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "0.2s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "button",
+            "text": "Product",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "0.2s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "button",
+            "text": "Plans",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "0.2s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "a",
+            "text": "Docs",
+            "ariaCurrent": null,
+            "ariaExpanded": null,
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "0.2s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "button",
+            "text": "Resources",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "0.2s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          }
+        ]
+      },
+      "hover": {
+        "hoveredText": "Docs",
+        "hoveredAfter": "matrix(1, 0, 0, 1, 0, 0)",
+        "activeText": "Dashboard",
+        "activeAfterWhileHovering": "matrix(0, 0, 0, 1, 0, 0)",
+        "afterLeave": {
+          "hoveredAfter": "matrix(0, 0, 0, 1, 0, 0)",
+          "activeAfter": "matrix(1, 0, 0, 1, 0, 0)"
+        }
+      }
+    },
+    "home": {
+      "reducedRest": {
+        "count": 5,
+        "items": [
+          {
+            "tag": "button",
+            "text": "Dashboard",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "1e-05s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "button",
+            "text": "Product",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "1e-05s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "button",
+            "text": "Plans",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "1e-05s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "a",
+            "text": "Docs",
+            "ariaCurrent": null,
+            "ariaExpanded": null,
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "1e-05s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "button",
+            "text": "Resources",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "1e-05s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          }
+        ]
+      },
+      "motionRest": {
+        "count": 5,
+        "items": [
+          {
+            "tag": "button",
+            "text": "Dashboard",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "0.2s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "button",
+            "text": "Product",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "0.2s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "button",
+            "text": "Plans",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "0.2s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "a",
+            "text": "Docs",
+            "ariaCurrent": null,
+            "ariaExpanded": null,
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "0.2s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          },
+          {
+            "tag": "button",
+            "text": "Resources",
+            "ariaCurrent": null,
+            "ariaExpanded": "false",
+            "active": false,
+            "afterTransform": "matrix(0, 0, 0, 1, 0, 0)",
+            "afterOrigin": "0px 1px",
+            "afterTransition": "0.2s",
+            "afterBg": "rgb(59, 139, 255)",
+            "afterHeight": "2px"
+          }
+        ]
+      },
+      "hover": {
+        "hoveredText": "Docs",
+        "hoveredAfter": "matrix(1, 0, 0, 1, 0, 0)",
+        "activeText": null,
+        "activeAfterWhileHovering": null,
+        "afterLeave": {
+          "hoveredAfter": "matrix(0, 0, 0, 1, 0, 0)",
+          "activeAfter": null
+        }
+      }
+    }
+  }
+}
