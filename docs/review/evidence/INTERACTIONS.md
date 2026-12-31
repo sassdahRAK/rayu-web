@@ -1,6 +1,6 @@
 # Interaction and Behaviour Evidence
 
-Evidence is a consolidated record of the **2026-12-31** Chrome testing of the local gallery against the frozen preview sources in [directions/](../../design-system/preview/app/directions/) and the 144-row [matrix.csv](matrix.csv). Source hashes: `Concept.jsx` sha256 `6bd6137064d02ef44ae71deeba248df4bd287a23125d3b15fd5a0e2a884537a3` (51,195 bytes); `concept.css` sha256 `df25fe7e9aae7581f56971c30d82eb9670a863821469390a199ccd77c3e77129` (46,810 bytes); `gallery.css` sha256 `9a5ac68f…` (14,393 bytes); `page.jsx` sha256 `0ad6369d…` (14,568 bytes).
+Evidence is a consolidated record of the **2026-12-31** Chrome testing of the local gallery against the frozen preview sources in [directions/](../../design-system/preview/app/directions/) and the 144-row [matrix.csv](matrix.csv). Source hashes: `Concept.jsx` sha256 `6bd6137064d02ef44ae71deeba248df4bd287a23125d3b15fd5a0e2a884537a3` (51,195 bytes); `concept.css` sha256 `b8e8e6294a82c155afc4b841ab03aa40d2c9e7773f439177fc2bf698a9720cd3` (46,809 bytes; tested original `df25fe7e…` at 46,810 bytes differed only by a trailing blank line, removed); `gallery.css` sha256 `9a5ac68f…` (14,393 bytes); `page.jsx` sha256 `0ad6369d…` (14,568 bytes).
 
 **Scope:** desktop (1280) and mobile (390, Khmer light) Chrome runs of the gallery prototype, plus the independent coordinator's direct Chrome checks at 320 px Khmer light on the `compare=a` dashboard. Where a recorded run and a coordinator check differ in wording, the coordinator-verified result is stated explicitly for that check.
 
