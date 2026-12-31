@@ -91,7 +91,7 @@ export default async function proxy(req: NextRequest) {
   //
   // Safety: these pages render the same HTML for signed-in and anonymous
   // visitors. `app/(main)/layout.tsx` mounts a client `SessionProvider`, and
-  // SiteChrome / DocsAccount / PopMessages / HomeRedirectGate all resolve
+  // SiteChrome / DocsAccount / PopMessages all resolve
   // identity in the browser from `/api/auth/session`. A grep for `cookies(`,
   // `headers(`, `auth()` or `getServerSession` across app/(main) and its
   // components finds no hits, which is why none of them is in tier 2.

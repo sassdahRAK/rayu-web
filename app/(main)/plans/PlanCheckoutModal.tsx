@@ -9,6 +9,7 @@ import {
   intervalSavingsPercent,
   isAddonPlan,
   planPromo,
+  plansCheckoutAuthHref,
   resolvePlanBillingOption,
   type BillingInterval,
 } from '@/lib/plans'
@@ -118,7 +119,7 @@ export default function PlanCheckoutModal({
   /** Notify parent when payment confirms so active badges refresh immediately. */
   onActivated?: (planCode: string) => void
 }) {
-  const { token, status } = useRayuToken()
+  const { token } = useRayuToken()
   const [uiLang] = useRelayLang()
   const km = uiLang === 'km'
   // useRayuToken resolves the stored session asynchronously; give it a beat
@@ -438,6 +439,16 @@ export default function PlanCheckoutModal({
     }
   }
 
+  // Guest auth links return to `/plans` with the chosen plan + interval so the
+  // checkout modal reopens at the confirm step (no payment starts by itself).
+  const checkoutIntentInput = {
+    planCode: plan.code,
+    interval: activeInterval,
+    promo: promoInput.trim() || undefined,
+  }
+  const signInHref = plansCheckoutAuthHref('/sign-in', checkoutIntentInput)
+  const signUpHref = plansCheckoutAuthHref('/sign-up', checkoutIntentInput)
+
   return (
     <div className={styles.overlay} onClick={requestClose}>
       <div
@@ -549,13 +560,9 @@ export default function PlanCheckoutModal({
               )}
             </p>
             <div className={styles.actions}>
-              <a href="/sign-in" className={styles.actionPrimary}>{km ? 'ចូលគណនី' : 'Sign in'}</a>
+              <a href={signInHref} className={styles.actionPrimary}>{km ? 'ចូលគណនី' : 'Sign in'}</a>
+              <a href={signUpHref} className={styles.actionSecondary}>{km ? 'បង្កើតគណនី' : 'Create an account'}</a>
             </div>
-            {status === 'unauthenticated' && (
-              <p className={styles.muted} style={{ marginTop: 16 }}>
-                {km ? 'ថ្មីនឹង Rayu?' : 'New to Rayu?'} <a href="/sign-up" className={styles.linkInk}>{km ? 'បង្កើតគណនី' : 'Create an account'}</a>
-              </p>
-            )}
           </div>
         )}
 

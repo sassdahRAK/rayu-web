@@ -619,7 +619,7 @@ export default function PlanPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          eyebrow="Workspace"
+          eyebrow="Dashboard"
           title="Plan"
           description="Subscription, billing, promo codes, and payment history."
         />
@@ -632,7 +632,7 @@ export default function PlanPage() {
   if (authError) {
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Workspace" title="Plan" />
+        <PageHeader eyebrow="Dashboard" title="Plan" />
         <Surface className="p-4 sm:p-5">
           <p className="text-[13px] leading-[1.5] text-[var(--danger)]">{authError}</p>
         </Surface>
@@ -643,7 +643,7 @@ export default function PlanPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Workspace" title="Plan" />
+        <PageHeader eyebrow="Dashboard" title="Plan" />
         <Surface className="p-4 sm:p-5">
           <p className="text-[13px] leading-[1.5] text-[var(--body)]">
             Please sign in to upgrade your plan.
@@ -708,7 +708,7 @@ export default function PlanPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Workspace"
+        eyebrow="Dashboard"
         title="Plan"
         description="Subscription, billing, promo codes, and payment history."
       />

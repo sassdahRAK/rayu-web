@@ -1,29 +1,38 @@
 import {
   BASE_SLOT_KEY,
+  PLAN_CHECKOUT_INTENT_TTL_MS,
   applyActivatedPlanCode,
   defaultAddonFeatures,
   enabledIntervalsForPlans,
   fetchEligiblePlans,
   fetchPublicPlanSettings,
+  freePlanCtaHref,
+  hasPlansCheckoutIntentParams,
   intervalSavingsPercent,
   isAddonPlan,
   isContactSalesPlan,
   monthlyEquivalentCents,
   normalizePlan,
+  parsePlansCheckoutIntent,
   planPromo,
   planSlotKey,
   planVisibleHostedModels,
+  plansCheckoutAuthHref,
+  plansCheckoutNextPath,
   previousTier,
   purchasablePlans,
   purchasableTeamTiers,
+  resolvePlansCheckoutIntent,
   resolvePlanBillingOption,
   samePlanSlot,
   sortLadder,
   sortPlans,
   teamPlanCtaHref,
   toPlanView,
+  withoutPlansCheckoutIntent,
   type Plan,
 } from './plans'
+import { authPageHref, safeNextPath } from './authNext'
 
 /**
  * The catalog contract: one `Plan` type for personal and team tiers, ordered by
@@ -66,6 +75,151 @@ describe('purchasablePlans', () => {
     ]).map((p) => p.code)
     expect(codes).not.toContain('free')
     expect(codes).not.toContain('pro_plus')
+  })
+})
+
+describe('guest checkout intent & safe auth next', () => {
+  const NOW = 1_800_000_000_000
+  const catalog = [
+    plan({ code: 'free', tier: 0, priceCents: 0 }),
+    plan({
+      code: 'pro',
+      tier: 2,
+      priceCents: 1000,
+      billingOptions: [
+        { interval: 'monthly', intervalMonths: 1, priceCents: 1000, enabled: true },
+        { interval: 'yearly', intervalMonths: 12, priceCents: 9600, enabled: true },
+      ],
+    }),
+    plan({ code: 'uncensored_pack', tier: 10, planKind: 'addon' }),
+    plan({ code: 'team', tier: 5, isTeamPlan: true }),
+    plan({ code: 'soon', tier: 4, availability: 'coming_soon' }),
+    plan({ code: 'enterprise', tier: 100, contactSales: true }),
+  ]
+
+  it('builds a /plans path carrying plan, interval, checkout marker and timestamp', () => {
+    expect(
+      plansCheckoutNextPath({ planCode: 'pro', interval: 'yearly', now: NOW }),
+    ).toBe(`/plans?plan=pro&interval=yearly&checkout=1&intentAt=${NOW}`)
+    expect(
+      plansCheckoutNextPath({ planCode: 'pro', interval: 'quarterly', promo: 'save10', now: NOW }),
+    ).toBe(`/plans?plan=pro&interval=quarterly&checkout=1&intentAt=${NOW}&promo=save10`)
+    // Unknown intervals normalize to monthly rather than failing the link.
+    expect(
+      plansCheckoutNextPath({
+        planCode: 'pro',
+        interval: 'bogus' as unknown as 'monthly',
+        now: NOW,
+      }),
+    ).toBe(`/plans?plan=pro&interval=monthly&checkout=1&intentAt=${NOW}`)
+  })
+
+  it('wraps the /plans intent path as an encoded ?next= on both auth pages', () => {
+    const signIn = plansCheckoutAuthHref('/sign-in', {
+      planCode: 'pro',
+      interval: 'yearly',
+      now: NOW,
+    })
+    expect(signIn).toBe(
+      `/sign-in?next=${encodeURIComponent(`/plans?plan=pro&interval=yearly&checkout=1&intentAt=${NOW}`)}`,
+    )
+    const signUp = plansCheckoutAuthHref('/sign-up', {
+      planCode: 'uncensored_pack',
+      interval: 'monthly',
+      now: NOW,
+    })
+    expect(signUp.startsWith('/sign-up?next=')).toBe(true)
+    expect(decodeURIComponent(signUp.slice('/sign-up?next='.length))).toBe(
+      plansCheckoutNextPath({ planCode: 'uncensored_pack', interval: 'monthly', now: NOW }),
+    )
+  })
+
+  it('parses a fresh intent and rejects expired/malformed timestamps', () => {
+    const fresh = plansCheckoutNextPath({ planCode: 'pro', interval: 'yearly', now: NOW })
+    expect(parsePlansCheckoutIntent(fresh, { now: NOW + 60_000 })).toEqual({
+      planCode: 'pro',
+      interval: 'yearly',
+      issuedAt: NOW,
+    })
+    expect(
+      parsePlansCheckoutIntent(fresh, { now: NOW + PLAN_CHECKOUT_INTENT_TTL_MS + 1 }),
+    ).toBeNull()
+    expect(parsePlansCheckoutIntent('?plan=pro&intentAt=not-a-number', { now: NOW })).toBeNull()
+    expect(
+      parsePlansCheckoutIntent(`?plan=pro&intentAt=${NOW + 10 * 60 * 1000}`, { now: NOW }),
+    ).toBeNull()
+    expect(parsePlansCheckoutIntent('', { now: NOW })).toBeNull()
+    expect(parsePlansCheckoutIntent('?plan=', { now: NOW })).toBeNull()
+  })
+
+  it('normalizes an invalid interval to monthly and allows short links without a timestamp', () => {
+    expect(parsePlansCheckoutIntent('?plan=pro&interval=bogus')).toEqual({
+      planCode: 'pro',
+      interval: 'monthly',
+      issuedAt: null,
+    })
+    expect(parsePlansCheckoutIntent(new URLSearchParams('?plan=pro'))).toEqual({
+      planCode: 'pro',
+      interval: 'monthly',
+      issuedAt: null,
+    })
+  })
+
+  it('detects intent params and strips only those, preserving promo, tab and hash', () => {
+    expect(hasPlansCheckoutIntentParams('?plan=pro')).toBe(true)
+    expect(hasPlansCheckoutIntentParams('?promo=save10&tab=addons')).toBe(false)
+    expect(
+      withoutPlansCheckoutIntent(
+        '/plans?plan=pro&interval=yearly&checkout=1&intentAt=123&promo=save10&tab=addons#top',
+      ),
+    ).toBe('/plans?promo=save10&tab=addons#top')
+    expect(withoutPlansCheckoutIntent('/plans?plan=pro&checkout=1')).toBe('/plans')
+    expect(withoutPlansCheckoutIntent('/plans?promo=save10')).toBe('/plans?promo=save10')
+    expect(withoutPlansCheckoutIntent('/plans')).toBe('/plans')
+  })
+
+  it('resumes only active self-serve paid personal plans (base or add-on)', () => {
+    const intentFor = (planCode: string, interval: 'monthly' | 'yearly' = 'monthly') => ({
+      planCode,
+      interval,
+      issuedAt: NOW,
+    })
+    expect(resolvePlansCheckoutIntent(intentFor('pro', 'yearly'), catalog)).toMatchObject({
+      plan: { code: 'pro' },
+      interval: 'yearly',
+    })
+    // An interval the plan does not offer falls back to its monthly option.
+    expect(resolvePlansCheckoutIntent(intentFor('pro'), catalog)).toMatchObject({
+      plan: { code: 'pro' },
+      interval: 'monthly',
+    })
+    expect(resolvePlansCheckoutIntent(intentFor('uncensored_pack'), catalog)).toMatchObject({
+      plan: { code: 'uncensored_pack' },
+      interval: 'monthly',
+    })
+    // Free, team, coming-soon, contact-sales, unknown, and missing intents never open checkout.
+    expect(resolvePlansCheckoutIntent(intentFor('free'), catalog)).toBeNull()
+    expect(resolvePlansCheckoutIntent(intentFor('team'), catalog)).toBeNull()
+    expect(resolvePlansCheckoutIntent(intentFor('soon'), catalog)).toBeNull()
+    expect(resolvePlansCheckoutIntent(intentFor('enterprise'), catalog)).toBeNull()
+    expect(resolvePlansCheckoutIntent(intentFor('nope'), catalog)).toBeNull()
+    expect(resolvePlansCheckoutIntent(null, catalog)).toBeNull()
+  })
+
+  it('accepts only same-origin absolute paths as auth next targets', () => {
+    expect(safeNextPath('/plans?plan=pro')).toBe('/plans?plan=pro')
+    expect(safeNextPath('  /dashboard  ')).toBe('/dashboard')
+    expect(safeNextPath('//evil.example/plans')).toBeNull()
+    expect(safeNextPath('https://evil.example/plans')).toBeNull()
+    expect(safeNextPath('javascript:alert(1)')).toBeNull()
+    expect(safeNextPath('/plans\\evil')).toBeNull()
+    expect(safeNextPath('/plans\n')).toBeNull()
+    expect(safeNextPath('')).toBeNull()
+    expect(safeNextPath(null)).toBeNull()
+    expect(authPageHref('/sign-in', '//evil.example')).toBe('/sign-in')
+    expect(authPageHref('/sign-up', '/plans?plan=pro')).toBe(
+      '/sign-up?next=%2Fplans%3Fplan%3Dpro',
+    )
   })
 })
 
@@ -125,9 +279,19 @@ describe('previousTier', () => {
  * would take a payment for a team that can never be created.
  */
 describe('teamPlanCtaHref', () => {
-  it('sends a signed-out visitor to sign-up', () => {
-    expect(teamPlanCtaHref('team', { signedIn: false })).toBe('/sign-up')
-    expect(teamPlanCtaHref('team', { signedIn: false, teamSlug: 'acme' })).toBe('/sign-up')
+  it('sends a signed-out visitor to sign-up with the team checkout as ?next=', () => {
+    expect(teamPlanCtaHref('team', { signedIn: false })).toBe(
+      '/sign-up?next=%2Fdashboard%2Fteam%2Fnew%3Fplan%3Dteam',
+    )
+    expect(teamPlanCtaHref('team', { signedIn: false, teamSlug: 'acme' })).toBe(
+      '/sign-up?next=%2Fdashboard%2Fteam%2Fnew%3Fplan%3Dteam',
+    )
+  })
+
+  it('carries a non-monthly interval through guest sign-up', () => {
+    expect(
+      teamPlanCtaHref('team_plus', { signedIn: false, interval: 'yearly' }),
+    ).toBe('/sign-up?next=%2Fdashboard%2Fteam%2Fnew%3Fplan%3Dteam_plus%26interval%3Dyearly')
   })
 
   it('sends a buyer with no team to the create form', () => {
@@ -231,6 +395,11 @@ describe('dynamic plan metadata & multi-cycle billing helpers', () => {
     expect(
       teamPlanCtaHref('team', { signedIn: true, teamSlug: 'acme', interval: 'yearly' }),
     ).toBe('/dashboard/team/acme?plan=team&interval=yearly')
+  })
+
+  it('sends guest free CTA through sign-up preserving the dashboard target', () => {
+    expect(freePlanCtaHref({ signedIn: false })).toBe('/sign-up?next=%2Fdashboard')
+    expect(freePlanCtaHref({ signedIn: true })).toBe('/dashboard')
   })
 
   it('previousTier never returns a team plan as the predecessor of a personal plan', () => {

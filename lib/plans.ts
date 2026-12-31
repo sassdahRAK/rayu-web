@@ -16,6 +16,7 @@
  */
 
 import { apiUrl } from './config'
+import { authPageHref } from './authNext'
 
 export type PlanAvailability = 'active' | 'coming_soon' | 'retired'
 export type PlanVisibility = 'public' | 'private'
@@ -504,22 +505,167 @@ export function purchasableTeamTiers(plans: Plan[]): Plan[] {
   )
 }
 
+/** Canonical account destinations surfaced from the public pricing page. */
+export const PLANS_DASHBOARD_HREF = '/dashboard'
+export const PLANS_MANAGE_HREF = '/dashboard/plan'
+export const PLANS_CREDITS_HREF = '/dashboard/credits'
+export const PLANS_BILLING_HISTORY_HREF = '/dashboard/plan#billing-history'
+
+/** Where a guest's "Get started free" CTA goes, preserving the post-auth target. */
+export function freePlanCtaHref(opts: { signedIn: boolean }): string {
+  return opts.signedIn
+    ? PLANS_DASHBOARD_HREF
+    : authPageHref('/sign-up', PLANS_DASHBOARD_HREF)
+}
+
 /**
- * Where a team-tier CTA sends the visitor.
+ * How long a minted `/plans` checkout intent stays resumable after the visitor
+ * leaves for sign-in/sign-up. Stale intents are ignored (and stripped from the
+ * URL) instead of reopening checkout days later.
+ */
+export const PLAN_CHECKOUT_INTENT_TTL_MS = 30 * 60 * 1000
+/** Clock skew allowed between the browser that minted the intent and the one resuming it. */
+const PLAN_INTENT_FUTURE_SKEW_MS = 5 * 60 * 1000
+
+/** Query parameters owned by the one-shot plan-checkout replay intent. */
+export const PLAN_INTENT_QUERY_KEYS = ['plan', 'interval', 'checkout', 'intentAt'] as const
+
+export interface PlanCheckoutIntent {
+  planCode: string
+  interval: BillingInterval
+  /** Epoch ms when the intent was minted; null for a hand-written short link. */
+  issuedAt: number | null
+}
+
+export interface PlansCheckoutIntentInput {
+  planCode: string
+  interval?: BillingInterval
+  promo?: string | null
+  now?: number
+}
+
+function readPlanSearch(search: string | URLSearchParams): URLSearchParams {
+  if (search instanceof URLSearchParams) return search
+  const withoutHash = search.includes('#') ? search.slice(0, search.indexOf('#')) : search
+  const queryIndex = withoutHash.indexOf('?')
+  return new URLSearchParams(queryIndex >= 0 ? withoutHash.slice(queryIndex + 1) : withoutHash)
+}
+
+/**
+ * Build the `/plans?...` path that reopens the chosen plan's checkout after
+ * auth. The modal opens at the confirm step only — nothing is paid
+ * automatically — and closing checkout strips these params so a reload cannot
+ * replay the purchase.
+ */
+export function plansCheckoutNextPath(input: PlansCheckoutIntentInput): string {
+  const params = new URLSearchParams()
+  params.set('plan', input.planCode.trim())
+  params.set('interval', normalizeBillingInterval(input.interval))
+  params.set('checkout', '1')
+  params.set('intentAt', String(input.now ?? Date.now()))
+  const promo = input.promo?.trim()
+  if (promo) params.set('promo', promo)
+  return `/plans?${params.toString()}`
+}
+
+/** Auth href that returns to `/plans` with the chosen plan + interval to resume. */
+export function plansCheckoutAuthHref(
+  authPath: '/sign-in' | '/sign-up',
+  input: PlansCheckoutIntentInput,
+): string {
+  return authPageHref(authPath, plansCheckoutNextPath(input))
+}
+
+/**
+ * Parse a `/plans` checkout intent from the query string. Returns null for a
+ * missing plan, malformed timestamp, or an intent older than the TTL (or dated
+ * implausibly far in the future).
+ */
+export function parsePlansCheckoutIntent(
+  search: string | URLSearchParams,
+  opts?: { now?: number; ttlMs?: number },
+): PlanCheckoutIntent | null {
+  const params = readPlanSearch(search)
+  const planCode = params.get('plan')?.trim() ?? ''
+  if (!planCode || planCode.length > 80) return null
+  if (/[\u0000-\u001f\u007f]/.test(planCode)) return null
+
+  const rawIssuedAt = params.get('intentAt')
+  let issuedAt: number | null = null
+  if (rawIssuedAt != null && rawIssuedAt.trim() !== '') {
+    const parsed = Number(rawIssuedAt)
+    if (!Number.isFinite(parsed)) return null
+    const now = opts?.now ?? Date.now()
+    const ttlMs = opts?.ttlMs ?? PLAN_CHECKOUT_INTENT_TTL_MS
+    if (now - parsed > ttlMs || parsed - now > PLAN_INTENT_FUTURE_SKEW_MS) return null
+    issuedAt = parsed
+  }
+
+  return {
+    planCode,
+    interval: normalizeBillingInterval(params.get('interval')?.trim()),
+    issuedAt,
+  }
+}
+
+/** True when the query carries any checkout-intent key (valid or not). */
+export function hasPlansCheckoutIntentParams(search: string | URLSearchParams): boolean {
+  const params = readPlanSearch(search)
+  return PLAN_INTENT_QUERY_KEYS.some((key) => params.has(key))
+}
+
+/**
+ * Remove only the checkout-intent params from a path, preserving unrelated
+ * query params (`promo`, `tab`) and the hash.
+ */
+export function withoutPlansCheckoutIntent(path: string): string {
+  const hashIndex = path.indexOf('#')
+  const hash = hashIndex >= 0 ? path.slice(hashIndex) : ''
+  const beforeHash = hashIndex >= 0 ? path.slice(0, hashIndex) : path
+  const queryIndex = beforeHash.indexOf('?')
+  if (queryIndex < 0) return path
+  const base = beforeHash.slice(0, queryIndex)
+  const params = new URLSearchParams(beforeHash.slice(queryIndex + 1))
+  for (const key of PLAN_INTENT_QUERY_KEYS) params.delete(key)
+  const search = params.toString()
+  return `${base}${search ? `?${search}` : ''}${hash}`
+}
+
+/**
+ * Resolve a parsed checkout intent against a loaded catalog. Only self-serve
+ * paid personal plans (Base or Add-on) are resumable; unknown, retired, free,
+ * team, or contact-sales codes fall back to the normal catalog instead.
+ */
+export function resolvePlansCheckoutIntent(
+  intent: PlanCheckoutIntent | null | undefined,
+  plans: ReadonlyArray<Plan>,
+): { plan: Plan; interval: BillingInterval } | null {
+  if (!intent) return null
+  const plan = purchasablePlans([...plans]).find((p) => p.code === intent.planCode)
+  if (!plan) return null
+  const { option } = resolvePlanBillingOption(plan, intent.interval)
+  return { plan, interval: option.interval }
+}
+
+/**
+ * Where a team-tier CTA sends the visitor. A signed-out visitor goes through
+ * sign-up with `?next=` pointing at the team creation form carrying the chosen
+ * plan + interval, so the selection is not lost across Google OAuth.
  */
 export function teamPlanCtaHref(
   planCode: string,
   opts: { signedIn: boolean; teamSlug?: string | null; interval?: BillingInterval },
 ): string {
-  if (!opts.signedIn) return '/sign-up'
   const plan = encodeURIComponent(planCode)
   const intervalParam =
     opts.interval && opts.interval !== 'monthly'
       ? `&interval=${encodeURIComponent(opts.interval)}`
       : ''
+  const createHref = `/dashboard/team/new?plan=${plan}${intervalParam}`
+  if (!opts.signedIn) return authPageHref('/sign-up', createHref)
   return opts.teamSlug
     ? `/dashboard/team/${encodeURIComponent(opts.teamSlug)}?plan=${plan}${intervalParam}`
-    : `/dashboard/team/new?plan=${plan}${intervalParam}`
+    : createHref
 }
 
 /**

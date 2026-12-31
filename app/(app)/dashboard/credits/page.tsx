@@ -350,7 +350,7 @@ export default function CreditsPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          eyebrow="Workspace"
+          eyebrow="Dashboard"
           title="Credits"
           description="Pay as you go balance, top ups, and credit history, separate from your plan credits."
         />
@@ -363,7 +363,7 @@ export default function CreditsPage() {
   if (authError) {
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Workspace" title="Credits" />
+        <PageHeader eyebrow="Dashboard" title="Credits" />
         <Surface className="p-4 sm:p-5">
           <p className="text-[13px] leading-[1.5] text-[var(--danger)]">{authError}</p>
         </Surface>
@@ -374,7 +374,7 @@ export default function CreditsPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Workspace" title="Credits" />
+        <PageHeader eyebrow="Dashboard" title="Credits" />
         <Surface className="p-4 sm:p-5">
           <p className={BODY}>Please sign in to view your credits.</p>
         </Surface>
@@ -385,7 +385,7 @@ export default function CreditsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Workspace"
+        eyebrow="Dashboard"
         title="Credits"
         description="Pay as you go balance, top ups, and credit history, separate from your plan credits."
         actions={<Pill tone={topUpEnabled ? 'positive' : 'default'} dot>{topUpEnabled ? 'Top up enabled' : 'Top up disabled'}</Pill>}

@@ -4,6 +4,12 @@ import { Fragment, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ChevronRight, Code2, Search, X } from 'lucide-react'
 import type { PublicHostedModel } from '@/lib/publicModels'
+import {
+  modelAccessAction,
+  modelAccessActionCopy,
+  modelAccessStatusCopy,
+  type ModelAccessStatus,
+} from '@/lib/modelAccess'
 import { ModelDiscountBadge } from '@/components/ModelDiscountBadge'
 import BrandMark from '../components/BrandMark'
 import ModelApiExample, { ModelIdCopy } from '../components/ModelApiExample'
@@ -29,6 +35,37 @@ function capabilitiesOf(model: PublicHostedModel): string[] {
 
 const CAP_FILTERS = ['Reasoning', 'Vision', 'Tools'] as const
 
+function ModelAccessBadge({
+  status,
+  code,
+  km,
+}: {
+  status: ModelAccessStatus
+  code: string
+  km: boolean
+}) {
+  const action = modelAccessAction(code, status)
+  const statusCopy = modelAccessStatusCopy(status)
+  const actionCopy = modelAccessActionCopy(status)
+  const label = action
+    ? km
+      ? actionCopy.km
+      : actionCopy.en
+    : km
+      ? statusCopy.km
+      : statusCopy.en
+  const tone = status === 'allowed' ? s.accessActive : s.accessWarn
+  if (action) {
+    return (
+      <Link href={action.href} className={`${s.accessBadge} ${tone}`}>
+        {label}
+        <ChevronRight aria-hidden="true" size={11} />
+      </Link>
+    )
+  }
+  return <span className={`${s.accessBadge} ${tone}`}>{label}</span>
+}
+
 /**
  * The public model catalog table. A client component because each row can
  * expand an in-place API example and the sheet can be searched and filtered;
@@ -37,9 +74,12 @@ const CAP_FILTERS = ['Reasoning', 'Vision', 'Tools'] as const
 export default function ModelCatalogTable({
   models,
   minBlended,
+  accessByCode,
 }: {
   models: PublicHostedModel[]
   minBlended: number | null
+  /** Personalized statuses from authenticated entitlements; absent for guests. */
+  accessByCode?: Record<string, ModelAccessStatus>
 }) {
   const [lang] = useRelayLang()
   const km = lang === 'km'
@@ -151,6 +191,7 @@ export default function ModelCatalogTable({
                   const caps = capabilitiesOf(model)
                   const r = model.creditChargePer1M
                   const open = openId === model.id
+                  const accessStatus = accessByCode?.[model.id]
                   const panelId = `api-example-${k}-${model.id.replace(/[^A-Za-z0-9_-]/g, '-')}-row`
                   return (
                     <Fragment key={model.id}>
@@ -164,6 +205,9 @@ export default function ModelCatalogTable({
                             </Link>
                             <ModelDiscountBadge discountPercent={model.discountPercent} variant="site" />
                             {best && <span className={s.cheap}>{km ? 'ថោកបំផុត' : 'Cheapest'}</span>}
+                            {accessStatus && (
+                              <ModelAccessBadge status={accessStatus} code={model.id} km={km} />
+                            )}
                           </span>
                           <code className={s.id}><ModelIdCopy id={model.id} /></code>
                           <div style={{ marginTop: 8 }}>

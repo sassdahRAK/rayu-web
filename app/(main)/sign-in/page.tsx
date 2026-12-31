@@ -3,8 +3,9 @@
 import { signIn, useSession } from 'next-auth/react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Suspense, useCallback, useEffect, useState } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { apiUrl } from '@/lib/config'
+import { authPageHref, resolveAuthNext } from '@/lib/authNext'
 import { persistRayuSession, type RayuSession, type TransientExchangeFields } from '@/lib/useRayuToken'
 import { stashReferralClaimable } from '@/lib/referralClaimFlag'
 import AuthShell, { AuthLoading, Icon, authStyles as s } from '../_auth/AuthShell'
@@ -85,18 +86,12 @@ function SignInInner() {
     }
   }, [search])
 
-  // Where to land after signing in, honouring a same-site ?next= and rejecting
-  // protocol-relative or absolute targets so the query cannot redirect off-site.
-  const getRedirectTarget = useCallback(
-    (defaultTarget: string) => {
-      const next = search.get('next')
-      if (next && next.startsWith('/') && !next.startsWith('//')) {
-        return next
-      }
-      return defaultTarget
-    },
-    [search],
-  )
+  // Where to land after signing in: a safe same-site ?next= (path, query and
+  // hash preserved), otherwise the dashboard. Off-site, malformed and auth-loop
+  // targets are dropped so the query can never redirect away or spin.
+  const nextParam = search.get('next')
+  const nextTarget = resolveAuthNext(nextParam)
+  const switchHref = authPageHref('/sign-up', nextParam)
 
   // If already signed in via Google, exchange for a Rayu session.
   useEffect(() => {
@@ -116,11 +111,11 @@ function SignInInner() {
         persistRayuSession(data)
         if (data.referralClaimable) stashReferralClaimable()
         localStorage.removeItem(REFERRAL_CODE_KEY)
-        router.push(getRedirectTarget('/dashboard'))
+        router.push(nextTarget)
       })
       .catch((err) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setLoading(false))
-  }, [status, session, router, refReady, referral, getRedirectTarget])
+  }, [status, session, router, refReady, referral, nextTarget])
 
   return (
     <AuthShell
@@ -152,7 +147,7 @@ function SignInInner() {
       <button
         type="button"
         className={s.primary}
-        onClick={() => void signIn('google', { callbackUrl: getRedirectTarget('/dashboard') })}
+        onClick={() => void signIn('google', { callbackUrl: authPageHref('/sign-in', nextParam) })}
         disabled={loading}
         aria-busy={loading}
       >
@@ -162,7 +157,7 @@ function SignInInner() {
       {error && <p className={s.errorLine} role="alert">{error}</p>}
 
       <p className={s.alt}>
-        {t.noAccount} <Link href="/sign-up">{t.createOne}</Link>
+        {t.noAccount} <Link href={switchHref}>{t.createOne}</Link>
       </p>
     </AuthShell>
   )

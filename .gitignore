@@ -5,7 +5,8 @@ build
 coverage
 *.log
 .env
-.env.local
+.env.*
+!.env.example
 *.tsbuildinfo
 next-env.d.ts.bak
 rayu-web/.env
@@ -17,3 +18,4 @@ rayu-web/.env
 .rayu-scratch/
 
 CLAUDE.md
+.DS_Store

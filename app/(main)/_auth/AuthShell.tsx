@@ -1,9 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
-import { HOME_PATH, hasStoredSession, homeLink } from '@/lib/homeNavigation'
 import { useRelayLang } from '../components/relayLang'
 import s from './auth.module.css'
 import { Check, CircleAlert, Gift, Link2, UserRound } from 'lucide-react'
@@ -48,21 +46,14 @@ export default function AuthShell({
   intro?: React.ReactNode
   children?: React.ReactNode
 }) {
-  // Same rule as the site nav logo: canonical "/" unless this browser holds a
-  // session, where "/" would bounce to the dashboard.
-  const [home, setHome] = useState(HOME_PATH)
   const [lang] = useRelayLang()
   const km = lang === 'km'
   const kmProps = km ? { lang: 'km' as const } : {}
   const t = AUTH_TEXT[lang]
-  useEffect(() => {
-    if (hasStoredSession()) setHome(homeLink())
-  }, [])
-
   return (
     <div className={s.page}>
       <header className={s.top}>
-        <Link className={s.brand} href={home} aria-label={t.homeAria} {...kmProps}>
+        <Link className={s.brand} href="/" aria-label={t.homeAria} {...kmProps}>
           <Image className={s.logo} src="/rayu-fox.png" width={30} height={30} alt="" priority />
           <span className={s.wordmark} lang={km ? 'en' : undefined}>Rayu Code</span>
         </Link>

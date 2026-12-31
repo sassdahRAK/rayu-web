@@ -4,8 +4,8 @@
  * The shared site header entrypoint used by every public page, the docs shell,
  * the root 404 and the signed-in console.
  *
- * The dark Product ▾ / Plans ▾ / Docs / About bar is the pre-existing
- * `BlueHomeNav` in BlueHomeChrome; rendering it through this module keeps the
+ * The dark Product / Models / Plans / Dashboard / Docs / Resources bar is the
+ * shared `BlueHomeNav` in BlueHomeChrome; rendering it through this module keeps the
  * shared stylesheet side effects (`site.css` + `site-header.css`) and the
  * `.bhn-shell` host hook that the console uses for viewport pinning in one
  * place. Language, session-aware logo/account controls and the responsive

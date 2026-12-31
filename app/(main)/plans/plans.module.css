@@ -29,6 +29,18 @@
 .page .promoText{font-size:13.5px;color:var(--body)}
 .page .promoText strong{font-weight:600;color:var(--ink)}
 
+/* ── Signed-in dashboard strip ────────────────────────────── */
+.page .accountBar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin-top:24px;padding:14px 18px;border-radius:14px;border:1px solid var(--hairline);background:var(--card)}
+.page .accountCopy{min-width:0}
+.page .accountEyebrow{display:block;font:500 10.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.page .accountPlan{margin-top:5px;font-size:14px;line-height:1.4;color:var(--body)}
+.page .accountPlan strong{font-weight:600;color:var(--ink)}
+.page .accountCredits{margin-top:2px;font:400 12px/1.45 var(--mono);color:var(--muted)}
+.page .accountLinks{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.page .accountLink{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--hairline);background:var(--canvas-soft);color:var(--ink);font:500 13px/1 var(--sans);letter-spacing:0;transition:border-color .15s,color .15s}
+.page .accountLink:hover{border-color:var(--hairline-strong);color:var(--link)}
+:global([data-theme="dark"]) .page .accountLink{background:rgba(236,234,227,.05)}
+
 /* ── Sticky audience + cycle rail ─────────────────────────── */
 .page .rail{position:sticky;top:72px;z-index:20;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin:28px -8px 0;padding:10px 8px;background:var(--canvas);border-bottom:1px solid var(--hairline)}
 .page .seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:999px;border:1px solid var(--hairline);background:var(--card)}

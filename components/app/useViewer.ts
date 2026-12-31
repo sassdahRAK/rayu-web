@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
+import { isDevMockSessionEnabled } from '@/lib/devMockSession'
 import { readStoredRayuSession } from '@/lib/homeNavigation'
 
 /**
@@ -69,6 +70,10 @@ export function useViewer(): Viewer | null {
     // Client-only read; see the hydration note above.
     setStored(viewerFromStoredSession())
   }, [])
+
+  // Local preview: the fixed mock identity wins over any real NextAuth user and
+  // never reads localStorage.
+  if (isDevMockSessionEnabled()) return viewerFromStoredSession()
 
   if (session?.user) {
     return {

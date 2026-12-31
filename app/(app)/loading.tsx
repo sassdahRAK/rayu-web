@@ -1,14 +1,15 @@
 /**
- * Console loading boundary.
+ * Dashboard loading boundary.
  *
- * This Suspense fallback is what makes the dynamic console routes instantly
+ * This Suspense fallback is what makes the dynamic dashboard routes instantly
  * navigable and partially prefetchable: `force-dynamic` pages cannot be
  * prefetched as full payloads, but the App Router can prefetch this shared
- * shell, so a sidebar click paints the skeleton immediately and streams the
+ * shell, so a dashboard link paints the skeleton immediately and streams the
  * page in behind it instead of leaving the old view frozen.
  *
  * Deliberately a Server Component with no 'use client': it only renders the
- * hairline primitives, so it never adds JS to the console bundle.
+ * hairline primitives, so it never adds JS to the dashboard bundle. The
+ * centered column comes from CustomerShell's `.rc-page`.
  */
 import { Skeleton, Surface } from '@/components/app/ui'
 
@@ -19,7 +20,7 @@ export default function AppLoading() {
         <Skeleton h={10} w={64} className="mb-2" />
         <Skeleton h={26} w={220} />
         <div className="mt-2.5">
-          <Skeleton h={14} w={420} />
+          <Skeleton h={14} w={420} className="max-w-full" />
         </div>
       </div>
       <Surface>

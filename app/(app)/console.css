@@ -1,26 +1,31 @@
 /*
- * Console theme + shell layer for the authenticated app (app/(app)).
+ * Dashboard theme + shell layer for the authenticated app (app/(app)).
  *
- * The Relay, applied to the workspace: warm paper content (`surface.reading`),
- * raised white cards (`surface.raised`), hairline rules, a graphite rail
- * (`surface.demo`), and one violet action accent. Light is the default;
- * [data-theme="dark"] on <html> swaps palettes (set before paint by the inline
- * script in app/layout.tsx; toggled by the rail's theme switch).
+ * The dashboard shares the public landing page's Blue Aurora identity:
+ * navy surfaces in dark, cool blue near-white in light, Rayu electric blue
+ * actions, the same display/body/mono type roles and the same 1200px centered
+ * content gutter. Tokens resolve from the shared `--ba-*` foundation in
+ * app/blue-aurora.css (light values are switched on <html> by the existing
+ * theme script), so the dashboard follows the same light/dark preference as
+ * the rest of the website.
  *
- * Existing variable names are kept and re-pointed at the Relay roles so every
- * dashboard page and shared billing component rethemes without logic edits:
- *   --primary / --primary-soft   action fill + hover fill
- *   --on-primary-button          text on the action fill (white light, ink dark)
- *   --primary-text               action-coloured text and links
+ * Existing console variable names are kept and re-pointed at the blue roles
+ * so every dashboard page and shared billing component rethemes without logic
+ * edits:
+ *   --primary / --primary-soft       action fill + hover fill
+ *   --on-primary-button              text on the action fill
+ *   --primary-text                   action-coloured text and links
  *   --primary-tint / --primary-line  action tints and tint borders
- *   --canvas / --canvas-soft     warm paper / raised surface
- *   --canvas-3                   inset fill (table heads, wells)
- *   --ink / --body / --mute      text roles
- *   --success / --warn / --danger  status roles (tints + lines)
- *   --surface-demo               graphite demo surface (code, client chips)
- *   --rail                       graphite navigation rail tokens
- *   --trace-active               active relay trace on paper / graphite
- * Source of truth: agent.md §1 art direction and §5 identity & workspace.
+ *   --canvas / --canvas-soft         page canvas / raised card surface
+ *   --canvas-3                       inset fill (table heads, wells)
+ *   --ink / --ink-strong / --body / --mute   text roles
+ *   --success / --warn / --danger    status roles (tints + lines)
+ *   --surface-demo                   deep navy code/secret surface
+ *   --trace-active                   active relay trace
+ *
+ * The shell has no sidebar, rail, chip strip or second theme/account switch:
+ * SiteChrome supplies the shared header and BlueHomeFooter. Only the centered
+ * content column, the auth gate and the shared dashboard primitives live here.
  */
 
 .rc {
@@ -30,36 +35,36 @@
   --mono: var(--font-mono), 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-display: var(--rayu-heading);
 
-  /* Action --------------- #6d4bd8 + white = 5.76:1; #6339bb on paper = 6.91:1 */
-  --primary: #6d4bd8;
-  --primary-soft: #5c3ec4;
-  --primary-text: #6339bb;
+  /* Action — Rayu blue */
+  --primary: var(--ba-accent, #3b8bff);
+  --primary-soft: var(--ba-primary, #006eff);
+  --primary-text: var(--ba-link, color-mix(in srgb, #006eff 68%, #00112e));
   --on-primary: #ffffff;
   --on-primary-button: #ffffff;
-  --primary-tint: rgba(109, 75, 216, 0.08);
-  --primary-line: rgba(109, 75, 216, 0.4);
-  --trace-active: #6d4bd8;
-  --focus-ring: #6d4bd8;
+  --primary-tint: rgba(0, 110, 255, 0.08);
+  --primary-line: rgba(0, 110, 255, 0.35);
+  --trace-active: var(--ba-primary, #006eff);
+  --focus-ring: var(--ba-focus, #006eff);
 
-  /* Surfaces ------------ warm paper, raised white, inset hairline grey */
-  --canvas: #f7f7f4;
-  --canvas-soft: #ffffff;
-  --canvas-3: #f0efe9;
-  --surface-demo: #1b1b17;
-  --surface-demo-ink: #eceae3;
-  --surface-demo-muted: #a8a498;
-  --surface-demo-hairline: #32302a;
+  /* Surfaces — cool blue near-white (light theme); dark overrides below. */
+  --canvas: var(--ba-bg, #f4f8ff);
+  --canvas-soft: var(--ba-raised, #ffffff);
+  --canvas-3: var(--ba-surface, #eaf2ff);
+  --surface-demo: #050b1c;
+  --surface-demo-ink: #ffffff;
+  --surface-demo-muted: var(--ba-body, #b9cff0);
+  --surface-demo-hairline: #1b315a;
 
-  --hairline: #e6e5e0;
-  --hairline-soft: #d9d7cf;
-  --hairline-strong: #cfcdc4;
+  --hairline: var(--ba-line, #c9daf5);
+  --hairline-soft: #dce7fa;
+  --hairline-strong: var(--ba-muted, #4f6a99);
 
-  --ink: #26251e;
-  --ink-strong: #1c1b14;
-  --body: #5a5852;
-  --mute: #6f6c62;
+  --ink: var(--ba-white, #071a3a);
+  --ink-strong: var(--ba-white, #071a3a);
+  --body: var(--ba-body, #27446f);
+  --mute: var(--ba-muted, #4f6a99);
 
-  /* Status -------------- measured pairs from agent.md §1 */
+  /* Status — semantic roles, paired with text/icon; measured light pairs. */
   --success: #0f7b4f;
   --success-tint: rgba(15, 123, 79, 0.08);
   --success-line: rgba(15, 123, 79, 0.36);
@@ -71,41 +76,14 @@
   --warn-tint: rgba(154, 114, 0, 0.1);
   --warn-line: rgba(154, 114, 0, 0.45);
 
-  /* Graphite rail (surface.demo in both themes) */
-  --rail-bg: #1b1b17;
-  --rail-ink: #eceae3;
-  --rail-body: #b4b0a5;
-  --rail-mute: #8f8b80;
-  --rail-hairline: rgba(255, 255, 255, 0.09);
-  --rail-hover: rgba(255, 255, 255, 0.06);
-  --rail-active: #a582ff;
-  --rail-active-bg: rgba(165, 130, 255, 0.14);
-
-  --glass-top: rgba(247, 247, 244, 0.82);
-  --overlay: rgba(38, 37, 30, 0.45);
-  --sh: 38, 37, 30;
-  --rc-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-
-  /* The shared site header is a full-bleed 72px bar (64px <=760px) pinned to
-     the viewport inside `.rsNavHost`; rail + content start directly below it. */
-  --rc-pill-bottom: 72px;
-  --rc-pill-gutter: 0px;
-  --rc-pill-offset: calc(var(--rc-pill-bottom) + var(--rc-pill-gutter));
-
-  /* Orchestrator step pills — only ever inside product UI. */
-  --pk-think: #f1d9cd;
-  --pk-grep: #d6e9d7;
-  --pk-read: #d6e2f2;
-  --pk-edit: #e4d9f0;
-  --pk-done: #ecd7b6;
-  --pf-think: #26251e;
-  --pf-grep: #26251e;
-  --pf-read: #26251e;
-  --pf-edit: #26251e;
-  --pf-done: #26251e;
+  --overlay: rgba(7, 26, 58, 0.45);
+  --sh: 7, 26, 58;
+  --rc-ease: var(--ba-ease, cubic-bezier(0.2, 0.7, 0.2, 1));
+  --rc-header-h: var(--ba-header-h, 72px);
 
   /* Legacy aliases: some shared billing components still read these. */
   --green: var(--primary);
+  --rail-active: var(--ba-accent, #3b8bff); /* ApiKeysManager code accent; Rayu blue */
   --green-dim: var(--primary-soft);
   --green-glow: var(--primary-tint);
   --green-glow-btn: var(--primary-tint);
@@ -119,36 +97,31 @@
   --red: var(--danger);
 }
 
-[data-theme='dark'] .rc {
+html[data-theme='dark'] .rc {
   color-scheme: dark;
 
-  /* Action on dark: #895ef6 + #10091e = 4.63:1; #bda2ff = 8.80:1 */
-  --primary: #895ef6;
-  --primary-soft: #a582ff;
-  --primary-text: #bda2ff;
-  --on-primary: #10091e;
-  --on-primary-button: #10091e;
-  --primary-tint: rgba(137, 94, 246, 0.14);
-  --primary-line: rgba(137, 94, 246, 0.5);
-  --trace-active: #a582ff;
-  --focus-ring: #a582ff;
+  --primary: var(--ba-accent, #3b8bff);
+  --primary-soft: var(--ba-primary, #006eff);
+  --primary-text: var(--ba-accent, #3b8bff);
+  --on-primary: #ffffff;
+  --on-primary-button: #ffffff;
+  --primary-tint: rgba(59, 139, 255, 0.14);
+  --primary-line: rgba(59, 139, 255, 0.45);
+  --trace-active: var(--ba-accent, #3b8bff);
+  --focus-ring: var(--ba-focus, #3b8bff);
 
-  --canvas: #11110e;
-  --canvas-soft: #1b1b17;
-  --canvas-3: #23221d;
-  --surface-demo: #161613;
-  --surface-demo-ink: #eceae3;
-  --surface-demo-muted: #a8a498;
-  --surface-demo-hairline: #2e2c26;
+  --canvas: var(--ba-bg, #050b1c);
+  --canvas-soft: var(--ba-raised, #0b1433);
+  --canvas-3: var(--ba-surface, #08112a);
 
-  --hairline: #2a2924;
-  --hairline-soft: #3a3832;
-  --hairline-strong: #3a3832;
+  --hairline: var(--ba-line, #1b315a);
+  --hairline-soft: #14264a;
+  --hairline-strong: var(--ba-muted, #8fa8d8);
 
-  --ink: #eceae3;
-  --ink-strong: #f4f3ec;
-  --body: #b4b0a5;
-  --mute: #8f8b80;
+  --ink: var(--ba-white, #ffffff);
+  --ink-strong: var(--ba-white, #ffffff);
+  --body: var(--ba-body, #b9cff0);
+  --mute: var(--ba-muted, #8fa8d8);
 
   --success: #7fd1a8;
   --success-tint: rgba(127, 209, 168, 0.12);
@@ -161,81 +134,74 @@
   --warn-tint: rgba(240, 182, 78, 0.13);
   --warn-line: rgba(240, 182, 78, 0.45);
 
-  --rail-bg: #161613;
-  --rail-hairline: rgba(255, 255, 255, 0.08);
-
-  --glass-top: rgba(17, 17, 14, 0.78);
-  --overlay: rgba(0, 0, 0, 0.62);
+  --overlay: rgba(5, 11, 28, 0.72);
   --sh: 0, 0, 0;
-
-  --pk-think: rgba(223, 168, 143, 0.24);
-  --pk-grep: rgba(159, 201, 162, 0.22);
-  --pk-read: rgba(159, 187, 224, 0.22);
-  --pk-edit: rgba(192, 168, 221, 0.24);
-  --pk-done: rgba(192, 133, 50, 0.26);
-  --pf-think: #e9b9a2;
-  --pf-grep: #a9d6ad;
-  --pf-read: #a9c4ea;
-  --pf-edit: #c9b3e6;
-  --pf-done: #dcae66;
-}
-
-/* ---------------------------------------------------------------------------
-   Root plumbing
---------------------------------------------------------------------------- */
-
-.rc {
-  position: relative;
-  z-index: 1;
-  min-height: 100vh;
-  background: var(--canvas);
-  color: var(--ink);
-  font-family: var(--sans);
-  -webkit-font-smoothing: antialiased;
-  transition: background-color 0.35s var(--rc-ease), color 0.35s var(--rc-ease);
-}
-
-html:has(.rc) body {
-  background: #f7f7f4;
-}
-html[data-theme='dark']:has(.rc) body {
-  background: #11110e;
-}
-html:has(.rc) body::before,
-html:has(.rc) body::after {
-  display: none;
-}
-
-/* The site pill bar hosted above the rail. `.rs` is a full-page layout box, so
-   collapse the wrapper to a zero-box overlay; the bar inside is position:fixed. */
-.rc .rsNavHost {
-  display: block;
-  min-height: 0;
-  position: static;
-  z-index: auto;
-  height: 0;
-  overflow: visible;
-  background: none;
-  color: inherit;
-}
-
-/* The zero-box host cannot scroll a sticky child, so pin the header to the
-   viewport; the 72px height matches the --rc-pill-* offsets above. */
-.rc .rsNavHost .bhn-shell {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
 }
 
 @media (max-width: 760px) {
   .rc {
-    --rc-pill-bottom: 64px;
+    --rc-header-h: 64px;
   }
 }
 
-/* Reset the legacy dark globals at ELEMENT specificity so Tailwind utilities
-   (one class) still win. `.rc h2 { … }` would out-rank `text-[15px]`. */
+/* ---------------------------------------------------------------------------
+   Site chrome hosts + centered dashboard column
+--------------------------------------------------------------------------- */
+
+/* SiteChrome's dashboard branch wraps the shared header/footer in .rs.rs-blue
+   scopes (for the same blue tokens and theme as the landing page) while the
+   dashboard content stays outside .rs so its Tailwind utilities are not
+   overridden by the .rs element resets in site.css. */
+.rc-site {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--ba-bg, #050b1c);
+}
+
+html .rs.rs-blue.rc-chrome-host {
+  position: static;
+  z-index: auto;
+  display: block;
+  min-height: 0;
+  background: transparent;
+  overflow: visible;
+  transition: none;
+}
+
+html .rs.rs-blue.rc-chrome-host.rc-chrome-header {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: var(--ba-bg, #050b1c);
+}
+
+.rc-content {
+  flex: 1;
+  min-width: 0;
+  background: var(--ba-bg, #050b1c);
+}
+
+.rc-content:focus {
+  outline: none;
+}
+
+.rc {
+  position: relative;
+  z-index: 1;
+  color: var(--ink);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.rc-page {
+  width: min(var(--ba-max, 1200px), calc(100% - var(--ba-gutter, 32px) - var(--ba-gutter, 32px)));
+  margin-inline: auto;
+  padding-block: clamp(26px, 3.5vw, 44px) clamp(56px, 7vw, 88px);
+}
+
+/* Reset the legacy heading globals at zero specificity so Tailwind utilities
+   (one class) always win. */
 :where(.rc) :is(h1, h2, h3, h4, h5, h6) {
   font-family: var(--rayu-heading);
   font-synthesis-weight: none;
@@ -250,239 +216,24 @@ html:has(.rc) body::after {
 }
 
 /* ---------------------------------------------------------------------------
-   Graphite rail
+   Signed-out gate + static dashboard preview
 --------------------------------------------------------------------------- */
-
-.rc-rail {
-  background: var(--rail-bg);
-  border-right: 1px solid var(--rail-hairline);
-  color: var(--rail-body);
-}
-.rc-rail :focus-visible {
-  outline: 2px solid var(--rail-active);
-  outline-offset: 2px;
-  border-radius: 8px;
-}
-.rc-rail-label {
-  padding: 0 12px 6px;
-  font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--rail-mute);
-}
-.rc-rail-group + .rc-rail-group {
-  margin-top: 18px;
-}
-.rc-rail-link {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 44px;
-  padding: 0 12px;
-  border-radius: 10px;
-  color: var(--rail-body);
-  font-size: 13.5px;
-  line-height: 1;
-  text-decoration: none;
-  transition: background-color 0.15s var(--rc-ease), color 0.15s var(--rc-ease);
-}
-.rc-rail-link svg {
-  flex: none;
-  opacity: 0.75;
-}
-.rc-rail-link:hover {
-  background: var(--rail-hover);
-  color: var(--rail-ink);
-}
-.rc-rail-link:hover svg {
-  opacity: 1;
-}
-.rc-rail-link[aria-current='page'] {
-  background: var(--rail-active-bg);
-  color: var(--rail-ink);
-  font-weight: 500;
-}
-.rc-rail-link[aria-current='page'] svg {
-  color: var(--rail-active);
-  opacity: 1;
-}
-.rc-rail-link[aria-current='page']::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: 2px;
-  height: 18px;
-  border-radius: 999px;
-  background: var(--rail-active);
-  transform: translateY(-50%);
-}
-.rc-rail-footer {
-  border-top: 1px solid var(--rail-hairline);
-  padding: 12px;
-}
-.rc-rail-footer :focus-visible {
-  outline-color: var(--rail-active);
-}
-.rc-rail-account {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.rc-rail-name {
-  color: var(--rail-ink);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.3;
-}
-.rc-rail-email {
-  color: var(--rail-mute);
-  font-size: 11.5px;
-  line-height: 1.3;
-}
-.rc-rail-signout {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 40px;
-  width: 100%;
-  margin-top: 10px;
-  border-radius: 10px;
-  border: 1px solid var(--rail-hairline);
-  background: transparent;
-  color: var(--rail-body);
-  font-size: 12.5px;
-  font-weight: 500;
-  transition: background-color 0.15s var(--rc-ease), color 0.15s var(--rc-ease),
-    border-color 0.15s var(--rc-ease);
-}
-.rc-rail-signout:hover {
-  background: var(--rail-hover);
-  border-color: rgba(255, 255, 255, 0.18);
-  color: var(--rail-ink);
-}
-.rc-rail-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  border-radius: 999px;
-  border: 1px solid var(--rail-hairline);
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--rail-ink);
-  font-family: var(--mono);
-  font-weight: 600;
-  object-fit: cover;
-}
-
-/* Theme switch in the rail footer */
-.rc .tseg {
-  display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 10px;
-  border: 1px solid var(--rail-hairline);
-  background: rgba(255, 255, 255, 0.03);
-}
-.rc .tseg button {
-  width: 28px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  border-radius: 8px;
-  border: 0;
-  background: transparent;
-  color: var(--rail-mute);
-  cursor: pointer;
-  transition: color 0.15s, background-color 0.15s;
-}
-.rc .tseg button:hover {
-  color: var(--rail-ink);
-}
-.rc .tseg button[aria-checked='true'] {
-  background: rgba(255, 255, 255, 0.12);
-  color: var(--rail-ink);
-}
-
-/* ---------------------------------------------------------------------------
-   Mobile chip strip (below lg)
---------------------------------------------------------------------------- */
-
-.rc-chipstrip {
-  background: var(--canvas);
-  border-bottom: 1px solid var(--hairline);
-  scrollbar-width: none;
-}
-.rc-chipstrip::-webkit-scrollbar {
-  display: none;
-}
-.rc-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-  height: 40px;
-  padding: 0 12px;
-  border-radius: 10px;
-  color: var(--body);
-  font-size: 13px;
-  white-space: nowrap;
-  text-decoration: none;
-  transition: background-color 0.15s var(--rc-ease), color 0.15s var(--rc-ease);
-}
-.rc-chip:hover {
-  background: var(--canvas-3);
-  color: var(--ink);
-}
-.rc-chip[aria-current='page'] {
-  background: var(--primary-tint);
-  color: var(--primary-text);
-  font-weight: 500;
-}
-
-/* ---------------------------------------------------------------------------
-   Signed-out gate + static console preview
---------------------------------------------------------------------------- */
-
-/* Pinned page toolbar (range controls, filters) that sits under the pill and,
-   on phones, under the sticky chip strip. */
-.rc-toolbar {
-  position: sticky;
-  top: calc(var(--rc-pill-offset) + 2px);
-  z-index: 15;
-  margin: 0 -4px;
-  padding: 8px 4px 10px;
-  background: var(--canvas);
-  border-bottom: 1px solid var(--hairline);
-}
-@media (max-width: 1023px) {
-  .rc-toolbar {
-    top: calc(var(--rc-pill-bottom) + 48px);
-  }
-}
-
-/* The sticky order/top-up ticket beside a two-column desk at lg. */
-@media (min-width: 1024px) {
-  .rc-ticket {
-    position: sticky;
-    top: calc(var(--rc-pill-offset) + 8px);
-    align-self: start;
-  }
-}
 
 .rc-gate {
-  min-height: calc(100vh - 84px);
+  position: relative;
 }
+
+.rc-gate-inner {
+  min-height: clamp(460px, calc(100vh - var(--rc-header-h) - 240px), 720px);
+}
+
 .rc-gate-title {
   font-family: var(--rayu-heading);
   font-synthesis-weight: none;
   font-weight: 400;
   letter-spacing: -0.025em;
 }
+
 .rc-gate-cta {
   display: inline-flex;
   align-items: center;
@@ -490,7 +241,7 @@ html:has(.rc) body::after {
   gap: 8px;
   height: 48px;
   padding: 0 22px;
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--primary);
   color: var(--on-primary-button);
   font-size: 14px;
@@ -506,84 +257,45 @@ html:has(.rc) body::after {
 
 .gate-demo {
   display: flex;
+  flex-direction: column;
   overflow: hidden;
   width: 100%;
   max-width: 680px;
+  margin-inline: auto;
   border-radius: 16px;
   border: 1px solid var(--hairline);
   background: var(--canvas-soft);
-  box-shadow: 0 1px 2px rgba(var(--sh), 0.04), 0 28px 56px -32px rgba(var(--sh), 0.28);
+  box-shadow: 0 1px 2px rgba(var(--sh), 0.05), 0 28px 56px -32px rgba(var(--sh), 0.32);
   text-align: left;
-}
-.gate-demo-rail {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 156px;
-  flex: none;
-  padding: 12px 8px;
-  background: var(--rail-bg);
-  color: var(--rail-body);
-}
-.gate-demo-brand {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 2px 8px 10px;
-  color: var(--rail-ink);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.gate-demo-group {
-  padding: 10px 8px 4px;
-  font-family: var(--mono);
-  font-size: 8.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--rail-mute);
-}
-.gate-demo-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 8px;
-  border-radius: 7px;
-  font-size: 11.5px;
-  color: var(--rail-body);
-}
-.gate-demo-item[data-active='true'] {
-  background: var(--rail-active-bg);
-  color: var(--rail-ink);
-}
-.gate-demo-item[data-active='true']::before {
-  content: '';
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-  background: var(--rail-active);
-}
-.gate-demo-main {
-  min-width: 0;
-  flex: 1;
-  background: var(--canvas);
 }
 .gate-demo-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 40px;
-  padding: 0 14px;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--hairline);
+  background: var(--canvas-3);
+  color: var(--mute);
   font-family: var(--mono);
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--mute);
+}
+.gate-demo-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink-strong);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-transform: none;
 }
 .gate-demo-body {
-  padding: 16px;
+  padding: 18px 16px;
 }
 .gate-demo-title {
   color: var(--ink-strong);
@@ -628,7 +340,7 @@ html:has(.rc) body::after {
 .gate-demo-tile {
   border-radius: 10px;
   border: 1px solid var(--hairline);
-  background: var(--canvas-soft);
+  background: var(--canvas-3);
   padding: 10px;
 }
 .gate-demo-tile b {
@@ -646,7 +358,32 @@ html:has(.rc) body::after {
 }
 
 /* ---------------------------------------------------------------------------
-   Browser surfaces: focus, selection, scrollbars
+   Pinned page controls
+--------------------------------------------------------------------------- */
+
+/* Sticky page toolbar (range controls, filters) that sits directly under the
+   sticky shared site header. */
+.rc-toolbar {
+  position: sticky;
+  top: calc(var(--rc-header-h) + 2px);
+  z-index: 15;
+  margin: 0 -4px;
+  padding: 8px 4px 10px;
+  background: var(--canvas);
+  border-bottom: 1px solid var(--hairline);
+}
+
+/* The sticky order/top-up ticket beside a two-column desk at lg. */
+@media (min-width: 1024px) {
+  .rc-ticket {
+    position: sticky;
+    top: calc(var(--rc-header-h) + 16px);
+    align-self: start;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Browser surfaces: focus, selection, form controls
 --------------------------------------------------------------------------- */
 
 .rc :focus-visible {
@@ -658,21 +395,6 @@ html:has(.rc) body::after {
 .rc ::selection {
   background: var(--primary);
   color: var(--on-primary-button);
-}
-
-html:has(.rc) ::-webkit-scrollbar-thumb {
-  background: rgba(120, 117, 105, 0.45);
-}
-html:has(.rc) ::-webkit-scrollbar-thumb:hover {
-  background: rgba(120, 117, 105, 0.65);
-}
-
-.rc-rail {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.rc-rail::-webkit-scrollbar {
-  display: none;
 }
 
 /* Form controls: 44px touch targets and one accent colour. */
@@ -701,26 +423,25 @@ html:has(.rc) ::-webkit-scrollbar-thumb:hover {
   box-shadow: 0 1px 2px rgba(var(--sh), 0.04), 0 12px 32px -24px rgba(var(--sh), 0.2);
 }
 
-/* Graphite demo surfaces (code blocks, keys, secrets). */
+/* Deep navy demo surfaces (code blocks, keys, secrets) — same stage in both
+   themes, matching the landing page's demo panels. */
 .rc-code {
   background: var(--surface-demo);
   border: 1px solid var(--surface-demo-hairline);
   color: var(--surface-demo-ink);
-  /* On-graphite palette: the light/dark paper tokens cannot be reused here,
-     these sit on #1b1b17 in both themes. */
-  --code-muted: #a9a396;
-  --code-hairline: rgba(255, 255, 255, 0.12);
-  --code-raised: rgba(255, 255, 255, 0.06);
+  --code-muted: #b9cff0;
+  --code-hairline: rgba(185, 207, 240, 0.16);
+  --code-raised: rgba(185, 207, 240, 0.08);
   --code-warn: #f0b64e;
   --code-ok: #7fd1a8;
   --code-danger: #f47b97;
 }
 .rc-code ::selection {
-  background: var(--rail-active);
-  color: #10091e;
+  background: var(--ba-accent, #3b8bff);
+  color: #050b1c;
 }
 .rc-code :focus-visible {
-  outline-color: var(--rail-active);
+  outline-color: var(--ba-accent, #3b8bff);
 }
 .rc-code .rc-code-muted {
   color: var(--surface-demo-muted);
@@ -803,8 +524,6 @@ html:has(.rc) ::-webkit-scrollbar-thumb:hover {
 }
 .rt-stop:has(+ .rt-stop[data-state='current'])::before {
   background: var(--trace-active);
-}
-.rt-stop:has(+ .rt-stop[data-state='current'])::before {
   transform-origin: left center;
   animation: rt-draw 180ms var(--rc-ease) both;
 }

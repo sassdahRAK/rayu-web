@@ -3,6 +3,7 @@
 import { useSession } from 'next-auth/react'
 import { useCallback, useEffect, useState } from 'react'
 import { apiUrl } from './config'
+import { DEV_MOCK_SESSION, isDevMockSessionEnabled } from './devMockSession'
 import { consumeReferralClaimable } from './referralClaimFlag'
 
 export interface RayuSession {
@@ -155,6 +156,7 @@ async function ensureFreshSession(
  * marketing page must not sign anybody out.
  */
 export async function getFreshStoredSession(): Promise<RayuSession | null> {
+  if (isDevMockSessionEnabled()) return DEV_MOCK_SESSION
   const stored = readStoredSession()
   if (!stored) return null
   return ensureFreshSession(stored, false)
@@ -172,9 +174,13 @@ export async function getFreshStoredSession(): Promise<RayuSession | null> {
  */
 export function useRayuToken() {
   const { data: session, status } = useSession()
-  const [token, setToken] = useState<string | null>(null)
+  const [token, setToken] = useState<string | null>(() =>
+    isDevMockSessionEnabled() ? DEV_MOCK_SESSION.accessToken : null,
+  )
   const [authError, setAuthError] = useState('')
-  const [rayuSession, setRayuSession] = useState<RayuSession | null>(null)
+  const [rayuSession, setRayuSession] = useState<RayuSession | null>(() =>
+    isDevMockSessionEnabled() ? DEV_MOCK_SESSION : null,
+  )
   // One-shot: set only by an exchange that CREATED the account without ending up
   // attributed to a code (backend `referralClaimable`). Deliberately transient —
   // never written to localStorage, so the prompt cannot reappear on a later visit.
@@ -193,6 +199,9 @@ export function useRayuToken() {
   )
 
   useEffect(() => {
+    // Local preview: the fixed in-memory session is already set by the state
+    // initializers; skip every real auth path and never touch storage.
+    if (isDevMockSessionEnabled()) return
     // A claim flag stashed by /sign-in or /sign-up before redirecting here.
     // Consumed exactly once, regardless of which session path resolves below.
     if (consumeReferralClaimable()) setReferralClaimable(true)
@@ -250,6 +259,7 @@ export function useRayuToken() {
   // Schedule a proactive refresh REFRESH_SKEW_MS before the access token
   // expires, so the user never sees a stale-token 401 on a dashboard page.
   useEffect(() => {
+    if (isDevMockSessionEnabled()) return
     if (!rayuSession) return
     const msUntilRefresh = rayuSession.expiresAt - Date.now() - REFRESH_SKEW_MS
     if (msUntilRefresh <= 0) return

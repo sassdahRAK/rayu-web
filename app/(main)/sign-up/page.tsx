@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { apiUrl } from '@/lib/config'
+import { authPageHref, resolveAuthNext } from '@/lib/authNext'
 import { persistRayuSession, type RayuSession, type TransientExchangeFields } from '@/lib/useRayuToken'
 import { stashReferralClaimable } from '@/lib/referralClaimFlag'
 import { useReferralPreview } from '@/lib/useReferralPreview'
@@ -76,6 +77,11 @@ function SignUpInner() {
   const [lang] = useRelayLang()
   const km = lang === 'km'
   const t = COPY[lang]
+  // Preserve a safe same-site ?next= (path, query and hash) through the OAuth
+  // round-trip and the link to sign-in; invalid targets fall back to /dashboard.
+  const nextParam = search.get('next')
+  const nextTarget = resolveAuthNext(nextParam)
+  const switchHref = authPageHref('/sign-in', nextParam)
 
   // Keep the submit/OAuth code in a ref so the OAuth exchange below fires once
   // and is not re-run on every keystroke.
@@ -128,11 +134,11 @@ function SignUpInner() {
         // exchange response — hand the one-shot flag across the redirect.
         if (data.referralClaimable) stashReferralClaimable()
         localStorage.removeItem(REFERRAL_CODE_KEY)
-        router.push('/dashboard')
+        router.push(nextTarget)
       })
       .catch((err) => setError(err instanceof Error ? err.message : String(err)))
       .finally(() => setLoading(false))
-  }, [status, session, router, refReady])
+  }, [status, session, router, refReady, nextTarget])
 
   return (
     <AuthShell
@@ -206,7 +212,7 @@ function SignUpInner() {
       <button
         type="button"
         className={s.primary}
-        onClick={() => void signIn('google', { callbackUrl: '/dashboard' })}
+        onClick={() => void signIn('google', { callbackUrl: authPageHref('/sign-up', nextParam) })}
         disabled={loading}
         aria-busy={loading}
       >
@@ -216,7 +222,7 @@ function SignUpInner() {
       {error && <p className={s.errorLine} role="alert">{error}</p>}
 
       <p className={s.alt}>
-        {t.haveAccount} <Link href="/sign-in">{t.signIn}</Link>
+        {t.haveAccount} <Link href={switchHref}>{t.signIn}</Link>
       </p>
     </AuthShell>
   )

@@ -1,7 +1,17 @@
 import cachePolicy from './lib/cachePolicy.js'
 
+// `npm run dev:mock` builds into its own directory so it can run beside the
+// regular dev server without contending for the `.next/dev` lock. Only the
+// exact dev mock opt-in (development build + mock flag + both mock URLs) gets it.
+const isDevMock =
+  process.env.NODE_ENV === 'development' &&
+  process.env.NEXT_PUBLIC_RAYU_MOCK === '1' &&
+  process.env.NEXT_PUBLIC_RAYU_API_URL === '/api/dev-mock' &&
+  process.env.NEXT_PUBLIC_RAYU_GATEWAY_URL === '/api/dev-mock'
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  ...(isDevMock ? { distDir: '.next/mock' } : {}),
   output: 'standalone',
   experimental: {
     cpus: 1,

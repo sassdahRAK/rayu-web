@@ -2,7 +2,8 @@
 
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, Download } from 'lucide-react'
+import { Activity, ArrowRight, Download, LayoutDashboard } from 'lucide-react'
+import { useViewer } from '@/components/app/useViewer'
 import { useRelayLang } from '../components/relayLang'
 import styles from './BlueHero.module.css'
 
@@ -21,6 +22,8 @@ import styles from './BlueHero.module.css'
  */
 export default function BlueHero() {
   const [lang] = useRelayLang()
+  const viewer = useViewer()
+  const signedIn = viewer !== null
   const km = lang === 'km'
   const artAlt = km
     ? 'រូបរ៉ូបូតអ្នករៀបចំផែនការពណ៌ខៀវភ្លឺថ្លា ភ្ជាប់ដោយខ្សែពន្លឺទៅរូបរ៉ូបូតកម្មករតូចជាងបីនៅខាងស្តាំ។'
@@ -70,19 +73,42 @@ export default function BlueHero() {
           </p>
 
           <div className={styles.actions}>
-            <Link className={`${styles.cta} ${styles.ctaPrimary}`} href="/download">
-              <Download size={18} strokeWidth={2} aria-hidden="true" />
-              <span>{km ? 'ទាញយក Rayu' : 'Download Rayu'}</span>
-            </Link>
-            <Link className={`${styles.cta} ${styles.ctaSecondary}`} href="/docs">
-              <span>{km ? 'អានឯកសារ' : 'Read the docs'}</span>
-            </Link>
+            {signedIn ? (
+              <>
+                <Link className={`${styles.cta} ${styles.ctaPrimary}`} href="/dashboard">
+                  <LayoutDashboard size={18} strokeWidth={2} aria-hidden="true" />
+                  <span>{km ? 'ផ្ទាំងគ្រប់គ្រង' : 'Dashboard'}</span>
+                </Link>
+                <Link className={`${styles.cta} ${styles.ctaSecondary}`} href="/dashboard/usage">
+                  <Activity size={18} strokeWidth={2} aria-hidden="true" />
+                  <span>{km ? 'ការប្រើប្រាស់' : 'Usage'}</span>
+                </Link>
+              </>
+            ) : (
+              <>
+                <Link className={`${styles.cta} ${styles.ctaPrimary}`} href="/download">
+                  <Download size={18} strokeWidth={2} aria-hidden="true" />
+                  <span>{km ? 'ទាញយក Rayu' : 'Download Rayu'}</span>
+                </Link>
+                <Link className={`${styles.cta} ${styles.ctaSecondary}`} href="/docs">
+                  <span>{km ? 'អានឯកសារ' : 'Read the docs'}</span>
+                </Link>
+              </>
+            )}
           </div>
 
           <ul
             className={styles.quietLinks}
             aria-label={km ? 'វិធីផ្សេងទៀតដើម្បីស្វែងយល់ពី រាយុកូដ' : 'More ways to explore Rayu Code'}
           >
+            {signedIn && (
+              <li>
+                <Link className={styles.quietLink} href="/docs">
+                  {km ? 'អានឯកសារ' : 'Read the docs'}
+                  <ArrowRight size={14} strokeWidth={2} aria-hidden="true" />
+                </Link>
+              </li>
+            )}
             <li>
               <Link className={styles.quietLink} href="/plans">
                 {km ? 'មើលកញ្ចប់តម្លៃ' : 'See plans'}

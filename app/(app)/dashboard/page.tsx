@@ -6,8 +6,9 @@ export const dynamic = 'force-dynamic'
  *
  * Replaces the old tabbed dashboard: the horizontal tab bar is gone, every
  * former tab lives at its own route now (usage, credits, plan, api-keys,
- * models, referrals, team). This page shows the plan and credit state at a
- * glance, four KPIs, quick actions, and the last ten activity rows.
+ * models, referrals, team). This page is a focused overview: the current
+ * plan, plan credits with one usage meter, extra credits (pay as you go and
+ * add-ons), quick links, and the last ten activity rows.
  *
  * Data (the same reads the old page already performed, no new endpoints):
  *  - GET /me/entitlements: plan fallback, credit config, daily-turn cap
@@ -30,7 +31,17 @@ export const dynamic = 'force-dynamic'
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { ArrowRight, RefreshCw, UserPlus } from 'lucide-react'
+import {
+  Activity,
+  ArrowRight,
+  Cpu,
+  Gift,
+  KeyRound,
+  RefreshCw,
+  UserPlus,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { apiUrl, gatewayUrl } from '@/lib/config'
 import { useCustomer } from '@/lib/useCustomer'
 import {
@@ -46,7 +57,6 @@ import PacingSwitch from '@/components/billing/PacingSwitch'
 import TeamFeatureNotice from '@/components/TeamFeatureNotice'
 import ReferralClaimPrompt from './ReferralClaimPrompt'
 import ReferralInvitePrompt, { type ReferralProgram } from './ReferralInvitePrompt'
-import { CreditMeter } from '@/components/app/Relay'
 import {
   actionClass,
   Button,
@@ -57,8 +67,6 @@ import {
   PageHeader,
   Pill,
   Skeleton,
-  Stat,
-  StatRow,
   Surface,
 } from '@/components/app/ui'
 
@@ -135,27 +143,12 @@ interface GatewayCredits {
   }>
 }
 
-const QUICK_ACTIONS = [
-  {
-    href: '/dashboard/credits',
-    title: 'Top up',
-    description: 'Add pay as you go credits with KHQR or card.',
-  },
-  {
-    href: '/dashboard/plan',
-    title: 'Manage plan',
-    description: 'Change, renew, or cancel your subscription.',
-  },
-  {
-    href: '/dashboard/api-keys',
-    title: 'Create key',
-    description: 'Issue a secret key for scripts, CI, and apps.',
-  },
-  {
-    href: '/dashboard/usage',
-    title: 'View usage',
-    description: 'Usage by model, provider, and day.',
-  },
+const QUICK_LINKS: Array<{ href: string; label: string; icon: LucideIcon }> = [
+  { href: '/dashboard/api-keys', label: 'API Keys', icon: KeyRound },
+  { href: '/dashboard/models', label: 'Models', icon: Cpu },
+  { href: '/dashboard/team', label: 'Team', icon: Users },
+  { href: '/dashboard/referrals', label: 'Referrals', icon: Gift },
+  { href: '/dashboard/usage', label: 'Usage', icon: Activity },
 ]
 
 function fmtReset(seconds: number): string {
@@ -174,10 +167,66 @@ function compact(n: number): string {
   return n.toLocaleString()
 }
 
+/**
+ * One compact meter for the plan's monthly credits: remaining figure, percent,
+ * a single bar, and the used/total + reset line. Replaces the old meter's
+ * duplicated progress bar and three-stop stepper.
+ */
+function PlanCreditMeter({
+  used,
+  total,
+  remaining,
+  resetLabel,
+}: {
+  used: number
+  total: number
+  remaining: number
+  resetLabel: string | null
+}) {
+  const pct = total > 0 ? Math.min(100, Math.max(0, (used / total) * 100)) : 0
+  const tone = pct >= 90 ? 'var(--danger)' : pct >= 75 ? 'var(--warn)' : 'var(--primary)'
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <div className="flex items-baseline gap-2">
+          <span className="font-mono text-[22px] font-semibold leading-7 tabular-nums tracking-[-0.02em] text-[var(--ink-strong)]">
+            {remaining.toLocaleString()}
+          </span>
+          <span className="text-[12.5px] text-[var(--body)]">credits left</span>
+        </div>
+        <span className="font-mono text-[12px] font-semibold tabular-nums" style={{ color: tone }}>
+          {pct.toFixed(0)}%
+        </span>
+      </div>
+      <div
+        className="mt-2.5 h-2 overflow-hidden rounded-full bg-[var(--canvas-3)]"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(pct)}
+        aria-label="Monthly plan credits used"
+      >
+        <div
+          className="h-full rounded-full transition-[width] duration-500"
+          style={{ width: `${pct}%`, background: tone }}
+        />
+      </div>
+      <div className="mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-mono text-[11px] tabular-nums text-[var(--mute)]">
+        <span>
+          {used.toLocaleString()} used of {total.toLocaleString()}
+        </span>
+        <span>{resetLabel ? `Resets in ${resetLabel}` : 'Resets soon'}</span>
+      </div>
+    </div>
+  )
+}
+
 export default function DashboardOverviewPage() {
   // Single shared session instance (CustomerProvider). The one-shot
   // referral-claim flag is consumed exactly once per load here.
-  const { token, authError, status, referralClaimable } = useCustomer()
+  const { token, authError, status, referralClaimable, me } = useCustomer()
+  const firstName = me?.displayName?.trim().split(/\s+/)[0] || me?.email?.split('@')[0] || null
+  const greeting = firstName ? `Welcome back, ${firstName}` : 'Welcome back'
 
   // Each section owns its own state. `null` means "not loaded" (never fetched
   // yet, or the fetch failed), and an un-loaded section renders nothing. A
@@ -424,13 +473,13 @@ export default function DashboardOverviewPage() {
     return (
       <div className="space-y-6">
         <PageHeader
-          eyebrow="Workspace"
+          eyebrow="Dashboard"
           title="Overview"
           description="Plan, credits, and recent activity at a glance."
         />
-        <Skeleton h={220} />
-        <Skeleton h={104} />
-        <Skeleton h={240} />
+        <Skeleton h={260} />
+        <Skeleton h={120} />
+        <Skeleton h={180} />
       </div>
     )
   }
@@ -438,7 +487,7 @@ export default function DashboardOverviewPage() {
   if (authError) {
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Workspace" title="Overview" />
+        <PageHeader eyebrow="Dashboard" title="Overview" />
         <Surface>
           <p className="text-[13px] leading-[1.5] text-[var(--danger)]">{authError}</p>
           <Link href="/sign-in" className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--primary-text)] hover:underline">
@@ -453,7 +502,7 @@ export default function DashboardOverviewPage() {
   if (!token) {
     return (
       <div className="space-y-6">
-        <PageHeader eyebrow="Workspace" title="Overview" />
+        <PageHeader eyebrow="Dashboard" title="Overview" />
         <Surface>
           <p className="text-[13px] leading-[1.5] text-[var(--body)]">
             Please sign in to view your plan, credits, and activity.
@@ -483,9 +532,9 @@ export default function DashboardOverviewPage() {
       )}
 
       <PageHeader
-        eyebrow="Workspace"
-        title="Overview"
-        description="Plan, credits, and recent activity at a glance."
+        eyebrow="Dashboard"
+        title={greeting}
+        description="Your plan, credits, and recent activity at a glance."
         actions={
           <>
             {/* Only while the program is live. Otherwise this leads to a page
@@ -518,9 +567,9 @@ export default function DashboardOverviewPage() {
           produced four "None" stats for data nobody had read. */}
       {firstLoading && (
         <>
-          <Skeleton h={220} />
-          <Skeleton h={104} />
-          <Skeleton h={240} />
+          <Skeleton h={260} />
+          <Skeleton h={120} />
+          <Skeleton h={180} />
         </>
       )}
 
@@ -529,7 +578,7 @@ export default function DashboardOverviewPage() {
       {showLoadFailure && (
         <Surface>
           <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
-            We could not load your workspace
+            We could not load your dashboard
           </h2>
           <p className="mt-1.5 text-[13px] leading-[1.5] text-[var(--body)]">
             Your plan, credits, and recent activity did not come back. This usually means
@@ -553,9 +602,13 @@ export default function DashboardOverviewPage() {
       {/* ------------------------------------------------------ plan + credits hero */}
       {heroLoaded && (
         <Surface className="p-5 sm:p-6">
+          {/* Current plan */}
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
+                Current plan
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2.5">
                 <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink-strong)]">
                   {addonOnly
                     ? activeAddons.length === 1
@@ -596,102 +649,122 @@ export default function DashboardOverviewPage() {
             </div>
           </div>
 
-          {creditsPerPeriod != null && (!addonOnly || hasBaseMonthlyCredits) && (
-            <div className="mt-5 border-t border-[var(--hairline)] pt-5">
-              <div className="mb-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
-                {hasActiveAddons ? 'Base monthly credits this period' : 'Monthly credits this period'}
+          <div className="mt-5 grid gap-5 border-t border-[var(--hairline)] pt-5 md:grid-cols-2">
+            {/* Plan credits */}
+            <div className="min-w-0">
+              <div className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
+                {hasBaseMonthlyCredits && hasActiveAddons ? 'Plan credits (base)' : 'Plan credits'}
               </div>
-              <CreditMeter
-                used={usedCredits}
-                total={creditsPerPeriod}
-                remaining={remainingCredits ?? 0}
-                resetLabel={resetLabel ? `in ${resetLabel}` : 'soon'}
-              />
-              {tokensPerCredit > 0 && usedCredits > 0 && (
-                <p className="mt-3 font-mono text-[11px] tabular-nums text-[var(--mute)]">
-                  About {compact(usedTokens)} tokens used this period
+              {creditsPerPeriod != null && (!addonOnly || hasBaseMonthlyCredits) ? (
+                <div className="mt-2.5">
+                  <PlanCreditMeter
+                    used={usedCredits}
+                    total={creditsPerPeriod}
+                    remaining={remainingCredits ?? 0}
+                    resetLabel={resetLabel}
+                  />
+                  {tokensPerCredit > 0 && usedCredits > 0 && (
+                    <p className="mt-2 font-mono text-[11px] tabular-nums text-[var(--mute)]">
+                      About {compact(usedTokens)} tokens used this period
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <p className="mt-2 text-[13px] leading-[1.55] text-[var(--body)]">
+                  {addonOnly
+                    ? 'Standalone add-ons carry their own credit pools in Extra credits.'
+                    : 'No monthly credits on this plan.'}
                 </p>
               )}
             </div>
-          )}
 
-          {activeAddons.length > 0 && (
-            <div className="mt-5 space-y-2.5 border-t border-[var(--hairline)] pt-4">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--mute)]">
-                  Active add-ons ({activeAddons.length})
+            {/* Extra credits */}
+            <div className="min-w-0 border-t border-[var(--hairline)] pt-5 md:border-l md:border-t-0 md:pl-5 md:pt-0">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <span className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
+                  Extra credits
                 </span>
                 <Link
-                  href="/dashboard/plan"
+                  href="/dashboard/credits"
                   className="text-[12px] font-medium text-[var(--primary-text)] hover:underline"
                 >
-                  Manage add-ons
+                  Top up
                 </Link>
               </div>
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                {activeAddons.map((addon) => {
-                  const live = addonLiveMap.get(addon.id)
-                  const allocated = live?.creditsPerPeriod ?? addon.credits.allocated
-                  const remaining = live?.remainingCredits ?? addon.credits.remaining
-                  const used = live?.usedCredits ?? addon.credits.used
-                  const pct = allocated > 0 ? Math.min(100, (used / allocated) * 100) : 0
-                  const endIso = live?.termEnd ?? addon.termEnd ?? addon.periodEnd
-                  return (
-                    <div
-                      key={addon.id}
-                      className="rounded-[12px] border border-[var(--hairline)] bg-[var(--canvas)] p-3.5"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[13px] font-semibold text-[var(--ink-strong)]">
-                          {addon.planName}
-                        </span>
-                        <Pill tone="info">Add-on</Pill>
-                      </div>
-                      <div className="mt-1.5 flex items-baseline justify-between gap-2 font-mono text-[11.5px] tabular-nums">
-                        <span className="font-semibold text-[var(--primary-text)]">
-                          {remaining.toLocaleString()} left
-                        </span>
-                        <span className="text-[var(--mute)]">
-                          of {allocated.toLocaleString()} cr
-                        </span>
-                      </div>
-                      <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--canvas-3)]">
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${pct}%`,
-                            background: pct >= 90 ? 'var(--danger)' : 'var(--primary)',
-                          }}
-                        />
-                      </div>
-                      {endIso && (
-                        <div className="mt-1.5 font-mono text-[10.5px] text-[var(--mute)]">
-                          Ends {fmtDate(endIso)}
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
+              <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
+                <span className="font-mono text-[22px] font-semibold leading-7 tabular-nums tracking-[-0.02em] text-[var(--ink-strong)]">
+                  {topupBalance.toLocaleString()}
+                </span>
+                <span className="text-[12.5px] leading-[1.5] text-[var(--body)]">
+                  pay as you go credits, never expire
+                </span>
               </div>
-            </div>
-          )}
 
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--hairline)] pt-4">
-            <span className="font-mono text-[12px] text-[var(--mute)]">
-              <span className="hidden sm:inline">Pay as you go balance: </span>
-              <strong className="font-semibold tabular-nums text-[var(--ink-strong)]">
-                {topupBalance.toLocaleString()}
-              </strong>{' '}
-              <span className="hidden sm:inline">credits</span>
-            </span>
-            <Link
-              href="/dashboard/credits"
-              aria-label="Top up"
-              className="inline-flex h-10 items-center gap-1.5 rounded-[10px] px-2 text-[13px] font-medium text-[var(--primary-text)] hover:bg-[var(--primary-tint)]"
-            >
-              <span className="hidden sm:inline">Top up</span>
-              <ArrowRight size={14} aria-hidden />
-            </Link>
+              {activeAddons.length > 0 && (
+                <div className="mt-4 space-y-2.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <span className="text-[12px] font-medium text-[var(--ink)]">
+                      Active add-ons ({activeAddons.length})
+                      <span className="ml-1.5 font-mono text-[11px] font-normal tabular-nums text-[var(--mute)]">
+                        {addonTotals.remaining.toLocaleString()} of{' '}
+                        {addonTotals.allocated.toLocaleString()} cr left
+                      </span>
+                    </span>
+                    <Link
+                      href="/dashboard/plan"
+                      className="text-[12px] font-medium text-[var(--primary-text)] hover:underline"
+                    >
+                      Manage add-ons
+                    </Link>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-1 xl:grid-cols-2">
+                    {activeAddons.map((addon) => {
+                      const live = addonLiveMap.get(addon.id)
+                      const allocated = live?.creditsPerPeriod ?? addon.credits.allocated
+                      const remaining = live?.remainingCredits ?? addon.credits.remaining
+                      const used = live?.usedCredits ?? addon.credits.used
+                      const pct = allocated > 0 ? Math.min(100, (used / allocated) * 100) : 0
+                      const endIso = live?.termEnd ?? addon.termEnd ?? addon.periodEnd
+                      return (
+                        <div
+                          key={addon.id}
+                          className="rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] p-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-[12.5px] font-semibold text-[var(--ink-strong)]">
+                              {addon.planName}
+                            </span>
+                            <Pill tone="info">Add-on</Pill>
+                          </div>
+                          <div className="mt-1.5 flex items-baseline justify-between gap-2 font-mono text-[11px] tabular-nums">
+                            <span className="font-semibold text-[var(--primary-text)]">
+                              {remaining.toLocaleString()} left
+                            </span>
+                            <span className="text-[var(--mute)]">
+                              of {allocated.toLocaleString()} cr
+                            </span>
+                          </div>
+                          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--canvas-3)]">
+                            <div
+                              className="h-full rounded-full"
+                              style={{
+                                width: `${pct}%`,
+                                background: pct >= 90 ? 'var(--danger)' : 'var(--primary)',
+                              }}
+                            />
+                          </div>
+                          {endIso && (
+                            <div className="mt-1.5 font-mono text-[10.5px] text-[var(--mute)]">
+                              Ends {fmtDate(endIso)}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </Surface>
       )}
@@ -719,87 +792,72 @@ export default function DashboardOverviewPage() {
         onChanged={() => loadAll()}
       />
 
-      {/* --------------------------------------------------------------- KPI row */}
-      {/* Skipped while the batch is in flight or after it failed outright: those
+      {/* ----------------------------------------------------------- usage strip */}
+      {/* The one usage figure that is not already in the plan surface above.
+          Skipped while the batch is in flight or after it failed outright: those
           numbers would be zeros for reads that never happened. A PARTIAL failure
-          still renders it, with the one failed cell showing its own fallback. */}
+          still renders it, with the failed read showing its own fallback. */}
       {dataReady && (
-        <StatRow>
-          <Stat
-            label={addonOnly && !hasBaseMonthlyCredits ? 'Add-on credits remaining' : 'Credits remaining'}
-            value={
-              addonOnly && !hasBaseMonthlyCredits
-                ? addonTotals.remaining.toLocaleString()
-                : remainingCredits != null
-                  ? remainingCredits.toLocaleString()
-                  : 'None'
-            }
-            hint={
-              addonOnly && !hasBaseMonthlyCredits
-                ? `of ${addonTotals.allocated.toLocaleString()} monthly add-on credits`
-                : creditsPerPeriod != null
-                  ? `of ${creditsPerPeriod.toLocaleString()} monthly credits${
-                      hasActiveAddons ? ` (+${addonTotals.remaining.toLocaleString()} add-on left)` : ''
-                    }${resetLabel ? `, resets in ${resetLabel}` : ''}`
-                  : 'No monthly credits on this plan'
-            }
-            tone="positive"
-          />
-          <Stat
-            label="Used this period"
-            value={
-              addonOnly && !hasBaseMonthlyCredits
-                ? addonTotals.used.toLocaleString()
-                : usedCredits.toLocaleString()
-            }
-            hint={
-              addonOnly && !hasBaseMonthlyCredits
-                ? 'Credits used across active add-ons'
-                : tokensPerCredit > 0
-                  ? `About ${compact(usedTokens)} tokens used`
-                  : 'Credits used this period'
-            }
-          />
-          <Stat
-            label="Pay as you go"
-            value={topupBalance.toLocaleString()}
-            hint="Credits, never expire"
-          />
-          {cappedTurns && !addonOnly ? (
-            <Stat
-              label="Turns left today"
-              value={(turnsRemaining ?? 0).toLocaleString()}
-              hint={`of ${maxDailyTurns?.toLocaleString()} turns a day`}
-            />
-          ) : (
-            <Stat
-              label="Requests, 30 days"
-              value={summary ? summary.requests.toLocaleString() : 'None'}
-              hint={summary ? `${summary.failures.toLocaleString()} failed in 30 days` : 'Usage summary unavailable'}
-            />
-          )}
-        </StatRow>
+        <Surface className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+            {cappedTurns && !addonOnly ? (
+              <div className="min-w-0">
+                <div className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
+                  Turns left today
+                </div>
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-mono text-[18px] font-semibold leading-6 tabular-nums tracking-[-0.02em] text-[var(--ink-strong)]">
+                    {(turnsRemaining ?? 0).toLocaleString()}
+                  </span>
+                  <span className="text-[12px] leading-[1.45] text-[var(--mute)]">
+                    of {maxDailyTurns?.toLocaleString()} turns a day
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="min-w-0">
+                <div className="font-mono text-[10px] font-medium uppercase tracking-[0.12em] text-[var(--mute)]">
+                  Requests, 30 days
+                </div>
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+                  <span className="font-mono text-[18px] font-semibold leading-6 tabular-nums tracking-[-0.02em] text-[var(--ink-strong)]">
+                    {summary ? summary.requests.toLocaleString() : 'None'}
+                  </span>
+                  <span className="text-[12px] leading-[1.45] text-[var(--mute)]">
+                    {summary ? `${summary.failures.toLocaleString()} failed in 30 days` : 'Usage summary unavailable'}
+                  </span>
+                </div>
+              </div>
+            )}
+            <Link
+              href="/dashboard/usage"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg px-1.5 text-[12.5px] font-medium text-[var(--primary-text)] hover:underline"
+            >
+              Usage details
+              <ArrowRight size={12} aria-hidden />
+            </Link>
+          </div>
+        </Surface>
       )}
 
-      {/* ---------------------------------------------------------- quick actions */}
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]">
-        {QUICK_ACTIONS.map((q) => (
-          <Link
-            key={q.href}
-            href={q.href}
-            className="group flex flex-col rounded-[14px] border border-[var(--hairline)] bg-[var(--canvas-soft)] p-4 no-underline transition-colors hover:border-[var(--hairline-strong)] sm:p-[18px]"
-          >
-            <div className="text-[13.5px] font-semibold text-[var(--ink-strong)]">{q.title}</div>
-            <div className="mt-1 hidden text-[12px] leading-[1.45] text-[var(--mute)] sm:block">
-              {q.description}
-            </div>
-            <div className="mt-3 inline-flex items-center gap-1.5 font-mono text-[11px] text-[var(--primary-text)]">
-              <span>Open</span>
-              <ArrowRight size={12} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
-            </div>
-          </Link>
-        ))}
-      </div>
+      {/* ------------------------------------------------------------ quick links */}
+      <Surface>
+        <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ink-strong)]">
+          Quick links
+        </h2>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {QUICK_LINKS.map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className="inline-flex h-10 items-center gap-2 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-3.5 text-[13px] font-medium text-[var(--ink)] no-underline transition-colors hover:border-[var(--primary-line)] hover:bg-[var(--primary-tint)] hover:text-[var(--primary-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+            >
+              <Icon size={15} aria-hidden className="text-[var(--primary-text)]" />
+              {label}
+            </Link>
+          ))}
+        </div>
+      </Surface>
 
       {/* --------------------------------------------------------- recent activity */}
       {history != null && (

@@ -2,16 +2,20 @@ import type { Metadata } from 'next'
 import { Providers } from '../providers'
 import CustomerProvider from '@/components/app/CustomerProvider'
 import CustomerShell from '@/components/app/CustomerShell'
+import SiteChrome from '@/app/(main)/components/SiteChrome'
+import { SupportChatProvider } from '@/app/(main)/components/SupportChatProvider'
 import { PopMessagesGate } from '@/components/pop/PopMessagesGate'
 // DESIGN.md theme layer for the console — see this file for the token story.
 import './console.css'
 
 /**
  * Layout for the AUTHENTICATED app route group (/dashboard and friends).
- * Mounts the NextAuth SessionProvider (same as app/(main)/layout.tsx), then
- * the single CustomerProvider session instance, then the persistent hairline
- * CustomerShell. It deliberately does NOT mount
- * SiteChrome — the marketing header/footer have no place in the console.
+ * Mounts the NextAuth SessionProvider (same as app/(main)/layout.tsx), the
+ * single CustomerProvider session instance, the shared support-chat provider
+ * (SiteChrome renders its floating widget), then the same SiteChrome header,
+ * Blue Aurora theme and BlueHomeFooter as the public site. CustomerShell owns
+ * only the session gate and centered content column — no sidebar or second
+ * header.
  *
  * `force-dynamic` keeps this a per-request render (the shell is client-gated,
  * but the group must never be statically exported with a baked-in gate).
@@ -36,7 +40,11 @@ export default function AppLayout({
   return (
     <Providers>
       <CustomerProvider>
-        <CustomerShell>{children}</CustomerShell>
+        <SupportChatProvider>
+          <SiteChrome>
+            <CustomerShell>{children}</CustomerShell>
+          </SiteChrome>
+        </SupportChatProvider>
         {/* Reuses the single app-shell session token for targeting. */}
         <PopMessagesGate />
       </CustomerProvider>

@@ -102,7 +102,7 @@ export default function InvoiceDetailPage() {
             </button>
           )}
         </div>
-        <PageHeader eyebrow="Workspace" title="Invoice" description={subtitle} />
+        <PageHeader eyebrow="Dashboard" title="Invoice" description={subtitle} />
       </div>
 
       {!ready && <Skeleton h={160} />}

@@ -390,6 +390,9 @@
   gap: 2px;
   min-width: 280px;
   max-width: calc(100vw - 32px);
+  max-height: calc(100vh - var(--hc-header-h, 72px) - 28px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 8px;
   background: var(--hc-raised);
   border: 1px solid var(--hc-line);
@@ -399,6 +402,39 @@
 
 .shell .panelWide {
   min-width: 320px;
+}
+
+.shell .panelRight {
+  left: auto;
+  right: 0;
+}
+
+.shell .panelSection {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.shell .panelSection + .panelSection {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--hc-line);
+}
+
+.shell .panelGroup {
+  margin: 0;
+  padding: 8px 12px 4px;
+  color: var(--hc-muted);
+  font: 600 12px/1.35 var(--rayu-body);
+  letter-spacing: 0;
+}
+
+.shell .panelGroup:lang(km) {
+  line-height: 1.7;
+}
+
+.shell .panelSummary {
+  margin: 2px 2px 6px;
 }
 
 .shell .panelItem {
@@ -438,6 +474,12 @@
   width: 20px;
   height: 20px;
   color: var(--hc-cta);
+}
+
+.shell .panelExtIcon {
+  flex: none;
+  margin-left: auto;
+  color: var(--hc-muted);
 }
 
 .shell .panelText {
@@ -534,47 +576,6 @@
 .shell .signIn:focus-visible {
   outline: 2px solid var(--hc-focus);
   outline-offset: 2px;
-}
-
-/* Bare GitHub icon link beside Sign in: 44px hit target, transparent at rest,
-   hover/active only shift the mark colour. */
-.shell .gh {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  box-sizing: border-box;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--hc-muted);
-  transition: color 150ms ease, opacity 150ms ease;
-}
-
-.shell .gh svg {
-  display: block;
-  flex: none;
-}
-
-.shell .gh:hover,
-.shell .gh:focus-visible {
-  background: transparent;
-  color: var(--hc-white);
-}
-
-.shell .gh:active {
-  background: transparent;
-  color: var(--hc-cta);
-  opacity: 0.72;
-}
-
-.shell .gh:focus-visible {
-  outline: 2px solid var(--hc-focus);
-  outline-offset: 2px;
-  border-radius: 0;
 }
 
 /* Plain text action: Kantumruy Pro 700, 17px, white in dark / navy in light,
@@ -726,7 +727,7 @@
   z-index: 70;
   display: grid;
   gap: 2px;
-  min-width: 240px;
+  min-width: 260px;
   padding: 6px;
   background: var(--hc-raised);
   border: 1px solid var(--hc-line);
@@ -823,15 +824,18 @@
   }
 
   .shell .nav {
-    gap: 4px;
+    gap: 2px;
   }
 
   .shell .navLink,
   .shell .navBtn,
   .shell .signIn {
     padding-inline: 9px;
+    font-size: 14px;
   }
 
+  /* Give the smaller desktop bar room for the signed-in Dashboard and
+     Resources menus. */
   .shell .right {
     gap: 6px;
   }
@@ -845,12 +849,6 @@
 @media (max-width: 760px) {
   .shell {
     --hc-header-h: 64px;
-  }
-
-  /* GitHub stays one tap away in the drawer on phones, freeing the header slot
-     for the theme toggle (private console keeps its header icon). */
-  .shell .gh {
-    display: none;
   }
 }
 
@@ -1106,9 +1104,23 @@
   background: var(--hc-surface);
 }
 
+.drawerLayer .accBtnActive {
+  background: var(--hc-raised);
+  color: var(--hc-white);
+}
+
+.drawerLayer .accBtnActive:hover {
+  background: var(--hc-surface);
+}
+
 .drawerLayer .accBtn:focus-visible {
   outline: 2px solid var(--hc-focus);
   outline-offset: 2px;
+}
+
+.drawerLayer .drawerMenuGroup {
+  display: grid;
+  min-width: 0;
 }
 
 .drawerLayer .accPanel {
@@ -1119,6 +1131,28 @@
 
 .drawerLayer .accPanel[hidden] {
   display: none;
+}
+
+.drawerLayer .drawerSection {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.drawerLayer .drawerGroup {
+  margin: 0;
+  padding: 8px 12px 2px;
+  color: var(--hc-muted);
+  font: 600 12px/1.35 var(--rayu-body);
+  letter-spacing: 0;
+}
+
+.drawerLayer .drawerGroup:lang(km) {
+  line-height: 1.7;
+}
+
+.drawerLayer .drawerSummary {
+  margin: 2px 0 8px;
 }
 
 .drawerLayer .drawerItem,

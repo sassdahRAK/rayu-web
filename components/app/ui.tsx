@@ -1,9 +1,9 @@
 'use client'
 
 /**
- * Shared console primitives (The Relay, agent.md §5). Warm paper surfaces,
- * hairline rules, raised white cards, one violet action accent. Colours resolve
- * through the tokens declared in app/(app)/console.css.
+ * Shared dashboard primitives (Blue Aurora). Navy/cool-blue surfaces, hairline
+ * rules, raised cards, one Rayu blue action accent. Colours resolve through
+ * the tokens declared in app/(app)/console.css.
  *
  * Client module because Dialog owns focus management; the other exports are
  * plain presentational components that render identically on the server.
@@ -29,7 +29,7 @@ export function PageHeader({
   title: ReactNode
   description?: ReactNode
   actions?: ReactNode
-  /** Short wayfinding label (e.g. "Workspace"); marked with a small action tick. */
+  /** Short wayfinding label (e.g. "Dashboard"); marked with a small action dot. */
   eyebrow?: ReactNode
 }) {
   return (
@@ -282,10 +282,10 @@ export type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'danger'
 export type ButtonSize = 'sm' | 'md'
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  // Action fill with its measured label colour (white light, ink dark).
+  // Action fill with its label colour (white on Rayu blue).
   primary:
     'bg-[var(--primary)] text-[var(--on-primary-button)] hover:bg-[var(--primary-soft)] disabled:hover:bg-[var(--primary)]',
-  // Raised paper button with a hairline border.
+  // Raised button with a hairline border.
   outline:
     'border border-[var(--hairline)] bg-[var(--canvas-soft)] text-[var(--ink)] hover:border-[var(--hairline-soft)] hover:bg-[var(--canvas-3)]',
   // Borderless action-coloured text link.

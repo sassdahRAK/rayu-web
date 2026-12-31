@@ -18,7 +18,7 @@ export default function UsagePage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Workspace"
+        eyebrow="Dashboard"
         title="Usage"
         description="Requests, model routing, and credit spend across the CLI, Studio, and API keys."
       />

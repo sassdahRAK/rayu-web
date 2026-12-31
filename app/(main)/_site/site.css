@@ -800,11 +800,15 @@ html:has(.rs) body {
 .rs .fgrid a.l {
   display: flex;
   align-items: center;
+  gap: 6px;
   min-height: 34px;
   padding: 3px 0;
   color: var(--body);
   font-size: 15px;
   transition: color 0.15s;
+}
+.rs .fgrid a.l svg {
+  flex: none;
 }
 .rs .fgrid a.l:hover {
   color: var(--ink);

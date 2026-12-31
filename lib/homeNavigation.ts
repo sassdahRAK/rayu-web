@@ -1,34 +1,22 @@
 /**
- * Home-navigation rules shared by the marketing page gate and every logo link.
+ * Home-navigation rules shared by every logo link and sign-out flow.
  *
- * A signed-in visitor to `/` is sent to `/dashboard` (see
- * components/app/HomeRedirectGate). To keep that redirect escapable without any
- * stored state, a logo that must LAND on the marketing page links to
- * `/?stay=1` instead of `/`: the gate sees the `stay` param and does nothing.
- * Stateless and predictable — no sessionStorage that can pin a user out of the
- * redirect forever.
- *
- * The opt-out link is only ever used for a visitor who actually holds a
- * session (see `hasStoredSession`). Signed-out visitors and crawlers keep
- * pointing at the canonical `/`, so the site's primary internal link to its
- * homepage never becomes a query-string URL.
+ * The homepage is the unified public landing for guests and signed-in
+ * customers alike, so the canonical home link is always `/` — no query-string
+ * opt-out is needed. `homeLink()` stays as the shared helper so callers that
+ * used the old `?stay=1` escape keep landing on the same canonical URL.
  */
 import { signOut } from 'next-auth/react'
+import { DEV_MOCK_SESSION, isDevMockSessionEnabled } from './devMockSession'
 import { RAYU_SESSION_KEY } from './useRayuToken'
 
 export const HOME_PATH = '/'
-export const STAY_ON_HOME_PARAM = 'stay'
-/** Where a resolved session belongs. */
+/** Where a resolved session belongs when no safe `?next=` target is given. */
 export const DASHBOARD_PATH = '/dashboard'
 
-/** Link target for a logo that must land on the marketing page, not the dashboard. */
+/** Canonical link target for every logo and "back to landing" navigation. */
 export function homeLink(): string {
-  return `${HOME_PATH}?${STAY_ON_HOME_PARAM}=1`
-}
-
-/** True when the current URL opts out of the auto-redirect. */
-export function isStayingOnHome(search: string): boolean {
-  return new URLSearchParams(search).has(STAY_ON_HOME_PARAM)
+  return HOME_PATH
 }
 
 /** The persisted Rayu session, as far as navigation needs to know about it. */
@@ -53,6 +41,7 @@ export interface StoredRayuSession {
  * from the app shell.
  */
 export function readStoredRayuSession(): StoredRayuSession | null {
+  if (isDevMockSessionEnabled()) return DEV_MOCK_SESSION
   if (typeof window === 'undefined') return null
   try {
     const raw = window.localStorage.getItem(RAYU_SESSION_KEY)
@@ -93,6 +82,13 @@ const SIGN_OUT_TIMEOUT_MS = 1500
  * does not answer cannot leave the user stuck on a dashboard they already left.
  */
 export async function signOutToLanding(): Promise<void> {
+  if (isDevMockSessionEnabled()) {
+    // The preview session is not stored anywhere: leaving the console must not
+    // touch real stored credentials or the NextAuth cookie.
+    if (typeof window !== 'undefined') window.location.assign(homeLink())
+    return
+  }
+
   if (typeof window !== 'undefined') window.localStorage.removeItem(RAYU_SESSION_KEY)
 
   await Promise.race([

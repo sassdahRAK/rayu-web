@@ -392,7 +392,7 @@ export default function ModelAccessRequestPage() {
     return (
       <div className="space-y-4">
         <Link
-          href="/dashboard/models"
+          href="/models"
           className="inline-flex h-11 items-center gap-1.5 rounded-[10px] px-1.5 text-[12.5px] text-[var(--mute)] transition-colors hover:bg-[var(--canvas-3)] hover:text-[var(--ink)]"
         >
           <ArrowLeft size={14} /> Back to Models
@@ -431,7 +431,7 @@ export default function ModelAccessRequestPage() {
     <div className="max-w-3xl space-y-6">
       <div className="flex items-center justify-between gap-2">
         <Link
-          href="/dashboard/models"
+          href="/models"
           className="inline-flex h-11 items-center gap-1.5 rounded-[10px] px-1.5 text-[12.5px] text-[var(--mute)] transition-colors hover:bg-[var(--canvas-3)] hover:text-[var(--ink)]"
         >
           <ArrowLeft size={14} /> Back to Models
@@ -641,7 +641,7 @@ export default function ModelAccessRequestPage() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Link
-              href="/dashboard/models"
+              href="/models"
               className="inline-flex h-11 items-center gap-1.5 rounded-[10px] border border-[var(--hairline)] bg-[var(--canvas)] px-4 text-[12.5px] font-medium text-[var(--ink)] transition-colors hover:border-[var(--primary)]"
             >
               Back to Models
@@ -674,7 +674,7 @@ export default function ModelAccessRequestPage() {
               View Plans &amp; Upgrade
             </Link>
             <Link
-              href="/dashboard/models"
+              href="/models"
               className="text-[12.5px] text-[var(--mute)] hover:text-[var(--ink)]"
             >
               Back to Models
@@ -996,7 +996,7 @@ export default function ModelAccessRequestPage() {
                         : 'Agree to Policy & Submit Request to Admin'}
                   </button>
                   <Link
-                    href="/dashboard/models"
+                    href="/models"
                     className="text-[12.5px] text-[var(--mute)] hover:text-[var(--ink)]"
                   >
                     Cancel

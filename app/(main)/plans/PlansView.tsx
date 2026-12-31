@@ -7,34 +7,43 @@ import {
   DEFAULT_ADDON_PLAN_DESCRIPTION,
   DEFAULT_ADDON_SECTION_DESCRIPTION,
   Plan,
+  PLANS_BILLING_HISTORY_HREF,
+  PLANS_CREDITS_HREF,
+  PLANS_MANAGE_HREF,
   applyActivatedPlanCode,
   defaultAddonFeatures,
   enabledIntervalsForPlans,
   fetchEligiblePlans,
   fetchPublicPlanSettings,
   formatPrice,
+  freePlanCtaHref,
+  hasPlansCheckoutIntentParams,
   intervalSavingsPercent,
   isAddonPlan,
   isContactSalesPlan,
   isPrivatePlan,
   monthlyEquivalentCents,
   normalizePlan,
+  parsePlansCheckoutIntent,
   planBenefits,
   planPromo,
   planTier,
   planVisibleHostedModels,
   previousTier,
   purchasableTeamTiers,
+  resolvePlansCheckoutIntent,
   resolvePlanBillingOption,
   sortLadder,
   teamPlanCtaHref,
+  withoutPlansCheckoutIntent,
   type BillingInterval,
+  type PlanCheckoutIntent,
   type PublicPaygInfo,
 } from '@/lib/plans'
 import BillingIntervalSwitcher from '@/components/BillingIntervalSwitcher'
 import type { TeamMembership } from '@/lib/team'
 import { isModelAvailable, type ModelAvailabilityFields } from '@/lib/modelAvailability'
-import { activePlanCodesOf, billingApi } from '@/lib/billingApi'
+import { activePlanCodesOf, billingApi, type BillingOverview } from '@/lib/billingApi'
 import { useRayuToken } from '@/lib/useRayuToken'
 import Glyph from '../_home/Glyph'
 import { useRelayLang } from '../components/relayLang'
@@ -375,7 +384,12 @@ function safeCtaUrl(url: string | null | undefined): string | null {
 }
 
 /** CTA state shared by the grid cards and the Enterprise/contact-sales row. */
-function planCta(plan: Plan, activePlanCodes?: ReadonlySet<string> | null, km = false) {
+function planCta(
+  plan: Plan,
+  activePlanCodes?: ReadonlySet<string> | null,
+  km = false,
+  signedIn = false,
+) {
   const tier = planTier(plan)
   const isFree = tier === 0 && !isAddonPlan(plan)
   const isSalesLed = isContactSalesPlan(plan)
@@ -394,7 +408,7 @@ function planCta(plan: Plan, activePlanCodes?: ReadonlySet<string> | null, km = 
   } else if (isAvailable) {
     if (isFree) {
       ctaLabel = customLabel ?? (km ? 'ចាប់ផ្តើមដោយឥតគិតថ្លៃ' : 'Get started free')
-      ctaHref = customUrl ?? '/dashboard'
+      ctaHref = customUrl ?? freePlanCtaHref({ signedIn })
     } else if (customUrl) {
       ctaLabel = customLabel ?? (km ? 'ចាប់ផ្តើម' : 'Get started')
       ctaHref = customUrl
@@ -463,15 +477,17 @@ function PlanCta({
   featured,
   onCheckout,
   activePlanCodes,
+  signedIn = false,
 }: {
   plan: Plan
   featured?: boolean
   onCheckout?: (plan: Plan) => void
   activePlanCodes?: ReadonlySet<string> | null
+  signedIn?: boolean
 }) {
   const [uiLang] = useRelayLang()
   const km = uiLang === 'km'
-  const { ctaLabel, ctaHref, openCheckout } = planCta(plan, activePlanCodes, km)
+  const { ctaLabel, ctaHref, openCheckout } = planCta(plan, activePlanCodes, km, signedIn)
   const cls = `${styles.cta} ${featured ? styles.ctaPrimary : openCheckout || ctaHref ? styles.ctaInk : styles.ctaGhost}`
   if (openCheckout && onCheckout) {
     return <button type="button" onClick={() => onCheckout(plan)} className={cls}>{ctaLabel}</button>
@@ -542,7 +558,7 @@ function PricingCard({
     isTeam || isSalesLed || activeInterval !== 'monthly'
       ? null
       : planPromo(plan, activeInterval)
-  const { isCurrent } = planCta(plan, activePlanCodes, km)
+  const { isCurrent } = planCta(plan, activePlanCodes, km, Boolean(token))
   const { features, desc } = planCopy(plan, km)
   const credits = creditsLabel(limitsOf(plan).creditsPerPeriod)
   const priceLabel = isSalesLed
@@ -667,6 +683,7 @@ function PricingCard({
             featured={featured}
             onCheckout={onCheckout}
             activePlanCodes={activePlanCodes}
+            signedIn={Boolean(token)}
           />
         )}
       </div>
@@ -677,14 +694,16 @@ function PricingCard({
 function EnterpriseRow({
   plan,
   activePlanCodes,
+  signedIn = false,
 }: {
   plan: Plan
   activePlanCodes?: ReadonlySet<string> | null
+  signedIn?: boolean
 }) {
   const [uiLang] = useRelayLang()
   const km = uiLang === 'km'
   const { features, desc } = planCopy(plan, km)
-  const { isCurrent } = planCta(plan, activePlanCodes, km)
+  const { isCurrent } = planCta(plan, activePlanCodes, km, signedIn)
   return (
     <div className={styles.enterprise}>
       <div>
@@ -706,7 +725,7 @@ function EnterpriseRow({
         ))}
       </ul>
       <div className={styles.enterpriseCta}>
-        <PlanCta plan={plan} activePlanCodes={activePlanCodes} />
+        <PlanCta plan={plan} activePlanCodes={activePlanCodes} signedIn={signedIn} />
       </div>
     </div>
   )
@@ -765,6 +784,16 @@ async function fetchPlanModels(): Promise<PlanModels | null> {
   }
 }
 
+/** Strip only the one-shot checkout intent params, leaving promo/tab/generated URLs intact. */
+function clearCheckoutIntentFromUrl() {
+  if (typeof window === 'undefined') return
+  const current = window.location.pathname + window.location.search + window.location.hash
+  const cleaned = withoutPlansCheckoutIntent(current)
+  if (cleaned !== current) {
+    window.history.replaceState(window.history.state, '', cleaned)
+  }
+}
+
 /** `initialPlans` is what the server has already put into the page. */
 export default function PlansView({ initialPlans }: { initialPlans: Plan[] | null }) {
   const { token } = useRayuToken()
@@ -785,6 +814,17 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
   const [planModels, setPlanModels] = useState<PlanModels | null>(null)
   // The plan whose checkout modal is open (null = closed).
   const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null)
+  // Interval to seed a resumed modal with (cleared on manual opens).
+  const [checkoutIntervalOverride, setCheckoutIntervalOverride] = useState<BillingInterval | null>(null)
+  // Parsed one-shot checkout intent from `?plan=...&interval=...`, consumed once
+  // the catalog has loaded so the chosen plan reopens at the confirm step.
+  const [checkoutIntent, setCheckoutIntent] = useState<PlanCheckoutIntent | null>(null)
+  // Which token the currently rendered catalog was fetched for (undefined =
+  // not loaded yet). Keeps a guest/private-plan intent from resolving early.
+  const [loadedForToken, setLoadedForToken] = useState<string | null | undefined>(undefined)
+  // Wait a beat for a stored Rayu session to resolve before discarding an
+  // unresolved intent, mirroring the checkout modal's auth check.
+  const [authCheckDone, setAuthCheckDone] = useState(false)
   // Promo code prefilled into checkout: captured from `?promo=` on a share link,
   // or the last code this browser entered.
   const [initialPromo, setInitialPromo] = useState('')
@@ -795,6 +835,8 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
   // plan CTA pays through that team or creates one first — a viewer who is
   // merely a member is routed to the team page, where only an admin can pay.
   const [myTeam, setMyTeam] = useState<{ slug: string; role: 'admin' | 'member' } | null>(null)
+  // Billing overview for the signed-in dashboard strip (plan, credits links).
+  const [overview, setOverview] = useState<BillingOverview | null>(null)
   // Toggle between Personal, Add-ons, and Teams views (first-class tabs).
   const [audienceTab, setAudienceTab] = useState<'personal' | 'addons' | 'teams'>('personal')
   // Selected billing cycle (1m / 3m / 6m / 12m).
@@ -804,15 +846,20 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
     if (!token) {
       setActivePlanCodes(new Set())
       setMyTeam(null)
+      setOverview(null)
       return
     }
     const ac = new AbortController()
     // Clear the previous account's team before the new read lands, so a token
     // change can never point this account at somebody else's checkout.
     setMyTeam(null)
+    setOverview(null)
     billingApi
       .overview(token, ac.signal)
-      .then((o) => setActivePlanCodes(activePlanCodesOf(o)))
+      .then((o) => {
+        setOverview(o)
+        setActivePlanCodes(activePlanCodesOf(o))
+      })
       .catch(() => {
         /* best-effort: no badge/label rather than a broken pricing page */
       })
@@ -834,6 +881,11 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
     return () => ac.abort()
   }, [token])
 
+  useEffect(() => {
+    const t = setTimeout(() => setAuthCheckDone(true), 400)
+    return () => clearTimeout(t)
+  }, [])
+
   // Capture `?promo=` from a share link without useSearchParams() — that hook
   // would force this page's tree into a Suspense boundary. The code is stored
   // so it survives a reload; with no query parameter the stored one is used.
@@ -843,6 +895,14 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
     const tabParam = params.get('tab')?.trim().toLowerCase() ?? ''
     if (tabParam === 'addons' || tabParam === 'addon') setAudienceTab('addons')
     else if (tabParam === 'teams' || tabParam === 'team') setAudienceTab('teams')
+    const intent = parsePlansCheckoutIntent(params)
+    if (intent) {
+      setCheckoutIntent(intent)
+      setBillingInterval(intent.interval)
+    } else if (hasPlansCheckoutIntentParams(params)) {
+      // Malformed or expired replay intent: drop it so a reload cannot reuse it.
+      clearCheckoutIntentFromUrl()
+    }
     // The share link applies even when storage is unavailable, so the URL value
     // is taken first and only the persistence is best-effort.
     setInitialPromo(fromUrl)
@@ -886,13 +946,47 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
       } catch {
         if (!cancelled) setError(true)
       } finally {
-        if (!cancelled) setLoading(false)
+        if (!cancelled) {
+          setLoading(false)
+          setLoadedForToken(token ?? null)
+        }
       }
     }
     void load()
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [retryCount, token])
+
+  // Resume a post-auth checkout intent once the catalog for the current token
+  // has loaded. Only opens the confirm step (never auto-pays); closing the
+  // modal strips the replay params from the URL.
+  useEffect(() => {
+    if (loading || !checkoutIntent || plans.length === 0) return
+    if (loadedForToken === undefined || loadedForToken !== (token ?? null)) return
+    const resolved = resolvePlansCheckoutIntent(checkoutIntent, plans)
+    if (!resolved) {
+      if (!authCheckDone) return
+      setCheckoutIntent(null)
+      clearCheckoutIntentFromUrl()
+      return
+    }
+    setAudienceTab(isAddonPlan(resolved.plan) ? 'addons' : 'personal')
+    setBillingInterval(resolved.interval)
+    setCheckoutIntervalOverride(resolved.interval)
+    setCheckoutPlan(resolved.plan)
+    setCheckoutIntent(null)
+  }, [checkoutIntent, loading, loadedForToken, token, plans, authCheckDone])
+
+  function openCheckout(plan: Plan) {
+    setCheckoutIntervalOverride(null)
+    setCheckoutPlan(plan)
+  }
+
+  function closeCheckout() {
+    setCheckoutPlan(null)
+    setCheckoutIntervalOverride(null)
+    clearCheckoutIntentFromUrl()
+  }
 
   // Public self-serve personal plans share the main grid; contact-sales plans
   // get their own banner row(s); assigned private custom plans get a dedicated
@@ -1031,10 +1125,69 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
     </header>
   )
 
+  // Signed-in account strip: current subscription plus the three dashboard
+  // destinations. It renders independently of the live price fetch so the links
+  // stay usable even when the catalog request fails (e.g. a dev preview backend).
+  const currentPlanName = overview
+    ? (overview.team?.planName ?? overview.subscription.planName)
+    : null
+  const accountStrip = token ? (
+    <section
+      className={styles.accountBar}
+      aria-label={km ? 'ផ្ទាំងគ្រប់គ្រងគណនី' : 'Dashboard'}
+    >
+      <div className={styles.accountCopy}>
+        <span className={styles.accountEyebrow}>{km ? 'ផ្ទាំងគ្រប់គ្រង' : 'Dashboard'}</span>
+        <p className={styles.accountPlan}>
+          {currentPlanName ? (
+            <>
+              {km ? 'កញ្ចប់បច្ចុប្បន្ន៖ ' : 'Current plan: '}
+              <strong>{currentPlanName}</strong>
+              {overview?.team?.planName && overview.subscription.planName
+                ? overview.subscription.planCode !== 'free'
+                  ? ` · ${overview.subscription.planName}`
+                  : ''
+                : ''}
+            </>
+          ) : (
+            <>{km ? 'កញ្ចប់តម្លៃ ឥណទាន និងប្រវត្តិវិក្កយបត្ររបស់អ្នក។' : 'Your plan, credits, and billing history.'}</>
+          )}
+        </p>
+        {overview && (
+          <p className={styles.accountCredits}>
+            {km
+              ? `ឥណទានកញ្ចប់នៅសល់ ${overview.credits.subscriptionRemaining.toLocaleString('en-US')}`
+              : `${overview.credits.subscriptionRemaining.toLocaleString('en-US')} plan credits remaining`}
+            {overview.credits.paygBalance > 0
+              ? (km
+                  ? ` · ឥណទានបន្ថែម ${overview.credits.paygBalance.toLocaleString('en-US')}`
+                  : ` · ${overview.credits.paygBalance.toLocaleString('en-US')} top-up credits`)
+              : ''}
+          </p>
+        )}
+      </div>
+      <nav
+        className={styles.accountLinks}
+        aria-label={km ? 'តំណផ្ទាំងគ្រប់គ្រង' : 'Dashboard links'}
+      >
+        <a href={PLANS_MANAGE_HREF} className={styles.accountLink}>
+          {km ? 'គ្រប់គ្រងកញ្ចប់តម្លៃ' : 'Manage plan'}
+        </a>
+        <a href={PLANS_CREDITS_HREF} className={styles.accountLink}>
+          {km ? 'ឥណទាន និងការប្រើប្រាស់' : 'Credits & usage'}
+        </a>
+        <a href={PLANS_BILLING_HISTORY_HREF} className={styles.accountLink}>
+          {km ? 'ប្រវត្តិវិក្កយបត្រ' : 'Billing history'}
+        </a>
+      </nav>
+    </section>
+  ) : null
+
   if (loading) {
     return (
       <main className={`c ${styles.page}`}>
         {header}
+        {accountStrip}
         <p className={styles.loading} role="status">{km ? 'កំពុងផ្ទុកកញ្ចប់តម្លៃ…' : 'Loading plans…'}</p>
       </main>
     )
@@ -1044,6 +1197,7 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
     return (
       <main className={`c ${styles.page}`}>
         {header}
+        {accountStrip}
         <div className={styles.state} role="alert">
           <h2>{km ? 'មិនអាចផ្ទុកតម្លៃបានទេ' : 'Pricing could not load'}</h2>
           <p>{km ? 'ព័ត៌មានកញ្ចប់តម្លៃផ្ទាល់មិនអាចប្រើបាននៅពេលនេះទេ។ សូមព្យាយាមម្តងទៀតក្នុងពេលឆាប់ៗ។' : 'Live plan information is unavailable right now. Please try again shortly.'}</p>
@@ -1056,6 +1210,7 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
   return (
     <main className={`c ${styles.page}`}>
       {header}
+      {accountStrip}
 
       {/* Plans grid — Personal, Add-ons, or Teams, switched by the segmented rail. */}
       <section className={`${styles.group} ${styles.first}`} aria-label={km ? 'កញ្ចប់តម្លៃ' : 'Plans'}>
@@ -1116,8 +1271,9 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
                 plan={plan}
                 billingInterval={activeTabInterval}
                 featured={plan.code === featuredCode}
-                onCheckout={setCheckoutPlan}
+                onCheckout={openCheckout}
                 activePlanCodes={activePlanCodes}
+                token={token}
                 previous={previousTier(plan, plans)}
               />
             ))}
@@ -1128,8 +1284,9 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
                 plan={plan}
                 billingInterval={activeTabInterval}
                 featured={plan.isFeatured}
-                onCheckout={setCheckoutPlan}
+                onCheckout={openCheckout}
                 activePlanCodes={activePlanCodes}
+                token={token}
                 previous={null}
               />
             ))}
@@ -1180,8 +1337,9 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
                   plan={plan}
                   billingInterval={activeTabInterval}
                   featured={plan.isFeatured}
-                  onCheckout={setCheckoutPlan}
+                  onCheckout={openCheckout}
                   activePlanCodes={activePlanCodes}
+                  token={token}
                   previous={null}
                 />
               ))}
@@ -1212,7 +1370,12 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
           contactSalesPlans
             .filter((p) => (effectiveTab === 'teams' ? p.isTeamPlan : !p.isTeamPlan))
             .map((p) => (
-              <EnterpriseRow key={p.code} plan={p} activePlanCodes={activePlanCodes} />
+              <EnterpriseRow
+                key={p.code}
+                plan={p}
+                activePlanCodes={activePlanCodes}
+                signedIn={Boolean(token)}
+              />
             ))}
         {effectiveTab === 'teams' && (
           <p className={styles.centerNote}>
@@ -1249,7 +1412,7 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
                 plan={plan}
                 billingInterval={privateTabInterval}
                 featured={plan.isFeatured}
-                onCheckout={plan.isTeamPlan ? undefined : setCheckoutPlan}
+                onCheckout={plan.isTeamPlan ? undefined : openCheckout}
                 activePlanCodes={activePlanCodes}
                 token={token}
                 team={myTeam}
@@ -1314,21 +1477,30 @@ export default function PlansView({ initialPlans }: { initialPlans: Plan[] | nul
         <PlanCheckoutModal
           key={checkoutPlan.code}
           plan={checkoutPlan}
-          initialInterval={isPrivatePlan(checkoutPlan) ? privateTabInterval : activeTabInterval}
-          onClose={() => setCheckoutPlan(null)}
+          initialInterval={
+            checkoutIntervalOverride ??
+            (isPrivatePlan(checkoutPlan) ? privateTabInterval : activeTabInterval)
+          }
+          onClose={closeCheckout}
           initialPromo={initialPromo}
           companionPlans={
             isAddonPlan(checkoutPlan)
               ? gridPlans.filter((p) => p.availability === 'active' && planTier(p) > 0 && !activePlanCodes.has(p.code))
               : addonPlans.filter((p) => p.availability === 'active' && !activePlanCodes.has(p.code))
           }
-          onSelectPlan={(nextPlan) => setCheckoutPlan(nextPlan)}
+          onSelectPlan={(nextPlan) => {
+            setCheckoutIntervalOverride(null)
+            setCheckoutPlan(nextPlan)
+          }}
           onActivated={(activatedCode) => {
             setActivePlanCodes((prev) => applyActivatedPlanCode(prev, activatedCode, plans))
             if (token) {
               billingApi
                 .overview(token)
-                .then((o) => setActivePlanCodes(activePlanCodesOf(o)))
+                .then((o) => {
+                  setOverview(o)
+                  setActivePlanCodes(activePlanCodesOf(o))
+                })
                 .catch(() => {
                   /* keep optimistic slot-aware state on transient network error */
                 })

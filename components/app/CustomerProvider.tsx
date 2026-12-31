@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { apiUrl } from '@/lib/config'
 import { clearReadCache } from '@/lib/clientReadCache'
+import { isDevMockSessionEnabled } from '@/lib/devMockSession'
 import { signOutToLanding } from '@/lib/homeNavigation'
 import {
   CustomerSessionContext,
@@ -92,6 +93,8 @@ export default function CustomerProvider({ children }: { children: ReactNode }) 
     // A re-read can land on a different token (another tab signed in or out), so
     // the cached reads must not outlive it.
     clearReadCache()
+    // Local preview: never read the browser's real stored credentials.
+    if (isDevMockSessionEnabled()) return
     if (typeof window === 'undefined') return
     const raw = localStorage.getItem(RAYU_SESSION_KEY)
     if (!raw) {

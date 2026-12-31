@@ -1,13 +1,21 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { Session } from 'next-auth'
-import { ChevronDown, CreditCard, Globe, KeyRound, LayoutDashboard, LogOut, Users } from 'lucide-react'
+import { ChevronDown, Globe, LogOut } from 'lucide-react'
 import { signOutToLanding } from '@/lib/homeNavigation'
+import { ACCOUNT_MENU, STUDIO_URL } from '@/lib/siteNav'
 import { useConfirmSignOut } from '@/components/app/ConfirmSignOut'
+import { ACCOUNT_GROUP_TITLE, accountLook } from './accountNav'
+import NavAccountSummaryView from './NavAccountSummary'
+import { notifySamePageHash } from './navHash'
 import { CHROME_TEXT, useRelayLang } from './relayLang'
+import { useNavAccountSummary } from './useNavAccountSummary'
+import styles from './AccountMenu.module.css'
+
+const ACCOUNT_GROUP_ORDER = ['billing', 'account'] as const
 
 /**
  * The signed-in account button and its menu, shared by the site nav and the
@@ -34,6 +42,15 @@ export default function AccountMenu({
   const km = lang === 'km'
   const kmProps = km ? { lang: 'km' as const } : {}
   const { requestSignOut, signOutDialog } = useConfirmSignOut(signOutToLanding)
+  const menuId = useId()
+  const triggerId = useId()
+  const summary = useNavAccountSummary(open)
+  const look = accountLook(text)
+  const groups = ACCOUNT_GROUP_ORDER.map((group) => ({
+    id: group,
+    title: ACCOUNT_GROUP_TITLE[group](text),
+    items: ACCOUNT_MENU.filter((item) => item.group === group),
+  }))
 
   useEffect(() => {
     setOpen(false)
@@ -84,10 +101,12 @@ export default function AccountMenu({
     <div ref={wrap} className={`acct${className ? ` ${className}` : ''}`}>
       <button
         ref={btnRef}
+        id={triggerId}
         className="hbtn hbtn-white"
         type="button"
         aria-expanded={open}
         aria-haspopup="menu"
+        aria-controls={menuId}
         onClick={() => setOpen((o) => !o)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' && !open) {
@@ -113,28 +132,52 @@ export default function AccountMenu({
         <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
       </button>
       {open && (
-        <div ref={menuRef} className="acct-menu" role="menu">
+        <div
+          ref={menuRef}
+          id={menuId}
+          className={`acct-menu ${styles.menu}`}
+          role="menu"
+          aria-labelledby={triggerId}
+        >
           <div className="acct-who">
             <b {...(km && !user.name ? kmProps : {})}>{user.name ?? text.rayuAccount}</b>
             {user.email && <small>{user.email}</small>}
           </div>
-          <Link role="menuitem" href="/dashboard" {...(km ? kmProps : {})}>
-            <LayoutDashboard size={15} strokeWidth={1.6} aria-hidden="true" />
-            {text.dashboard}
-          </Link>
-          <Link role="menuitem" href="/dashboard/api-keys" {...(km ? kmProps : {})}>
-            <KeyRound size={15} strokeWidth={1.6} aria-hidden="true" />
-            {text.apiKeys}
-          </Link>
-          <Link role="menuitem" href="/dashboard/team" {...(km ? kmProps : {})}>
-            <Users size={15} strokeWidth={1.6} aria-hidden="true" />
-            {text.team}
-          </Link>
-          <Link role="menuitem" href="/dashboard/plan" {...(km ? kmProps : {})}>
-            <CreditCard size={15} strokeWidth={1.6} aria-hidden="true" />
-            {text.planAndBilling}
-          </Link>
-          <a role="menuitem" href="https://studio.rayucode.com">
+          {summary && (
+            <NavAccountSummaryView summary={summary} text={text} km={km} className={styles.summarySlot} />
+          )}
+          {groups.map((group, index) => (
+            <div key={group.id} className={styles.group}>
+              {index > 0 && <div className={styles.sep} role="separator" />}
+              <div className={styles.groupLabel} {...(km ? kmProps : {})}>
+                {group.title}
+              </div>
+              {group.items.map((item) => {
+                const { label, Icon } = look[item.key]
+                return (
+                  <Link
+                    key={item.key}
+                    role="menuitem"
+                    href={item.href}
+                    onClick={(e) => {
+                      notifySamePageHash(e, item.href)
+                      setOpen(false)
+                    }}
+                    {...(km ? kmProps : {})}
+                  >
+                    <Icon size={15} strokeWidth={1.6} aria-hidden="true" />
+                    {label}
+                  </Link>
+                )
+              })}
+            </div>
+          ))}
+          <div className={styles.sep} role="separator" />
+          <a
+            role="menuitem"
+            href={STUDIO_URL}
+            onClick={() => setOpen(false)}
+          >
             <Globe size={15} strokeWidth={1.6} aria-hidden="true" />
             Rayu Studio
           </a>

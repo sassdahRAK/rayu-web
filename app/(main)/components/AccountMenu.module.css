@@ -1,0 +1,32 @@
+.menu {
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.group {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.groupLabel {
+  padding: 8px 10px 4px;
+  color: var(--hc-muted, var(--muted, #8fa8d8));
+  font: 600 11.5px/1.35 var(--rayu-body, inherit);
+  letter-spacing: 0;
+}
+
+.groupLabel:lang(km) {
+  line-height: 1.7;
+}
+
+.sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--hc-line, var(--hairline-soft, #14264a));
+}
+
+.summarySlot {
+  margin: 2px 2px 6px;
+}

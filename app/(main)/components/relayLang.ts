@@ -60,6 +60,21 @@ export interface ChromeText {
   plans: string
   modelsAndRates: string
   creditsAndLimits: string
+  resources: string
+  usage: string
+  referrals: string
+  mySubscription: string
+  credits: string
+  billingInvoices: string
+  settings: string
+  signedInApps: string
+  social: string
+  support: string
+  yourAccount: string
+  learn: string
+  subscriptionAndBilling: string
+  creditsLeft: string
+  extraCredits: string
   questions: string
   changelog: string
   aboutRayu: string
@@ -99,7 +114,7 @@ const EN: ChromeText = {
   dashboard: 'Dashboard',
   install: 'Install',
   installRayu: 'Install RayuCode',
-  getStarted: 'Get Start',
+  getStarted: 'Get Started',
   download: 'Download',
   product: 'Product',
   overview: 'Overview',
@@ -126,6 +141,21 @@ const EN: ChromeText = {
   plans: 'Plans',
   modelsAndRates: 'Models and rates',
   creditsAndLimits: 'Credits and limits',
+  resources: 'Resources',
+  usage: 'Usage',
+  referrals: 'Referrals',
+  mySubscription: 'My subscription',
+  credits: 'Credits',
+  billingInvoices: 'Billing & invoices',
+  settings: 'Settings',
+  signedInApps: 'Signed-in apps',
+  social: 'Social',
+  support: 'Support',
+  yourAccount: 'Your account',
+  learn: 'Learn',
+  subscriptionAndBilling: 'Subscription & billing',
+  creditsLeft: 'Credits left',
+  extraCredits: 'Extra credits',
   questions: 'Q&A',
   changelog: 'Changelog',
   aboutRayu: 'About RayuCode',
@@ -192,6 +222,21 @@ const KM: ChromeText = {
   plans: 'កញ្ចប់តម្លៃ',
   modelsAndRates: 'ម៉ូដែល និងអត្រា',
   creditsAndLimits: 'ឥណទាន និងដែនកំណត់',
+  resources: 'ធនធាន',
+  usage: 'ការប្រើប្រាស់',
+  referrals: 'ការណែនាំ',
+  mySubscription: 'ការជាវរបស់ខ្ញុំ',
+  credits: 'ឥណទាន',
+  billingInvoices: 'វិក្កយបត្រ និងការទូទាត់',
+  settings: 'ការកំណត់',
+  signedInApps: 'កម្មវិធីដែលបានចូល',
+  social: 'បណ្តាញសង្គម',
+  support: 'ជំនួយ',
+  yourAccount: 'គណនីរបស់អ្នក',
+  learn: 'សិក្សា',
+  subscriptionAndBilling: 'ការជាវ និងវិក្កយបត្រ',
+  creditsLeft: 'ឥណទាននៅសល់',
+  extraCredits: 'ឥណទានបន្ថែម',
   questions: 'សំណួរ និងចម្លើយ',
   changelog: 'បញ្ជីផ្លាស់ប្តូរ',
   aboutRayu: 'អំពី RayuCode',

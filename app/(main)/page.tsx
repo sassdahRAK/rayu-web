@@ -1,4 +1,3 @@
-import HomeRedirectGate from '@/components/app/HomeRedirectGate'
 import JsonLd from '@/components/JsonLd'
 import { apiUrl } from '@/lib/config'
 import { faqEntries, type FaqEntry } from '@/lib/faq'
@@ -173,8 +172,6 @@ export default async function Page() {
 
   return (
     <>
-      {/* Signed-in visitors are sent to /dashboard; see HomeRedirectGate. */}
-      <HomeRedirectGate />
       <JsonLd schema={getSoftwareApplicationSchema(livePlans)} />
       <HomePage data={data} />
     </>

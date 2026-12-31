@@ -1,12 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { homeLink, hasStoredSession, HOME_PATH } from '@/lib/homeNavigation'
+import { HOME_PATH } from '@/lib/homeNavigation'
 import SiteNav from './SiteNav'
-import { BlueHomeFooter } from './BlueHomeChrome'
+import { BlueHomeFooter, GitHubMark } from './BlueHomeChrome'
 import LangSwitch from './LangSwitch'
 import { CHROME_TEXT, useRelayLang } from './relayLang'
 import SupportChatWidget from './SupportChatWidget'
@@ -43,13 +43,19 @@ const SOCIAL_LINKS: { label: string; href: string; d: string }[] = [
 
 /**
  * Public-site chrome: the shared SiteNav header, the footer around every
- * (main) page, and the `.rs` root that scopes the shared design tokens in
- * ../_site/site.css. On the `/` homepage, `/download` and `/product` routes,
- * `.rs` also carries `.rs-blue` and the Blue Aurora footer from BlueHomeChrome
- * (styled in ../_home/blue-home.css), so every other route keeps the paper
- * theme untouched while sharing the same header.
+ * page, and the `.rs` root that scopes the shared design tokens in
+ * ../_site/site.css. On the `/` homepage, `/download`, `/product`, `/models`,
+ * `/plans` and the signed-in `/dashboard` tree, `.rs` also carries `.rs-blue`
+ * and the Blue Aurora footer from BlueHomeChrome (styled in
+ * ../_home/blue-home.css), so every other route keeps the paper theme
+ * untouched while sharing the same header.
  * Sign-in, CLI/VS Code login, Studio login and the docs render their own
  * full-screen layout, so they get the root and tokens but no nav or footer.
+ *
+ * Dashboard content is rendered outside the `.rs` root on purpose: its shared
+ * primitives use single-class Tailwind utilities, which must not lose to the
+ * `.rs` element resets in site.css. The header/footer wrappers still carry
+ * `.rs.rs-blue`, so the same blue tokens, theme and chrome apply.
  *
  * The footer follows the shared chrome language: labels, legal lines and the
  * colophon switch to Khmer, and the brand line becomes the Khmer wordmark.
@@ -57,29 +63,17 @@ const SOCIAL_LINKS: { label: string; href: string; d: string }[] = [
 export default function SiteChrome({ children }: SiteChromeProps) {
   const pathname = usePathname()
   const isHome = pathname === HOME_PATH
-  // The Blue Aurora shell covers the homepage, the install page and the
-  // product-family pages; every other public route keeps the shared chrome.
-  const isBlue = isHome || /^\/(?:download|product)(?:\/|$)/.test(pathname ?? '')
+  // Blue Aurora covers the homepage, install/product pages, the public
+  // models/plans pages and the signed-in dashboard; other public routes keep
+  // the shared paper chrome.
+  const isBlue = isHome || /^\/(?:download|product|dashboard|models|plans)(?:\/|$)/.test(pathname ?? '')
+  const isDashboard = /^\/dashboard(?:\/|$)/.test(pathname ?? '')
   const [lang] = useRelayLang()
   const text = CHROME_TEXT[lang]
   const km = lang === 'km'
   const kmProps = km ? { lang: 'km' as const } : {}
   // Auth pages and the docs app draw their own full-screen frame: no site nav or footer.
   const bare = /^\/(sign-in|sign-up|cli-login|vscode-login|studio-login|docs)(\/|$)/.test(pathname ?? '')
-  /**
-   * The footer logo's target. Canonical `/` by default and only switched to the
-   * `?stay=1` opt-out once we know this browser holds a session, because for a
-   * signed-in reader `/` would bounce them into the dashboard. SiteNav applies
-   * the same rule to the nav's logo.
-   */
-  const [logoHref, setLogoHref] = useState(HOME_PATH)
-
-  useEffect(() => {
-    // Client-only read: on the server there is no localStorage, so the first
-    // paint and the SSR HTML both carry the canonical link.
-    if (hasStoredSession()) setLogoHref(homeLink())
-  }, [])
-
   /* Reveal on scroll for any `.rv` element on the page; content stays visible
      without JS, and reduced-motion skips the observer entirely (final state). */
   useEffect(() => {
@@ -111,6 +105,30 @@ export default function SiteChrome({ children }: SiteChromeProps) {
     }
   }, [pathname])
 
+  if (isDashboard) {
+    return (
+      <div className="rc-site">
+        {/* Chrome wrappers carry .rs.rs-blue for the shared blue tokens/theme;
+            the dashboard content itself stays outside .rs (see header note). */}
+        <div className="rs rs-blue rc-chrome-host rc-chrome-header">
+          <a className="skip" href="#main" {...(km ? kmProps : {})}>
+            {text.skip}
+          </a>
+          <SiteNav />
+        </div>
+
+        <main id="main" tabIndex={-1} className="rc-content">
+          {children}
+        </main>
+
+        <div className="rs rs-blue rc-chrome-host rc-chrome-footer">
+          <BlueHomeFooter />
+          <SupportChatWidget />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className={`rs${isBlue ? ' rs-blue' : ''}`}>
       {!bare && (
@@ -131,7 +149,7 @@ export default function SiteChrome({ children }: SiteChromeProps) {
           <div className="c">
             <div className="fgrid">
               <div className="fbrand">
-                <Link className="mark" href={logoHref}>
+                <Link className="mark" href="/">
                   <Image className="logo" src="/brand/Fox.svg" width={30} height={30} alt="" unoptimized />
                   {km ? (
                     <span className="brand-khmer" lang="km">
@@ -178,6 +196,7 @@ export default function SiteChrome({ children }: SiteChromeProps) {
                   Rayu Studio
                 </a>
                 <a className="l" href="https://github.com/Choeng-Rayu/rayucode-v2">
+                  <GitHubMark size={16} />
                   GitHub
                 </a>
               </div>

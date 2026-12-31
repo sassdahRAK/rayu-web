@@ -11,7 +11,7 @@
  * re-testing checkout to change a balance readout. This section is dropped into
  * the existing page instead, so the two concerns can move independently.
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AddonSubscriptionsPanel,
   CreditsPanel,
@@ -58,6 +58,15 @@ export default function BillingOverviewSection({
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [downloadingId, setDownloadingId] = useState<number | null>(null)
+  const rootRef = useRef<HTMLDivElement | null>(null)
+
+  // `/dashboard/plan#billing-history` deep link: select the invoices tab once
+  // hydrated, then scroll the loaded section into view because the anchor does
+  // not exist in the server-rendered loading state.
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.location.hash !== '#billing-history') return
+    setTab('invoices')
+  }, [])
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -90,6 +99,15 @@ export default function BillingOverviewSection({
     void load(ac.signal)
     return () => ac.abort()
   }, [load, refreshKey])
+
+  useEffect(() => {
+    if (!overview) return
+    if (typeof window === 'undefined' || window.location.hash !== '#billing-history') return
+    const frame = requestAnimationFrame(() => {
+      rootRef.current?.scrollIntoView({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [overview])
 
   /**
    * Run a mutation, then RELOAD rather than patching local state.
@@ -153,7 +171,7 @@ export default function BillingOverviewSection({
   }
   if (error && !overview) {
     return (
-      <section role="alert" className="rounded-[14px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] leading-[1.5]">
+      <section id="billing-history" role="alert" className="scroll-mt-24 rounded-[14px] border border-[var(--danger-line)] bg-[var(--danger-tint)] p-4 text-[13px] leading-[1.5]">
         <p className="m-0">Could not load billing: {error}</p>
         <button
           type="button"
@@ -167,12 +185,12 @@ export default function BillingOverviewSection({
   }
   if (!overview) {
     return (
-      <p className="m-0 text-[13px] leading-[1.5] text-[var(--mute)]">Loading billing…</p>
+      <p id="billing-history" className="m-0 scroll-mt-24 text-[13px] leading-[1.5] text-[var(--mute)]">Loading billing…</p>
     )
   }
 
   return (
-    <div className="space-y-5">
+    <div ref={rootRef} id="billing-history" className="scroll-mt-24 space-y-5">
       {notice && (
         <div role="status" className="rounded-[12px] border border-[var(--success-line)] bg-[var(--success-tint)] p-3.5 text-[13px] leading-[1.5] text-[var(--success)]">
           {notice}

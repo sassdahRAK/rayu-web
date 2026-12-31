@@ -61,13 +61,16 @@ describe('dynamic customer model catalog', () => {
   })
 
   test('signed-in model cards show customer metadata without provider identity', () => {
-    // Packet C moved the model grid from the tabbed dashboard to its own route.
-    const models = read('app/(app)/dashboard/models/page.tsx')
+    // The integrated /models personal view owns the signed-in cards; the
+    // legacy /dashboard/models route now forwards there behind the auth gate.
+    const models = read('app/(main)/models/ModelAccessViews.tsx')
     expect(models).toContain("['Input', m.creditPricePer1M.input]")
     expect(models).toContain("['Output', m.creditPricePer1M.output]")
     expect(models).toContain('m.description ??')
     expect(models).not.toMatch(/m\.provider/)
     expect(models).not.toContain('providerFilter')
+    const legacy = read('app/(app)/dashboard/models/page.tsx')
+    expect(legacy).toContain("router.replace('/models')")
   })
 
   test('reuses one DiscountPercentField across admin editors and sends discountPercent in payloads', () => {
@@ -94,11 +97,11 @@ describe('dynamic customer model catalog', () => {
     const catalog = read('app/(main)/components/PublicModelCatalog.tsx')
     const table = read('app/(main)/models/ModelCatalogTable.tsx')
     const detail = read('app/(main)/models/[modelCode]/page.tsx')
-    const dash = read('app/(app)/dashboard/models/page.tsx')
+    const personal = read('app/(main)/models/ModelAccessViews.tsx')
 
     // ModelsSection moved out of HomePage into HomeSections; HomePage only mounts it.
     expect(home).toContain('<ModelsSection models={models} usingDefaults={usingDefaults} />')
-    for (const src of [homeSections, catalog, table, detail, dash]) {
+    for (const src of [homeSections, catalog, table, detail, personal]) {
       expect(src).toContain('<ModelDiscountBadge')
       expect(src).not.toContain('applyDiscountPreview')
     }

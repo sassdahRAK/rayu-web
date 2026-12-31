@@ -7,22 +7,21 @@
  * SiteNav renders BlueHomeNav for every public page, the docs shell, the
  * root 404 and the signed-in console. Pieces that must behave the same
  * everywhere are reused as-is: `useViewer` + `AccountMenu` (session-aware
- * entry and sign out), `LangSwitch` + `useRelayLang` (EN/KM), `homeLink()`
- * (signed-in `/` → `/?stay=1`), `useConfirmSignOut` (guarded sign out) and
- * the mandatory `Fox.svg` mark.
+ * entry and sign out), `LangSwitch` + `useRelayLang` (EN/KM),
+ * `useConfirmSignOut` (guarded sign out) and the mandatory `Fox.svg` mark.
  *
  * Desktop (≥1024px): full-bleed #050B1C bar — logo (with the elevated KH/EN
- * language superscript), Product ▾, Plans ▾, Docs, Q&A, About (direct),
- * Sign in/account, Get Start and the utility cluster.
- * The dropdowns are disclosure buttons that never
- * navigate: Arrow keys move through the links, Home/End jump, Escape closes
- * and returns focus to the trigger, Tab and an outside press close them, and
- * only one is open at once.
+ * language superscript), Dashboard ▾ (signed in only), Product ▾, Plans ▾,
+ * Docs, Resources ▾, Sign in/account and Get Start for guests (the account
+ * menu replaces Get Start when signed in). The dropdowns are
+ * disclosure buttons that never navigate: Arrow keys move through the links,
+ * Home/End jump, Escape closes and returns focus to the trigger, Tab and an
+ * outside press close them, and only one is open at once.
  *
  * Below 1024px: the nav and account move into a right-side `role="dialog"`
- * drawer with Product and Plans accordions, direct Docs/About links, account
- * block and Get Start; it traps focus, locks body scroll, closes on
- * Escape/backdrop/route change and restores focus to the menu button. The
+ * drawer with the same menus as accordions, a direct Docs link, account
+ * block and Get Start for guests; it traps focus, locks body scroll, closes
+ * on Escape/backdrop/route change and restores focus to the menu button. The
  * elevated KH/EN superscript on both lockups keeps language switching one tap
  * away.
  */
@@ -33,7 +32,6 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
@@ -41,6 +39,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
+  Activity,
   Boxes,
   ChevronDown,
   ChevronRight,
@@ -48,27 +47,45 @@ import {
   Coins,
   CreditCard,
   ExternalLink,
+  Gift,
   Globe,
+  HelpCircle,
+  History,
+  Info,
   KeyRound,
   LayoutDashboard,
   LayoutGrid,
+  LifeBuoy,
   LogOut,
   Menu as MenuIcon,
   Monitor,
   Network,
+  Palette,
+  ReceiptText,
+  Share2,
   Terminal,
   Users,
+  Wallet,
   X,
   type LucideIcon,
 } from 'lucide-react'
-import { homeLink, hasStoredSession, HOME_PATH, signOutToLanding } from '@/lib/homeNavigation'
+import { HOME_PATH, signOutToLanding } from '@/lib/homeNavigation'
 import {
+  ACCOUNT_MENU,
+  DASHBOARD_MENU,
   PLANS_MENU,
+  PLAN_ACCOUNT_MENU,
   PRODUCT_MENU,
+  RESOURCES_MENU,
   SITE_NAV,
-  isNavActive,
+  STUDIO_URL,
+  isCurrent,
+  isNavKeyActive,
+  type DashboardMenuKey,
+  type PlanAccountMenuKey,
   type PlansMenuKey,
   type ProductMenuKey,
+  type ResourcesMenuKey,
   type SiteNavKey,
 } from '@/lib/siteNav'
 import { useViewer } from '@/components/app/useViewer'
@@ -76,6 +93,10 @@ import { useConfirmSignOut } from '@/components/app/ConfirmSignOut'
 import AccountMenu from './AccountMenu'
 import HeaderThemeButton from './HeaderThemeButton'
 import LangSwitch from './LangSwitch'
+import NavAccountSummaryView from './NavAccountSummary'
+import { ACCOUNT_GROUP_TITLE, accountLook } from './accountNav'
+import { notifySamePageHash } from './navHash'
+import { useNavAccountSummary } from './useNavAccountSummary'
 import { CHROME_TEXT, useRelayLang, type ChromeText, type RelayLang } from './relayLang'
 import styles from './BlueHomeChrome.module.css'
 
@@ -106,8 +127,8 @@ const SOCIAL_LINKS: { label: string; href: string; d: string }[] = [
 /** Verified public open-source repository (same URL as GithubStars + paper footer). */
 const GITHUB_URL = 'https://github.com/Choeng-Rayu/rayucode-v2'
 
-/** GitHub mark (24×24) for the header, drawer and footer links. */
-function GitHubMark({ size = 20 }: { size?: number }) {
+/** GitHub mark (24×24) used by the blue and regular footer repository links. */
+export function GitHubMark({ size = 20 }: { size?: number }) {
   return (
     <svg viewBox="0 0 24 24" width={size} height={size} fill="currentColor" aria-hidden="true" focusable="false">
       <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
@@ -122,12 +143,28 @@ interface MenuItem {
   Icon?: LucideIcon
   /** Set when the label is Khmer copy. */
   lang?: 'km'
+  external?: boolean
 }
 
-type MenuId = 'product' | 'plans'
+interface MenuSection {
+  id: string
+  title?: string
+  /** Set when the section title is Khmer copy. */
+  lang?: 'km'
+  items: MenuItem[]
+}
+
+type MenuId = 'product' | 'plans' | 'dashboard' | 'resources'
+
+const CLOSED_ACCORDIONS: Record<MenuId, boolean> = {
+  product: false,
+  plans: false,
+  dashboard: false,
+  resources: false,
+}
 
 /** Product ▾ item presentation, keyed by the routes in lib/siteNav. */
-function productItems(text: ChromeText, km: boolean): MenuItem[] {
+function productSections(text: ChromeText, km: boolean): MenuSection[] {
   const look: Record<ProductMenuKey, { label: string; Icon: LucideIcon }> = {
     overview: { label: text.overview, Icon: LayoutGrid },
     cli: { label: 'CLI', Icon: Terminal },
@@ -136,87 +173,124 @@ function productItems(text: ChromeText, km: boolean): MenuItem[] {
     studio: { label: 'Studio', Icon: Globe },
     swarm: { label: 'Swarm', Icon: Network },
   }
-  return PRODUCT_MENU.map((item) => {
-    const meta = look[item.key]
-    return {
-      key: item.key,
-      href: item.href,
-      label: meta.label,
-      Icon: meta.Icon,
-      ...(km ? { lang: 'km' as const } : {}),
-    }
-  })
+  return [
+    {
+      id: 'product',
+      items: PRODUCT_MENU.map((item) => {
+        const meta = look[item.key]
+        return {
+          key: item.key,
+          href: item.href,
+          label: meta.label,
+          Icon: meta.Icon,
+          ...(km ? { lang: 'km' as const } : {}),
+        }
+      }),
+    },
+  ]
 }
 
-/** Plans ▾ item presentation, keyed by the routes in lib/siteNav. */
-function planItems(text: ChromeText, km: boolean): MenuItem[] {
-  const look: Record<PlansMenuKey, { label: string; Icon: LucideIcon }> = {
+/** Plans ▾ presentation: public entries always, account shortcuts when signed in. */
+function planSections(text: ChromeText, km: boolean, signedIn: boolean): MenuSection[] {
+  const publicLook: Record<PlansMenuKey, { label: string; Icon: LucideIcon }> = {
     plans: { label: text.plans, Icon: CreditCard },
     models: { label: text.modelsAndRates, Icon: Boxes },
     credits: { label: text.creditsAndLimits, Icon: Coins },
   }
-  return PLANS_MENU.map((item) => ({
-    key: item.key,
-    href: item.href,
-    label: look[item.key].label,
-    Icon: look[item.key].Icon,
+  const accountLookMap: Record<PlanAccountMenuKey, { label: string; Icon: LucideIcon }> = {
+    subscription: { label: text.mySubscription, Icon: CreditCard },
+    credits: { label: text.credits, Icon: Wallet },
+    billing: { label: text.billingInvoices, Icon: ReceiptText },
+  }
+  const sections: MenuSection[] = [
+    {
+      id: 'plans-public',
+      items: PLANS_MENU.map((item) => ({
+        key: item.key,
+        href: item.href,
+        label: publicLook[item.key].label,
+        Icon: publicLook[item.key].Icon,
+        ...(km ? { lang: 'km' as const } : {}),
+      })),
+    },
+  ]
+  if (signedIn) {
+    sections.push({
+      id: 'plans-account',
+      title: text.yourAccount,
+      ...(km ? { lang: 'km' as const } : {}),
+      items: PLAN_ACCOUNT_MENU.map((item) => ({
+        key: item.key,
+        href: item.href,
+        label: accountLookMap[item.key].label,
+        Icon: accountLookMap[item.key].Icon,
+        ...(km ? { lang: 'km' as const } : {}),
+      })),
+    })
+  }
+  return sections
+}
+
+/** Dashboard ▾ presentation (signed in only), keyed by lib/siteNav. */
+function dashboardSections(text: ChromeText, km: boolean): MenuSection[] {
+  const look: Record<DashboardMenuKey, { label: string; Icon: LucideIcon }> = {
+    overview: { label: text.overview, Icon: LayoutDashboard },
+    usage: { label: text.usage, Icon: Activity },
+    apiKeys: { label: text.apiKeys, Icon: KeyRound },
+    models: { label: text.nav.models, Icon: Boxes },
+    team: { label: text.team, Icon: Users },
+    referrals: { label: text.referrals, Icon: Gift },
+  }
+  return [
+    {
+      id: 'dashboard',
+      items: DASHBOARD_MENU.map((item) => ({
+        key: item.key,
+        href: item.href,
+        label: look[item.key].label,
+        Icon: look[item.key].Icon,
+        ...(km ? { lang: 'km' as const } : {}),
+      })),
+    },
+  ]
+}
+
+/** Resources ▾ presentation grouped into Learn and Community. */
+function resourceSections(text: ChromeText, km: boolean): MenuSection[] {
+  const look: Record<ResourcesMenuKey, { label: string; Icon: LucideIcon }> = {
+    faq: { label: text.nav.faq, Icon: HelpCircle },
+    about: { label: text.nav.about, Icon: Info },
+    changelog: { label: text.changelog, Icon: History },
+    brand: { label: text.brand, Icon: Palette },
+    social: { label: text.social, Icon: Share2 },
+    support: { label: text.support, Icon: LifeBuoy },
+  }
+  const groups: { group: 'learn' | 'connect'; title: string }[] = [
+    { group: 'learn', title: text.learn },
+    { group: 'connect', title: text.community },
+  ]
+  return groups.map(({ group, title }) => ({
+    id: `resources-${group}`,
+    title,
     ...(km ? { lang: 'km' as const } : {}),
+    items: RESOURCES_MENU.filter((item) => item.group === group).map((item) => ({
+      key: item.key,
+      href: item.href,
+      label: look[item.key].label,
+      Icon: look[item.key].Icon,
+      ...('external' in item && item.external ? { external: true } : {}),
+      ...(km ? { lang: 'km' as const } : {}),
+    })),
   }))
 }
 
 /** Localized label for each top-level entry (shared chrome dictionary). */
 function navLabel(key: SiteNavKey, text: ChromeText): string {
+  if (key === 'dashboard') return text.dashboard
   if (key === 'product') return text.product
   if (key === 'plans') return text.plans
   if (key === 'docs') return text.nav.docs
-  if (key === 'faq') return text.nav.faq
-  return text.nav.about
-}
-
-/** Active top-level entry: path/subpath, plus product and credits aliases. */
-function isNavKeyActive(pathname: string | null, key: SiteNavKey): boolean {
-  if (key === 'product') {
-    return (
-      isNavActive(pathname, '/product') ||
-      pathname === '/download' ||
-      (pathname?.startsWith('/download/') ?? false)
-    )
-  }
-  if (key === 'plans') return isNavActive(pathname, '/plans') || isNavActive(pathname, '/models')
-  if (key === 'docs') return isNavActive(pathname, '/docs')
-  if (key === 'faq') return isNavActive(pathname, '/faq')
-  return isNavActive(pathname, '/about')
-}
-
-/** Active route check: exact or subpath; hash-only destinations never claim it. */
-function isCurrent(pathname: string | null, href: string): boolean {
-  if (!pathname || href.includes('#')) return false
-  if (pathname === href) return true
-  // `/product` is the family overview; detail pages highlight their own row.
-  if (href === '/product') return false
-  return href !== '/' && pathname.startsWith(`${href}/`)
-}
-
-/**
- * `<Link>` updates a same-route hash with history.pushState, which does not
- * fire `hashchange`. Pages that select content from the hash (for example
- * `/download#studio`) listen for that event, so emit it once the URL updates.
- */
-function notifySamePageHash(e: ReactMouseEvent<HTMLAnchorElement>, href: string) {
-  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-  if (!href.includes('#')) return
-  const target = new URL(href, window.location.href)
-  if (target.pathname !== window.location.pathname || target.hash === window.location.hash) return
-  // Next commits the URL inside a transition after this click handler returns.
-  const started = Date.now()
-  const dispatch = () => {
-    if (window.location.pathname === target.pathname && window.location.hash === target.hash) {
-      window.dispatchEvent(new HashChangeEvent('hashchange'))
-      return
-    }
-    if (Date.now() - started < 1500) window.setTimeout(dispatch, 16)
-  }
-  window.setTimeout(dispatch, 0)
+  return text.resources
 }
 
 /** Opposite-language code + flag raised as a superscript beside the header/drawer wordmark. */
@@ -388,9 +462,11 @@ function DesktopMenu({
   active,
   open,
   variant,
-  items,
+  sections,
   pathname,
   km,
+  opensInNewTab,
+  summary,
   onOpen,
   onClose,
 }: {
@@ -399,9 +475,11 @@ function DesktopMenu({
   active: boolean
   open: boolean
   variant: MenuId
-  items: MenuItem[]
+  sections: MenuSection[]
   pathname: string | null
   km: boolean
+  opensInNewTab: string
+  summary?: ReactNode
   onOpen: () => void
   onClose: () => void
 }) {
@@ -547,34 +625,70 @@ function DesktopMenu({
         <div
           ref={panelRef}
           id={id}
-          className={`${styles.panel}${variant === 'product' ? ` ${styles.panelWide}` : ''}`}
+          className={`${styles.panel}${variant === 'product' || variant === 'plans' ? ` ${styles.panelWide}` : ''}${
+            variant === 'resources' ? ` ${styles.panelRight}` : ''
+          }`}
           onKeyDown={onPanelKeyDown}
         >
-          {items.map((item) => {
-            const Icon = item.Icon
-            return (
-              <Link
-                key={item.key}
-                className={styles.panelItem}
-                href={item.href}
-                aria-current={isCurrent(pathname, item.href) ? 'page' : undefined}
-                onClick={(e) => {
-                  notifySamePageHash(e, item.href)
-                  onClose()
-                }}
-                {...(item.lang ? { lang: item.lang } : {})}
-              >
-                {Icon && (
-                  <span className={styles.panelIcon} aria-hidden="true">
-                    <Icon size={20} strokeWidth={1.5} />
-                  </span>
-                )}
-                <span className={styles.panelText}>
-                  <span className={styles.panelName}>{item.label}</span>
-                </span>
-              </Link>
-            )
-          })}
+          {summary}
+          {sections.map((section) => (
+            <div key={section.id} className={styles.panelSection}>
+              {section.title && (
+                <p className={styles.panelGroup} {...(section.lang ? { lang: section.lang } : {})}>
+                  {section.title}
+                </p>
+              )}
+              {section.items.map((item) => {
+                const Icon = item.Icon
+                const body = (
+                  <>
+                    {Icon && (
+                      <span className={styles.panelIcon} aria-hidden="true">
+                        <Icon size={20} strokeWidth={1.5} />
+                      </span>
+                    )}
+                    <span className={styles.panelText}>
+                      <span className={styles.panelName}>{item.label}</span>
+                    </span>
+                    {item.external && (
+                      <ExternalLink className={styles.panelExtIcon} size={14} strokeWidth={1.6} aria-hidden="true" />
+                    )}
+                  </>
+                )
+                if (item.external) {
+                  return (
+                    <a
+                      key={item.key}
+                      className={styles.panelItem}
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`${item.label} (${opensInNewTab})`}
+                      onClick={onClose}
+                      {...(item.lang ? { lang: item.lang } : {})}
+                    >
+                      {body}
+                    </a>
+                  )
+                }
+                return (
+                  <Link
+                    key={item.key}
+                    className={styles.panelItem}
+                    href={item.href}
+                    aria-current={isCurrent(pathname, item.href) ? 'page' : undefined}
+                    onClick={(e) => {
+                      notifySamePageHash(e, item.href)
+                      onClose()
+                    }}
+                    {...(item.lang ? { lang: item.lang } : {})}
+                  >
+                    {body}
+                  </Link>
+                )
+              })}
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -590,11 +704,9 @@ export function BlueHomeNav() {
   const km = lang === 'km'
   const kmAttr = km ? { lang: 'km' as const } : {}
 
-  const [logoHref, setLogoHref] = useState(HOME_PATH)
   const [openMenu, setOpenMenu] = useState<MenuId | null>(null)
   const [drawer, setDrawer] = useState(false)
-  const [accProduct, setAccProduct] = useState(false)
-  const [accPlans, setAccPlans] = useState(false)
+  const [drawerAccordions, setDrawerAccordions] = useState<Record<MenuId, boolean>>(CLOSED_ACCORDIONS)
 
   const drawerBtnRef = useRef<HTMLButtonElement>(null)
   const drawerRef = useRef<HTMLDivElement>(null)
@@ -602,16 +714,11 @@ export function BlueHomeNav() {
 
   const { requestSignOut, signOutDialog } = useConfirmSignOut(signOutToLanding)
 
-  useEffect(() => {
-    if (hasStoredSession()) setLogoHref(homeLink())
-  }, [])
-
   // Route change closes every open surface and resets accordion state.
   useEffect(() => {
     setOpenMenu(null)
     setDrawer(false)
-    setAccProduct(false)
-    setAccPlans(false)
+    setDrawerAccordions(CLOSED_ACCORDIONS)
   }, [pathname])
 
   // Guarded so a closing menu never clobbers the one that just opened.
@@ -621,11 +728,18 @@ export function BlueHomeNav() {
   )
   const closeProductMenu = useCallback(() => closeMenuFor('product'), [closeMenuFor])
   const closePlansMenu = useCallback(() => closeMenuFor('plans'), [closeMenuFor])
+  const closeDashboardMenu = useCallback(() => closeMenuFor('dashboard'), [closeMenuFor])
+  const closeResourcesMenu = useCallback(() => closeMenuFor('resources'), [closeMenuFor])
+  const closeForMenu: Record<MenuId, () => void> = {
+    product: closeProductMenu,
+    plans: closePlansMenu,
+    dashboard: closeDashboardMenu,
+    resources: closeResourcesMenu,
+  }
 
   const closeDrawer = useCallback((returnFocus: boolean) => {
     setDrawer(false)
-    setAccProduct(false)
-    setAccPlans(false)
+    setDrawerAccordions(CLOSED_ACCORDIONS)
     if (returnFocus) drawerBtnRef.current?.focus()
   }, [])
 
@@ -668,15 +782,23 @@ export function BlueHomeNav() {
     }
   }, [drawer, closeDrawer])
 
-  const productMenu = productItems(text, km)
-  const plansMenu = planItems(text, km)
-  const directLinks = SITE_NAV.filter((item) => !item.menu)
-  const accountLinks: { href: string; label: string; Icon: LucideIcon }[] = [
-    { href: '/dashboard', label: text.dashboard, Icon: LayoutDashboard },
-    { href: '/dashboard/api-keys', label: text.apiKeys, Icon: KeyRound },
-    { href: '/dashboard/team', label: text.team, Icon: Users },
-    { href: '/dashboard/plan', label: text.planAndBilling, Icon: CreditCard },
-  ]
+  const navItems = SITE_NAV.filter((item) => item.auth !== 'signed-in' || signedIn)
+  const sectionsFor = (id: MenuId): MenuSection[] => {
+    if (id === 'product') return productSections(text, km)
+    if (id === 'plans') return planSections(text, km, signedIn)
+    if (id === 'dashboard') return dashboardSections(text, km)
+    return resourceSections(text, km)
+  }
+  const toggleAccordion = (id: MenuId) => {
+    setDrawerAccordions((current) => ({ ...current, [id]: !current[id] }))
+  }
+  const accountSummary = useNavAccountSummary(signedIn && (openMenu === 'plans' || drawer))
+  const accountItems = accountLook(text)
+  const accountGroups = (['billing', 'account'] as const).map((group) => ({
+    id: group,
+    title: ACCOUNT_GROUP_TITLE[group](text),
+    items: ACCOUNT_MENU.filter((item) => item.group === group),
+  }))
 
   return (
     <>
@@ -684,7 +806,7 @@ export function BlueHomeNav() {
         <div className={styles.bar}>
           <div className={styles.brand}>
             <BrandLockup
-              href={logoHref}
+              href={HOME_PATH}
               label={text.homeAria}
               priority
               lang={lang}
@@ -694,22 +816,33 @@ export function BlueHomeNav() {
           </div>
 
           <nav className={styles.nav} aria-label={text.mainNav} {...kmAttr}>
-            {SITE_NAV.map((item) => {
+            {navItems.map((item) => {
               if (item.menu) {
-                const isProduct = item.key === 'product'
+                const menuId = item.key as MenuId
                 return (
                   <DesktopMenu
                     key={item.key}
-                    id={isProduct ? 'bh-product-menu' : 'bh-plans-menu'}
+                    id={`bh-${item.key}-menu`}
                     label={navLabel(item.key, text)}
                     active={isNavKeyActive(pathname, item.key)}
-                    open={openMenu === item.key}
-                    variant={item.key}
-                    items={isProduct ? productMenu : plansMenu}
+                    open={openMenu === menuId}
+                    variant={menuId}
+                    sections={sectionsFor(menuId)}
                     pathname={pathname}
                     km={km}
-                    onOpen={() => setOpenMenu(item.key)}
-                    onClose={isProduct ? closeProductMenu : closePlansMenu}
+                    opensInNewTab={text.opensInNewTab}
+                    summary={
+                      menuId === 'plans' && signedIn && accountSummary ? (
+                        <NavAccountSummaryView
+                          summary={accountSummary}
+                          text={text}
+                          km={km}
+                          className={styles.panelSummary}
+                        />
+                      ) : undefined
+                    }
+                    onOpen={() => setOpenMenu(menuId)}
+                    onClose={closeForMenu[menuId]}
                   />
                 )
               }
@@ -729,17 +862,6 @@ export function BlueHomeNav() {
 
           <div className={styles.right}>
             <HeaderThemeButton />
-            <a
-              className={styles.gh}
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`${km ? 'RayuCode នៅលើ' : 'RayuCode on'} GitHub (${text.opensInNewTab})`}
-              title="GitHub"
-              {...kmAttr}
-            >
-              <GitHubMark />
-            </a>
             <div className={styles.account}>
               {signedIn && viewer ? (
                 <AccountMenu user={viewer} />
@@ -749,10 +871,12 @@ export function BlueHomeNav() {
                 </Link>
               )}
             </div>
-            <Link className={styles.cta} href="/download" {...kmAttr}>
-              <span {...kmAttr}>{text.getStarted}</span>
-              <ChevronRight size={19} strokeWidth={3} aria-hidden="true" />
-            </Link>
+            {!signedIn && (
+              <Link className={styles.cta} href="/download" {...kmAttr}>
+                <span {...kmAttr}>{text.getStarted}</span>
+                <ChevronRight size={19} strokeWidth={3} aria-hidden="true" />
+              </Link>
+            )}
             <button
               ref={drawerBtnRef}
               type="button"
@@ -787,7 +911,7 @@ export function BlueHomeNav() {
           >
             <div className={styles.drawerHead}>
               <BrandLockup
-                href={logoHref}
+                href={HOME_PATH}
                 label={text.homeAria}
                 onClick={() => closeDrawer(false)}
                 lang={lang}
@@ -807,109 +931,102 @@ export function BlueHomeNav() {
             </div>
 
             <div className={styles.drawerBody}>
-              <button
-                type="button"
-                className={styles.accBtn}
-                aria-expanded={accProduct}
-                aria-controls="bh-drawer-product"
-                onClick={() => setAccProduct((v) => !v)}
-              >
-                <span {...kmAttr}>{text.product}</span>
-                <ChevronDown
-                  className={`${styles.chev}${accProduct ? ` ${styles.chevOpen}` : ''}`}
-                  size={18}
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              </button>
-              <div id="bh-drawer-product" className={styles.accPanel} hidden={!accProduct}>
-                {productMenu.map((item) => {
-                  const Icon = item.Icon
+              {navItems.map((item) => {
+                if (!item.menu) {
                   return (
                     <Link
                       key={item.key}
-                      className={styles.drawerItem}
+                      className={styles.drawerLink}
                       href={item.href}
-                      aria-current={isCurrent(pathname, item.href) ? 'page' : undefined}
+                      aria-current={isNavKeyActive(pathname, item.key) ? 'page' : undefined}
                       onClick={(e) => {
                         notifySamePageHash(e, item.href)
                         closeDrawer(false)
                       }}
-                      {...(item.lang ? { lang: item.lang } : {})}
+                      {...kmAttr}
                     >
-                      {Icon && <Icon size={20} strokeWidth={1.5} aria-hidden="true" />}
-                      <span>{item.label}</span>
+                      {navLabel(item.key, text)}
                     </Link>
                   )
-                })}
-              </div>
-
-              <button
-                type="button"
-                className={styles.accBtn}
-                aria-expanded={accPlans}
-                aria-controls="bh-drawer-plans"
-                onClick={() => setAccPlans((v) => !v)}
-              >
-                <span {...kmAttr}>{text.plans}</span>
-                <ChevronDown
-                  className={`${styles.chev}${accPlans ? ` ${styles.chevOpen}` : ''}`}
-                  size={18}
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-              </button>
-              <div id="bh-drawer-plans" className={styles.accPanel} hidden={!accPlans}>
-                {plansMenu.map((item) => {
-                  const Icon = item.Icon
-                  return (
-                    <Link
-                      key={item.key}
-                      className={styles.drawerItem}
-                      href={item.href}
-                      aria-current={isCurrent(pathname, item.href) ? 'page' : undefined}
-                      onClick={(e) => {
-                        notifySamePageHash(e, item.href)
-                        closeDrawer(false)
-                      }}
-                      {...(item.lang ? { lang: item.lang } : {})}
+                }
+                const menuId = item.key as MenuId
+                const expanded = drawerAccordions[menuId]
+                return (
+                  <div key={item.key} className={styles.drawerMenuGroup}>
+                    <button
+                      type="button"
+                      className={`${styles.accBtn}${isNavKeyActive(pathname, item.key) ? ` ${styles.accBtnActive}` : ''}`}
+                      aria-expanded={expanded}
+                      aria-controls={`bh-drawer-${item.key}`}
+                      onClick={() => toggleAccordion(menuId)}
                     >
-                      {Icon && <Icon size={20} strokeWidth={1.5} aria-hidden="true" />}
-                      <span>{item.label}</span>
-                    </Link>
-                  )
-                })}
-              </div>
-
-              {directLinks.map((item) => (
-                <Link
-                  key={item.key}
-                  className={styles.drawerLink}
-                  href={item.href}
-                  aria-current={isNavKeyActive(pathname, item.key) ? 'page' : undefined}
-                  onClick={(e) => {
-                    notifySamePageHash(e, item.href)
-                    closeDrawer(false)
-                  }}
-                  {...kmAttr}
-                >
-                  {navLabel(item.key, text)}
-                </Link>
-              ))}
-
-              <a
-                className={styles.drawerAccountLink}
-                href={GITHUB_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => closeDrawer(false)}
-                {...kmAttr}
-              >
-                <GitHubMark size={18} />
-                <span>GitHub</span>
-                <ExternalLink className={styles.extIcon} size={14} strokeWidth={1.6} aria-hidden="true" />
-                <span className={styles.srOnly}> ({text.opensInNewTab})</span>
-              </a>
+                      <span {...kmAttr}>{navLabel(item.key, text)}</span>
+                      <ChevronDown
+                        className={`${styles.chev}${expanded ? ` ${styles.chevOpen}` : ''}`}
+                        size={18}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <div id={`bh-drawer-${item.key}`} className={styles.accPanel} hidden={!expanded}>
+                      {sectionsFor(menuId).map((section) => (
+                        <div key={section.id} className={styles.drawerSection}>
+                          {section.title && (
+                            <p
+                              className={styles.drawerGroup}
+                              {...(section.lang ? { lang: section.lang } : {})}
+                            >
+                              {section.title}
+                            </p>
+                          )}
+                          {section.items.map((menuItem) => {
+                            const Icon = menuItem.Icon
+                            if (menuItem.external) {
+                              return (
+                                <a
+                                  key={menuItem.key}
+                                  className={styles.drawerItem}
+                                  href={menuItem.href}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label={`${menuItem.label} (${text.opensInNewTab})`}
+                                  onClick={() => closeDrawer(false)}
+                                  {...(menuItem.lang ? { lang: menuItem.lang } : {})}
+                                >
+                                  {Icon && <Icon size={20} strokeWidth={1.5} aria-hidden="true" />}
+                                  <span>{menuItem.label}</span>
+                                  <ExternalLink
+                                    className={styles.extIcon}
+                                    size={14}
+                                    strokeWidth={1.6}
+                                    aria-hidden="true"
+                                  />
+                                </a>
+                              )
+                            }
+                            return (
+                              <Link
+                                key={menuItem.key}
+                                className={styles.drawerItem}
+                                href={menuItem.href}
+                                aria-current={isCurrent(pathname, menuItem.href) ? 'page' : undefined}
+                                onClick={(e) => {
+                                  notifySamePageHash(e, menuItem.href)
+                                  closeDrawer(false)
+                                }}
+                                {...(menuItem.lang ? { lang: menuItem.lang } : {})}
+                              >
+                                {Icon && <Icon size={20} strokeWidth={1.5} aria-hidden="true" />}
+                                <span>{menuItem.label}</span>
+                              </Link>
+                            )
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )
+              })}
 
               <div className={styles.drawerAccount}>
                 {signedIn && viewer ? (
@@ -918,23 +1035,41 @@ export function BlueHomeNav() {
                       <b>{viewer.name ?? text.rayuAccount}</b>
                       {viewer.email && <small>{viewer.email}</small>}
                     </div>
-                    {accountLinks.map((item) => {
-                      const Icon = item.Icon
-                      return (
-                        <Link
-                          key={item.href}
-                          className={styles.drawerAccountLink}
-                          href={item.href}
-                          onClick={() => closeDrawer(false)}
-                        >
-                          <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
-                          <span {...kmAttr}>{item.label}</span>
-                        </Link>
-                      )
-                    })}
+                    {accountSummary && (
+                      <NavAccountSummaryView
+                        summary={accountSummary}
+                        text={text}
+                        km={km}
+                        className={styles.drawerSummary}
+                      />
+                    )}
+                    {accountGroups.map((group) => (
+                      <div key={group.id} className={styles.drawerSection}>
+                        <p className={styles.drawerGroup} {...kmAttr}>
+                          {group.title}
+                        </p>
+                        {group.items.map((item) => {
+                          const { label, Icon } = accountItems[item.key]
+                          return (
+                            <Link
+                              key={item.key}
+                              className={styles.drawerAccountLink}
+                              href={item.href}
+                              onClick={(e) => {
+                                notifySamePageHash(e, item.href)
+                                closeDrawer(false)
+                              }}
+                            >
+                              <Icon size={18} strokeWidth={1.6} aria-hidden="true" />
+                              <span {...kmAttr}>{label}</span>
+                            </Link>
+                          )
+                        })}
+                      </div>
+                    ))}
                     <a
                       className={styles.drawerAccountLink}
-                      href="https://studio.rayucode.com"
+                      href={STUDIO_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => closeDrawer(false)}
@@ -966,15 +1101,17 @@ export function BlueHomeNav() {
                 )}
               </div>
 
-              <Link
-                className={`${styles.btn} ${styles.drawerCta}`}
-                href="/download"
-                onClick={() => closeDrawer(false)}
-                {...kmAttr}
-              >
-                <span {...kmAttr}>{text.getStarted}</span>
-                <ChevronRight size={19} strokeWidth={3} aria-hidden="true" />
-              </Link>
+              {!signedIn && (
+                <Link
+                  className={`${styles.btn} ${styles.drawerCta}`}
+                  href="/download"
+                  onClick={() => closeDrawer(false)}
+                  {...kmAttr}
+                >
+                  <span {...kmAttr}>{text.getStarted}</span>
+                  <ChevronRight size={19} strokeWidth={3} aria-hidden="true" />
+                </Link>
+              )}
             </div>
           </div>
         </div>
@@ -991,6 +1128,8 @@ interface FooterLink {
   /** True when the label is Khmer copy with its own `lang="km"`. */
   khmer?: boolean
   external?: boolean
+  /** Render the GitHub mark before the label. */
+  github?: boolean
   /** Optional localized accessible name for an external link. */
   ariaLabel?: string
 }
@@ -1000,11 +1139,6 @@ export function BlueHomeFooter() {
   const text = CHROME_TEXT[lang]
   const km = lang === 'km'
   const kmAttr = km ? { lang: 'km' as const } : {}
-  const [logoHref, setLogoHref] = useState(HOME_PATH)
-
-  useEffect(() => {
-    if (hasStoredSession()) setLogoHref(homeLink())
-  }, [])
 
   const productLinks: FooterLink[] = [
     { href: '/download', label: text.download, khmer: true },
@@ -1019,6 +1153,7 @@ export function BlueHomeFooter() {
       label: 'GitHub',
       khmer: true,
       external: true,
+      github: true,
       ariaLabel: `${km ? 'ឃ្លាំងកូដបើកចំហរបស់ RayuCode នៅលើ' : 'RayuCode open-source repository on'} GitHub (${text.opensInNewTab})`,
     },
   ]
@@ -1055,6 +1190,7 @@ export function BlueHomeFooter() {
               aria-label={item.ariaLabel}
               {...langProps}
             >
+              {item.github && <GitHubMark size={18} />}
               {item.label}
               <span className={styles.srOnly}> ({text.opensInNewTab})</span>
             </a>
@@ -1077,7 +1213,7 @@ export function BlueHomeFooter() {
       <div className={styles.footWrap}>
         <div className={styles.footGrid}>
           <div className={styles.footBrand}>
-            <BrandLockup href={logoHref} label={text.homeAria} className={styles.logoFooter} lang={lang} />
+            <BrandLockup href={HOME_PATH} label={text.homeAria} className={styles.logoFooter} lang={lang} />
             <p className={styles.footBlurb} {...kmAttr}>
               {text.footerBlurb}
             </p>
